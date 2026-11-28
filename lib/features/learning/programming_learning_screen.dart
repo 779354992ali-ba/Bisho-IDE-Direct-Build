@@ -329,7 +329,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         ['استقبل الرقمين.', 'حوّلهما إلى float.', 'اطبع ناتج الجمع.'],
         'a = float(input("الأول: "))\nb = float(input("الثاني: "))\nprint(a + b)'),
     ]),
-    _Track('Dart', 'اللغة الأساسية لتطبيقات Flutter', Icons.flutter_dash_rounded, const Color(0xFF54C5F8), [
+    _Track('Dart', 'اللغة الأساسية لتطبيقات Flutter', Icons.code_rounded, const Color(0xFF54C5F8), [
       _Lesson('d1', 'المتغيرات والأنواع', '10 دقائق', 'مبتدئ',
         'String للنصوص وint للأعداد الصحيحة. يبدأ التنفيذ من main.',
         'void main() {\n  String name = "Bisho";\n  int version = 1;\n  print("$name IDE v$version");\n}',
@@ -352,7 +352,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         ['أنشئ List<double>.', 'استخدم reduce للجمع.', 'اطبع الناتج.'],
         'void main() {\n  final expenses = <double>[10, 15, 8];\n  final total = expenses.reduce((a, b) => a + b);\n  print(total);\n}'),
     ]),
-    _Track('JavaScript', 'لغة الويب والتفاعل مع الصفحات', Icons.javascript_rounded, const Color(0xFFF7DF1E), [
+    _Track('JavaScript', 'لغة الويب والتفاعل مع الصفحات', Icons.code_rounded, const Color(0xFFF7DF1E), [
       _Lesson('j1', 'المتغيرات والطباعة', '10 دقائق', 'مبتدئ',
         'const للقيمة الثابتة وlet للمتغير القابل للتغيير. console.log تعرض النتيجة.',
         'const app = "Bisho";\nlet version = 1;\nconsole.log(app, version);',
