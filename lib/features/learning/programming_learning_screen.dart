@@ -385,6 +385,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       'Dart': ['Expected ;: أضف الفاصلة المنقوطة في نهاية التعليمة.', 'Undefined name: عرّف الاسم أو صحح تهجئته.', 'Type mismatch: استخدم النوع الصحيح أو التحويل المناسب.'],
       'JavaScript': ['ReferenceError: تحقق من تعريف المتغير ونطاقه.', 'TypeError: افحص القيمة قبل استدعاء خصائصها.', 'Unexpected token: راجع الأقواس والفواصل والاقتباسات.'],
       'HTML / CSS': ['عنصر لا يظهر: تحقق من إغلاق الوسوم وصحة المحدد.', 'CSS لا يعمل: افحص اسم class ورابط ملف التنسيق.', 'تداخل العناصر: راجع ترتيب الوسوم وبنية الصفحة.'],
+      'Flutter': ['RenderFlex overflow: استخدم Expanded أو SingleChildScrollView حسب التصميم.', 'setState after dispose: تحقق من mounted قبل تحديث الحالة.', 'Widget لا يتحدث: راجع موضع setState وتحديث البيانات.'],
+      'SQL': ['no such table: تحقق من اسم الجدول واتصال قاعدة البيانات.', 'syntax error: راجع ترتيب الكلمات والأقواس والفواصل.', 'نتائج مكررة: افحص شروط JOIN أو استخدم DISTINCT عند الحاجة.'],
     };
     return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF211D2B), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF59415A))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Row(children: [Icon(Icons.build_circle_outlined, color: Color(0xFFFBBF24)), SizedBox(width: 8), Text('أخطاء شائعة وكيفية إصلاحها', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800))]),
