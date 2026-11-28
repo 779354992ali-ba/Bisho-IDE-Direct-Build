@@ -15,20 +15,20 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private data class Spec(val packages: List<String>, val verify: String, val license: String)
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && pip --version", "PSF-2.0"),
-        "node" to Spec(listOf("nodejs", "npm"), "node --version && npm --version", "MIT"),
+        "node" to Spec(listOf("nodejs"), "node --version", "MIT"),
         "java" to Spec(listOf("openjdk21-jdk"), "java -version && javac -version", "GPL-2.0-with-classpath-exception"),
         "php" to Spec(listOf("php84"), "php84 --version", "PHP-3.01"),
         "ruby" to Spec(listOf("ruby"), "ruby --version", "Ruby AND BSD-2-Clause AND MIT"),
         "go" to Spec(listOf("go"), "go version", "BSD-3-Clause"),
         "rust" to Spec(listOf("rust", "cargo"), "rustc --version && cargo --version", "Apache-2.0 OR MIT"),
-        "clang" to Spec(listOf("clang", "lld", "make"), "clang --version && ld.lld --version", "Apache-2.0 WITH LLVM-exception"),
+        "clang" to Spec(listOf("clang20", "lld20", "make"), "clang-20 --version && clang++-20 --version", "Apache-2.0 WITH LLVM-exception"),
         "dotnet" to Spec(listOf("dotnet9-sdk"), "dotnet --info", "MIT"),
         "lua" to Spec(listOf("lua5.4"), "lua5.4 -v", "MIT"),
         "perl" to Spec(listOf("perl"), "perl -v", "Artistic-1.0 OR GPL-1.0-or-later"),
         "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later")
     )
 
-    fun rootfsInstalled(): Boolean = File(root, "etc/alpine-release").let { it.isFile && it.readText().trim() == "3.24.4" } && File(root, "sbin/apk").exists() && File(root, "bin/sh").exists()
+    fun rootfsInstalled(): Boolean = File(root, "etc/alpine-release").let { it.isFile && it.readText().trim() == "3.23.8" } && File(root, "sbin/apk").exists() && File(root, "bin/sh").exists()
 
     fun manage(id: String, action: String): Map<String, Any> {
         val spec = specs[id] ?: throw IllegalArgumentException("هذا المحرك غير متاح حالياً على ARM64.")
@@ -62,8 +62,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val apkDir = File(root, "etc/apk")
         if (!apkDir.exists()) apkDir.mkdirs()
         File(apkDir, "repositories").writeText(
-            "https://dl-cdn.alpinelinux.org/alpine/v3.24/main\n" +
-            "https://dl-cdn.alpinelinux.org/alpine/v3.24/community\n"
+            "https://dl-cdn.alpinelinux.org/alpine/v3.23/main\n" +
+            "https://dl-cdn.alpinelinux.org/alpine/v3.23/community\n"
         )
         val resolver = File(root, "etc/resolv.conf")
         try { java.nio.file.Files.deleteIfExists(resolver.toPath()) } catch (_: Exception) { }

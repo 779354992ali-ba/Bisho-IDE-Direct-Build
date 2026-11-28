@@ -723,7 +723,7 @@ class MainActivity : FlutterActivity() {
             val shell = File(staging, "bin/sh")
             val apk = File(staging, "sbin/apk")
             if (!release.isFile || !shell.exists() || !apk.exists()) throw IllegalStateException("Alpine rootfs غير مكتمل؛ الملفات الأساسية مفقودة.")
-            val expected = "3.24.4"
+            val expected = "3.23.8"
             if (!release.readText().trim().startsWith(expected)) throw SecurityException("إصدار Alpine داخل الأرشيف لا يطابق $expected.")
             root.parentFile?.let { if (!it.exists()) it.mkdirs() }
             val previous = File(root.parentFile, "alpine-aarch64.previous")
