@@ -61,6 +61,7 @@ import 'core/services/saf_file_service.dart';
 import 'core/languages/language_identity.dart';
 import 'core/services/project_archive_validator.dart';
 import 'features/projects/new_project_wizard.dart';
+import 'features/learning/programming_learning_screen.dart';
 import 'flutter_preview_screen.dart';
 import 'html_preview_screen.dart';
 import 'web_code_runner_screen.dart';
@@ -6383,6 +6384,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               icon: const Icon(Icons.more_vert_rounded),
               onSelected: (value) {
                 if (value == 'new') createNewTab();
+                if (value == 'learning') {
+                  Navigator.of(context).push(_DarkPageRoute<void>(
+                    builder: (_) => const ProgrammingLearningScreen(),
+                  ));
+                }
                 if (value == 'new_project') createNewProject();
                 if (value == 'open') openFile();
                 if (value == 'folder') openProjectFolder();
@@ -6400,6 +6406,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 if (value == 'exit') _confirmApplicationExit();
               },
               itemBuilder: (context) => [
+                _bishoMenuItem('learning', Icons.school_rounded, 'تعلم لغات البرمجة'),
+                const PopupMenuDivider(),
                 _bishoMenuItem('new', Icons.note_add_rounded, 'ملف جديد'),
                 _bishoMenuItem('new_project', Icons.create_new_folder_rounded, 'إنشاء مشروع جديد'),
                 _bishoMenuItem('open', Icons.file_open_rounded, 'فتح ملف'),
