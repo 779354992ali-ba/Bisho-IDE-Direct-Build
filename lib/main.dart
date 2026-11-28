@@ -6308,6 +6308,171 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     super.dispose();
   }
 
+  Widget _buildNavigationDrawer() {
+    const cyan = Color(0xFF38BDF8);
+    Widget section(String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 7),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Text(title, style: const TextStyle(
+          color: Color(0xFF7DD3FC), fontSize: 11,
+          fontWeight: FontWeight.w800, letterSpacing: .5,
+        )),
+      ),
+    );
+    Widget item(IconData icon, String label, VoidCallback action, {
+      Color color = cyan,
+      bool selected = false,
+    }) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      child: Material(
+        color: selected ? const Color(0xFF123B70) : Colors.transparent,
+        borderRadius: BorderRadius.circular(13),
+        child: ListTile(
+          dense: true,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+          leading: Icon(icon, color: color, size: 21),
+          title: Text(label, style: TextStyle(
+            color: selected ? Colors.white : const Color(0xFFDCE8F7),
+            fontSize: 13, fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+          )),
+          onTap: () {
+            Navigator.of(context).pop();
+            action();
+          },
+        ),
+      ),
+    );
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF0C1D38), Color(0xFF08111F)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0xFF174A80))),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46, height: 46,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0878E8), Color(0xFF16C5E8)],
+                    ),
+                  ),
+                  child: const Icon(Icons.code_rounded, color: Colors.white, size: 28),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Bisho IDE', style: TextStyle(
+                      color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900,
+                    )),
+                    SizedBox(height: 3),
+                    Text('بيئة التطوير المتقدمة', style: TextStyle(
+                      color: Color(0xFF91A4BE), fontSize: 10,
+                    )),
+                  ],
+                )),
+                IconButton(
+                  tooltip: 'إغلاق القائمة',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded, color: Color(0xFF9CC9E8)),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF102B4C),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF1C5A91)),
+              ),
+              child: Row(children: [
+                const Icon(Icons.folder_special_rounded, color: cyan, size: 24),
+                const SizedBox(width: 10),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('المشروع النشط', style: TextStyle(
+                      color: Color(0xFF91A4BE), fontSize: 10,
+                    )),
+                    const SizedBox(height: 3),
+                    Text(projectName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white,
+                        fontSize: 13, fontWeight: FontWeight.w800)),
+                  ],
+                )),
+                Container(width: 8, height: 8, decoration: const BoxDecoration(
+                  color: Color(0xFF34D399), shape: BoxShape.circle,
+                )),
+              ]),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                section('التنقل'),
+                item(Icons.home_rounded, 'الرئيسية', () {}, selected: true),
+                item(Icons.folder_copy_rounded, 'المشاريع والملفات', showProjectManager),
+                item(Icons.code_rounded, 'المحرر', () {}),
+                section('التطوير والتشغيل'),
+                item(Icons.build_circle_rounded, 'البناء ومحرك Flutter', openFlutterPreview),
+                item(Icons.play_circle_fill_rounded, 'المعاينة والتشغيل', openLanguagePreview,
+                  color: const Color(0xFF34D399)),
+                item(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel),
+                section('الأدوات والإعدادات'),
+                item(Icons.widgets_rounded, 'جميع الأدوات', _openCommandPalette),
+                item(Icons.school_rounded, 'أكاديمية البرمجة', () {
+                  Navigator.of(context).push(_DarkPageRoute<void>(
+                    builder: (_) => ProgrammingLearningScreen(
+                      onOpenInEditor: (language, fileName, code) async {
+                        if (!mounted) return;
+                        setState(() {
+                          tabs.add(createTab(fileName: fileName, language: language, code: code));
+                          activeIndex = tabs.length - 1;
+                          status = 'تم فتح مشروع التعلم في المحرر';
+                        });
+                        saveTabStateSilently();
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                  ));
+                }),
+                item(Icons.tune_rounded, 'إعدادات مساحة العمل', _showWorkspaceSettings),
+                item(Icons.palette_rounded, 'تبديل المظهر', BishoThemeController.toggle),
+                item(Icons.info_outline_rounded, 'حول Bisho IDE', _showEditorInfoDialog),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+            child: Row(children: [
+              const Icon(Icons.circle, color: Color(0xFF34D399), size: 9),
+              const SizedBox(width: 8),
+              Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFF8FA8C4), fontSize: 10)),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (tabs.isEmpty) {
@@ -6354,17 +6519,24 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-        drawer: _editorFullScreen || !explorerVisible
+        endDrawer: _editorFullScreen
             ? null
             : Drawer(
-                width: 320,
-                backgroundColor: const Color(0xFF111827),
+                width: 304,
+                backgroundColor: const Color(0xFF08152B),
                 child: Theme(
                   data: BishoTheme.darkTheme,
-                  child: SafeArea(child: buildExplorer()),
+                  child: SafeArea(child: _buildNavigationDrawer()),
                 ),
               ),
         appBar: _editorFullScreen ? null : AppBar(
+          leading: Builder(
+            builder: (drawerContext) => IconButton(
+              tooltip: 'القائمة الرئيسية',
+              icon: const Icon(Icons.menu_rounded, size: 29),
+              onPressed: () => Scaffold.of(drawerContext).openEndDrawer(),
+            ),
+          ),
           backgroundColor: const Color(0xFF101B2D),
           elevation: 0,
           scrolledUnderElevation: 0,
