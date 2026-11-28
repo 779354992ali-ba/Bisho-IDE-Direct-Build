@@ -334,52 +334,69 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     ]));
   }
   Widget _quizCard() {
-    final questions = <String, Map<String, Object>>{
-      'Python': {'q': 'ما وظيفة print في Python؟', 'o': ['تعريف متغير', 'عرض النتيجة', 'إنشاء حلقة'], 'a': 'عرض النتيجة', 'why': 'تستخدم print لعرض النصوص والقيم في المخرجات.'},
-      'Dart': {'q': 'من أين يبدأ تنفيذ برنامج Dart؟', 'o': ['start()', 'main()', 'run()'], 'a': 'main()', 'why': 'الدالة main هي نقطة بداية تنفيذ تطبيق Dart.'},
-      'JavaScript': {'q': 'أي كلمة تعرّف قيمة ثابتة؟', 'o': ['const', 'var فقط', 'static'], 'a': 'const', 'why': 'const تعرّف ارتباطاً لا يمكن إعادة إسناده.'},
-      'HTML / CSS': {'q': 'ما وظيفة CSS؟', 'o': ['تنسيق الصفحة', 'تخزين البيانات', 'تشغيل الخادم'], 'a': 'تنسيق الصفحة', 'why': 'CSS تتحكم في الألوان والتخطيط والمسافات ومظهر عناصر الصفحة.'},
-      'Flutter': {'q': 'ما الوحدة الأساسية لبناء واجهة Flutter؟', 'o': ['Widget', 'Activity', 'Servlet'], 'a': 'Widget', 'why': 'واجهة Flutter تتكون من Widgets متداخلة.'},
-      'SQL': {'q': 'أي أمر يقرأ البيانات من جدول؟', 'o': ['SELECT', 'DELETE', 'UPDATE'], 'a': 'SELECT', 'why': 'SELECT يسترجع الصفوف والأعمدة من قاعدة البيانات.'},
+    final questions = <String, List<Map<String, Object>>>{
+      'Python': [
+        {'q': 'ما وظيفة print؟', 'o': ['تعريف متغير', 'عرض النتيجة', 'إنشاء حلقة'], 'a': 'عرض النتيجة', 'why': 'print تعرض النصوص والقيم.'},
+        {'q': 'أي كلمة تبدأ تعريف دالة؟', 'o': ['def', 'class فقط', 'loop'], 'a': 'def', 'why': 'def تبدأ تعريف الدالة في Python.'},
+        {'q': 'ما نوع البيانات الذي يحفظ عدة عناصر مرتبة؟', 'o': ['list', 'int', 'bool'], 'a': 'list', 'why': 'القائمة تحفظ مجموعة عناصر بترتيب.'},
+        {'q': 'أي كلمة تختبر شرطاً؟', 'o': ['if', 'print', 'input'], 'a': 'if', 'why': 'if تنفذ كتلة عند تحقق الشرط.'},
+      ],
+      'Dart': [
+        {'q': 'من أين يبدأ تنفيذ Dart؟', 'o': ['start()', 'main()', 'run()'], 'a': 'main()', 'why': 'main هي نقطة بداية التنفيذ.'},
+        {'q': 'أي نوع يخزن نصاً؟', 'o': ['String', 'int', 'double'], 'a': 'String', 'why': 'String يمثل النصوص.'},
+        {'q': 'ما الذي تعيده الدالة؟', 'o': ['return', 'import', 'void فقط'], 'a': 'return', 'why': 'return تعيد قيمة من الدالة.'},
+        {'q': 'ما الكلمة المستخدمة لتعريف قالب كائن؟', 'o': ['class', 'for', 'switch'], 'a': 'class', 'why': 'class يعرّف نوعاً وكائناً.'},
+      ],
+      'JavaScript': [
+        {'q': 'أي كلمة تعرّف قيمة لا يعاد إسنادها؟', 'o': ['const', 'let', 'while'], 'a': 'const', 'why': 'const تمنع إعادة إسناد المتغير.'},
+        {'q': 'أي دالة تطبع في console؟', 'o': ['console.log', 'print', 'echo'], 'a': 'console.log', 'why': 'console.log تعرض القيم في وحدة التحكم.'},
+        {'q': 'ما الذي يضيف عنصراً إلى المصفوفة؟', 'o': ['push', 'pop فقط', 'join'], 'a': 'push', 'why': 'push تضيف عنصراً في نهاية المصفوفة.'},
+        {'q': 'أي واجهة تستهدف عناصر الصفحة؟', 'o': ['DOM', 'SQL', 'JVM'], 'a': 'DOM', 'why': 'DOM يمثل بنية مستند HTML.'},
+      ],
+      'HTML / CSS': [
+        {'q': 'ما وظيفة HTML؟', 'o': ['بنية الصفحة', 'تنسيق الألوان', 'قاعدة البيانات'], 'a': 'بنية الصفحة', 'why': 'HTML يحدد بنية ومحتوى الصفحة.'},
+        {'q': 'ما وظيفة CSS؟', 'o': ['تنسيق الصفحة', 'تخزين البيانات', 'تشغيل الخادم'], 'a': 'تنسيق الصفحة', 'why': 'CSS تتحكم في مظهر الصفحة.'},
+        {'q': 'أي وسم ينشئ حقلاً للإدخال؟', 'o': ['input', 'footer', 'title'], 'a': 'input', 'why': 'input ينشئ عنصر إدخال.'},
+        {'q': 'أي خاصية تفعّل CSS Grid؟', 'o': ['display: grid', 'position: fixed', 'float: left'], 'a': 'display: grid', 'why': 'display: grid يحول الحاوية إلى شبكة.'},
+      ],
+      'Flutter': [
+        {'q': 'ما الوحدة الأساسية لبناء واجهة Flutter؟', 'o': ['Widget', 'Activity', 'Servlet'], 'a': 'Widget', 'why': 'واجهة Flutter تتكون من Widgets.'},
+        {'q': 'ما وظيفة Scaffold؟', 'o': ['هيكل الشاشة', 'تخزين SQL', 'إدارة الشبكة'], 'a': 'هيكل الشاشة', 'why': 'Scaffold يوفر هيكل صفحة Material.'},
+      ],
+      'SQL': [
+        {'q': 'أي أمر ينشئ جدولاً؟', 'o': ['CREATE TABLE', 'SELECT', 'UPDATE'], 'a': 'CREATE TABLE', 'why': 'CREATE TABLE ينشئ جدولاً جديداً.'},
+        {'q': 'أي أمر يقرأ البيانات؟', 'o': ['SELECT', 'DELETE', 'DROP'], 'a': 'SELECT', 'why': 'SELECT يسترجع البيانات من الجداول.'},
+      ],
     };
-    final q = questions[track.name]!;
+    final trackQuestions = questions[track.name]!;
+    final q = trackQuestions[lessonIndex % trackQuestions.length];
     final options = q['o'] as List<String>;
     final answer = q['a'] as String;
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(color: const Color(0xFF101B2D), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF2A405A))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [Icon(Icons.quiz_outlined, color: blue), SizedBox(width: 8), Text('اختبر فهمك', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15))]),
+        const Row(children: [Icon(Icons.quiz_outlined, color: blue), SizedBox(width: 8), Text('اختبار هذا الدرس', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15))]),
         const SizedBox(height: 10),
         Text(q['q'] as String, style: const TextStyle(color: Color(0xFFC7D4E5), fontSize: 13)),
         const SizedBox(height: 8),
-        ...options.map((option) => Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: InkWell(
-            onTap: quizAnswered ? null : () => setState(() { selectedQuiz = option; quizAnswered = true; }),
-            borderRadius: BorderRadius.circular(10),
-            child: Container(width: double.infinity, padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: selectedQuiz == option ? (option == answer ? const Color(0xFF123C32) : const Color(0xFF49252B)) : const Color(0xFF080D19),
-                borderRadius: BorderRadius.circular(10), border: Border.all(color: selectedQuiz == option ? (option == answer ? const Color(0xFF4ADE80) : const Color(0xFFF87171)) : const Color(0xFF26374E))),
-              child: Text(option, style: const TextStyle(color: Colors.white, fontSize: 12)),
-            ),
+        ...options.map((option) => Padding(padding: const EdgeInsets.only(bottom: 6), child: InkWell(
+          onTap: quizAnswered ? null : () => setState(() { selectedQuiz = option; quizAnswered = true; }),
+          borderRadius: BorderRadius.circular(10),
+          child: Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(
+            color: selectedQuiz == option ? (option == answer ? const Color(0xFF123C32) : const Color(0xFF49252B)) : const Color(0xFF080D19),
+            borderRadius: BorderRadius.circular(10), border: Border.all(color: selectedQuiz == option ? (option == answer ? const Color(0xFF4ADE80) : const Color(0xFFF87171)) : const Color(0xFF26374E))),
+            child: Text(option, style: const TextStyle(color: Colors.white, fontSize: 12)),
           ),
-        )),
-        if (quizAnswered) Padding(
-          padding: const EdgeInsets.only(top: 5),
-          child: Text(selectedQuiz == answer ? 'إجابة صحيحة! ${q['why']}' : 'ليست الإجابة الصحيحة. الإجابة: $answer. ${q['why']}',
-            style: TextStyle(color: selectedQuiz == answer ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24), fontSize: 12, height: 1.6)),
-        ),
-        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-          onPressed: () => setState(() { selectedQuiz = null; quizAnswered = false; }),
-          icon: const Icon(Icons.refresh, size: 17), label: const Text('إعادة الاختبار'),
-          style: TextButton.styleFrom(foregroundColor: blue),
-        )),
+        ))),
+        if (quizAnswered) Padding(padding: const EdgeInsets.only(top: 5), child: Text(
+          selectedQuiz == answer ? 'إجابة صحيحة! ${q['why']}' : 'إجابة غير صحيحة. الإجابة: $answer. ${q['why']}',
+          style: TextStyle(color: selectedQuiz == answer ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24), fontSize: 12, height: 1.6))),
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setState(() { selectedQuiz = null; quizAnswered = false; }),
+          icon: const Icon(Icons.refresh, size: 17), label: const Text('إعادة الاختبار'), style: TextButton.styleFrom(foregroundColor: blue))),
       ]),
     );
   }
-
   Widget _lessonCard() => Container(
     padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(
