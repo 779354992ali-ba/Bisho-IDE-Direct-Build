@@ -7090,8 +7090,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       child: InkWell(
         onTap: action.onTap,
         borderRadius: BorderRadius.circular(16),
-        child: Ink(
+        child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 78),
+          child: Ink(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
@@ -7134,6 +7135,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             )),
             Icon(Icons.arrow_back_ios_new_rounded, size: 13, color: action.color.withValues(alpha: .75)),
           ]),
+          ),
         ),
       ),
     );
