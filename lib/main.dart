@@ -1487,6 +1487,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (existingIndex != -1) {
         selectTab(existingIndex);
         if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+        _openEditorAfterFileSelection();
         return;
       }
 
@@ -1508,6 +1509,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       await _snapshotTabVersion(tabs.last, label: 'عند الفتح');
       await saveTabStateSilently();
+      _openEditorAfterFileSelection();
     } catch (e) {
       showMessage('تعذر فتح الملف: $e');
     }
