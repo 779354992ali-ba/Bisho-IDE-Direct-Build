@@ -6431,9 +6431,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 item(Icons.folder_copy_rounded, 'المشاريع والملفات', showProjectManager),
                 item(Icons.code_rounded, 'المحرر', () {}),
                 section('التطوير والتشغيل'),
-                item(Icons.build_circle_rounded, 'البناء ومحرك Flutter', openFlutterPreview),
-                item(Icons.play_circle_fill_rounded, 'المعاينة والتشغيل', openLanguagePreview,
+                item(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview,
                   color: const Color(0xFF34D399)),
+                item(Icons.build_circle_rounded, 'البناء ومحرك Flutter', openFlutterPreview),
+                item(Icons.web_rounded, 'معاينة الويب', openLanguagePreview,
+                  color: const Color(0xFF38BDF8)),
                 item(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel),
                 section('الأدوات والإعدادات'),
                 item(Icons.widgets_rounded, 'جميع الأدوات', _openCommandPalette),
@@ -6821,6 +6823,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     ];
 
     final buildActions = <_DashboardAction>[
+      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview, green),
       _DashboardAction(Icons.build_circle_rounded, 'مركز البناء والمحرك', openFlutterPreview, blue),
     ];
 
