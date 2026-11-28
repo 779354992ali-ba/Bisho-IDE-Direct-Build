@@ -1750,6 +1750,32 @@ class MainActivity : FlutterActivity() {
         if (!persistentHome.exists() && !persistentHome.mkdirs()) throw IllegalStateException("تعذر إنشاء ذاكرة البناء المحلية.")
         val projectHost = File(smokeRoot, "project")
         if (!projectHost.mkdirs()) throw IllegalStateException("تعذر إنشاء مشروع Flutter التجريبي.")
+
+        // Some minimal ARM64 rootfs builds omit coreutils' id binary even though
+        // Flutter's shell helpers call "id -u". Supply a tiny root-compatible
+        // fallback only when the real guest binary is absent.
+        val helperBin = File(persistentHome, "bin")
+        if (!helperBin.exists() && !helperBin.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء أدوات مساعدة لبيئة Flutter.")
+        }
+        val guestId = listOf(File(rootfs, "usr/bin/id"), File(rootfs, "bin/id"))
+            .any { it.isFile && it.canExecute() }
+        if (!guestId) {
+            val idShim = File(helperBin, "id")
+            idShim.writeText(
+                "#!/bin/sh\\n" +
+                    "case \\"\\${1:-}\\\" in\\n" +
+                    "  -u) echo 0 ;;\\n" +
+                    "  -g|-G) echo 0 ;;\\n" +
+                    "  -un|-gn) echo root ;;\\n" +
+                    "  *) echo 'uid=0(root) gid=0(root) groups=0(root)' ;;\\n" +
+                    "esac\\n"
+            )
+            if (!idShim.setExecutable(true, false) && !idShim.canExecute()) {
+                throw IllegalStateException("تعذر تجهيز بديل id داخل بيئة الاختبار.")
+            }
+        }
+
         val gradleProperties = File(persistentHome, ".gradle/gradle.properties")
         gradleProperties.parentFile?.let { if (!it.exists() && !it.mkdirs()) throw IllegalStateException("تعذر إنشاء إعدادات Gradle.") }
         val script = """
@@ -1764,7 +1790,7 @@ class MainActivity : FlutterActivity() {
             export FLUTTER_SUPPRESS_ANALYTICS=true
             export CI=true
             export JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2'
-            export PATH='${flutterBin}:${javaBin}:${sdkGuest}/cmdline-tools/latest/bin:${sdkGuest}/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+            export PATH='/bisho-home/bin:${flutterBin}:${javaBin}:${sdkGuest}/cmdline-tools/latest/bin:${sdkGuest}/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
             test -x '${flutterGuest}'
             test -x '${javaGuest}'
             test -s '${sdkGuest}/licenses/android-sdk-license'
@@ -1790,7 +1816,12 @@ class MainActivity : FlutterActivity() {
             '${flutterGuest}' precache --android
             '${flutterGuest}' create --org com.bisho.engine --platforms=android --project-name bisho_engine_smoke --no-pub /bisho-engine-smoke/project
             cd /bisho-engine-smoke/project
-            '${flutterGuest}' pub get
+            # The generated template adds cupertino_icons/flutter_lints from pub.dev.
+            # The smoke app does not use either package; keep its dependency graph
+            # limited to Flutter SDK packages so installation is not blocked by
+            # a transient pub.dev DNS/socket failure.
+            sed -i '/^[[:space:]]*cupertino_icons:/d; /^[[:space:]]*flutter_lints:/d' pubspec.yaml
+            '${flutterGuest}' pub get --offline
             '${flutterGuest}' build apk --debug --target-platform android-arm64
             APK=build/app/outputs/flutter-apk/app-debug.apk
             test -s "${'$'}APK"
@@ -2567,7 +2598,7 @@ class MainActivity : FlutterActivity() {
             ?: throw IllegalStateException("لا توجد شبكة نشطة لاختبار تنزيل حزم Flutter.")
         val linkProperties = connectivity.getLinkProperties(network)
             ?: throw IllegalStateException("تعذر قراءة إعدادات DNS للشبكة النشطة.")
-        val dnsServers = linkProperties.dnsServers.mapNotNull { it.hostAddress?.substringBefore('%') }
+        val dnsServers = linkProperties.dnsServers.mapNotNull { it.hostAddress }
             .filter { it.isNotBlank() }.distinct()
         if (dnsServers.isEmpty()) throw IllegalStateException("الشبكة النشطة لا تعلن خوادم DNS قابلة للاستخدام.")
         val etc = File(rootfs, "etc").canonicalFile
@@ -2579,6 +2610,38 @@ class MainActivity : FlutterActivity() {
         FileOutputStream(resolver, false).use { output ->
             output.write(content.toByteArray(Charsets.UTF_8))
             output.fd.sync()
+        }
+
+        // Android's resolver can reach networks that a guest libc resolver cannot
+        // reach directly (notably scoped IPv6/private-DNS configurations). Resolve
+        // the known Flutter/Gradle repositories through Android's active Network
+        // and seed the guest hosts file as a fallback; these entries are refreshed
+        // on every probe and are never shipped in the engine archive.
+        val repositories = listOf(
+            "pub.dev", "storage.googleapis.com", "services.gradle.org",
+            "downloads.gradle.org", "repo.maven.apache.org", "repo1.maven.org",
+            "dl.google.com", "maven.google.com", "plugins.gradle.org",
+            "plugins-artifacts.gradle.org", "github.com", "objects.githubusercontent.com",
+            "raw.githubusercontent.com"
+        )
+        val hostEntries = StringBuilder()
+        for (host in repositories) {
+            try {
+                network.getAllByName(host).forEach { address ->
+                    hostEntries.append(address.hostAddress.substringBefore('%'))
+                        .append(' ').append(host).append('\n')
+                }
+            } catch (error: Exception) {
+                emitBuildEvent("تعذر حل اسم المستودع $host عبر DNS الخاص بـAndroid: ${error.message ?: "غير معروف"}", true)
+            }
+        }
+        if (hostEntries.isNotEmpty()) {
+            val hosts = File(etc, "hosts")
+            val existing = if (hosts.isFile) hosts.readText() else "127.0.0.1 localhost\\n::1 localhost\\n"
+            FileOutputStream(hosts, false).use { output ->
+                output.write((existing.trimEnd() + "\\n" + hostEntries.toString()).toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
         }
     }
 
