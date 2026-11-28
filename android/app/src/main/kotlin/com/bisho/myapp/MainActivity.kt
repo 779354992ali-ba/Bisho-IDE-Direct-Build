@@ -113,6 +113,17 @@ class MainActivity : FlutterActivity() {
                 }
                 override fun onCancel(arguments: Any?) { buildEventSink = null }
             })
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/app_lifecycle")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "minimizeApp" -> {
+                        runOnUiThread {
+                            result.success(moveTaskToBack(true))
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, localBuildChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
