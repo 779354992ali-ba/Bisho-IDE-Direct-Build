@@ -525,15 +525,13 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
     String selectedHtmlPath,
   ) async {
     await for (final entity in root.list(followLinks: false)) {
-      if (entity is File) {
-        final name = entity.uri.pathSegments.isEmpty
-            ? ''
-            : entity.uri.pathSegments.last.toLowerCase();
-        if (name == 'index.html' || name == 'index.htm') {
-          return name == 'index.html' || name == 'index.htm'
-              ? entity.path.substring(root.path.length + 1)
-              : selectedHtmlPath;
-        }
+      if (entity is! File) continue;
+      final name = entity.uri.pathSegments.isEmpty
+          ? ''
+          : entity.uri.pathSegments.last.toLowerCase();
+      if ((name == 'index.html' || name == 'index.htm') &&
+          await entity.exists()) {
+        return entity.path.substring(root.path.length + 1);
       }
     }
     return selectedHtmlPath;
@@ -542,7 +540,7 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
   ContentType _contentTypeFor(File file) {
     final name = file.path.toLowerCase();
     final extension = name.contains('.') ? name.split('.').last : '';
-    const types = <String, ContentType>{
+    final types = <String, ContentType>{
       'html': ContentType('text', 'html', charset: 'utf-8'),
       'htm': ContentType('text', 'html', charset: 'utf-8'),
       'css': ContentType('text', 'css', charset: 'utf-8'),
@@ -575,7 +573,7 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
     Directory root,
   ) async {
     final response = request.response;
-    response.headers.set(HttpHeaders.xContentTypeOptionsHeader, 'nosniff');
+    response.headers.set('X-Content-Type-Options', 'nosniff');
     response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
 
     if (request.method != 'GET' && request.method != 'HEAD') {
@@ -658,7 +656,7 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
     _previewServer = server;
     _previewBaseUri = Uri(
       scheme: 'http',
-      host: 'localhost',
+      host: '127.0.0.1',
       port: server.port,
     );
 
