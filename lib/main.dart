@@ -89,6 +89,7 @@ import 'core/services/local_code_assistant.dart';
 import 'core/services/editor_minimap_model.dart';
 import 'features/terminal/bisho_terminal_panel.dart';
 import 'features/tools/ide_tool_sheets.dart';
+import 'features/tools/api_workbench_screen.dart';
 import 'core/services/file_version_history.dart';
 
 const MethodChannel _appLifecycleChannel =
@@ -6662,6 +6663,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _DashboardAction(Icons.account_tree_rounded, 'مستكشف شجرة Widgets', _openWidgetTreeInspector, cyan),
       _DashboardAction(Icons.inventory_2_rounded, 'مدير حزم Flutter وDart', _openFlutterPackageManager, blue),
       _DashboardAction(Icons.smart_toy_rounded, 'مساعد الكود المحلي', _openLocalCodeAssistant, violet),
+      _DashboardAction(Icons.api_rounded, 'مختبر واجهات API', () {
+        Navigator.of(context).push(_DarkPageRoute<void>(
+          builder: (_) => const ApiWorkbenchScreen(),
+        ));
+      }, blue),
       _DashboardAction(Icons.code_rounded, 'اللغات والقدرات المدعومة', _showLanguageCapabilities, cyan),
       _DashboardAction(Icons.info_outline_rounded, 'معلومات المحرر', _showEditorInfoDialog, blue),
     ];
