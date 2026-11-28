@@ -301,10 +301,12 @@ class MainActivity : FlutterActivity() {
     }
 
 
-    private fun beginBackgroundWork() {
+    private fun beginBackgroundWork(keepCpuAwake: Boolean = false) {
+        val intent = Intent(this, BishoBackgroundService::class.java).apply {
+            if (keepCpuAwake) action = BishoBackgroundService.ACTION_KEEP_CPU_AWAKE
+        }
         if (backgroundTaskCount.incrementAndGet() == 1) {
             try {
-                val intent = Intent(this, BishoBackgroundService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     startForegroundService(intent)
                 } else {
@@ -314,10 +316,23 @@ class MainActivity : FlutterActivity() {
                 backgroundTaskCount.decrementAndGet()
                 throw error
             }
+        } else if (keepCpuAwake) {
+            startService(intent)
         }
     }
 
-    private fun endBackgroundWork() {
+    private fun endBackgroundWork(keepCpuAwake: Boolean = false) {
+        if (keepCpuAwake) {
+            try {
+                startService(
+                    Intent(this, BishoBackgroundService::class.java).apply {
+                        action = BishoBackgroundService.ACTION_ALLOW_CPU_SLEEP
+                    }
+                )
+            } catch (_: Exception) {
+                // stopService below still releases the lock if this was the final task.
+            }
+        }
         val remaining = backgroundTaskCount.decrementAndGet()
         if (remaining <= 0) {
             backgroundTaskCount.set(0)
@@ -326,13 +341,13 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun executeBackgroundTask(task: () -> Unit) {
-        beginBackgroundWork()
+        beginBackgroundWork(keepCpuAwake = true)
         try {
             buildExecutor.execute {
                 try {
                     task()
                 } finally {
-                    endBackgroundWork()
+                    endBackgroundWork(keepCpuAwake = true)
                 }
             }
         } catch (error: RuntimeException) {
