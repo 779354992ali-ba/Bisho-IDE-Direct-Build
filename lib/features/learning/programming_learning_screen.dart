@@ -213,7 +213,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           const SizedBox(height: 10),
           ...List.generate(track.lessons.length, (i) {
             final item = track.lessons[i];
-            if (search.trim().isNotEmpty && !item.title.toLowerCase().contains(search.trim().toLowerCase())) return const SizedBox.shrink();
+            if (search.trim().isNotEmpty && !(item.title + ' ' + item.explanation + ' ' + item.challenge).toLowerCase().contains(search.trim().toLowerCase())) return const SizedBox.shrink();
             final selected = i == lessonIndex, completed = done.contains(item.id);
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -237,7 +237,11 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
             );
           }),
           const SizedBox(height: 9),
+          _lessonNavigation(),
+          const SizedBox(height: 9),
           _lessonCard(),
+          const SizedBox(height: 14),
+          _commonErrorsCard(),
           const SizedBox(height: 14),
           _quizCard(),
           const SizedBox(height: 23),
@@ -301,6 +305,31 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     ],
   );
 
+  Widget _lessonNavigation() {
+    final hasPrevious = lessonIndex > 0;
+    final hasNext = lessonIndex < track.lessons.length - 1;
+    return Row(children: [
+      Expanded(child: OutlinedButton.icon(onPressed: hasPrevious ? () => chooseLesson(lessonIndex - 1) : null, icon: const Icon(Icons.arrow_forward, size: 17), label: const Text('الدرس السابق'), style: OutlinedButton.styleFrom(foregroundColor: blue))),
+      const SizedBox(width: 8),
+      Text('${lessonIndex + 1} / ${track.lessons.length}', style: const TextStyle(color: muted, fontWeight: FontWeight.w700)),
+      const SizedBox(width: 8),
+      Expanded(child: FilledButton.icon(onPressed: hasNext ? () => chooseLesson(lessonIndex + 1) : null, icon: const Icon(Icons.arrow_back, size: 17), label: const Text('الدرس التالي'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF087EAC)))),
+    ]);
+  }
+
+  Widget _commonErrorsCard() {
+    final tips = <String, List<String>>{
+      'Python': ['IndentationError: وحّد المسافات البادئة داخل الكتلة.', 'NameError: تحقق من تعريف المتغير وتهجئة اسمه.', 'TypeError: تحقق من توافق الأنواع قبل تنفيذ العملية.'],
+      'Dart': ['Expected ;: أضف الفاصلة المنقوطة في نهاية التعليمة.', 'Undefined name: عرّف الاسم أو صحح تهجئته.', 'Type mismatch: استخدم النوع الصحيح أو التحويل المناسب.'],
+      'JavaScript': ['ReferenceError: تحقق من تعريف المتغير ونطاقه.', 'TypeError: افحص القيمة قبل استدعاء خصائصها.', 'Unexpected token: راجع الأقواس والفواصل والاقتباسات.'],
+      'HTML / CSS': ['عنصر لا يظهر: تحقق من إغلاق الوسوم وصحة المحدد.', 'CSS لا يعمل: افحص اسم class ورابط ملف التنسيق.', 'تداخل العناصر: راجع ترتيب الوسوم وبنية الصفحة.'],
+    };
+    return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF211D2B), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF59415A))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Row(children: [Icon(Icons.build_circle_outlined, color: Color(0xFFFBBF24)), SizedBox(width: 8), Text('أخطاء شائعة وكيفية إصلاحها', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800))]),
+      const SizedBox(height: 8),
+      ...(tips[track.name] ?? const <String>['راجع رسالة الخطأ ورقم السطر.', 'تحقق من أسماء المتغيرات والأقواس والفواصل.']).map((tip) => Padding(padding: const EdgeInsets.only(bottom: 5), child: Text('• ' + tip, style: const TextStyle(color: Color(0xFFD6C9DE), fontSize: 12, height: 1.5)))),
+    ]));
+  }
   Widget _quizCard() {
     final questions = <String, Map<String, Object>>{
       'Python': {'q': 'ما وظيفة print في Python؟', 'o': ['تعريف متغير', 'عرض النتيجة', 'إنشاء حلقة'], 'a': 'عرض النتيجة', 'why': 'تستخدم print لعرض النصوص والقيم في المخرجات.'},
