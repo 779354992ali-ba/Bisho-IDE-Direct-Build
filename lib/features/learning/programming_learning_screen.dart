@@ -153,60 +153,67 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
 
   List<String> _analyzeCode(String source) {
     final errors = <String>[];
-    final code = source.trim();
-    if (code.isEmpty) return ['اكتب حلاً قبل التحقق.'];
-
-    // Lightweight structural analysis only; this is not a language runtime.
+    if (source.trim().isEmpty) return ['اكتب حلاً قبل التحقق.'];
     final stack = <String>[];
     String? quote;
     var escaped = false;
     var line = 1;
-    var inLineComment = false;
-    var inBlockComment = false;
+    var lineComment = false;
     for (var i = 0; i < source.length; i++) {
       final ch = source[i];
       final next = i + 1 < source.length ? source[i + 1] : '';
-      if (ch == '\n') {
-        line++;
-        inLineComment = false;
-        continue;
-      }
-      if (inLineComment) continue;
-      if (inBlockComment) {
-        if (ch == '*' && next == '/') { inBlockComment = false; }
-        continue;
-      }
+      if (ch == String.fromCharCode(10)) { line++; lineComment = false; continue; }
+      if (lineComment) continue;
       if (quote != null) {
         if (escaped) { escaped = false; continue; }
-        if (ch == r'\\') { escaped = true; continue; }
+        if (ch == String.fromCharCode(92)) { escaped = true; continue; }
         if (ch == quote) quote = null;
         continue;
       }
-      if ((ch == '/' && next == '/') || (ch == '#' && (track.name == 'Python' || track.name == 'SQL'))) {
-        inLineComment = true;
-        continue;
-      }
-      if (ch == '/' && next == '*') { inBlockComment = true; continue; }
-      if (ch == '"' || ch == "'" || ch == '`') { quote = ch; continue; }
+      if ((ch == '/' && next == '/') || (ch == '#' && (track.name == 'Python' || track.name == 'SQL'))) { lineComment = true; continue; }
+      if (ch == '"' || ch == "'" || ch == String.fromCharCode(96)) { quote = ch; continue; }
       if ('([{'.contains(ch)) { stack.add(ch); continue; }
       if (')]}'.contains(ch)) {
-        if (stack.isEmpty) {
-          errors.add('السطر $line: قوس إغلاق $ch دون قوس افتتاح.');
-        } else {
+        if (stack.isEmpty) { errors.add('السطر $line: قوس إغلاق دون افتتاح.'); }
+        else {
           final open = stack.removeLast();
-          final matches = (open == '(' && ch == ')') || (open == '[' && ch == ']') || (open == '{' && ch == '}');
-          if (!matches) errors.add('السطر $line: الأقواس غير متطابقة ($open و$ch).');
+          final valid = (open == '(' && ch == ')') || (open == '[' && ch == ']') || (open == '{' && ch == '}');
+          if (!valid) errors.add('السطر $line: الأقواس غير متطابقة.');
         }
       }
     }
     if (quote != null) errors.add('يوجد نص لم يُغلق بعلامة اقتباس.');
-    if (inBlockComment) errors.add('تعليق متعدد الأسطر لم يُغلق.');
     if (stack.isNotEmpty) errors.add('يوجد قوس افتتاح دون إغلاق.');
-
-    final lower = code.toLowerCase();
     if (track.name == 'Python') {
-      final badBlock = RegExp(r'^\\s*(if|elif|else|for|while|def|class|try|except|finally|with)\\b[^\\n]*[^:]\\s*
+      for (final rawLine in source.split(String.fromCharCode(10))) {
+        final item = rawLine.trim();
+        final blockStart = item.startsWith('if ') || item.startsWith('elif ') || item == 'else' || item.startsWith('for ') || item.startsWith('while ') || item.startsWith('def ') || item.startsWith('class ') || item == 'try' || item.startsWith('except');
+        if (blockStart && !item.endsWith(':')) { errors.add('قد ينقص الرمز : في نهاية السطر: $item'); break; }
+      }
+    } else if (track.name == 'SQL') {
+      final lower = source.toLowerCase();
+      if (lower.contains('select') && !lower.contains('from')) errors.add('استعلام SELECT يحتاج عادةً إلى FROM لتحديد الجدول.');
+      if ((lower.contains('create table') || lower.contains('insert into') || lower.contains('update ')) && !source.trimRight().endsWith(';')) errors.add('تأكد من إنهاء تعليمة SQL بالفاصلة المنقوطة ;');
+    } else if (track.name == 'HTML / CSS') {
+      if (source.contains('<') && !source.contains('>')) errors.add('يبدو أن هناك وسم HTML غير مكتمل؛ تحقق من الرمز >.');
+      if (source.contains('style') && source.contains('{') && !source.contains('}')) errors.add('كتلة CSS تحتاج إلى قوس إغلاق }.');
+    }
+    for (final required in lesson.required) {
+      if (!source.toLowerCase().contains(required.toLowerCase())) errors.add('العنصر المطلوب غير موجود: $required');
+    }
+    return errors.take(5).toList();
+  }
 
+  void verify() {
+    final errors = _analyzeCode(editor.text);
+    final ok = errors.isEmpty;
+    setState(() {
+      feedback = ok ? 'اجتاز الفحص البنيوي ومتطلبات التمرين. لم يتم تشغيل الكود فعلياً.' : errors.map((e) => '• $e').join(String.fromCharCode(10));
+      if (ok) done.add(lesson.id); else done.remove(lesson.id);
+      drafts[lesson.id] = editor.text;
+    });
+    _queueSave();
+  }
   @override
   Widget build(BuildContext context) {
     final total = tracks.fold<int>(0, (n, t) => n + t.lessons.length);
