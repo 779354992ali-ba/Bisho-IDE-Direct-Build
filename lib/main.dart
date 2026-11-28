@@ -6977,27 +6977,46 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Widget _dashboardCategoryChip(int index, IconData icon, String label) {
     final selected = _dashboardToolTab == index;
     return Material(
-      color: selected ? const Color(0xFF16466A) : const Color(0xFF17263A),
-      borderRadius: BorderRadius.circular(12),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: () => setState(() => _dashboardToolTab = index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
+            gradient: selected
+                ? const LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [Color(0xFF17618A), Color(0xFF263B83), Color(0xFF422C78)],
+                  )
+                : const LinearGradient(
+                    colors: [Color(0xFF17263A), Color(0xFF111C2E)],
+                  ),
             border: Border.all(
-              color: selected ? const Color(0xFF38BDF8) : const Color(0xFF344B68),
+              color: selected ? const Color(0xFF65D5FF) : const Color(0xFF344B68),
             ),
+            boxShadow: selected
+                ? const [BoxShadow(color: Color(0x3326B9F4), blurRadius: 14, offset: Offset(0, 4))]
+                : const [],
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 17, color: selected ? const Color(0xFF7DD3FC) : const Color(0xFF9BAFCB)),
+            Icon(icon, size: 17, color: selected ? Colors.white : const Color(0xFF9BAFCB)),
             const SizedBox(width: 7),
             Text(label, style: TextStyle(
               color: selected ? Colors.white : const Color(0xFFB7C7DB),
               fontSize: 11,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
             )),
+            if (selected) ...[
+              const SizedBox(width: 5),
+              Container(width: 5, height: 5, decoration: const BoxDecoration(
+                color: Color(0xFF7CF5D2), shape: BoxShape.circle)),
+            ],
           ]),
         ),
       ),
@@ -7065,37 +7084,55 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Widget _dashboardFeatureCard(_DashboardAction action) {
     return Material(
-      color: const Color(0xFF17263A),
-      borderRadius: BorderRadius.circular(14),
+      color: const Color(0xFF111C2D),
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: action.onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 72),
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          constraints: const BoxConstraints(minHeight: 78),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: const Color(0xFF344B68)),
+            borderRadius: BorderRadius.circular(16),
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [
+                action.color.withValues(alpha: .15),
+                const Color(0xFF17263A),
+                const Color(0xFF101827),
+              ],
+            ),
+            border: Border.all(color: action.color.withValues(alpha: .30)),
+            boxShadow: [
+              BoxShadow(color: action.color.withValues(alpha: .07), blurRadius: 13, offset: const Offset(0, 4)),
+            ],
           ),
           child: Row(children: [
             Container(
-              width: 35,
-              height: 35,
+              width: 39,
+              height: 39,
               decoration: BoxDecoration(
-                color: action.color.withValues(alpha: .13),
-                borderRadius: BorderRadius.circular(10),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [action.color.withValues(alpha: .28), action.color.withValues(alpha: .09)],
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: action.color.withValues(alpha: .32)),
               ),
-              child: Icon(action.icon, color: action.color, size: 19),
+              child: Icon(action.icon, color: action.color, size: 20),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 9),
             Expanded(child: Text(
               action.label,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.start,
-              style: const TextStyle(color: Color(0xFFE5EDF7), fontSize: 11, height: 1.28, fontWeight: FontWeight.w600),
+              style: const TextStyle(color: Color(0xFFEAF2FF), fontSize: 11, height: 1.28, fontWeight: FontWeight.w700),
             )),
-            const Icon(Icons.chevron_left_rounded, size: 17, color: Color(0xFF71839D)),
+            Icon(Icons.arrow_back_ios_new_rounded, size: 13, color: action.color.withValues(alpha: .75)),
           ]),
         ),
       ),
