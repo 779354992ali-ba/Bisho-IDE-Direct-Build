@@ -18,6 +18,7 @@ import android.os.PowerManager
  */
 class BishoBackgroundService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
+    private var cpuAwakeTaskCount = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -26,14 +27,14 @@ class BishoBackgroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(NOTIFICATION_ID, createNotification())
-        if (wakeLock?.isHeld != true) {
-            val powerManager = getSystemService(POWER_SERVICE) as PowerManager
-            wakeLock = powerManager.newWakeLock(
-                PowerManager.PARTIAL_WAKE_LOCK,
-                "$packageName:BishoBackgroundWork"
-            ).apply {
-                setReferenceCounted(false)
-                acquire()
+        when (intent?.action) {
+            ACTION_KEEP_CPU_AWAKE -> {
+                cpuAwakeTaskCount++
+                acquireCpuWakeLock()
+            }
+            ACTION_ALLOW_CPU_SLEEP -> {
+                cpuAwakeTaskCount = (cpuAwakeTaskCount - 1).coerceAtLeast(0)
+                if (cpuAwakeTaskCount == 0) releaseCpuWakeLock()
             }
         }
         return START_NOT_STICKY
@@ -42,11 +43,27 @@ class BishoBackgroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        releaseCpuWakeLock()
+        super.onDestroy()
+    }
+
+    private fun acquireCpuWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        wakeLock = powerManager.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "$packageName:BishoBackgroundWork"
+        ).apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+    }
+
+    private fun releaseCpuWakeLock() {
         wakeLock?.let { lock ->
             if (lock.isHeld) lock.release()
         }
         wakeLock = null
-        super.onDestroy()
     }
 
     private fun createNotificationChannel() {
@@ -91,6 +108,8 @@ class BishoBackgroundService : Service() {
     }
 
     companion object {
+        const val ACTION_KEEP_CPU_AWAKE = "com.bisho.myapp.action.KEEP_CPU_AWAKE"
+        const val ACTION_ALLOW_CPU_SLEEP = "com.bisho.myapp.action.ALLOW_CPU_SLEEP"
         private const val CHANNEL_ID = "bisho_background_work"
         private const val NOTIFICATION_ID = 2801
     }
