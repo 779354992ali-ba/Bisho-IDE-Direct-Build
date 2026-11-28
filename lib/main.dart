@@ -6386,7 +6386,22 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 if (value == 'new') createNewTab();
                 if (value == 'learning') {
                   Navigator.of(context).push(_DarkPageRoute<void>(
-                    builder: (_) => const ProgrammingLearningScreen(),
+                    builder: (_) => ProgrammingLearningScreen(
+                      onOpenInEditor: (language, fileName, code) async {
+                        if (!mounted) return;
+                        setState(() {
+                          tabs.add(createTab(
+                            fileName: fileName,
+                            language: language,
+                            code: code,
+                          ));
+                          activeIndex = tabs.length - 1;
+                          status = 'تم فتح مشروع التعلم في المحرر';
+                        });
+                        saveTabStateSilently();
+                        Navigator.of(context).pop();
+                      },
+                    ),
                   ));
                 }
                 if (value == 'new_project') createNewProject();
