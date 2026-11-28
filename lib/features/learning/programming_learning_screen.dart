@@ -739,7 +739,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         'void main() {\n  final score = 78;\n  if (score >= 50) { print("ناجح"); } else { print("راسب"); }\n}', ['if', 'else']),
       _Lesson('d4', 'الكلاسات والكائنات', '20 دقيقة', 'متوسط',
         'class قالب يجمع البيانات والسلوك. ننشئ كائناً من القالب باستخدام constructor.',
-        'class Student {\n  final String name;\n  Student(this.name);\n  void introduce() => print("Hello \\$name");\n}\nvoid main() {\n  final student = Student("Ali");\n  student.introduce();\n}',
+        'class Student {\n  final String name;\n  Student(this.name);\n  void introduce() => print("Hello \$name");\n}\nvoid main() {\n  final student = Student("Ali");\n  student.introduce();\n}',
         ['class يعرّف نوعاً جديداً.', 'constructor يهيئ خصائص الكائن.', 'introduce دالة مرتبطة بالكائن.'],
         'أضف خاصية age ودالة تعرض الاسم والعمر.',
         'class Student {\n  final String name;\n  Student(this.name);\n  void introduce() => print(name);\n}\nvoid main() { Student("Ali").introduce(); }', ['class', 'Student']),
