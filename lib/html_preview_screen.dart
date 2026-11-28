@@ -588,6 +588,7 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
       if (segments.any((part) =>
           part == '.' ||
           part == '..' ||
+          part.contains('/') ||
           part.contains('\\') ||
           part.contains('\u0000'))) {
         response.statusCode = HttpStatus.badRequest;
