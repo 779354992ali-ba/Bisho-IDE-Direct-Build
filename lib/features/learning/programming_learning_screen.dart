@@ -584,7 +584,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           style: FilledButton.styleFrom(backgroundColor: const Color(0xFF087EAC), foregroundColor: Colors.white),
         )),
         IconButton(
-          onPressed: () => setState(() { editor.text = lesson.starter; feedback = ''; }),
+          onPressed: () { setState(() { editor.text = lesson.starter; feedback = ''; drafts[lesson.id] = editor.text; }); _queueSave(); },
           tooltip: 'إعادة المثال', icon: const Icon(Icons.refresh, color: blue),
         ),
       ]),
