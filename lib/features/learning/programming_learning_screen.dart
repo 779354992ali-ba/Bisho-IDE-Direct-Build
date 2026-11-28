@@ -1,0 +1,423 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+class ProgrammingLearningScreen extends StatefulWidget {
+  const ProgrammingLearningScreen({super.key});
+  @override
+  State<ProgrammingLearningScreen> createState() => _ProgrammingLearningScreenState();
+}
+
+class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
+  static const blue = Color(0xFF38BDF8);
+  static const muted = Color(0xFF91A4BE);
+  final tracks = _tracks();
+  final done = <String>{};
+  late final TextEditingController editor;
+  int trackIndex = 0, lessonIndex = 0;
+  String feedback = '';
+  _Track get track => tracks[trackIndex];
+  _Lesson get lesson => track.lessons[lessonIndex];
+
+  @override
+  void initState() {
+    super.initState();
+    editor = TextEditingController(text: tracks.first.lessons.first.starter);
+  }
+  @override
+  void dispose() { editor.dispose(); super.dispose(); }
+
+  void chooseTrack(int i) => setState(() {
+    trackIndex = i; lessonIndex = 0; editor.text = lesson.starter; feedback = '';
+  });
+  void chooseLesson(int i) => setState(() {
+    lessonIndex = i; editor.text = lesson.starter; feedback = '';
+  });
+
+  Future<void> copy(String code) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('تم نسخ الكود'), behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  void verify() {
+    final ok = lesson.required.every((word) => editor.text.toLowerCase().contains(word.toLowerCase()));
+    setState(() {
+      feedback = ok ? 'أحسنت! العناصر المطلوبة موجودة في الكود.' : 'هناك عناصر ناقصة. راجع المطلوب وحاول مجدداً.';
+      if (ok) done.add(lesson.id);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = tracks.fold<int>(0, (n, t) => n + t.lessons.length);
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF080D19),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF101B2D), foregroundColor: Colors.white,
+          elevation: 0,
+          title: const Row(children: [
+            Icon(Icons.school_rounded, color: blue), SizedBox(width: 9),
+            Text('أكاديمية Bisho', style: TextStyle(fontWeight: FontWeight.w800)),
+          ]),
+        ),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          _hero(done.length, total),
+          const SizedBox(height: 22),
+          _heading('مسارات البرمجة', 'اختر اللغة وابدأ من الأساسيات'),
+          const SizedBox(height: 11),
+          SizedBox(height: 100, child: ListView.separated(
+            scrollDirection: Axis.horizontal, itemCount: tracks.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 9),
+            itemBuilder: (context, i) {
+              final t = tracks[i]; final selected = i == trackIndex;
+              return InkWell(
+                onTap: () => chooseTrack(i), borderRadius: BorderRadius.circular(15),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160), width: 112,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: selected ? const Color(0xFF15334A) : const Color(0xFF111C2E),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: selected ? blue : const Color(0xFF26374E)),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Icon(t.icon, color: t.color, size: 26),
+                      Text(t.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      Text(t.lessons.length.toString() + ' دروس',
+                        style: const TextStyle(color: muted, fontSize: 10)),
+                    ]),
+                ),
+              );
+            },
+          )),
+          const SizedBox(height: 21),
+          _heading('خطة ' + track.name, track.description),
+          const SizedBox(height: 10),
+          ...List.generate(track.lessons.length, (i) {
+            final item = track.lessons[i];
+            final selected = i == lessonIndex, completed = done.contains(item.id);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                onTap: () => chooseLesson(i),
+                tileColor: selected ? const Color(0xFF142B40) : const Color(0xFF111C2E),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  side: BorderSide(color: selected ? blue : const Color(0xFF26374E)),
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: completed ? const Color(0xFF123C32) : const Color(0xFF203149),
+                  child: Icon(completed ? Icons.check : Icons.menu_book_rounded,
+                    color: completed ? const Color(0xFF4ADE80) : blue, size: 19),
+                ),
+                title: Text(item.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                subtitle: Text(item.duration + ' • ' + item.level,
+                  style: const TextStyle(color: muted, fontSize: 11)),
+                trailing: const Icon(Icons.chevron_left, color: muted),
+              ),
+            );
+          }),
+          const SizedBox(height: 9),
+          _lessonCard(),
+          const SizedBox(height: 23),
+          _heading('مشاريع صغيرة', 'أفكار عملية مع خطوات وقوالب بداية'),
+          const SizedBox(height: 10),
+          ...track.projects.map(_projectCard),
+          const SizedBox(height: 15),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF132A27), borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF245247)),
+            ),
+            child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.lightbulb_outline, color: Color(0xFF4ADE80)), SizedBox(width: 9),
+              Expanded(child: Text(
+                'نصيحة: اكتب الأمثلة بنفسك، غيّر القيم، جرّب أخطاء مختلفة، ثم نفّذ المشروع دون النظر إلى القالب.',
+                style: TextStyle(color: Color(0xFFC5E5D7), fontSize: 12, height: 1.6),
+              )),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _hero(int completed, int total) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(20),
+      gradient: const LinearGradient(
+        colors: [Color(0xFF173B57), Color(0xFF17243B), Color(0xFF211F3D)],
+        begin: Alignment.topRight, end: Alignment.bottomLeft,
+      ),
+      border: Border.all(color: const Color(0xFF31506D)),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Row(children: [
+        Icon(Icons.auto_awesome, color: Color(0xFFFBBF24), size: 19), SizedBox(width: 7),
+        Text('تعلّم بالتدرّج وطبّق بنفسك',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+      ]),
+      const SizedBox(height: 8),
+      const Text('دروس عربية مبسطة وأمثلة مشروحة وتمارين ومشاريع صغيرة لبناء مهارتك خطوة بخطوة.',
+        style: TextStyle(color: Color(0xFFC3D2E5), height: 1.6, fontSize: 12)),
+      const SizedBox(height: 15),
+      ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
+        value: total == 0 ? 0 : completed / total, minHeight: 7,
+        backgroundColor: const Color(0xFF34445A), valueColor: const AlwaysStoppedAnimation(blue),
+      )),
+      const SizedBox(height: 6),
+      Text('$completed من $total درس مكتمل', style: const TextStyle(color: Colors.white, fontSize: 11)),
+    ]),
+  );
+
+  Widget _heading(String title, String subtitle) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 4),
+      Text(subtitle, style: const TextStyle(color: muted, fontSize: 11)),
+    ],
+  );
+
+  Widget _lessonCard() => Container(
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: const Color(0xFF101B2D), borderRadius: BorderRadius.circular(17),
+      border: Border.all(color: const Color(0xFF2A405A)),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.menu_book_rounded, color: blue), const SizedBox(width: 8),
+        Expanded(child: Text(lesson.title, style: const TextStyle(
+          color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
+        Text(lesson.level, style: const TextStyle(color: blue, fontSize: 10)),
+      ]),
+      const SizedBox(height: 10),
+      Text(lesson.explanation, style: const TextStyle(color: Color(0xFFC7D4E5), height: 1.8, fontSize: 13)),
+      const SizedBox(height: 13),
+      const Text('مثال عملي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 7),
+      Container(
+        width: double.infinity, padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF080D19), borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: const Color(0xFF26374E)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Align(alignment: Alignment.centerLeft, child: IconButton(
+            onPressed: () => copy(lesson.example), tooltip: 'نسخ المثال',
+            icon: const Icon(Icons.copy_rounded, color: blue, size: 18),
+          )),
+          SelectableText(lesson.example, textDirection: TextDirection.ltr,
+            style: const TextStyle(color: Color(0xFFB8E4FF), fontFamily: 'monospace', fontSize: 12, height: 1.6)),
+        ]),
+      ),
+      const SizedBox(height: 11),
+      const Text('الشرح خطوة بخطوة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 5),
+      ...lesson.points.map((p) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('• ', style: TextStyle(color: blue)),
+          Expanded(child: Text(p, style: const TextStyle(color: muted, fontSize: 12, height: 1.5))),
+        ]),
+      )),
+      const Divider(color: Color(0xFF26374E), height: 24),
+      const Text('تحدّيك العملي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 5),
+      Text(lesson.challenge, style: const TextStyle(color: muted, fontSize: 12, height: 1.6)),
+      const SizedBox(height: 9),
+      TextField(
+        controller: editor, minLines: 4, maxLines: 8, textDirection: TextDirection.ltr,
+        style: const TextStyle(color: Colors.white, fontFamily: 'monospace', fontSize: 12),
+        decoration: InputDecoration(
+          filled: true, fillColor: const Color(0xFF080D19), hintText: 'عدّل الكود هنا...',
+          hintStyle: const TextStyle(color: muted),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFF2A405A))),
+        ),
+      ),
+      const SizedBox(height: 9),
+      Row(children: [
+        Expanded(child: FilledButton.icon(
+          onPressed: verify, icon: const Icon(Icons.fact_check_rounded, size: 18),
+          label: const Text('تحقق من التمرين'),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF087EAC), foregroundColor: Colors.white),
+        )),
+        IconButton(
+          onPressed: () => setState(() { editor.text = lesson.starter; feedback = ''; }),
+          tooltip: 'إعادة المثال', icon: const Icon(Icons.refresh, color: blue),
+        ),
+      ]),
+      if (feedback.isNotEmpty) Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(feedback, style: TextStyle(
+          color: feedback.startsWith('أحسنت') ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24),
+          fontSize: 12, height: 1.5)),
+      ),
+      TextButton.icon(
+        onPressed: () => setState(() => done.add(lesson.id)),
+        icon: const Icon(Icons.check_circle_outline, size: 18),
+        label: const Text('تحديد الدرس كمكتمل'),
+        style: TextButton.styleFrom(foregroundColor: blue),
+      ),
+    ]),
+  );
+
+  Widget _projectCard(_Project p) => Container(
+    margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(
+      color: const Color(0xFF111C2E), borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFF26374E)),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(p.icon, color: blue, size: 25), const SizedBox(width: 9),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(p.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+          Text(p.level, style: const TextStyle(color: muted, fontSize: 10)),
+        ])),
+        IconButton(onPressed: () => copy(p.starter), tooltip: 'نسخ قالب المشروع',
+          icon: const Icon(Icons.copy_rounded, color: blue, size: 18)),
+      ]),
+      const SizedBox(height: 7),
+      Text(p.description, style: const TextStyle(color: Color(0xFFC3D2E5), fontSize: 12, height: 1.6)),
+      const SizedBox(height: 7),
+      const Text('خطوات التنفيذ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+      const SizedBox(height: 4),
+      ...p.steps.asMap().entries.map((e) => Padding(
+        padding: const EdgeInsets.only(bottom: 3),
+        child: Text(e.key.toString() + '. ' + e.value,
+          style: const TextStyle(color: muted, fontSize: 11, height: 1.5)),
+      )),
+      Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+        onPressed: () => copy(p.starter), icon: const Icon(Icons.code_rounded, size: 17),
+        label: const Text('نسخ قالب المشروع'),
+        style: OutlinedButton.styleFrom(foregroundColor: blue, side: const BorderSide(color: Color(0xFF31506D))),
+      )),
+    ]),
+  );
+
+  static List<_Track> _tracks() => [
+    _Track('Python', 'ابدأ البرمجة بأسلوب بسيط', Icons.terminal_rounded, const Color(0xFFFFD166), [
+      _Lesson('p1', 'المتغيرات والطباعة', '10 دقائق', 'مبتدئ',
+        'المتغير يخزن قيمة باسم واضح. print تعرض النصوص والأرقام.',
+        'name = "Ali"\nage = 20\nprint("Hello", name)\nprint(age)',
+        ['name يخزن نصاً وage يخزن عدداً.', 'علامات الاقتباس تحيط بالنص.', 'print تعرض النتيجة.'],
+        'غيّر الاسم والعمر وأضف سطراً يطبع مدينتك.',
+        'name = "Ali"\nage = 20\nprint(name)\nprint(age)', ['print', 'name']),
+      _Lesson('p2', 'الشروط والحلقات', '15 دقيقة', 'مبتدئ',
+        'if تختبر شرطاً، وfor تكرر الأوامر على عناصر القائمة.',
+        'score = 85\nif score >= 50:\n    print("ناجح")\nelse:\n    print("راسب")\nfor n in [1, 2, 3]:\n    print(n)',
+        ['>= تعني أكبر من أو يساوي.', 'else للحالة البديلة.', 'for تمر على عناصر القائمة.'],
+        'أضف شرطاً لدرجة 90 واجعل الحلقة تطبع أربعة أرقام.',
+        'score = 85\nif score >= 50:\n    print("ناجح")\nelse:\n    print("راسب")', ['if', 'else']),
+    ], [
+      _Project('قائمة المهام', 'مبتدئ', Icons.checklist_rounded,
+        'أضف مهاماً جديدة إلى قائمة واعرضها.',
+        ['أنشئ قائمة أولية.', 'استقبل مهمة بـ input.', 'أضفها بـ append واطبع العناصر.'],
+        'tasks = ["تعلم Python"]\nnew_task = input("مهمة: ")\ntasks.append(new_task)\nfor task in tasks:\n    print(task)'),
+      _Project('آلة حاسبة', 'مبتدئ', Icons.calculate_rounded,
+        'استقبل رقمين من المستخدم واطبع مجموعهما.',
+        ['استقبل الرقمين.', 'حوّلهما إلى float.', 'اطبع ناتج الجمع.'],
+        'a = float(input("الأول: "))\nb = float(input("الثاني: "))\nprint(a + b)'),
+    ]),
+    _Track('Dart', 'اللغة الأساسية لتطبيقات Flutter', Icons.flutter_dash_rounded, const Color(0xFF54C5F8), [
+      _Lesson('d1', 'المتغيرات والأنواع', '10 دقائق', 'مبتدئ',
+        'String للنصوص وint للأعداد الصحيحة. يبدأ التنفيذ من main.',
+        'void main() {\n  String name = "Bisho";\n  int version = 1;\n  print("$name IDE v$version");\n}',
+        ['main نقطة البداية.', 'String للنصوص وint للأعداد.', 'علامة $ تدرج المتغير في النص.'],
+        'أضف متغيراً لاسمك واطبعه.',
+        'void main() {\n  String name = "Bisho";\n  int version = 1;\n  print(name);\n}', ['void main', 'String']),
+      _Lesson('d2', 'الدوال والقوائم', '15 دقيقة', 'مبتدئ',
+        'الدالة تنظم الأوامر وتعيد قيمة بـ return. List تحفظ عناصر متعددة.',
+        'int add(int a, int b) => a + b;\nvoid main() {\n  final values = [2, 4, 6];\n  print(add(values[0], values[1]));\n}',
+        ['add تستقبل رقمين.', '=> تعيد نتيجة التعبير.', 'فهرسة القائمة تبدأ من صفر.'],
+        'أنشئ دالة تضرب رقمين وأضف عنصراً للقائمة.',
+        'int add(int a, int b) => a + b;\nvoid main() { print(add(2, 3)); }', ['int', 'return']),
+    ], [
+      _Project('محول الحرارة', 'مبتدئ', Icons.thermostat_rounded,
+        'حوّل الحرارة من Celsius إلى Fahrenheit.',
+        ['أنشئ دالة تستقبل double.', 'استخدم C × 9 / 5 + 32.', 'اطبع النتيجة.'],
+        'double toFahrenheit(double c) => c * 9 / 5 + 32;\nvoid main() { print(toFahrenheit(25)); }'),
+      _Project('متتبع المصروفات', 'متوسط', Icons.account_balance_wallet_rounded,
+        'اجمع مصروفات أسبوع واحسب مجموعها.',
+        ['أنشئ List<double>.', 'استخدم reduce للجمع.', 'اطبع الناتج.'],
+        'void main() {\n  final expenses = <double>[10, 15, 8];\n  final total = expenses.reduce((a, b) => a + b);\n  print(total);\n}'),
+    ]),
+    _Track('JavaScript', 'لغة الويب والتفاعل مع الصفحات', Icons.javascript_rounded, const Color(0xFFF7DF1E), [
+      _Lesson('j1', 'المتغيرات والطباعة', '10 دقائق', 'مبتدئ',
+        'const للقيمة الثابتة وlet للمتغير القابل للتغيير. console.log تعرض النتيجة.',
+        'const app = "Bisho";\nlet version = 1;\nconsole.log(app, version);',
+        ['const وlet لتعريف المتغيرات.', 'النص يوضع بين اقتباسين.', 'console.log تطبع النتيجة.'],
+        'غيّر version إلى 2 وأضف متغيراً لاسم اللغة.',
+        'const app = "Bisho";\nlet version = 1;\nconsole.log(app, version);', ['const', 'console.log']),
+      _Lesson('j2', 'الدوال والمصفوفات', '15 دقيقة', 'مبتدئ',
+        'الدالة تنفذ مهمة عند استدعائها، والمصفوفة تجمع عناصر متعددة.',
+        'function greet(name) { return "Hello " + name; }\nconst names = ["Ali", "Sara"];\nnames.push("Noor");\nnames.forEach((n) => console.log(greet(n)));',
+        ['function تعرّف دالة.', 'push تضيف عنصراً.', 'forEach تمر على كل عنصر.'],
+        'أضف اسماً رابعاً وأنشئ دالة تعرض رسالة ترحيب.',
+        'function greet(name) { return "Hello " + name; }\nconsole.log(greet("Ali"));', ['function', 'return']),
+    ], [
+      _Project('قائمة تسوق', 'مبتدئ', Icons.shopping_cart_rounded,
+        'أضف عناصر إلى قائمة تسوق ثم اعرضها.',
+        ['أنشئ مصفوفة items.', 'أضف عنصراً باستخدام push.', 'اعرضها بـ forEach.'],
+        'const items = ["قلم", "دفتر"];\nitems.push("كتاب");\nitems.forEach((item) => console.log(item));'),
+      _Project('عداد النقرات', 'مبتدئ', Icons.touch_app_rounded,
+        'اكتب منطق عداد يزيد واحداً عند كل نقرة.',
+        ['ابدأ count بصفر.', 'أنشئ دالة increment.', 'زد القيمة واطبعها.'],
+        'let count = 0;\nfunction increment() { count += 1; console.log(count); }\nincrement();'),
+    ]),
+    _Track('HTML / CSS', 'صمّم صفحات ويب متجاوبة', Icons.web_rounded, const Color(0xFFFF8A65), [
+      _Lesson('h1', 'هيكل صفحة HTML', '10 دقائق', 'مبتدئ',
+        'HTML تصف بنية الصفحة. العناوين والفقرات عناصر داخل body.',
+        '<!doctype html>\n<html lang="ar" dir="rtl">\n<head><meta charset="UTF-8"><title>صفحتي</title></head>\n<body><h1>مرحباً</h1><p>أول صفحة لي</p></body>\n</html>',
+        ['doctype يحدد HTML5.', 'head يحتوي بيانات الصفحة.', 'body يحتوي المحتوى الظاهر.'],
+        'أضف عنواناً فرعياً ورابطاً إلى صفحة أخرى.',
+        '<h1>مرحباً</h1>\n<p>أول صفحة لي</p>', ['<h1>', '<p>']),
+      _Lesson('h2', 'CSS والتصميم المتجاوب', '15 دقيقة', 'مبتدئ',
+        'CSS تضيف الألوان والمسافات. Media Query تغير التنسيق حسب عرض الشاشة.',
+        '.card { color: white; padding: 20px; border-radius: 14px; }\n@media (max-width: 600px) {\n .card { padding: 10px; }\n}',
+        ['.card يحدد عناصر class.', 'padding مساحة داخلية.', 'media query تستهدف الشاشات الصغيرة.'],
+        'غيّر لون النص والخلفية وأضف تنسيقاً للهاتف.',
+        '.card { color: white; padding: 20px; }\n@media (max-width: 600px) { .card { padding: 10px; } }', ['.card', '@media']),
+    ], [
+      _Project('بطاقة شخصية', 'مبتدئ', Icons.badge_rounded,
+        'أنشئ بطاقة باسمك ووصفك ورابط تواصل.',
+        ['اكتب هيكل HTML.', 'أنشئ class للبطاقة.', 'نسّق الألوان والمسافات.'],
+        '<div class="profile">\n <h1>اسمك هنا</h1>\n <p>مطور ويب مبتدئ</p>\n <a href="#">تواصل معي</a>\n</div>'),
+      _Project('قائمة طعام', 'متوسط', Icons.restaurant_menu_rounded,
+        'صمم بطاقات تعرض اسم الطبق وسعره.',
+        ['أنشئ بطاقة لكل طبق.', 'استخدم CSS Grid.', 'اجعلها متجاوبة للهاتف.'],
+        '<section class="menu">\n <article><h2>بيتزا</h2><p>5$</p></article>\n <article><h2>سلطة</h2><p>3$</p></article>\n</section>'),
+    ]),
+  ];
+}
+
+class _Track {
+  const _Track(this.name, this.description, this.icon, this.color, this.lessons, this.projects);
+  final String name, description;
+  final IconData icon;
+  final Color color;
+  final List<_Lesson> lessons;
+  final List<_Project> projects;
+}
+class _Lesson {
+  const _Lesson(this.id, this.title, this.duration, this.level, this.explanation,
+    this.example, this.points, this.challenge, this.starter, this.required);
+  final String id, title, duration, level, explanation, example, challenge, starter;
+  final List<String> points, required;
+}
+class _Project {
+  const _Project(this.title, this.level, this.icon, this.description, this.steps, this.starter);
+  final String title, level, description, starter;
+  final IconData icon;
+  final List<String> steps;
+}
