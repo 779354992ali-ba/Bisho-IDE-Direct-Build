@@ -457,6 +457,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int activeIndex = 0;
   int nextTabId = 1;
   int _explorerRevision = 0;
+  int _dashboardToolTab = 0;
   String _explorerFilter = '';
   String _explorerTypeFilter = 'all';
   final TextEditingController _explorerFilterController = TextEditingController();
@@ -2132,7 +2133,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       if (existingIndex != -1) {
         selectTab(existingIndex);
-        if (closeOverlay && Navigator.of(context).canPop()) Navigator.of(context).pop();
+        if (closeOverlay && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+          _openEditorAfterFileSelection();
+        }
         return;
       }
 
@@ -2156,6 +2160,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       await saveTabStateSilently();
       if (closeOverlay && mounted && Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
+        _openEditorAfterFileSelection();
       }
     } catch (e) {
       showMessage('تعذر قراءة الملف: $e');
@@ -6244,6 +6249,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  void _openEditorAfterFileSelection() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Let the explorer drawer finish closing before pushing the editor route.
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+      if (!mounted || _editorFullScreen || tabs.isEmpty) return;
+      _openEditorFullScreen();
+    });
+  }
+
   void _openEditorFullScreen() {
     if (_editorFullScreen || tabs.isEmpty) return;
 
@@ -6764,41 +6778,65 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ),
           ),
           const SizedBox(height: 18),
-          _dashboardActionSection(
-            icon: Icons.folder_copy_rounded,
-            title: 'المشاريع والملفات',
-            subtitle: 'إنشاء وفتح واستيراد وحفظ وتصدير ونسخ احتياطي',
-            actions: projectActions,
-            initiallyExpanded: true,
+          _dashboardPanel(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _dashboardCategoryChip(0, Icons.folder_copy_rounded, 'المشاريع'),
+                  const SizedBox(width: 7),
+                  _dashboardCategoryChip(1, Icons.build_circle_rounded, 'البناء'),
+                  const SizedBox(width: 7),
+                  _dashboardCategoryChip(2, Icons.edit_note_rounded, 'التحرير'),
+                  const SizedBox(width: 7),
+                  _dashboardCategoryChip(3, Icons.fact_check_rounded, 'الفحص'),
+                  const SizedBox(width: 7),
+                  _dashboardCategoryChip(4, Icons.settings_rounded, 'الإعدادات'),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 16),
-          _dashboardActionSection(
-            icon: Icons.build_circle_rounded,
-            title: 'البناء والمحرك المحلي والسحابي',
-            subtitle: 'إدارة المحرك وفحصه وتشغيل البناء ومتابعة APK',
-            actions: buildActions,
-          ),
-          const SizedBox(height: 16),
-          _dashboardActionSection(
-            icon: Icons.edit_note_rounded,
-            title: 'أدوات تحرير الكود',
-            subtitle: 'البحث والتعديل والتنقل والإكمال وأدوات النص',
-            actions: editingActions,
-          ),
-          const SizedBox(height: 16),
-          _dashboardActionSection(
-            icon: Icons.fact_check_rounded,
-            title: 'الفحص والأدوات',
-            subtitle: 'تحليل الكود وجودة المشروع واللغات والإضافات',
-            actions: qualityActions,
-          ),
-          const SizedBox(height: 16),
-          _dashboardActionSection(
-            icon: Icons.settings_rounded,
-            title: 'التفضيلات والإعدادات',
-            subtitle: 'تخصيص مساحة العمل ومظهر التطبيق',
-            actions: preferenceActions,
-          ),
+          const SizedBox(height: 12),
+          if (_dashboardToolTab == 0)
+            _dashboardActionSection(
+              icon: Icons.folder_copy_rounded,
+              title: 'المشاريع والملفات',
+              subtitle: 'إنشاء وفتح واستيراد وحفظ وتصدير ونسخ احتياطي',
+              actions: projectActions,
+              initiallyExpanded: true,
+            ),
+          if (_dashboardToolTab == 1)
+            _dashboardActionSection(
+              icon: Icons.build_circle_rounded,
+              title: 'البناء والمحرك المحلي والسحابي',
+              subtitle: 'إدارة المحرك وفحصه وتشغيل البناء ومتابعة APK',
+              actions: buildActions,
+              initiallyExpanded: true,
+            ),
+          if (_dashboardToolTab == 2)
+            _dashboardActionSection(
+              icon: Icons.edit_note_rounded,
+              title: 'أدوات تحرير الكود',
+              subtitle: 'البحث والتعديل والتنقل والإكمال وأدوات النص',
+              actions: editingActions,
+              initiallyExpanded: true,
+            ),
+          if (_dashboardToolTab == 3)
+            _dashboardActionSection(
+              icon: Icons.fact_check_rounded,
+              title: 'الفحص والأدوات',
+              subtitle: 'تحليل الكود وجودة المشروع واللغات والإضافات',
+              actions: qualityActions,
+              initiallyExpanded: true,
+            ),
+          if (_dashboardToolTab == 4)
+            _dashboardActionSection(
+              icon: Icons.settings_rounded,
+              title: 'التفضيلات والإعدادات',
+              subtitle: 'تخصيص مساحة العمل ومظهر التطبيق',
+              actions: preferenceActions,
+              initiallyExpanded: true,
+            ),
           const SizedBox(height: 14),
           _dashboardPanel(
             child: Column(
@@ -6933,6 +6971,36 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
     ]),
   );
+
+  Widget _dashboardCategoryChip(int index, IconData icon, String label) {
+    final selected = _dashboardToolTab == index;
+    return Material(
+      color: selected ? const Color(0xFF16466A) : const Color(0xFF17263A),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() => _dashboardToolTab = index),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? const Color(0xFF38BDF8) : const Color(0xFF344B68),
+            ),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 17, color: selected ? const Color(0xFF7DD3FC) : const Color(0xFF9BAFCB)),
+            const SizedBox(width: 7),
+            Text(label, style: TextStyle(
+              color: selected ? Colors.white : const Color(0xFFB7C7DB),
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
 
   Widget _dashboardActionSection({
     required IconData icon,
