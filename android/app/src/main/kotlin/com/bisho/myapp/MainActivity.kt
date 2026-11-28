@@ -356,6 +356,14 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!keepAliveWhileBackgrounded) {
+            keepAliveWhileBackgrounded = true
+            beginBackgroundWork()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (keepAliveWhileBackgrounded) {
