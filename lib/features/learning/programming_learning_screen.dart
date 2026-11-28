@@ -23,6 +23,10 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   Timer? _saveTimer;
   int trackIndex = 0, lessonIndex = 0;
   String feedback = '';
+  String? selectedQuiz;
+  bool quizAnswered = false;
+  final searchController = TextEditingController();
+  String search = '';
   _Track get track => tracks[trackIndex];
   _Lesson get lesson => track.lessons[lessonIndex];
 
@@ -38,6 +42,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     _saveTimer?.cancel();
     drafts[lesson.id] = editor.text;
     unawaited(_persistProgress());
+    searchController.dispose();
     editor.dispose();
     super.dispose();
   }
@@ -85,6 +90,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   void chooseTrack(int i) {
     drafts[lesson.id] = editor.text;
     setState(() {
+      selectedQuiz = null;
+      quizAnswered = false;
       trackIndex = i;
       lessonIndex = 0;
       editor.text = drafts[lesson.id] ?? lesson.starter;
@@ -96,6 +103,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   void chooseLesson(int i) {
     drafts[lesson.id] = editor.text;
     setState(() {
+      selectedQuiz = null;
+      quizAnswered = false;
       lessonIndex = i;
       editor.text = drafts[lesson.id] ?? lesson.starter;
       feedback = '';
@@ -168,6 +177,10 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           _hero(done.length, total),
           const SizedBox(height: 22),
           _heading('مسارات البرمجة', 'اختر اللغة وابدأ من الأساسيات'),
+          const SizedBox(height: 10),
+          TextField(controller: searchController, onChanged: (v) => setState(() => search = v),
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search, color: blue), hintText: 'ابحث عن درس في هذا المسار...', hintStyle: const TextStyle(color: muted), filled: true, fillColor: const Color(0xFF111C2E), border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)))),
           const SizedBox(height: 11),
           SizedBox(height: 100, child: ListView.separated(
             scrollDirection: Axis.horizontal, itemCount: tracks.length,
@@ -200,6 +213,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           const SizedBox(height: 10),
           ...List.generate(track.lessons.length, (i) {
             final item = track.lessons[i];
+            if (search.trim().isNotEmpty && !item.title.toLowerCase().contains(search.trim().toLowerCase())) return const SizedBox.shrink();
             final selected = i == lessonIndex, completed = done.contains(item.id);
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -224,6 +238,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           }),
           const SizedBox(height: 9),
           _lessonCard(),
+          const SizedBox(height: 14),
+          _quizCard(),
           const SizedBox(height: 23),
           _heading('مشاريع صغيرة', 'أفكار عملية مع خطوات وقوالب بداية'),
           const SizedBox(height: 10),
@@ -284,6 +300,51 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       Text(subtitle, style: const TextStyle(color: muted, fontSize: 11)),
     ],
   );
+
+  Widget _quizCard() {
+    final questions = <String, Map<String, Object>>{
+      'Python': {'q': 'ما وظيفة print في Python؟', 'o': ['تعريف متغير', 'عرض النتيجة', 'إنشاء حلقة'], 'a': 'عرض النتيجة', 'why': 'تستخدم print لعرض النصوص والقيم في المخرجات.'},
+      'Dart': {'q': 'من أين يبدأ تنفيذ برنامج Dart؟', 'o': ['start()', 'main()', 'run()'], 'a': 'main()', 'why': 'الدالة main هي نقطة بداية تنفيذ تطبيق Dart.'},
+      'JavaScript': {'q': 'أي كلمة تعرّف قيمة ثابتة؟', 'o': ['const', 'var فقط', 'static'], 'a': 'const', 'why': 'const تعرّف ارتباطاً لا يمكن إعادة إسناده.'},
+      'HTML / CSS': {'q': 'ما وظيفة CSS؟', 'o': ['تنسيق الصفحة', 'تخزين البيانات', 'تشغيل الخادم'], 'a': 'تنسيق الصفحة', 'why': 'CSS تتحكم في الألوان والتخطيط والمسافات ومظهر عناصر الصفحة.'},
+    };
+    final q = questions[track.name]!;
+    final options = q['o'] as List<String>;
+    final answer = q['a'] as String;
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(color: const Color(0xFF101B2D), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF2A405A))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [Icon(Icons.quiz_outlined, color: blue), SizedBox(width: 8), Text('اختبر فهمك', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15))]),
+        const SizedBox(height: 10),
+        Text(q['q'] as String, style: const TextStyle(color: Color(0xFFC7D4E5), fontSize: 13)),
+        const SizedBox(height: 8),
+        ...options.map((option) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: InkWell(
+            onTap: quizAnswered ? null : () => setState(() { selectedQuiz = option; quizAnswered = true; }),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(width: double.infinity, padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: selectedQuiz == option ? (option == answer ? const Color(0xFF123C32) : const Color(0xFF49252B)) : const Color(0xFF080D19),
+                borderRadius: BorderRadius.circular(10), border: Border.all(color: selectedQuiz == option ? (option == answer ? const Color(0xFF4ADE80) : const Color(0xFFF87171)) : const Color(0xFF26374E))),
+              child: Text(option, style: const TextStyle(color: Colors.white, fontSize: 12)),
+            ),
+          ),
+        )),
+        if (quizAnswered) Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text(selectedQuiz == answer ? 'إجابة صحيحة! ${q['why']}' : 'ليست الإجابة الصحيحة. الإجابة: $answer. ${q['why']}',
+            style: TextStyle(color: selectedQuiz == answer ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24), fontSize: 12, height: 1.6)),
+        ),
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          onPressed: () => setState(() { selectedQuiz = null; quizAnswered = false; }),
+          icon: const Icon(Icons.refresh, size: 17), label: const Text('إعادة الاختبار'),
+          style: TextButton.styleFrom(foregroundColor: blue),
+        )),
+      ]),
+    );
+  }
 
   Widget _lessonCard() => Container(
     padding: const EdgeInsets.all(15),
