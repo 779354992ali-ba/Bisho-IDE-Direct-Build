@@ -1,121 +1,46 @@
-/// Catalog for optional, app-private language runtimes.
-///
-/// A runtime is downloadable only after a release artifact, immutable HTTPS
-/// URL, SHA-256 digest, license review and Android ARM64 smoke test are
-/// published. Editor syntax support never implies runtime availability.
+/// Optional ARM64 language runtimes installed into Bisho's private,
+/// isolated Alpine rootfs. APK repository signatures and package checksums
+/// are verified by Alpine apk; this rootfs is not the Flutter build rootfs.
 enum RuntimeReleaseState { preparing, available }
 
 class LanguageRuntimeDescriptor {
   const LanguageRuntimeDescriptor({
-    required this.id,
-    required this.name,
-    required this.description,
-    required this.estimatedSize,
-    required this.state,
-    this.downloadUrl,
-    this.sha256,
-    this.license,
+    required this.id, required this.name, required this.description,
+    required this.estimatedSize, required this.state,
+    this.packageNames = const [], this.license,
   });
-
-  final String id;
-  final String name;
-  final String description;
-  final String estimatedSize;
+  final String id, name, description, estimatedSize;
   final RuntimeReleaseState state;
-  final String? downloadUrl;
-  final String? sha256;
+  final List<String> packageNames;
   final String? license;
-
-  bool get canDownload {
-    final url = downloadUrl;
-    final digest = sha256;
-    return state == RuntimeReleaseState.available &&
-        url != null &&
-        Uri.tryParse(url)?.scheme == 'https' &&
-        digest != null &&
-        RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(digest) &&
-        license != null &&
-        license!.trim().isNotEmpty;
-  }
+  bool get canDownload => state == RuntimeReleaseState.available &&
+      packageNames.isNotEmpty && license != null && license!.trim().isNotEmpty;
 }
 
 class LanguageRuntimeCatalog {
   LanguageRuntimeCatalog._();
-
   static const runtimes = <LanguageRuntimeDescriptor>[
-    LanguageRuntimeDescriptor(
-      id: 'python', name: 'Python',
-      description: 'مفسر Python لتشغيل السكربتات والحزم الشائعة.',
-      estimatedSize: '15–40 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'node', name: 'Node.js',
-      description: 'بيئة Node.js لتشغيل JavaScript خارج WebView.',
-      estimatedSize: '25–60 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'java', name: 'Java Runtime',
-      description: 'بيئة JRE لتشغيل تطبيقات وأدوات Java.',
-      estimatedSize: '50–100 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'php', name: 'PHP',
-      description: 'مفسر PHP لتشغيل السكربتات محلياً.',
-      estimatedSize: '10–25 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'ruby', name: 'Ruby',
-      description: 'مفسر Ruby وأدواته الأساسية.',
-      estimatedSize: '10–25 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'go', name: 'Go',
-      description: 'أدوات Go لبناء وتشغيل برامج Go.',
-      estimatedSize: '40–90 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'rust', name: 'Rust',
-      description: 'Rust compiler وCargo لبناء مشاريع Rust.',
-      estimatedSize: '100–250 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'clang', name: 'C / C++',
-      description: 'Clang/LLVM لبناء برامج C وC++ على ARM64.',
-      estimatedSize: '40–120 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'dart', name: 'Dart SDK',
-      description: 'مترجم Dart وأدوات التحليل والبناء خارج محرك Flutter الحالي.',
-      estimatedSize: '80–160 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'kotlin', name: 'Kotlin Compiler',
-      description: 'مترجم Kotlin للمشاريع المستقلة.',
-      estimatedSize: '70–150 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'dotnet', name: '.NET SDK',
-      description: 'أدوات بناء وتشغيل C# و.NET على ARM64.',
-      estimatedSize: '120–250 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'swift', name: 'Swift',
-      description: 'أدوات Swift compiler وواجهات التشغيل المتوافقة.',
-      estimatedSize: '150–300 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'lua', name: 'Lua',
-      description: 'مفسر Lua للسكربتات.',
-      estimatedSize: '3–10 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'perl', name: 'Perl',
-      description: 'مفسر Perl ومكتباته الأساسية.',
-      estimatedSize: '10–30 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'powershell', name: 'PowerShell',
-      description: 'بيئة PowerShell المعتمدة على .NET.',
-      estimatedSize: '80–180 MB', state: RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(
-      id: 'bash', name: 'Bash',
-      description: 'مفسر أوامر Bash وأدواته الأساسية.',
-      estimatedSize: '2–8 MB', state: RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'python',name:'Python',description:'مفسر Python مع pip لإدارة الحزم.',estimatedSize:'25–60 MB',state:RuntimeReleaseState.available,packageNames:['python3','py3-pip'],license:'PSF-2.0'),
+    LanguageRuntimeDescriptor(id:'node',name:'Node.js',description:'بيئة Node.js مع npm لتشغيل JavaScript.',estimatedSize:'80–120 MB',state:RuntimeReleaseState.available,packageNames:['nodejs','npm'],license:'MIT'),
+    LanguageRuntimeDescriptor(id:'java',name:'Java JDK',description:'بيئة Java ومترجم javac لتطوير تطبيقات Java.',estimatedSize:'180–300 MB',state:RuntimeReleaseState.available,packageNames:['openjdk21-jdk'],license:'GPL-2.0-with-classpath-exception'),
+    LanguageRuntimeDescriptor(id:'php',name:'PHP',description:'مفسر PHP لتشغيل السكربتات.',estimatedSize:'25–50 MB',state:RuntimeReleaseState.available,packageNames:['php84'],license:'PHP-3.01'),
+    LanguageRuntimeDescriptor(id:'ruby',name:'Ruby',description:'مفسر Ruby وأدواته الأساسية.',estimatedSize:'35–60 MB',state:RuntimeReleaseState.available,packageNames:['ruby'],license:'Ruby AND BSD-2-Clause AND MIT'),
+    LanguageRuntimeDescriptor(id:'go',name:'Go',description:'مترجم Go وأدوات بناء البرامج.',estimatedSize:'100–180 MB',state:RuntimeReleaseState.available,packageNames:['go'],license:'BSD-3-Clause'),
+    LanguageRuntimeDescriptor(id:'rust',name:'Rust',description:'rustc وCargo لبناء مشاريع Rust.',estimatedSize:'180–350 MB',state:RuntimeReleaseState.available,packageNames:['rust','cargo'],license:'Apache-2.0 OR MIT'),
+    LanguageRuntimeDescriptor(id:'clang',name:'C / C++',description:'Clang وLLD وMake لتجميع C وC++.',estimatedSize:'180–400 MB',state:RuntimeReleaseState.available,packageNames:['clang','lld','make'],license:'Apache-2.0 WITH LLVM-exception'),
+    LanguageRuntimeDescriptor(id:'dotnet',name:'.NET 9 SDK',description:'مترجم وأدوات بناء وتشغيل C# و.NET على ARM64.',estimatedSize:'350–600 MB',state:RuntimeReleaseState.available,packageNames:['dotnet9-sdk'],license:'MIT'),
+    LanguageRuntimeDescriptor(id:'lua',name:'Lua 5.4',description:'مفسر Lua للبرمجة النصية.',estimatedSize:'3–10 MB',state:RuntimeReleaseState.available,packageNames:['lua5.4'],license:'MIT'),
+    LanguageRuntimeDescriptor(id:'perl',name:'Perl',description:'مفسر Perl وأدواته الأساسية.',estimatedSize:'15–35 MB',state:RuntimeReleaseState.available,packageNames:['perl'],license:'Artistic-1.0 OR GPL-1.0-or-later'),
+    LanguageRuntimeDescriptor(id:'bash',name:'Bash',description:'مفسر أوامر Bash مستقل لسكربتات shell.',estimatedSize:'3–8 MB',state:RuntimeReleaseState.available,packageNames:['bash'],license:'GPL-3.0-or-later'),
+    LanguageRuntimeDescriptor(id:'dart',name:'Dart SDK',description:'يحتاج حزمة ARM64 مستقلة متوافقة مع بيئة Android.',estimatedSize:'80–160 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'kotlin',name:'Kotlin Compiler',description:'يحتاج حزمة مترجم مستقلة واختبار تشغيل ARM64.',estimatedSize:'70–150 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'swift',name:'Swift',description:'حزمة Swift الرسمية لا تتوافق مباشرة مع بيئة Alpine الحالية.',estimatedSize:'150–300 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell',description:'حزمة ARM64 تحتاج تثبيتاً متوافقاً مع إصدار النظام.',estimatedSize:'80–180 MB',state:RuntimeReleaseState.preparing),
   ];
-
   static LanguageRuntimeDescriptor? byId(String id) {
-    for (final runtime in runtimes) {
-      if (runtime.id == id) return runtime;
-    }
+    for (final runtime in runtimes) { if (runtime.id == id) return runtime; }
     return null;
   }
-
   static List<LanguageRuntimeDescriptor> get downloadable =>
-      runtimes.where((runtime) => runtime.canDownload).toList(growable: false);
+      runtimes.where((runtime) => runtime.canDownload).toList(growable:false);
 }

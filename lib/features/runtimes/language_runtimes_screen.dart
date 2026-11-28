@@ -1,138 +1,156 @@
 import 'package:flutter/material.dart';
-
 import '../../core/services/language_runtime_catalog.dart';
+import '../../core/services/language_runtime_service.dart';
 
-/// Management entry point for optional language runtimes.
-///
-/// Download actions intentionally remain unavailable until a signed-off,
-/// immutable ARM64 package and independently published digest are available.
-class LanguageRuntimesScreen extends StatelessWidget {
+class LanguageRuntimesScreen extends StatefulWidget {
   const LanguageRuntimesScreen({super.key});
+  @override
+  State<LanguageRuntimesScreen> createState()=>_LanguageRuntimesScreenState();
+}
 
-  static const _background = Color(0xFF08111F);
-  static const _cyan = Color(0xFF38BDF8);
+class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
+  static const bg=Color(0xFF08111F), cyan=Color(0xFF38BDF8);
+  final service=LanguageRuntimeService();
+  final Map<String,bool> installed={};
+  bool rootfs=false,loading=true,busy=false;
+  String? busyId;
+  String status='المحركات الاختيارية تحفظ داخل مساحة التطبيق.';
 
   @override
-  Widget build(BuildContext context) {
-    final runtimes = LanguageRuntimeCatalog.runtimes;
+  void initState(){super.initState();refresh();}
+
+  Future<void> refresh() async {
+    try {
+      final state=await service.inspect();
+      final raw=state['installed'];
+      final values=<String,bool>{};
+      if(raw is Map) for(final e in raw.entries) values[e.key.toString()]=e.value==true;
+      if(!mounted)return;
+      setState((){installed..clear()..addAll(values);rootfs=state['rootfsInstalled']==true;loading=false;});
+    } catch(e){if(mounted)setState((){loading=false;status='تعذر فحص المحركات: $e';});}
+  }
+
+  Future<void> perform(LanguageRuntimeDescriptor runtime,String action) async {
+    if(busy||!runtime.canDownload)return;
+    final verb=action=='install'?'تنزيل وتثبيت':action=='update'?'تحديث':'حذف';
+    setState((){busy=true;busyId=runtime.id;status='جارٍ '+verb+' '+runtime.name+'...';});
+    try {
+      if(action=='install') {
+        await service.ensureEnvironment(onProgress:(message,received,total){
+          if(mounted)setState(()=>status=total>0?message+' '+(received/1048576).toStringAsFixed(1)+' / '+(total/1048576).toStringAsFixed(1)+' MB':message);
+        });
+      }
+      await service.manage(runtime.id,action);
+      if(mounted)setState(()=>status=(action=='remove'?'تم حذف ':'تم تثبيت والتحقق من ')+runtime.name+'.');
+      await refresh();
+    } catch(e){if(mounted)setState(()=>status='تعذرت العملية: $e');}
+    finally{if(mounted)setState((){busy=false;busyId=null;});}
+  }
+
+  Future<void> installAll() async {
+    if(busy)return;
+    final ok=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+      title:const Text('تثبيت جميع المحركات'),
+      content:const Text('قد يتجاوز الحجم الإجمالي 2 GB. سيتم تنزيل المحركات المتاحة واحداً تلو الآخر داخل مساحة التطبيق.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('متابعة'))],
+    ));
+    if(ok!=true||!mounted)return;
+    setState((){busy=true;busyId='all';status='جارٍ تجهيز بيئة اللغات...';});
+    try {
+      await service.ensureEnvironment(onProgress:(m,_,__){if(mounted)setState(()=>status=m);});
+      for(final runtime in LanguageRuntimeCatalog.downloadable){
+        if(installed[runtime.id]==true)continue;
+        if(!mounted)return;
+        setState(()=>status='جارٍ تثبيت '+runtime.name+'...');
+        await service.manage(runtime.id,'install');
+        if(mounted)setState(()=>installed[runtime.id]=true);
+      }
+      if(mounted)setState(()=>status='اكتمل تثبيت جميع المحركات المتاحة واجتازت فحص التشغيل.');
+    } catch(e){if(mounted)setState(()=>status='توقف التثبيت: $e');}
+    finally{if(mounted){setState((){busy=false;busyId=null;});await refresh();}}
+  }
+
+  @override
+  Widget build(BuildContext context){
+    final runtimes=LanguageRuntimeCatalog.runtimes;
+    final count=installed.values.where((v)=>v).length;
     return Scaffold(
-      backgroundColor: _background,
-      appBar: AppBar(
-        title: const Text('مترجمات ومحركات اللغات'),
-        backgroundColor: const Color(0xFF101B2D),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: const LinearGradient(
-                colors: [Color(0xFF123B70), Color(0xFF10243D)],
-              ),
-              border: Border.all(color: const Color(0xFF245887)),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Icon(Icons.memory_rounded, color: _cyan, size: 28),
-                  SizedBox(width: 10),
-                  Expanded(child: Text('مركز المترجمات وبيئات التشغيل',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-                ]),
-                SizedBox(height: 9),
-                Text(
-                  'نزّل المحركات التي تحتاجها فقط. بعد تثبيتها ستعمل محلياً دون إنترنت، '
-                  'مع إمكانية تحديثها أو حذفها وإدارة مساحة التخزين.',
-                  style: TextStyle(color: Color(0xFFB8C9DC), height: 1.5, fontSize: 12),
-                ),
-                SizedBox(height: 10),
-                Text(
-                  'هذه المحركات مستقلة تماماً عن محرك Linux/PRoot وFlutter الحالي.',
-                  style: TextStyle(color: Color(0xFF7DD3FC), fontSize: 11,
-                    fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          Row(children: [
-            const Expanded(child: Text('المحركات المتاحة للتجهيز',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
-            Text('${runtimes.length} محركات',
-              style: const TextStyle(color: Colors.white54, fontSize: 11)),
-          ]),
-          const SizedBox(height: 8),
-          for (final runtime in runtimes)
-            Card(
-              color: const Color(0xFF111E30),
-              margin: const EdgeInsets.only(bottom: 9),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: Color(0xFF263B54)),
-              ),
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                leading: Container(
-                  width: 42, height: 42,
-                  decoration: BoxDecoration(
-                    color: _cyan.withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.code_rounded, color: _cyan),
-                ),
-                title: Text(runtime.name,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 5),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(runtime.description,
-                        style: const TextStyle(fontSize: 11, color: Colors.white60)),
-                      const SizedBox(height: 5),
-                      Text('الحجم المتوقع: ${runtime.estimatedSize}',
-                        style: const TextStyle(fontSize: 10, color: _cyan)),
-                    ],
-                  ),
-                ),
-                trailing: const Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.hourglass_top_rounded, color: Color(0xFFFBBF24), size: 19),
-                    SizedBox(height: 3),
-                    Text('قيد التجهيز',
-                      style: TextStyle(fontSize: 9, color: Color(0xFFFBBF24))),
-                  ],
-                ),
-              ),
-            ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2A2414),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF725B25)),
-            ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.verified_user_outlined, color: Color(0xFFFBBF24), size: 20),
-                SizedBox(width: 9),
-                Expanded(child: Text(
-                  'التنزيل غير مفعّل لهذه الحزم بعد. لن يظهر زر تنزيل حتى تتوفر '
-                  'حزمة Android ARM64 حقيقية مع رابط HTTPS ثابت وبصمة SHA-256 '
-                  'وتحقق من الترخيص واختبار تشغيل فعلي.',
-                  style: TextStyle(fontSize: 11, height: 1.5, color: Color(0xFFE8D8A8)),
-                )),
-              ],
-            ),
-          ),
+      backgroundColor:bg,
+      appBar:AppBar(title:const Text('مترجمات ومحركات اللغات'),backgroundColor:const Color(0xFF101B2D),
+        actions:[IconButton(onPressed:busy?null:refresh,icon:const Icon(Icons.refresh_rounded))]),
+      body:loading?const Center(child:CircularProgressIndicator()):ListView(
+        padding:const EdgeInsets.all(16),
+        children:[
+          Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(
+            borderRadius:BorderRadius.circular(18),gradient:const LinearGradient(colors:[Color(0xFF123B70),Color(0xFF10243D)]),
+            border:Border.all(color:const Color(0xFF245887))),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Row(children:[Icon(Icons.memory_rounded,color:cyan,size:28),SizedBox(width:10),
+                Expanded(child:Text('مركز المترجمات وبيئات التشغيل',style:TextStyle(fontSize:17,fontWeight:FontWeight.w800)))]),
+              const SizedBox(height:9),
+              const Text('نزّل كل محرك على حدة أو ثبّت جميع المحركات المتاحة. تعمل المحركات محلياً دون إنترنت بعد اكتمال التنزيل.',
+                style:TextStyle(color:Color(0xFFB8C9DC),height:1.5,fontSize:12)),
+              const SizedBox(height:8),
+              const Text('بيئة اللغات مستقلة عن محرك Linux/PRoot وFlutter المستخدم في بناء التطبيقات.',
+                style:TextStyle(color:Color(0xFF7DD3FC),fontSize:11,fontWeight:FontWeight.w700)),
+              const SizedBox(height:12),
+              Row(children:[Icon(rootfs?Icons.verified_rounded:Icons.cloud_download_outlined,color:rootfs?Colors.greenAccent:Colors.amber),
+                const SizedBox(width:7),Expanded(child:Text(rootfs?'بيئة ARM64 الأساسية جاهزة':'سيتم تنزيل بيئة ARM64 عند أول تثبيت',style:const TextStyle(fontSize:11))),
+                Text(count.toString()+' / '+LanguageRuntimeCatalog.downloadable.length.toString(),style:const TextStyle(color:cyan,fontWeight:FontWeight.w800))]),
+            ])),
+          const SizedBox(height:12),
+          SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:installAll,
+            icon:const Icon(Icons.download_for_offline_rounded),label:const Text('تثبيت جميع المحركات المتاحة'))),
+          const SizedBox(height:12),
+          Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFF111E30),
+            borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF263B54))),
+            child:Row(children:[Icon(busy?Icons.sync_rounded:Icons.info_outline_rounded,color:cyan,size:19),const SizedBox(width:9),
+              Expanded(child:Text(status,style:const TextStyle(fontSize:11,height:1.5,color:Colors.white70)))])),
+          const SizedBox(height:16),
+          Row(children:[const Expanded(child:Text('قائمة المحركات',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800))),
+            Text(runtimes.length.toString()+' لغة',style:const TextStyle(color:Colors.white54,fontSize:11))]),
+          const SizedBox(height:8),
+          for(final runtime in runtimes) runtimeCard(runtime),
+          const SizedBox(height:12),
+          const Text('تتحقق Alpine من توقيع المستودعات الرسمية وبصمات الحزم وتبعياتها قبل التثبيت. المحركات غير المتوافقة مع ARM64 تبقى معطلة.',
+            style:TextStyle(fontSize:10,height:1.5,color:Colors.white54)),
         ],
       ),
     );
+  }
+
+  Widget runtimeCard(LanguageRuntimeDescriptor runtime){
+    final isInstalled=installed[runtime.id]==true;
+    final active=busy&&(busyId==runtime.id||busyId=='all');
+    return Card(color:const Color(0xFF111E30),margin:const EdgeInsets.only(bottom:9),
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
+        side:BorderSide(color:isInstalled?const Color(0xFF246B58):const Color(0xFF263B54))),
+      child:Padding(padding:const EdgeInsets.symmetric(horizontal:13,vertical:12),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[
+            Container(width:40,height:40,decoration:BoxDecoration(color:cyan.withValues(alpha:.10),borderRadius:BorderRadius.circular(11)),
+              child:const Icon(Icons.code_rounded,color:cyan)),
+            const SizedBox(width:10),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(runtime.name,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
+              const SizedBox(height:3),Text(runtime.description,style:const TextStyle(fontSize:10,color:Colors.white60)),
+            ])),
+            if(isInstalled)const Chip(visualDensity:VisualDensity.compact,label:Text('مثبت',style:TextStyle(fontSize:10)),
+              avatar:Icon(Icons.check_circle,size:14,color:Colors.greenAccent))
+            else if(!runtime.canDownload)const Chip(visualDensity:VisualDensity.compact,label:Text('قيد التجهيز',style:TextStyle(fontSize:9))),
+          ]),
+          const SizedBox(height:8),
+          Row(children:[
+            Expanded(child:Text('الحجم التقريبي: '+runtime.estimatedSize,style:const TextStyle(fontSize:10,color:cyan))),
+            if(runtime.canDownload&&!isInstalled)FilledButton.tonalIcon(
+              onPressed:busy?null:()=>perform(runtime,'install'),
+              icon:active?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.download_rounded,size:16),
+              label:const Text('تنزيل وتثبيت',style:TextStyle(fontSize:10))),
+            if(runtime.canDownload&&isInstalled)...[
+              TextButton(onPressed:busy?null:()=>perform(runtime,'update'),child:const Text('تحديث',style:TextStyle(fontSize:10))),
+              TextButton(onPressed:busy?null:()=>perform(runtime,'remove'),child:const Text('حذف',style:TextStyle(fontSize:10,color:Colors.redAccent))),
+            ],
+          ]),
+        ])));
   }
 }

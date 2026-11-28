@@ -1,0 +1,106 @@
+package com.bisho.myapp
+
+import android.content.Context
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+/** Runtime package operations in a dedicated rootfs; never touches the build-engine rootfs. */
+internal class LanguageRuntimeHost(private val context: Context, private val onOutput: (String, Boolean) -> Unit = { _, _ -> }) {
+    private val root = File(context.filesDir, "bisho-language-runtimes/rootfs/alpine-aarch64").canonicalFile
+    private val temp = File(context.filesDir, "bisho-language-runtimes/tmp").canonicalFile
+    private val active = AtomicReference<Process?>(null)
+    private data class Spec(val packages: List<String>, val verify: String, val license: String)
+    private val specs = mapOf(
+        "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && pip --version", "PSF-2.0"),
+        "node" to Spec(listOf("nodejs", "npm"), "node --version && npm --version", "MIT"),
+        "java" to Spec(listOf("openjdk21-jdk"), "java -version && javac -version", "GPL-2.0-with-classpath-exception"),
+        "php" to Spec(listOf("php84"), "php84 --version", "PHP-3.01"),
+        "ruby" to Spec(listOf("ruby"), "ruby --version", "Ruby AND BSD-2-Clause AND MIT"),
+        "go" to Spec(listOf("go"), "go version", "BSD-3-Clause"),
+        "rust" to Spec(listOf("rust", "cargo"), "rustc --version && cargo --version", "Apache-2.0 OR MIT"),
+        "clang" to Spec(listOf("clang", "lld", "make"), "clang --version && ld.lld --version", "Apache-2.0 WITH LLVM-exception"),
+        "dotnet" to Spec(listOf("dotnet9-sdk"), "dotnet --info", "MIT"),
+        "lua" to Spec(listOf("lua5.4"), "lua5.4 -v", "MIT"),
+        "perl" to Spec(listOf("perl"), "perl -v", "Artistic-1.0 OR GPL-1.0-or-later"),
+        "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later")
+    )
+
+    fun rootfsInstalled(): Boolean = File(root, "etc/alpine-release").let { it.isFile && it.readText().trim() == "3.24.4" } && File(root, "sbin/apk").exists() && File(root, "bin/sh").exists()
+
+    fun manage(id: String, action: String): Map<String, Any> {
+        val spec = specs[id] ?: throw IllegalArgumentException("هذا المحرك غير متاح حالياً على ARM64.")
+        if (!rootfsInstalled()) throw IllegalStateException("يجب تجهيز بيئة محركات اللغات أولاً.")
+        prepareNetwork()
+        val pkgs = spec.packages.joinToString(" ") { quote(it) }
+        val script = when (action) {
+            "install" -> "apk update && apk add --no-cache " + pkgs + " && " + spec.verify
+            "update" -> "apk update && apk upgrade " + pkgs + " && " + spec.verify
+            "remove" -> "apk del " + pkgs
+            "check" -> "apk info -e " + pkgs + " >/dev/null 2>&1 && " + spec.verify
+            else -> throw IllegalArgumentException("عملية المحرك غير مدعومة.")
+        }
+        val result = run(script, if (action == "install" || action == "update") 60 else 5)
+        if (result.first != 0) throw IllegalStateException("فشلت عملية " + action + " للمحرك " + id + " (رمز " + result.first + ").\n" + result.second.takeLast(5000))
+        return mapOf("success" to true, "runtimeId" to id, "action" to action, "license" to spec.license, "output" to result.second.takeLast(12000))
+    }
+
+    fun inspect(): Map<String, Any> {
+        val installed = linkedMapOf<String, Boolean>()
+        for ((id, spec) in specs) {
+            val pkgs = spec.packages.joinToString(" ") { quote(it) }
+            installed[id] = rootfsInstalled() && run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
+        }
+        return mapOf("rootfsInstalled" to rootfsInstalled(), "installed" to installed)
+    }
+
+    fun cancel() { active.getAndSet(null)?.destroyForcibly() }
+
+    private fun prepareNetwork() {
+        val apkDir = File(root, "etc/apk")
+        if (!apkDir.exists()) apkDir.mkdirs()
+        File(apkDir, "repositories").writeText(
+            "https://dl-cdn.alpinelinux.org/alpine/v3.24/main\n" +
+            "https://dl-cdn.alpinelinux.org/alpine/v3.24/community\n"
+        )
+        val resolver = File(root, "etc/resolv.conf")
+        try { java.nio.file.Files.deleteIfExists(resolver.toPath()) } catch (_: Exception) { }
+        resolver.writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
+    }
+
+    private fun run(script: String, timeoutMinutes: Long): Pair<Int, String> {
+        if (!rootfsInstalled()) throw IllegalStateException("بيئة محركات اللغات غير مثبتة.")
+        val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
+        if (!launcher.path.startsWith(nativeDir.path + File.separator) || !launcher.isFile || !Os.access(launcher.absolutePath, OsConstants.X_OK)) {
+            throw IllegalStateException("ملف PRoot المضمّن غير متاح لتشغيل بيئة اللغات.")
+        }
+        if (!temp.exists() && !temp.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد PRoot المؤقت لمحركات اللغات.")
+        val command = mutableListOf(launcher.absolutePath, "-0", "-r", root.absolutePath, "-b", temp.absolutePath + ":/tmp")
+        for (host in listOf("/dev", "/proc")) if (File(host).exists()) command.addAll(4, listOf("-b", host))
+        command.addAll(listOf("/bin/sh", "-lc", script))
+        val process = ProcessBuilder(command).redirectErrorStream(true).apply {
+            environment()["HOME"] = "/root"
+            environment()["TMPDIR"] = "/tmp"
+            environment()["PROOT_TMP_DIR"] = temp.absolutePath
+            environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
+        }.start()
+        if (!active.compareAndSet(null, process)) { process.destroyForcibly(); throw IllegalStateException("هناك عملية لمحرك لغة أخرى قيد التنفيذ.") }
+        val output = StringBuilder()
+        val reader = Thread {
+            try { process.inputStream.bufferedReader().useLines { lines -> lines.forEach { line ->
+                synchronized(output) { if (output.length < 200000) output.append(line).append('\n') }
+                onOutput(line.take(1500), line.contains("error", true) || line.contains("failed", true))
+            } } } catch (_: Exception) { }
+        }.apply { isDaemon = true; start() }
+        return try {
+            if (!process.waitFor(timeoutMinutes, TimeUnit.MINUTES)) { process.destroyForcibly(); throw IllegalStateException("انتهت مهلة عملية محرك اللغة.") }
+            reader.join(5000)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } finally { active.compareAndSet(process, null) }
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}

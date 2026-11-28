@@ -1,25 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/core/services/language_runtime_catalog.dart';
-
 void main() {
   group('LanguageRuntimeCatalog', () {
-    test('lists optional runtime families without bundling them in the APK', () {
-      expect(LanguageRuntimeCatalog.runtimes.map((item) => item.id),
-        containsAll(['python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang',
-          'dart', 'kotlin', 'dotnet', 'swift', 'lua', 'perl', 'powershell', 'bash']));
-      expect(LanguageRuntimeCatalog.runtimes, isNotEmpty);
-    });
-
-    test('does not expose downloads without a verified package definition', () {
-      expect(LanguageRuntimeCatalog.downloadable, isEmpty);
-      for (final runtime in LanguageRuntimeCatalog.runtimes) {
-        expect(runtime.canDownload, isFalse, reason: runtime.id);
+    test('lists ARM64 engines and enables only packaged runtimes', () {
+      expect(LanguageRuntimeCatalog.runtimes.map((item)=>item.id),containsAll([
+        'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash',
+        'dart','kotlin','swift','powershell'
+      ]));
+      expect(LanguageRuntimeCatalog.downloadable.map((item)=>item.id),containsAll([
+        'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash'
+      ]));
+      for(final id in ['dart','kotlin','swift','powershell']) {
+        expect(LanguageRuntimeCatalog.byId(id)!.canDownload,isFalse);
       }
     });
-
+    test('keeps preparing runtimes disabled', () {
+      for(final runtime in LanguageRuntimeCatalog.runtimes.where((item)=>item.state==RuntimeReleaseState.preparing)) {
+        expect(runtime.canDownload,isFalse,reason:runtime.id);
+      }
+    });
     test('looks up runtimes by stable id', () {
-      expect(LanguageRuntimeCatalog.byId('python')?.name, 'Python');
-      expect(LanguageRuntimeCatalog.byId('missing'), isNull);
+      expect(LanguageRuntimeCatalog.byId('python')?.name,'Python');
+      expect(LanguageRuntimeCatalog.byId('missing'),isNull);
     });
   });
 }
