@@ -91,6 +91,9 @@ import 'features/terminal/bisho_terminal_panel.dart';
 import 'features/tools/ide_tool_sheets.dart';
 import 'core/services/file_version_history.dart';
 
+const MethodChannel _appLifecycleChannel =
+    MethodChannel('com.bisho.ide/app_lifecycle');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await BishoThemeController.load();
@@ -1322,8 +1325,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         title: const Text('الخروج من Bisho IDE؟'),
         content: Text(
           unsavedCount > 0
-              ? 'لديك $unsavedCount ملف غير محفوظ. يمكنك حفظ الملفات المرتبطة بالمشروع، أو الخروج مع الاحتفاظ بنسخة الجلسة لاستعادتها عند فتح التطبيق مجددًا.'
-              : 'سيتم حفظ جلسة العمل والتبويبات المفتوحة قبل إغلاق التطبيق.',
+              ? 'لديك $unsavedCount ملف غير محفوظ. يمكنك حفظ الملفات المرتبطة بالمشروع، أو تصغير التطبيق إلى الخلفية مع الاحتفاظ بنسخة الجلسة لاستعادتها عند العودة.'
+              : 'سيتم حفظ جلسة العمل والتبويبات المفتوحة ثم تصغير التطبيق إلى الخلفية دون إنهاء المهمة.',
         ),
         actions: [
           TextButton(
@@ -1333,12 +1336,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           if (unsavedCount > 0)
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, 'session'),
-              child: const Text('الخروج مع حفظ الجلسة'),
+              child: const Text('تصغير مع حفظ الجلسة'),
             ),
           FilledButton.icon(
             onPressed: () => Navigator.pop(dialogContext, 'save'),
             icon: const Icon(Icons.save_rounded),
-            label: Text(unsavedCount > 0 ? 'حفظ ثم خروج' : 'حفظ الجلسة والخروج'),
+            label: Text(unsavedCount > 0 ? 'حفظ ثم تصغير' : 'حفظ الجلسة والتصغير'),
           ),
         ],
       ),
@@ -1356,7 +1359,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('تعذر إكمال الحفظ'),
-          content: Text('حدث خطأ أثناء حفظ الجلسة: $error\nهل تريد الخروج على أي حال؟'),
+          content: Text('حدث خطأ أثناء حفظ الجلسة: $error\nهل تريد تصغير التطبيق على أي حال؟'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -1364,15 +1367,25 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('الخروج'),
+              child: const Text('تصغير إلى الخلفية'),
             ),
           ],
         ),
       );
       if (proceed != true || !mounted) return;
     }
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    if (mounted) await SystemNavigator.pop();
+    if (!mounted) return;
+    try {
+      final movedToBackground =
+          await _appLifecycleChannel.invokeMethod<bool>('minimizeApp');
+      if (movedToBackground != true && mounted) {
+        showMessage('تعذر تصغير التطبيق إلى الخلفية. يمكنك استخدام زر الصفحة الرئيسية.');
+      }
+    } on PlatformException catch (error) {
+      if (mounted) showMessage('تعذر تصغير التطبيق: ${error.message ?? error.code}');
+    } on MissingPluginException {
+      if (mounted) showMessage('ميزة التصغير غير متاحة في هذا الإصدار.');
+    }
   }
 
   void createNewTab() {
