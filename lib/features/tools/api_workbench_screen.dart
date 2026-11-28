@@ -48,14 +48,14 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
   }
 
   Future<void> _rememberRequest() async {
-    final item = <String, dynamic>{'method': _method, 'url': _url.text.trim(), 'body': _body.text};
+    final item = <String, dynamic>{'method': _method, 'url': ApiRequestUtils.sanitizeHistoryUrl(_url.text), 'body': ApiRequestUtils.sanitizeHistoryBody(_body.text)};
     final next = <Map<String, dynamic>>[
       item,
       ..._history.where((e) => e['method'] != item['method'] || e['url'] != item['url']),
     ].take(20).toList();
     if (mounted) setState(() => _history = next);
     try {
-      // Never persist Authorization or other request headers.
+      // Never persist headers; also redact URL credentials and JSON body secrets.
       await (await SharedPreferences.getInstance()).setString(_historyKey, jsonEncode(next));
     } catch (_) {}
   }
@@ -177,7 +177,7 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
                 : const Icon(Icons.play_arrow_rounded),
             label: Text(_busy ? 'جارٍ إرسال الطلب…' : 'إرسال الطلب'))),
           const SizedBox(height: 6),
-          const Text('يُحفظ سجل الطريقة والرابط والجسم فقط؛ لا تُحفظ ترويسات المصادقة أو الرموز السرية.',
+          const Text('يُحفظ سجل آمن: تُحذف ترويسات الطلب، وتُحجب رموز URL وحقول الأسرار في JSON، وتُستبعد الأجسام النصية غير JSON.',
             style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
         ])),
         if (_history.isNotEmpty) ...[

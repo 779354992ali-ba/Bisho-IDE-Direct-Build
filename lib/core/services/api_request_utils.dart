@@ -36,6 +36,48 @@ class ApiRequestUtils {
     return result;
   }
 
+  static bool _isSensitiveKey(String key) => RegExp(
+        r'(authorization|token|secret|password|passwd|api[_-]?key|access[_-]?key|client[_-]?secret|credential|session|jwt|signature)',
+        caseSensitive: false,
+      ).hasMatch(key);
+
+  /// Removes common credentials from URLs before they are written to history.
+  static String sanitizeHistoryUrl(String value) {
+    final uri = parseUri(value);
+    final safeQuery = <String, List<String>>{};
+    uri.queryParametersAll.forEach((key, values) {
+      safeQuery[key] = _isSensitiveKey(key)
+          ? List<String>.filled(values.length, '[REDACTED]')
+          : values;
+    });
+    return uri.replace(queryParametersAll: safeQuery).toString();
+  }
+
+  /// Retains JSON request shape but redacts values under credential-like keys.
+  /// Non-JSON bodies are omitted because their structure cannot be inspected safely.
+  static String sanitizeHistoryBody(String body) {
+    if (body.trim().isEmpty) return '';
+    dynamic redact(dynamic value) {
+      if (value is Map) {
+        return <String, dynamic>{
+          for (final entry in value.entries)
+            entry.key.toString(): _isSensitiveKey(entry.key.toString())
+                ? '[REDACTED]'
+                : redact(entry.value),
+        };
+      }
+      if (value is List) return value.map(redact).toList();
+      return value;
+    }
+
+    try {
+      final decoded = jsonDecode(body);
+      return const JsonEncoder.withIndent('  ').convert(redact(decoded));
+    } on FormatException {
+      return '[تم حذف جسم غير JSON من سجل الطلب لحماية البيانات]';
+    }
+  }
+
   static String formatBody(String body, {String? contentType}) {
     if (body.isEmpty) return '';
     final isJson = (contentType ?? '').toLowerCase().contains('json') ||
