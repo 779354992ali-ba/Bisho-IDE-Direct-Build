@@ -573,6 +573,7 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
     Directory root,
   ) async {
     final response = request.response;
+    var responseBodyStarted = false;
     response.headers.set('X-Content-Type-Options', 'nosniff');
     response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
 
@@ -633,11 +634,12 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
         await response.close();
         return;
       }
+      responseBodyStarted = true;
       await response.addStream(file.openRead());
       await response.close();
     } catch (error) {
       debugPrint('خطأ خادم معاينة المشروع: $error');
-      if (!response.headersSent) {
+      if (!responseBodyStarted) {
         response.statusCode = HttpStatus.internalServerError;
       }
       await response.close();
