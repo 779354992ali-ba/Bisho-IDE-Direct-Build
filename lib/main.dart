@@ -66,6 +66,7 @@ import 'flutter_preview_screen.dart';
 import 'html_preview_screen.dart';
 import 'web_code_runner_screen.dart';
 import 'core/services/language_engine_manager.dart';
+import 'features/runtimes/language_runtimes_screen.dart';
 import 'core/services/editor_editing_assist.dart';
 import 'core/services/editor_line_actions.dart';
 import 'core/services/editor_text_navigation.dart';
@@ -6434,6 +6435,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 item(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview,
                   color: const Color(0xFF34D399)),
                 item(Icons.build_circle_rounded, 'البناء ومحرك Flutter', openFlutterPreview),
+                item(Icons.memory_rounded, 'محركات اللغات', _openLanguageRuntimes),
                 item(Icons.web_rounded, 'معاينة الويب', openLanguagePreview,
                   color: const Color(0xFF38BDF8)),
                 item(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel),
@@ -6825,6 +6827,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final buildActions = <_DashboardAction>[
       _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview, green),
       _DashboardAction(Icons.build_circle_rounded, 'مركز البناء والمحرك', openFlutterPreview, blue),
+      _DashboardAction(Icons.memory_rounded, 'مدير محركات اللغات', _openLanguageRuntimes, violet),
     ];
 
     final editingActions = <_DashboardAction>[
@@ -8708,6 +8711,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     showMessage(success);
   }
 
+
+  Future<void> _openLanguageRuntimes() async {
+    await Navigator.of(context).push(_DarkPageRoute<void>(
+      builder: (_) => const LanguageRuntimesScreen(),
+    ));
+  }
 
   void _showLanguageCapabilities() {
     showModalBottomSheet<void>(
