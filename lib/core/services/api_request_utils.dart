@@ -50,7 +50,7 @@ class ApiRequestUtils {
           ? List<String>.filled(values.length, '[REDACTED]')
           : values;
     });
-    return uri.replace(queryParametersAll: safeQuery).toString();
+    return uri.replace(queryParameters: safeQuery).toString();
   }
 
   /// Retains JSON request shape but redacts values under credential-like keys.
