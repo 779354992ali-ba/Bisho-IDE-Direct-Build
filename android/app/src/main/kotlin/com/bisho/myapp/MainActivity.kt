@@ -1763,13 +1763,14 @@ class MainActivity : FlutterActivity() {
         if (!guestId) {
             val idShim = File(helperBin, "id")
             idShim.writeText(
-                "#!/bin/sh\\n" +
-                    "case \\"\\${1:-}\\\" in\\n" +
-                    "  -u) echo 0 ;;\\n" +
-                    "  -g|-G) echo 0 ;;\\n" +
-                    "  -un|-gn) echo root ;;\\n" +
-                    "  *) echo 'uid=0(root) gid=0(root) groups=0(root)' ;;\\n" +
-                    "esac\\n"
+                """#!/bin/sh
+case "${'$'}{1:-}" in
+  -u) echo 0 ;;
+  -g|-G) echo 0 ;;
+  -un|-gn) echo root ;;
+  *) echo 'uid=0(root) gid=0(root) groups=0(root)' ;;
+esac
+"""
             )
             if (!idShim.setExecutable(true, false) && !idShim.canExecute()) {
                 throw IllegalStateException("تعذر تجهيز بديل id داخل بيئة الاختبار.")
