@@ -1821,7 +1821,9 @@ esac
             # The smoke app does not use either package; keep its dependency graph
             # limited to Flutter SDK packages so installation is not blocked by
             # a transient pub.dev DNS/socket failure.
-            sed -i '/^[[:space:]]*cupertino_icons:/d; /^[[:space:]]*flutter_lints:/d' pubspec.yaml
+            sed -i '/^[[:space:]]*cupertino_icons:/d' pubspec.yaml
+            awk '/^dev_dependencies:/ { skip=1; next } skip && /^[^[:space:]#]/ { skip=0 } !skip { print }' pubspec.yaml > pubspec.yaml.smoke
+            mv pubspec.yaml.smoke pubspec.yaml
             '${flutterGuest}' pub get --offline
             '${flutterGuest}' build apk --debug --target-platform android-arm64
             APK=build/app/outputs/flutter-apk/app-debug.apk
