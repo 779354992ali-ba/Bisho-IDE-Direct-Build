@@ -2638,9 +2638,9 @@ esac
         }
         if (hostEntries.isNotEmpty()) {
             val hosts = File(etc, "hosts")
-            val existing = if (hosts.isFile) hosts.readText() else "127.0.0.1 localhost\\n::1 localhost\\n"
+            val existing = if (hosts.isFile) hosts.readText() else "127.0.0.1 localhost\n::1 localhost\n"
             FileOutputStream(hosts, false).use { output ->
-                output.write((existing.trimEnd() + "\\n" + hostEntries.toString()).toByteArray(Charsets.UTF_8))
+                output.write((existing.trimEnd() + "\n" + hostEntries.toString()).toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
         }
