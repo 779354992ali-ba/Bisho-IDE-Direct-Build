@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ProgrammingLearningScreen extends StatefulWidget {
-  const ProgrammingLearningScreen({super.key});
+  const ProgrammingLearningScreen({super.key, this.onOpenInEditor});
+
+  final Future<void> Function(String language, String fileName, String code)? onOpenInEditor;
   @override
   State<ProgrammingLearningScreen> createState() => _ProgrammingLearningScreenState();
 }
@@ -12,7 +18,9 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   static const muted = Color(0xFF91A4BE);
   final tracks = _tracks();
   final done = <String>{};
+  final drafts = <String, String>{};
   late final TextEditingController editor;
+  Timer? _saveTimer;
   int trackIndex = 0, lessonIndex = 0;
   String feedback = '';
   _Track get track => tracks[trackIndex];
@@ -22,16 +30,106 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   void initState() {
     super.initState();
     editor = TextEditingController(text: tracks.first.lessons.first.starter);
+    _restoreProgress();
   }
-  @override
-  void dispose() { editor.dispose(); super.dispose(); }
 
-  void chooseTrack(int i) => setState(() {
-    trackIndex = i; lessonIndex = 0; editor.text = lesson.starter; feedback = '';
-  });
-  void chooseLesson(int i) => setState(() {
-    lessonIndex = i; editor.text = lesson.starter; feedback = '';
-  });
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    drafts[lesson.id] = editor.text;
+    unawaited(_persistProgress());
+    editor.dispose();
+    super.dispose();
+  }
+
+  Future<void> _restoreProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedDone = prefs.getStringList('bisho_learning_done') ?? <String>[];
+      final rawDrafts = prefs.getString('bisho_learning_drafts');
+      final restoredDrafts = rawDrafts == null ? <String, String>{}
+          : Map<String, String>.from(jsonDecode(rawDrafts) as Map);
+      final savedTrack = (prefs.getInt('bisho_learning_track') ?? 0).clamp(0, tracks.length - 1).toInt();
+      final savedLesson = (prefs.getInt('bisho_learning_lesson') ?? 0).clamp(0, tracks[savedTrack].lessons.length - 1).toInt();
+      if (!mounted) return;
+      setState(() {
+        done.addAll(savedDone);
+        drafts.addAll(restoredDrafts);
+        trackIndex = savedTrack;
+        lessonIndex = savedLesson;
+        editor.text = drafts[lesson.id] ?? lesson.starter;
+      });
+    } catch (_) {
+      // Local progress is optional; lessons remain available if restore fails.
+    }
+  }
+
+  Future<void> _persistProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('bisho_learning_done', done.toList());
+      await prefs.setString('bisho_learning_drafts', jsonEncode(drafts));
+      await prefs.setInt('bisho_learning_track', trackIndex);
+      await prefs.setInt('bisho_learning_lesson', lessonIndex);
+    } catch (_) {
+      // Persistence must never interrupt learning.
+    }
+  }
+
+  void _queueSave() {
+    drafts[lesson.id] = editor.text;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 450), _persistProgress);
+  }
+
+  void chooseTrack(int i) {
+    drafts[lesson.id] = editor.text;
+    setState(() {
+      trackIndex = i;
+      lessonIndex = 0;
+      editor.text = drafts[lesson.id] ?? lesson.starter;
+      feedback = '';
+    });
+    _queueSave();
+  }
+
+  void chooseLesson(int i) {
+    drafts[lesson.id] = editor.text;
+    setState(() {
+      lessonIndex = i;
+      editor.text = drafts[lesson.id] ?? lesson.starter;
+      feedback = '';
+    });
+    _queueSave();
+  }
+
+  String get _editorLanguage {
+    switch (track.name) {
+      case 'Python': return 'Python';
+      case 'Dart': return 'Dart';
+      case 'JavaScript': return 'JavaScript';
+      default: return 'HTML';
+    }
+  }
+
+  String get _fileExtension {
+    switch (_editorLanguage) {
+      case 'Python': return 'py';
+      case 'Dart': return 'dart';
+      case 'JavaScript': return 'js';
+      default: return 'html';
+    }
+  }
+
+  Future<void> _openInEditor(String code, String title) async {
+    final callback = widget.onOpenInEditor;
+    if (callback == null) {
+      await copy(code);
+      return;
+    }
+    final safeName = title.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    await callback(_editorLanguage, '$safeName.$_fileExtension', code);
+  }
 
   Future<void> copy(String code) async {
     await Clipboard.setData(ClipboardData(text: code));
@@ -46,7 +144,9 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     setState(() {
       feedback = ok ? 'أحسنت! العناصر المطلوبة موجودة في الكود.' : 'هناك عناصر ناقصة. راجع المطلوب وحاول مجدداً.';
       if (ok) done.add(lesson.id);
+      drafts[lesson.id] = editor.text;
     });
+    _queueSave();
   }
 
   @override
@@ -96,7 +196,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
             },
           )),
           const SizedBox(height: 21),
-          _heading('خطة ' + track.name, track.description),
+          _heading('خطة ${track.name}', track.description),
           const SizedBox(height: 10),
           ...List.generate(track.lessons.length, (i) {
             final item = track.lessons[i];
@@ -116,7 +216,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
                     color: completed ? const Color(0xFF4ADE80) : blue, size: 19),
                 ),
                 title: Text(item.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                subtitle: Text(item.duration + ' • ' + item.level,
+                subtitle: Text('${item.duration} • ${item.level}',
                   style: const TextStyle(color: muted, fontSize: 11)),
                 trailing: const Icon(Icons.chevron_left, color: muted),
               ),
@@ -234,7 +334,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       Text(lesson.challenge, style: const TextStyle(color: muted, fontSize: 12, height: 1.6)),
       const SizedBox(height: 9),
       TextField(
-        controller: editor, minLines: 4, maxLines: 8, textDirection: TextDirection.ltr,
+        controller: editor, onChanged: (_) => _queueSave(), minLines: 4, maxLines: 8, textDirection: TextDirection.ltr,
         style: const TextStyle(color: Colors.white, fontFamily: 'monospace', fontSize: 12),
         decoration: InputDecoration(
           filled: true, fillColor: const Color(0xFF080D19), hintText: 'عدّل الكود هنا...',
@@ -262,12 +362,19 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           color: feedback.startsWith('أحسنت') ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24),
           fontSize: 12, height: 1.5)),
       ),
-      TextButton.icon(
-        onPressed: () => setState(() => done.add(lesson.id)),
-        icon: const Icon(Icons.check_circle_outline, size: 18),
-        label: const Text('تحديد الدرس كمكتمل'),
-        style: TextButton.styleFrom(foregroundColor: blue),
-      ),
+      Row(children: [
+        Expanded(child: OutlinedButton.icon(
+          onPressed: () => _openInEditor(editor.text, lesson.title),
+          icon: const Icon(Icons.open_in_new_rounded, size: 17),
+          label: const Text('فتح في محرر Bisho'),
+          style: OutlinedButton.styleFrom(foregroundColor: blue),
+        )),
+        IconButton(
+          onPressed: () { setState(() => done.add(lesson.id)); _queueSave(); },
+          tooltip: 'تحديد الدرس كمكتمل',
+          icon: const Icon(Icons.check_circle_rounded, color: Color(0xFF4ADE80)),
+        ),
+      ]),
     ]),
   );
 
@@ -294,12 +401,12 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       const SizedBox(height: 4),
       ...p.steps.asMap().entries.map((e) => Padding(
         padding: const EdgeInsets.only(bottom: 3),
-        child: Text(e.key.toString() + '. ' + e.value,
+        child: Text('${e.key}. ${e.value}',
           style: const TextStyle(color: muted, fontSize: 11, height: 1.5)),
       )),
       Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-        onPressed: () => copy(p.starter), icon: const Icon(Icons.code_rounded, size: 17),
-        label: const Text('نسخ قالب المشروع'),
+        onPressed: () => _openInEditor(p.starter, p.title), icon: const Icon(Icons.code_rounded, size: 17),
+        label: const Text('فتح المشروع في المحرر'),
         style: OutlinedButton.styleFrom(foregroundColor: blue, side: const BorderSide(color: Color(0xFF31506D))),
       )),
     ]),
@@ -332,8 +439,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     _Track('Dart', 'اللغة الأساسية لتطبيقات Flutter', Icons.code_rounded, const Color(0xFF54C5F8), [
       _Lesson('d1', 'المتغيرات والأنواع', '10 دقائق', 'مبتدئ',
         'String للنصوص وint للأعداد الصحيحة. يبدأ التنفيذ من main.',
-        'void main() {\n  String name = "Bisho";\n  int version = 1;\n  print("$name IDE v$version");\n}',
-        ['main نقطة البداية.', 'String للنصوص وint للأعداد.', 'علامة $ تدرج المتغير في النص.'],
+        'void main() {\n  String name = "Bisho";\n  int version = 1;\n  print("\$name IDE v\$version");\n}',
+        ['main نقطة البداية.', 'String للنصوص وint للأعداد.', 'علامة \$ تدرج المتغير في النص.'],
         'أضف متغيراً لاسمك واطبعه.',
         'void main() {\n  String name = "Bisho";\n  int version = 1;\n  print(name);\n}', ['void main', 'String']),
       _Lesson('d2', 'الدوال والقوائم', '15 دقيقة', 'مبتدئ',
@@ -396,7 +503,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       _Project('قائمة طعام', 'متوسط', Icons.restaurant_menu_rounded,
         'صمم بطاقات تعرض اسم الطبق وسعره.',
         ['أنشئ بطاقة لكل طبق.', 'استخدم CSS Grid.', 'اجعلها متجاوبة للهاتف.'],
-        '<section class="menu">\n <article><h2>بيتزا</h2><p>5$</p></article>\n <article><h2>سلطة</h2><p>3$</p></article>\n</section>'),
+        '<section class="menu">\n <article><h2>بيتزا</h2><p>5\$</p></article>\n <article><h2>سلطة</h2><p>3\$</p></article>\n</section>'),
     ]),
   ];
 }
