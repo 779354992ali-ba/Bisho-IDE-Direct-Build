@@ -44,6 +44,10 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
 
   Directory? _previewDirectory;
   File? _htmlPreviewFile;
+  HttpServer? _previewServer;
+  Uri? _previewBaseUri;
+  Uri? _previewPageUri;
+  String? _entryRelativePath;
   Timer? _previewUpdateTimer;
   int _htmlUpdateGeneration = 0;
   Future<void> _htmlUpdateQueue = Future<void>.value();
@@ -108,7 +112,9 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
         _error = null;
         _logs.clear();
       });
-      await _controller.loadFile(htmlFile.path);
+      final pageUri = _previewPageUri;
+      if (pageUri == null) throw StateError('خادم معاينة المشروع غير جاهز.');
+      await _controller.loadRequest(pageUri);
     } catch (error) {
       if (!mounted || generation != _htmlUpdateGeneration) return;
       setState(() {
@@ -318,12 +324,25 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
     return directory;
   }
 
+  // إيقاف الخادم المحلي قبل حذف نسخة المشروع المؤقتة.
+  Future<void> _stopPreviewServer() async {
+    final server = _previewServer;
+    _previewServer = null;
+    _previewBaseUri = null;
+    _previewPageUri = null;
+    if (server != null) {
+      await server.close(force: true);
+    }
+  }
+
   // حذف مجلد المعاينة السابق.
   Future<void> _deletePreviousPreview() async {
     final oldDirectory = _previewDirectory;
 
+    await _stopPreviewServer();
     _previewDirectory = null;
     _htmlPreviewFile = null;
+    _entryRelativePath = null;
 
     if (oldDirectory == null) return;
 
@@ -500,7 +519,163 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
     );
   }
 
-  // تجهيز المشروع وفتح ملف HTML.
+  // اختيار نقطة دخول المشروع: index.html ثم index.htm، وإلا الملف المفتوح.
+  Future<String> _findProjectEntryPoint(
+    Directory root,
+    String selectedHtmlPath,
+  ) async {
+    await for (final entity in root.list(followLinks: false)) {
+      if (entity is File) {
+        final name = entity.uri.pathSegments.isEmpty
+            ? ''
+            : entity.uri.pathSegments.last.toLowerCase();
+        if (name == 'index.html' || name == 'index.htm') {
+          return name == 'index.html' || name == 'index.htm'
+              ? entity.path.substring(root.path.length + 1)
+              : selectedHtmlPath;
+        }
+      }
+    }
+    return selectedHtmlPath;
+  }
+
+  ContentType _contentTypeFor(File file) {
+    final name = file.path.toLowerCase();
+    final extension = name.contains('.') ? name.split('.').last : '';
+    const types = <String, ContentType>{
+      'html': ContentType('text', 'html', charset: 'utf-8'),
+      'htm': ContentType('text', 'html', charset: 'utf-8'),
+      'css': ContentType('text', 'css', charset: 'utf-8'),
+      'js': ContentType('text', 'javascript', charset: 'utf-8'),
+      'mjs': ContentType('text', 'javascript', charset: 'utf-8'),
+      'json': ContentType('application', 'json', charset: 'utf-8'),
+      'txt': ContentType('text', 'plain', charset: 'utf-8'),
+      'xml': ContentType('application', 'xml', charset: 'utf-8'),
+      'svg': ContentType('image', 'svg+xml', charset: 'utf-8'),
+      'png': ContentType('image', 'png'),
+      'jpg': ContentType('image', 'jpeg'),
+      'jpeg': ContentType('image', 'jpeg'),
+      'gif': ContentType('image', 'gif'),
+      'webp': ContentType('image', 'webp'),
+      'ico': ContentType('image', 'x-icon'),
+      'woff': ContentType('font', 'woff'),
+      'woff2': ContentType('font', 'woff2'),
+      'ttf': ContentType('font', 'ttf'),
+      'otf': ContentType('font', 'otf'),
+      'mp4': ContentType('video', 'mp4'),
+      'webm': ContentType('video', 'webm'),
+      'wasm': ContentType('application', 'wasm'),
+      'pdf': ContentType('application', 'pdf'),
+    };
+    return types[extension] ?? ContentType('application', 'octet-stream');
+  }
+
+  Future<void> _servePreviewRequest(
+    HttpRequest request,
+    Directory root,
+  ) async {
+    final response = request.response;
+    response.headers.set(HttpHeaders.xContentTypeOptionsHeader, 'nosniff');
+    response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+
+    if (request.method != 'GET' && request.method != 'HEAD') {
+      response.statusCode = HttpStatus.methodNotAllowed;
+      response.headers.set(HttpHeaders.allowHeader, 'GET, HEAD');
+      await response.close();
+      return;
+    }
+
+    try {
+      final segments = request.uri.pathSegments;
+      if (segments.any((part) =>
+          part == '.' ||
+          part == '..' ||
+          part.contains('\\') ||
+          part.contains('\u0000'))) {
+        response.statusCode = HttpStatus.badRequest;
+        await response.close();
+        return;
+      }
+
+      final rootPath = root.absolute.path;
+      final requestedPath = segments.isEmpty
+          ? rootPath
+          : '$rootPath${Platform.pathSeparator}${segments.join(Platform.pathSeparator)}';
+      final candidate = FileSystemEntity.isDirectorySync(requestedPath)
+          ? Directory(requestedPath)
+          : File(requestedPath);
+      final normalizedPath = candidate.absolute.path;
+      if (normalizedPath != rootPath &&
+          !normalizedPath.startsWith('$rootPath${Platform.pathSeparator}')) {
+        response.statusCode = HttpStatus.forbidden;
+        await response.close();
+        return;
+      }
+
+      File file;
+      if (candidate is Directory) {
+        file = File('${candidate.path}${Platform.pathSeparator}index.html');
+        if (!await file.exists()) {
+          file = File('${candidate.path}${Platform.pathSeparator}index.htm');
+        }
+      } else {
+        file = candidate as File;
+      }
+
+      if (!await file.exists()) {
+        response.statusCode = HttpStatus.notFound;
+        await response.close();
+        return;
+      }
+
+      response.headers.contentType = _contentTypeFor(file);
+      response.contentLength = await file.length();
+      if (request.method == 'HEAD') {
+        await response.close();
+        return;
+      }
+      await response.addStream(file.openRead());
+      await response.close();
+    } catch (error) {
+      debugPrint('خطأ خادم معاينة المشروع: $error');
+      if (!response.headersSent) {
+        response.statusCode = HttpStatus.internalServerError;
+      }
+      await response.close();
+    }
+  }
+
+  Future<void> _startPreviewServer(
+    Directory root,
+    String entryRelativePath,
+  ) async {
+    await _stopPreviewServer();
+    final server = await HttpServer.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+      shared: false,
+    );
+    _previewServer = server;
+    _previewBaseUri = Uri(
+      scheme: 'http',
+      host: 'localhost',
+      port: server.port,
+    );
+
+    final encodedEntry = entryRelativePath
+        .split(RegExp(r'[/\\\\]'))
+        .map(Uri.encodeComponent)
+        .join('/');
+    _previewPageUri = _previewBaseUri!.resolve('/$encodedEntry');
+    server.listen(
+      (request) => unawaited(_servePreviewRequest(request, root)),
+      onError: (Object error) {
+        debugPrint('توقف خادم معاينة المشروع: $error');
+      },
+    );
+  }
+
+  // تجهيز نسخة كاملة من المشروع وتشغيل نقطة الدخول عبر خادم HTTP محلي.
   Future<void> _loadPage() async {
     try {
       if (mounted) {
@@ -510,85 +685,67 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
         });
       }
 
-      if (widget.projectUri == null ||
-          widget.projectUri!.isEmpty) {
-        throw Exception(
-          'لم يتم تحديد مجلد المشروع.',
-        );
+      if (widget.projectUri == null || widget.projectUri!.isEmpty) {
+        throw Exception('لم يتم تحديد مجلد المشروع.');
       }
-
       if (widget.htmlFileUri.isEmpty) {
-        throw Exception(
-          'تعذر تحديد ملف HTML.',
-        );
+        throw Exception('تعذر تحديد ملف HTML.');
       }
 
       await _deletePreviousPreview();
-
       if (!mounted) return;
 
-      final previewDirectory =
-          await _createPreviewDirectory();
-
+      final previewDirectory = await _createPreviewDirectory();
       _previewDirectory = previewDirectory;
-
       _previewGuard = PreviewProjectGuard();
 
-      final htmlRelativePath =
-          await _copyProjectDirectory(
+      final htmlRelativePath = await _copyProjectDirectory(
         sourceUri: widget.projectUri!,
         destinationPath: previewDirectory.path,
         htmlFileUri: widget.htmlFileUri,
       );
-
       if (htmlRelativePath == null) {
         throw Exception(
           'لم يظهر ملف HTML المحدد أثناء قراءة محتويات مجلد المشروع. '
-          'تأكد من اختيار المجلد الأب الصحيح، ثم افتح ملف HTML من مستكشف المشروع '
-          'وأعد المحاولة. إذا كان الملف داخل مجلد فرعي فاحتفظ ببنية المجلدات كما هي.',
+          'تأكد من اختيار المجلد الأب الصحيح، ثم افتح ملف HTML من مستكشف المشروع.',
         );
       }
 
-      // استبدال النسخة المؤقتة بمحتوى المحرر الحالي.
-      // هذا يسمح بمعاينة التعديلات غير المحفوظة.
-      final normalizedRelativePath =
-          htmlRelativePath.replaceAll(
+      final normalizedRelativePath = htmlRelativePath.replaceAll(
         '/',
         Platform.pathSeparator,
       );
-
       final htmlFile = File(
-        '${previewDirectory.path}'
-        '${Platform.pathSeparator}'
-        '$normalizedRelativePath',
+        '${previewDirectory.path}${Platform.pathSeparator}$normalizedRelativePath',
       );
-
-      final htmlWithConsole = _injectConsoleBridge(widget.htmlCode);
       await htmlFile.writeAsString(
-        htmlWithConsole,
+        _injectConsoleBridge(widget.htmlCode),
         flush: true,
       );
-
       if (!mounted) return;
-
       if (!await htmlFile.exists()) {
-        throw Exception(
-          'تعذر إنشاء ملف HTML المؤقت.',
-        );
+        throw Exception('تعذر إنشاء ملف HTML المؤقت.');
       }
 
       _htmlPreviewFile = htmlFile;
-
-      // فتح ملف HTML المحلي مباشرة.
-      await _controller.loadFile(
-        htmlFile.path,
+      final entryRelativePath = await _findProjectEntryPoint(
+        previewDirectory,
+        htmlRelativePath,
       );
-    } catch (e) {
-      if (!mounted) return;
+      _entryRelativePath = entryRelativePath;
+      await _startPreviewServer(previewDirectory, entryRelativePath);
 
+      if (!mounted) return;
+      final pageUri = _previewPageUri;
+      if (pageUri == null) {
+        throw StateError('تعذر تشغيل خادم معاينة المشروع.');
+      }
+      await _controller.loadRequest(pageUri);
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _error = e.toString();
+        _error = error.toString();
       });
     }
   }
@@ -611,6 +768,7 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
   void dispose() {
     _previewUpdateTimer?.cancel();
     _htmlUpdateGeneration++;
+    unawaited(_stopPreviewServer());
     final directory = _previewDirectory;
 
     if (directory != null) {
