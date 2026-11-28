@@ -19,6 +19,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   final tracks = _tracks();
   final done = <String>{};
   final drafts = <String, String>{};
+  final quizStats = <String, int>{};
   late final TextEditingController editor;
   Timer? _saveTimer;
   int trackIndex = 0, lessonIndex = 0;
@@ -52,6 +53,9 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       final prefs = await SharedPreferences.getInstance();
       final savedDone = prefs.getStringList('bisho_learning_done') ?? <String>[];
       final rawDrafts = prefs.getString('bisho_learning_drafts');
+      final rawQuizStats = prefs.getString('bisho_learning_quiz_stats');
+      final restoredQuizStats = rawQuizStats == null ? <String, int>{}
+          : Map<String, int>.from((jsonDecode(rawQuizStats) as Map).map((k, v) => MapEntry(k.toString(), (v as num).toInt())));
       final restoredDrafts = rawDrafts == null ? <String, String>{}
           : Map<String, String>.from(jsonDecode(rawDrafts) as Map);
       final savedTrack = (prefs.getInt('bisho_learning_track') ?? 0).clamp(0, tracks.length - 1).toInt();
@@ -60,6 +64,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       setState(() {
         done.addAll(savedDone);
         drafts.addAll(restoredDrafts);
+        quizStats.addAll(restoredQuizStats);
         trackIndex = savedTrack;
         lessonIndex = savedLesson;
         editor.text = drafts[lesson.id] ?? lesson.starter;
@@ -74,6 +79,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList('bisho_learning_done', done.toList());
       await prefs.setString('bisho_learning_drafts', jsonEncode(drafts));
+      await prefs.setString('bisho_learning_quiz_stats', jsonEncode(quizStats));
       await prefs.setInt('bisho_learning_track', trackIndex);
       await prefs.setInt('bisho_learning_lesson', lessonIndex);
     } catch (_) {
@@ -434,7 +440,16 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         Text(q['q'] as String, style: const TextStyle(color: Color(0xFFC7D4E5), fontSize: 13)),
         const SizedBox(height: 8),
         ...options.map((option) => Padding(padding: const EdgeInsets.only(bottom: 6), child: InkWell(
-          onTap: quizAnswered ? null : () => setState(() { selectedQuiz = option; quizAnswered = true; }),
+          onTap: quizAnswered ? null : () {
+            final key = track.name + ':' + lesson.id;
+            setState(() {
+              selectedQuiz = option;
+              quizAnswered = true;
+              quizStats[key + ':attempts'] = (quizStats[key + ':attempts'] ?? 0) + 1;
+              if (option == answer) quizStats[key + ':correct'] = (quizStats[key + ':correct'] ?? 0) + 1;
+            });
+            _queueSave();
+          },
           borderRadius: BorderRadius.circular(10),
           child: Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(
             color: selectedQuiz == option ? (option == answer ? const Color(0xFF123C32) : const Color(0xFF49252B)) : const Color(0xFF080D19),
@@ -445,6 +460,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         if (quizAnswered) Padding(padding: const EdgeInsets.only(top: 5), child: Text(
           selectedQuiz == answer ? 'إجابة صحيحة! ${q['why']}' : 'إجابة غير صحيحة. الإجابة: $answer. ${q['why']}',
           style: TextStyle(color: selectedQuiz == answer ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24), fontSize: 12, height: 1.6))),
+        if ((quizStats[track.name + ':' + lesson.id + ':attempts'] ?? 0) > 0)
+          Padding(padding: const EdgeInsets.only(top: 3), child: Text('نتيجتك في هذا الدرس: ${quizStats[track.name + ':' + lesson.id + ':correct'] ?? 0} إجابة صحيحة من ${quizStats[track.name + ':' + lesson.id + ':attempts']} محاولة', style: const TextStyle(color: muted, fontSize: 11))),
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setState(() { selectedQuiz = null; quizAnswered = false; }),
           icon: const Icon(Icons.refresh, size: 17), label: const Text('إعادة الاختبار'), style: TextButton.styleFrom(foregroundColor: blue))),
       ]),
