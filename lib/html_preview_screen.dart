@@ -341,7 +341,6 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
     await _stopPreviewServer();
     _previewDirectory = null;
     _htmlPreviewFile = null;
-    _entryRelativePath = null;
 
     if (oldDirectory == null) return;
 
@@ -732,7 +731,6 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
         previewDirectory,
         htmlRelativePath,
       );
-      _entryRelativePath = entryRelativePath;
       await _startPreviewServer(previewDirectory, entryRelativePath);
 
       if (!mounted) return;
