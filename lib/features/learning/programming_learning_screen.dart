@@ -242,7 +242,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           const SizedBox(height: 10),
           TextField(controller: searchController, onChanged: (v) => setState(() => search = v),
             style: const TextStyle(color: Colors.white),
-            decoration: InputDecoration(prefixIcon: const Icon(Icons.search, color: blue), hintText: 'ابحث عن درس في هذا المسار...', hintStyle: const TextStyle(color: muted), filled: true, fillColor: const Color(0xFF111C2E), border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)))),
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search, color: blue), suffixIcon: search.isEmpty ? null : IconButton(icon: const Icon(Icons.close, color: muted), onPressed: () { searchController.clear(); setState(() => search = ''); }), hintText: 'ابحث في جميع المسارات والدروس...', hintStyle: const TextStyle(color: muted), filled: true, fillColor: const Color(0xFF111C2E), border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)))),
           const SizedBox(height: 11),
           SizedBox(height: 100, child: ListView.separated(
             scrollDirection: Axis.horizontal, itemCount: tracks.length,
@@ -279,31 +279,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           const SizedBox(height: 21),
           _heading('خطة ${track.name}', track.description),
           const SizedBox(height: 10),
-          ...List.generate(track.lessons.length, (i) {
-            final item = track.lessons[i];
-            if (search.trim().isNotEmpty && !(item.title + ' ' + item.explanation + ' ' + item.challenge).toLowerCase().contains(search.trim().toLowerCase())) return const SizedBox.shrink();
-            final selected = i == lessonIndex, completed = done.contains(item.id);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                onTap: () => chooseLesson(i),
-                tileColor: selected ? const Color(0xFF142B40) : const Color(0xFF111C2E),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                  side: BorderSide(color: selected ? blue : const Color(0xFF26374E)),
-                ),
-                leading: CircleAvatar(
-                  backgroundColor: completed ? const Color(0xFF123C32) : const Color(0xFF203149),
-                  child: Icon(completed ? Icons.check : Icons.menu_book_rounded,
-                    color: completed ? const Color(0xFF4ADE80) : blue, size: 19),
-                ),
-                title: Text(item.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                subtitle: Text('${item.duration} • ${item.level}',
-                  style: const TextStyle(color: muted, fontSize: 11)),
-                trailing: const Icon(Icons.chevron_left, color: muted),
-              ),
-            );
-          }),
+          ..._lessonTiles(),
           const SizedBox(height: 9),
           _lessonNavigation(),
           const SizedBox(height: 9),
@@ -372,6 +348,62 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       Text(subtitle, style: const TextStyle(color: muted, fontSize: 11)),
     ],
   );
+
+  void _chooseLessonAt(int targetTrack, int targetLesson) {
+    drafts[lesson.id] = editor.text;
+    setState(() {
+      trackIndex = targetTrack;
+      lessonIndex = targetLesson;
+      selectedQuiz = null;
+      quizAnswered = false;
+      feedback = '';
+      editor.text = drafts[lesson.id] ?? lesson.starter;
+    });
+    _queueSave();
+  }
+
+  List<Widget> _lessonTiles() {
+    final query = search.trim().toLowerCase();
+    final matches = <Widget>[];
+    for (var ti = 0; ti < tracks.length; ti++) {
+      final currentTrack = tracks[ti];
+      for (var li = 0; li < currentTrack.lessons.length; li++) {
+        final item = currentTrack.lessons[li];
+        final searchable = '${item.title} ${item.explanation} ${item.challenge} ${currentTrack.name}'.toLowerCase();
+        if (query.isNotEmpty && !searchable.contains(query)) continue;
+        if (query.isEmpty && ti != trackIndex) continue;
+        final selected = ti == trackIndex && li == lessonIndex;
+        final completed = done.contains(item.id);
+        matches.add(Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            onTap: () => _chooseLessonAt(ti, li),
+            tileColor: selected ? const Color(0xFF142B40) : const Color(0xFF111C2E),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(13),
+              side: BorderSide(color: selected ? blue : const Color(0xFF26374E)),
+            ),
+            leading: CircleAvatar(
+              backgroundColor: completed ? const Color(0xFF123C32) : const Color(0xFF203149),
+              child: Icon(completed ? Icons.check : Icons.menu_book_rounded,
+                color: completed ? const Color(0xFF4ADE80) : blue, size: 19),
+            ),
+            title: Text(item.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            subtitle: Text(query.isEmpty ? '${item.duration} • ${item.level}' : '${currentTrack.name} • ${item.duration} • ${item.level}',
+              style: const TextStyle(color: muted, fontSize: 11)),
+            trailing: const Icon(Icons.chevron_left, color: muted),
+          ),
+        ));
+      }
+    }
+    if (matches.isEmpty) {
+      return [const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Center(child: Text('لا توجد دروس تطابق البحث.', style: TextStyle(color: muted))),
+      )];
+    }
+    return matches;
+  }
 
   Widget _lessonNavigation() {
     final hasPrevious = lessonIndex > 0;
