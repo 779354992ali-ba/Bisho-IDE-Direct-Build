@@ -75,6 +75,38 @@ class LanguageRuntimeCatalog {
       id: 'clang', name: 'C / C++',
       description: 'Clang/LLVM لبناء برامج C وC++ على ARM64.',
       estimatedSize: '40–120 MB', state: RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(
+      id: 'dart', name: 'Dart SDK',
+      description: 'مترجم Dart وأدوات التحليل والبناء خارج محرك Flutter الحالي.',
+      estimatedSize: '80–160 MB', state: RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(
+      id: 'kotlin', name: 'Kotlin Compiler',
+      description: 'مترجم Kotlin للمشاريع المستقلة.',
+      estimatedSize: '70–150 MB', state: RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(
+      id: 'dotnet', name: '.NET SDK',
+      description: 'أدوات بناء وتشغيل C# و.NET على ARM64.',
+      estimatedSize: '120–250 MB', state: RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(
+      id: 'swift', name: 'Swift',
+      description: 'أدوات Swift compiler وواجهات التشغيل المتوافقة.',
+      estimatedSize: '150–300 MB', state: RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(
+      id: 'lua', name: 'Lua',
+      description: 'مفسر Lua للسكربتات.',
+      estimatedSize: '3–10 MB', state: RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(
+      id: 'perl', name: 'Perl',
+      description: 'مفسر Perl ومكتباته الأساسية.',
+      estimatedSize: '10–30 MB', state: RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(
+      id: 'powershell', name: 'PowerShell',
+      description: 'بيئة PowerShell المعتمدة على .NET.',
+      estimatedSize: '80–180 MB', state: RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(
+      id: 'bash', name: 'Bash',
+      description: 'مفسر أوامر Bash وأدواته الأساسية.',
+      estimatedSize: '2–8 MB', state: RuntimeReleaseState.preparing),
   ];
 
   static LanguageRuntimeDescriptor? byId(String id) {

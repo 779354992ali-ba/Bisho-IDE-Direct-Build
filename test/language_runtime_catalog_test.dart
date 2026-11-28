@@ -5,7 +5,8 @@ void main() {
   group('LanguageRuntimeCatalog', () {
     test('lists optional runtime families without bundling them in the APK', () {
       expect(LanguageRuntimeCatalog.runtimes.map((item) => item.id),
-        containsAll(['python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang']));
+        containsAll(['python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang',
+          'dart', 'kotlin', 'dotnet', 'swift', 'lua', 'perl', 'powershell', 'bash']));
       expect(LanguageRuntimeCatalog.runtimes, isNotEmpty);
     });
 

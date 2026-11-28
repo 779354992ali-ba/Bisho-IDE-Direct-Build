@@ -18,7 +18,7 @@ class LanguageRuntimesScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: _background,
       appBar: AppBar(
-        title: const Text('محركات اللغات'),
+        title: const Text('مترجمات ومحركات اللغات'),
         backgroundColor: const Color(0xFF101B2D),
       ),
       body: ListView(
@@ -39,7 +39,7 @@ class LanguageRuntimesScreen extends StatelessWidget {
                 Row(children: [
                   Icon(Icons.memory_rounded, color: _cyan, size: 28),
                   SizedBox(width: 10),
-                  Expanded(child: Text('بيئة تشغيل متعددة اللغات',
+                  Expanded(child: Text('مركز المترجمات وبيئات التشغيل',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
                 ]),
                 SizedBox(height: 9),

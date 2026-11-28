@@ -2138,8 +2138,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         selectTab(existingIndex);
         if (closeOverlay && Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
-          _openEditorAfterFileSelection();
         }
+        _openEditorAfterFileSelection();
         return;
       }
 
@@ -2161,10 +2161,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       await _snapshotTabVersion(tabs.last, label: 'عند الفتح');
       await saveTabStateSilently();
-      if (closeOverlay && mounted && Navigator.of(context).canPop()) {
+      if (!mounted) return;
+      if (closeOverlay && Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
-        _openEditorAfterFileSelection();
       }
+      _openEditorAfterFileSelection();
     } catch (e) {
       showMessage('تعذر قراءة الملف: $e');
     }
@@ -4228,7 +4229,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           ),
           Expanded(child: CodeTheme(
             data: CodeThemeData(styles: monokaiSublimeTheme),
-            child: CodeField(
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: CodeField(
               key: ValueKey('split-${item.id}'),
               controller: item.controller,
               expands: true,
@@ -4242,6 +4245,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 showErrors: true,
                 showFoldingHandles: true,
                 ),
+              ),
             ),
           )),
         ]),
@@ -4307,6 +4311,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _PaletteCommand(title: 'إدارة GitHub', description: 'ربط الحساب ورفع مشروع Flutter', icon: Icons.account_tree_rounded, run: _openGitHubManager, keywords: 'git github repository push'),
       _PaletteCommand(title: 'Flutter Widget Inspector', description: 'استعراض شجرة Widgets والتنقل للأسطر', icon: Icons.account_tree_rounded, run: _openWidgetTreeInspector, keywords: 'widget tree inspector flutter'),
       _PaletteCommand(title: 'مدير حزم Flutter وDart', description: 'البحث في pub.dev وإدارة dependencies', icon: Icons.inventory_2_rounded, run: _openFlutterPackageManager, keywords: 'pub package dependencies pub.dev'),
+      _PaletteCommand(title: 'مترجمات ومحركات اللغات', description: 'إدارة محركات التشغيل الاختيارية', icon: Icons.memory_rounded, run: _openLanguageRuntimes, keywords: 'compiler runtime python node java c cpp'),
       _PaletteCommand(title: 'مساعد الكود المحلي', description: 'شرح وفحص وتحسين وأمان دون اتصال', icon: Icons.smart_toy_rounded, run: _openLocalCodeAssistant, keywords: 'local assistant ai explain debug security'),
       _PaletteCommand(title: 'حفظ الملف', description: 'حفظ التعديلات الحالية', icon: Icons.save_rounded, run: saveCurrentToDisk, keywords: 'save'),
       _PaletteCommand(title: 'حفظ جميع الملفات', description: 'حفظ كل التبويبات المفتوحة', icon: Icons.save_as_rounded, run: saveAllTabs, keywords: 'save all'),
@@ -6430,7 +6435,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 section('التنقل'),
                 item(Icons.home_rounded, 'الرئيسية', () {}, selected: true),
                 item(Icons.folder_copy_rounded, 'المشاريع والملفات', showProjectManager),
-                item(Icons.code_rounded, 'المحرر', () {}),
+                item(Icons.code_rounded, 'المحرر', _openEditorFullScreen),
                 section('التطوير والتشغيل'),
                 item(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview,
                   color: const Color(0xFF34D399)),
@@ -6523,7 +6528,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-        endDrawer: _editorFullScreen
+        drawer: _editorFullScreen
             ? null
             : Drawer(
                 width: 304,
@@ -6538,7 +6543,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             builder: (drawerContext) => IconButton(
               tooltip: 'القائمة الرئيسية',
               icon: const Icon(Icons.menu_rounded, size: 29),
-              onPressed: () => Scaffold.of(drawerContext).openEndDrawer(),
+              onPressed: () => Scaffold.of(drawerContext).openDrawer(),
             ),
           ),
           backgroundColor: const Color(0xFF101B2D),
@@ -6614,6 +6619,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 }
                 if (value == 'new_project') createNewProject();
                 if (value == 'open') openFile();
+                if (value == 'runtimes') _openLanguageRuntimes();
                 if (value == 'folder') openProjectFolder();
                 if (value == 'projects') showProjectManager();
                 if (value == 'export') exportFile();
@@ -6630,6 +6636,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               },
               itemBuilder: (context) => [
                 _bishoMenuItem('learning', Icons.school_rounded, 'تعلم لغات البرمجة'),
+                _bishoMenuItem('runtimes', Icons.memory_rounded, 'مترجمات ومحركات اللغات'),
                 const PopupMenuDivider(),
                 _bishoMenuItem('new', Icons.note_add_rounded, 'ملف جديد'),
                 _bishoMenuItem('new_project', Icons.create_new_folder_rounded, 'إنشاء مشروع جديد'),
@@ -9564,7 +9571,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
               child: CodeTheme(
                 data: CodeThemeData(styles: monokaiSublimeTheme),
                 child: Row(children: [
-                  Expanded(child: CodeField(
+                  Expanded(child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: CodeField(
                     key: ValueKey('fullscreen-${tab.id}'),
                     controller: tab.controller,
                     expands: true,
@@ -9581,6 +9590,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                       showErrors: true,
                       showFoldingHandles: true,
                       ),
+                    ),
                   )),
                   if (_showMinimap) _buildMinimap(tab),
                 ]),
