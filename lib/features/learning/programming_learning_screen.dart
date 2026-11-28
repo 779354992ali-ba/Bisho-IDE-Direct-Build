@@ -263,8 +263,14 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                       Icon(t.icon, color: t.color, size: 26),
                       Text(t.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                      Text(t.lessons.length.toString() + ' دروس',
+                      Text('${t.lessons.where((lesson) => done.contains(lesson.id)).length}/${t.lessons.length} مكتمل',
                         style: const TextStyle(color: muted, fontSize: 10)),
+                      ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(
+                        minHeight: 4,
+                        value: t.lessons.isEmpty ? 0 : t.lessons.where((lesson) => done.contains(lesson.id)).length / t.lessons.length,
+                        backgroundColor: const Color(0xFF34445A),
+                        valueColor: AlwaysStoppedAnimation(t.color),
+                      )),
                     ]),
                 ),
               );
@@ -463,7 +469,17 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           selectedQuiz == answer ? 'إجابة صحيحة! ${q['why']}' : 'إجابة غير صحيحة. الإجابة: $answer. ${q['why']}',
           style: TextStyle(color: selectedQuiz == answer ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24), fontSize: 12, height: 1.6))),
         if ((quizStats[track.name + ':' + lesson.id + ':attempts'] ?? 0) > 0)
-          Padding(padding: const EdgeInsets.only(top: 3), child: Text('نتيجتك في هذا الدرس: ${quizStats[track.name + ':' + lesson.id + ':correct'] ?? 0} إجابة صحيحة من ${quizStats[track.name + ':' + lesson.id + ':attempts']} محاولة', style: const TextStyle(color: muted, fontSize: 11))),
+          Builder(builder: (context) {
+            final key = track.name + ':' + lesson.id;
+            final attempts = quizStats[key + ':attempts'] ?? 0;
+            final correct = quizStats[key + ':correct'] ?? 0;
+            final percent = attempts == 0 ? 0 : (correct * 100 / attempts).round();
+            return Padding(padding: const EdgeInsets.only(top: 3), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('نتيجتك: $correct من $attempts إجابة صحيحة ($percent%)', style: const TextStyle(color: muted, fontSize: 11)),
+              const SizedBox(height: 5),
+              ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: attempts == 0 ? 0 : correct / attempts, minHeight: 4, backgroundColor: const Color(0xFF34445A), valueColor: const AlwaysStoppedAnimation(blue))),
+            ]));
+          }),
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setState(() { selectedQuiz = null; quizAnswered = false; }),
           icon: const Icon(Icons.refresh, size: 17), label: const Text('إعادة الاختبار'), style: TextButton.styleFrom(foregroundColor: blue))),
       ]),
