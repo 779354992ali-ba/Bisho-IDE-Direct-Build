@@ -117,6 +117,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       case 'Python': return 'Python';
       case 'Dart': return 'Dart';
       case 'JavaScript': return 'JavaScript';
+      case 'Flutter': return 'Dart';
+      case 'SQL': return 'SQL';
       default: return 'HTML';
     }
   }
@@ -126,6 +128,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       case 'Python': return 'py';
       case 'Dart': return 'dart';
       case 'JavaScript': return 'js';
+      case 'SQL': return 'sql';
       default: return 'html';
     }
   }
@@ -336,6 +339,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       'Dart': {'q': 'من أين يبدأ تنفيذ برنامج Dart؟', 'o': ['start()', 'main()', 'run()'], 'a': 'main()', 'why': 'الدالة main هي نقطة بداية تنفيذ تطبيق Dart.'},
       'JavaScript': {'q': 'أي كلمة تعرّف قيمة ثابتة؟', 'o': ['const', 'var فقط', 'static'], 'a': 'const', 'why': 'const تعرّف ارتباطاً لا يمكن إعادة إسناده.'},
       'HTML / CSS': {'q': 'ما وظيفة CSS؟', 'o': ['تنسيق الصفحة', 'تخزين البيانات', 'تشغيل الخادم'], 'a': 'تنسيق الصفحة', 'why': 'CSS تتحكم في الألوان والتخطيط والمسافات ومظهر عناصر الصفحة.'},
+      'Flutter': {'q': 'ما الوحدة الأساسية لبناء واجهة Flutter؟', 'o': ['Widget', 'Activity', 'Servlet'], 'a': 'Widget', 'why': 'واجهة Flutter تتكون من Widgets متداخلة.'},
+      'SQL': {'q': 'أي أمر يقرأ البيانات من جدول؟', 'o': ['SELECT', 'DELETE', 'UPDATE'], 'a': 'SELECT', 'why': 'SELECT يسترجع الصفوف والأعمدة من قاعدة البيانات.'},
     };
     final q = questions[track.name]!;
     final options = q['o'] as List<String>;
@@ -503,6 +508,44 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   );
 
   static List<_Track> _tracks() => [
+    _Track('Flutter', 'ابنِ واجهات تطبيقات الهاتف', Icons.phone_android_rounded, const Color(0xFF54C5F8), [
+      _Lesson('f1', 'بنية تطبيق Flutter', '15 دقيقة', 'مبتدئ',
+        'Flutter يبني الواجهات من Widgets. تبدأ نقطة التنفيذ من main ويعرض runApp عنصر الواجهة الجذر.',
+        "import 'package:flutter/material.dart';\\nvoid main() => runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('مرحباً')))));",
+        ['main نقطة البداية.', 'runApp تعرض Widget الجذر.', 'Scaffold يوفر هيكل الشاشة.'],
+        'غيّر النص وأضف AppBar بعنوان الأكاديمية.',
+        "import 'package:flutter/material.dart';\\nvoid main() => runApp(const MaterialApp(home: Scaffold(appBar: AppBar(title: Text('أكاديمي')), body: Center(child: Text('مرحباً')))));",
+        ['runApp', 'Scaffold']),
+      _Lesson('f2', 'الحالة والتفاعل', '20 دقيقة', 'متوسط',
+        'StatefulWidget مناسب للواجهة المتغيرة. استخدم setState لإعادة بناء الواجهة بعد تعديل الحالة.',
+        'int count = 0;\\nsetState(() { count++; });',
+        ['StatefulWidget يحتفظ بحالة قابلة للتغيير.', 'setState يطلب إعادة بناء الواجهة.', 'تحقق من mounted قبل تحديث الحالة بعد عمليات غير متزامنة.'],
+        'أضف زر إنقاص ولا تسمح للعداد بالنزول تحت الصفر.',
+        'setState(() { if (count > 0) count--; });',
+        ['setState', 'count']),
+    ], [
+      _Project('عداد Flutter', 'مبتدئ', Icons.add_circle_outline, 'واجهة عداد مع زيادة وإنقاص وإعادة ضبط.', ['أنشئ StatefulWidget.', 'أضف متغير count.', 'اربط الأزرار بتحديث الحالة.'], 'int count = 0;\\nsetState(() => count++);'),
+      _Project('بطاقة شخصية', 'متوسط', Icons.account_circle_outlined, 'بطاقة تعرض صورة واسم ووصفاً وزر تواصل.', ['استخدم Card وColumn.', 'رتب العناصر بـ CircleAvatar.', 'أضف زر تفاعل.'], "Card(child: ListTile(leading: CircleAvatar(child: Icon(Icons.person)), title: Text('المتعلم')));"),
+    ]),
+    _Track('SQL', 'استعلم عن قواعد البيانات ونظّمها', Icons.storage_rounded, const Color(0xFF4ADE80), [
+      _Lesson('s1', 'إنشاء الجداول وإضافة البيانات', '15 دقيقة', 'مبتدئ',
+        'CREATE TABLE ينشئ جدولاً بأعمدة وأنواع محددة، وINSERT INTO يضيف صفوفاً جديدة.',
+        "CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, score INTEGER);\\nINSERT INTO students (name, score) VALUES ('Ali', 90);",
+        ['PRIMARY KEY يميز كل صف.', 'TEXT يخزن النصوص.', 'INSERT INTO يضيف سجلاً.'],
+        'أضف عمود المدينة وأدخل طالباً جديداً.',
+        "CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, city TEXT);\\nINSERT INTO students (name, city) VALUES ('Ali', 'Taiz');",
+        ['CREATE TABLE', 'INSERT INTO']),
+      _Lesson('s2', 'الاستعلام والتصفية والترتيب', '20 دقيقة', 'متوسط',
+        'SELECT يقرأ البيانات، وWHERE يرشح الصفوف، وORDER BY يرتب النتائج.',
+        'SELECT name, score FROM students WHERE score >= 50 ORDER BY score DESC;',
+        ['حدد الأعمدة بعد SELECT.', 'WHERE يحدد شرط التصفية.', 'DESC يرتب تنازلياً.'],
+        'اعرض الطلاب الناجحين من أعلى درجة إلى أدناها.',
+        'SELECT name, score FROM students WHERE score >= 50 ORDER BY score DESC;',
+        ['SELECT', 'WHERE']),
+    ], [
+      _Project('قاعدة درجات', 'مبتدئ', Icons.school_outlined, 'أنشئ جدول طلاب واستخرج الناجحين.', ['أنشئ جدول students.', 'أدخل ثلاثة طلاب.', 'استعلم عن الدرجات الناجحة.'], 'SELECT name, score FROM students WHERE score >= 50;'),
+      _Project('متجر مصغر', 'متوسط', Icons.storefront_outlined, 'أنشئ جدول منتجات واستخرج المتاح منها.', ['أنشئ جدول products.', 'أضف الاسم والسعر والكمية.', 'استخدم WHERE وORDER BY.'], 'SELECT name, price FROM products WHERE quantity > 0 ORDER BY price;'),
+    ]),
     _Track('Python', 'ابدأ البرمجة بأسلوب بسيط', Icons.terminal_rounded, const Color(0xFFFFD166), [
       _Lesson('p1', 'المتغيرات والطباعة', '10 دقائق', 'مبتدئ',
         'المتغير يخزن قيمة باسم واضح. print تعرض النصوص والأرقام.',
