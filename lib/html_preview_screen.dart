@@ -47,7 +47,6 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
   HttpServer? _previewServer;
   Uri? _previewBaseUri;
   Uri? _previewPageUri;
-  String? _entryRelativePath;
   Timer? _previewUpdateTimer;
   int _htmlUpdateGeneration = 0;
   Future<void> _htmlUpdateQueue = Future<void>.value();
