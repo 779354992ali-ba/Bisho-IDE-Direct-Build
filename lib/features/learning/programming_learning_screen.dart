@@ -663,7 +663,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         'int add(int a, int b) => a + b;\nvoid main() {\n  final values = [2, 4, 6];\n  print(add(values[0], values[1]));\n}',
         ['add تستقبل رقمين.', '=> تعيد نتيجة التعبير.', 'فهرسة القائمة تبدأ من صفر.'],
         'أنشئ دالة تضرب رقمين وأضف عنصراً للقائمة.',
-        'int add(int a, int b) => a + b;\nvoid main() { print(add(2, 3)); }', ['int', 'return']),
+        'int add(int a, int b) => a + b;\nvoid main() { print(add(2, 3)); }', ['int', '=>']),
       _Lesson('d3', 'الشروط والتكرار', '15 دقيقة', 'مبتدئ',
         'تسمح if باتخاذ قرار، وتكرر for مجموعة تعليمات بعدد مرات محدد.',
         'void main() {\n  final score = 78;\n  if (score >= 50) {\n    print("ناجح");\n  } else {\n    print("حاول مجدداً");\n  }\n}',
