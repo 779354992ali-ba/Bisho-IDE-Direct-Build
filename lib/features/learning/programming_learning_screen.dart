@@ -277,7 +277,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
             },
           )),
           const SizedBox(height: 21),
-          _heading('خطة ${track.name}', track.description),
+          _heading(search.trim().isEmpty ? 'خطة ${track.name}' : 'نتائج البحث في جميع المسارات', search.trim().isEmpty ? track.description : 'اختر درساً للانتقال مباشرة إلى مساره.'),
           const SizedBox(height: 10),
           ..._lessonTiles(),
           const SizedBox(height: 9),
