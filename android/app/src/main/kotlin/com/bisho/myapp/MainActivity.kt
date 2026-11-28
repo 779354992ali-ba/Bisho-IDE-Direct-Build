@@ -101,6 +101,8 @@ class MainActivity : FlutterActivity() {
     @Volatile private var stagingCancelled: Boolean = false
     @Volatile private var engineActivationAwaitingProbe: Boolean = false
     @Volatile private var buildEventSink: EventChannel.EventSink? = null
+    private val backgroundTaskCount = AtomicInteger(0)
+    @Volatile private var keepAliveWhileBackgrounded = false
     private var pendingEngineArchivePicker: MethodChannel.Result? = null
     private val engineArchivePickerRequestCode = 48127
 
@@ -117,8 +119,17 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "minimizeApp" -> {
+                        if (!keepAliveWhileBackgrounded) {
+                            keepAliveWhileBackgrounded = true
+                            beginBackgroundWork()
+                        }
                         runOnUiThread {
-                            result.success(moveTaskToBack(true))
+                            val moved = moveTaskToBack(true)
+                            if (!moved && keepAliveWhileBackgrounded) {
+                                keepAliveWhileBackgrounded = false
+                                endBackgroundWork()
+                            }
+                            result.success(moved)
                         }
                     }
                     else -> result.notImplemented()
@@ -128,7 +139,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "inspectEnvironment" -> {
-                        buildExecutor.execute {
+                        executeBackgroundTask {
                             // Recover an install interrupted by process death: automatically test the
                             // candidate on next app inspection, committing it only on success.
                             val pendingEngineBackup = File(filesDir, "bisho-local-build-engine.previous")
@@ -155,7 +166,7 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "probeEngine" -> {
-                        buildExecutor.execute {
+                        executeBackgroundTask {
                             val probe = try {
                                 probeLocalBuildEngine()
                             } catch (error: Exception) {
@@ -169,7 +180,7 @@ class MainActivity : FlutterActivity() {
                     "installAlpineRootfs" -> {
                         val archivePath = call.argument<String>("archivePath")
                         val sha256 = call.argument<String>("sha256")
-                        buildExecutor.execute {
+                        executeBackgroundTask {
                             try {
                                 if (archivePath.isNullOrBlank() || sha256.isNullOrBlank()) {
                                     throw IllegalArgumentException("بيانات Alpine غير مكتملة.")
@@ -205,7 +216,7 @@ class MainActivity : FlutterActivity() {
                     "installEngineFromUri" -> {
                         val archiveUri = call.argument<String>("archiveUri")
                         val sha256 = call.argument<String>("sha256")
-                        buildExecutor.execute {
+                        executeBackgroundTask {
                             try {
                                 if (archiveUri.isNullOrBlank() || sha256.isNullOrBlank()) {
                                     throw IllegalArgumentException("بيانات ملف المحرك المحلي غير مكتملة.")
@@ -220,7 +231,7 @@ class MainActivity : FlutterActivity() {
                     "installEngine" -> {
                         val archivePath = call.argument<String>("archivePath")
                         val sha256 = call.argument<String>("sha256")
-                        buildExecutor.execute {
+                        executeBackgroundTask {
                             try {
                                 if (archivePath.isNullOrBlank() || sha256.isNullOrBlank()) {
                                     throw IllegalArgumentException("بيانات حزمة المحرك غير مكتملة.")
@@ -238,7 +249,7 @@ class MainActivity : FlutterActivity() {
                         if (projectUri.isNullOrBlank()) {
                             result.error("INVALID_PROJECT_URI", "رابط مجلد المشروع غير صالح.", null)
                         } else {
-                            buildExecutor.execute {
+                            executeBackgroundTask {
                                 try {
                                     val staged = stageProjectFromSaf(projectUri, projectName)
                                     runOnUiThread { result.success(mapOf("success" to true, "projectDirectory" to staged.absolutePath)) }
@@ -256,7 +267,7 @@ class MainActivity : FlutterActivity() {
                         } else if (mode != "debug" && mode != "release") {
                             result.error("INVALID_BUILD_MODE", "وضع البناء غير مدعوم.", null)
                         } else {
-                            buildExecutor.execute { executeLocalBuild(project, mode, result) }
+                            executeBackgroundTask { executeLocalBuild(project, mode, result) }
                         }
                     }
                     "saveArtifactToSaf" -> {
@@ -266,7 +277,7 @@ class MainActivity : FlutterActivity() {
                         if (artifactPath.isNullOrBlank() || parentUri.isNullOrBlank() || fileName.isNullOrBlank()) {
                             result.success(mapOf("success" to false, "message" to "بيانات حفظ APK غير مكتملة."))
                         } else {
-                            buildExecutor.execute {
+                            executeBackgroundTask {
                                 try {
                                     val saved = saveArtifactToSaf(artifactPath, parentUri, fileName)
                                     runOnUiThread { result.success(mapOf("success" to true, "uri" to saved.first, "bytes" to saved.second)) }
@@ -289,6 +300,54 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+
+    private fun beginBackgroundWork() {
+        if (backgroundTaskCount.incrementAndGet() == 1) {
+            try {
+                val intent = Intent(this, BishoBackgroundService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
+            } catch (error: Exception) {
+                backgroundTaskCount.decrementAndGet()
+                throw error
+            }
+        }
+    }
+
+    private fun endBackgroundWork() {
+        val remaining = backgroundTaskCount.decrementAndGet()
+        if (remaining <= 0) {
+            backgroundTaskCount.set(0)
+            stopService(Intent(this, BishoBackgroundService::class.java))
+        }
+    }
+
+    private fun executeBackgroundTask(task: () -> Unit) {
+        beginBackgroundWork()
+        try {
+            buildExecutor.execute {
+                try {
+                    task()
+                } finally {
+                    endBackgroundWork()
+                }
+            }
+        } catch (error: RuntimeException) {
+            endBackgroundWork()
+            throw error
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (keepAliveWhileBackgrounded) {
+            keepAliveWhileBackgrounded = false
+            endBackgroundWork()
+        }
+    }
 
     @Deprecated("Deprecated in Android API; retained for ACTION_OPEN_DOCUMENT compatibility.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
