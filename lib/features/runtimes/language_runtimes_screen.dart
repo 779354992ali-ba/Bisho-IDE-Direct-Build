@@ -30,6 +30,15 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
     } catch(e){if(mounted)setState((){loading=false;status='تعذر فحص المحركات: $e';});}
   }
 
+  Future<void> cancelOperation() async {
+    try {
+      await service.cancel();
+      if(mounted)setState(()=>status='تم إرسال طلب الإلغاء. إذا بدأ فك البيئة فقد يكتمل قبل إيقافه.');
+    } catch(e) {
+      if(mounted)setState(()=>status='تعذر إلغاء العملية: $e');
+    }
+  }
+
   Future<void> perform(LanguageRuntimeDescriptor runtime,String action) async {
     if(busy||!runtime.canDownload)return;
     final verb=action=='install'?'تنزيل وتثبيت':action=='update'?'تحديث':'حذف';
@@ -105,7 +114,9 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
           Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFF111E30),
             borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF263B54))),
             child:Row(children:[Icon(busy?Icons.sync_rounded:Icons.info_outline_rounded,color:cyan,size:19),const SizedBox(width:9),
-              Expanded(child:Text(status,style:const TextStyle(fontSize:11,height:1.5,color:Colors.white70)))])),
+              Expanded(child:Text(status,style:const TextStyle(fontSize:11,height:1.5,color:Colors.white70))),
+              if(busy) TextButton.icon(onPressed:cancelOperation,icon:const Icon(Icons.close_rounded,size:16),
+                label:const Text('إلغاء',style:TextStyle(fontSize:10)),style:TextButton.styleFrom(foregroundColor:Colors.redAccent))])),
           const SizedBox(height:16),
           Row(children:[const Expanded(child:Text('قائمة المحركات',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800))),
             Text(runtimes.length.toString()+' لغة',style:const TextStyle(color:Colors.white54,fontSize:11))]),
