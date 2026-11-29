@@ -60,7 +60,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         var last = Pair(1, "")
         for (attempt in 0..2) {
             last = run(script, timeoutMinutes)
-            synchronized(log) { log.append(last.second).append('\\n') }
+            synchronized(log) { log.append(last.second).append('\n') }
             if (last.first == 0) return Pair(0, log.toString())
             val output = last.second.lowercase()
             // Never retry or bypass package trust/integrity failures.
@@ -82,11 +82,11 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 if (databaseFailure) {
                     prepareApkFilesystem()
                     val init = run("mkdir -p /lib/apk/db /tmp/apk-cache && apk --initdb --cache-dir /tmp/apk-cache update", 15)
-                    synchronized(log) { log.append("[Bisho repair: APK database/cache]\\n").append(init.second).append('\\n') }
+                    synchronized(log) { log.append("[Bisho repair: APK database/cache]\n").append(init.second).append('\n') }
                 }
                 if (networkFailure) prepareNetwork()
             } catch (repairError: Exception) {
-                synchronized(log) { log.append("[Bisho repair failed: ").append(repairError.message).append("]\\n") }
+                synchronized(log) { log.append("[Bisho repair failed: ").append(repairError.message).append("]\n") }
             }
             try { Thread.sleep(1200L * (attempt + 1)) } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
