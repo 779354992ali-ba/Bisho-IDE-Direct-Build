@@ -35,10 +35,11 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val spec = specs[id] ?: throw IllegalArgumentException("هذا المحرك غير متاح حالياً على ARM64.")
         if (!rootfsInstalled()) throw IllegalStateException("يجب تجهيز بيئة محركات اللغات أولاً.")
         prepareNetwork()
+        prepareApkFilesystem()
         val pkgs = spec.packages.joinToString(" ") { quote(it) }
         val script = when (action) {
-            "install" -> "apk update && apk add --no-cache " + pkgs + " && " + spec.verify
-            "update" -> "apk update && apk upgrade " + pkgs + " && " + spec.verify
+            "install" -> "apk --cache-dir /tmp/apk-cache update && apk add --no-cache " + pkgs + " && " + spec.verify
+            "update" -> "apk --cache-dir /tmp/apk-cache update && apk add --no-cache --upgrade " + pkgs + " && " + spec.verify
             "remove" -> "apk del " + pkgs
             "check" -> "apk info -e " + pkgs + " >/dev/null 2>&1 && " + spec.verify
             else -> throw IllegalArgumentException("عملية المحرك غير مدعومة.")
@@ -58,6 +59,47 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     }
 
     fun cancel() { active.getAndSet(null)?.destroyForcibly() }
+
+    /** Prepare writable APK database/cache paths on Android's app-owned filesystem.
+     * PRoot's fake root does not grant Android host permissions; normalize only
+     * directories inside this dedicated language rootfs before invoking apk.
+     */
+    private fun prepareApkFilesystem() {
+        val directories = listOf(
+            "tmp",
+            "tmp/apk-cache",
+            "var",
+            "var/cache",
+            "var/cache/apk",
+            "lib",
+            "lib/apk",
+            "lib/apk/db",
+            "etc/apk"
+        )
+        for (relative in directories) {
+            val directory = File(root, relative).canonicalFile
+            if (!directory.path.startsWith(root.path + File.separator)) {
+                throw SecurityException("مسار تخزين APK خارج بيئة محركات اللغات: /$relative")
+            }
+            if (!directory.exists() && !directory.mkdirs()) {
+                throw IllegalStateException("تعذر إنشاء مجلد APK القابل للكتابة: /$relative")
+            }
+            if (!directory.isDirectory) {
+                throw IllegalStateException("مسار APK ليس مجلداً: /$relative")
+            }
+            try {
+                Os.chmod(directory.absolutePath, 0x1ff) // 0777 inside this private rootfs only
+                val probe = File(directory, ".bisho-write-test")
+                java.io.FileOutputStream(probe, false).use { output ->
+                    output.write(byteArrayOf(0x42, 0x49, 0x53, 0x48, 0x4f))
+                    output.fd.sync()
+                }
+                if (!probe.delete()) throw IllegalStateException("تعذر حذف ملف اختبار الكتابة.")
+            } catch (error: Exception) {
+                throw IllegalStateException("صلاحيات مجلد APK غير كافية في /$relative: ${error.message}", error)
+            }
+        }
+    }
 
     private fun prepareNetwork() {
         val apkDir = File(root, "etc/apk")
