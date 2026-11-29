@@ -10,6 +10,10 @@ class LanguageRuntimeService {
   static const _rootfsUrl =
       'https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/alpine-minirootfs-3.23.8-aarch64.tar.gz';
   static const _rootfsName = 'alpine-minirootfs-3.23.8-aarch64.tar.gz';
+  static const _maxArchiveBytes = 256 * 1024 * 1024;
+
+  HttpClient? _activeClient;
+  bool _cancelRequested = false;
 
   Future<Map<Object?, Object?>> inspect() async {
     return await _channel.invokeMapMethod<Object?, Object?>('inspect') ??
@@ -23,51 +27,74 @@ class LanguageRuntimeService {
     if (state['rootfsInstalled'] == true) return;
 
     final support = await getApplicationSupportDirectory();
-    final downloads = Directory(support.path + '/bisho-language-runtimes-downloads');
+    final downloads =
+        Directory('${support.path}/bisho-language-runtimes-downloads');
     await downloads.create(recursive: true);
-    final archive = File(downloads.path + '/' + _rootfsName);
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 30);
+    final archive = File('${downloads.path}/$_rootfsName');
+    final partial = File('${downloads.path}/$_rootfsName.part');
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 30)
+      ..idleTimeout = const Duration(seconds: 45)
+      ..maxConnectionsPerHost = 2;
+    _activeClient = client;
+    _cancelRequested = false;
 
     try {
+      // The Alpine CDN may redirect both the archive and its checksum.
+      // Follow a bounded number of redirects instead of rejecting valid CDN responses.
       onProgress?.call('جلب بصمة Alpine الرسمية...', 0, 0);
-      final checksumText = await _getText(client, _rootfsUrl + '.sha256');
-      final tokens = checksumText.trim().split(' ').where((item) => item.isNotEmpty).toList();
-      if (tokens.length < 2) {
-        throw const FormatException('ملف SHA-256 الرسمي غير مكتمل.');
+      final checksumText = await _getText(client, '$_rootfsUrl.sha256');
+      final match = RegExp(
+        r'^\s*([0-9a-fA-F]{64})\s+\*?([^\s]+)\s*$',
+        multiLine: true,
+      ).firstMatch(checksumText);
+      if (match == null ||
+          match.group(2) != _rootfsName ||
+          !_isValidDigest(match.group(1)!)) {
+        throw const FormatException(
+          'ملف SHA-256 الرسمي غير مكتمل أو لا يطابق أرشيف Alpine المطلوب.',
+        );
       }
-      final expected = tokens.first.toLowerCase();
-      final expectedFile = tokens.last.startsWith('*')
-          ? tokens.last.substring(1)
-          : tokens.last;
-      const hex = '0123456789abcdef';
-      final validDigest = expected.length == 64 &&
-          expected.split('').every((char) => hex.contains(char));
-      if (!validDigest || expectedFile != _rootfsName) {
-        throw const FormatException('بصمة Alpine الرسمية لا تطابق الأرشيف المطلوب.');
-      }
+      final expected = match.group(1)!.toLowerCase();
 
       onProgress?.call('تنزيل بيئة اللغات ARM64...', 0, 0);
       final request = await client.getUrl(Uri.parse(_rootfsUrl));
-      request.followRedirects = false;
+      request.followRedirects = true;
+      request.maxRedirects = 5;
       request.headers.set(
         HttpHeaders.acceptHeader,
         'application/gzip, application/octet-stream',
       );
-      final response = await request.close();
+      final response = await request.close().timeout(
+        const Duration(minutes: 3),
+        onTimeout: () => throw TimeoutException('انتهت مهلة الاتصال بخادم Alpine.'),
+      );
       if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('تعذر تنزيل Alpine: HTTP ' + response.statusCode.toString());
+        throw HttpException(
+          'تعذر تنزيل Alpine: HTTP ${response.statusCode}',
+          uri: response.request.uri,
+        );
       }
       final total = response.contentLength;
-      if (total <= 0 || total > 256 * 1024 * 1024) {
-        throw StateError('حجم بيئة اللغات غير معروف أو يتجاوز 256 MB.');
+      if (total <= 0 || total > _maxArchiveBytes) {
+        throw StateError(
+          'حجم بيئة اللغات غير معروف أو يتجاوز 256 MB؛ لن يبدأ تنزيل غير محدود.',
+        );
       }
 
-      final sink = archive.openWrite();
+      if (await partial.exists()) await partial.delete();
+      final sink = partial.openWrite();
       var received = 0;
       try {
-        await for (final chunk in response) {
+        await for (final chunk in response.timeout(
+          const Duration(seconds: 90),
+          onTimeout: (sink) => sink.addError(
+            TimeoutException('توقف تدفق البيانات من خادم Alpine.'),
+          ),
+        )) {
+          _throwIfCancelled();
           received += chunk.length;
-          if (received > total || received > 256 * 1024 * 1024) {
+          if (received > total || received > _maxArchiveBytes) {
             throw StateError('تجاوز تنزيل Alpine الحجم المعلن.');
           }
           sink.add(chunk);
@@ -77,15 +104,24 @@ class LanguageRuntimeService {
       } finally {
         await sink.close();
       }
-      if (received != total) {
+      _throwIfCancelled();
+      if (received != total || !await partial.exists() ||
+          await partial.length() != total) {
         throw StateError('حجم تنزيل Alpine غير مطابق للحجم المعلن.');
       }
 
-      onProgress?.call('التحقق من SHA-256 وتجهيز بيئة اللغات...', received, total);
-      final actual = (await sha256.bind(archive.openRead()).first).toString();
+      onProgress?.call('التحقق من SHA-256...', received, total);
+      final actual = (await sha256.bind(partial.openRead()).first).toString();
       if (actual != expected) {
-        throw const FormatException('فشلت مطابقة SHA-256 لأرشيف Alpine.');
+        throw const FormatException(
+          'فشلت مطابقة SHA-256 لأرشيف Alpine؛ تم رفض الملف.',
+        );
       }
+      _throwIfCancelled();
+      if (await archive.exists()) await archive.delete();
+      await partial.rename(archive.path);
+
+      onProgress?.call('فك بيئة اللغات والتحقق منها...', received, total);
       final result = await _channel.invokeMapMethod<Object?, Object?>(
         'installRootfs',
         {'archivePath': archive.path, 'sha256': expected},
@@ -96,7 +132,9 @@ class LanguageRuntimeService {
         );
       }
     } finally {
+      if (identical(_activeClient, client)) _activeClient = null;
       client.close(force: true);
+      if (await partial.exists()) await partial.delete();
       if (await archive.exists()) await archive.delete();
     }
   }
@@ -107,27 +145,52 @@ class LanguageRuntimeService {
       {'runtimeId': runtimeId, 'action': action},
     );
     if (result?['success'] != true) {
-      throw StateError(result?['message']?.toString() ?? 'فشلت عملية محرك اللغة.');
+      throw StateError(
+        result?['message']?.toString() ?? 'فشلت عملية محرك اللغة.',
+      );
     }
     return result ?? const <Object?, Object?>{};
   }
 
   Future<void> cancel() async {
+    _cancelRequested = true;
+    _activeClient?.close(force: true);
     await _channel.invokeMethod<void>('cancel');
   }
 
+  void _throwIfCancelled() {
+    if (_cancelRequested) {
+      throw const HttpException('ألغى المستخدم تنزيل بيئة اللغات.');
+    }
+  }
+
+  bool _isValidDigest(String value) =>
+      value.length == 64 &&
+      value.split('').every((char) =>
+          '0123456789abcdefABCDEF'.contains(char));
+
   Future<String> _getText(HttpClient client, String url) async {
     final request = await client.getUrl(Uri.parse(url));
-    request.followRedirects = false;
-    final response = await request.close();
+    request.followRedirects = true;
+    request.maxRedirects = 5;
+    request.headers.set(HttpHeaders.acceptHeader, 'text/plain');
+    final response = await request.close().timeout(
+      const Duration(minutes: 2),
+      onTimeout: () => throw TimeoutException('انتهت مهلة جلب بصمة Alpine.'),
+    );
     if (response.statusCode != HttpStatus.ok) {
-      throw HttpException('تعذر جلب بصمة Alpine: HTTP ' + response.statusCode.toString());
+      throw HttpException(
+        'تعذر جلب بصمة Alpine: HTTP ${response.statusCode}',
+        uri: response.request.uri,
+      );
     }
     if (response.contentLength > 16 * 1024) {
       throw const FormatException('ملف بصمة Alpine أكبر من المتوقع.');
     }
-    return utf8.decode(
-      await response.fold<List<int>>(<int>[], (buffer, chunk) => buffer..addAll(chunk)),
-    );
+    final bytes = await response
+        .fold<List<int>>(<int>[], (buffer, chunk) => buffer..addAll(chunk))
+        .timeout(const Duration(seconds: 30));
+    _throwIfCancelled();
+    return utf8.decode(bytes);
   }
 }
