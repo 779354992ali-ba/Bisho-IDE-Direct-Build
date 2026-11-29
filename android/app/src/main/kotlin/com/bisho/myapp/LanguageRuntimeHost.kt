@@ -1,6 +1,7 @@
 package com.bisho.myapp
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
@@ -60,14 +61,53 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
 
     private fun prepareNetwork() {
         val apkDir = File(root, "etc/apk")
-        if (!apkDir.exists()) apkDir.mkdirs()
+        if (!apkDir.exists() && !apkDir.mkdirs()) {
+            throw IllegalStateException("تعذر تجهيز مستودعات Alpine.")
+        }
         File(apkDir, "repositories").writeText(
-            "https://dl-cdn.alpinelinux.org/alpine/v3.23/main\n" +
-            "https://dl-cdn.alpinelinux.org/alpine/v3.23/community\n"
+            "https://dl-cdn.alpinelinux.org/alpine/v3.23/main\\n" +
+            "https://dl-cdn.alpinelinux.org/alpine/v3.23/community\\n"
         )
+
+        // Use DNS servers from Android's active network rather than public hard-coded
+        // resolvers, which are often blocked by mobile carriers or private DNS.
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+            ?: throw IllegalStateException("تعذر الوصول إلى إعدادات شبكة Android.")
+        val network = connectivity.activeNetwork
+            ?: throw IllegalStateException("لا توجد شبكة نشطة لتنزيل حزم المحرك.")
+        val properties = connectivity.getLinkProperties(network)
+            ?: throw IllegalStateException("تعذر قراءة إعدادات DNS للشبكة النشطة.")
+        val dnsServers = properties.dnsServers.mapNotNull { it.hostAddress?.substringBefore('%') }
+            .filter { it.isNotBlank() }.distinct()
+        if (dnsServers.isEmpty()) {
+            throw IllegalStateException("الشبكة النشطة لا توفر خوادم DNS قابلة للاستخدام.")
+        }
         val resolver = File(root, "etc/resolv.conf")
         try { java.nio.file.Files.deleteIfExists(resolver.toPath()) } catch (_: Exception) { }
-        resolver.writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
+        resolver.writeText(dnsServers.joinToString(separator = "\\n", postfix = "\\n") {
+            "nameserver $it"
+        })
+
+        // Seed Android-resolved Alpine mirror addresses as a fallback.
+        val mirrors = listOf(
+            "dl-cdn.alpinelinux.org",
+            "dl-4.alpinelinux.org",
+            "alpine.global.ssl.fastly.net"
+        )
+        val resolved = StringBuilder()
+        for (host in mirrors) {
+            try {
+                network.getAllByName(host).forEach { address ->
+                    resolved.append(address.hostAddress.substringBefore('%'))
+                        .append(' ').append(host).append('\\n')
+                }
+            } catch (_: Exception) { }
+        }
+        if (resolved.isNotEmpty()) {
+            val hosts = File(root, "etc/hosts")
+            val existing = if (hosts.isFile) hosts.readText() else "127.0.0.1 localhost\\n::1 localhost\\n"
+            hosts.writeText(existing.trimEnd() + "\\n" + resolved.toString())
+        }
     }
 
     private fun run(script: String, timeoutMinutes: Long): Pair<Int, String> {
