@@ -25,10 +25,21 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
     try {
       final state=await service.inspect();
       final raw=state['installed'];
+      final rawStates=state['states'];
       final values=<String,bool>{};
+      final savedStates=<String,String>{};
       if(raw is Map) for(final e in raw.entries) values[e.key.toString()]=e.value==true;
+      if(rawStates is Map) for(final e in rawStates.entries) savedStates[e.key.toString()]=e.value.toString();
       if(!mounted)return;
-      setState((){installed..clear()..addAll(values);rootfs=state['rootfsInstalled']==true;loading=false;});
+      setState(){
+        installed..clear()..addAll(values);
+        states.removeWhere((id,_)=>values[id]!=true);
+        for(final entry in savedStates.entries){
+          if(!states.containsKey(entry.key)) states[entry.key]=entry.value;
+        }
+        rootfs=state['rootfsInstalled']==true;
+        loading=false;
+      });
     } catch(e){if(mounted)setState((){loading=false;status='تعذر فحص المحركات: $e';});}
   }
 
