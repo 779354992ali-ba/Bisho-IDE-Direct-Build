@@ -9,7 +9,7 @@ class LanguageRuntimesScreen extends StatefulWidget {
 }
 
 class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
-  static const bg=Color(0xFF08111F), cyan=Color(0xFF38BDF8);
+  final Map<String,String> states={};
   final service=LanguageRuntimeService();
   final Map<String,bool> installed={};
   bool rootfs=false,loading=true,busy=false;
@@ -49,8 +49,15 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
           if(mounted)setState(()=>status=total>0?message+' '+(received/1048576).toStringAsFixed(1)+' / '+(total/1048576).toStringAsFixed(1)+' MB':message);
         });
       }
-      await service.manage(runtime.id,action);
-      if(mounted)setState(()=>status=(action=='remove'?'تم حذف ':'تم تثبيت والتحقق من ')+runtime.name+'.');
+      final result=await service.manage(runtime.id,action);
+      final partial=result['state']=='partial';
+      if(mounted)setState((){
+        if(action=='remove') states.remove(runtime.id);
+        else states[runtime.id]=result['state']?.toString()??'works';
+        status=action=='remove'?'تم حذف '+runtime.name+'.':partial
+          ?runtime.name+': تم فحص توفر SDK وRuntime فقط؛ لم يُختبر بناء مشروع فعلي.'
+          :'تم تثبيت '+runtime.name+' واجتاز فحص التشغيل.';
+      });
       await refresh();
     } catch(e){if(mounted)setState(()=>status='تعذرت العملية: $e');}
     finally{if(mounted)setState((){busy=false;busyId=null;});}
@@ -74,7 +81,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
         await service.manage(runtime.id,'install');
         if(mounted)setState(()=>installed[runtime.id]=true);
       }
-      if(mounted)setState(()=>status='اكتمل تثبيت جميع المحركات المتاحة واجتازت فحص التشغيل.');
+      if(mounted)setState(()=>status='اكتمل تثبيت المحركات المتاحة. يعرض التطبيق مستوى التحقق لكل محرك، وقد يكون فحص .NET جزئياً.');
     } catch(e){if(mounted)setState(()=>status='توقف التثبيت: $e');}
     finally{if(mounted){setState((){busy=false;busyId=null;});await refresh();}}
   }
@@ -83,76 +90,95 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
   Widget build(BuildContext context){
     final runtimes=LanguageRuntimeCatalog.runtimes;
     final count=installed.values.where((v)=>v).length;
+    final colors=Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor:bg,
-      appBar:AppBar(title:const Text('مترجمات ومحركات اللغات'),backgroundColor:const Color(0xFF101B2D),
+      backgroundColor:colors.surface,
+      appBar:AppBar(title:const Text('مترجمات ومحركات اللغات'),
         actions:[IconButton(onPressed:busy?null:refresh,icon:const Icon(Icons.refresh_rounded))]),
       body:loading?const Center(child:CircularProgressIndicator()):ListView(
         padding:const EdgeInsets.all(16),
         children:[
           Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(
-            borderRadius:BorderRadius.circular(18),gradient:const LinearGradient(colors:[Color(0xFF123B70),Color(0xFF10243D)]),
-            border:Border.all(color:const Color(0xFF245887))),
+            borderRadius:BorderRadius.circular(18),gradient:LinearGradient(colors:[colors.primary.withValues(alpha:.18),colors.surfaceContainerHigh]),
+            border:Border.all(color:colors.primary.withValues(alpha:.35))),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              const Row(children:[Icon(Icons.memory_rounded,color:cyan,size:28),SizedBox(width:10),
+              Row(children:[Icon(Icons.memory_rounded,color:colors.primary,size:28),const SizedBox(width:10),
                 Expanded(child:Text('مركز المترجمات وبيئات التشغيل',style:TextStyle(fontSize:17,fontWeight:FontWeight.w800)))]),
               const SizedBox(height:9),
-              const Text('نزّل كل محرك على حدة أو ثبّت جميع المحركات المتاحة. تعمل المحركات محلياً دون إنترنت بعد اكتمال التنزيل.',
-                style:TextStyle(color:Color(0xFFB8C9DC),height:1.5,fontSize:12)),
+              Text('نزّل كل محرك على حدة أو ثبّت جميع المحركات المتاحة. تعمل المحركات محلياً دون إنترنت بعد اكتمال التنزيل.',
+                style:TextStyle(color:colors.onSurfaceVariant,height:1.5,fontSize:12)),
               const SizedBox(height:8),
-              const Text('بيئة اللغات مستقلة عن محرك Linux/PRoot وFlutter المستخدم في بناء التطبيقات.',
-                style:TextStyle(color:Color(0xFF7DD3FC),fontSize:11,fontWeight:FontWeight.w700)),
+              Text('بيئة اللغات مستقلة عن محرك Linux/PRoot وFlutter المستخدم في بناء التطبيقات.',
+                style:TextStyle(color:colors.primary,fontSize:11,fontWeight:FontWeight.w700)),
               const SizedBox(height:12),
               Row(children:[Icon(rootfs?Icons.verified_rounded:Icons.cloud_download_outlined,color:rootfs?Colors.greenAccent:Colors.amber),
                 const SizedBox(width:7),Expanded(child:Text(rootfs?'بيئة ARM64 الأساسية جاهزة':'سيتم تنزيل بيئة ARM64 عند أول تثبيت',style:const TextStyle(fontSize:11))),
-                Text(count.toString()+' / '+LanguageRuntimeCatalog.downloadable.length.toString(),style:const TextStyle(color:cyan,fontWeight:FontWeight.w800))]),
+                Text(count.toString()+' / '+LanguageRuntimeCatalog.downloadable.length.toString(),style:TextStyle(color:colors.primary,fontWeight:FontWeight.w800))]),
             ])),
           const SizedBox(height:12),
           SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:installAll,
             icon:const Icon(Icons.download_for_offline_rounded),label:const Text('تثبيت جميع المحركات المتاحة'))),
           const SizedBox(height:12),
-          Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFF111E30),
-            borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF263B54))),
-            child:Row(children:[Icon(busy?Icons.sync_rounded:Icons.info_outline_rounded,color:cyan,size:19),const SizedBox(width:9),
-              Expanded(child:Text(status,style:const TextStyle(fontSize:11,height:1.5,color:Colors.white70))),
+          Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:colors.surfaceContainerHigh,
+            borderRadius:BorderRadius.circular(12),border:Border.all(color:colors.outlineVariant)),
+            child:Row(children:[Icon(busy?Icons.sync_rounded:Icons.info_outline_rounded,color:colors.primary,size:19),const SizedBox(width:9),
+              Expanded(child:Text(status,style:TextStyle(fontSize:11,height:1.5,color:colors.onSurfaceVariant))),
               if(busy) TextButton.icon(onPressed:cancelOperation,icon:const Icon(Icons.close_rounded,size:16),
                 label:const Text('إلغاء',style:TextStyle(fontSize:10)),style:TextButton.styleFrom(foregroundColor:Colors.redAccent))])),
           const SizedBox(height:16),
           Row(children:[const Expanded(child:Text('قائمة المحركات',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800))),
-            Text(runtimes.length.toString()+' لغة',style:const TextStyle(color:Colors.white54,fontSize:11))]),
+            Text(runtimes.length.toString()+' لغة',style:TextStyle(color:colors.onSurfaceVariant,fontSize:11))]),
           const SizedBox(height:8),
           for(final runtime in runtimes) runtimeCard(runtime),
           const SizedBox(height:12),
-          const Text('تتحقق Alpine من توقيع المستودعات الرسمية وبصمات الحزم وتبعياتها قبل التثبيت. المحركات غير المتوافقة مع ARM64 تبقى معطلة.',
-            style:TextStyle(fontSize:10,height:1.5,color:Colors.white54)),
+          Text('تتحقق Alpine من توقيع المستودعات الرسمية وبصمات الحزم وتبعياتها قبل التثبيت. المحركات غير المتوافقة مع ARM64 تبقى معطلة.',
+            style:TextStyle(fontSize:10,height:1.5,color:colors.onSurfaceVariant)),
         ],
       ),
     );
   }
 
+  Widget stateChip(String state){
+    final colors=Theme.of(context).colorScheme;
+    switch(state){
+      case 'works':
+        return Chip(visualDensity:VisualDensity.compact,label:const Text('يعمل',style:TextStyle(fontSize:10)),
+          avatar:Icon(Icons.check_circle,size:14,color:colors.tertiary));
+      case 'partial':
+        return Chip(visualDensity:VisualDensity.compact,label:const Text('فحص جزئي',style:TextStyle(fontSize:10)),
+          avatar:Icon(Icons.info_outline_rounded,size:14,color:colors.secondary));
+      case 'failed':
+        return Chip(visualDensity:VisualDensity.compact,label:const Text('فشل الاختبار',style:TextStyle(fontSize:10)),
+          avatar:Icon(Icons.error_rounded,size:14,color:colors.error));
+      default:
+        return Chip(visualDensity:VisualDensity.compact,label:const Text('مثبت (لم يُختبر)',style:TextStyle(fontSize:10)),
+          avatar:Icon(Icons.help_outline_rounded,size:14,color:colors.onSurfaceVariant));
+    }
+  }
+
   Widget runtimeCard(LanguageRuntimeDescriptor runtime){
+    final colors=Theme.of(context).colorScheme;
     final isInstalled=installed[runtime.id]==true;
     final active=busy&&(busyId==runtime.id||busyId=='all');
-    return Card(color:const Color(0xFF111E30),margin:const EdgeInsets.only(bottom:9),
+    return Card(color:colors.surfaceContainerHigh,margin:const EdgeInsets.only(bottom:9),
       shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
-        side:BorderSide(color:isInstalled?const Color(0xFF246B58):const Color(0xFF263B54))),
+        side:BorderSide(color:isInstalled?colors.tertiary:colors.outlineVariant)),
       child:Padding(padding:const EdgeInsets.symmetric(horizontal:13,vertical:12),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[
-            Container(width:40,height:40,decoration:BoxDecoration(color:cyan.withValues(alpha:.10),borderRadius:BorderRadius.circular(11)),
-              child:const Icon(Icons.code_rounded,color:cyan)),
+            Container(width:40,height:40,decoration:BoxDecoration(color:colors.primary.withValues(alpha:.10),borderRadius:BorderRadius.circular(11)),
+              child:Icon(Icons.code_rounded,color:colors.primary)),
             const SizedBox(width:10),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text(runtime.name,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
-              const SizedBox(height:3),Text(runtime.description,style:const TextStyle(fontSize:10,color:Colors.white60)),
+              const SizedBox(height:3),Text(runtime.description,style:TextStyle(fontSize:10,color:colors.onSurfaceVariant)),
             ])),
-            if(isInstalled)const Chip(visualDensity:VisualDensity.compact,label:Text('مثبت',style:TextStyle(fontSize:10)),
-              avatar:Icon(Icons.check_circle,size:14,color:Colors.greenAccent))
+            if(isInstalled)stateChip(states[runtime.id]??'installed')
             else if(!runtime.canDownload)const Chip(visualDensity:VisualDensity.compact,label:Text('قيد التجهيز',style:TextStyle(fontSize:9))),
           ]),
           const SizedBox(height:8),
           Row(children:[
-            Expanded(child:Text('الحجم التقريبي: '+runtime.estimatedSize,style:const TextStyle(fontSize:10,color:cyan))),
+            Expanded(child:Text('الحجم التقريبي: '+runtime.estimatedSize,style:TextStyle(fontSize:10,color:colors.primary))),
             if(runtime.canDownload&&!isInstalled)FilledButton.tonalIcon(
               onPressed:busy?null:()=>perform(runtime,'install'),
               icon:active?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.download_rounded,size:16),
