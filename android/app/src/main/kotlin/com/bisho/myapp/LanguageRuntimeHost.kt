@@ -43,27 +43,22 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "test -f /lib/apk/db/installed || : > /lib/apk/db/installed; " +
             "test -f /etc/apk/world || : > /etc/apk/world; "
         val script = when (action) {
-            "install", "update" -> {
-                val upgrade = if (action == "update") " --upgrade" else ""
-                val dollar = '$'
-                apkBootstrap +
-                    "set +e; " +
-                    "apk --cache-dir /tmp/apk-cache update > /tmp/bisho-apk-update.log 2>&1; " +
-                    "apk_status=" + dollar + "?; cat /tmp/bisho-apk-update.log; " +
-                    "if [ " + dollar + "apk_status -eq 0 ]; then " +
-                    "apk --cache-dir /tmp/apk-cache add --no-cache$upgrade $pkgs; apk_status=" + dollar + "?; " +
-                    "else " +
-                    "if grep -qi 'permission denied' /tmp/bisho-apk-update.log; then " +
-                    "cp /etc/apk/repositories /tmp/bisho-apk-repositories.bak && " +
-                    "sed -i 's#https://#http://#g' /etc/apk/repositories && " +
-                    "apk --cache-dir /tmp/apk-cache update > /tmp/bisho-apk-http.log 2>&1; " +
-                    "apk_status=" + dollar + "?; cat /tmp/bisho-apk-http.log; " +
-                    "if [ " + dollar + "apk_status -eq 0 ]; then " +
-                    "apk --cache-dir /tmp/apk-cache add --no-cache$upgrade $pkgs; apk_status=" + dollar + "?; fi; " +
-                    "cp /tmp/bisho-apk-repositories.bak /etc/apk/repositories; " +
-                    "fi; fi; " +
-                    "if [ " + dollar + "apk_status -ne 0 ]; then exit " + dollar + "apk_status; fi; " + spec.verify
-            }
+            "install" -> apkBootstrap +
+                "cp /etc/apk/repositories /tmp/bisho-apk-repositories.bak; " +
+                "(apk --cache-dir /tmp/apk-cache update || " +
+                "(sed -i 's#https://#http://#g' /etc/apk/repositories && apk --cache-dir /tmp/apk-cache update)); " +
+                "update_status=\$?; " +
+                "cp /tmp/bisho-apk-repositories.bak /etc/apk/repositories; " +
+                "[ \$update_status -eq 0 ] || exit \$update_status; " +
+                "apk --cache-dir /tmp/apk-cache add --no-cache " + pkgs + " && " + spec.verify
+            "update" -> apkBootstrap +
+                "cp /etc/apk/repositories /tmp/bisho-apk-repositories.bak; " +
+                "(apk --cache-dir /tmp/apk-cache update || " +
+                "(sed -i 's#https://#http://#g' /etc/apk/repositories && apk --cache-dir /tmp/apk-cache update)); " +
+                "update_status=\$?; " +
+                "cp /tmp/bisho-apk-repositories.bak /etc/apk/repositories; " +
+                "[ \$update_status -eq 0 ] || exit \$update_status; " +
+                "apk --cache-dir /tmp/apk-cache add --no-cache --upgrade " + pkgs + " && " + spec.verify
             "remove" -> "apk del " + pkgs
             "check" -> "apk info -e " + pkgs + " >/dev/null 2>&1 && " + spec.verify
             else -> throw IllegalArgumentException("عملية المحرك غير مدعومة.")
