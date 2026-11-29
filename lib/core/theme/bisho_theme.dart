@@ -23,12 +23,28 @@ class BishoThemeController {
   BishoThemeController._();
 
   static const String _key = 'bisho_theme_mode';
+  static const String _accentKey = 'bisho_accent_color';
+  static const String _densityKey = 'bisho_ui_density';
+  static const List<Color> accentPresets = [
+    Color(0xFF38BDF8), Color(0xFF8B5CF6), Color(0xFF10B981),
+    Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFFEF4444),
+    Color(0xFF14B8A6), Color(0xFF6366F1),
+  ];
   static final ValueNotifier<ThemeMode> mode =
       ValueNotifier<ThemeMode>(ThemeMode.dark);
+  static final ValueNotifier<Color> accent =
+      ValueNotifier<Color>(BishoColors.primary);
+  static final ValueNotifier<double> density = ValueNotifier<double>(0);
 
   static Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final storedAccent = prefs.getString(_accentKey);
+      if (storedAccent != null) {
+        final parsed = int.tryParse(storedAccent, radix: 16);
+        if (parsed != null) accent.value = Color(0xFF000000 | parsed);
+      }
+      density.value = (prefs.getDouble(_densityKey) ?? 0).clamp(-2.0, 0.0).toDouble();
       switch (prefs.getString(_key)) {
         case 'light':
           mode.value = ThemeMode.light;
@@ -52,6 +68,26 @@ class BishoThemeController {
     }
   }
 
+  static Future<void> setAccent(Color value) async {
+    accent.value = value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_accentKey, value.value.toRadixString(16).substring(2));
+    } catch (_) {
+      // Preference persistence is best-effort.
+    }
+  }
+
+  static Future<void> setDensity(double value) async {
+    density.value = value.clamp(-2.0, 0.0).toDouble();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_densityKey, density.value);
+    } catch (_) {
+      // Preference persistence is best-effort.
+    }
+  }
+
   static Future<void> toggle() => set(
         mode.value == ThemeMode.light ? ThemeMode.dark : ThemeMode.light,
       );
@@ -60,15 +96,16 @@ class BishoThemeController {
 class BishoTheme {
   const BishoTheme._();
 
-  static final ThemeData darkTheme = dark();
-  static final ThemeData lightTheme = light();
+  static ThemeData get darkTheme => dark();
+  static ThemeData get lightTheme => light();
 
   static ThemeData light() {
+    final accent = BishoThemeController.accent.value;
     final scheme = ColorScheme.fromSeed(
-      seedColor: BishoColors.primary,
+      seedColor: accent,
       brightness: Brightness.light,
     ).copyWith(
-      primary: const Color(0xFF0284C7),
+      primary: accent,
       secondary: BishoColors.secondary,
       error: BishoColors.danger,
       surface: const Color(0xFFF8FAFC),
@@ -98,16 +135,20 @@ class BishoTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: Color(0xFFFFFFFF),
-        selectedItemColor: Color(0xFF0284C7),
-        unselectedItemColor: Color(0xFF64748B),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: const Color(0xFFFFFFFF),
+        selectedItemColor: accent,
+        unselectedItemColor: const Color(0xFF64748B),
         type: BottomNavigationBarType.fixed,
         elevation: 0,
       ),
       colorScheme: scheme,
       scaffoldBackgroundColor: const Color(0xFFF1F5F9),
       canvasColor: scheme.surface,
+      visualDensity: VisualDensity(
+        horizontal: BishoThemeController.density.value,
+        vertical: BishoThemeController.density.value,
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Color(0xFFFFFFFF),
         foregroundColor: Color(0xFF0F172A),
@@ -157,7 +198,7 @@ class BishoTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.6),
+          borderSide: BorderSide(color: accent, width: 1.6),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -178,11 +219,12 @@ class BishoTheme {
   }
 
   static ThemeData dark() {
+    final accent = BishoThemeController.accent.value;
     final scheme = ColorScheme.fromSeed(
-      seedColor: BishoColors.primary,
+      seedColor: accent,
       brightness: Brightness.dark,
     ).copyWith(
-      primary: BishoColors.primary,
+      primary: accent,
       onPrimary: const Color(0xFF04202E),
       secondary: BishoColors.secondary,
       error: BishoColors.danger,
@@ -215,9 +257,9 @@ class BishoTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: BishoColors.surface,
-        selectedItemColor: BishoColors.primary,
+        selectedItemColor: accent,
         unselectedItemColor: BishoColors.textMuted,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
@@ -225,7 +267,10 @@ class BishoTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: BishoColors.background,
       canvasColor: BishoColors.surface,
-      visualDensity: VisualDensity.adaptivePlatformDensity,
+      visualDensity: VisualDensity(
+        horizontal: BishoThemeController.density.value,
+        vertical: BishoThemeController.density.value,
+      ),
       splashFactory: InkSparkle.splashFactory,
       appBarTheme: const AppBarTheme(
         backgroundColor: BishoColors.surfaceHigh,
@@ -283,7 +328,7 @@ class BishoTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: BishoColors.primary, width: 1.6),
+          borderSide: BorderSide(color: accent, width: 1.6),
         ),
         hintStyle: const TextStyle(color: BishoColors.textMuted),
       ),
@@ -313,7 +358,7 @@ class BishoTheme {
         style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
       ),
       listTileTheme: ListTileThemeData(
-        iconColor: BishoColors.primary,
+        iconColor: accent,
         shape: shape12,
       ),
       dividerTheme: const DividerThemeData(
@@ -333,9 +378,7 @@ class BishoTheme {
         ),
         textStyle: const TextStyle(color: Colors.white, fontSize: 12),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: BishoColors.primary,
-      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),
     );
   }
 }
