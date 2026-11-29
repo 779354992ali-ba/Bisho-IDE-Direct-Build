@@ -31,7 +31,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
       if(raw is Map) for(final e in raw.entries) values[e.key.toString()]=e.value==true;
       if(rawStates is Map) for(final e in rawStates.entries) savedStates[e.key.toString()]=e.value.toString();
       if(!mounted)return;
-      setState(){
+      setState((){
         installed..clear()..addAll(values);
         states.removeWhere((id,_)=>values[id]!=true);
         for(final entry in savedStates.entries){
