@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/services/language_runtime_catalog.dart';
 import '../../core/services/language_runtime_service.dart';
 
@@ -15,6 +16,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
   bool rootfs=false,loading=true,busy=false;
   String? busyId;
   String status='المحركات الاختيارية تحفظ داخل مساحة التطبيق.';
+  String? lastReport;
 
   @override
   void initState(){super.initState();refresh();}
@@ -28,6 +30,32 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
       if(!mounted)return;
       setState((){installed..clear()..addAll(values);rootfs=state['rootfsInstalled']==true;loading=false;});
     } catch(e){if(mounted)setState((){loading=false;status='تعذر فحص المحركات: $e';});}
+  }
+
+  Future<void> runDiagnostics() async {
+    if(busy)return;
+    setState((){busy=true;busyId='diagnostics';status='جارٍ فحص بيئة محركات اللغات دون إجراء إصلاحات...';});
+    try {
+      final result=await service.diagnose();
+      final report=result['report']?.toString()??'لا يوجد تقرير تشخيص.';
+      if(!mounted)return;
+      setState((){lastReport=report;status=result['success']==true?'اكتمل التشخيص دون إجراء تغييرات إصلاحية.':'اكتمل التقرير مع ملاحظات؛ راجع التفاصيل.';});
+      await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
+        title:const Text('تقرير تشخيص محركات اللغات'),
+        content:ConstrainedBox(
+          constraints:BoxConstraints(maxHeight:MediaQuery.of(dialogContext).size.height*.62),
+          child:SingleChildScrollView(child:SelectableText(report,style:const TextStyle(fontSize:11,height:1.45))),
+        ),
+        actions:[
+          TextButton(onPressed:()=>Clipboard.setData(ClipboardData(text:report)),child:const Text('نسخ التقرير')),
+          FilledButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق')),
+        ],
+      ));
+    } catch(e) {
+      if(mounted)setState(()=>status='تعذر التشخيص: $e');
+    } finally {
+      if(mounted)setState((){busy=false;busyId=null;});
+    }
   }
 
   Future<void> cancelOperation() async {
@@ -94,7 +122,10 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
     return Scaffold(
       backgroundColor:colors.surface,
       appBar:AppBar(title:const Text('مترجمات ومحركات اللغات'),
-        actions:[IconButton(onPressed:busy?null:refresh,icon:const Icon(Icons.refresh_rounded))]),
+        actions:[
+          IconButton(tooltip:'تشخيص بيئة المحركات',onPressed:busy?null:runDiagnostics,icon:const Icon(Icons.health_and_safety_rounded)),
+          IconButton(onPressed:busy?null:refresh,icon:const Icon(Icons.refresh_rounded)),
+        ]),
       body:loading?const Center(child:CircularProgressIndicator()):ListView(
         padding:const EdgeInsets.all(16),
         children:[
