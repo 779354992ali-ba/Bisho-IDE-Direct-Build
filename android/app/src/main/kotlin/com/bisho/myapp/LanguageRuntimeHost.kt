@@ -38,8 +38,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         prepareApkFilesystem()
         val pkgs = spec.packages.joinToString(" ") { quote(it) }
         val script = when (action) {
-            "install" -> "apk --cache-dir /tmp/apk-cache update && apk add --no-cache " + pkgs + " && " + spec.verify
-            "update" -> "apk --cache-dir /tmp/apk-cache update && apk add --no-cache --upgrade " + pkgs + " && " + spec.verify
+            // Alpine minirootfs ships without an initialized package database.
+            // --initdb creates /lib/apk/db/installed before repository access.
+            "install" -> "apk --initdb --cache-dir /tmp/apk-cache update && apk --cache-dir /tmp/apk-cache add --no-cache " + pkgs + " && " + spec.verify
+            "update" -> "apk --initdb --cache-dir /tmp/apk-cache update && apk --cache-dir /tmp/apk-cache add --no-cache --upgrade " + pkgs + " && " + spec.verify
             "remove" -> "apk del " + pkgs
             "check" -> "apk info -e " + pkgs + " >/dev/null 2>&1 && " + spec.verify
             else -> throw IllegalArgumentException("عملية المحرك غير مدعومة.")
@@ -160,6 +162,15 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("ملف PRoot المضمّن غير متاح لتشغيل بيئة اللغات.")
         }
         if (!temp.exists() && !temp.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد PRoot المؤقت لمحركات اللغات.")
+        // /tmp is bind-mounted from the Android app sandbox, so directories
+        // created under rootfs/tmp are hidden. Create the APK cache on the
+        // actual bind source instead.
+        val hostApkCache = File(temp, "apk-cache")
+        if (!hostApkCache.exists() && !hostApkCache.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء ذاكرة APK المؤقتة على مساحة التطبيق.")
+        }
+        Os.chmod(temp.absolutePath, 0x1ed)
+        Os.chmod(hostApkCache.absolutePath, 0x1ed)
         val command = mutableListOf(launcher.absolutePath, "-0", "-r", root.absolutePath, "-b", temp.absolutePath + ":/tmp")
         for (host in listOf("/dev", "/proc")) if (File(host).exists()) command.addAll(4, listOf("-b", host))
         command.addAll(listOf("/bin/sh", "-lc", script))
