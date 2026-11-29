@@ -478,7 +478,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          VERSION_CODE=$((1000000 + GITHUB_RUN_NUMBER))
           VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
           flutter build apk --release --build-number "$VERSION_CODE" --build-name "$VERSION_NAME" --no-pub 2>&1 | tee build/diagnostics/apk-build.log
 
@@ -491,7 +491,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -n "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
-          VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          VERSION_CODE=$((1000000 + GITHUB_RUN_NUMBER))
           VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libflutter.so"
