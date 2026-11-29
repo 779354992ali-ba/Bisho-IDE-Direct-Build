@@ -37,11 +37,14 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         prepareNetwork()
         prepareApkFilesystem()
         val pkgs = spec.packages.joinToString(" ") { quote(it) }
+        // Initialize the minimal APK database files explicitly. The apk-tools
+        // version shipped in Alpine 3.23 does not support the legacy --initdb flag.
+        val apkBootstrap = "mkdir -p /lib/apk/db /etc/apk /tmp/apk-cache && " +
+            "test -f /lib/apk/db/installed || : > /lib/apk/db/installed; " +
+            "test -f /etc/apk/world || : > /etc/apk/world; "
         val script = when (action) {
-            // Alpine minirootfs ships without an initialized package database.
-            // --initdb creates /lib/apk/db/installed before repository access.
-            "install" -> "apk --initdb --cache-dir /tmp/apk-cache update && apk --cache-dir /tmp/apk-cache add --no-cache " + pkgs + " && " + spec.verify
-            "update" -> "apk --initdb --cache-dir /tmp/apk-cache update && apk --cache-dir /tmp/apk-cache add --no-cache --upgrade " + pkgs + " && " + spec.verify
+            "install" -> apkBootstrap + "apk --cache-dir /tmp/apk-cache update && apk --cache-dir /tmp/apk-cache add --no-cache " + pkgs + " && " + spec.verify
+            "update" -> apkBootstrap + "apk --cache-dir /tmp/apk-cache update && apk --cache-dir /tmp/apk-cache add --no-cache --upgrade " + pkgs + " && " + spec.verify
             "remove" -> "apk del " + pkgs
             "check" -> "apk info -e " + pkgs + " >/dev/null 2>&1 && " + spec.verify
             else -> throw IllegalArgumentException("عملية المحرك غير مدعومة.")
@@ -81,7 +84,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             try {
                 if (databaseFailure) {
                     prepareApkFilesystem()
-                    val init = run("mkdir -p /lib/apk/db /tmp/apk-cache && apk --initdb --cache-dir /tmp/apk-cache update", 15)
+                    val init = run("mkdir -p /lib/apk/db /etc/apk /tmp/apk-cache && " +
+                        "test -f /lib/apk/db/installed || : > /lib/apk/db/installed; " +
+                        "test -f /etc/apk/world || : > /etc/apk/world; " +
+                        "apk --cache-dir /tmp/apk-cache update", 15)
                     synchronized(log) { log.append("[Bisho repair: APK database/cache]\n").append(init.second).append('\n') }
                 }
                 if (networkFailure) prepareNetwork()
