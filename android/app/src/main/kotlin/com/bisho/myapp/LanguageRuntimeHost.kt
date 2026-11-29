@@ -46,9 +46,54 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "check" -> "apk info -e " + pkgs + " >/dev/null 2>&1 && " + spec.verify
             else -> throw IllegalArgumentException("عملية المحرك غير مدعومة.")
         }
-        val result = run(script, if (action == "install" || action == "update") 60 else 5)
+        val result = runWithRecovery(script, if (action == "install" || action == "update") 60 else 5)
         if (result.first != 0) throw IllegalStateException("فشلت عملية " + action + " للمحرك " + id + " (رمز " + result.first + ").\n" + result.second.takeLast(5000))
         return mapOf("success" to true, "runtimeId" to id, "action" to action, "license" to spec.license, "output" to result.second.takeLast(12000))
+    }
+
+    /**
+     * Bounded self-healing for known transient APK/rootfs failures.
+     * Never deletes the runtime rootfs, package database, or user projects.
+     */
+    private fun runWithRecovery(script: String, timeoutMinutes: Long): Pair<Int, String> {
+        val log = StringBuilder()
+        var last = Pair(1, "")
+        for (attempt in 0..2) {
+            last = run(script, timeoutMinutes)
+            synchronized(log) { log.append(last.second).append('\\n') }
+            if (last.first == 0) return Pair(0, log.toString())
+            val output = last.second.lowercase()
+            // Never retry or bypass package trust/integrity failures.
+            if (listOf("checksum", "bad signature", "signature verification", "untrusted", "integrity").any { output.contains(it) }) {
+                return Pair(last.first, log.toString())
+            }
+            if (attempt == 2) break
+            val databaseFailure = listOf(
+                "failed to open apk database", "unable to setup the cache",
+                "/lib/apk/db", "database is locked"
+            ).any { output.contains(it) }
+            val networkFailure = listOf(
+                "temporary error", "network unreachable", "connection timed out",
+                "could not resolve", "failed to fetch", "connection reset",
+                "unable to connect", "tls", "ssl"
+            ).any { output.contains(it) }
+            if (!databaseFailure && !networkFailure) break
+            try {
+                if (databaseFailure) {
+                    prepareApkFilesystem()
+                    val init = run("mkdir -p /lib/apk/db /tmp/apk-cache && apk --initdb --cache-dir /tmp/apk-cache update", 15)
+                    synchronized(log) { log.append("[Bisho repair: APK database/cache]\\n").append(init.second).append('\\n') }
+                }
+                if (networkFailure) prepareNetwork()
+            } catch (repairError: Exception) {
+                synchronized(log) { log.append("[Bisho repair failed: ").append(repairError.message).append("]\\n") }
+            }
+            try { Thread.sleep(1200L * (attempt + 1)) } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
+        }
+        return Pair(last.first, log.toString())
     }
 
     fun inspect(): Map<String, Any> {
