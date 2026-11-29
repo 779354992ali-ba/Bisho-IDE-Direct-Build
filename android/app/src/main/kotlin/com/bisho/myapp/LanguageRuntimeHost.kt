@@ -47,21 +47,25 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val apkBootstrap = "mkdir -p /lib/apk/db /etc/apk /tmp/apk-cache && " +
             "test -f /lib/apk/db/installed || : > /lib/apk/db/installed; " +
             "test -f /etc/apk/world || : > /etc/apk/world; "
+        // APKINDEX cache writes have repeatedly failed with EACCES even though the
+        // app-private bind mount is writable. Use apk's no-cache mode for index fetch
+        // and package installation so APK does not need to create/open cached indexes.
+        // This leaves the existing rootfs, APK database, and both host caches untouched.
         val certificateBootstrap =
             "if [ ! -s /etc/ssl/cert.pem ] && [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then " +
             "cp /etc/apk/repositories /tmp/bisho-apk-repositories.https && " +
             "sed -i 's#https://#http://#g' /etc/apk/repositories && " +
-            "apk --cache-dir /tmp/apk-cache update > /tmp/bisho-apk-bootstrap.log 2>&1; " +
+            "apk --no-cache update > /tmp/bisho-apk-bootstrap.log 2>&1; " +
             "bootstrap_status=\$?; cat /tmp/bisho-apk-bootstrap.log; " +
             "if [ \$bootstrap_status -eq 0 ] && " +
             "grep -Eq '0 unavailable.*distinct packages available|OK: [0-9]+ distinct packages available' /tmp/bisho-apk-bootstrap.log; then " +
-            "apk --cache-dir /tmp/apk-cache add --no-cache ca-certificates-bundle; bootstrap_status=\$?; " +
+            "apk --no-cache add ca-certificates-bundle; bootstrap_status=\$?; " +
             "else bootstrap_status=1; fi; " +
             "cp /tmp/bisho-apk-repositories.https /etc/apk/repositories; " +
             "[ \$bootstrap_status -eq 0 ] || exit \$bootstrap_status; fi; "
         val script = when (action) {
-            "install" -> apkBootstrap + certificateBootstrap + "apk --cache-dir /tmp/apk-cache update && apk --cache-dir /tmp/apk-cache add --no-cache " + pkgs + " && " + spec.verify
-            "update" -> apkBootstrap + certificateBootstrap + "apk --cache-dir /tmp/apk-cache update && apk --cache-dir /tmp/apk-cache add --no-cache --upgrade " + pkgs + " && " + spec.verify
+            "install" -> apkBootstrap + certificateBootstrap + "apk --no-cache update && apk --no-cache add " + pkgs + " && " + spec.verify
+            "update" -> apkBootstrap + certificateBootstrap + "apk --no-cache update && apk --no-cache add --upgrade " + pkgs + " && " + spec.verify
             "remove" -> "apk del " + pkgs
             "check" -> "apk info -e " + pkgs + " >/dev/null 2>&1 && " + spec.verify
             else -> throw IllegalArgumentException("عملية المحرك غير مدعومة.")
