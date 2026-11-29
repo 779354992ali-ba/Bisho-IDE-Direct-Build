@@ -6,6 +6,7 @@ import android.system.Os
 import android.system.OsConstants
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
 import java.util.concurrent.atomic.AtomicReference
 
 /** Runtime package operations in a dedicated rootfs; never touches the build-engine rootfs. */
@@ -13,9 +14,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private val root = File(context.filesDir, "bisho-language-runtimes/rootfs/alpine-aarch64").canonicalFile
     private val temp = File(context.filesDir, "bisho-language-runtimes/tmp").canonicalFile
     private val active = AtomicReference<Process?>(null)
-    private data class Spec(val packages: List<String>, val verify: String, val license: String)
+    private data class Spec(val packages: List<String>, val verify: String, val license: String, val depth: String = "run")
     private val specs = mapOf(
-        "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && pip --version", "PSF-2.0"),
+        "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
         "node" to Spec(listOf("nodejs"), "node --version", "MIT"),
         "java" to Spec(listOf("openjdk21-jdk"), "java -version && javac -version", "GPL-2.0-with-classpath-exception"),
         "php" to Spec(listOf("php84"), "php84 --version", "PHP-3.01"),
@@ -23,7 +24,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "go" to Spec(listOf("go"), "go version", "BSD-3-Clause"),
         "rust" to Spec(listOf("rust", "cargo"), "rustc --version && cargo --version", "Apache-2.0 OR MIT"),
         "clang" to Spec(listOf("clang20", "lld20", "make"), "clang-20 --version && clang++-20 --version", "Apache-2.0 WITH LLVM-exception"),
-        "dotnet" to Spec(listOf("dotnet9-sdk"), "dotnet --info", "MIT"),
+        "dotnet" to Spec(listOf("dotnet9-sdk"), "dotnet --info", "MIT", "partial"),
         "lua" to Spec(listOf("lua5.4"), "lua5.4 -v", "MIT"),
         "perl" to Spec(listOf("perl"), "perl -v", "Artistic-1.0 OR GPL-1.0-or-later"),
         "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later")
@@ -63,7 +64,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val result = runWithRecovery(script, if (action == "install" || action == "update") 60 else 5)
         if (result.first != 0) throw IllegalStateException("فشلت عملية " + action + " للمحرك " + id + " (رمز " + result.first + ").\n" + result.second.takeLast(5000))
-        return mapOf("success" to true, "runtimeId" to id, "action" to action, "license" to spec.license, "output" to result.second.takeLast(12000))
+        val detail = if (spec.depth == "partial") "تم التحقق من توفر SDK وRuntime فقط؛ لم يتم بناء أو تشغيل مشروع .NET تجريبي." else "اجتاز المحرك فحص التشغيل المحدد."
+        return mapOf("success" to true, "runtimeId" to id, "action" to action, "license" to spec.license, "state" to spec.depth, "depth" to spec.depth, "detail" to detail, "output" to result.second.takeLast(12000))
     }
 
     /**
@@ -92,8 +94,15 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 "could not resolve", "failed to fetch", "connection reset",
                 "unable to connect", "tls", "ssl"
             ).any { output.contains(it) }
-            if (!databaseFailure && !networkFailure) break
+            val corruptIndex = listOf("apkindex", "invalid gzip", "unexpected end of file", "corrupt archive")
+                .any { output.contains(it) }
+            if (!databaseFailure && !networkFailure && !corruptIndex) break
             try {
+                if (corruptIndex) {
+                    val removed = cleanCorruptIndexes()
+                    synchronized(log) { log.append("[Bisho repair: removed ").append(removed).append(" partial/corrupt APKINDEX file(s); valid indexes preserved]\n") }
+                    if (removed == 0 && !databaseFailure && !networkFailure) break
+                }
                 if (databaseFailure) {
                     prepareApkFilesystem()
                     val init = run("mkdir -p /lib/apk/db /etc/apk /tmp/apk-cache && " +
@@ -232,8 +241,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         if (!hostApkCache.exists() && !hostApkCache.mkdirs()) {
             throw IllegalStateException("تعذر إنشاء ذاكرة APK المؤقتة على مساحة التطبيق.")
         }
-        Os.chmod(temp.absolutePath, 0x1ed)
-        Os.chmod(hostApkCache.absolutePath, 0x1ed)
+        // Permission normalization is restricted to prepareApkFilesystem().
+        // Ordinary PRoot commands and diagnostics must not mutate host permissions.
         val command = mutableListOf(launcher.absolutePath, "-0", "-r", root.absolutePath, "-b", temp.absolutePath + ":/tmp")
         for (host in listOf("/dev", "/proc")) if (File(host).exists()) command.addAll(4, listOf("-b", host))
         command.addAll(listOf("/bin/sh", "-lc", script))
@@ -257,6 +266,38 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             Pair(process.exitValue(), synchronized(output) { output.toString() })
         } finally { active.compareAndSet(process, null) }
     }
+
+    /** Remove only empty/partial or demonstrably corrupt APKINDEX archives. */
+    private fun cleanCorruptIndexes(): Int {
+        val candidates = listOf(File(temp, "apk-cache"), File(root, "var/cache/apk"))
+        var removed = 0
+        for (directory in candidates) {
+            val canonical = try { directory.canonicalFile } catch (_: Exception) { continue }
+            if (!canonical.path.startsWith(temp.path + File.separator) &&
+                !canonical.path.startsWith(root.path + File.separator)) continue
+            for (file in canonical.listFiles() ?: emptyArray()) {
+                if (!file.isFile || !file.name.startsWith("APKINDEX")) continue
+                val partial = file.length() == 0L || file.name.contains(".tmp") || file.name.endsWith(".part")
+                val corrupt = file.name.endsWith(".tar.gz") && !isValidGzip(file)
+                if ((partial || corrupt) && file.delete()) removed++
+            }
+        }
+        return removed
+    }
+
+    private fun isValidGzip(file: File): Boolean = try {
+        GZIPInputStream(file.inputStream().buffered()).use { input ->
+            val buffer = ByteArray(8192)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > 128L * 1024L * 1024L) return false
+            }
+        }
+        true
+    } catch (_: Exception) { false }
 
     private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 }
