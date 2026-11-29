@@ -2110,13 +2110,13 @@ esac
             '${flutterGuest}' create --org com.bisho.engine --platforms=android --project-name bisho_engine_smoke --no-pub /bisho-engine-smoke/project
             cd /bisho-engine-smoke/project
             # The generated template adds cupertino_icons/flutter_lints from pub.dev.
-            # The smoke app does not use either package; keep its dependency graph
-            # limited to Flutter SDK packages so installation is not blocked by
-            # a transient pub.dev DNS/socket failure.
+            # Remove unused template dependencies, but resolve Flutter SDK pinned
+            # packages online: a fresh engine has no guaranteed PUB_CACHE, and
+            # offline mode fails even for the required vector_math package.
             sed -i '/^[[:space:]]*cupertino_icons:/d' pubspec.yaml
             awk '/^dev_dependencies:/ { skip=1; next } skip && /^[^[:space:]#]/ { skip=0 } !skip { print }' pubspec.yaml > pubspec.yaml.smoke
             mv pubspec.yaml.smoke pubspec.yaml
-            '${flutterGuest}' pub get --offline
+            '${flutterGuest}' pub get
             '${flutterGuest}' build apk --debug --target-platform android-arm64
             APK=build/app/outputs/flutter-apk/app-debug.apk
             test -s "${'$'}APK"
