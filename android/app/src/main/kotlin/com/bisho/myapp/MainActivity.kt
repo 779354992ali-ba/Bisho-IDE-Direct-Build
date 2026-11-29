@@ -167,6 +167,14 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "diagnose" -> {
+                        executeBackgroundTask {
+                            val report = try { languageRuntimeHost.diagnose() } catch (error: Exception) {
+                                mapOf("success" to false, "report" to (error.message ?: "تعذر تشخيص بيئة محركات اللغات."))
+                            }
+                            runOnUiThread { result.success(report) }
+                        }
+                    }
                     "inspect" -> {
                         executeBackgroundTask {
                             val state = try { languageRuntimeHost.inspect() } catch (error: Exception) {
