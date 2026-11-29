@@ -65,8 +65,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("تعذر تجهيز مستودعات Alpine.")
         }
         File(apkDir, "repositories").writeText(
-            "https://dl-cdn.alpinelinux.org/alpine/v3.23/main\\n" +
-            "https://dl-cdn.alpinelinux.org/alpine/v3.23/community\\n"
+            "https://dl-cdn.alpinelinux.org/alpine/v3.23/main\n" +
+            "https://dl-cdn.alpinelinux.org/alpine/v3.23/community\n"
         )
 
         // Use DNS servers from Android's active network rather than public hard-coded
@@ -84,7 +84,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val resolver = File(root, "etc/resolv.conf")
         try { java.nio.file.Files.deleteIfExists(resolver.toPath()) } catch (_: Exception) { }
-        resolver.writeText(dnsServers.joinToString(separator = "\\n", postfix = "\\n") {
+        resolver.writeText(dnsServers.joinToString(separator = "\n", postfix = "\n") {
             "nameserver $it"
         })
 
@@ -99,14 +99,14 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             try {
                 network.getAllByName(host).forEach { address ->
                     resolved.append(address.hostAddress.substringBefore('%'))
-                        .append(' ').append(host).append('\\n')
+                        .append(' ').append(host).append('\n')
                 }
             } catch (_: Exception) { }
         }
         if (resolved.isNotEmpty()) {
             val hosts = File(root, "etc/hosts")
-            val existing = if (hosts.isFile) hosts.readText() else "127.0.0.1 localhost\\n::1 localhost\\n"
-            hosts.writeText(existing.trimEnd() + "\\n" + resolved.toString())
+            val existing = if (hosts.isFile) hosts.readText() else "127.0.0.1 localhost\n::1 localhost\n"
+            hosts.writeText(existing.trimEnd() + "\n" + resolved.toString())
         }
     }
 
