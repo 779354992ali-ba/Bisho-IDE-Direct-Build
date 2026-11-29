@@ -123,6 +123,37 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         return Pair(last.first, log.toString())
     }
 
+    /** Read-only diagnostics: capture host permissions first and never repair before measuring. */
+    fun diagnose(): Map<String, Any> {
+        val hostPaths = listOf(temp, File(temp, "apk-cache"), File(root, "var/cache/apk"), File(root, "lib/apk/db"))
+        val snapshot = hostPaths.joinToString("\n") { file ->
+            val mode = try { Integer.toOctalString(Os.stat(file.absolutePath).st_mode and 0xfff) }
+                catch (_: Exception) { "missing" }
+            "${file.absolutePath}: exists=${file.exists()} mode=$mode"
+        }
+        if (!rootfsInstalled()) {
+            return mapOf("success" to false, "report" to ("HOST FILESYSTEM BEFORE DIAGNOSIS\n" + snapshot + "\n\nRootFS is not installed; no PRoot probes were run."))
+        }
+        val checks = listOf(
+            "APK tool and architecture" to "set +e; apk --version; apk --print-arch",
+            "APK database and cache permissions" to "set +e; ls -ld /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
+            "Repository configuration" to "set +e; test -s /etc/apk/repositories && cat /etc/apk/repositories",
+            "DNS resolution" to "set +e; getent hosts dl-cdn.alpinelinux.org"
+        )
+        val report = StringBuilder("HOST FILESYSTEM BEFORE DIAGNOSIS\n")
+            .append(snapshot).append("\n\nREAD-ONLY PRoot DIAGNOSTICS\n")
+        val results = mutableListOf<Map<String, Any>>()
+        for ((title, script) in checks) {
+            val result = try { run(script, 2) } catch (error: Exception) { Pair(125, error.message ?: "diagnostic failed") }
+            report.append("\n=== ").append(title).append(" ===\nCOMMAND (full):\n")
+                .append(script).append("\nEXIT: ").append(result.first).append("\nOUTPUT:\n")
+                .append(result.second).append("\n")
+            results.add(mapOf("title" to title, "command" to script, "exitCode" to result.first,
+                "ok" to (result.first == 0), "output" to result.second))
+        }
+        return mapOf("success" to true, "report" to report.toString(), "tests" to results)
+    }
+
     fun inspect(): Map<String, Any> {
         val installed = linkedMapOf<String, Boolean>()
         for ((id, spec) in specs) {
