@@ -73,7 +73,7 @@ class LanguageRuntimeService {
       if (response.statusCode != HttpStatus.ok) {
         throw HttpException(
           'تعذر تنزيل Alpine: HTTP ${response.statusCode}',
-          uri: response.request.uri,
+          uri: request.uri,
         );
       }
       final total = response.contentLength;
@@ -182,7 +182,7 @@ class LanguageRuntimeService {
     if (response.statusCode != HttpStatus.ok) {
       throw HttpException(
         'تعذر جلب بصمة Alpine: HTTP ${response.statusCode}',
-        uri: response.request.uri,
+        uri: request.uri,
       );
     }
     if (response.contentLength > 16 * 1024) {
