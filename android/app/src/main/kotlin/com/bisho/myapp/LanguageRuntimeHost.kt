@@ -13,6 +13,10 @@ import java.util.concurrent.atomic.AtomicReference
 internal class LanguageRuntimeHost(private val context: Context, private val onOutput: (String, Boolean) -> Unit = { _, _ -> }) {
     private val root = File(context.filesDir, "bisho-language-runtimes/rootfs/alpine-aarch64").canonicalFile
     private val temp = File(context.filesDir, "bisho-language-runtimes/tmp").canonicalFile
+    // APKINDEX writes use /var/cache/apk independently of --cache-dir on apk-tools.
+    // Bind that guest path to a dedicated app-private directory so Android host
+    // permissions and stale rootfs cache entries cannot block repository updates.
+    private val apkIndexCache = File(temp, "apk-index-cache").canonicalFile
     private val active = AtomicReference<Process?>(null)
     private data class Spec(val packages: List<String>, val verify: String, val license: String, val depth: String = "run")
     private val specs = mapOf(
@@ -125,7 +129,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
 
     /** Read-only diagnostics: capture host permissions first and never repair before measuring. */
     fun diagnose(): Map<String, Any> {
-        val hostPaths = listOf(temp, File(temp, "apk-cache"), File(root, "var/cache/apk"), File(root, "lib/apk/db"))
+        val hostPaths = listOf(temp, File(temp, "apk-cache"), apkIndexCache, File(root, "var/cache/apk"), File(root, "lib/apk/db"))
         val snapshot = hostPaths.joinToString("\n") { file ->
             val mode = try { Integer.toOctalString(Os.stat(file.absolutePath).st_mode and 0xfff) }
                 catch (_: Exception) { "missing" }
@@ -136,7 +140,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val checks = listOf(
             "APK tool and architecture" to "set +e; apk --version; apk --print-arch",
-            "APK database and cache permissions" to "set +e; ls -ld /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
+            "APK database and cache permissions" to "set +e; id; ls -ld /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; for d in /var/cache/apk /tmp/apk-cache /lib/apk/db /tmp; do p=\"$d/.bisho-apk-write-test\"; : > \"$p\" 2>&1 || exit $?; rm -f \"$p\" || exit $?; done; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
             "Repository configuration" to "set +e; test -s /etc/apk/repositories && cat /etc/apk/repositories",
             "DNS resolution" to "set +e; getent hosts dl-cdn.alpinelinux.org"
         )
@@ -275,9 +279,17 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         if (!hostApkCache.exists() && !hostApkCache.mkdirs()) {
             throw IllegalStateException("تعذر إنشاء ذاكرة APK المؤقتة على مساحة التطبيق.")
         }
+        val hostIndexCache = ensureApkIndexCache()
+        // APKINDEX is written under /var/cache/apk; --cache-dir only controls
+        // the package cache. Bind both locations to app-private writable paths.
+        // Existing rootfs indexes are left untouched and remain recoverable.
         // Permission normalization is restricted to prepareApkFilesystem().
         // Ordinary PRoot commands and diagnostics must not mutate host permissions.
-        val command = mutableListOf(launcher.absolutePath, "-0", "-r", root.absolutePath, "-b", temp.absolutePath + ":/tmp")
+        val command = mutableListOf(
+            launcher.absolutePath, "-0", "-r", root.absolutePath,
+            "-b", temp.absolutePath + ":/tmp",
+            "-b", hostIndexCache.absolutePath + ":/var/cache/apk"
+        )
         for (host in listOf("/dev", "/proc")) if (File(host).exists()) command.addAll(4, listOf("-b", host))
         command.addAll(listOf("/bin/sh", "-lc", script))
         val process = ProcessBuilder(command).redirectErrorStream(true).apply {
@@ -303,7 +315,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
 
     /** Remove only empty/partial or demonstrably corrupt APKINDEX archives. */
     private fun cleanCorruptIndexes(): Int {
-        val candidates = listOf(File(temp, "apk-cache"), File(root, "var/cache/apk"))
+        val candidates = listOf(File(temp, "apk-cache"), apkIndexCache, File(root, "var/cache/apk"))
         var removed = 0
         for (directory in candidates) {
             val canonical = try { directory.canonicalFile } catch (_: Exception) { continue }
@@ -317,6 +329,35 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             }
         }
         return removed
+    }
+
+    /** Create and verify the isolated host-backed APKINDEX directory. */
+    private fun ensureApkIndexCache(): File {
+        if (!temp.exists() && !temp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مجلد PRoot المؤقت لمحركات اللغات.")
+        }
+        val directory = apkIndexCache.canonicalFile
+        if (!directory.path.startsWith(temp.canonicalPath + File.separator)) {
+            throw SecurityException("مسار APKINDEX خارج مساحة محركات اللغات.")
+        }
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مجلد فهارس APK داخل مساحة التطبيق.")
+        }
+        if (!directory.isDirectory) {
+            throw IllegalStateException("مسار فهارس APK ليس مجلداً.")
+        }
+        try {
+            Os.chmod(directory.absolutePath, 0x1ff) // 0777, app-private directory only
+            val probe = File(directory, ".bisho-index-write-test")
+            java.io.FileOutputStream(probe, false).use { output ->
+                output.write(byteArrayOf(0x42, 0x49, 0x53, 0x48, 0x4f))
+                output.fd.sync()
+            }
+            if (!probe.delete()) throw IllegalStateException("تعذر حذف ملف اختبار APKINDEX.")
+        } catch (error: Exception) {
+            throw IllegalStateException("مساحة فهارس APK غير قابلة للكتابة: ${error.message}", error)
+        }
+        return directory
     }
 
     private fun isValidGzip(file: File): Boolean = try {
