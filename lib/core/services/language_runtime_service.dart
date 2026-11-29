@@ -153,6 +153,11 @@ class LanguageRuntimeService {
     return result ?? const <Object?, Object?>{};
   }
 
+  Future<Map<Object?, Object?>> diagnose() async {
+    return await _channel.invokeMapMethod<Object?, Object?>('diagnose') ??
+        const <Object?, Object?>{};
+  }
+
   Future<void> cancel() async {
     _cancelRequested = true;
     _activeClient?.close(force: true);
