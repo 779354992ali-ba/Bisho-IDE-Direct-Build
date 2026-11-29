@@ -17,6 +17,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     // Bind that guest path to a dedicated app-private directory so Android host
     // permissions and stale rootfs cache entries cannot block repository updates.
     private val apkIndexCache = File(temp, "apk-index-cache").canonicalFile
+    // Keep APK database writes on an app-owned bind mount; packaged rootfs files may be read-only.
+    private val apkDatabase = File(temp, "apk-db").canonicalFile
     private val active = AtomicReference<Process?>(null)
     private data class Spec(val packages: List<String>, val verify: String, val license: String, val depth: String = "run")
     private val specs = mapOf(
@@ -284,6 +286,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("تعذر إنشاء ذاكرة APK المؤقتة على مساحة التطبيق.")
         }
         val hostIndexCache = ensureApkIndexCache()
+        val hostApkDatabase = ensureApkDatabase()
         // APKINDEX is written under /var/cache/apk; --cache-dir only controls
         // the package cache. Bind both locations to app-private writable paths.
         // Existing rootfs indexes are left untouched and remain recoverable.
@@ -292,7 +295,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val command = mutableListOf(
             launcher.absolutePath, "-0", "-r", root.absolutePath,
             "-b", temp.absolutePath + ":/tmp",
-            "-b", hostIndexCache.absolutePath + ":/var/cache/apk"
+            "-b", hostIndexCache.absolutePath + ":/var/cache/apk",
+            "-b", hostApkDatabase.absolutePath + ":/lib/apk/db"
         )
         for (host in listOf("/dev", "/proc")) if (File(host).exists()) command.addAll(4, listOf("-b", host))
         command.addAll(listOf("/bin/sh", "-lc", script))
@@ -333,6 +337,56 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             }
         }
         return removed
+    }
+
+    /**
+     * Use an app-private writable APK database while preserving the existing rootfs database.
+     * Copy existing database files once, then bind the private directory over /lib/apk/db.
+     * The original rootfs database is never deleted or modified.
+     */
+    private fun ensureApkDatabase(): File {
+        if (!temp.exists() && !temp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مجلد قاعدة APK المؤقتة.")
+        }
+        val directory = apkDatabase.canonicalFile
+        if (!directory.path.startsWith(temp.canonicalPath + File.separator)) {
+            throw SecurityException("مسار قاعدة APK خارج مساحة محركات اللغات.")
+        }
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء قاعدة APK الخاصة بالتطبيق.")
+        }
+        if (!directory.isDirectory) {
+            throw IllegalStateException("مسار قاعدة APK ليس مجلداً.")
+        }
+
+        val original = File(root, "lib/apk/db").canonicalFile
+        if (!original.path.startsWith(root.canonicalPath + File.separator) || !original.isDirectory) {
+            throw IllegalStateException("قاعدة APK الأصلية غير متاحة داخل بيئة اللغات.")
+        }
+        for (source in original.listFiles() ?: emptyArray()) {
+            if (!source.isFile || source.name == "lock") continue
+            val canonicalSource = source.canonicalFile
+            if (canonicalSource.parentFile != original) continue
+            val target = File(directory, source.name)
+            if (!target.exists()) {
+                source.copyTo(target, overwrite = false)
+            }
+            if (target.isFile) {
+                Os.chmod(target.absolutePath, 0x1b6) // 0666, app-private database copy only
+            }
+        }
+        try {
+            Os.chmod(directory.absolutePath, 0x1ff) // 0777, app-private directory only
+            val probe = File(directory, ".bisho-db-write-test")
+            java.io.FileOutputStream(probe, false).use { output ->
+                output.write(byteArrayOf(0x42, 0x49, 0x53, 0x48, 0x4f))
+                output.fd.sync()
+            }
+            if (!probe.delete()) throw IllegalStateException("تعذر حذف ملف اختبار قاعدة APK.")
+        } catch (error: Exception) {
+            throw IllegalStateException("قاعدة APK الخاصة بالتطبيق غير قابلة للكتابة: ${error.message}", error)
+        }
+        return directory
     }
 
     /** Create and verify the isolated host-backed APKINDEX directory. */
