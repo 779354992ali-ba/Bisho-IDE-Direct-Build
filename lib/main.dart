@@ -107,14 +107,18 @@ class BishoIDE extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: BishoThemeController.mode,
-      builder: (context, mode, _) => MaterialApp(
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        BishoThemeController.mode,
+        BishoThemeController.accent,
+        BishoThemeController.density,
+      ]),
+      builder: (context, _) => MaterialApp(
         title: 'Bisho IDE',
         debugShowCheckedModeBanner: false,
         theme: BishoTheme.lightTheme,
         darkTheme: BishoTheme.darkTheme,
-        themeMode: mode,
+        themeMode: BishoThemeController.mode.value,
         home: Theme(
           data: BishoTheme.darkTheme,
           child: const _BishoSplashGate(),
@@ -8224,6 +8228,64 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+              const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text('لون الواجهة', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 8),
+              ValueListenableBuilder<Color>(
+                valueListenable: BishoThemeController.accent,
+                builder: (context, selectedAccent, _) => Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: BishoThemeController.accentPresets.map((color) => InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => BishoThemeController.setAccent(color),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selectedAccent.value == color.value
+                              ? Theme.of(context).colorScheme.onSurface
+                              : Colors.transparent,
+                          width: 3,
+                        ),
+                      ),
+                      child: selectedAccent.value == color.value
+                          ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
+                          : null,
+                    ),
+                  )).toList(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text('كثافة الواجهة', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              ValueListenableBuilder<double>(
+                valueListenable: BishoThemeController.density,
+                builder: (context, value, _) => Column(
+                  children: [
+                    Slider(
+                      min: -2,
+                      max: 0,
+                      divisions: 4,
+                      value: value,
+                      label: value <= -1.5 ? 'مضغوط' : value <= -.5 ? 'متوازن' : 'مريح',
+                      onChanged: BishoThemeController.setDensity,
+                    ),
+                    Text(
+                      value <= -1.5 ? 'مضغوط — مساحة أكبر للمحتوى' : value <= -.5 ? 'متوازن' : 'مريح — مسافات أوسع',
+                      style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -8720,7 +8782,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
 
   Future<void> _openLanguageRuntimes() async {
-    await Navigator.of(context).push(_DarkPageRoute<void>(
+    await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => const LanguageRuntimesScreen(),
     ));
   }
