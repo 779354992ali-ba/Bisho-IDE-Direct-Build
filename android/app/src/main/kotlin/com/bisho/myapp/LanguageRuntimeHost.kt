@@ -140,7 +140,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val checks = listOf(
             "APK tool and architecture" to "set +e; apk --version; apk --print-arch",
-            "APK database and cache permissions" to "set +e; id; ls -ld /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; for d in /var/cache/apk /tmp/apk-cache /lib/apk/db /tmp; do p=\"$d/.bisho-apk-write-test\"; : > \"$p\" 2>&1 || exit $?; rm -f \"$p\" || exit $?; done; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
+            "APK database and cache permissions" to "set +e; id; ls -ld /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; for d in /var/cache/apk /tmp/apk-cache /lib/apk/db /tmp; do p=\"\$d/.bisho-apk-write-test\"; : > \"\$p\" 2>&1 || exit $?; rm -f \"\$p\" || exit $?; done; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
             "Repository configuration" to "set +e; test -s /etc/apk/repositories && cat /etc/apk/repositories",
             "DNS resolution" to "set +e; getent hosts dl-cdn.alpinelinux.org"
         )
