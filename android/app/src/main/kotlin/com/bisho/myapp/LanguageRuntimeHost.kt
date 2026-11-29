@@ -65,7 +65,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val result = runWithRecovery(script, if (action == "install" || action == "update") 60 else 5)
         if (result.first != 0) throw IllegalStateException("فشلت عملية " + action + " للمحرك " + id + " (رمز " + result.first + ").\n" + result.second.takeLast(5000))
         val detail = if (spec.depth == "partial") "تم التحقق من توفر SDK وRuntime فقط؛ لم يتم بناء أو تشغيل مشروع .NET تجريبي." else "اجتاز المحرك فحص التشغيل المحدد."
-        return mapOf("success" to true, "runtimeId" to id, "action" to action, "license" to spec.license, "state" to spec.depth, "depth" to spec.depth, "detail" to detail, "output" to result.second.takeLast(12000))
+        return mapOf("success" to true, "runtimeId" to id, "action" to action, "license" to spec.license, "state" to if (spec.depth == "partial") "partial" else "works", "depth" to spec.depth, "detail" to detail, "output" to result.second.takeLast(12000))
     }
 
     /**
@@ -156,11 +156,14 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
 
     fun inspect(): Map<String, Any> {
         val installed = linkedMapOf<String, Boolean>()
+        val states = linkedMapOf<String, String>()
         for ((id, spec) in specs) {
             val pkgs = spec.packages.joinToString(" ") { quote(it) }
-            installed[id] = rootfsInstalled() && run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
+            val present = rootfsInstalled() && run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
+            installed[id] = present
+            states[id] = if (!present) "notInstalled" else if (spec.depth == "partial") "partial" else "installed"
         }
-        return mapOf("rootfsInstalled" to rootfsInstalled(), "installed" to installed)
+        return mapOf("rootfsInstalled" to rootfsInstalled(), "installed" to installed, "states" to states)
     }
 
     fun cancel() { active.getAndSet(null)?.destroyForcibly() }
