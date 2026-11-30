@@ -135,18 +135,27 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
 
     /** Read-only diagnostics: capture host permissions first and never repair before measuring. */
     fun diagnose(): Map<String, Any> {
-        val hostPaths = listOf(temp, File(temp, "apk-cache"), apkIndexCache, File(root, "var/cache/apk"), File(root, "lib/apk/db"))
-        val snapshot = hostPaths.joinToString("\n") { file ->
-            val mode = try { Integer.toOctalString(Os.stat(file.absolutePath).st_mode and 0xfff) }
-                catch (_: Exception) { "missing" }
-            "${file.absolutePath}: exists=${file.exists()} mode=$mode"
-        }
+        val hostPaths = listOf(temp, File(temp, "apk-cache"), apkIndexCache, apkDatabase, File(root, "var/cache/apk"), File(root, "lib/apk/db"))
+        val snapshot = buildString {
+            for (file in hostPaths) {
+                val mode = try { Integer.toOctalString(Os.stat(file.absolutePath).st_mode and 0xfff) }
+                    catch (_: Exception) { "missing" }
+                append("${file.absolutePath}: exists=${file.exists()} mode=$mode\\n")
+                if (file == apkDatabase && file.isDirectory) {
+                    for (entry in file.listFiles()?.sortedBy { it.name } ?: emptyList()) {
+                        val entryMode = try { Integer.toOctalString(Os.stat(entry.absolutePath).st_mode and 0xfff) }
+                            catch (_: Exception) { "missing" }
+                        append("  ${entry.name}: file=${entry.isFile} size=${entry.length()} mode=$entryMode\\n")
+                    }
+                }
+            }
+        }.trimEnd()
         if (!rootfsInstalled()) {
             return mapOf("success" to false, "report" to ("HOST FILESYSTEM BEFORE DIAGNOSIS\n" + snapshot + "\n\nRootFS is not installed; no PRoot probes were run."))
         }
         val checks = listOf(
             "APK tool and architecture" to "set +e; apk --version; apk --print-arch",
-            "APK database and cache permissions" to "set +e; id; ls -ld /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; for d in /var/cache/apk /tmp/apk-cache /lib/apk/db /tmp; do p=\"\$d/.bisho-apk-write-test\"; : > \"\$p\" 2>&1 || exit $?; rm -f \"\$p\" || exit $?; done; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
+            "APK database mount and atomic-write test" to "set +e; id; echo '--- database path ---'; ls -ld /lib /lib/apk /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; echo '--- resolved path ---'; readlink -f /lib/apk/db 2>&1; echo '--- database files ---'; ls -la /lib/apk/db 2>&1; echo '--- mount visibility ---'; grep -E 'apk/db|apk-cache' /proc/self/mountinfo 2>&1 | tail -20; echo '--- create, fsync, atomic rename, read, delete ---'; d=/lib/apk/db; a=\$d/.bisho-atomic-\$\$; b=\$d/.bisho-renamed-\$\$; printf 'BISHO-APK-DB-PROBE\\n' > \"\$a\" 2>&1 || exit $?; sync; mv \"\$a\" \"\$b\" 2>&1 || exit $?; grep -qx 'BISHO-APK-DB-PROBE' \"\$b\" 2>&1 || exit $?; rm -f \"\$b\" || exit $?; echo ATOMIC_DB_WRITE_OK; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
             "Repository configuration" to "set +e; test -s /etc/apk/repositories && cat /etc/apk/repositories",
             "DNS resolution" to "set +e; getent hosts dl-cdn.alpinelinux.org"
         )
