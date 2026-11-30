@@ -137,6 +137,30 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 break
             }
         }
+        // Capture exact APK transaction paths in the same PRoot namespace after failure.
+        if (log.toString().lowercase().contains("failed to write database") ||
+            log.toString().lowercase().contains("unable to write /etc/apk/world")) {
+            val probeScript = """
+                set +e
+                echo '[Bisho APK transaction path probe]'
+                id
+                for d in /lib/apk/db /etc/apk; do
+                  echo "--- $d ---"
+                  ls -lad "$d"
+                  for f in installed world lock; do
+                    p="$d/$f"; [ -e "$p" ] && ls -l "$p"
+                  done
+                  t="$d/.bisho-apk-probe-$"; n="$t.new"
+                  printf probe > "$t" 2>&1; echo "create=$?"
+                  mv "$t" "$n" 2>&1; echo "rename=$?"
+                  rm -f "$n"
+                done
+                echo '[mounts]'
+                grep -E 'apk/db|/etc/apk' /proc/self/mountinfo
+            """.trimIndent()
+            val probe = run(probeScript, 3)
+            synchronized(log) { log.append(probe.second).append('\\n') }
+        }
         return Pair(last.first, log.toString())
     }
 
