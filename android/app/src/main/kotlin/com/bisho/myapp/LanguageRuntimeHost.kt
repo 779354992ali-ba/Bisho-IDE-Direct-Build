@@ -19,6 +19,11 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private val apkIndexCache = File(temp, "apk-index-cache").canonicalFile
     // Keep APK database writes on an app-owned bind mount; packaged rootfs files may be read-only.
     private val apkDatabase = File(temp, "apk-db").canonicalFile
+    // APK also commits the requested package set to /etc/apk/world. Keep the
+    // complete APK configuration tree on app-private writable storage, not
+    // only /lib/apk/db, because a successful package unpack can still fail
+    // when apk atomically replaces world at the end of the transaction.
+    private val apkConfig = File(temp, "apk-etc").canonicalFile
     private val active = AtomicReference<Process?>(null)
     private data class Spec(val packages: List<String>, val verify: String, val license: String, val depth: String = "run")
     private val specs = mapOf(
@@ -96,8 +101,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             }
             if (attempt == 2) break
             val databaseFailure = listOf(
-                "failed to open apk database", "unable to setup the cache",
-                "/lib/apk/db", "database is locked"
+                "failed to open apk database", "failed to write database",
+                "unable to setup the cache", "/lib/apk/db",
+                "database is locked", "unable to write /etc/apk/world"
             ).any { output.contains(it) }
             val networkFailure = listOf(
                 "temporary error", "network unreachable", "connection timed out",
@@ -118,7 +124,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                     val init = run("mkdir -p /lib/apk/db /etc/apk /tmp/apk-cache && " +
                         "test -f /lib/apk/db/installed || : > /lib/apk/db/installed; " +
                         "test -f /etc/apk/world || : > /etc/apk/world; " +
-                        "apk --cache-dir /tmp/apk-cache update", 15)
+                        "chmod 666 /lib/apk/db/installed /etc/apk/world 2>/dev/null || true; " +
+                        "apk --no-cache update", 15)
                     synchronized(log) { log.append("[Bisho repair: APK database/cache]\n").append(init.second).append('\n') }
                 }
                 if (networkFailure) prepareNetwork()
@@ -296,6 +303,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val hostIndexCache = ensureApkIndexCache()
         val hostApkDatabase = ensureApkDatabase()
+        val hostApkConfig = ensureApkConfig()
         // APKINDEX is written under /var/cache/apk; --cache-dir only controls
         // the package cache. Bind both locations to app-private writable paths.
         // Existing rootfs indexes are left untouched and remain recoverable.
@@ -305,7 +313,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             launcher.absolutePath, "-0", "-r", root.absolutePath,
             "-b", temp.absolutePath + ":/tmp",
             "-b", hostIndexCache.absolutePath + ":/var/cache/apk",
-            "-b", hostApkDatabase.absolutePath + ":/lib/apk/db"
+            "-b", hostApkDatabase.absolutePath + ":/lib/apk/db",
+            "-b", hostApkConfig.absolutePath + ":/etc/apk"
         )
         for (host in listOf("/dev", "/proc")) if (File(host).exists()) command.addAll(4, listOf("-b", host))
         command.addAll(listOf("/bin/sh", "-lc", script))
@@ -396,6 +405,75 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("قاعدة APK الخاصة بالتطبيق غير قابلة للكتابة: ${error.message}", error)
         }
         return directory
+    }
+
+    /**
+     * APK 3 writes both /lib/apk/db/installed and /etc/apk/world when
+     * committing an install. Bind the whole APK config directory to private
+     * app storage so the final world-file replacement is writable as well.
+     * Preserve existing world state and trusted repository keys; refresh only
+     * repositories from prepareNetwork().
+     */
+    private fun ensureApkConfig(): File {
+        if (!temp.exists() && !temp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة إعدادات APK.")
+        }
+        val source = File(root, "etc/apk").canonicalFile
+        val target = apkConfig.canonicalFile
+        if (!source.path.startsWith(root.canonicalPath + File.separator) ||
+            !target.path.startsWith(temp.canonicalPath + File.separator)) {
+            throw SecurityException("مسار إعدادات APK خارج بيئة محركات اللغات.")
+        }
+        if (!source.isDirectory) throw IllegalStateException("إعدادات APK الأصلية غير متاحة.")
+        if (!target.exists() && !target.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء إعدادات APK الخاصة بالتطبيق.")
+        }
+        if (!target.isDirectory) throw IllegalStateException("مسار إعدادات APK ليس مجلداً.")
+
+        copyApkConfigContents(source, source, target)
+        val sourceRepositories = File(source, "repositories")
+        if (sourceRepositories.isFile) {
+            File(target, "repositories").writeBytes(sourceRepositories.readBytes())
+        }
+        val world = File(target, "world")
+        if (!world.exists() && !world.createNewFile()) {
+            throw IllegalStateException("تعذر إنشاء ملف APK world.")
+        }
+        try {
+            target.walkTopDown().forEach { entry ->
+                val canonical = entry.canonicalFile
+                if (!canonical.path.startsWith(target.path + File.separator) && canonical != target) {
+                    throw SecurityException("رُفض مسار غير آمن داخل إعدادات APK.")
+                }
+                Os.chmod(entry.absolutePath, if (entry.isDirectory) 0x1c0 else 0x180) // 0700 / 0600
+            }
+            val probe = File(target, ".bisho-apk-config-write-test")
+            java.io.FileOutputStream(probe, false).use { output ->
+                output.write(byteArrayOf(0x42, 0x49, 0x53, 0x48, 0x4f))
+                output.fd.sync()
+            }
+            if (!probe.delete()) throw IllegalStateException("تعذر حذف ملف اختبار إعدادات APK.")
+        } catch (error: Exception) {
+            throw IllegalStateException("إعدادات APK الخاصة بالتطبيق غير قابلة للكتابة: ${error.message}", error)
+        }
+        return target
+    }
+
+    /** Copy regular APK config files/directories without following symlinks. */
+    private fun copyApkConfigContents(sourceRoot: File, sourceDir: File, targetDir: File) {
+        for (entry in sourceDir.listFiles() ?: emptyArray()) {
+            val canonical = entry.canonicalFile
+            if (!canonical.path.startsWith(sourceRoot.path + File.separator)) continue
+            val destination = File(targetDir, entry.name)
+            if (entry.isDirectory) {
+                if (!destination.exists() && !destination.mkdirs()) {
+                    throw IllegalStateException("تعذر نسخ مجلد إعدادات APK: ${entry.name}")
+                }
+                if (destination.isDirectory) copyApkConfigContents(sourceRoot, entry, destination)
+            } else if (entry.isFile && !destination.exists()) {
+                entry.copyTo(destination, overwrite = false)
+            }
+        }
     }
 
     /** Create and verify the isolated host-backed APKINDEX directory. */
