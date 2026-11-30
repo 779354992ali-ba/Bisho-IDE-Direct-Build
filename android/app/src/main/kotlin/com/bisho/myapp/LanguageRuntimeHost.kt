@@ -144,49 +144,18 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 set +e
                 echo "[Bisho APK transaction path probe]"
                 id
-                for d in /lib/apk/db /etc/apk; do
-                  echo "--- directory ---"
-                  ls -lad "${'"
-                  ls -la "$d"
-                  printf probe > "$d/.bisho-apk-probe" 2>&1; echo "create=$?"
-                  mv "$d/.bisho-apk-probe" "$d/.bisho-apk-probe-new" 2>&1; echo "rename=$?"
-                  rm -f "$d/.bisho-apk-probe-new"
-                done
-                echo "[mounts]"
-                grep -E "apk/db|/etc/apk" /proc/self/mountinfo
-}d"
-                  ls -la "${'"
-                  printf probe > "$d/.bisho-apk-probe" 2>&1; echo "create=$?"
-                  mv "$d/.bisho-apk-probe" "$d/.bisho-apk-probe-new" 2>&1; echo "rename=$?"
-                  rm -f "$d/.bisho-apk-probe-new"
-                done
-                echo "[mounts]"
-                grep -E "apk/db|/etc/apk" /proc/self/mountinfo
-}d"
-                  printf probe > "${'/.bisho-apk-probe" 2>&1; echo "create=$?"
-                  mv "$d/.bisho-apk-probe" "$d/.bisho-apk-probe-new" 2>&1; echo "rename=$?"
-                  rm -f "$d/.bisho-apk-probe-new"
-                done
-                echo "[mounts]"
-                grep -E "apk/db|/etc/apk" /proc/self/mountinfo
-}d/.bisho-apk-probe" 2>&1; echo "create=$?"
-                  mv "${'/.bisho-apk-probe" "$d/.bisho-apk-probe-new" 2>&1; echo "rename=$?"
-                  rm -f "$d/.bisho-apk-probe-new"
-                done
-                echo "[mounts]"
-                grep -E "apk/db|/etc/apk" /proc/self/mountinfo
-}d/.bisho-apk-probe" "${'/.bisho-apk-probe-new" 2>&1; echo "rename=$?"
-                  rm -f "$d/.bisho-apk-probe-new"
-                done
-                echo "[mounts]"
-                grep -E "apk/db|/etc/apk" /proc/self/mountinfo
-}d/.bisho-apk-probe-new" 2>&1; echo "rename=$?"
-                  rm -f "${'/.bisho-apk-probe-new"
-                done
-                echo "[mounts]"
-                grep -E "apk/db|/etc/apk" /proc/self/mountinfo
-}d/.bisho-apk-probe-new"
-                done
+                echo "--- /lib/apk/db ---"
+                ls -lad /lib/apk/db
+                ls -la /lib/apk/db
+                printf probe > /lib/apk/db/.bisho-apk-probe 2>&1; echo "db_create=$?"
+                mv /lib/apk/db/.bisho-apk-probe /lib/apk/db/.bisho-apk-probe-new 2>&1; echo "db_rename=$?"
+                rm -f /lib/apk/db/.bisho-apk-probe-new
+                echo "--- /etc/apk ---"
+                ls -lad /etc/apk
+                ls -la /etc/apk
+                printf probe > /etc/apk/.bisho-apk-probe 2>&1; echo "etc_create=$?"
+                mv /etc/apk/.bisho-apk-probe /etc/apk/.bisho-apk-probe-new 2>&1; echo "etc_rename=$?"
+                rm -f /etc/apk/.bisho-apk-probe-new
                 echo "[mounts]"
                 grep -E "apk/db|/etc/apk" /proc/self/mountinfo
             """.trimIndent()
