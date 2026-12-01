@@ -63,6 +63,30 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Configure Flutter included-build plugin repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          FLUTTER_GRADLE_SETTINGS="$FLUTTER_ROOT/packages/flutter_tools/gradle/settings.gradle.kts"
+          test -s "$FLUTTER_GRADLE_SETTINGS"
+          if ! grep -q '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"; then
+            TEMP_SETTINGS="$(mktemp)"
+            cat > "$TEMP_SETTINGS" <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          EOF
+            cat "$FLUTTER_GRADLE_SETTINGS" >> "$TEMP_SETTINGS"
+            cat "$TEMP_SETTINGS" > "$FLUTTER_GRADLE_SETTINGS"
+            rm -f "$TEMP_SETTINGS"
+          fi
+          grep -A5 '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"
+
       - name: Resolve dependencies
         run: flutter pub get
 
@@ -134,6 +158,30 @@ jobs:
           flutter-version: '3.47.9'
           channel: stable
           cache: true
+
+      - name: Configure Flutter included-build plugin repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          FLUTTER_GRADLE_SETTINGS="$FLUTTER_ROOT/packages/flutter_tools/gradle/settings.gradle.kts"
+          test -s "$FLUTTER_GRADLE_SETTINGS"
+          if ! grep -q '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"; then
+            TEMP_SETTINGS="$(mktemp)"
+            cat > "$TEMP_SETTINGS" <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          EOF
+            cat "$FLUTTER_GRADLE_SETTINGS" >> "$TEMP_SETTINGS"
+            cat "$TEMP_SETTINGS" > "$FLUTTER_GRADLE_SETTINGS"
+            rm -f "$TEMP_SETTINGS"
+          fi
+          grep -A5 '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"
 
       - name: Resolve dependencies
         run: flutter pub get
