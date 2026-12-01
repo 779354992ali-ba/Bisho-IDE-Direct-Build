@@ -90,7 +90,6 @@ jobs:
           sudo rm -rf "$ROOT/tmp/"*
           sudo rm -rf "$ROOT/var/cache/apk/"* "$ROOT/var/cache/misc/"* 2>/dev/null || true
           sudo rm -f "$ROOT/etc/resolv.conf"
-          sudo rm -rf "$ROOT/dev/"* "$ROOT/proc/"* "$ROOT/sys/"* 2>/dev/null || true
 
       - name: Package reproducible ARM64 runtime archive
         shell: bash
