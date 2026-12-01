@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/app-stream-rootfs-install
+      - feature/python-editor-execution
   pull_request:
 
 permissions:
