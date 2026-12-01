@@ -357,7 +357,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         if (!pythonRuntimeAvailable()) {
             throw IllegalStateException("محرك Python غير جاهز. افتح محركات اللغات وثبّت Python ثم أعد المحاولة.")
         }
-        val encoded = java.util.Base64.getEncoder().encodeToString(source.toByteArray(Charsets.UTF_8))
+        val encoded = android.util.Base64.encodeToString(source.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
         // Base64 contains only shell-safe characters. The source is decoded inside
         // Python, so quotes/newlines in user code cannot alter the host command.
         val script = "python3 -c 'import base64; exec(compile(base64.b64decode(\"$encoded\"), \"<Bisho IDE>\", \"exec\"))'"
