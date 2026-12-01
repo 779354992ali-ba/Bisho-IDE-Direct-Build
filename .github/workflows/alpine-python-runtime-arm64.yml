@@ -60,7 +60,7 @@ jobs:
           trap cleanup EXIT
           sudo install -m 0644 /etc/resolv.conf "$ROOT/etc/resolv.conf"
           sudo chroot "$ROOT" /bin/sh -ec '
-            printf "%s\\n" \
+            printf "%s\n" \
               "https://dl-cdn.alpinelinux.org/alpine/v3.23/main" \
               "https://dl-cdn.alpinelinux.org/alpine/v3.23/community" \
               > /etc/apk/repositories
@@ -94,9 +94,9 @@ jobs:
           ROOT="$RUNNER_TEMP/alpine/rootfs"
           OUT="$RUNNER_TEMP/bisho-alpine-python-arm64"
           mkdir -p "$OUT"
-          printf 'Alpine: 3.23.8\\nArchitecture: aarch64\\nPython: ' > "$OUT/RUNTIME-MANIFEST.txt"
+          printf 'Alpine: 3.23.8\nArchitecture: aarch64\nPython: ' > "$OUT/RUNTIME-MANIFEST.txt"
           sudo chroot "$ROOT" /usr/bin/python3 --version 2>&1 | tee -a "$OUT/RUNTIME-MANIFEST.txt"
-          printf 'Provisioned by GitHub Actions on native ubuntu-24.04-arm runner.\\n' >> "$OUT/RUNTIME-MANIFEST.txt"
+          printf 'Provisioned by GitHub Actions on native ubuntu-24.04-arm runner.\n' >> "$OUT/RUNTIME-MANIFEST.txt"
           sudo tar --numeric-owner --owner=0 --group=0 -czf "$OUT/alpine-python-arm64-rootfs.tar.gz" -C "$ROOT" .
           sudo chown "$(id -u):$(id -g)" "$OUT/alpine-python-arm64-rootfs.tar.gz"
           (cd "$OUT" && sha256sum alpine-python-arm64-rootfs.tar.gz > SHA256SUMS)
