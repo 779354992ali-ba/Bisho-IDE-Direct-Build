@@ -1397,13 +1397,38 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void createNewTab() {
-    setState(() {
-      tabs.add(createTab());
-      activeIndex = tabs.length - 1;
-      status = 'تم إنشاء ملف جديد';
-    });
+    _createNewTabWithName();
+  }
 
-    saveTabStateSilently();
+  Future<void> _createNewTabWithName() async {
+    // A project-backed file must be created through SAF so it appears in
+    // the explorer and is persisted immediately.
+    if (projectUri != null) {
+      await createProjectFile();
+      return;
+    }
+
+    final name = await askName('إنشاء ملف جديد', 'مثال: main.py');
+    if (name == null || !mounted) return;
+    final fileName = name.trim();
+    if (fileName.isEmpty || fileName.contains('/') || fileName.contains('\\')) {
+      showMessage('اكتب اسم ملف صالحًا دون مسارات');
+      return;
+    }
+
+    final extension = fileName.contains('.') ? fileName.split('.').last : '';
+    final language = detectLanguage(extension);
+    setState(() {
+      tabs.add(createTab(
+        fileName: fileName,
+        language: language,
+        code: '',
+        isSaved: false,
+      ));
+      activeIndex = tabs.length - 1;
+      status = 'تم إنشاء $fileName — احفظه داخل مشروع لإضافته إلى الملفات';
+    });
+    await saveTabStateSilently();
   }
 
   void selectTab(int index) {
@@ -2284,31 +2309,57 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<String?> askName(String title, String hint) async {
     final controller = TextEditingController();
+    final focusNode = FocusNode();
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: hint),
+    try {
+      return await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            textCapitalization: TextCapitalization.none,
+            textInputAction: TextInputAction.done,
+            maxLength: 128,
+            onSubmitted: (value) {
+              if (value.trim().isNotEmpty) {
+                Navigator.pop(dialogContext, value.trim());
+              }
+            },
+            decoration: InputDecoration(
+              labelText: 'اسم الملف أو المجلد',
+              hintText: hint,
+              prefixIcon: const Icon(Icons.drive_file_rename_outline),
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isNotEmpty) {
+                  Navigator.pop(dialogContext, value);
+                }
+              },
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('إنشاء'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('موافق'),
-          ),
-        ],
-      ),
-    );
-
-    controller.dispose();
-    return result;
+      );
+    } finally {
+      focusNode.dispose();
+      controller.dispose();
+    }
   }
 
   Future<List<_SafTreeEntry>> collectSubtree(
@@ -5962,8 +6013,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   Widget buildExplorer() {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final explorerWidth = screenWidth < 420 ? 164.0 : screenWidth < 700 ? 205.0 : 280.0;
     return Container(
-      width: 300,
+      width: explorerWidth,
       color: const Color(0xFF0F1A2A),
       child: Column(
         children: [
@@ -6587,6 +6640,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ],
           ),
           actions: [
+            if (projectUri != null)
+              IconButton(
+                tooltip: explorerVisible ? 'إخفاء مستكشف الملفات' : 'إظهار مستكشف الملفات',
+                onPressed: () {
+                  setState(() => explorerVisible = !explorerVisible);
+                  _saveEditorPreferences();
+                },
+                icon: Icon(
+                  explorerVisible ? Icons.folder_open_rounded : Icons.folder_outlined,
+                  color: const Color(0xFF38BDF8),
+                ),
+              ),
             if (MediaQuery.of(context).size.width >= 420)
               IconButton(
                 onPressed: searchCode,
@@ -6752,9 +6817,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ),
 
             Expanded(
-              child: Theme(
-                data: BishoTheme.darkTheme,
-                child: _buildToolsDashboard(tab),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (projectUri != null && explorerVisible)
+                    Theme(
+                      data: BishoTheme.darkTheme,
+                      child: buildExplorer(),
+                    ),
+                  Expanded(
+                    child: Theme(
+                      data: BishoTheme.darkTheme,
+                      child: _buildToolsDashboard(tab),
+                    ),
+                  ),
+                ],
               ),
             ),
             if (!_editorFullScreen && _bottomPanelVisible)
