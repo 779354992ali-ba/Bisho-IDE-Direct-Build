@@ -29,7 +29,7 @@ void main() {
     });
 
     test('routes Python source files to the installed local interpreter', () {
-      for (final file in ['main.py', 'script.pyw', 'stub.pyi']) {
+      for (final file in ['main.py', 'script.pyw']) {
         expect(
           LanguageEngineManager.engineForFile(file),
           LanguageEngine.pythonRuntime,
@@ -37,6 +37,11 @@ void main() {
         );
         expect(LanguageEngineManager.hasExecutionEngine(file), isTrue);
       }
+    });
+
+    test('keeps Python typing stubs non-executable', () {
+      expect(LanguageEngineManager.engineForFile('types.pyi'), LanguageEngine.unsupported);
+      expect(LanguageEngineManager.hasExecutionEngine('types.pyi'), isFalse);
     });
 
     test('routes JSON to its structured viewer', () {
