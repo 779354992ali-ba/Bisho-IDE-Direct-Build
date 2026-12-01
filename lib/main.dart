@@ -65,6 +65,7 @@ import 'features/learning/programming_learning_screen.dart';
 import 'flutter_preview_screen.dart';
 import 'html_preview_screen.dart';
 import 'web_code_runner_screen.dart';
+import 'python_runtime_preview_screen.dart';
 import 'core/services/language_engine_manager.dart';
 import 'features/runtimes/language_runtimes_screen.dart';
 import 'core/services/editor_editing_assist.dart';
@@ -5679,6 +5680,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               code: tab.controller.text,
               fileName: tab.fileName,
               mode: 'json',
+            ),
+          ),
+        );
+        return;
+
+      case LanguageEngine.pythonRuntime:
+        await Navigator.push(
+          context,
+          _DarkPageRoute(
+            builder: (_) => PythonRuntimePreviewScreen(
+              fileName: tab.fileName,
+              source: tab.controller.text,
             ),
           ),
         );
