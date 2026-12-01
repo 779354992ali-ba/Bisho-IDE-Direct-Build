@@ -74,10 +74,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "cp /etc/apk/repositories /tmp/bisho-apk-repositories.https && " +
             "sed -i 's#https://#http://#g' /etc/apk/repositories && " +
             "apk --no-cache update > /tmp/bisho-apk-bootstrap.log 2>&1; " +
-            "bootstrap_status=\${'$'}?; cat /tmp/bisho-apk-bootstrap.log; " +
+            "bootstrap_status=\$?; cat /tmp/bisho-apk-bootstrap.log; " +
             "if [ \$bootstrap_status -eq 0 ] && " +
             "grep -Eq '0 unavailable.*distinct packages available|OK: [0-9]+ distinct packages available' /tmp/bisho-apk-bootstrap.log; then " +
-            "apk --no-cache add ca-certificates-bundle; bootstrap_status=\${'$'}?; " +
+            "apk --no-cache add ca-certificates-bundle; bootstrap_status=\$?; " +
             "else bootstrap_status=1; fi; " +
             "cp /tmp/bisho-apk-repositories.https /etc/apk/repositories; " +
             "[ \$bootstrap_status -eq 0 ] || exit \$bootstrap_status; fi; "
