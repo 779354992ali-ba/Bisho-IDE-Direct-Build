@@ -112,6 +112,7 @@ class LanguageEngineManager {
         return LanguageEngine.jsonViewer;
       case 'py':
       case 'pyw':
+        return LanguageEngine.pythonRuntime;
       default:
         return LanguageEngine.unsupported;
     }
