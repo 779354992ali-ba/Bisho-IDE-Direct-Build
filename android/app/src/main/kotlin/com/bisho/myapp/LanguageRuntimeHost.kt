@@ -212,22 +212,22 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 d=/lib/apk/db
                 a="${'$'}d/.bisho-commit-probe-${'$'}${'$'}"
                 b="${'$'}d/.bisho-commit-probe-renamed-${'$'}${'$'}"
-                printf 'BISHO-COMMIT-PROBE\n' > "$a"
+                printf 'BISHO-COMMIT-PROBE\n' > "${'$'}a"
                 echo "create=$?"
-                chmod 600 "$a"; echo "chmod=$?"
+                chmod 600 "${'$'}a"; echo "chmod=$?"
                 sync
-                mv "$a" "$b"; echo "rename=$?"
+                mv "${'$'}a" "${'$'}b"; echo "rename=$?"
                 sync
-                grep -qx 'BISHO-COMMIT-PROBE' "$b"; echo "readback=$?"
-                rm -f "$b"; echo "cleanup=$?"
+                grep -qx 'BISHO-COMMIT-PROBE' "${'$'}b"; echo "readback=$?"
+                rm -f "${'$'}b"; echo "cleanup=$?"
                 echo "--- config replacement simulation ---"
                 a=/etc/apk/.bisho-world-probe-${'$'}${'$'}
                 b=/etc/apk/.bisho-world-probe-renamed-${'$'}${'$'}
-                printf 'BISHO-WORLD-PROBE\n' > "$a"
+                printf 'BISHO-WORLD-PROBE\n' > "${'$'}a"
                 echo "world_create=$?"
-                chmod 600 "$a"; echo "world_chmod=$?"
-                mv "$a" "$b"; echo "world_rename=$?"
-                rm -f "$b"; echo "world_cleanup=$?"
+                chmod 600 "${'$'}a"; echo "world_chmod=$?"
+                mv "${'$'}a" "${'$'}b"; echo "world_rename=$?"
+                rm -f "${'$'}b"; echo "world_cleanup=$?"
                 echo "--- apk database read-only query ---"
                 apk --no-cache --verbose info -e python3
                 echo "apk_query=$?"
