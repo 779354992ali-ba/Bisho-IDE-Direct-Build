@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import 'core/services/language_runtime_service.dart';
 
@@ -57,6 +58,34 @@ class _PythonRuntimePreviewScreenState
     }
   }
 
+  Future<void> _openWebPreview() async {
+    if (_running) return;
+    try {
+      final result = await _runtime.startPythonWebApp(widget.source);
+      if (!mounted) {
+        await _runtime.stopPythonWebApp();
+        return;
+      }
+      final url = result['url']?.toString();
+      if (url == null || url.isEmpty) {
+        throw const LanguageRuntimeException('لم يرجع خادم Python عنوان المعاينة.');
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PythonWebPreviewScreen(url: url, runtime: _runtime),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          duration: const Duration(seconds: 7),
+        ),
+      );
+    }
+  }
+
   Future<void> _copyOutput() async {
     if (_output.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: _output));
@@ -76,6 +105,11 @@ class _PythonRuntimePreviewScreenState
         foregroundColor: Colors.white,
         title: Text(widget.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          IconButton(
+            tooltip: 'معاينة واجهة Python عبر Flask',
+            onPressed: _running ? null : _openWebPreview,
+            icon: const Icon(Icons.web_rounded, color: Color(0xFF38BDF8)),
+          ),
           IconButton(
             tooltip: 'تشغيل Python مرة أخرى',
             onPressed: _running ? null : _runCode,
@@ -198,4 +232,94 @@ class _PythonRuntimePreviewScreenState
       ),
     );
   }
+
+/// Embedded WebView for a local Flask app started by the native Python runtime.
+class PythonWebPreviewScreen extends StatefulWidget {
+  const PythonWebPreviewScreen({
+    super.key,
+    required this.url,
+    required this.runtime,
+  });
+
+  final String url;
+  final LanguageRuntimeService runtime;
+
+  @override
+  State<PythonWebPreviewScreen> createState() => _PythonWebPreviewScreenState();
+}
+
+class _PythonWebPreviewScreenState extends State<PythonWebPreviewScreen> {
+  late final WebViewController _controller;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(const Color(0xFFFFFFFF))
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageStarted: (_) {
+            if (mounted) setState(() { _loading = true; _error = null; });
+          },
+          onPageFinished: (_) {
+            if (mounted) setState(() => _loading = false);
+          },
+          onWebResourceError: (error) {
+            if (!mounted || error.isForMainFrame == false) return;
+            setState(() {
+              _loading = false;
+              _error = error.description;
+            });
+          },
+        ),
+      )
+      ..loadRequest(Uri.parse(widget.url));
+  }
+
+  @override
+  void dispose() {
+    widget.runtime.stopPythonWebApp();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF101318),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF101B2D),
+        foregroundColor: Colors.white,
+        title: const Text('معاينة واجهة Python'),
+        actions: [
+          IconButton(
+            tooltip: 'تحديث الصفحة',
+            onPressed: () => _controller.reload(),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          WebViewWidget(controller: _controller),
+          if (_loading) const LinearProgressIndicator(minHeight: 2),
+          if (_error != null)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  'تعذر تحميل واجهة التطبيق:\n$_error',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.redAccent),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 }
