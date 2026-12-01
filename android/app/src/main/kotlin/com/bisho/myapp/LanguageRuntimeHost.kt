@@ -74,10 +74,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "cp /etc/apk/repositories /tmp/bisho-apk-repositories.https && " +
             "sed -i 's#https://#http://#g' /etc/apk/repositories && " +
             "apk --no-cache update > /tmp/bisho-apk-bootstrap.log 2>&1; " +
-            "bootstrap_status=\$?; cat /tmp/bisho-apk-bootstrap.log; " +
+            "bootstrap_status=\${'$'}?; cat /tmp/bisho-apk-bootstrap.log; " +
             "if [ \$bootstrap_status -eq 0 ] && " +
             "grep -Eq '0 unavailable.*distinct packages available|OK: [0-9]+ distinct packages available' /tmp/bisho-apk-bootstrap.log; then " +
-            "apk --no-cache add ca-certificates-bundle; bootstrap_status=\$?; " +
+            "apk --no-cache add ca-certificates-bundle; bootstrap_status=\${'$'}?; " +
             "else bootstrap_status=1; fi; " +
             "cp /tmp/bisho-apk-repositories.https /etc/apk/repositories; " +
             "[ \$bootstrap_status -eq 0 ] || exit \$bootstrap_status; fi; "
@@ -176,14 +176,14 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 echo "--- /lib/apk/db ---"
                 ls -lad /lib/apk/db
                 ls -la /lib/apk/db
-                printf probe > /lib/apk/db/.bisho-apk-probe 2>&1; echo "db_create=$?"
-                mv /lib/apk/db/.bisho-apk-probe /lib/apk/db/.bisho-apk-probe-new 2>&1; echo "db_rename=$?"
+                printf probe > /lib/apk/db/.bisho-apk-probe 2>&1; echo "db_create=${'$'}?"
+                mv /lib/apk/db/.bisho-apk-probe /lib/apk/db/.bisho-apk-probe-new 2>&1; echo "db_rename=${'$'}?"
                 rm -f /lib/apk/db/.bisho-apk-probe-new
                 echo "--- /etc/apk ---"
                 ls -lad /etc/apk
                 ls -la /etc/apk
-                printf probe > /etc/apk/.bisho-apk-probe 2>&1; echo "etc_create=$?"
-                mv /etc/apk/.bisho-apk-probe /etc/apk/.bisho-apk-probe-new 2>&1; echo "etc_rename=$?"
+                printf probe > /etc/apk/.bisho-apk-probe 2>&1; echo "etc_create=${'$'}?"
+                mv /etc/apk/.bisho-apk-probe /etc/apk/.bisho-apk-probe-new 2>&1; echo "etc_rename=${'$'}?"
                 rm -f /etc/apk/.bisho-apk-probe-new
                 echo "[mounts]"
                 grep -E "apk/db|/etc/apk" /proc/self/mountinfo
@@ -206,10 +206,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 stat -c '%n type=%F mode=%a uid=%u gid=%g size=%s' /lib/apk/db /lib/apk/db/installed /lib/apk/db/lock 2>&1
                 echo "--- lock open and nonblocking flock ---"
                 exec 9<>/lib/apk/db/lock
-                echo "lock_open=$?"
+                echo "lock_open=${'$'}?"
                 if command -v flock >/dev/null 2>&1; then
                     flock -n 9
-                    echo "lock_flock=$?"
+                    echo "lock_flock=${'$'}?"
                 else
                     echo "lock_flock=unavailable"
                 fi
@@ -220,18 +220,18 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 b="${'$'}d/.bisho-commit-probe-renamed-${'$'}${'$'}"
                 c="${'$'}d/.bisho-commit-probe-existing-${'$'}${'$'}"
                 printf 'BISHO-COMMIT-PROBE\n' > "${'$'}a"
-                echo "create=$?"
-                chmod 600 "${'$'}a"; echo "chmod=$?"
+                echo "create=${'$'}?"
+                chmod 600 "${'$'}a"; echo "chmod=${'$'}?"
                 sync
-                mv "${'$'}a" "${'$'}b"; echo "rename_new=$?"
+                mv "${'$'}a" "${'$'}b"; echo "rename_new=${'$'}?"
                 printf 'OLD-CONTENT\n' > "${'$'}c"
                 printf 'NEW-CONTENT\n' > "${'$'}a"
-                mv -f "${'$'}a" "${'$'}c"; echo "rename_over_existing=$?"
-                grep -qx 'NEW-CONTENT' "${'$'}c"; echo "replace_readback=$?"
-                sync -f "${'$'}b" 2>&1; echo "file_sync=$?"
-                sync -f "${'$'}d" 2>&1; echo "directory_sync=$?"
-                grep -qx 'BISHO-COMMIT-PROBE' "${'$'}b"; echo "readback=$?"
-                rm -f "${'$'}b" "${'$'}c"; echo "cleanup=$?"
+                mv -f "${'$'}a" "${'$'}c"; echo "rename_over_existing=${'$'}?"
+                grep -qx 'NEW-CONTENT' "${'$'}c"; echo "replace_readback=${'$'}?"
+                sync -f "${'$'}b" 2>&1; echo "file_sync=${'$'}?"
+                sync -f "${'$'}d" 2>&1; echo "directory_sync=${'$'}?"
+                grep -qx 'BISHO-COMMIT-PROBE' "${'$'}b"; echo "readback=${'$'}?"
+                rm -f "${'$'}b" "${'$'}c"; echo "cleanup=${'$'}?"
                 echo "--- optional syscall tracer ---"
                 command -v strace || echo "strace=unavailable"
                 echo "--- apk debug options ---"
@@ -240,13 +240,13 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 a=/etc/apk/.bisho-world-probe-${'$'}${'$'}
                 b=/etc/apk/.bisho-world-probe-renamed-${'$'}${'$'}
                 printf 'BISHO-WORLD-PROBE\n' > "${'$'}a"
-                echo "world_create=$?"
-                chmod 600 "${'$'}a"; echo "world_chmod=$?"
-                mv "${'$'}a" "${'$'}b"; echo "world_rename=$?"
-                rm -f "${'$'}b"; echo "world_cleanup=$?"
+                echo "world_create=${'$'}?"
+                chmod 600 "${'$'}a"; echo "world_chmod=${'$'}?"
+                mv "${'$'}a" "${'$'}b"; echo "world_rename=${'$'}?"
+                rm -f "${'$'}b"; echo "world_cleanup=${'$'}?"
                 echo "--- apk database read-only query ---"
                 apk --no-cache --verbose info -e python3
-                echo "apk_query=$?"
+                echo "apk_query=${'$'}?"
             """.trimIndent()
             val commitProbe = run(commitProbeScript, 3)
             synchronized(log) { log.append(commitProbe.second).append('\n') }
@@ -265,13 +265,13 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                     echo "probe_prerequisite=missing"
                     exit 2
                 fi
-                echo "probe_package=$probe_pkg"
-                apk --no-cache add --virtual .bisho-apk-write-probe "$probe_pkg"
-                probe_status=$?
-                echo "probe_add_status=$probe_status"
-                if [ "$probe_status" -eq 0 ]; then
+                echo "probe_package=${'$'}probe_pkg"
+                apk --no-cache add --virtual .bisho-apk-write-probe "${'$'}probe_pkg"
+                probe_status=${'$'}?
+                echo "probe_add_status=${'$'}probe_status"
+                if [ "${'$'}probe_status" -eq 0 ]; then
                     apk --no-cache del .bisho-apk-write-probe
-                    echo "probe_remove_status=$?"
+                    echo "probe_remove_status=${'$'}?"
                 fi
             """.trimIndent()
             val trace = run(tracedApkProbeScript, 5, verboseLevel = 3)
@@ -283,7 +283,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                     "Permission denied", "probe_add_status", "probe_remove_status",
                     "probe_package", "probe_prerequisite", "sysenter", "sysexit"
                 ).any { line.contains(it, ignoreCase = true) }
-            }.takeLast(180).joinToString("\n")
+            }.toList().takeLast(180).joinToString("\n")
             synchronized(log) {
                 log.append("[Bisho PRoot -v 3 APK syscall trace; filtered to database operations]\n")
                     .append(relevantTrace).append('\n')
@@ -315,7 +315,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val checks = listOf(
             "APK tool and architecture" to "set +e; apk --version; apk --print-arch",
-            "APK database mount and atomic-write test" to "set +e; id; echo '--- database path ---'; ls -ld /lib /lib/apk /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; echo '--- resolved path ---'; readlink -f /lib/apk/db 2>&1; echo '--- database files ---'; ls -la /lib/apk/db 2>&1; echo '--- mount visibility ---'; grep -E 'apk/db|apk-cache' /proc/self/mountinfo 2>&1 | tail -20; echo '--- create, fsync, atomic rename, read, delete ---'; d=/lib/apk/db; a=\$d/.bisho-atomic-\$\$; b=\$d/.bisho-renamed-\$\$; printf 'BISHO-APK-DB-PROBE\n' > \"\$a\" 2>&1 || exit $?; sync; mv \"\$a\" \"\$b\" 2>&1 || exit $?; grep -qx 'BISHO-APK-DB-PROBE' \"\$b\" 2>&1 || exit $?; rm -f \"\$b\" || exit $?; echo ATOMIC_DB_WRITE_OK; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
+            "APK database mount and atomic-write test" to "set +e; id; echo '--- database path ---'; ls -ld /lib /lib/apk /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; echo '--- resolved path ---'; readlink -f /lib/apk/db 2>&1; echo '--- database files ---'; ls -la /lib/apk/db 2>&1; echo '--- mount visibility ---'; grep -E 'apk/db|apk-cache' /proc/self/mountinfo 2>&1 | tail -20; echo '--- create, fsync, atomic rename, read, delete ---'; d=/lib/apk/db; a=\$d/.bisho-atomic-\$\$; b=\$d/.bisho-renamed-\$\$; printf 'BISHO-APK-DB-PROBE\n' > \"\$a\" 2>&1 || exit ${'$'}?; sync; mv \"\$a\" \"\$b\" 2>&1 || exit ${'$'}?; grep -qx 'BISHO-APK-DB-PROBE' \"\$b\" 2>&1 || exit ${'$'}?; rm -f \"\$b\" || exit ${'$'}?; echo ATOMIC_DB_WRITE_OK; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
             "Repository configuration" to "set +e; test -s /etc/apk/repositories && cat /etc/apk/repositories",
             "DNS resolution" to "set +e; getent hosts dl-cdn.alpinelinux.org"
         )
