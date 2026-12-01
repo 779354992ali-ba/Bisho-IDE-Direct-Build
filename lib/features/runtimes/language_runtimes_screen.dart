@@ -80,7 +80,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
 
   Future<void> perform(LanguageRuntimeDescriptor runtime,String action) async {
     if(busy||!runtime.canDownload)return;
-    final verb=action=='install'?'تنزيل وتثبيت':action=='update'?'تحديث':'حذف';
+    final verb=action=='install'?'تنزيل وتثبيت':action=='update'?'تحديث':action=='verify'?'فحص التشغيل':'حذف';
     setState((){busy=true;busyId=runtime.id;status='جارٍ '+verb+' '+runtime.name+'...';});
     try {
       if(action=='install') {
@@ -95,6 +95,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
         else states[runtime.id]=result['state']?.toString()??'works';
         status=action=='remove'?'تم حذف '+runtime.name+'.':partial
           ?runtime.name+': تم فحص توفر SDK وRuntime فقط؛ لم يُختبر بناء مشروع فعلي.'
+          :action=='verify'?runtime.name+': اجتاز اختبار الترجمة والتشغيل الفعلي.'
           :'تم تثبيت '+runtime.name+' واجتاز فحص التشغيل.';
       });
       await refresh();
