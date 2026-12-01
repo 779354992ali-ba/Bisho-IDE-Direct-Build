@@ -128,6 +128,11 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 "unable to setup the cache", "/lib/apk/db",
                 "database is locked", "unable to write /etc/apk/world"
             ).any { output.contains(it) }
+            // A failed APK database commit is deterministic in this namespace. Replaying
+            // the same transaction unpacks packages and runs triggers again while the
+            // database remains unchanged, risking a more inconsistent partial state.
+            // Stop here and collect the isolated commit probes below.
+            if (databaseFailure) break
             val networkFailure = listOf(
                 "temporary error", "network unreachable", "connection timed out",
                 "could not resolve", "failed to fetch", "connection reset",
@@ -212,14 +217,24 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 d=/lib/apk/db
                 a="${'$'}d/.bisho-commit-probe-${'$'}${'$'}"
                 b="${'$'}d/.bisho-commit-probe-renamed-${'$'}${'$'}"
-                printf 'BISHO-COMMIT-PROBE\n' > "${'$'}a"
+                c="${'$'}d/.bisho-commit-probe-existing-${'$'}${'$'}"
+                printf 'BISHO-COMMIT-PROBE\\n' > "${'$'}a"
                 echo "create=$?"
                 chmod 600 "${'$'}a"; echo "chmod=$?"
                 sync
-                mv "${'$'}a" "${'$'}b"; echo "rename=$?"
-                sync
+                mv "${'$'}a" "${'$'}b"; echo "rename_new=$?"
+                printf 'OLD-CONTENT\\n' > "${'$'}c"
+                printf 'NEW-CONTENT\\n' > "${'$'}a"
+                mv -f "${'$'}a" "${'$'}c"; echo "rename_over_existing=$?"
+                grep -qx 'NEW-CONTENT' "${'$'}c"; echo "replace_readback=$?"
+                sync -f "${'$'}b" 2>&1; echo "file_sync=$?"
+                sync -f "${'$'}d" 2>&1; echo "directory_sync=$?"
                 grep -qx 'BISHO-COMMIT-PROBE' "${'$'}b"; echo "readback=$?"
-                rm -f "${'$'}b"; echo "cleanup=$?"
+                rm -f "${'$'}b" "${'$'}c"; echo "cleanup=$?"
+                echo "--- optional syscall tracer ---"
+                command -v strace || echo "strace=unavailable"
+                echo "--- apk debug options ---"
+                apk --help 2>&1 | head -35
                 echo "--- config replacement simulation ---"
                 a=/etc/apk/.bisho-world-probe-${'$'}${'$'}
                 b=/etc/apk/.bisho-world-probe-renamed-${'$'}${'$'}
