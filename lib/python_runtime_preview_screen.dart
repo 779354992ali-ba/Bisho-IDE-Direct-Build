@@ -233,6 +233,8 @@ class _PythonRuntimePreviewScreenState
     );
   }
 
+}
+
 /// Embedded WebView for a local Flask app started by the native Python runtime.
 class PythonWebPreviewScreen extends StatefulWidget {
   const PythonWebPreviewScreen({
@@ -320,6 +322,4 @@ class _PythonWebPreviewScreenState extends State<PythonWebPreviewScreen> {
       ),
     );
   }
-}
-
 }
