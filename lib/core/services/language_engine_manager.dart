@@ -83,8 +83,10 @@ class LanguageEngineManager {
   static bool hasStructuralDiagnostics(String fileName) =>
       capabilitiesForFile(fileName)?.structuralDiagnostics ?? false;
 
-  static bool hasExecutionEngine(String fileName) =>
-      capabilitiesForFile(fileName)?.executionEngine ?? false;
+  static bool hasExecutionEngine(String fileName) {
+    if (extensionOf(fileName) == 'pyi') return false;
+    return capabilitiesForFile(fileName)?.executionEngine ?? false;
+  }
 
   static LanguageEngine engineForFile(String fileName) {
     switch (extensionOf(fileName)) {
