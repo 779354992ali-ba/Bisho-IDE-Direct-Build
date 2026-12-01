@@ -42,7 +42,9 @@ class LanguageRuntimeService {
     void Function(String message, int received, int total)? onProgress,
   }) async {
     final state = await inspect();
-    if (state['rootfsInstalled'] == true) return;
+    final currentRuntimes = state['installed'];
+    final pythonReady = currentRuntimes is Map && currentRuntimes['python'] == true;
+    if (state['rootfsInstalled'] == true && pythonReady) return;
 
     final support = await getApplicationSupportDirectory();
     final downloads =
@@ -147,6 +149,18 @@ class LanguageRuntimeService {
       if (result?['success'] != true) {
         throw StateError(
           result?['message']?.toString() ?? 'فشل تجهيز بيئة محركات اللغات.',
+        );
+      }
+      // Do not report provisioning as complete until Python and pip actually run
+      // inside the active rootfs (including the additive path for existing users).
+      final verifiedState = await inspect();
+      final verifiedRuntimes = verifiedState['installed'];
+      if (verifiedState['rootfsInstalled'] != true ||
+          verifiedRuntimes is! Map ||
+          verifiedRuntimes['python'] != true) {
+        throw StateError(
+          'تم الحفاظ على بيئة Alpine الحالية، لكن اختبار Python وpip لم ينجح. '
+          'لم يتم استبدال ملفات البيئة الموجودة.',
         );
       }
     } finally {
