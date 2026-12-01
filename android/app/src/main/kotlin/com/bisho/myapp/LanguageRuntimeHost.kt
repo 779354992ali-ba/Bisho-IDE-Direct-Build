@@ -400,6 +400,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         // Flask is installed once into the app-private Alpine Python environment.
         if (run("python3 -c 'import flask' ", 2).first != 0) {
+            prepareNetwork()
             val installFlask = run("python3 -m pip install --break-system-packages flask", 8)
             if (installFlask.first != 0) {
                 throw IllegalStateException(
