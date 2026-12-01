@@ -351,23 +351,38 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
 
     /** Execute editor-supplied Python source in the installed Alpine runtime. */
     fun executePython(source: String): Map<String, Any> {
-        if (source.length > 512 * 1024) {
+        val sourceBytes = source.toByteArray(Charsets.UTF_8)
+        if (sourceBytes.size > 512 * 1024) {
             throw IllegalArgumentException("ملف Python أكبر من الحد المسموح للتشغيل (512 KB).")
         }
         if (!pythonRuntimeAvailable()) {
             throw IllegalStateException("محرك Python غير جاهز. افتح محركات اللغات وثبّت Python ثم أعد المحاولة.")
         }
-        val encoded = android.util.Base64.encodeToString(source.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
-        // Base64 contains only shell-safe characters. The source is decoded inside
-        // Python, so quotes/newlines in user code cannot alter the host command.
-        val script = "python3 -c 'import base64; exec(compile(base64.b64decode(\"$encoded\"), \"<Bisho IDE>\", \"exec\"))'"
-        val result = run(script, 2)
-        return mapOf(
-            "success" to (result.first == 0),
-            "exitCode" to result.first,
-            "output" to result.second,
-            "runtime" to "python3"
-        )
+        if (!temp.exists() && !temp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة مؤقتة لتشغيل Python.")
+        }
+        val scriptFile = File(
+            temp,
+            "editor-${java.util.UUID.randomUUID().toString().replace("-", "")}.py"
+        ).canonicalFile
+        if (!scriptFile.path.startsWith(temp.path + File.separator)) {
+            throw SecurityException("مسار ملف Python المؤقت غير آمن.")
+        }
+        try {
+            scriptFile.writeBytes(sourceBytes)
+            Os.chmod(scriptFile.absolutePath, 0x180) // 0600
+            // The app-private temp directory is already bind-mounted at guest /tmp.
+            // Running from a file avoids command-line size limits and shell injection.
+            val result = run("python3 ${quote("/tmp/" + scriptFile.name)}", 2)
+            return mapOf(
+                "success" to (result.first == 0),
+                "exitCode" to result.first,
+                "output" to result.second,
+                "runtime" to "python3"
+            )
+        } finally {
+            scriptFile.delete()
+        }
     }
 
     fun inspect(): Map<String, Any> {
