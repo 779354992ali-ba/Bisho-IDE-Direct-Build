@@ -57,6 +57,16 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     fun manage(id: String, action: String): Map<String, Any> {
         val spec = specs[id] ?: throw IllegalArgumentException("هذا المحرك غير متاح حالياً على ARM64.")
         if (!rootfsInstalled()) throw IllegalStateException("يجب تجهيز بيئة محركات اللغات أولاً.")
+        if (id == "python" && action in listOf("install", "check", "verify") && pythonRuntimeAvailable()) {
+            val detail = "اجتاز Python وpip اختبار التشغيل داخل بيئة Alpine الحالية."
+            saveRuntimeState(id, "works", spec.depth, detail)
+            return mapOf("success" to true, "runtimeId" to id, "action" to action,
+                "license" to spec.license, "state" to "works", "depth" to spec.depth, "detail" to detail)
+        }
+        if (id == "python" && action == "remove" && pythonRuntimeAvailable() &&
+            run("apk info -e " + spec.packages.joinToString(" ") { quote(it) } + " >/dev/null 2>&1", 2).first != 0) {
+            throw IllegalStateException("Python أضيف إلى Alpine الحالية بطريقة محافظة لا تسجل فوق قاعدة APK؛ لن نحذف ملفاته تلقائياً حتى لا تتضرر محركات أخرى.")
+        }
         prepareNetwork()
         prepareApkFilesystem()
         val pkgs = spec.packages.joinToString(" ") { quote(it) }
@@ -333,13 +343,23 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         return mapOf("success" to true, "report" to report.toString(), "tests" to results)
     }
 
+    private fun pythonRuntimeAvailable(): Boolean =
+        rootfsInstalled() && run(
+            "python3 --version && python3 -m pip --version && python3 -c 'import ssl, sqlite3, venv'",
+            2
+        ).first == 0
+
     fun inspect(): Map<String, Any> {
         val installed = linkedMapOf<String, Boolean>()
         val states = linkedMapOf<String, String>()
         val saved = try { if (runtimeStateFile.isFile) JSONObject(runtimeStateFile.readText()) else JSONObject() } catch (_: Exception) { JSONObject() }
         for ((id, spec) in specs) {
             val pkgs = spec.packages.joinToString(" ") { quote(it) }
-            val present = rootfsInstalled() && run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
+            val present = rootfsInstalled() && if (id == "python") {
+                pythonRuntimeAvailable()
+            } else {
+                run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
+            }
             installed[id] = present
             val savedState = saved.optJSONObject(id)?.optString("state")
             states[id] = if (!present) "notInstalled" else savedState?.takeIf { it == "works" || it == "partial" || it == "failed" } ?: if (spec.depth == "partial") "partial" else "installed"
