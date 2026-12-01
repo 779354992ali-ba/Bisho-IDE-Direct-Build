@@ -188,7 +188,7 @@ class LanguageRuntimeService {
   }
 
   Future<Map<Object?, Object?>> executePython(String source) async {
-    if (source.length > 512 * 1024) {
+    if (utf8.encode(source).length > 512 * 1024) {
       throw const LanguageRuntimeException(
         'ملف Python أكبر من الحد المسموح للتشغيل (512 KB).',
       );
