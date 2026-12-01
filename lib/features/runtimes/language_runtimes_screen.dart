@@ -80,7 +80,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
 
   Future<void> perform(LanguageRuntimeDescriptor runtime,String action) async {
     if(busy||!runtime.canDownload)return;
-    final verb=action=='install'?'تنزيل وتثبيت':action=='update'?'تحديث':'حذف';
+    final verb=action=='install'?'تنزيل وتثبيت':action=='update'?'تحديث':action=='verify'?'فحص التشغيل':'حذف';
     setState((){busy=true;busyId=runtime.id;status='جارٍ '+verb+' '+runtime.name+'...';});
     try {
       if(action=='install') {
@@ -95,11 +95,18 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
         else states[runtime.id]=result['state']?.toString()??'works';
         status=action=='remove'?'تم حذف '+runtime.name+'.':partial
           ?runtime.name+': تم فحص توفر SDK وRuntime فقط؛ لم يُختبر بناء مشروع فعلي.'
+          :action=='verify'?runtime.name+': اجتاز اختبار الترجمة والتشغيل الفعلي.'
           :'تم تثبيت '+runtime.name+' واجتاز فحص التشغيل.';
       });
       await refresh();
-    } catch(e){if(mounted)setState(()=>status='تعذرت العملية: $e');}
-    finally{if(mounted)setState((){busy=false;busyId=null;});}
+    } catch(e){
+      if(mounted)setState((){
+        if(e is LanguageRuntimeException && e.report.isNotEmpty) lastReport=e.report;
+        status=e is LanguageRuntimeException && e.stage.isNotEmpty
+            ? 'تعذرت العملية (${e.stage} · ${e.category}): $e'
+            : 'تعذرت العملية: $e';
+      });
+    }    finally{if(mounted)setState((){busy=false;busyId=null;});}
   }
 
   Future<void> installAll() async {
@@ -167,6 +174,9 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
               Expanded(child:Text(status,style:TextStyle(fontSize:11,height:1.5,color:colors.onSurfaceVariant))),
               if(busy) TextButton.icon(onPressed:cancelOperation,icon:const Icon(Icons.close_rounded,size:16),
                 label:const Text('إلغاء',style:TextStyle(fontSize:10)),style:TextButton.styleFrom(foregroundColor:Colors.redAccent))])),
+          if(lastReport!=null&&!busy) Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(
+            onPressed:()=>Clipboard.setData(ClipboardData(text:lastReport!)),
+            icon:const Icon(Icons.copy_rounded,size:16),label:const Text('نسخ تقرير الفشل',style:TextStyle(fontSize:11)))),
           const SizedBox(height:16),
           Row(children:[const Expanded(child:Text('قائمة المحركات',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800))),
             Text(runtimes.length.toString()+' لغة',style:TextStyle(color:colors.onSurfaceVariant,fontSize:11))]),
@@ -226,6 +236,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
               icon:active?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.download_rounded,size:16),
               label:const Text('تنزيل وتثبيت',style:TextStyle(fontSize:10))),
             if(runtime.canDownload&&isInstalled)...[
+              TextButton(onPressed:busy?null:()=>perform(runtime,'verify'),child:const Text('فحص التشغيل',style:TextStyle(fontSize:10))),
               TextButton(onPressed:busy?null:()=>perform(runtime,'update'),child:const Text('تحديث',style:TextStyle(fontSize:10))),
               TextButton(onPressed:busy?null:()=>perform(runtime,'remove'),child:const Text('حذف',style:TextStyle(fontSize:10,color:Colors.redAccent))),
             ],

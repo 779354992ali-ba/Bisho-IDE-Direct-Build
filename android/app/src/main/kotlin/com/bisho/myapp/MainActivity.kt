@@ -163,7 +163,11 @@ class MainActivity : FlutterActivity() {
                                 val operation = languageRuntimeHost.manage(runtimeId, action)
                                 runOnUiThread { result.success(operation) }
                             } catch (error: Exception) {
-                                runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشلت عملية محرك اللغة."))) }
+                                val details: Map<String, Any> = if (error is RuntimeOperationException) {
+                                    mapOf("stage" to error.stage, "category" to error.category, "report" to error.report)
+                                } else emptyMap()
+                                val payload: Map<String, Any> = mapOf("success" to false, "message" to (error.message ?: "فشلت عملية محرك اللغة.")) + details
+                                runOnUiThread { result.success(payload) }
                             }
                         }
                     }
