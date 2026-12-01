@@ -184,6 +184,56 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             """.trimIndent()
             val probe = run(probeScript, 3)
             synchronized(log) { log.append(probe.second).append('\n') }
+
+            // APK 3 reports a generic "failed to write database" after unpacking.
+            // Capture lock/flock, replacement-file fsync, rename, and directory
+            // operations in the same PRoot + bind-mount namespace. This probe
+            // uses isolated filenames and never touches package records.
+            val commitProbeScript = """
+                set +e
+                echo "[Bisho APK commit primitive probe]"
+                echo "--- tool and mount identity ---"
+                apk --version
+                id
+                grep -E 'apk/db|/etc/apk' /proc/self/mountinfo
+                echo "--- database metadata ---"
+                stat -c '%n type=%F mode=%a uid=%u gid=%g size=%s' /lib/apk/db /lib/apk/db/installed /lib/apk/db/lock 2>&1
+                echo "--- lock open and nonblocking flock ---"
+                exec 9<>/lib/apk/db/lock
+                echo "lock_open=$?"
+                if command -v flock >/dev/null 2>&1; then
+                    flock -n 9
+                    echo "lock_flock=$?"
+                else
+                    echo "lock_flock=unavailable"
+                fi
+                exec 9>&-
+                echo "--- replacement-file commit simulation (isolated names only) ---"
+                d=/lib/apk/db
+                a="${'$'}d/.bisho-commit-probe-${'$'}${'$'}"
+                b="${'$'}d/.bisho-commit-probe-renamed-${'$'}${'$'}"
+                printf 'BISHO-COMMIT-PROBE\n' > "${'$'}a"
+                echo "create=$?"
+                chmod 600 "${'$'}a"; echo "chmod=$?"
+                sync
+                mv "${'$'}a" "${'$'}b"; echo "rename=$?"
+                sync
+                grep -qx 'BISHO-COMMIT-PROBE' "${'$'}b"; echo "readback=$?"
+                rm -f "${'$'}b"; echo "cleanup=$?"
+                echo "--- config replacement simulation ---"
+                a=/etc/apk/.bisho-world-probe-${'$'}${'$'}
+                b=/etc/apk/.bisho-world-probe-renamed-${'$'}${'$'}
+                printf 'BISHO-WORLD-PROBE\n' > "${'$'}a"
+                echo "world_create=$?"
+                chmod 600 "${'$'}a"; echo "world_chmod=$?"
+                mv "${'$'}a" "${'$'}b"; echo "world_rename=$?"
+                rm -f "${'$'}b"; echo "world_cleanup=$?"
+                echo "--- apk database read-only query ---"
+                apk --no-cache --verbose info -e python3
+                echo "apk_query=$?"
+            """.trimIndent()
+            val commitProbe = run(commitProbeScript, 3)
+            synchronized(log) { log.append(commitProbe.second).append('\n') }
         }
         return Pair(last.first, log.toString())
     }
