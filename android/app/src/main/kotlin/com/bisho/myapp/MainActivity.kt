@@ -37,8 +37,8 @@ import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import java.nio.file.Files
-import java.nio.file.Path
 import java.nio.file.LinkOption
+import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
@@ -737,16 +737,32 @@ class MainActivity : FlutterActivity() {
             if (!release.isFile || !shell.exists() || !apk.exists()) throw IllegalStateException("Alpine rootfs غير مكتمل؛ الملفات الأساسية مفقودة.")
             val expected = "3.23.8"
             if (!release.readText().trim().startsWith(expected)) throw SecurityException("إصدار Alpine داخل الأرشيف لا يطابق $expected.")
-            root.parentFile?.let { if (!it.exists()) it.mkdirs() }
-            val previous = File(root.parentFile, "alpine-aarch64.previous")
-            if (previous.exists()) previous.deleteRecursively()
-            if (root.exists() && !root.renameTo(previous)) throw IllegalStateException("تعذر حفظ نسخة Alpine السابقة.")
-            if (!staging.renameTo(root)) {
-                if (previous.exists()) previous.renameTo(root)
-                throw IllegalStateException("تعذر تفعيل Alpine بعد الاستخراج.")
+            if (root.exists()) {
+                val existingRelease = File(root, "etc/alpine-release")
+                if (!existingRelease.isFile || !existingRelease.readText().trim().startsWith(expected) ||
+                    !File(root, "bin/sh").exists() || !File(root, "sbin/apk").exists()) {
+                    throw IllegalStateException("بيئة Alpine الحالية غير مكتملة أو ليست بالإصدار $expected؛ لم يتم استبدالها.")
+                }
+                // Existing users may have installed other language engines and project
+                // tools in this rootfs. Merge only missing files from the Python image:
+                // never overwrite an existing file and never touch APK's database/config.
+                val merged = RootfsOverlayMerger.mergeMissing(staging, root)
+                staging.deleteRecursively()
+                return mapOf(
+                    "success" to true,
+                    "mergedIntoExisting" to true,
+                    "rootfsDirectory" to root.absolutePath,
+                    "bytes" to expanded,
+                    "entries" to count,
+                    "mergedFiles" to merged.first,
+                    "mergedBytes" to merged.second,
+                    "release" to expected,
+                    "message" to "تمت إضافة الملفات غير الموجودة فقط إلى Alpine الحالية؛ حُفظت الملفات والمحركات وقاعدة APK الموجودة."
+                )
             }
-            if (previous.exists()) previous.deleteRecursively()
-            return mapOf("success" to true, "rootfsDirectory" to root.absolutePath, "bytes" to expanded,
+            root.parentFile?.let { if (!it.exists()) it.mkdirs() }
+            if (!staging.renameTo(root)) throw IllegalStateException("تعذر تفعيل Alpine بعد الاستخراج.")
+            return mapOf("success" to true, "mergedIntoExisting" to false, "rootfsDirectory" to root.absolutePath, "bytes" to expanded,
                 "entries" to count, "release" to expected, "message" to "تم التحقق من Alpine واستخراجه. لم يتم تثبيت PRoot أو Flutter أو SDK بعد.")
         } catch (error: Exception) {
             staging.deleteRecursively()

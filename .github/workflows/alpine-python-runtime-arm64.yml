@@ -1,0 +1,144 @@
+name: Build Alpine ARM64 Python Runtime
+
+on:
+  push:
+    branches:
+      - fix/apk-rootfs-native-database
+    paths:
+      - '.github/workflows/alpine-python-runtime-arm64.yml'
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - work/ten-phase-continuation
+    paths:
+      - '.github/workflows/alpine-python-runtime-arm64.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bisho-alpine-python-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test Alpine 3.23.8 ARM64 Python rootfs
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository for GitHub release publishing
+        uses: actions/checkout@v5.1.0
+
+      - name: Install packaging tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates tar gzip file zip
+
+      - name: Download and verify pinned Alpine ARM64 minirootfs
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="3.23.8"
+          ARCH="aarch64"
+          NAME="alpine-minirootfs-${VERSION}-${ARCH}.tar.gz"
+          BASE="https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/${ARCH}"
+          mkdir -p "$RUNNER_TEMP/alpine"
+          cd "$RUNNER_TEMP/alpine"
+          curl -fL --retry 3 "$BASE/$NAME" -o "$NAME"
+          curl -fL --retry 3 "$BASE/$NAME.sha256" -o "$NAME.sha256"
+          # The checksum file is fetched over TLS from the same official Alpine mirror.
+          sha256sum -c "$NAME.sha256"
+          mkdir rootfs
+          tar -xzf "$NAME" -C rootfs
+          test "$(cat rootfs/etc/alpine-release)" = "$VERSION"
+          file rootfs/bin/busybox | grep -Eqi 'ARM aarch64|ARM64'
+
+      - name: Install Python, pip and runtime certificates inside Alpine
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/alpine/rootfs"
+          sudo mount --bind /dev "$ROOT/dev"
+          sudo mount -t proc proc "$ROOT/proc"
+          cleanup() {
+            sudo umount "$ROOT/proc" || true
+            sudo umount "$ROOT/dev" || true
+          }
+          trap cleanup EXIT
+          sudo install -m 0644 /etc/resolv.conf "$ROOT/etc/resolv.conf"
+          sudo chroot "$ROOT" /bin/sh -ec '
+            printf "%s\n" \
+              "https://dl-cdn.alpinelinux.org/alpine/v3.23/main" \
+              "https://dl-cdn.alpinelinux.org/alpine/v3.23/community" \
+              > /etc/apk/repositories
+            apk update
+            apk add --no-cache python3 py3-pip ca-certificates
+            update-ca-certificates
+            python3 --version
+            python3 -m pip --version
+          '
+
+      - name: Smoke-test Python, pip and package installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/alpine/rootfs"
+          sudo mkdir -p "$ROOT/tmp/bisho-python-smoke"
+          sudo chroot "$ROOT" /bin/sh -ec '
+            python3 -m pip install --no-cache-dir --target /tmp/bisho-python-smoke requests
+            PYTHONPATH=/tmp/bisho-python-smoke python3 -c "import requests; print(\"requests\", requests.__version__); print(requests.get(\"https://pypi.org/pypi/requests/json\", timeout=20).status_code)"
+            python3 -c "import ssl, sqlite3, venv; print(\"stdlib smoke: PASS\")"
+          '
+          sudo rm -rf "$ROOT/tmp/"*
+          sudo rm -rf "$ROOT/var/cache/apk/"* "$ROOT/var/cache/misc/"* 2>/dev/null || true
+          sudo rm -f "$ROOT/etc/resolv.conf"
+
+      - name: Package reproducible ARM64 runtime archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/alpine/rootfs"
+          OUT="$RUNNER_TEMP/bisho-alpine-python-arm64"
+          mkdir -p "$OUT"
+          printf 'Alpine: 3.23.8\nArchitecture: aarch64\nPython: ' > "$OUT/RUNTIME-MANIFEST.txt"
+          sudo chroot "$ROOT" /usr/bin/python3 --version 2>&1 | tee -a "$OUT/RUNTIME-MANIFEST.txt"
+          printf 'Provisioned by GitHub Actions on native ubuntu-24.04-arm runner.\n' >> "$OUT/RUNTIME-MANIFEST.txt"
+          sudo tar --numeric-owner --owner=0 --group=0 -czf "$OUT/alpine-python-arm64-rootfs.tar.gz" -C "$ROOT" .
+          sudo chown "$(id -u):$(id -g)" "$OUT/alpine-python-arm64-rootfs.tar.gz"
+          (cd "$OUT" && sha256sum alpine-python-arm64-rootfs.tar.gz > SHA256SUMS)
+          tar -tzf "$OUT/alpine-python-arm64-rootfs.tar.gz" >/dev/null
+          cat "$OUT/RUNTIME-MANIFEST.txt"
+          cat "$OUT/SHA256SUMS"
+
+      - name: Create checksum for the app-installable rootfs archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/bisho-alpine-python-arm64"
+          (cd "$OUT" && sha256sum alpine-python-arm64-rootfs.tar.gz > alpine-python-arm64-rootfs.tar.gz.sha256)
+          cat "$OUT/alpine-python-arm64-rootfs.tar.gz.sha256"
+
+      - name: Publish versioned public runtime release
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/bisho-alpine-python-arm64"
+          TAG="bisho-alpine-python-3.23.8-${GITHUB_SHA:0:12}"
+          gh release create "$TAG" \
+            "$OUT/alpine-python-arm64-rootfs.tar.gz" \
+            "$OUT/alpine-python-arm64-rootfs.tar.gz.sha256" \
+            --target "$GITHUB_SHA" \
+            --title "Bisho Alpine 3.23.8 Python ARM64 runtime" \
+            --notes "Prebuilt Alpine 3.23.8 ARM64 rootfs with Python 3, pip and CA certificates. SHA-256 verified and smoke-tested on a native GitHub ARM64 runner."
+
+      - name: Upload verified Python runtime artifact
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: Bisho-Alpine-3.23.8-Python-ARM64
+          path: ${{ runner.temp }}/bisho-alpine-python-arm64/
+          if-no-files-found: error
+          retention-days: 30

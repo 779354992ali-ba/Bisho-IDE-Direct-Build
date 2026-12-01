@@ -23,6 +23,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private val root = File(context.filesDir, "bisho-language-runtimes/rootfs/alpine-aarch64").canonicalFile
     private val temp = File(context.filesDir, "bisho-language-runtimes/tmp").canonicalFile
     private val runtimeStateFile = File(context.filesDir, "bisho-language-runtimes/runtime-status.json")
+    private val apkStateMigrationMarker = File(temp, "apk-rootfs-migration-v1")
     // APKINDEX writes use /var/cache/apk independently of --cache-dir on apk-tools.
     // Bind that guest path to a dedicated app-private directory so Android host
     // permissions and stale rootfs cache entries cannot block repository updates.
@@ -56,6 +57,16 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     fun manage(id: String, action: String): Map<String, Any> {
         val spec = specs[id] ?: throw IllegalArgumentException("هذا المحرك غير متاح حالياً على ARM64.")
         if (!rootfsInstalled()) throw IllegalStateException("يجب تجهيز بيئة محركات اللغات أولاً.")
+        if (id == "python" && action in listOf("install", "check", "verify") && pythonRuntimeAvailable()) {
+            val detail = "اجتاز Python وpip اختبار التشغيل داخل بيئة Alpine الحالية."
+            saveRuntimeState(id, "works", spec.depth, detail)
+            return mapOf("success" to true, "runtimeId" to id, "action" to action,
+                "license" to spec.license, "state" to "works", "depth" to spec.depth, "detail" to detail)
+        }
+        if (id == "python" && action == "remove" && pythonRuntimeAvailable() &&
+            run("apk info -e " + spec.packages.joinToString(" ") { quote(it) } + " >/dev/null 2>&1", 2).first != 0) {
+            throw IllegalStateException("Python أضيف إلى Alpine الحالية بطريقة محافظة لا تسجل فوق قاعدة APK؛ لن نحذف ملفاته تلقائياً حتى لا تتضرر محركات أخرى.")
+        }
         prepareNetwork()
         prepareApkFilesystem()
         val pkgs = spec.packages.joinToString(" ") { quote(it) }
@@ -175,14 +186,14 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 echo "--- /lib/apk/db ---"
                 ls -lad /lib/apk/db
                 ls -la /lib/apk/db
-                printf probe > /lib/apk/db/.bisho-apk-probe 2>&1; echo "db_create=$?"
-                mv /lib/apk/db/.bisho-apk-probe /lib/apk/db/.bisho-apk-probe-new 2>&1; echo "db_rename=$?"
+                printf probe > /lib/apk/db/.bisho-apk-probe 2>&1; echo "db_create=${'$'}?"
+                mv /lib/apk/db/.bisho-apk-probe /lib/apk/db/.bisho-apk-probe-new 2>&1; echo "db_rename=${'$'}?"
                 rm -f /lib/apk/db/.bisho-apk-probe-new
                 echo "--- /etc/apk ---"
                 ls -lad /etc/apk
                 ls -la /etc/apk
-                printf probe > /etc/apk/.bisho-apk-probe 2>&1; echo "etc_create=$?"
-                mv /etc/apk/.bisho-apk-probe /etc/apk/.bisho-apk-probe-new 2>&1; echo "etc_rename=$?"
+                printf probe > /etc/apk/.bisho-apk-probe 2>&1; echo "etc_create=${'$'}?"
+                mv /etc/apk/.bisho-apk-probe /etc/apk/.bisho-apk-probe-new 2>&1; echo "etc_rename=${'$'}?"
                 rm -f /etc/apk/.bisho-apk-probe-new
                 echo "[mounts]"
                 grep -E "apk/db|/etc/apk" /proc/self/mountinfo
@@ -205,10 +216,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 stat -c '%n type=%F mode=%a uid=%u gid=%g size=%s' /lib/apk/db /lib/apk/db/installed /lib/apk/db/lock 2>&1
                 echo "--- lock open and nonblocking flock ---"
                 exec 9<>/lib/apk/db/lock
-                echo "lock_open=$?"
+                echo "lock_open=${'$'}?"
                 if command -v flock >/dev/null 2>&1; then
                     flock -n 9
-                    echo "lock_flock=$?"
+                    echo "lock_flock=${'$'}?"
                 else
                     echo "lock_flock=unavailable"
                 fi
@@ -219,18 +230,18 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 b="${'$'}d/.bisho-commit-probe-renamed-${'$'}${'$'}"
                 c="${'$'}d/.bisho-commit-probe-existing-${'$'}${'$'}"
                 printf 'BISHO-COMMIT-PROBE\n' > "${'$'}a"
-                echo "create=$?"
-                chmod 600 "${'$'}a"; echo "chmod=$?"
+                echo "create=${'$'}?"
+                chmod 600 "${'$'}a"; echo "chmod=${'$'}?"
                 sync
-                mv "${'$'}a" "${'$'}b"; echo "rename_new=$?"
+                mv "${'$'}a" "${'$'}b"; echo "rename_new=${'$'}?"
                 printf 'OLD-CONTENT\n' > "${'$'}c"
                 printf 'NEW-CONTENT\n' > "${'$'}a"
-                mv -f "${'$'}a" "${'$'}c"; echo "rename_over_existing=$?"
-                grep -qx 'NEW-CONTENT' "${'$'}c"; echo "replace_readback=$?"
-                sync -f "${'$'}b" 2>&1; echo "file_sync=$?"
-                sync -f "${'$'}d" 2>&1; echo "directory_sync=$?"
-                grep -qx 'BISHO-COMMIT-PROBE' "${'$'}b"; echo "readback=$?"
-                rm -f "${'$'}b" "${'$'}c"; echo "cleanup=$?"
+                mv -f "${'$'}a" "${'$'}c"; echo "rename_over_existing=${'$'}?"
+                grep -qx 'NEW-CONTENT' "${'$'}c"; echo "replace_readback=${'$'}?"
+                sync -f "${'$'}b" 2>&1; echo "file_sync=${'$'}?"
+                sync -f "${'$'}d" 2>&1; echo "directory_sync=${'$'}?"
+                grep -qx 'BISHO-COMMIT-PROBE' "${'$'}b"; echo "readback=${'$'}?"
+                rm -f "${'$'}b" "${'$'}c"; echo "cleanup=${'$'}?"
                 echo "--- optional syscall tracer ---"
                 command -v strace || echo "strace=unavailable"
                 echo "--- apk debug options ---"
@@ -239,16 +250,55 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 a=/etc/apk/.bisho-world-probe-${'$'}${'$'}
                 b=/etc/apk/.bisho-world-probe-renamed-${'$'}${'$'}
                 printf 'BISHO-WORLD-PROBE\n' > "${'$'}a"
-                echo "world_create=$?"
-                chmod 600 "${'$'}a"; echo "world_chmod=$?"
-                mv "${'$'}a" "${'$'}b"; echo "world_rename=$?"
-                rm -f "${'$'}b"; echo "world_cleanup=$?"
+                echo "world_create=${'$'}?"
+                chmod 600 "${'$'}a"; echo "world_chmod=${'$'}?"
+                mv "${'$'}a" "${'$'}b"; echo "world_rename=${'$'}?"
+                rm -f "${'$'}b"; echo "world_cleanup=${'$'}?"
                 echo "--- apk database read-only query ---"
                 apk --no-cache --verbose info -e python3
-                echo "apk_query=$?"
+                echo "apk_query=${'$'}?"
             """.trimIndent()
             val commitProbe = run(commitProbeScript, 3)
             synchronized(log) { log.append(commitProbe.second).append('\n') }
+
+            // Reproduce APK's real database commit under PRoot syscall tracing.
+            // This adds only an already-installed package to a temporary virtual
+            // world entry, then removes that entry if the commit succeeds.
+            val tracedApkProbeScript = """
+                set +e
+                echo "[Bisho traced APK database commit probe]"
+                if apk info -e busybox >/dev/null 2>&1; then
+                    probe_pkg=busybox
+                elif apk info -e alpine-baselayout >/dev/null 2>&1; then
+                    probe_pkg=alpine-baselayout
+                else
+                    echo "probe_prerequisite=missing"
+                    exit 2
+                fi
+                echo "probe_package=${'$'}probe_pkg"
+                apk --no-cache add --virtual .bisho-apk-write-probe "${'$'}probe_pkg"
+                probe_status=${'$'}?
+                echo "probe_add_status=${'$'}probe_status"
+                if [ "${'$'}probe_status" -eq 0 ]; then
+                    apk --no-cache del .bisho-apk-write-probe
+                    echo "probe_remove_status=${'$'}?"
+                fi
+            """.trimIndent()
+            val trace = run(tracedApkProbeScript, 5, verboseLevel = 3)
+            val relevantTrace = trace.second.lineSequence().filter { line ->
+                listOf(
+                    "openat(", "renameat(", "renameat2(", "unlinkat(",
+                    "fchmodat(", "fchownat(", "mkdirat(", "fsync(",
+                    "fdatasync(", "flock(", "EACCES", "EPERM",
+                    "Permission denied", "probe_add_status", "probe_remove_status",
+                    "probe_package", "probe_prerequisite", "sysenter", "sysexit"
+                ).any { line.contains(it, ignoreCase = true) }
+            }.toList().takeLast(180).joinToString("\n")
+            synchronized(log) {
+                log.append("[Bisho PRoot -v 3 APK syscall trace; filtered to database operations]\n")
+                    .append(relevantTrace).append('\n')
+                    .append("[Bisho traced APK probe exit=").append(trace.first).append("]\n")
+            }
         }
         return Pair(last.first, log.toString())
     }
@@ -275,7 +325,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val checks = listOf(
             "APK tool and architecture" to "set +e; apk --version; apk --print-arch",
-            "APK database mount and atomic-write test" to "set +e; id; echo '--- database path ---'; ls -ld /lib /lib/apk /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; echo '--- resolved path ---'; readlink -f /lib/apk/db 2>&1; echo '--- database files ---'; ls -la /lib/apk/db 2>&1; echo '--- mount visibility ---'; grep -E 'apk/db|apk-cache' /proc/self/mountinfo 2>&1 | tail -20; echo '--- create, fsync, atomic rename, read, delete ---'; d=/lib/apk/db; a=\$d/.bisho-atomic-\$\$; b=\$d/.bisho-renamed-\$\$; printf 'BISHO-APK-DB-PROBE\n' > \"\$a\" 2>&1 || exit $?; sync; mv \"\$a\" \"\$b\" 2>&1 || exit $?; grep -qx 'BISHO-APK-DB-PROBE' \"\$b\" 2>&1 || exit $?; rm -f \"\$b\" || exit $?; echo ATOMIC_DB_WRITE_OK; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
+            "APK database mount and atomic-write test" to "set +e; id; echo '--- database path ---'; ls -ld /lib /lib/apk /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; echo '--- resolved path ---'; readlink -f /lib/apk/db 2>&1; echo '--- database files ---'; ls -la /lib/apk/db 2>&1; echo '--- mount visibility ---'; grep -E 'apk/db|apk-cache' /proc/self/mountinfo 2>&1 | tail -20; echo '--- create, fsync, atomic rename, read, delete ---'; d=/lib/apk/db; a=\$d/.bisho-atomic-\$\$; b=\$d/.bisho-renamed-\$\$; printf 'BISHO-APK-DB-PROBE\n' > \"\$a\" 2>&1 || exit ${'$'}?; sync; mv \"\$a\" \"\$b\" 2>&1 || exit ${'$'}?; grep -qx 'BISHO-APK-DB-PROBE' \"\$b\" 2>&1 || exit ${'$'}?; rm -f \"\$b\" || exit ${'$'}?; echo ATOMIC_DB_WRITE_OK; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
             "Repository configuration" to "set +e; test -s /etc/apk/repositories && cat /etc/apk/repositories",
             "DNS resolution" to "set +e; getent hosts dl-cdn.alpinelinux.org"
         )
@@ -293,13 +343,23 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         return mapOf("success" to true, "report" to report.toString(), "tests" to results)
     }
 
+    private fun pythonRuntimeAvailable(): Boolean =
+        rootfsInstalled() && run(
+            "python3 --version && python3 -m pip --version && python3 -c 'import ssl, sqlite3, venv'",
+            2
+        ).first == 0
+
     fun inspect(): Map<String, Any> {
         val installed = linkedMapOf<String, Boolean>()
         val states = linkedMapOf<String, String>()
         val saved = try { if (runtimeStateFile.isFile) JSONObject(runtimeStateFile.readText()) else JSONObject() } catch (_: Exception) { JSONObject() }
         for ((id, spec) in specs) {
             val pkgs = spec.packages.joinToString(" ") { quote(it) }
-            val present = rootfsInstalled() && run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
+            val present = rootfsInstalled() && if (id == "python") {
+                pythonRuntimeAvailable()
+            } else {
+                run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
+            }
             installed[id] = present
             val savedState = saved.optJSONObject(id)?.optString("state")
             states[id] = if (!present) "notInstalled" else savedState?.takeIf { it == "works" || it == "partial" || it == "failed" } ?: if (spec.depth == "partial") "partial" else "installed"
@@ -412,7 +472,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
     }
 
-    private fun run(script: String, timeoutMinutes: Long): Pair<Int, String> {
+    private fun run(script: String, timeoutMinutes: Long, verboseLevel: Int = 0): Pair<Int, String> {
         if (!rootfsInstalled()) throw IllegalStateException("بيئة محركات اللغات غير مثبتة.")
         val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
         val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
@@ -420,28 +480,16 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("ملف PRoot المضمّن غير متاح لتشغيل بيئة اللغات.")
         }
         if (!temp.exists() && !temp.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد PRoot المؤقت لمحركات اللغات.")
-        // /tmp is bind-mounted from the Android app sandbox, so directories
-        // created under rootfs/tmp are hidden. Create the APK cache on the
-        // actual bind source instead.
-        val hostApkCache = File(temp, "apk-cache")
-        if (!hostApkCache.exists() && !hostApkCache.mkdirs()) {
-            throw IllegalStateException("تعذر إنشاء ذاكرة APK المؤقتة على مساحة التطبيق.")
-        }
-        val hostIndexCache = ensureApkIndexCache()
-        val hostApkDatabase = ensureApkDatabase()
-        val hostApkConfig = ensureApkConfig()
-        // APKINDEX is written under /var/cache/apk; --cache-dir only controls
-        // the package cache. Bind both locations to app-private writable paths.
-        // Existing rootfs indexes are left untouched and remain recoverable.
-        // Permission normalization is restricted to prepareApkFilesystem().
-        // Ordinary PRoot commands and diagnostics must not mutate host permissions.
-        val command = mutableListOf(
-            launcher.absolutePath, "-0", "-r", root.absolutePath,
-            "-b", temp.absolutePath + ":/tmp",
-            "-b", hostIndexCache.absolutePath + ":/var/cache/apk",
-            "-b", hostApkDatabase.absolutePath + ":/lib/apk/db",
-            "-b", hostApkConfig.absolutePath + ":/etc/apk"
-        )
+        // Migrate the previous app-private APK state into the writable rootfs once.
+        // APK then performs dirfd-relative database commits on its native rootfs paths,
+        // without bind mounts covering /lib/apk/db, /etc/apk, or /var/cache/apk.
+        ensureApkRootfsState()
+        val command = mutableListOf(launcher.absolutePath)
+        if (verboseLevel > 0) command.addAll(listOf("-v", verboseLevel.toString()))
+        command.addAll(listOf(
+            "-0", "-r", root.absolutePath,
+            "-b", temp.absolutePath + ":/tmp"
+        ))
         for (host in listOf("/dev", "/proc")) if (File(host).exists()) command.addAll(4, listOf("-b", host))
         command.addAll(listOf("/bin/sh", "-lc", script))
         val process = ProcessBuilder(command).redirectErrorStream(true).apply {
@@ -454,7 +502,14 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val output = StringBuilder()
         val reader = Thread {
             try { process.inputStream.bufferedReader().useLines { lines -> lines.forEach { line ->
-                synchronized(output) { if (output.length < 200000) output.append(line).append('\n') }
+                synchronized(output) {
+                    val addition = line.length + 1
+                    if (output.length + addition > 200000) {
+                        val overflow = output.length + addition - 200000
+                        output.delete(0, overflow.coerceAtMost(output.length))
+                    }
+                    output.append(line).append('\n')
+                }
                 onOutput(line.take(1500), line.contains("error", true) || line.contains("failed", true))
             } } } catch (_: Exception) { }
         }.apply { isDaemon = true; start() }
@@ -463,6 +518,70 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             reader.join(5000)
             Pair(process.exitValue(), synchronized(output) { output.toString() })
         } finally { active.compareAndSet(process, null) }
+    }
+
+    /**
+     * One-time migration from the former app-private bind-mounted APK state.
+     * Keep the old copies intact as a rollback source; all future APK commits
+     * happen directly inside this app-private rootfs without APK path bind mounts.
+     */
+    private fun ensureApkRootfsState() {
+        if (apkStateMigrationMarker.isFile && apkStateMigrationMarker.readText() == "rootfs-apk-state-v1") return
+        val database = ensureApkDatabase()
+        val config = ensureApkConfig()
+        val rootDatabase = File(root, "lib/apk/db").canonicalFile
+        val rootConfig = File(root, "etc/apk").canonicalFile
+        copyApkStateTree(database, rootDatabase, skipLock = true)
+        copyApkStateTree(config, rootConfig, skipLock = false)
+        apkStateMigrationMarker.parentFile?.mkdirs()
+        val pending = File(temp, ".apk-rootfs-migration-v1.pending")
+        pending.writeText("rootfs-apk-state-v1")
+        if (apkStateMigrationMarker.exists() && !apkStateMigrationMarker.delete()) {
+            throw IllegalStateException("تعذر تحديث علامة ترحيل قاعدة APK.")
+        }
+        if (!pending.renameTo(apkStateMigrationMarker)) {
+            throw IllegalStateException("تعذر اعتماد ترحيل قاعدة APK إلى جذر Alpine.")
+        }
+    }
+
+    /** Copy regular files only; reject symlinks and paths escaping either APK tree. */
+    private fun copyApkStateTree(sourceRoot: File, targetRoot: File, skipLock: Boolean) {
+        val sourceBase = sourceRoot.canonicalFile
+        val targetBase = targetRoot.canonicalFile
+        if (!sourceBase.isDirectory || !sourceBase.path.startsWith(temp.path + File.separator) ||
+            !targetBase.path.startsWith(root.path + File.separator)) {
+            throw SecurityException("مسار ترحيل قاعدة APK خارج المساحات المسموحة.")
+        }
+        if (!targetBase.exists() && !targetBase.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مجلد APK داخل جذر Alpine.")
+        }
+        fun copyDirectory(source: File, target: File) {
+            for (entry in source.listFiles() ?: emptyArray()) {
+                if (java.nio.file.Files.isSymbolicLink(entry.toPath())) continue
+                if (skipLock && entry.name == "lock") continue
+                if (entry.name.startsWith(".bisho-")) continue
+                val sourcePath = entry.canonicalFile
+                if (!sourcePath.path.startsWith(sourceBase.path + File.separator)) continue
+                val destination = File(target, entry.name)
+                val destinationPath = destination.canonicalFile
+                if (!destinationPath.path.startsWith(targetBase.path + File.separator)) {
+                    throw SecurityException("رُفض مسار غير آمن أثناء ترحيل قاعدة APK.")
+                }
+                if (entry.isDirectory) {
+                    if (!destination.exists() && !destination.mkdirs()) {
+                        throw IllegalStateException("تعذر إنشاء مجلد إعدادات APK: ${entry.name}")
+                    }
+                    copyDirectory(entry, destination)
+                } else if (entry.isFile) {
+                    java.nio.file.Files.copy(
+                        entry.toPath(), destination.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                    )
+                    Os.chmod(destination.absolutePath, 0x180) // 0600, owned by this app
+                }
+            }
+        }
+        copyDirectory(sourceBase, targetBase)
     }
 
     /** Remove only empty/partial or demonstrably corrupt APKINDEX archives. */

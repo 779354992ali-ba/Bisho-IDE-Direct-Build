@@ -26,8 +26,8 @@ class LanguageRuntimeException implements Exception {
 class LanguageRuntimeService {
   static const _channel = MethodChannel('com.bisho.ide/language_runtimes');
   static const _rootfsUrl =
-      'https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/alpine-minirootfs-3.23.8-aarch64.tar.gz';
-  static const _rootfsName = 'alpine-minirootfs-3.23.8-aarch64.tar.gz';
+      'https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/bisho-alpine-python-3.23.8-65ce2f49774d/alpine-python-arm64-rootfs.tar.gz';
+  static const _rootfsName = 'alpine-python-arm64-rootfs.tar.gz';
   static const _maxArchiveBytes = 256 * 1024 * 1024;
 
   HttpClient? _activeClient;
@@ -42,7 +42,9 @@ class LanguageRuntimeService {
     void Function(String message, int received, int total)? onProgress,
   }) async {
     final state = await inspect();
-    if (state['rootfsInstalled'] == true) return;
+    final currentRuntimes = state['installed'];
+    final pythonReady = currentRuntimes is Map && currentRuntimes['python'] == true;
+    if (state['rootfsInstalled'] == true && pythonReady) return;
 
     final support = await getApplicationSupportDirectory();
     final downloads =
@@ -147,6 +149,18 @@ class LanguageRuntimeService {
       if (result?['success'] != true) {
         throw StateError(
           result?['message']?.toString() ?? 'فشل تجهيز بيئة محركات اللغات.',
+        );
+      }
+      // Do not report provisioning as complete until Python and pip actually run
+      // inside the active rootfs (including the additive path for existing users).
+      final verifiedState = await inspect();
+      final verifiedRuntimes = verifiedState['installed'];
+      if (verifiedState['rootfsInstalled'] != true ||
+          verifiedRuntimes is! Map ||
+          verifiedRuntimes['python'] != true) {
+        throw StateError(
+          'تم الحفاظ على بيئة Alpine الحالية، لكن اختبار Python وpip لم ينجح. '
+          'لم يتم استبدال ملفات البيئة الموجودة.',
         );
       }
     } finally {
