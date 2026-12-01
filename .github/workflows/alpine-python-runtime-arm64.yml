@@ -124,7 +124,7 @@ jobs:
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/bisho-alpine-python-arm64"
-          TAG="bisho-alpine-python-3.23.8-$(git rev-parse --short=12 HEAD)"
+          TAG="bisho-alpine-python-3.23.8-${GITHUB_SHA:0:12}"
           gh release create "$TAG" \
             "$OUT/alpine-python-arm64-rootfs.tar.gz" \
             "$OUT/alpine-python-arm64-rootfs.tar.gz.sha256" \
