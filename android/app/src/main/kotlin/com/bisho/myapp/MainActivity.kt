@@ -173,6 +173,29 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "startPythonWebApp" -> {
+                        val source = call.argument<String>("source")
+                        executeBackgroundTask {
+                            try {
+                                if (source == null) throw IllegalArgumentException("لم يصل كود Python لتشغيل واجهة الويب.")
+                                val preview = languageRuntimeHost.startPythonWebApp(source)
+                                runOnUiThread { result.success(preview) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.success(mapOf(
+                                        "success" to false,
+                                        "message" to (error.message ?: "تعذر تشغيل واجهة Python.")
+                                    ))
+                                }
+                            }
+                        }
+                    }
+                    "stopPythonWebApp" -> {
+                        result.success(languageRuntimeHost.stopPythonWebApp())
+                    }
+                    "pythonWebAppOutput" -> {
+                        result.success(mapOf("output" to languageRuntimeHost.pythonWebAppOutput()))
+                    }
                     "manage" -> {
                         val runtimeId = call.argument<String>("runtimeId")
                         val action = call.argument<String>("action")
