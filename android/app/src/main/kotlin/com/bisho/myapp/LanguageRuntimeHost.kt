@@ -23,6 +23,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private val root = File(context.filesDir, "bisho-language-runtimes/rootfs/alpine-aarch64").canonicalFile
     private val temp = File(context.filesDir, "bisho-language-runtimes/tmp").canonicalFile
     private val runtimeStateFile = File(context.filesDir, "bisho-language-runtimes/runtime-status.json")
+    private val apkStateMigrationMarker = File(temp, "apk-rootfs-migration-v1")
     // APKINDEX writes use /var/cache/apk independently of --cache-dir on apk-tools.
     // Bind that guest path to a dedicated app-private directory so Android host
     // permissions and stale rootfs cache entries cannot block repository updates.
@@ -420,27 +421,13 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("ملف PRoot المضمّن غير متاح لتشغيل بيئة اللغات.")
         }
         if (!temp.exists() && !temp.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد PRoot المؤقت لمحركات اللغات.")
-        // /tmp is bind-mounted from the Android app sandbox, so directories
-        // created under rootfs/tmp are hidden. Create the APK cache on the
-        // actual bind source instead.
-        val hostApkCache = File(temp, "apk-cache")
-        if (!hostApkCache.exists() && !hostApkCache.mkdirs()) {
-            throw IllegalStateException("تعذر إنشاء ذاكرة APK المؤقتة على مساحة التطبيق.")
-        }
-        val hostIndexCache = ensureApkIndexCache()
-        val hostApkDatabase = ensureApkDatabase()
-        val hostApkConfig = ensureApkConfig()
-        // APKINDEX is written under /var/cache/apk; --cache-dir only controls
-        // the package cache. Bind both locations to app-private writable paths.
-        // Existing rootfs indexes are left untouched and remain recoverable.
-        // Permission normalization is restricted to prepareApkFilesystem().
-        // Ordinary PRoot commands and diagnostics must not mutate host permissions.
+        // Migrate the previous app-private APK state into the writable rootfs once.
+        // APK then performs dirfd-relative database commits on its native rootfs paths,
+        // without bind mounts covering /lib/apk/db, /etc/apk, or /var/cache/apk.
+        ensureApkRootfsState()
         val command = mutableListOf(
             launcher.absolutePath, "-0", "-r", root.absolutePath,
-            "-b", temp.absolutePath + ":/tmp",
-            "-b", hostIndexCache.absolutePath + ":/var/cache/apk",
-            "-b", hostApkDatabase.absolutePath + ":/lib/apk/db",
-            "-b", hostApkConfig.absolutePath + ":/etc/apk"
+            "-b", temp.absolutePath + ":/tmp"
         )
         for (host in listOf("/dev", "/proc")) if (File(host).exists()) command.addAll(4, listOf("-b", host))
         command.addAll(listOf("/bin/sh", "-lc", script))
@@ -463,6 +450,70 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             reader.join(5000)
             Pair(process.exitValue(), synchronized(output) { output.toString() })
         } finally { active.compareAndSet(process, null) }
+    }
+
+    /**
+     * One-time migration from the former app-private bind-mounted APK state.
+     * Keep the old copies intact as a rollback source; all future APK commits
+     * happen directly inside this app-private rootfs without APK path bind mounts.
+     */
+    private fun ensureApkRootfsState() {
+        if (apkStateMigrationMarker.isFile && apkStateMigrationMarker.readText() == "rootfs-apk-state-v1") return
+        val database = ensureApkDatabase()
+        val config = ensureApkConfig()
+        val rootDatabase = File(root, "lib/apk/db").canonicalFile
+        val rootConfig = File(root, "etc/apk").canonicalFile
+        copyApkStateTree(database, rootDatabase, skipLock = true)
+        copyApkStateTree(config, rootConfig, skipLock = false)
+        apkStateMigrationMarker.parentFile?.mkdirs()
+        val pending = File(temp, ".apk-rootfs-migration-v1.pending")
+        pending.writeText("rootfs-apk-state-v1")
+        if (apkStateMigrationMarker.exists() && !apkStateMigrationMarker.delete()) {
+            throw IllegalStateException("تعذر تحديث علامة ترحيل قاعدة APK.")
+        }
+        if (!pending.renameTo(apkStateMigrationMarker)) {
+            throw IllegalStateException("تعذر اعتماد ترحيل قاعدة APK إلى جذر Alpine.")
+        }
+    }
+
+    /** Copy regular files only; reject symlinks and paths escaping either APK tree. */
+    private fun copyApkStateTree(sourceRoot: File, targetRoot: File, skipLock: Boolean) {
+        val sourceBase = sourceRoot.canonicalFile
+        val targetBase = targetRoot.canonicalFile
+        if (!sourceBase.isDirectory || !sourceBase.path.startsWith(temp.path + File.separator) ||
+            !targetBase.path.startsWith(root.path + File.separator)) {
+            throw SecurityException("مسار ترحيل قاعدة APK خارج المساحات المسموحة.")
+        }
+        if (!targetBase.exists() && !targetBase.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مجلد APK داخل جذر Alpine.")
+        }
+        fun copyDirectory(source: File, target: File) {
+            for (entry in source.listFiles() ?: emptyArray()) {
+                if (java.nio.file.Files.isSymbolicLink(entry.toPath())) continue
+                if (skipLock && entry.name == "lock") continue
+                if (entry.name.startsWith(".bisho-")) continue
+                val sourcePath = entry.canonicalFile
+                if (!sourcePath.path.startsWith(sourceBase.path + File.separator)) continue
+                val destination = File(target, entry.name)
+                val destinationPath = destination.canonicalFile
+                if (!destinationPath.path.startsWith(targetBase.path + File.separator)) {
+                    throw SecurityException("رُفض مسار غير آمن أثناء ترحيل قاعدة APK.")
+                }
+                if (entry.isDirectory) {
+                    if (!destination.exists() && !destination.mkdirs()) {
+                        throw IllegalStateException("تعذر إنشاء مجلد إعدادات APK: ${entry.name}")
+                    }
+                    copyDirectory(entry, destination)
+                } else if (entry.isFile) {
+                    java.nio.file.Files.copy(
+                        entry.toPath(), destination.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                    )
+                    Os.chmod(destination.absolutePath, 0x180) // 0600, owned by this app
+                }
+            }
+        }
+        copyDirectory(sourceBase, targetBase)
     }
 
     /** Remove only empty/partial or demonstrably corrupt APKINDEX archives. */
