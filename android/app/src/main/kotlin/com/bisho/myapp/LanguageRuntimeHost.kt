@@ -250,6 +250,45 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             """.trimIndent()
             val commitProbe = run(commitProbeScript, 3)
             synchronized(log) { log.append(commitProbe.second).append('\n') }
+
+            // Reproduce APK's real database commit under PRoot syscall tracing.
+            // This adds only an already-installed package to a temporary virtual
+            // world entry, then removes that entry if the commit succeeds.
+            val tracedApkProbeScript = """
+                set +e
+                echo "[Bisho traced APK database commit probe]"
+                if apk info -e busybox >/dev/null 2>&1; then
+                    probe_pkg=busybox
+                elif apk info -e alpine-baselayout >/dev/null 2>&1; then
+                    probe_pkg=alpine-baselayout
+                else
+                    echo "probe_prerequisite=missing"
+                    exit 2
+                fi
+                echo "probe_package=$probe_pkg"
+                apk --no-cache add --virtual .bisho-apk-write-probe "$probe_pkg"
+                probe_status=$?
+                echo "probe_add_status=$probe_status"
+                if [ "$probe_status" -eq 0 ]; then
+                    apk --no-cache del .bisho-apk-write-probe
+                    echo "probe_remove_status=$?"
+                fi
+            """.trimIndent()
+            val trace = run(tracedApkProbeScript, 5, verboseLevel = 3)
+            val relevantTrace = trace.second.lineSequence().filter { line ->
+                listOf(
+                    "openat(", "renameat(", "renameat2(", "unlinkat(",
+                    "fchmodat(", "fchownat(", "mkdirat(", "fsync(",
+                    "fdatasync(", "flock(", "EACCES", "EPERM",
+                    "Permission denied", "probe_add_status", "probe_remove_status",
+                    "probe_package", "probe_prerequisite", "sysenter", "sysexit"
+                ).any { line.contains(it, ignoreCase = true) }
+            }.takeLast(180).joinToString("\n")
+            synchronized(log) {
+                log.append("[Bisho PRoot -v 3 APK syscall trace; filtered to database operations]\n")
+                    .append(relevantTrace).append('\n')
+                    .append("[Bisho traced APK probe exit=").append(trace.first).append("]\n")
+            }
         }
         return Pair(last.first, log.toString())
     }
@@ -413,7 +452,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
     }
 
-    private fun run(script: String, timeoutMinutes: Long): Pair<Int, String> {
+    private fun run(script: String, timeoutMinutes: Long, verboseLevel: Int = 0): Pair<Int, String> {
         if (!rootfsInstalled()) throw IllegalStateException("بيئة محركات اللغات غير مثبتة.")
         val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
         val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
@@ -425,10 +464,12 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         // APK then performs dirfd-relative database commits on its native rootfs paths,
         // without bind mounts covering /lib/apk/db, /etc/apk, or /var/cache/apk.
         ensureApkRootfsState()
-        val command = mutableListOf(
-            launcher.absolutePath, "-0", "-r", root.absolutePath,
+        val command = mutableListOf(launcher.absolutePath)
+        if (verboseLevel > 0) command.addAll(listOf("-v", verboseLevel.toString()))
+        command.addAll(listOf(
+            "-0", "-r", root.absolutePath,
             "-b", temp.absolutePath + ":/tmp"
-        )
+        ))
         for (host in listOf("/dev", "/proc")) if (File(host).exists()) command.addAll(4, listOf("-b", host))
         command.addAll(listOf("/bin/sh", "-lc", script))
         val process = ProcessBuilder(command).redirectErrorStream(true).apply {
@@ -441,7 +482,14 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val output = StringBuilder()
         val reader = Thread {
             try { process.inputStream.bufferedReader().useLines { lines -> lines.forEach { line ->
-                synchronized(output) { if (output.length < 200000) output.append(line).append('\n') }
+                synchronized(output) {
+                    val addition = line.length + 1
+                    if (output.length + addition > 200000) {
+                        val overflow = output.length + addition - 200000
+                        output.delete(0, overflow.coerceAtMost(output.length))
+                    }
+                    output.append(line).append('\n')
+                }
                 onOutput(line.take(1500), line.contains("error", true) || line.contains("failed", true))
             } } } catch (_: Exception) { }
         }.apply { isDaemon = true; start() }
