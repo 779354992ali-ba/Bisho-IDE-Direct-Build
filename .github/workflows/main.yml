@@ -6,6 +6,7 @@ on:
     branches:
       - fix/app-stream-rootfs-install
       - work/ten-phase-continuation
+      - fix/apk-rootfs-native-database
   workflow_dispatch:
     inputs:
       flutter_version:
