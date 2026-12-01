@@ -210,8 +210,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 exec 9>&-
                 echo "--- replacement-file commit simulation (isolated names only) ---"
                 d=/lib/apk/db
-                a="$d/.bisho-commit-probe-$"
-                b="$d/.bisho-commit-probe-renamed-$"
+                a="${'$'}d/.bisho-commit-probe-${'$'}${'$'}"
+                b="${'$'}d/.bisho-commit-probe-renamed-${'$'}${'$'}"
                 printf 'BISHO-COMMIT-PROBE\n' > "$a"
                 echo "create=$?"
                 chmod 600 "$a"; echo "chmod=$?"
@@ -221,8 +221,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 grep -qx 'BISHO-COMMIT-PROBE' "$b"; echo "readback=$?"
                 rm -f "$b"; echo "cleanup=$?"
                 echo "--- config replacement simulation ---"
-                a=/etc/apk/.bisho-world-probe-$
-                b=/etc/apk/.bisho-world-probe-renamed-$
+                a=/etc/apk/.bisho-world-probe-${'$'}${'$'}
+                b=/etc/apk/.bisho-world-probe-renamed-${'$'}${'$'}
                 printf 'BISHO-WORLD-PROBE\n' > "$a"
                 echo "world_create=$?"
                 chmod 600 "$a"; echo "world_chmod=$?"
