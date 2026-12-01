@@ -26,7 +26,7 @@ class LanguageRuntimeException implements Exception {
 class LanguageRuntimeService {
   static const _channel = MethodChannel('com.bisho.ide/language_runtimes');
   static const _rootfsUrl =
-      'https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/bisho-alpine-python-3.23.8-404c18db63fc/alpine-python-arm64-rootfs.tar.gz';
+      'https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/bisho-alpine-python-3.23.8-65ce2f49774d/alpine-python-arm64-rootfs.tar.gz';
   static const _rootfsName = 'alpine-python-arm64-rootfs.tar.gz';
   static const _maxArchiveBytes = 256 * 1024 * 1024;
 
