@@ -9,18 +9,46 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: app-streamed-installer-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  build-proot:
+    name: Build verified Android ARM64 PRoot
+    uses: ./.github/workflows/build-proot-android-arm64.yml
+    permissions:
+      contents: read
+
   validate:
+    needs: build-proot
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v5.1.0
+
+      - name: Download verified PRoot build artifact
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: bisho-proot-android-arm64-termux-v5.1.107.80
+          path: build/proot-artifact
+
+      - name: Stage and verify PRoot for Android ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s build/proot-artifact/proot
+          test -s build/proot-artifact/SHA256SUMS
+          (cd build/proot-artifact && sha256sum -c SHA256SUMS)
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          install -m 0755 build/proot-artifact/proot android/app/src/main/jniLibs/arm64-v8a/libproot.so
+          file android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -Eqi 'ARM aarch64|ARM64'
+          readelf -h android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -E 'Machine:.*AArch64'
+          readelf -lW android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -F '/system/bin/linker64'
+          echo "Verified PRoot staged at jniLibs/arm64-v8a/libproot.so"
 
       - name: Set up Java 17
         uses: actions/setup-java@v5.7.0
@@ -34,6 +62,32 @@ jobs:
           flutter-version: '3.47.9'
           channel: stable
           cache: true
+
+      - name: Configure Flutter included-build plugin repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          FLUTTER_GRADLE_SETTINGS="$FLUTTER_ROOT/packages/flutter_tools/gradle/settings.gradle.kts"
+          test -s "$FLUTTER_GRADLE_SETTINGS"
+          if ! grep -q '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"; then
+            TEMP_SETTINGS="$(mktemp)"
+            cat > "$TEMP_SETTINGS" <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  // Google-hosted Maven Central mirror avoids transient Maven Central HTTP 429 limits.
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          EOF
+            cat "$FLUTTER_GRADLE_SETTINGS" >> "$TEMP_SETTINGS"
+            cat "$TEMP_SETTINGS" > "$FLUTTER_GRADLE_SETTINGS"
+            rm -f "$TEMP_SETTINGS"
+          fi
+          grep -A5 '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"
 
       - name: Resolve dependencies
         run: flutter pub get
@@ -73,6 +127,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5.1.0
 
+      - name: Download verified PRoot build artifact
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: bisho-proot-android-arm64-termux-v5.1.107.80
+          path: build/proot-artifact
+
+      - name: Stage and verify PRoot for Android ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s build/proot-artifact/proot
+          test -s build/proot-artifact/SHA256SUMS
+          (cd build/proot-artifact && sha256sum -c SHA256SUMS)
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          install -m 0755 build/proot-artifact/proot android/app/src/main/jniLibs/arm64-v8a/libproot.so
+          file android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -Eqi 'ARM aarch64|ARM64'
+          readelf -h android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -E 'Machine:.*AArch64'
+          readelf -lW android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -F '/system/bin/linker64'
+          echo "Verified PRoot staged at jniLibs/arm64-v8a/libproot.so"
+
       - name: Set up Java 17
         uses: actions/setup-java@v5.7.0
         with:
@@ -87,8 +161,59 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Configure Flutter included-build plugin repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          FLUTTER_GRADLE_SETTINGS="$FLUTTER_ROOT/packages/flutter_tools/gradle/settings.gradle.kts"
+          test -s "$FLUTTER_GRADLE_SETTINGS"
+          if ! grep -q '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"; then
+            TEMP_SETTINGS="$(mktemp)"
+            cat > "$TEMP_SETTINGS" <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  // Google-hosted Maven Central mirror avoids transient Maven Central HTTP 429 limits.
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          EOF
+            cat "$FLUTTER_GRADLE_SETTINGS" >> "$TEMP_SETTINGS"
+            cat "$TEMP_SETTINGS" > "$FLUTTER_GRADLE_SETTINGS"
+            rm -f "$TEMP_SETTINGS"
+          fi
+          grep -A5 '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"
+
       - name: Resolve dependencies
         run: flutter pub get
+
+      - name: Configure persistent APK signing
+        shell: bash
+        env:
+          BISHO_RELEASE_KEYSTORE_BASE64: ${{ secrets.BISHO_RELEASE_KEYSTORE_BASE64 }}
+          BISHO_RELEASE_STORE_PASSWORD: ${{ secrets.BISHO_RELEASE_STORE_PASSWORD }}
+          BISHO_RELEASE_KEY_ALIAS: ${{ secrets.BISHO_RELEASE_KEY_ALIAS }}
+          BISHO_RELEASE_KEY_PASSWORD: ${{ secrets.BISHO_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${BISHO_RELEASE_KEYSTORE_BASE64:?Missing GitHub secret BISHO_RELEASE_KEYSTORE_BASE64}"
+          : "${BISHO_RELEASE_STORE_PASSWORD:?Missing GitHub secret BISHO_RELEASE_STORE_PASSWORD}"
+          : "${BISHO_RELEASE_KEY_ALIAS:?Missing GitHub secret BISHO_RELEASE_KEY_ALIAS}"
+          : "${BISHO_RELEASE_KEY_PASSWORD:?Missing GitHub secret BISHO_RELEASE_KEY_PASSWORD}"
+          KEYSTORE="$RUNNER_TEMP/bisho-release-signing.jks"
+          printf '%s' "$BISHO_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$BISHO_RELEASE_STORE_PASSWORD" -alias "$BISHO_RELEASE_KEY_ALIAS" >/dev/null
+          {
+            echo "BISHO_RELEASE_STORE_FILE=$KEYSTORE"
+            echo "BISHO_RELEASE_STORE_PASSWORD=$BISHO_RELEASE_STORE_PASSWORD"
+            echo "BISHO_RELEASE_KEY_ALIAS=$BISHO_RELEASE_KEY_ALIAS"
+            echo "BISHO_RELEASE_KEY_PASSWORD=$BISHO_RELEASE_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "Persistent release keystore loaded and alias verified."
 
       - name: Build production Release APK
         run: |
@@ -96,18 +221,31 @@ jobs:
           flutter build apk --release --no-pub
           APK='build/app/outputs/flutter-apk/app-release.apk'
           test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.bisho.myapp' versionCode='1000338' versionName='1.0.338'"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+          CERTS="$("$APKSIGNER" verify --print-certs "$APK")"
+          printf '%s\n' "$CERTS"
+          ACTUAL_CERT="$(printf '%s\n' "$CERTS" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')"
+          test -n "$ACTUAL_CERT" || { echo "ERROR: Could not extract APK signing certificate."; exit 1; }
+          EXPECTED_CERT="af64065501b4b1c8ae7db5c04ea6a10d68efab496d88f77b345e3fda76edc27f"
+          test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "ERROR: APK signing certificate does not match installed production key."; exit 1; }
+          echo "APK_SIGNING_CERTIFICATE_MATCHES_EXISTING_PRODUCTION"
           mkdir -p build/release-artifact
-          cp "$APK" build/release-artifact/Bisho-IDE-1.0.1+100.apk
+          cp "$APK" build/release-artifact/Bisho-IDE-1.0.338+1000338.apk
           cd build/release-artifact
-          sha256sum Bisho-IDE-1.0.1+100.apk > SHA256SUMS.txt
-          printf 'version=1.0.1+100\\ncommit=%s\\npackage=com.bisho.myapp\\n' "$GITHUB_SHA" > BUILD_INFO.txt
+          sha256sum Bisho-IDE-1.0.338+1000338.apk > SHA256SUMS.txt
+          printf 'version=1.0.338+1000338\ncommit=%s\npackage=com.bisho.myapp\n' "$GITHUB_SHA" > BUILD_INFO.txt
 
       - name: Upload production Release APK
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: Bisho-IDE-Release-1.0.1-build100
+          name: Bisho-IDE-Release-1.0.338-build1000338
           path: |
-            build/release-artifact/Bisho-IDE-1.0.1+100.apk
+            build/release-artifact/Bisho-IDE-1.0.338+1000338.apk
             build/release-artifact/SHA256SUMS.txt
             build/release-artifact/BUILD_INFO.txt
           if-no-files-found: error

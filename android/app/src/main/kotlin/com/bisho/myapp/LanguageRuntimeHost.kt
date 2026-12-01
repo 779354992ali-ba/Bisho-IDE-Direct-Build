@@ -385,6 +385,141 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
     }
 
+
+    private val webServerProcess = AtomicReference<Process?>(null)
+    private val webServerScript = AtomicReference<File?>(null)
+    private val webServerOutput = StringBuilder()
+
+    /** Start a single-file Python web app (Flask default port 5000) for the embedded preview. */
+    fun startPythonWebApp(source: String): Map<String, Any> {
+        if (source.toByteArray(Charsets.UTF_8).size > 512 * 1024) {
+            throw IllegalArgumentException("ملف Python أكبر من الحد المسموح للتشغيل (512 KB).")
+        }
+        if (!pythonRuntimeAvailable()) {
+            throw IllegalStateException("محرك Python غير جاهز. ثبّت Python ثم أعد المحاولة.")
+        }
+        // Flask is installed once into the app-private Alpine Python environment.
+        if (run("python3 -c 'import flask' ", 2).first != 0) {
+            prepareNetwork()
+            val installFlask = run("python3 -m pip install --break-system-packages flask", 8)
+            if (installFlask.first != 0) {
+                throw IllegalStateException(
+                    "تعذر تجهيز Flask لمعاينة الواجهة.\n" + installFlask.second.takeLast(5000)
+                )
+            }
+        }
+        stopPythonWebApp()
+        if (!temp.exists() && !temp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة تشغيل تطبيق الويب.")
+        }
+        val scriptFile = File(
+            temp,
+            "webapp-" + java.util.UUID.randomUUID().toString().replace("-", "") + ".py"
+        ).canonicalFile
+        if (!scriptFile.path.startsWith(temp.path + File.separator)) {
+            throw SecurityException("مسار تطبيق Python المؤقت غير آمن.")
+        }
+        scriptFile.writeBytes(source.toByteArray(Charsets.UTF_8))
+        Os.chmod(scriptFile.absolutePath, 0x180) // 0600
+        val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
+        if (!launcher.path.startsWith(nativeDir.path + File.separator) ||
+            !launcher.isFile || !Os.access(launcher.absolutePath, OsConstants.X_OK)) {
+            scriptFile.delete()
+            throw IllegalStateException("ملف PRoot المضمّن غير متاح لتشغيل بيئة اللغات.")
+        }
+        val command = mutableListOf(launcher.absolutePath)
+        command.addAll(listOf(
+            "-0", "-r", root.absolutePath,
+            "-b", temp.absolutePath + ":/tmp"
+        ))
+        for (host in listOf("/dev", "/proc")) {
+            if (File(host).exists()) command.addAll(4, listOf("-b", host))
+        }
+        command.addAll(listOf("/bin/sh", "-lc", "python3 " + quote("/tmp/" + scriptFile.name)))
+        val process = try {
+            ProcessBuilder(command).redirectErrorStream(true).apply {
+                environment()["HOME"] = "/root"
+                environment()["TMPDIR"] = "/tmp"
+                environment()["PROOT_TMP_DIR"] = temp.absolutePath
+                environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
+                environment()["PORT"] = "5000"
+            }.start()
+        } catch (error: Exception) {
+            scriptFile.delete()
+            throw IllegalStateException("تعذر بدء خادم Python: " + (error.message ?: "خطأ غير معروف"))
+        }
+        if (!webServerProcess.compareAndSet(null, process)) {
+            process.destroyForcibly()
+            scriptFile.delete()
+            throw IllegalStateException("يوجد تطبيق Python آخر قيد المعاينة.")
+        }
+        webServerScript.set(scriptFile)
+        synchronized(webServerOutput) { webServerOutput.setLength(0) }
+        Thread {
+            try {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        synchronized(webServerOutput) {
+                            if (webServerOutput.length > 24000) webServerOutput.delete(0, webServerOutput.length - 12000)
+                            webServerOutput.append(line.take(1500)).append('\n')
+                        }
+                    }
+                }
+            } catch (_: Exception) { }
+        }.apply { isDaemon = true; start() }
+
+        val deadline = System.currentTimeMillis() + 15000L
+        while (System.currentTimeMillis() < deadline) {
+            if (!process.isAlive) {
+                val detail = synchronized(webServerOutput) { webServerOutput.toString() }
+                stopPythonWebApp()
+                throw IllegalStateException("توقف تطبيق Python قبل فتح المعاينة.\n" + detail.takeLast(6000))
+            }
+            try {
+                java.net.Socket().use { socket ->
+                    socket.connect(java.net.InetSocketAddress("127.0.0.1", 5000), 300)
+                }
+                return mapOf(
+                    "success" to true,
+                    "url" to "http://127.0.0.1:5000/",
+                    "port" to 5000,
+                    "output" to synchronized(webServerOutput) { webServerOutput.toString().takeLast(6000) }
+                )
+            } catch (_: Exception) {
+                try { Thread.sleep(250L) } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    stopPythonWebApp()
+                    throw IllegalStateException("أُلغيت معاينة تطبيق Python.")
+                }
+            }
+        }
+        val detail = synchronized(webServerOutput) { webServerOutput.toString() }
+        stopPythonWebApp()
+        throw IllegalStateException(
+            "لم يبدأ خادم الويب على المنفذ 5000 خلال 15 ثانية. لتطبيق Flask استخدم app.run(host='127.0.0.1', port=5000).\n" +
+                detail.takeLast(6000)
+        )
+    }
+
+    fun stopPythonWebApp(): Boolean {
+        val process = webServerProcess.getAndSet(null)
+        if (process != null) {
+            process.destroy()
+            try {
+                if (!process.waitFor(2, TimeUnit.SECONDS)) process.destroyForcibly()
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                process.destroyForcibly()
+            }
+        }
+        webServerScript.getAndSet(null)?.delete()
+        return true
+    }
+
+    fun pythonWebAppOutput(): String =
+        synchronized(webServerOutput) { webServerOutput.toString().takeLast(12000) }
+
     fun inspect(): Map<String, Any> {
         val installed = linkedMapOf<String, Boolean>()
         val states = linkedMapOf<String, String>()
@@ -415,7 +550,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
     }
 
-    fun cancel() { active.getAndSet(null)?.destroyForcibly() }
+    fun cancel() { active.getAndSet(null)?.destroyForcibly(); stopPythonWebApp() }
     /** Prepare writable APK database/cache paths on Android's app-owned filesystem.
      * PRoot's fake root does not grant Android host permissions; normalize only
      * directories inside this dedicated language rootfs before invoking apk.
