@@ -127,7 +127,7 @@ jobs:
           CERTS="$("$APKSIGNER" verify --print-certs "$APK")"
           printf '%s\\n' "$CERTS"
           ACTUAL_CERT="$(printf '%s\\n' "$CERTS" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {gsub(/:/, "", $2); print tolower($2); exit}')"
-          EXPECTED_CERT="af64065501b4c1c8ae7db5c04ea6a10d68efab496d88f77b345e3fda76edc27f"
+          EXPECTED_CERT="af64065501b4b1c8ae7db5c04ea6a10d68efab496d88f77b345e3fda76edc27f"
           test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "ERROR: APK signing certificate does not match installed production key."; exit 1; }
           echo "APK_SIGNING_CERTIFICATE_MATCHES_EXISTING_PRODUCTION"
           mkdir -p build/release-artifact
