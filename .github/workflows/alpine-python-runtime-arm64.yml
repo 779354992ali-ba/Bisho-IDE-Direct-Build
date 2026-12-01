@@ -14,7 +14,7 @@ on:
       - '.github/workflows/alpine-python-runtime-arm64.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: bisho-alpine-python-runtime-${{ github.ref }}
@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y curl ca-certificates tar gzip file
+          sudo apt-get install -y curl ca-certificates tar gzip file zip
 
       - name: Download and verify pinned Alpine ARM64 minirootfs
         shell: bash
@@ -107,6 +107,36 @@ jobs:
           tar -tzf "$OUT/alpine-python-arm64-rootfs.tar.gz" >/dev/null
           cat "$OUT/RUNTIME-MANIFEST.txt"
           cat "$OUT/SHA256SUMS"
+
+      - name: Create app-installable runtime ZIP and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/bisho-alpine-python-arm64"
+          PACKAGE="$RUNNER_TEMP/bisho-alpine-python-package"
+          mkdir -p "$PACKAGE"
+          cp "$OUT/alpine-python-arm64-rootfs.tar.gz" "$PACKAGE/rootfs.tar.gz"
+          cp "$OUT/RUNTIME-MANIFEST.txt" "$PACKAGE/RUNTIME-MANIFEST.txt"
+          (cd "$PACKAGE" && zip -q -X "$OUT/bisho-alpine-python-runtime.zip" rootfs.tar.gz RUNTIME-MANIFEST.txt)
+          (cd "$OUT" && sha256sum bisho-alpine-python-runtime.zip | awk '{print $1 "  bisho-alpine-python-runtime.zip"}' > bisho-alpine-python-runtime.zip.sha256)
+          unzip -t "$OUT/bisho-alpine-python-runtime.zip"
+          cat "$OUT/bisho-alpine-python-runtime.zip.sha256"
+
+      - name: Publish versioned public runtime release
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/bisho-alpine-python-arm64"
+          TAG="bisho-alpine-python-3.23.8-$(git rev-parse --short=12 HEAD)"
+          gh release create "$TAG" \
+            "$OUT/bisho-alpine-python-runtime.zip" \
+            "$OUT/bisho-alpine-python-runtime.zip.sha256" \
+            --target "$GITHUB_SHA" \
+            --title "Bisho Alpine 3.23.8 Python ARM64 runtime" \
+            --notes "Prebuilt Alpine 3.23.8 ARM64 rootfs with Python 3, pip and CA certificates. SHA-256 verified and smoke-tested on a native GitHub ARM64 runner."
 
       - name: Upload verified Python runtime artifact
         uses: actions/upload-artifact@v4.6.2
