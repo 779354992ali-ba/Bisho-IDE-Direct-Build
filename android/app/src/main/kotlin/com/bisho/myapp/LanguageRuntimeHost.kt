@@ -218,13 +218,13 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 a="${'$'}d/.bisho-commit-probe-${'$'}${'$'}"
                 b="${'$'}d/.bisho-commit-probe-renamed-${'$'}${'$'}"
                 c="${'$'}d/.bisho-commit-probe-existing-${'$'}${'$'}"
-                printf 'BISHO-COMMIT-PROBE\\n' > "${'$'}a"
+                printf 'BISHO-COMMIT-PROBE\n' > "${'$'}a"
                 echo "create=$?"
                 chmod 600 "${'$'}a"; echo "chmod=$?"
                 sync
                 mv "${'$'}a" "${'$'}b"; echo "rename_new=$?"
-                printf 'OLD-CONTENT\\n' > "${'$'}c"
-                printf 'NEW-CONTENT\\n' > "${'$'}a"
+                printf 'OLD-CONTENT\n' > "${'$'}c"
+                printf 'NEW-CONTENT\n' > "${'$'}a"
                 mv -f "${'$'}a" "${'$'}c"; echo "rename_over_existing=$?"
                 grep -qx 'NEW-CONTENT' "${'$'}c"; echo "replace_readback=$?"
                 sync -f "${'$'}b" 2>&1; echo "file_sync=$?"
@@ -260,12 +260,12 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             for (file in hostPaths) {
                 val mode = try { Integer.toOctalString(Os.stat(file.absolutePath).st_mode and 0xfff) }
                     catch (_: Exception) { "missing" }
-                append("${file.absolutePath}: exists=${file.exists()} mode=$mode\\n")
+                append("${file.absolutePath}: exists=${file.exists()} mode=$mode\n")
                 if (file == apkDatabase && file.isDirectory) {
                     for (entry in file.listFiles()?.sortedBy { it.name } ?: emptyList()) {
                         val entryMode = try { Integer.toOctalString(Os.stat(entry.absolutePath).st_mode and 0xfff) }
                             catch (_: Exception) { "missing" }
-                        append("  ${entry.name}: file=${entry.isFile} size=${entry.length()} mode=$entryMode\\n")
+                        append("  ${entry.name}: file=${entry.isFile} size=${entry.length()} mode=$entryMode\n")
                     }
                 }
             }
@@ -275,7 +275,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val checks = listOf(
             "APK tool and architecture" to "set +e; apk --version; apk --print-arch",
-            "APK database mount and atomic-write test" to "set +e; id; echo '--- database path ---'; ls -ld /lib /lib/apk /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; echo '--- resolved path ---'; readlink -f /lib/apk/db 2>&1; echo '--- database files ---'; ls -la /lib/apk/db 2>&1; echo '--- mount visibility ---'; grep -E 'apk/db|apk-cache' /proc/self/mountinfo 2>&1 | tail -20; echo '--- create, fsync, atomic rename, read, delete ---'; d=/lib/apk/db; a=\$d/.bisho-atomic-\$\$; b=\$d/.bisho-renamed-\$\$; printf 'BISHO-APK-DB-PROBE\\n' > \"\$a\" 2>&1 || exit $?; sync; mv \"\$a\" \"\$b\" 2>&1 || exit $?; grep -qx 'BISHO-APK-DB-PROBE' \"\$b\" 2>&1 || exit $?; rm -f \"\$b\" || exit $?; echo ATOMIC_DB_WRITE_OK; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
+            "APK database mount and atomic-write test" to "set +e; id; echo '--- database path ---'; ls -ld /lib /lib/apk /lib/apk/db /var/cache/apk /tmp/apk-cache 2>&1; echo '--- resolved path ---'; readlink -f /lib/apk/db 2>&1; echo '--- database files ---'; ls -la /lib/apk/db 2>&1; echo '--- mount visibility ---'; grep -E 'apk/db|apk-cache' /proc/self/mountinfo 2>&1 | tail -20; echo '--- create, fsync, atomic rename, read, delete ---'; d=/lib/apk/db; a=\$d/.bisho-atomic-\$\$; b=\$d/.bisho-renamed-\$\$; printf 'BISHO-APK-DB-PROBE\n' > \"\$a\" 2>&1 || exit $?; sync; mv \"\$a\" \"\$b\" 2>&1 || exit $?; grep -qx 'BISHO-APK-DB-PROBE' \"\$b\" 2>&1 || exit $?; rm -f \"\$b\" || exit $?; echo ATOMIC_DB_WRITE_OK; test -w /lib/apk/db && test -w /var/cache/apk && test -w /tmp/apk-cache",
             "Repository configuration" to "set +e; test -s /etc/apk/repositories && cat /etc/apk/repositories",
             "DNS resolution" to "set +e; getent hosts dl-cdn.alpinelinux.org"
         )
