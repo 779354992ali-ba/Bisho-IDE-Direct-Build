@@ -187,6 +187,22 @@ class LanguageRuntimeService {
     return result ?? const <Object?, Object?>{};
   }
 
+  Future<Map<Object?, Object?>> executePython(String source) async {
+    if (source.length > 512 * 1024) {
+      throw const LanguageRuntimeException(
+        'ملف Python أكبر من الحد المسموح للتشغيل (512 KB).',
+      );
+    }
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'executePython',
+      {'source': source},
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException('لم يصل رد من محرك Python.');
+    }
+    return result;
+  }
+
   Future<Map<Object?, Object?>> diagnose() async {
     return await _channel.invokeMapMethod<Object?, Object?>('diagnose') ??
         const <Object?, Object?>{};
