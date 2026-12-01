@@ -203,6 +203,38 @@ class LanguageRuntimeService {
     return result;
   }
 
+  Future<Map<Object?, Object?>> startPythonWebApp(String source) async {
+    if (utf8.encode(source).length > 512 * 1024) {
+      throw const LanguageRuntimeException(
+        'ملف Python أكبر من الحد المسموح للتشغيل (512 KB).',
+      );
+    }
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'startPythonWebApp',
+      {'source': source},
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException('لم يصل رد من خادم Python.');
+    }
+    if (result['success'] != true) {
+      throw LanguageRuntimeException(
+        result['message']?.toString() ?? 'تعذر تشغيل واجهة Python.',
+      );
+    }
+    return result;
+  }
+
+  Future<void> stopPythonWebApp() async {
+    await _channel.invokeMethod<bool>('stopPythonWebApp');
+  }
+
+  Future<String> pythonWebAppOutput() async {
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'pythonWebAppOutput',
+    );
+    return result?['output']?.toString() ?? '';
+  }
+
   Future<Map<Object?, Object?>> diagnose() async {
     return await _channel.invokeMapMethod<Object?, Object?>('diagnose') ??
         const <Object?, Object?>{};
