@@ -1,6 +1,11 @@
 name: Build Alpine ARM64 Python Runtime
 
 on:
+  push:
+    branches:
+      - fix/apk-rootfs-native-database
+    paths:
+      - '.github/workflows/alpine-python-runtime-arm64.yml'
   workflow_dispatch:
   pull_request:
     branches:
