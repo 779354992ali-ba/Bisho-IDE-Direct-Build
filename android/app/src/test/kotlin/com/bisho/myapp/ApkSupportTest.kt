@@ -97,6 +97,8 @@ class ApkSupportTest {
         }
         assertEquals("partial", RuntimeSmokeTests.depth("dotnet"))
         assertEquals("run", RuntimeSmokeTests.depth("python"))
+        assertEquals("partial", RuntimeSmokeTests.state(RuntimeSmokeTests.depth("dotnet")))
+        assertEquals("works", RuntimeSmokeTests.state(RuntimeSmokeTests.depth("python")))
     }
 
     @Test fun testPassesOnlyWithMarkerAndZeroExit() {

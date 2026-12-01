@@ -92,7 +92,7 @@ internal object RuntimeSmokeTests {
     const val SUFFIX = " && echo BISHO_OK"
 
     val scripts: Map<String, Pair<String, String>> = mapOf(
-        "python" to Pair("python3 -c 'print(6*7)' | grep -qx 42 && pip --version >/dev/null", "run"),
+        "python" to Pair("python3 -c 'print(6*7)' | grep -qx 42 && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version >/dev/null)", "run"),
         "node" to Pair("node -e 'console.log(6*7)' | grep -qx 42", "run"),
         "java" to Pair("printf 'public class T{public static void main(String[] a){System.out.println(6*7);}}' > T.java && javac T.java && java -cp . T | grep -qx 42", "run"),
         "php" to Pair("php84 -r 'echo 6*7;' | grep -qx 42", "run"),
@@ -123,5 +123,6 @@ internal object RuntimeSmokeTests {
 
     fun script(id: String): String? = scripts[id]?.let { PREFIX + it.first + SUFFIX }
     fun depth(id: String): String = scripts[id]?.second ?: "run"
+    fun state(depth: String): String = if (depth == "partial") "partial" else "works"
     fun passed(exitCode: Int, output: String): Boolean = exitCode == 0 && output.lines().any { it.trim() == OK_MARKER }
 }
