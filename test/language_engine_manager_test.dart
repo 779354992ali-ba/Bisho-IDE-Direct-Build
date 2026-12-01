@@ -28,6 +28,17 @@ void main() {
       }
     });
 
+    test('routes Python source files to the installed local interpreter', () {
+      for (final file in ['main.py', 'script.pyw', 'stub.pyi']) {
+        expect(
+          LanguageEngineManager.engineForFile(file),
+          LanguageEngine.pythonRuntime,
+          reason: file,
+        );
+        expect(LanguageEngineManager.hasExecutionEngine(file), isTrue);
+      }
+    });
+
     test('routes JSON to its structured viewer', () {
       expect(
         LanguageEngineManager.engineForFile('data.json'),
@@ -76,7 +87,7 @@ void main() {
       expect(LanguageEngineManager.languageForFile('app.ts'), 'TypeScript');
       expect(LanguageEngineManager.hasExecutionEngine('app.ts'), isFalse);
       expect(LanguageEngineManager.hasExecutionEngine('app.js'), isTrue);
-      expect(LanguageEngineManager.hasExecutionEngine('main.py'), isFalse);
+      expect(LanguageEngineManager.hasExecutionEngine('main.py'), isTrue);
       expect(LanguageEngineManager.hasStructuralDiagnostics('main.py'), isTrue);
     });
 
