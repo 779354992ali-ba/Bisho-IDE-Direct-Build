@@ -37,8 +37,6 @@ import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.LinkOption
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
@@ -746,7 +744,7 @@ class MainActivity : FlutterActivity() {
                 // Existing users may have installed other language engines and project
                 // tools in this rootfs. Merge only missing files from the Python image:
                 // never overwrite an existing file and never touch APK's database/config.
-                val merged = mergeMissingLanguageRootfs(staging, root)
+                val merged = RootfsOverlayMerger.mergeMissing(staging, root)
                 staging.deleteRecursively()
                 return mapOf(
                     "success" to true,
@@ -766,74 +764,6 @@ class MainActivity : FlutterActivity() {
                 "entries" to count, "release" to expected, "message" to "تم التحقق من Alpine واستخراجه. لم يتم تثبيت PRoot أو Flutter أو SDK بعد.")
         } catch (error: Exception) {
             staging.deleteRecursively()
-            throw error
-        }
-    }
-
-    /**
-     * Add-only merge for an already installed language rootfs. Existing paths are
-     * immutable; APK state and volatile mount points are excluded. If any operation
-     * fails, remove only paths created by this invocation in reverse order.
-     */
-    private fun mergeMissingLanguageRootfs(sourceRoot: File, targetRoot: File): Pair<Int, Long> {
-        val source = sourceRoot.canonicalFile
-        val target = targetRoot.canonicalFile
-        if (!source.isDirectory || !target.isDirectory) {
-            throw IllegalStateException("تعذر التحقق من مجلدي Alpine قبل الدمج الآمن.")
-        }
-        val created = ArrayList<Path>()
-        var mergedFiles = 0
-        var mergedBytes = 0L
-        val excluded = listOf("dev", "proc", "sys", "run", "tmp", "etc/apk", "lib/apk/db", "var/cache/apk", "var/lib/apk")
-
-        fun isExcluded(relative: String): Boolean =
-            excluded.any { relative == it || relative.startsWith("$it/") }
-
-        fun mergeDirectory(from: File, into: File, relativeParent: String) {
-            val children = from.listFiles()?.sortedBy { it.name }
-                ?: throw IllegalStateException("تعذر قراءة ملفات Alpine المؤقتة: $from")
-            for (child in children) {
-                val relative = if (relativeParent.isEmpty()) child.name else "$relativeParent/${child.name}"
-                if (isExcluded(relative)) continue
-                val destination = File(into, child.name)
-                val destinationPath = destination.toPath()
-                val parentCanonical = destination.parentFile.canonicalFile
-                if (parentCanonical != target && !parentCanonical.path.startsWith(target.path + File.separator)) {
-                    throw SecurityException("مسار دمج Alpine يخرج من مجلد البيئة: $relative")
-                }
-                val exists = Files.exists(destinationPath, LinkOption.NOFOLLOW_LINKS)
-                if (exists) {
-                    // Recurse only into real directories. Never follow an existing symlink.
-                    if (child.isDirectory && !Files.isSymbolicLink(child.toPath()) &&
-                        Files.isDirectory(destinationPath, LinkOption.NOFOLLOW_LINKS)) {
-                        mergeDirectory(child, destination, relative)
-                    }
-                    continue
-                }
-                Files.createDirectories(destination.parentFile.toPath())
-                if (Files.isSymbolicLink(child.toPath())) {
-                    Files.createSymbolicLink(destinationPath, Files.readSymbolicLink(child.toPath()))
-                    created.add(destinationPath)
-                } else if (child.isDirectory) {
-                    Files.createDirectory(destinationPath)
-                    created.add(destinationPath)
-                    mergeDirectory(child, destination, relative)
-                } else if (child.isFile) {
-                    Files.copy(child.toPath(), destinationPath, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
-                    created.add(destinationPath)
-                    mergedFiles++
-                    mergedBytes += child.length()
-                }
-            }
-        }
-
-        try {
-            mergeDirectory(source, target, "")
-            return Pair(mergedFiles, mergedBytes)
-        } catch (error: Exception) {
-            for (path in created.asReversed()) {
-                try { Files.deleteIfExists(path) } catch (_: Exception) { }
-            }
             throw error
         }
     }
