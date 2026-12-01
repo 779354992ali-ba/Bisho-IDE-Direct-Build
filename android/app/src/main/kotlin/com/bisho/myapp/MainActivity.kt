@@ -737,7 +737,6 @@ class MainActivity : FlutterActivity() {
             if (!release.isFile || !shell.exists() || !apk.exists()) throw IllegalStateException("Alpine rootfs غير مكتمل؛ الملفات الأساسية مفقودة.")
             val expected = "3.23.8"
             if (!release.readText().trim().startsWith(expected)) throw SecurityException("إصدار Alpine داخل الأرشيف لا يطابق $expected.")
-            val expected = "3.23.8"
             if (root.exists()) {
                 val existingRelease = File(root, "etc/alpine-release")
                 if (!existingRelease.isFile || !existingRelease.readText().trim().startsWith(expected) ||
