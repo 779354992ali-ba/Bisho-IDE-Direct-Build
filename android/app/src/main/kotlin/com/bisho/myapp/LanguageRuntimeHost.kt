@@ -349,6 +349,27 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             2
         ).first == 0
 
+    /** Execute editor-supplied Python source in the installed Alpine runtime. */
+    fun executePython(source: String): Map<String, Any> {
+        if (source.length > 512 * 1024) {
+            throw IllegalArgumentException("ملف Python أكبر من الحد المسموح للتشغيل (512 KB).")
+        }
+        if (!pythonRuntimeAvailable()) {
+            throw IllegalStateException("محرك Python غير جاهز. افتح محركات اللغات وثبّت Python ثم أعد المحاولة.")
+        }
+        val encoded = java.util.Base64.getEncoder().encodeToString(source.toByteArray(Charsets.UTF_8))
+        // Base64 contains only shell-safe characters. The source is decoded inside
+        // Python, so quotes/newlines in user code cannot alter the host command.
+        val script = "python3 -c 'import base64; exec(compile(base64.b64decode(\"$encoded\"), \"<Bisho IDE>\", \"exec\"))'"
+        val result = run(script, 2)
+        return mapOf(
+            "success" to (result.first == 0),
+            "exitCode" to result.first,
+            "output" to result.second,
+            "runtime" to "python3"
+        )
+    }
+
     fun inspect(): Map<String, Any> {
         val installed = linkedMapOf<String, Boolean>()
         val states = linkedMapOf<String, String>()
