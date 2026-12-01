@@ -8,11 +8,21 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import java.util.concurrent.atomic.AtomicReference
+import org.json.JSONObject
+
+/** Structured failure details from the language-runtime installer. */
+internal class RuntimeOperationException(
+    message: String,
+    val stage: String,
+    val category: String,
+    val report: String
+) : IllegalStateException(message)
 
 /** Runtime package operations in a dedicated rootfs; never touches the build-engine rootfs. */
 internal class LanguageRuntimeHost(private val context: Context, private val onOutput: (String, Boolean) -> Unit = { _, _ -> }) {
     private val root = File(context.filesDir, "bisho-language-runtimes/rootfs/alpine-aarch64").canonicalFile
     private val temp = File(context.filesDir, "bisho-language-runtimes/tmp").canonicalFile
+    private val runtimeStateFile = File(context.filesDir, "bisho-language-runtimes/runtime-status.json")
     // APKINDEX writes use /var/cache/apk independently of --cache-dir on apk-tools.
     // Bind that guest path to a dedicated app-private directory so Android host
     // permissions and stale rootfs cache entries cannot block repository updates.
@@ -70,17 +80,30 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "else bootstrap_status=1; fi; " +
             "cp /tmp/bisho-apk-repositories.https /etc/apk/repositories; " +
             "[ \$bootstrap_status -eq 0 ] || exit \$bootstrap_status; fi; "
+        val smokeTest = RuntimeSmokeTests.script(id)
+            ?: throw IllegalStateException("لا يوجد اختبار تشغيل معتمد لهذا المحرك: " + id)
         val script = when (action) {
-            "install" -> apkBootstrap + certificateBootstrap + "apk --no-cache update && apk --no-cache add " + pkgs + " && " + spec.verify
-            "update" -> apkBootstrap + certificateBootstrap + "apk --no-cache update && apk --no-cache add --upgrade " + pkgs + " && " + spec.verify
+            "install" -> apkBootstrap + certificateBootstrap + "apk --no-cache update && apk --no-cache add " + pkgs + " && " + spec.verify + " && " + smokeTest
+            "update" -> apkBootstrap + certificateBootstrap + "apk --no-cache update && apk --no-cache add --upgrade " + pkgs + " && " + spec.verify + " && " + smokeTest
             "remove" -> "apk del " + pkgs
-            "check" -> "apk info -e " + pkgs + " >/dev/null 2>&1 && " + spec.verify
+            "check", "verify" -> "apk info -e " + pkgs + " >/dev/null 2>&1 && " + spec.verify + " && " + smokeTest
             else -> throw IllegalArgumentException("عملية المحرك غير مدعومة.")
         }
         val result = runWithRecovery(script, if (action == "install" || action == "update") 60 else 5)
-        if (result.first != 0) throw IllegalStateException("فشلت عملية " + action + " للمحرك " + id + " (رمز " + result.first + ").\n" + result.second.takeLast(5000))
-        val detail = if (spec.depth == "partial") "تم التحقق من توفر SDK وRuntime فقط؛ لم يتم بناء أو تشغيل مشروع .NET تجريبي." else "اجتاز المحرك فحص التشغيل المحدد."
-        return mapOf("success" to true, "runtimeId" to id, "action" to action, "license" to spec.license, "state" to if (spec.depth == "partial") "partial" else "works", "depth" to spec.depth, "detail" to detail, "output" to result.second.takeLast(12000))
+        if (result.first != 0) {
+            val failure = ApkFailureClassifier.classify(result.second)
+            val stage = ApkFailureClassifier.lastStage(result.second, action)
+            saveRuntimeState(id, "failed", spec.depth, failure.evidence)
+            throw RuntimeOperationException(
+                "فشلت عملية " + action + " للمحرك " + id + " (رمز " + result.first + "). التصنيف: " + failure.category.name,
+                stage, failure.category.name, result.second.takeLast(12000)
+            )
+        }
+        if (action == "remove") saveRuntimeState(id, null, spec.depth, "")
+        val state = if (spec.depth == "partial") "partial" else "works"
+        val detail = if (state == "partial") "تم التحقق من توفر SDK وRuntime فقط؛ لم يتم بناء أو تشغيل مشروع .NET تجريبي." else "اجتاز المحرك اختبار ترجمة/تشغيل فعلياً."
+        if (action != "remove") saveRuntimeState(id, state, spec.depth, detail)
+        return mapOf("success" to true, "runtimeId" to id, "action" to action, "license" to spec.license, "state" to if (action == "remove") "notInstalled" else state, "depth" to spec.depth, "detail" to detail, "output" to result.second.takeLast(12000))
     }
 
     /**
@@ -208,17 +231,30 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     fun inspect(): Map<String, Any> {
         val installed = linkedMapOf<String, Boolean>()
         val states = linkedMapOf<String, String>()
+        val saved = try { if (runtimeStateFile.isFile) JSONObject(runtimeStateFile.readText()) else JSONObject() } catch (_: Exception) { JSONObject() }
         for ((id, spec) in specs) {
             val pkgs = spec.packages.joinToString(" ") { quote(it) }
             val present = rootfsInstalled() && run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
             installed[id] = present
-            states[id] = if (!present) "notInstalled" else if (spec.depth == "partial") "partial" else "installed"
+            val savedState = saved.optJSONObject(id)?.optString("state")
+            states[id] = if (!present) "notInstalled" else savedState?.takeIf { it == "works" || it == "partial" || it == "failed" } ?: if (spec.depth == "partial") "partial" else "installed"
         }
         return mapOf("rootfsInstalled" to rootfsInstalled(), "installed" to installed, "states" to states)
     }
 
-    fun cancel() { active.getAndSet(null)?.destroyForcibly() }
+    private fun saveRuntimeState(id: String, state: String?, depth: String, detail: String) {
+        try {
+            runtimeStateFile.parentFile?.mkdirs()
+            val saved = if (runtimeStateFile.isFile) JSONObject(runtimeStateFile.readText()) else JSONObject()
+            if (state == null) saved.remove(id) else saved.put(id, JSONObject()
+                .put("state", state).put("depth", depth).put("detail", detail).put("testedAt", System.currentTimeMillis()))
+            runtimeStateFile.writeText(saved.toString())
+        } catch (_: Exception) {
+            // Runtime state is advisory; never fail an install because persistence failed.
+        }
+    }
 
+    fun cancel() { active.getAndSet(null)?.destroyForcibly() }
     /** Prepare writable APK database/cache paths on Android's app-owned filesystem.
      * PRoot's fake root does not grant Android host permissions; normalize only
      * directories inside this dedicated language rootfs before invoking apk.

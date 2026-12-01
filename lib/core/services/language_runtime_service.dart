@@ -6,6 +6,23 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+/// Structured failure from the native runtime host.
+class LanguageRuntimeException implements Exception {
+  const LanguageRuntimeException(this.message, {
+    this.stage = '',
+    this.category = '',
+    this.report = '',
+  });
+
+  final String message;
+  final String stage;
+  final String category;
+  final String report;
+
+  @override
+  String toString() => message;
+}
+
 class LanguageRuntimeService {
   static const _channel = MethodChannel('com.bisho.ide/language_runtimes');
   static const _rootfsUrl =
@@ -146,8 +163,11 @@ class LanguageRuntimeService {
       {'runtimeId': runtimeId, 'action': action},
     );
     if (result?['success'] != true) {
-      throw StateError(
+      throw LanguageRuntimeException(
         result?['message']?.toString() ?? 'فشلت عملية محرك اللغة.',
+        stage: result?['stage']?.toString() ?? '',
+        category: result?['category']?.toString() ?? '',
+        report: result?['report']?.toString() ?? '',
       );
     }
     return result ?? const <Object?, Object?>{};
