@@ -7,6 +7,7 @@ on:
       - fix/app-stream-rootfs-install
       - work/ten-phase-continuation
       - fix/apk-rootfs-native-database
+      - feature/python-editor-execution
   pull_request:
     branches:
       - work/ten-phase-continuation
