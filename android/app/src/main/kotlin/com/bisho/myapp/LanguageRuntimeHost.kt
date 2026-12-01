@@ -398,6 +398,15 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         if (!pythonRuntimeAvailable()) {
             throw IllegalStateException("محرك Python غير جاهز. ثبّت Python ثم أعد المحاولة.")
         }
+        // Flask is installed once into the app-private Alpine Python environment.
+        if (run("python3 -c 'import flask' ", 2).first != 0) {
+            val installFlask = run("python3 -m pip install --break-system-packages flask", 8)
+            if (installFlask.first != 0) {
+                throw IllegalStateException(
+                    "تعذر تجهيز Flask لمعاينة الواجهة.\n" + installFlask.second.takeLast(5000)
+                )
+            }
+        }
         stopPythonWebApp()
         if (!temp.exists() && !temp.mkdirs()) {
             throw IllegalStateException("تعذر إنشاء مساحة تشغيل تطبيق الويب.")
