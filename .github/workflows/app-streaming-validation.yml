@@ -219,7 +219,7 @@ jobs:
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.bisho.myapp' versionCode='1000337' versionName='1.0.337'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.bisho.myapp' versionCode='1000338' versionName='1.0.338'"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose "$APK"
@@ -231,17 +231,17 @@ jobs:
           test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "ERROR: APK signing certificate does not match installed production key."; exit 1; }
           echo "APK_SIGNING_CERTIFICATE_MATCHES_EXISTING_PRODUCTION"
           mkdir -p build/release-artifact
-          cp "$APK" build/release-artifact/Bisho-IDE-1.0.337+1000337.apk
+          cp "$APK" build/release-artifact/Bisho-IDE-1.0.338+1000338.apk
           cd build/release-artifact
-          sha256sum Bisho-IDE-1.0.337+1000337.apk > SHA256SUMS.txt
-          printf 'version=1.0.337+1000337\ncommit=%s\npackage=com.bisho.myapp\n' "$GITHUB_SHA" > BUILD_INFO.txt
+          sha256sum Bisho-IDE-1.0.338+1000338.apk > SHA256SUMS.txt
+          printf 'version=1.0.338+1000338\ncommit=%s\npackage=com.bisho.myapp\n' "$GITHUB_SHA" > BUILD_INFO.txt
 
       - name: Upload production Release APK
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: Bisho-IDE-Release-1.0.337-build1000337
+          name: Bisho-IDE-Release-1.0.338-build1000338
           path: |
-            build/release-artifact/Bisho-IDE-1.0.337+1000337.apk
+            build/release-artifact/Bisho-IDE-1.0.338+1000338.apk
             build/release-artifact/SHA256SUMS.txt
             build/release-artifact/BUILD_INFO.txt
           if-no-files-found: error
