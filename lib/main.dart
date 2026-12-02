@@ -5767,6 +5767,93 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  Future<void> _runProject() async {
+    if (projectUri == null || projectUri!.isEmpty) {
+      showMessage('اختر مجلد المشروع أولاً لتشغيل المشروع كاملاً');
+      await openProjectFolder();
+      if (!mounted || projectUri == null || projectUri!.isEmpty) return;
+    }
+
+    try {
+      final root = await safFiles.getItem(projectUri!);
+      if (root == null || !root.isDir) {
+        showMessage('تعذر الوصول إلى مجلد المشروع؛ اختره مرة أخرى');
+        return;
+      }
+      final entries = await collectSubtree(root);
+      final files = entries.where((entry) => !entry.isDir).toList();
+      final byName(String name) => files.where(
+        (entry) => entry.name.toLowerCase() == name.toLowerCase(),
+      ).firstOrNull;
+
+      // Flutter projects go through the existing real build workflow.
+      final pubspec = byName('pubspec.yaml');
+      if (pubspec != null) {
+        final pubspecFile = await safFiles.getItem(pubspec.uri);
+        if (pubspecFile != null) {
+          final text = utf8.decode(await safFiles.readFile(pubspec.uri), allowMalformed: true);
+          if (text.contains('flutter:')) {
+            openFlutterPreview();
+            return;
+          }
+        }
+      }
+
+      // Web projects are previewed from their real project root so CSS, scripts,
+      // images and relative resources remain available.
+      final html = byName('index.html') ?? byName('index.htm');
+      if (html != null) {
+        final htmlBytes = await safFiles.readFile(html.uri);
+        if (!mounted) return;
+        await Navigator.of(context).push(_DarkPageRoute<void>(
+          builder: (_) => HtmlPreviewScreen(
+            htmlCode: utf8.decode(htmlBytes, allowMalformed: true),
+            projectUri: projectUri,
+            htmlFileUri: html.uri,
+          ),
+        ));
+        return;
+      }
+
+      // Choose conventional Python entrypoints first, then another executable
+      // source file whose runtime is available in the language runtime catalog.
+      final entry = byName('main.py') ?? byName('app.py') ?? byName('run.py') ??
+          files.firstWhereOrNull((item) =>
+            LanguageEngineManager.extensionOf(item.name) == 'py' ||
+            LanguageEngineManager.runtimeIdForFile(item.name) != null);
+
+      if (entry == null) {
+        showMessage('لم أجد نقطة تشغيل معروفة. افتح ملف البداية من مستكشف المشروع ثم شغّله.');
+        return;
+      }
+
+      final source = utf8.decode(await safFiles.readFile(entry.uri), allowMalformed: true);
+      if (!mounted) return;
+      final existingIndex = tabs.indexWhere((tab) => tab.fileUri == entry.uri);
+      if (existingIndex >= 0) {
+        setState(() => activeIndex = existingIndex);
+      } else {
+        final extension = LanguageEngineManager.extensionOf(entry.name);
+        setState(() {
+          tabs.add(createTab(
+            fileName: entry.name,
+            language: detectLanguage(extension),
+            code: source,
+            fileUri: entry.uri,
+            parentUri: entry.parentUri,
+            isSaved: true,
+          ));
+          activeIndex = tabs.length - 1;
+        });
+      }
+      await saveTabStateSilently();
+      if (!mounted) return;
+      await openLanguagePreview();
+    } catch (error) {
+      showMessage('تعذر تشغيل المشروع: $error');
+    }
+  }
+
   Future<void> openLanguagePreview() async {
     final tab = activeTab;
     final engine = LanguageEngineManager.engineForFile(tab.fileName);
@@ -6633,7 +6720,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           action(Icons.folder_open_rounded, 'فتح مشروع', openProjectFolder),
           action(Icons.code_rounded, 'فتح المحرر', _openEditorFullScreen),
           action(Icons.preview_rounded, 'معاينة جميع اللغات', openLanguagePreview),
-          action(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview),
+          action(Icons.play_circle_fill_rounded, 'تشغيل المشروع', _runProject),
           action(Icons.language_rounded, 'معاينة الويب', _openWebPreview),
           action(Icons.build_circle_rounded, 'بناء Flutter وAPK', openFlutterPreview),
           action(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel),
@@ -6782,12 +6869,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               ),
             if (_showEditorWorkspace)
               IconButton(
-                onPressed: _openCommandPalette,
-                icon: const Icon(Icons.keyboard_command_key_rounded, color: Color(0xFF38BDF8)),
-                tooltip: 'لوحة الأوامر',
-              ),
-            if (_showEditorWorkspace)
-              IconButton(
                 onPressed: saveCurrentToDisk,
                 icon: const Icon(Icons.save_rounded),
                 tooltip: 'حفظ الملف',
@@ -6808,6 +6889,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     case 'open_project': openProjectFolder(); break;
                     case 'new_file': createNewTab(); break;
                     case 'open_file': openFile(); break;
+                    case 'run_project': _runProject(); break;
                     case 'preview': openLanguagePreview(); break;
                     case 'web': _openWebPreview(); break;
                     case 'build': openFlutterPreview(); break;
@@ -6823,6 +6905,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   _bishoMenuItem('new_file', Icons.note_add_rounded, 'ملف جديد'),
                   _bishoMenuItem('open_file', Icons.file_open_rounded, 'فتح ملف'),
                   const PopupMenuDivider(),
+                  _bishoMenuItem('run_project', Icons.play_circle_fill_rounded, 'تشغيل المشروع'),
                   _bishoMenuItem('preview', Icons.preview_rounded, 'معاينة اللغة الحالية'),
                   _bishoMenuItem('web', Icons.web_rounded, 'معاينة الويب'),
                   _bishoMenuItem('build', Icons.build_circle_rounded, 'بناء Flutter وAPK'),
@@ -7040,7 +7123,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final horizontal = width > 1040 ? (width - 1000) / 2 : width > 680 ? 28.0 : 14.0;
     final actions = <_DashboardAction>[
       _DashboardAction(Icons.preview_rounded, 'معاينة جميع اللغات', openLanguagePreview, cyan),
-      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview, green),
+      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', _runProject, green),
       _DashboardAction(Icons.build_circle_rounded, 'بناء Flutter وAPK', openFlutterPreview, violet),
       _DashboardAction(Icons.web_rounded, 'معاينة الويب', _openWebPreview, cyan),
       _DashboardAction(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel, amber),
@@ -7239,7 +7322,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final actions = <_DashboardAction>[
       _DashboardAction(Icons.code_rounded, 'فتح المحرر', _openEditorFullScreen, const Color(0xFFA78BFA)),
       _DashboardAction(Icons.preview_rounded, 'معاينة اللغة الحالية', openLanguagePreview, const Color(0xFF38BDF8)),
-      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview, const Color(0xFF34D399)),
+      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', _runProject, const Color(0xFF34D399)),
       _DashboardAction(Icons.build_circle_rounded, 'بناء Flutter وAPK', openFlutterPreview, const Color(0xFF60A5FA)),
       _DashboardAction(Icons.web_rounded, 'معاينة الويب', _openWebPreview, const Color(0xFF38BDF8)),
       _DashboardAction(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel, const Color(0xFFFBBF24)),
