@@ -11,6 +11,8 @@ class LanguageRuntimesScreen extends StatefulWidget {
 
 class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
   final Map<String,String> states={};
+  final TextEditingController searchController=TextEditingController();
+  String searchQuery='';
   final service=LanguageRuntimeService();
   final Map<String,bool> installed={};
   bool rootfs=false,loading=true,busy=false;
@@ -20,6 +22,12 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
 
   @override
   void initState(){super.initState();refresh();}
+
+  @override
+  void dispose(){
+    searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> refresh() async {
     try {
@@ -155,7 +163,14 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
 
   @override
   Widget build(BuildContext context){
-    final runtimes=LanguageRuntimeCatalog.runtimes;
+    final allRuntimes=LanguageRuntimeCatalog.runtimes;
+    final query=searchQuery.trim().toLowerCase();
+    final runtimes=query.isEmpty
+        ? allRuntimes
+        : allRuntimes.where((runtime)=>
+            runtime.name.toLowerCase().contains(query)||
+            runtime.id.toLowerCase().contains(query)||
+            runtime.description.toLowerCase().contains(query)).toList(growable:false);
     final count=installed.values.where((v)=>v).length;
     final colors=Theme.of(context).colorScheme;
     return Scaffold(
@@ -203,10 +218,38 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
             onPressed:()=>Clipboard.setData(ClipboardData(text:lastReport!)),
             icon:const Icon(Icons.copy_rounded,size:16),label:const Text('نسخ تقرير الفشل',style:TextStyle(fontSize:11)))),
           const SizedBox(height:16),
+          TextField(
+            controller:searchController,
+            textInputAction:TextInputAction.search,
+            onChanged:(value)=>setState(()=>searchQuery=value),
+            decoration:InputDecoration(
+              hintText:'ابحث عن لغة أو محرك...',
+              prefixIcon:const Icon(Icons.search_rounded),
+              suffixIcon:searchQuery.isEmpty?null:IconButton(
+                tooltip:'مسح البحث',
+                onPressed:()=>setState((){
+                  searchController.clear();
+                  searchQuery='';
+                }),
+                icon:const Icon(Icons.close_rounded),
+              ),
+            ),
+          ),
+          const SizedBox(height:12),
           Row(children:[const Expanded(child:Text('قائمة المحركات',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800))),
-            Text(runtimes.length.toString()+' لغة',style:TextStyle(color:colors.onSurfaceVariant,fontSize:11))]),
+            Text(runtimes.length.toString()+' / '+allRuntimes.length.toString()+' لغة',style:TextStyle(color:colors.onSurfaceVariant,fontSize:11))]),
           const SizedBox(height:8),
-          for(final runtime in runtimes) runtimeCard(runtime),
+          if(runtimes.isEmpty)
+            Padding(
+              padding:const EdgeInsets.symmetric(vertical:28),
+              child:Column(children:[
+                Icon(Icons.search_off_rounded,size:34,color:colors.onSurfaceVariant),
+                const SizedBox(height:8),
+                Text('لا توجد محركات تطابق البحث',style:TextStyle(color:colors.onSurfaceVariant)),
+              ]),
+            )
+          else
+            for(final runtime in runtimes) runtimeCard(runtime),
           const SizedBox(height:12),
           Container(
             padding:const EdgeInsets.all(14),
