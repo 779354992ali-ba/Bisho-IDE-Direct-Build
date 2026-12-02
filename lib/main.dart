@@ -7177,6 +7177,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     const cyan = Color(0xFF38BDF8);
     const green = Color(0xFF34D399);
     const amber = Color(0xFFFBBF24);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final pageHorizontalPadding = screenWidth > 1040
+        ? (screenWidth - 1000) / 2
+        : screenWidth > 680 ? 28.0 : 14.0;
     final tools = <_DashboardAction>[
       _DashboardAction(Icons.code_rounded, 'محرر الأكواد', _openEditorWorkspace, violet),
       _DashboardAction(Icons.play_circle_fill_rounded, 'معاينة وتشغيل المشاريع', openLanguagePreview, green),
@@ -7188,7 +7192,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return Container(
       color: const Color(0xFF070812),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
+        padding: EdgeInsets.fromLTRB(pageHorizontalPadding, 16, pageHorizontalPadding, 28),
         children: [
           Container(
             padding: const EdgeInsets.all(18),
@@ -7277,8 +7281,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     const cyan = Color(0xFF38BDF8);
     const green = Color(0xFF34D399);
     const amber = Color(0xFFFBBF24);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final pageHorizontalPadding = screenWidth > 1040
+        ? (screenWidth - 1000) / 2
+        : screenWidth > 680 ? 28.0 : 14.0;
     final actionWidth =
-        ((MediaQuery.sizeOf(context).width - 36) / 2).clamp(132.0, 180.0);
+        ((screenWidth - pageHorizontalPadding * 2 - 18) / 2).clamp(132.0, 220.0);
     Widget action(IconData icon, String label, VoidCallback callback, Color color) => SizedBox(
       width: actionWidth,
       child: OutlinedButton.icon(
@@ -7290,7 +7298,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
     return Container(
       color: const Color(0xFF070812),
-      child: ListView(padding: const EdgeInsets.fromLTRB(14, 18, 14, 28), children: [
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(pageHorizontalPadding, 18, pageHorizontalPadding, 28),
+        children: [
         const Text('إدارة المشاريع', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         const SizedBox(height: 5),
         const Text('أنشئ مشاريعك وافتحها ونظّم ملفاتها ونسخها الاحتياطية من مكان واحد.', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
