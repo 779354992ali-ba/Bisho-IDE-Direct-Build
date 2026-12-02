@@ -5831,25 +5831,26 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         }
       }
 
-      if (entry == null) {
+      final selectedEntry = entry;
+      if (selectedEntry == null) {
         showMessage('لم أجد نقطة تشغيل معروفة. افتح ملف البداية من مستكشف المشروع ثم شغّله.');
         return;
       }
 
-      final source = utf8.decode(await safFiles.readFile(entry.uri), allowMalformed: true);
+      final source = utf8.decode(await safFiles.readFile(selectedEntry.uri), allowMalformed: true);
       if (!mounted) return;
-      final existingIndex = tabs.indexWhere((tab) => tab.fileUri == entry.uri);
+      final existingIndex = tabs.indexWhere((tab) => tab.fileUri == selectedEntry.uri);
       if (existingIndex >= 0) {
         setState(() => activeIndex = existingIndex);
       } else {
-        final extension = LanguageEngineManager.extensionOf(entry.name);
+        final extension = LanguageEngineManager.extensionOf(selectedEntry.name);
         setState(() {
           tabs.add(createTab(
-            fileName: entry.name,
+            fileName: selectedEntry.name,
             language: detectLanguage(extension),
             code: source,
-            fileUri: entry.uri,
-            parentUri: entry.parentUri,
+            fileUri: selectedEntry.uri,
+            parentUri: selectedEntry.parentUri,
             isSaved: true,
           ));
           activeIndex = tabs.length - 1;
@@ -5857,12 +5858,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       await saveTabStateSilently();
       if (!mounted) return;
-      final runtimeId = LanguageEngineManager.runtimeIdForFile(entry.name);
+      final runtimeId = LanguageEngineManager.runtimeIdForFile(selectedEntry.name);
       if (runtimeId != null) {
         await Navigator.of(context).push(_DarkPageRoute<void>(
           builder: (_) => LanguageRuntimePreviewScreen(
             runtimeId: runtimeId,
-            fileName: entry.name,
+            fileName: selectedEntry.name,
             source: source,
           ),
         ));
