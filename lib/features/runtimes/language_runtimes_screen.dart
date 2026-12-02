@@ -267,16 +267,16 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
     };
     final languageIcon = switch (runtime.id) {
       'python' => Icons.terminal_rounded,
-      'node' => Icons.terminal_rounded,
-      'java' => Icons.coffee_rounded,
+      'node' => Icons.code_rounded,
+      'java' => Icons.memory_rounded,
       'php' => Icons.code_rounded,
-      'ruby' => Icons.diamond_rounded,
+      'ruby' => Icons.settings_rounded,
       'go' => Icons.speed_rounded,
       'rust' => Icons.settings_rounded,
       'clang' => Icons.memory_rounded,
-      'dotnet' => Icons.window_rounded,
+      'dotnet' => Icons.storage_rounded,
       'lua' => Icons.code_rounded,
-      'perl' => Icons.data_object_rounded,
+      'perl' => Icons.storage_rounded,
       'bash' => Icons.keyboard_rounded,
       _ => Icons.code_rounded,
     };
