@@ -183,7 +183,45 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
           const SizedBox(height:8),
           for(final runtime in runtimes) runtimeCard(runtime),
           const SizedBox(height:12),
-          Text('تتحقق Alpine من توقيع المستودعات الرسمية وبصمات الحزم وتبعياتها قبل التثبيت. المحركات غير المتوافقة مع ARM64 تبقى معطلة.',
+          Container(
+            padding:const EdgeInsets.all(14),
+            decoration:BoxDecoration(
+              borderRadius:BorderRadius.circular(16),
+              gradient:LinearGradient(
+                begin:Alignment.topRight,
+                end:Alignment.bottomLeft,
+                colors:[colors.primary.withValues(alpha:.16),colors.surfaceContainerHigh],
+              ),
+              border:Border.all(color:colors.primary.withValues(alpha:.28)),
+            ),
+            child:Row(children:[
+              Container(
+                width:42,height:42,
+                decoration:BoxDecoration(
+                  color:colors.primary.withValues(alpha:.12),
+                  borderRadius:BorderRadius.circular(12),
+                ),
+                child:Icon(Icons.tune_rounded,color:colors.primary),
+              ),
+              const SizedBox(width:11),
+              Expanded(child:Column(
+                crossAxisAlignment:CrossAxisAlignment.start,
+                children:[
+                  const Text('إدارة المحركات',style:TextStyle(fontWeight:FontWeight.w800)),
+                  const SizedBox(height:3),
+                  Text('تشخيص بيئة التشغيل ومراجعة حالة اللغات المثبتة',
+                    style:TextStyle(fontSize:10,color:colors.onSurfaceVariant)),
+                ],
+              )),
+              FilledButton.tonalIcon(
+                onPressed:busy?null:runDiagnostics,
+                icon:const Icon(Icons.health_and_safety_rounded,size:17),
+                label:const Text('تشخيص',style:TextStyle(fontSize:10)),
+              ),
+            ]),
+          ),
+          const SizedBox(height:12),
+          Text('تتحقق Alpine من توقيع المستودعات الرسمية وبصمات الحزم وتبعياتها قبل التثبيت.',
             style:TextStyle(fontSize:10,height:1.5,color:colors.onSurfaceVariant)),
         ],
       ),
