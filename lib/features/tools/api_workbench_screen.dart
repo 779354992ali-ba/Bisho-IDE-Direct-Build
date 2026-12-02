@@ -123,15 +123,15 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
   }
 
   InputDecoration _decoration(String label) => InputDecoration(
-    labelText: label, filled: true, fillColor: const Color(0xFF0A1424),
+    labelText: label, filled: true, fillColor: const Color(0xFF0E1022),
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
     contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
   );
 
   Widget _panel(String title, Widget child) => Container(
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: const Color(0xFF111D30),
-      borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF26374E))),
+    decoration: BoxDecoration(color: const Color(0xFF131629),
+      borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF2A2D4A))),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(title, style: const TextStyle(color: Color(0xFFE5EDF7), fontWeight: FontWeight.w800)),
       const SizedBox(height: 9), child,
@@ -142,9 +142,9 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
-      backgroundColor: const Color(0xFF080E19),
+      backgroundColor: const Color(0xFF070812),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101B2D), foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFF131629), foregroundColor: Colors.white,
         title: const Row(children: [Icon(Icons.api_rounded, color: Color(0xFF38BDF8)),
           SizedBox(width: 9), Text('مختبر واجهات API')]),
       ),
@@ -207,7 +207,7 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
             ]),
             Container(constraints: const BoxConstraints(minHeight: 110, maxHeight: 360),
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: const Color(0xFF050A12), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: const Color(0xFF070812), borderRadius: BorderRadius.circular(10)),
               child: SingleChildScrollView(child: SelectableText(
                 _response.isEmpty ? '(استجابة فارغة)' : _response,
                 textDirection: TextDirection.ltr,
