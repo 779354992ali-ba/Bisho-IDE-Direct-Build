@@ -237,7 +237,7 @@ class LanguageRuntimeService {
     var totalBytes = 0;
     for (final entry in files.entries) {
       final path = entry.key;
-      if (path.isEmpty || path.startsWith('/') || path.contains('\\\\') ||
+      if (path.isEmpty || path.startsWith('/') || path.contains('\\') ||
           path.split('/').any((part) => part.isEmpty || part == '.' || part == '..')) {
         throw const LanguageRuntimeException('يوجد مسار ملف غير آمن في المشروع.');
       }
