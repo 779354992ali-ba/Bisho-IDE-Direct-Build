@@ -1229,14 +1229,40 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     ]),
   );
 
-  Widget _localBuildInfoRow(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(children: [
-      SizedBox(width: 116, child: Text(label,
-        style: const TextStyle(color: _muted, fontSize: 11))),
-      Expanded(child: Text(value,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
-    ]),
+  Widget _localBuildInfoRow(String label, String value) => Container(
+    margin: const EdgeInsets.symmetric(vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+      color: const Color(0xFF181C32),
+      borderRadius: BorderRadius.circular(11),
+      border: Border.all(color: const Color(0x12FFFFFF)),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Flexible(
+          flex: 4,
+          child: Text(
+            label,
+            style: const TextStyle(color: _muted, fontSize: 10, height: 1.4),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 6,
+          child: Text(
+            value,
+            textAlign: TextAlign.start,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              height: 1.4,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 
   Widget _panel({required Widget child}) => Container(
