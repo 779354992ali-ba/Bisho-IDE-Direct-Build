@@ -408,7 +408,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         fun safePath(value: String): String {
             if (value.isBlank() || value.length > 240 || value.startsWith("/") ||
-                value.contains('\\\\') || value.split('/').any { it.isBlank() || it == "." || it == ".." }) {
+                value.contains('\\') || value.split('/').any { it.isBlank() || it == "." || it == ".." }) {
                 throw SecurityException("مسار ملف غير آمن في مشروع Python: $value")
             }
             return value
