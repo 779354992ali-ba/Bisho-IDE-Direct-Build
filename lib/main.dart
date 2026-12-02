@@ -5686,7 +5686,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         for (final child in children) {
           final name = child.name.trim();
           if (name.isEmpty || name == '.' || name == '..' ||
-              name.contains('/') || name.contains('\\\\')) {
+              name.contains('/') || name.contains('\\')) {
             continue;
           }
           final childPath = relativePath.isEmpty
