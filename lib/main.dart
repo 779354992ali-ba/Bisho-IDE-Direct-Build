@@ -6612,25 +6612,34 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             child: Row(
               children: [
                 Container(
-                  width: 46, height: 46,
+                  width: 48, height: 48,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(15),
                     gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                       colors: [Color(0xFF8B5CF6), Color(0xFF38BDF8)],
                     ),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x338B5CF6), blurRadius: 14),
+                    ],
                   ),
-                  child: const Icon(Icons.code_rounded, color: Colors.white, size: 28),
+                  alignment: Alignment.center,
+                  child: const Text('</>', style: TextStyle(
+                    color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900,
+                  )),
                 ),
                 const SizedBox(width: 12),
                 const Expanded(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Bisho IDE', style: TextStyle(
-                      color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900,
-                    )),
+                    Text.rich(TextSpan(children: [
+                      TextSpan(text: 'Bisho ', style: TextStyle(color: Colors.white)),
+                      TextSpan(text: 'IDE', style: TextStyle(color: Color(0xFFA78BFA))),
+                    ]), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
                     SizedBox(height: 3),
-                    Text('بيئة التطوير المتقدمة', style: TextStyle(
-                      color: Color(0xFF9BA3C2), fontSize: 10,
+                    Text('Code • Learn • Build', style: TextStyle(
+                      color: Color(0xFF9BA3C2), fontSize: 10, letterSpacing: .5,
                     )),
                   ],
                 )),
@@ -6798,17 +6807,40 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           shape: const Border(
             bottom: BorderSide(color: Color(0x14FFFFFF), width: 0.8),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.code_rounded, color: Color(0xFF38BDF8), size: 25),
-              SizedBox(width: 9),
-              Column(
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(11),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF8B5CF6), Color(0xFF38BDF8)],
+                  ),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x338B5CF6), blurRadius: 12),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: const Text('</>', style: TextStyle(
+                  color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900,
+                )),
+              ),
+              const SizedBox(width: 9),
+              const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Bisho IDE', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: 'Bisho ', style: TextStyle(color: Colors.white)),
+                    TextSpan(text: 'IDE', style: TextStyle(color: Color(0xFFA78BFA))),
+                  ]), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                   SizedBox(height: 1),
-                  Text('بيئة التطوير', style: TextStyle(color: Color(0xFF91A4BE), fontSize: 9, fontWeight: FontWeight.w500)),
+                  Text('Code • Learn • Build', style: TextStyle(
+                    color: Color(0xFF91A4BE), fontSize: 9, fontWeight: FontWeight.w600,
+                  )),
                 ],
               ),
             ],
@@ -7372,16 +7404,23 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         gradient: const LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: [Color(0xFF4C238A), Color(0xFF28245F), Color(0xFF0E526B)],
+          colors: [Color(0xFF5B2BA8), Color(0xFF34236F), Color(0xFF07536B)],
         ),
         border: Border.all(color: const Color(0x558B5CF6)),
         boxShadow: const [BoxShadow(color: Color(0x26038BCE), blurRadius: 22, offset: Offset(0, 8))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(width: 46, height: 46,
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), borderRadius: BorderRadius.circular(15)),
-            child: const Icon(Icons.code_rounded, color: Colors.white, size: 27)),
+          Container(width: 48, height: 48,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .10),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: Colors.white.withValues(alpha: .16)),
+            ),
+            alignment: Alignment.center,
+            child: const Text('</>', style: TextStyle(
+              color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900,
+            )),
           const SizedBox(width: 12),
           const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('ابدأ رحلتك في عالم البرمجة', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
