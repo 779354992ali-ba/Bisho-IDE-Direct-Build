@@ -580,6 +580,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int nextTabId = 1;
   int _explorerRevision = 0;
   int _dashboardToolTab = 0;
+  int _bottomNavigationIndex = 0;
   Future<List<Map<String, String>>>? _recentProjectsFuture;
   String _explorerFilter = '';
   String _explorerTypeFilter = 'all';
@@ -6942,6 +6943,37 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             const SizedBox(width: 4),
           ],
         ),
+        bottomNavigationBar: _editorFullScreen
+            ? null
+            : NavigationBar(
+                height: 64,
+                backgroundColor: const Color(0xFF131629),
+                indicatorColor: const Color(0x338B5CF6),
+                selectedIndex: _bottomNavigationIndex,
+                onDestinationSelected: _onBottomNavigationSelected,
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded, color: Color(0xFFA78BFA)),
+                    label: 'الرئيسية',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.folder_copy_outlined),
+                    selectedIcon: Icon(Icons.folder_copy_rounded, color: Color(0xFFA78BFA)),
+                    label: 'المشاريع',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.school_outlined),
+                    selectedIcon: Icon(Icons.school_rounded, color: Color(0xFFA78BFA)),
+                    label: 'الأكاديمية',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings_rounded, color: Color(0xFFA78BFA)),
+                    label: 'الإعدادات',
+                  ),
+                ],
+              ),
         body: Column(
           children: [
             if (_editorFullScreen)
@@ -9221,8 +9253,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
 
-  void _openProgrammingAcademy() {
-    Navigator.of(context).push(_DarkPageRoute<void>(
+  Future<void> _openProgrammingAcademy() async {
+    await Navigator.of(context).push(_DarkPageRoute<void>(
       builder: (_) => ProgrammingLearningScreen(
         onOpenInEditor: (language, fileName, code) async {
           if (!mounted) return;
@@ -9240,6 +9272,29 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         },
       ),
     ));
+  }
+
+  Future<void> _onBottomNavigationSelected(int index) async {
+    if (index == 0) {
+      setState(() => _bottomNavigationIndex = 0);
+      return;
+    }
+    setState(() => _bottomNavigationIndex = index);
+    try {
+      switch (index) {
+        case 1:
+          await showProjectManager();
+          break;
+        case 2:
+          await _openProgrammingAcademy();
+          break;
+        case 3:
+          await _showWorkspaceSettings();
+          break;
+      }
+    } finally {
+      if (mounted) setState(() => _bottomNavigationIndex = 0);
+    }
   }
 
   Future<void> _openLanguageRuntimes() async {
