@@ -5854,7 +5854,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             padding: const EdgeInsets.all(8),
             child: Text(
               filter.isEmpty ? 'المجلد فارغ' : 'لا توجد عناصر تطابق البحث',
-              style: TextStyle(color: const Color(0xFF8A949D)),
+              style: TextStyle(color: BishoColors.textMuted),
             ),
           );
         }
@@ -5879,8 +5879,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                         ? Icons.folder_special
                         : Icons.folder,
                     color: isSelectedDirectory
-                        ? const Color(0xFF2684D8)
-                        : const Color(0xFFF0B642),
+                        ? BishoColors.primary
+                        : BishoColors.primary,
                     size: 20,
                   ),
                   title: Text(
@@ -5890,7 +5890,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     style: TextStyle(
                       fontSize: 12,
                       color: isSelectedDirectory
-                          ? const Color(0xFF2684D8)
+                          ? BishoColors.primary
                           : null,
                       fontWeight: isSelectedDirectory
                           ? FontWeight.bold
@@ -6018,14 +6018,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return SizedBox(
       width: explorerWidth,
       child: Material(
-        color: const Color(0xFFFFFFFF),
+        color: BishoColors.surface,
         child: Row(
           textDirection: TextDirection.ltr,
           children: [
             SizedBox(
               width: 48,
               child: Container(
-                color: const Color(0xFFE0E0E0),
+                decoration: const BoxDecoration(
+                  color: BishoColors.surfaceHigh,
+                  border: Border(left: BorderSide(color: BishoColors.outline)),
+                ),
                 child: Column(
                   children: [
                     const SizedBox(height: 8),
@@ -6048,7 +6051,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     Container(
                       height: 54,
                       padding: const EdgeInsetsDirectional.only(start: 10, end: 5),
-                      color: const Color(0xFFF0F0F0),
+                      color: BishoColors.surfaceHigh,
                       child: Row(
                         children: [
                           const Icon(Icons.folder_rounded, color: Color(0xFFF2B84B), size: 22),
@@ -6108,7 +6111,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                             decoration: InputDecoration(
                               isDense: true,
                               filled: true,
-                              fillColor: const Color(0xFFF7F8F9),
+                              fillColor: BishoColors.surface,
                               hintText: 'بحث في الملفات...',
                               hintStyle: const TextStyle(color: Color(0xFF8A929A), fontSize: 11),
                               prefixIcon: const Icon(Icons.search, size: 17, color: Color(0xFF68737D)),
@@ -6263,7 +6266,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       child: Tooltip(
         message: tooltip,
         child: Material(
-          color: selected ? const Color(0xFFBFC2C5) : Colors.transparent,
+          color: selected ? BishoColors.primary.withValues(alpha: .16) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
@@ -6274,7 +6277,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               child: Icon(
                 icon,
                 size: 22,
-                color: selected ? const Color(0xFF26323D) : const Color(0xFF68727C),
+                color: selected ? BishoColors.primary : BishoColors.textMuted,
               ),
             ),
           ),
