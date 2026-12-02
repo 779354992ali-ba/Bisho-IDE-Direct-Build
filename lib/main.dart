@@ -6566,163 +6566,68 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Widget _buildNavigationDrawer() {
     const cyan = Color(0xFF38BDF8);
-    Widget section(String title) => Padding(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 7),
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: Text(title, style: const TextStyle(
-          color: Color(0xFFA78BFA), fontSize: 11,
-          fontWeight: FontWeight.w800, letterSpacing: .5,
-        )),
-      ),
-    );
-    Widget item(IconData icon, String label, VoidCallback action, {
-      Color color = cyan,
-      bool selected = false,
-    }) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      child: Material(
-        color: selected ? const Color(0xFF39216F) : Colors.transparent,
-        borderRadius: BorderRadius.circular(13),
-        child: ListTile(
-          dense: true,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-          leading: Icon(icon, color: color, size: 21),
-          title: Text(label, style: TextStyle(
-            color: selected ? Colors.white : const Color(0xFFDCE8F7),
-            fontSize: 13, fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-          )),
-          onTap: () {
-            Navigator.of(context).pop();
-            action();
-          },
-        ),
-      ),
+    Widget action(IconData icon, String label, VoidCallback callback) => ListTile(
+      dense: true,
+      leading: Icon(icon, color: cyan),
+      title: Text(label, style: const TextStyle(color: Color(0xFFE2E8F0))),
+      onTap: () { Navigator.of(context).pop(); callback(); },
     );
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0E1022), Color(0xFF070812)],
-        ),
-      ),
-      child: Column(
+      decoration: const BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        colors: [Color(0xFF11152A), Color(0xFF070812)],
+      )),
+      child: SafeArea(child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0x5538BDF8))),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 48, height: 48,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(15),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF8B5CF6), Color(0xFF38BDF8)],
-                    ),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x338B5CF6), blurRadius: 14),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text('</>', style: TextStyle(
-                    color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900,
-                  )),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(TextSpan(children: [
-                      TextSpan(text: 'Bisho ', style: TextStyle(color: Colors.white)),
-                      TextSpan(text: 'IDE', style: TextStyle(color: Color(0xFFA78BFA))),
-                    ]), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-                    SizedBox(height: 3),
-                    Text('Code • Learn • Build', style: TextStyle(
-                      color: Color(0xFF9BA3C2), fontSize: 10, letterSpacing: .5,
-                    )),
-                  ],
-                )),
-                IconButton(
-                  tooltip: 'إغلاق القائمة',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFFB8A7F8)),
-                ),
-              ],
-            ),
-          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF171B34),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0x558B5CF6)),
-              ),
-              child: Row(children: [
-                const Icon(Icons.folder_special_rounded, color: cyan, size: 24),
-                const SizedBox(width: 10),
-                Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('المشروع النشط', style: TextStyle(
-                      color: Color(0xFF91A4BE), fontSize: 10,
-                    )),
-                    const SizedBox(height: 3),
-                    Text(projectName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white,
-                        fontSize: 13, fontWeight: FontWeight.w800)),
-                  ],
-                )),
-                Container(width: 8, height: 8, decoration: const BoxDecoration(
-                  color: Color(0xFF34D399), shape: BoxShape.circle,
-                )),
-              ]),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                section('التنقل'),
-                item(Icons.home_rounded, 'الرئيسية', () => _selectPrimarySection(0), selected: _bottomNavigationIndex == 0 && !_showEditorWorkspace),
-                item(Icons.folder_copy_rounded, 'المشاريع والملفات', () => _selectPrimarySection(1), selected: _bottomNavigationIndex == 1),
-                item(Icons.code_rounded, 'المحرر', _openEditorWorkspace, selected: _showEditorWorkspace),
-                section('التطوير والتشغيل'),
-                item(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview,
-                  color: const Color(0xFF34D399)),
-                item(Icons.build_circle_rounded, 'البناء ومحرك Flutter', openFlutterPreview),
-                item(Icons.memory_rounded, 'محركات اللغات', _openLanguageRuntimes),
-                item(Icons.web_rounded, 'معاينة الويب', openLanguagePreview,
-                  color: const Color(0xFF38BDF8)),
-                item(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel),
-                section('الأدوات والإعدادات'),
-                item(Icons.widgets_rounded, 'جميع الأدوات', _openCommandPalette),
-                item(Icons.school_rounded, 'أكاديمية البرمجة', () => _selectPrimarySection(2), selected: _bottomNavigationIndex == 2),
-                item(Icons.tune_rounded, 'الإعدادات', () => _selectPrimarySection(3), selected: _bottomNavigationIndex == 3),
-                item(Icons.palette_rounded, 'تبديل المظهر', BishoThemeController.toggle),
-                item(Icons.info_outline_rounded, 'حول Bisho IDE', _showEditorInfoDialog),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
             child: Row(children: [
-              const Icon(Icons.circle, color: Color(0xFF34D399), size: 9),
-              const SizedBox(width: 8),
-              Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFF8FA8C4), fontSize: 10)),
+              Container(
+                width: 46, height: 46,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  gradient: const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF38BDF8)]),
+                ),
+                alignment: Alignment.center,
+                child: const Text('</>', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Bisho IDE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+                  SizedBox(height: 3),
+                  Text('مساحة تطوير المشاريع', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
+                ],
+              )),
+              IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close_rounded, color: Colors.white70)),
             ]),
           ),
+          const Divider(color: Color(0x2238BDF8), height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Text(projectName == 'لا يوجد مشروع' ? 'لا يوجد مشروع مفتوح' : projectName,
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+          ),
+          action(Icons.create_new_folder_rounded, 'إنشاء مشروع', createNewProject),
+          action(Icons.folder_open_rounded, 'فتح مشروع', openProjectFolder),
+          action(Icons.code_rounded, 'فتح المحرر', _openEditorFullScreen),
+          action(Icons.preview_rounded, 'معاينة جميع اللغات', openLanguagePreview),
+          action(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview),
+          action(Icons.language_rounded, 'معاينة الويب', _openWebPreview),
+          action(Icons.build_circle_rounded, 'بناء Flutter وAPK', openFlutterPreview),
+          action(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel),
+          action(Icons.memory_rounded, 'المحركات والمترجمات', _openLanguageRuntimes),
+          const Spacer(),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('سبع أدوات أساسية — ومساحة قابلة للتوسع',
+              textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 10)),
+          ),
         ],
-      ),
+      )),
     );
   }
 
@@ -6874,79 +6779,46 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               ),
             if (_showEditorWorkspace)
               PopupMenuButton<String>(
-              tooltip: 'المزيد من الأدوات',
-              icon: const Icon(Icons.more_vert_rounded),
-              onSelected: (value) {
-                if (value == 'new') createNewTab();
-                if (value == 'learning') {
-                  Navigator.of(context).push(_DarkPageRoute<void>(
-                    builder: (_) => ProgrammingLearningScreen(
-                      onOpenInEditor: (language, fileName, code) async {
-                        if (!mounted) return;
-                        setState(() {
-                          tabs.add(createTab(
-                            fileName: fileName,
-                            language: language,
-                            code: code,
-                          ));
-                          activeIndex = tabs.length - 1;
-                          status = 'تم فتح مشروع التعلم في المحرر';
-                        });
-                        saveTabStateSilently();
-                        Navigator.of(context).pop();
-                      },
-                    ),
-                  ));
-                }
-                if (value == 'new_project') createNewProject();
-                if (value == 'open') openFile();
-                if (value == 'runtimes') _openLanguageRuntimes();
-                if (value == 'folder') openProjectFolder();
-                if (value == 'projects') showProjectManager();
-                if (value == 'export') exportFile();
-                if (value == 'export_project') exportProjectArchive();
-                if (value == 'import_zip') importProjectArchive();
-                if (value == 'search') searchCode();
-                if (value == 'copy') copyCode();
-                if (value == 'saveall') saveAllTabs();
-                if (value == 'terminal') _showTerminalPanel();
-                if (value == 'complete') showCodeCompletions();
-                if (value == 'fullscreen') _openEditorFullScreen();
-                if (value == 'theme') BishoThemeController.toggle();
-                if (value == 'exit') _confirmApplicationExit();
-              },
-              itemBuilder: (context) => [
-                _bishoMenuItem('learning', Icons.school_rounded, 'تعلم لغات البرمجة'),
-                _bishoMenuItem('runtimes', Icons.memory_rounded, 'مترجمات ومحركات اللغات'),
-                const PopupMenuDivider(),
-                _bishoMenuItem('new', Icons.note_add_rounded, 'ملف جديد'),
-                _bishoMenuItem('new_project', Icons.create_new_folder_rounded, 'إنشاء مشروع جديد'),
-                _bishoMenuItem('open', Icons.file_open_rounded, 'فتح ملف'),
-                _bishoMenuItem('folder', Icons.folder_open_rounded, 'فتح مجلد مشروع'),
-                _bishoMenuItem('projects', Icons.workspaces_rounded, 'مدير المشاريع الذكي'),
-                const PopupMenuDivider(),
-                _bishoMenuItem('export', Icons.download_rounded, 'تصدير الملف'),
-                _bishoMenuItem('export_project', Icons.archive_rounded, 'تصدير المشروع ZIP كاملاً'),
-                _bishoMenuItem('import_zip', Icons.unarchive_rounded, 'استيراد مشروع ZIP'),
-                const PopupMenuDivider(),
-                _bishoMenuItem('search', Icons.search_rounded, 'بحث'),
-                _bishoMenuItem('copy', Icons.copy_rounded, 'نسخ الكود'),
-                _bishoMenuItem('complete', Icons.auto_awesome_rounded, 'الإكمال التلقائي'),
-                _bishoMenuItem('saveall', Icons.save_rounded, 'حفظ جميع الملفات'),
-                _bishoMenuItem('terminal', Icons.terminal_rounded, 'فتح الطرفية'),
-                _bishoMenuItem('fullscreen', Icons.fullscreen_rounded, 'فتح المحرر في شاشة كاملة'),
-                _bishoMenuItem('theme', Icons.palette_outlined, 'تبديل المظهر'),
-                const PopupMenuDivider(),
-                _bishoMenuItem('exit', Icons.exit_to_app_rounded, 'الخروج من التطبيق', color: Colors.orangeAccent),
-              ],
-            ),
+                tooltip: 'أدوات مساحة العمل',
+                icon: const Icon(Icons.more_vert_rounded),
+                onSelected: (value) {
+                  switch (value) {
+                    case 'new_project': createNewProject(); break;
+                    case 'open_project': openProjectFolder(); break;
+                    case 'new_file': createNewTab(); break;
+                    case 'open_file': openFile(); break;
+                    case 'preview': openLanguagePreview(); break;
+                    case 'web': _openWebPreview(); break;
+                    case 'build': openFlutterPreview(); break;
+                    case 'terminal': _showTerminalPanel(); break;
+                    case 'runtimes': _openLanguageRuntimes(); break;
+                    case 'save': saveCurrentToDisk(); break;
+                    case 'save_all': saveAllTabs(); break;
+                  }
+                },
+                itemBuilder: (context) => [
+                  _bishoMenuItem('new_project', Icons.create_new_folder_rounded, 'مشروع جديد'),
+                  _bishoMenuItem('open_project', Icons.folder_open_rounded, 'فتح مشروع'),
+                  _bishoMenuItem('new_file', Icons.note_add_rounded, 'ملف جديد'),
+                  _bishoMenuItem('open_file', Icons.file_open_rounded, 'فتح ملف'),
+                  const PopupMenuDivider(),
+                  _bishoMenuItem('preview', Icons.preview_rounded, 'معاينة اللغة الحالية'),
+                  _bishoMenuItem('web', Icons.web_rounded, 'معاينة الويب'),
+                  _bishoMenuItem('build', Icons.build_circle_rounded, 'بناء Flutter وAPK'),
+                  _bishoMenuItem('terminal', Icons.terminal_rounded, 'الطرفية'),
+                  _bishoMenuItem('runtimes', Icons.memory_rounded, 'محركات ومترجمات اللغات'),
+                  const PopupMenuDivider(),
+                  _bishoMenuItem('save', Icons.save_rounded, 'حفظ الملف'),
+                  _bishoMenuItem('save_all', Icons.save_as_rounded, 'حفظ جميع الملفات'),
+                ],
+              ),
             const SizedBox(width: 4),
           ],
         ),
         bottomNavigationBar: _editorFullScreen
             ? null
             : NavigationBar(
-                height: 64,
+                height: 66,
                 backgroundColor: const Color(0xFF131629),
                 indicatorColor: const Color(0x338B5CF6),
                 selectedIndex: _bottomNavigationIndex,
@@ -6958,19 +6830,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     label: 'الرئيسية',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.folder_copy_outlined),
-                    selectedIcon: Icon(Icons.folder_copy_rounded, color: Color(0xFFA78BFA)),
-                    label: 'المشاريع',
+                    icon: Icon(Icons.code_outlined),
+                    selectedIcon: Icon(Icons.code_rounded, color: Color(0xFFA78BFA)),
+                    label: 'مساحة العمل',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.school_outlined),
-                    selectedIcon: Icon(Icons.school_rounded, color: Color(0xFFA78BFA)),
-                    label: 'الأكاديمية',
+                    icon: Icon(Icons.preview_outlined),
+                    selectedIcon: Icon(Icons.preview_rounded, color: Color(0xFFA78BFA)),
+                    label: 'المعاينة',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings_rounded, color: Color(0xFFA78BFA)),
-                    label: 'الإعدادات',
+                    icon: Icon(Icons.memory_outlined),
+                    selectedIcon: Icon(Icons.memory_rounded, color: Color(0xFFA78BFA)),
+                    label: 'المحركات',
                   ),
                 ],
               ),
@@ -7118,56 +6990,22 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   Widget _buildPrimarySection(EditorTab tab) {
-    switch (_bottomNavigationIndex) {
-      case 1:
-        return _buildProjectsSection();
-      case 2:
-        return ProgrammingLearningScreen(
-          onOpenInEditor: (language, fileName, code) async {
-            if (!mounted) return;
-            setState(() {
-              tabs.add(createTab(fileName: fileName, language: language, code: code));
-              activeIndex = tabs.length - 1;
-              status = 'تم فتح مشروع التعلم في المحرر';
-              _showEditorWorkspace = true;
-              _bottomNavigationIndex = 0;
-            });
-            saveTabStateSilently();
-          },
-        );
-      case 3:
-        return BishoSettingsScreen(
-          initialFontSize: _editorFontSize,
-          initialExplorerVisible: explorerVisible,
-          onSaveWorkspace: (fontSize, showExplorer) async {
-            if (!mounted) return;
-            setState(() {
-              _editorFontSize = fontSize.clamp(10.0, 24.0).toDouble();
-              explorerVisible = showExplorer;
-            });
-            await _saveEditorPreferences();
-          },
-          onOpenBuildSettings: openFlutterPreview,
-          onAbout: _showEditorInfoDialog,
-          onLanguageGuide: _showLanguageCapabilities,
-        );
-      default:
-        return _buildHomeSection(tab);
-    }
+    if (_bottomNavigationIndex == 1) return _buildToolsDashboard(tab);
+    return _buildHomeSection(tab);
   }
 
   void _openEditorWorkspace() {
     if (!mounted) return;
     setState(() {
       _showEditorWorkspace = true;
-      _bottomNavigationIndex = 0;
+      _bottomNavigationIndex = 1;
     });
   }
 
   void _selectPrimarySection(int index) {
     if (!mounted) return;
     setState(() {
-      _showEditorWorkspace = false;
+      _showEditorWorkspace = index == 1;
       _bottomNavigationIndex = index;
     });
   }
@@ -7177,90 +7015,114 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     const cyan = Color(0xFF38BDF8);
     const green = Color(0xFF34D399);
     const amber = Color(0xFFFBBF24);
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final pageHorizontalPadding = screenWidth > 1040
-        ? (screenWidth - 1000) / 2
-        : screenWidth > 680 ? 28.0 : 14.0;
-    final tools = <_DashboardAction>[
-      _DashboardAction(Icons.code_rounded, 'محرر الأكواد', _openEditorWorkspace, violet),
-      _DashboardAction(Icons.play_circle_fill_rounded, 'معاينة وتشغيل المشاريع', openLanguagePreview, green),
-      _DashboardAction(Icons.school_rounded, 'الأكاديمية التعليمية', () => _selectPrimarySection(2), amber),
-      _DashboardAction(Icons.memory_rounded, 'المترجمات والمحركات', _openLanguageRuntimes, violet),
-      _DashboardAction(Icons.folder_copy_rounded, 'إدارة الملفات والمشاريع', () => _selectPrimarySection(1), amber),
-      _DashboardAction(Icons.grid_view_rounded, 'المزيد من الأدوات', _openCommandPalette, cyan),
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontal = width > 1040 ? (width - 1000) / 2 : width > 680 ? 28.0 : 14.0;
+    final actions = <_DashboardAction>[
+      _DashboardAction(Icons.preview_rounded, 'معاينة جميع اللغات', openLanguagePreview, cyan),
+      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview, green),
+      _DashboardAction(Icons.build_circle_rounded, 'بناء Flutter وAPK', openFlutterPreview, violet),
+      _DashboardAction(Icons.web_rounded, 'معاينة الويب', _openWebPreview, cyan),
+      _DashboardAction(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel, amber),
+      _DashboardAction(Icons.code_rounded, 'المحرر', _openEditorFullScreen, violet),
+      _DashboardAction(Icons.memory_rounded, 'محركات ومترجمات اللغات', _openLanguageRuntimes, green),
     ];
     return Container(
       color: const Color(0xFF070812),
       child: ListView(
-        padding: EdgeInsets.fromLTRB(pageHorizontalPadding, 16, pageHorizontalPadding, 28),
+        padding: EdgeInsets.fromLTRB(horizontal, 18, horizontal, 28),
         children: [
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(24),
               gradient: const LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: [Color(0xFF5B2BA8), Color(0xFF34236F), Color(0xFF07536B)],
+                begin: Alignment.topRight, end: Alignment.bottomLeft,
+                colors: [Color(0xFF512B91), Color(0xFF24264F), Color(0xFF07536B)],
               ),
               border: Border.all(color: const Color(0x558B5CF6)),
-              boxShadow: const [BoxShadow(color: Color(0x26038BCE), blurRadius: 22, offset: Offset(0, 8))],
+              boxShadow: const [BoxShadow(color: Color(0x26038BCE), blurRadius: 24, offset: Offset(0, 8))],
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('ابدأ رحلتك في عالم البرمجة', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              const Text('أهلاً بك في Bisho IDE — بيئة تطوير متكاملة بين يديك', style: TextStyle(color: Color(0xFFC5D8EF), fontSize: 11, height: 1.4)),
-              const SizedBox(height: 15),
-              FilledButton.icon(
-                onPressed: _openEditorWorkspace,
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('ابدأ الآن وافتح المحرر'),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7C3AED), foregroundColor: Colors.white),
-              ),
+              const Text('مساحة عملك البرمجية',
+                style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 7),
+              const Text('اكتب الكود، شغّل مشروعك، شاهد النتيجة، ثم ابنِ تطبيقك.',
+                style: TextStyle(color: Color(0xFFD3DDF0), fontSize: 12, height: 1.6)),
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: FilledButton.icon(
+                  onPressed: _openEditorFullScreen,
+                  icon: const Icon(Icons.code_rounded), label: const Text('فتح المحرر'),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7C3AED),
+                    foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)),
+                )),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(tooltip: 'إنشاء مشروع', onPressed: createNewProject,
+                  icon: const Icon(Icons.create_new_folder_rounded)),
+                IconButton.filledTonal(tooltip: 'فتح مشروع', onPressed: openProjectFolder,
+                  icon: const Icon(Icons.folder_open_rounded)),
+              ]),
               const SizedBox(height: 8),
-              Text(projectName == 'لا يوجد مشروع' ? 'لا يوجد مشروع مفتوح حالياً' : 'المشروع الحالي: $projectName', style: const TextStyle(color: Color(0xFFD8E8F8), fontSize: 11)),
+              Text(projectName == 'لا يوجد مشروع' ? 'افتح مشروعاً أو أنشئ مشروعاً جديداً للبدء' : 'المشروع الحالي: $projectName',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFD8E8F8), fontSize: 11)),
             ]),
           ),
-          const SizedBox(height: 20),
-          _dashboardSectionTitle(Icons.auto_awesome_rounded, 'أدوات التطوير'),
-          const SizedBox(height: 10),
+          const SizedBox(height: 22),
+          _dashboardSectionTitle(Icons.developer_mode_rounded, 'أدوات التطوير الأساسية'),
+          const SizedBox(height: 12),
           LayoutBuilder(builder: (context, constraints) {
-            final columns = BishoResponsiveLayout.dashboardColumns(constraints.maxWidth);
+            final columns = constraints.maxWidth < 390 ? 2 : BishoResponsiveLayout.dashboardColumns(constraints.maxWidth);
             return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: tools.length,
+              shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+              itemCount: actions.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.2,
+                crossAxisCount: columns, crossAxisSpacing: 10, mainAxisSpacing: 10,
+                childAspectRatio: constraints.maxWidth < 390 ? 1.12 : 1.24,
               ),
-              itemBuilder: (context, index) => _dashboardToolCard(tools[index]),
+              itemBuilder: (context, index) => _dashboardToolCard(actions[index]),
             );
           }),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           _dashboardPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Icon(Icons.history_rounded, color: violet, size: 19),
+              const Icon(Icons.folder_special_rounded, color: cyan, size: 19),
               const SizedBox(width: 8),
-              const Expanded(child: Text('أحدث المشاريع', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
-              TextButton(onPressed: () => _selectPrimarySection(1), child: const Text('عرض الكل')),
+              const Expanded(child: Text('المشروع النشط', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
+              TextButton(onPressed: openProjectFolder, child: const Text('فتح مشروع')),
             ]),
+            Text(projectName == 'لا يوجد مشروع' ? 'لم يتم فتح مشروع بعد' : projectName,
+              style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12)),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: createNewProject,
+                icon: const Icon(Icons.add_rounded), label: const Text('مشروع جديد'))),
+              const SizedBox(width: 8),
+              Expanded(child: OutlinedButton.icon(onPressed: openFile,
+                icon: const Icon(Icons.file_open_rounded), label: const Text('فتح ملف'))),
+            ]),
+          ])),
+          const SizedBox(height: 12),
+          _dashboardPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('المشاريع الأخيرة', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
             FutureBuilder<List<Map<String, String>>>(
               future: _recentProjectsFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+                  return const Padding(padding: EdgeInsets.all(12),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
                 }
                 final recent = snapshot.data ?? const <Map<String, String>>[];
-                if (recent.isEmpty) return const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('ستظهر هنا المشاريع التي تفتحها لاحقاً.', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11)));
-                return Column(children: recent.take(3).map((item) {
+                if (recent.isEmpty) return const Padding(padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Text('ستظهر هنا المشاريع التي تفتحها لاحقاً.',
+                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11)));
+                return Column(children: recent.take(4).map((item) {
                   final uri = item['uri'] ?? '';
                   final name = item['name'] ?? 'مشروع';
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.folder_special_rounded, color: violet),
+                    leading: const Icon(Icons.folder_rounded, color: violet),
                     title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: const Text('مشروع حديث', style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
                     trailing: const Icon(Icons.chevron_left_rounded),
@@ -7270,7 +7132,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               },
             ),
           ])),
-          const SizedBox(height: 12),
         ],
       ),
     );
@@ -7352,389 +7213,64 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   Widget _buildToolsDashboard(EditorTab tab) {
-    final selection = tab.controller.selection;
-    final cursorOffset = selection.isValid
-        ? selection.extentOffset.clamp(0, tab.controller.text.length).toInt()
-        : tab.controller.text.length;
-    final cursorPosition = _cursorLineColumn(tab.controller.text, cursorOffset);
-    const cyan = Color(0xFF38BDF8);
-    const blue = Color(0xFF60A5FA);
-    const violet = Color(0xFFA78BFA);
-    const green = Color(0xFF34D399);
-    const amber = Color(0xFFFBBF24);
-    const red = Color(0xFFFB7185);
-
-    // Keep every existing command reachable; this is a presentation-only
-    // regrouping. Action callbacks and their underlying services are unchanged.
-    final projectActions = <_DashboardAction>[
-      _DashboardAction(Icons.create_new_folder_rounded, 'إنشاء مشروع', createNewProject, cyan),
-      _DashboardAction(Icons.folder_open_rounded, 'فتح مجلد مشروع', openProjectFolder, cyan),
-      _DashboardAction(Icons.workspaces_rounded, 'مدير المشاريع الذكي', showProjectManager, violet),
-      _DashboardAction(Icons.account_tree_rounded, 'GitHub وربط المستودع', _openGitHubManager, green),
-      _DashboardAction(Icons.drive_folder_upload_rounded, 'استيراد مشروع', importExistingProject, green),
-      _DashboardAction(Icons.note_add_rounded, 'ملف جديد', createNewTab, cyan),
-      _DashboardAction(Icons.file_open_rounded, 'فتح ملف', openFile, cyan),
-      _DashboardAction(Icons.save_rounded, 'حفظ الملف', saveCurrentToDisk, cyan),
-      _DashboardAction(Icons.save_as_rounded, 'حفظ جميع الملفات', saveAllTabs, green),
-      _DashboardAction(Icons.download_rounded, 'تصدير ملف', exportFile, blue),
-      _DashboardAction(Icons.archive_rounded, 'تصدير المشروع ZIP', exportProjectArchive, blue),
-      _DashboardAction(Icons.unarchive_rounded, 'استيراد مشروع ZIP', importProjectArchive, green),
-      _DashboardAction(Icons.backup_rounded, 'إنشاء نسخة احتياطية', exportProjectBackup, green),
-      _DashboardAction(Icons.settings_backup_restore_rounded, 'استعادة نسخة احتياطية', restoreProjectBackup, green),
-      _DashboardAction(Icons.history_rounded, 'سجل النسخ الاحتياطية', manageProjectBackups, green),
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontal = width > 1040 ? (width - 1000) / 2 : width > 680 ? 28.0 : 12.0;
+    final actions = <_DashboardAction>[
+      _DashboardAction(Icons.code_rounded, 'فتح المحرر', _openEditorFullScreen, const Color(0xFFA78BFA)),
+      _DashboardAction(Icons.preview_rounded, 'معاينة اللغة الحالية', openLanguagePreview, const Color(0xFF38BDF8)),
+      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview, const Color(0xFF34D399)),
+      _DashboardAction(Icons.build_circle_rounded, 'بناء Flutter وAPK', openFlutterPreview, const Color(0xFF60A5FA)),
+      _DashboardAction(Icons.web_rounded, 'معاينة الويب', _openWebPreview, const Color(0xFF38BDF8)),
+      _DashboardAction(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel, const Color(0xFFFBBF24)),
+      _DashboardAction(Icons.memory_rounded, 'المحركات والمترجمات', _openLanguageRuntimes, const Color(0xFF34D399)),
     ];
-
-    final buildActions = <_DashboardAction>[
-      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview, green),
-      _DashboardAction(Icons.build_circle_rounded, 'مركز البناء والمحرك', openFlutterPreview, blue),
-      _DashboardAction(Icons.memory_rounded, 'مدير محركات اللغات', _openLanguageRuntimes, violet),
-    ];
-
-    final editingActions = <_DashboardAction>[
-      _DashboardAction(Icons.search_rounded, 'البحث في الكود', searchCode, cyan),
-      _DashboardAction(Icons.vertical_split_rounded, 'تقسيم المحرر', _openSplitEditor, violet),
-      _DashboardAction(Icons.find_replace_rounded, 'البحث والاستبدال', () => searchCode(startInReplaceMode: true), violet),
-      _DashboardAction(Icons.manage_search_rounded, 'بحث متقدم (Regex)', _openAdvancedSearch, cyan),
-      _DashboardAction(Icons.undo_rounded, 'تراجع', undoCodeEdit, red),
-      _DashboardAction(Icons.redo_rounded, 'إعادة', redoCodeEdit, green),
-      _DashboardAction(Icons.auto_awesome_rounded, 'الإكمال التلقائي', showCodeCompletions, violet),
-      _DashboardAction(Icons.copy_all_rounded, 'تكرار الأسطر', duplicateSelectedLines, cyan),
-      _DashboardAction(Icons.arrow_upward_rounded, 'نقل السطر لأعلى', moveCurrentLineUp, cyan),
-      _DashboardAction(Icons.arrow_downward_rounded, 'نقل السطر لأسفل', moveCurrentLineDown, cyan),
-      _DashboardAction(Icons.comment_rounded, 'تعليق أو إلغاء التعليق', toggleSelectedLineComments, green),
-      _DashboardAction(Icons.compare_arrows_rounded, 'الانتقال للقوس المطابق', jumpToMatchingBracket, cyan),
-      _DashboardAction(Icons.copy_rounded, 'نسخ الكود', copyCode, blue),
-      _DashboardAction(Icons.text_increase_rounded, 'تكبير خط المحرر', () => changeEditorFontSize(1), cyan),
-      _DashboardAction(Icons.text_decrease_rounded, 'تصغير خط المحرر', () => changeEditorFontSize(-1), cyan),
-      _DashboardAction(Icons.difference_rounded, 'مقارنة النص', _openTextDiffDialog, violet),
-    ];
-
-    final qualityActions = <_DashboardAction>[
-      _DashboardAction(Icons.auto_fix_high_rounded, 'مساعد إصلاح الأخطاء', _openDiagnosticsPanel, amber),
-      _DashboardAction(Icons.auto_fix_high_rounded, 'إصلاحات مقترحة بمعاينة', _openFixAssistant, amber),
-      _DashboardAction(Icons.format_align_left_rounded, 'تنسيق الكود', _openFormatPreview, cyan),
-      _DashboardAction(Icons.restore_rounded, 'سجل إصدارات الملف', _openVersionHistory, green),
-      _DashboardAction(Icons.health_and_safety_rounded, 'فحص جودة المشروع', _openProjectInsightsPanel, green),
-      _DashboardAction(Icons.extension_rounded, 'الإضافات والأدوات المدمجة', _showPluginsHub, blue),
-      _DashboardAction(Icons.account_tree_rounded, 'مستكشف شجرة Widgets', _openWidgetTreeInspector, cyan),
-      _DashboardAction(Icons.inventory_2_rounded, 'مدير حزم Flutter وDart', _openFlutterPackageManager, blue),
-      _DashboardAction(Icons.smart_toy_rounded, 'مساعد الكود المحلي', _openLocalCodeAssistant, violet),
-      _DashboardAction(Icons.api_rounded, 'مختبر واجهات API', () {
-        Navigator.of(context).push(_DarkPageRoute<void>(
-          builder: (_) => const ApiWorkbenchScreen(),
-        ));
-      }, blue),
-      _DashboardAction(Icons.code_rounded, 'اللغات والقدرات المدعومة', _showLanguageCapabilities, cyan),
-      _DashboardAction(Icons.info_outline_rounded, 'معلومات المحرر', _showEditorInfoDialog, blue),
-    ];
-
-    final preferenceActions = <_DashboardAction>[
-      _DashboardAction(Icons.tune_rounded, 'إعدادات مساحة العمل', _showWorkspaceSettings, blue),
-      _DashboardAction(Icons.palette_rounded, 'تبديل المظهر الفاتح والداكن', _showDashboardThemeInfo, violet),
-      _DashboardAction(Icons.bug_report_outlined, 'لوحة المشكلات', _openDiagnosticsPanel, amber),
-    ];
-
-    final allActions = <_DashboardAction>[
-      ...projectActions,
-      ...buildActions,
-      ...editingActions,
-      ...qualityActions,
-      ...preferenceActions,
-    ];
-
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final workspaceHorizontalPadding = screenWidth > 1120
-        ? (screenWidth - 1080) / 2
-        : screenWidth > 720 ? 28.0 : 14.0;
-    final quickActions = <_DashboardAction>[
-      _DashboardAction(Icons.code_rounded, 'محرر الأكواد', _openEditorFullScreen, violet),
-      _DashboardAction(Icons.play_circle_fill_rounded, 'معاينة وتشغيل المشاريع', openLanguagePreview, green),
-      _DashboardAction(Icons.school_rounded, 'الأكاديمية التعليمية', _openProgrammingAcademy, amber),
-      _DashboardAction(Icons.extension_rounded, 'المترجمات والمحركات', _openLanguageRuntimes, violet),
-      _DashboardAction(Icons.folder_copy_rounded, 'إدارة الملفات', showProjectManager, amber),
-      _DashboardAction(Icons.grid_view_rounded, 'المزيد من الأدوات', _openCommandPalette, cyan),
-    ];
-
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0E1022), Color(0xFF090B18), Color(0xFF070812)],
-          stops: [0, .38, 1],
-        ),
-      ),
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(workspaceHorizontalPadding, 12, workspaceHorizontalPadding, 30),
-        children: [
-          _dashboardFileStrip(tab),
-          if (_splitTabId != null) ...[
-            const SizedBox(height: 12),
-            _buildSplitEditorPanel(),
-          ],
-          const SizedBox(height: 13),
-          _dashboardHero(tab),
-          const SizedBox(height: 16),
-          _dashboardSectionTitle(Icons.auto_awesome_rounded, 'أدوات التطوير'),
-          const SizedBox(height: 11),
-          LayoutBuilder(builder: (context, constraints) {
-            final columns = BishoResponsiveLayout.dashboardColumns(
-              constraints.maxWidth,
-            );
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: quickActions.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.22,
-              ),
-              itemBuilder: (context, index) =>
-                  _dashboardToolCard(quickActions[index]),
-            );
-          }),
-          const SizedBox(height: 18),
-          _dashboardPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: cyan.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: const Icon(Icons.code_rounded, color: cyan, size: 23),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('مساحة العمل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 3),
-                      Text(
-                        projectName == 'لا يوجد مشروع' ? 'ابدأ مشروعاً جديداً أو افتح ملفاتك' : projectName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF9BAFCB)),
-                      ),
-                    ],
-                  )),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: tab.isSaved ? green.withValues(alpha: .12) : amber.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.circle, size: 7, color: tab.isSaved ? green : amber),
-                      const SizedBox(width: 6),
-                      Text(tab.isSaved ? 'محفوظ' : 'غير محفوظ',
-                        style: TextStyle(fontSize: 10, color: tab.isSaved ? green : amber, fontWeight: FontWeight.w700)),
-                    ]),
-                  ),
-                ]),
-                const SizedBox(height: 14),
-                Row(children: [
-                  Expanded(child: _dashboardProjectCard(
-                    icon: Icons.folder_special_rounded,
-                    title: projectName == 'لا يوجد مشروع' ? 'المشروع الحالي' : projectName,
-                    subtitle: projectUri ?? 'لا يوجد مجلد مشروع مرتبط حالياً',
-                    onTap: projectUri != null ? openProjectFolder : createNewProject,
-                    accent: cyan,
-                  )),
-                ]),
-                const SizedBox(height: 8),
-                _workspaceMetricsPanel(),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _dashboardPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  const Icon(Icons.history_rounded, color: Color(0xFFA78BFA), size: 19),
-                  const SizedBox(width: 8),
-                  const Expanded(child: Text('أحدث المشاريع',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
-                  TextButton(
-                    onPressed: showProjectManager,
-                    child: const Text('عرض الكل'),
-                  ),
-                ]),
-                FutureBuilder<List<Map<String, String>>>(
-                  future: _recentProjectsFuture,
-                  builder: (context, snapshot) {
-                    if (!snapshot.hasData) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Center(child: SizedBox(
-                          width: 18, height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )),
-                      );
-                    }
-                    final recent = snapshot.data!;
-                    if (recent.isEmpty) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 10),
-                        child: Text('ستظهر هنا المشاريع التي تفتحها لاحقاً.',
-                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
-                      );
-                    }
-                    return Column(
-                      children: recent.take(3).map((item) {
-                        final uri = item['uri']!;
-                        final name = item['name']!;
-                        final openedAt = item['openedAt']!;
-                        final timestamp = DateTime.tryParse(openedAt);
-                        final subtitle = timestamp == null
-                            ? 'مشروع محفوظ'
-                            : 'آخر فتح: ${timestamp.toLocal().toString().substring(0, 16)}';
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Container(
-                            width: 38, height: 38,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF8B5CF6).withValues(alpha: .12),
-                              borderRadius: BorderRadius.circular(11),
-                            ),
-                            child: const Icon(Icons.folder_special_rounded,
-                              color: Color(0xFFA78BFA), size: 20),
-                          ),
-                          title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                          subtitle: Text(subtitle,
-                            style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
-                          trailing: const Icon(Icons.chevron_left_rounded,
-                            color: Color(0xFF9AA4C2), size: 19),
-                          onTap: () => _openRememberedProject(uri, name),
-                        );
-                      }).toList(),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          _dashboardPanel(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _dashboardCategoryChip(0, Icons.folder_copy_rounded, 'المشاريع'),
-                  const SizedBox(width: 7),
-                  _dashboardCategoryChip(1, Icons.build_circle_rounded, 'البناء'),
-                  const SizedBox(width: 7),
-                  _dashboardCategoryChip(2, Icons.edit_note_rounded, 'التحرير'),
-                  const SizedBox(width: 7),
-                  _dashboardCategoryChip(3, Icons.fact_check_rounded, 'الفحص'),
-                  const SizedBox(width: 7),
-                  _dashboardCategoryChip(4, Icons.settings_rounded, 'الإعدادات'),
-                ],
-              ),
-            ),
-          ),
+      color: const Color(0xFF070812),
+      child: ListView(padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 28), children: [
+        _dashboardFileStrip(tab),
+        const SizedBox(height: 14),
+        _dashboardPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(projectName == 'لا يوجد مشروع' ? 'مساحة العمل' : projectName,
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          const Text('إدارة ملفات المشروع، تحرير الكود، معاينة النتيجة والبناء من مساحة واحدة.',
+            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, height: 1.5)),
           const SizedBox(height: 12),
-          if (_dashboardToolTab == 0)
-            _dashboardActionSection(
-              icon: Icons.folder_copy_rounded,
-              title: 'المشاريع والملفات',
-              subtitle: 'إنشاء وفتح واستيراد وحفظ وتصدير ونسخ احتياطي',
-              actions: projectActions,
-              initiallyExpanded: true,
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: createNewProject, icon: const Icon(Icons.create_new_folder_rounded), label: const Text('مشروع جديد')),
+            OutlinedButton.icon(onPressed: openProjectFolder, icon: const Icon(Icons.folder_open_rounded), label: const Text('فتح مجلد')),
+            OutlinedButton.icon(onPressed: createNewTab, icon: const Icon(Icons.note_add_rounded), label: const Text('ملف جديد')),
+            OutlinedButton.icon(onPressed: openFile, icon: const Icon(Icons.file_open_rounded), label: const Text('فتح ملف')),
+          ]),
+        ])),
+        const SizedBox(height: 18),
+        _dashboardSectionTitle(Icons.developer_mode_rounded, 'أدوات مساحة العمل'),
+        const SizedBox(height: 10),
+        LayoutBuilder(builder: (context, constraints) {
+          final columns = constraints.maxWidth < 390 ? 2 : BishoResponsiveLayout.dashboardColumns(constraints.maxWidth);
+          return GridView.builder(
+            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            itemCount: actions.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.2,
             ),
-          if (_dashboardToolTab == 1)
-            _dashboardActionSection(
-              icon: Icons.build_circle_rounded,
-              title: 'البناء والمحرك المحلي والسحابي',
-              subtitle: 'إدارة المحرك وفحصه وتشغيل البناء ومتابعة APK',
-              actions: buildActions,
-              initiallyExpanded: true,
-            ),
-          if (_dashboardToolTab == 2)
-            _dashboardActionSection(
-              icon: Icons.edit_note_rounded,
-              title: 'أدوات تحرير الكود',
-              subtitle: 'البحث والتعديل والتنقل والإكمال وأدوات النص',
-              actions: editingActions,
-              initiallyExpanded: true,
-            ),
-          if (_dashboardToolTab == 3)
-            _dashboardActionSection(
-              icon: Icons.fact_check_rounded,
-              title: 'الفحص والأدوات',
-              subtitle: 'تحليل الكود وجودة المشروع واللغات والإضافات',
-              actions: qualityActions,
-              initiallyExpanded: true,
-            ),
-          if (_dashboardToolTab == 4)
-            _dashboardActionSection(
-              icon: Icons.settings_rounded,
-              title: 'التفضيلات والإعدادات',
-              subtitle: 'تخصيص مساحة العمل ومظهر التطبيق',
-              actions: preferenceActions,
-              initiallyExpanded: true,
-            ),
-          const SizedBox(height: 14),
-          _dashboardPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _dashboardSectionTitle(Icons.flash_on_rounded, 'بدء سريع'),
-                const SizedBox(height: 10),
-                LayoutBuilder(builder: (context, constraints) {
-                  final columns = BishoResponsiveLayout.dashboardColumns(
-                    constraints.maxWidth,
-                  );
-                  final width =
-                      (constraints.maxWidth - (9 * (columns - 1))) / columns;
-                  final quickActions = <_DashboardAction>[
-                    _DashboardAction(Icons.create_new_folder_rounded, 'مشروع جديد', createNewProject, cyan),
-                    _DashboardAction(Icons.folder_open_rounded, 'فتح مشروع', openProjectFolder, green),
-                    _DashboardAction(Icons.note_add_rounded, 'ملف جديد', createNewTab, blue),
-                    _DashboardAction(Icons.search_rounded, 'بحث في الكود', searchCode, violet),
-                  ];
-                  return Wrap(
-                    spacing: 9,
-                    runSpacing: 9,
-                    children: quickActions.map((action) => SizedBox(
-                      width: width,
-                      child: _dashboardFeatureCard(action),
-                    )).toList(),
-                  );
-                }),
-              ],
-            ),
-          ),
+            itemBuilder: (context, index) => _dashboardToolCard(actions[index]),
+          );
+        }),
+        const SizedBox(height: 16),
+        _dashboardPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('الملف النشط', style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text('\${tab.fileName}  •  \${tab.language}', style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
           const SizedBox(height: 10),
-          _dashboardPanel(
-            child: Row(children: [
-              const Icon(Icons.insert_drive_file_outlined, color: cyan, size: 19),
-              const SizedBox(width: 9),
-              Expanded(child: Text(tab.fileName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-              Text(tab.language, style: const TextStyle(color: cyan, fontSize: 11, fontWeight: FontWeight.w700)),
-              const SizedBox(width: 10),
-              Text('Ln ${cursorPosition.$1}, Col ${cursorPosition.$2}',
-                style: const TextStyle(color: Color(0xFF9BAFCB), fontSize: 10, fontFamily: 'monospace')),
-            ]),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () => _showAllDashboardTools(allActions),
-            icon: const Icon(Icons.apps_rounded),
-            label: const Text('عرض جميع الأدوات في قائمة واحدة'),
-          ),
-        ],
-      ),
+          Row(children: [
+            Expanded(child: OutlinedButton.icon(onPressed: saveCurrentToDisk, icon: const Icon(Icons.save_rounded), label: const Text('حفظ الملف'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(onPressed: saveAllTabs, icon: const Icon(Icons.save_as_rounded), label: const Text('حفظ الكل'))),
+          ]),
+        ])),
+      ]),
     );
   }
 
@@ -9536,7 +9072,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void _onBottomNavigationSelected(int index) {
-    _selectPrimarySection(index);
+    if (index == 0) { _selectPrimarySection(0); return; }
+    if (index == 1) { _selectPrimarySection(1); return; }
+    setState(() { _showEditorWorkspace = false; _bottomNavigationIndex = 0; });
+    if (index == 2) {
+      openLanguagePreview();
+    } else if (index == 3) {
+      _openLanguageRuntimes();
+    }
   }
 
   // Retained as a dedicated settings route for compatibility with existing callers.
@@ -9559,6 +9102,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         onLanguageGuide: _showLanguageCapabilities,
       ),
     ));
+  }
+
+  Future<void> _openWebPreview() async {
+    final engine = LanguageEngineManager.engineForFile(activeTab.fileName);
+    if (engine != LanguageEngine.webProject && engine != LanguageEngine.webCode) {
+      showMessage('افتح ملف HTML أو CSS أو JavaScript من مشروعك أولاً لمعاينة الويب');
+      return;
+    }
+    await openLanguagePreview();
   }
 
   Future<void> _openLanguageRuntimes() async {
