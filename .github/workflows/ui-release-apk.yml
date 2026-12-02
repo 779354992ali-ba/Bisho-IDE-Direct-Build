@@ -120,7 +120,13 @@ jobs:
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libproot.so'
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libflutter.so'
           unzip -p "$APK" lib/arm64-v8a/libproot.so > build/apk-libproot.so
-          cmp build/apk-libproot.so build/proot-artifact/proot
+          readelf -h build/apk-libproot.so | grep -E 'Machine:.*AArch64'
+          readelf -lW build/apk-libproot.so | grep -F '/system/bin/linker64'
+          NDK_OBJCOPY="$(find "$ANDROID_HOME/ndk" -type f -name llvm-objcopy | sort -V | tail -n 1)"
+          test -x "$NDK_OBJCOPY"
+          "$NDK_OBJCOPY" --dump-section .text=build/source-proot-text.bin build/proot-artifact/proot
+          "$NDK_OBJCOPY" --dump-section .text=build/apk-proot-text.bin build/apk-libproot.so
+          cmp build/source-proot-text.bin build/apk-proot-text.bin
           "$ZIPALIGN" -c -v 4 "$APK"
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --print-certs "$APK" | tee build/apk-signing-certificate.txt
