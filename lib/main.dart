@@ -9784,7 +9784,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
               clipBehavior: Clip.antiAlias,
               child: CodeTheme(
                 data: CodeThemeData(styles: monokaiSublimeTheme),
-                child: Row(children: [
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(children: [
                   if (widget.hasProject && _explorerVisible)
                     widget.buildExplorer(),
                   Expanded(child: Directionality(
@@ -9809,7 +9811,8 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                     ),
                   )),
                   if (_showMinimap) _buildMinimap(tab),
-                ]),
+                 ]),
+                ),
               ),
             ),
                 ),
