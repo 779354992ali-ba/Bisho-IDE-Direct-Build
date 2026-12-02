@@ -5310,8 +5310,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return Container(
       height: _bottomPanelHeight,
       decoration: const BoxDecoration(
-        color: Color(0xFF101827),
-        border: Border(top: BorderSide(color: Color(0xFF334155))),
+        color: Color(0xFF131629),
+        border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
       ),
       child: Column(
         children: [
@@ -5350,7 +5350,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     Icons.error_outline,
                     size: 16,
                     color: _bottomPanelTab == 0
-                        ? const Color(0xFF38BDF8)
+                        ? const Color(0xFF8B5CF6)
                         : Colors.white54,
                   ),
                   label: Text(
@@ -5358,7 +5358,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     style: TextStyle(
                       fontSize: 11,
                       color: _bottomPanelTab == 0
-                          ? const Color(0xFF38BDF8)
+                          ? const Color(0xFF8B5CF6)
                           : Colors.white70,
                     ),
                   ),
@@ -5369,7 +5369,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     Icons.info_outline,
                     size: 16,
                     color: _bottomPanelTab == 1
-                        ? const Color(0xFF38BDF8)
+                        ? const Color(0xFF8B5CF6)
                         : Colors.white54,
                   ),
                   label: Text(
@@ -5377,7 +5377,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     style: TextStyle(
                       fontSize: 11,
                       color: _bottomPanelTab == 1
-                          ? const Color(0xFF38BDF8)
+                          ? const Color(0xFF8B5CF6)
                           : Colors.white70,
                     ),
                   ),
@@ -5388,7 +5388,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     Icons.terminal,
                     size: 16,
                     color: _bottomPanelTab == 2
-                        ? const Color(0xFF38BDF8)
+                        ? const Color(0xFF8B5CF6)
                         : Colors.white54,
                   ),
                   label: Text(
@@ -5396,7 +5396,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     style: TextStyle(
                       fontSize: 11,
                       color: _bottomPanelTab == 2
-                          ? const Color(0xFF38BDF8)
+                          ? const Color(0xFF8B5CF6)
                           : Colors.white70,
                     ),
                   ),
@@ -5414,7 +5414,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               ],
             ),
           ),
-          const Divider(height: 1, color: Color(0xFF263449)),
+          const Divider(height: 1, color: Color(0x14FFFFFF)),
           Expanded(
             child: isProblems
                 ? diagnostics.isEmpty
@@ -5451,7 +5451,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                                 : const Icon(
                                     Icons.my_location_outlined,
                                     size: 15,
-                                    color: Color(0xFF38BDF8),
+                                    color: Color(0xFF8B5CF6),
                                   ),
                             onTap: location == null
                                 ? null
