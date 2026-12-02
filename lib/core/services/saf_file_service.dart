@@ -13,10 +13,17 @@ class SafFileService {
   static const int maxChildNameUtf8Bytes = 255;
 
   static String validateChildName(String value) {
-    final name = value.trim();
-    if (name.isEmpty) {
+    if (value.isEmpty || value.trim().isEmpty) {
       throw ArgumentError.value(value, 'name', 'اسم الملف أو المجلد مطلوب.');
     }
+    if (value != value.trim()) {
+      throw ArgumentError.value(
+        value,
+        'name',
+        'لا تستخدم مسافات في بداية الاسم أو نهايته.',
+      );
+    }
+    final name = value;
     if (name == '.' || name == '..' ||
         name.contains('/') || name.contains('\\') ||
         RegExp(r'[\x00-\x1F\x7F]').hasMatch(name)) {
@@ -46,7 +53,7 @@ class SafFileService {
         'اسم الملف أو المجلد يتجاوز 255 بايت UTF-8 أو يحتوي محارف غير صالحة.',
       );
     }
-    final deviceName = name.split('.').first.toUpperCase();
+    final deviceName = name.split('.').first.trimRight().toUpperCase();
     if (RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$')
         .hasMatch(deviceName)) {
       throw ArgumentError.value(
