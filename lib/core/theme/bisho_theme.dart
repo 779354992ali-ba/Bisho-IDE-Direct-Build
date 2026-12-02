@@ -215,6 +215,20 @@ class BishoTheme {
         thickness: 1,
         space: 1,
       ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: accent,
+        shape: shape12,
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: const TextStyle(color: Colors.white, fontSize: 12),
+      ),
     );
   }
 
