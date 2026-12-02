@@ -9303,12 +9303,32 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           await _openProgrammingAcademy();
           break;
         case 3:
-          await _showWorkspaceSettings();
+          await _openSettingsScreen();
           break;
       }
     } finally {
       if (mounted) setState(() => _bottomNavigationIndex = 0);
     }
+  }
+
+  Future<void> _openSettingsScreen() async {
+    await Navigator.of(context).push(_DarkPageRoute<void>(
+      builder: (_) => BishoSettingsScreen(
+        initialFontSize: _editorFontSize,
+        initialExplorerVisible: explorerVisible,
+        onSaveWorkspace: (fontSize, showExplorer) async {
+          if (!mounted) return;
+          setState(() {
+            _editorFontSize = fontSize.clamp(10.0, 24.0).toDouble();
+            explorerVisible = showExplorer;
+          });
+          await _saveEditorPreferences();
+        },
+        onOpenBuildSettings: openFlutterPreview,
+        onAbout: _showEditorInfoDialog,
+        onLanguageGuide: _showLanguageCapabilities,
+      ),
+    ));
   }
 
   Future<void> _openLanguageRuntimes() async {
@@ -9442,6 +9462,267 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class BishoSettingsScreen extends StatefulWidget {
+  const BishoSettingsScreen({
+    super.key,
+    required this.initialFontSize,
+    required this.initialExplorerVisible,
+    required this.onSaveWorkspace,
+    required this.onOpenBuildSettings,
+    required this.onAbout,
+    required this.onLanguageGuide,
+  });
+
+  final double initialFontSize;
+  final bool initialExplorerVisible;
+  final Future<void> Function(double fontSize, bool showExplorer) onSaveWorkspace;
+  final VoidCallback onOpenBuildSettings;
+  final VoidCallback onAbout;
+  final VoidCallback onLanguageGuide;
+
+  @override
+  State<BishoSettingsScreen> createState() => _BishoSettingsScreenState();
+}
+
+class _BishoSettingsScreenState extends State<BishoSettingsScreen> {
+  late double _fontSize;
+  late bool _showExplorer;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fontSize = widget.initialFontSize;
+    _showExplorer = widget.initialExplorerVisible;
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await widget.onSaveWorkspace(_fontSize, _showExplorer);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حفظ إعدادات مساحة العمل')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _panel({required Widget child}) => Container(
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: const Color(0xFF131629),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0x14FFFFFF)),
+    ),
+    child: child,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF070812),
+        appBar: AppBar(
+          title: const Text('الإعدادات'),
+          backgroundColor: const Color(0xFF0E1022),
+          foregroundColor: Colors.white,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(17),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [Color(0xFF39216F), Color(0xFF242044), Color(0xFF12334A)],
+                ),
+                border: Border.all(color: const Color(0x338B5CF6)),
+              ),
+              child: Row(children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(15),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF8B5CF6), Color(0xFF38BDF8)],
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text('</>',
+                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Bisho IDE', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                    SizedBox(height: 3),
+                    Text('Code • Learn • Build',
+                      style: TextStyle(color: Color(0xFFC5C9E2), fontSize: 11)),
+                    SizedBox(height: 3),
+                    Text('الإصدار 1.0.344',
+                      style: TextStyle(color: Color(0xFFA78BFA), fontSize: 10)),
+                  ],
+                )),
+              ]),
+            ),
+            const SizedBox(height: 18),
+            const Text('المظهر والواجهة',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 9),
+            _panel(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ValueListenableBuilder<ThemeMode>(
+                  valueListenable: BishoThemeController.mode,
+                  builder: (context, mode, _) => SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.dark_mode_rounded, color: Color(0xFFA78BFA)),
+                    title: const Text('الوضع الداكن'),
+                    subtitle: Text(mode == ThemeMode.dark ? 'مفعّل' : 'غير مفعّل',
+                      style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                    value: mode == ThemeMode.dark,
+                    onChanged: (_) => BishoThemeController.toggle(),
+                  ),
+                ),
+                const Divider(color: Color(0x14FFFFFF)),
+                const Text('اللون الأساسي',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                ValueListenableBuilder<Color>(
+                  valueListenable: BishoThemeController.accent,
+                  builder: (context, selectedAccent, _) => Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: BishoThemeController.accentPresets.map((accentColor) {
+                      final selected = selectedAccent.value == accentColor.value;
+                      return InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => BishoThemeController.setAccent(accentColor),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: accentColor,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: selected ? Colors.white : Colors.white24,
+                              width: selected ? 2.5 : 1,
+                            ),
+                          ),
+                          child: selected
+                              ? const Icon(Icons.check_rounded, color: Colors.white, size: 17)
+                              : null,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                const Text('كثافة الواجهة',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                ValueListenableBuilder<double>(
+                  valueListenable: BishoThemeController.density,
+                  builder: (context, density, _) => Slider(
+                    min: -2,
+                    max: 0,
+                    divisions: 4,
+                    value: density,
+                    onChanged: BishoThemeController.setDensity,
+                  ),
+                ),
+              ],
+            )),
+            const SizedBox(height: 18),
+            const Text('مساحة العمل',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 9),
+            _panel(child: Column(children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.folder_copy_rounded, color: Color(0xFF38BDF8)),
+                title: const Text('إظهار مستكشف الملفات'),
+                subtitle: const Text('عرض شجرة ملفات المشروع بجانب مساحة العمل',
+                  style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                value: _showExplorer,
+                onChanged: (value) => setState(() => _showExplorer = value),
+              ),
+              const Divider(color: Color(0x14FFFFFF)),
+              Row(children: [
+                const Icon(Icons.text_fields_rounded, color: Color(0xFF38BDF8)),
+                const SizedBox(width: 9),
+                const Expanded(child: Text('حجم خط المحرر',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                Text('${_fontSize.round()} px',
+                  style: const TextStyle(color: Color(0xFFA78BFA), fontWeight: FontWeight.w800)),
+              ]),
+              Slider(
+                min: 10,
+                max: 24,
+                divisions: 14,
+                value: _fontSize,
+                onChanged: (value) => setState(() => _fontSize = value),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: _saving
+                      ? const SizedBox(width: 17, height: 17,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.save_rounded),
+                  label: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ الإعدادات'),
+                ),
+              ),
+            ])),
+            const SizedBox(height: 18),
+            const Text('أدوات التطبيق',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 9),
+            _panel(child: Column(children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.build_circle_rounded, color: Color(0xFF38BDF8)),
+                title: const Text('إعدادات البناء'),
+                subtitle: const Text('فحص المشروع ومحرك Flutter وخيارات البناء',
+                  style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: widget.onOpenBuildSettings,
+              ),
+              const Divider(color: Color(0x14FFFFFF)),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.school_rounded, color: Color(0xFFFBBF24)),
+                title: const Text('دليل اللغات والقدرات'),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: widget.onLanguageGuide,
+              ),
+              const Divider(color: Color(0x14FFFFFF)),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.info_outline_rounded, color: Color(0xFFA78BFA)),
+                title: const Text('عن التطبيق'),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: widget.onAbout,
+              ),
+            ])),
+          ],
         ),
       ),
     );
