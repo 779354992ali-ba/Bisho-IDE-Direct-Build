@@ -154,6 +154,28 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "executeRuntime" -> {
+                        val runtimeId = call.argument<String>("runtimeId")
+                        val source = call.argument<String>("source")
+                        executeBackgroundTask {
+                            try {
+                                if (runtimeId.isNullOrBlank() || source == null) {
+                                    throw IllegalArgumentException("بيانات تشغيل محرك اللغة غير مكتملة.")
+                                }
+                                val execution = languageRuntimeHost.executeRuntime(runtimeId, source)
+                                runOnUiThread { result.success(execution) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.success(mapOf(
+                                        "success" to false,
+                                        "exitCode" to -1,
+                                        "output" to (error.message ?: "تعذر تشغيل الملف."),
+                                        "runtime" to (runtimeId ?: "unknown")
+                                    ))
+                                }
+                            }
+                        }
+                    }
                     "executePython" -> {
                         val source = call.argument<String>("source")
                         executeBackgroundTask {
