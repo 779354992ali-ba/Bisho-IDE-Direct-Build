@@ -93,6 +93,9 @@ class LanguageEngineManager {
 
   static String? runtimeIdForFile(String fileName) {
     switch (extensionOf(fileName)) {
+      case 'js':
+      case 'mjs':
+      case 'cjs': return 'node';
       case 'java': return 'java';
       case 'c':
       case 'h':
