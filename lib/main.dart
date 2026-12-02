@@ -6565,7 +6565,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       child: Align(
         alignment: Alignment.centerRight,
         child: Text(title, style: const TextStyle(
-          color: Color(0xFF7DD3FC), fontSize: 11,
+          color: Color(0xFFA78BFA), fontSize: 11,
           fontWeight: FontWeight.w800, letterSpacing: .5,
         )),
       ),
@@ -6576,7 +6576,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       child: Material(
-        color: selected ? const Color(0xFF123B70) : Colors.transparent,
+        color: selected ? const Color(0xFF39216F) : Colors.transparent,
         borderRadius: BorderRadius.circular(13),
         child: ListTile(
           dense: true,
@@ -6598,7 +6598,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF0C1D38), Color(0xFF08111F)],
+          colors: [Color(0xFF0E1022), Color(0xFF070812)],
         ),
       ),
       child: Column(
@@ -6607,7 +6607,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           Container(
             padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFF174A80))),
+              border: Border(bottom: BorderSide(color: Color(0x5538BDF8))),
             ),
             child: Row(
               children: [
@@ -6616,7 +6616,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF0878E8), Color(0xFF16C5E8)],
+                      colors: [Color(0xFF8B5CF6), Color(0xFF38BDF8)],
                     ),
                   ),
                   child: const Icon(Icons.code_rounded, color: Colors.white, size: 28),
@@ -6630,14 +6630,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     )),
                     SizedBox(height: 3),
                     Text('بيئة التطوير المتقدمة', style: TextStyle(
-                      color: Color(0xFF91A4BE), fontSize: 10,
+                      color: Color(0xFF9BA3C2), fontSize: 10,
                     )),
                   ],
                 )),
                 IconButton(
                   tooltip: 'إغلاق القائمة',
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF9CC9E8)),
+                  icon: const Icon(Icons.close_rounded, color: Color(0xFFB8A7F8)),
                 ),
               ],
             ),
@@ -6647,9 +6647,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF102B4C),
+                color: const Color(0xFF171B34),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF1C5A91)),
+                border: Border.all(color: const Color(0x558B5CF6)),
               ),
               child: Row(children: [
                 const Icon(Icons.folder_special_rounded, color: cyan, size: 24),
@@ -6776,7 +6776,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ? null
             : Drawer(
                 width: 304,
-                backgroundColor: const Color(0xFF08152B),
+                backgroundColor: const Color(0xFF070812),
                 child: Theme(
                   data: BishoTheme.darkTheme,
                   child: SafeArea(child: _buildNavigationDrawer()),
@@ -6790,13 +6790,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               onPressed: () => Scaffold.of(drawerContext).openDrawer(),
             ),
           ),
-          backgroundColor: const Color(0xFF101B2D),
+          backgroundColor: const Color(0xFF0E1022),
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
           titleSpacing: 14,
           shape: const Border(
-            bottom: BorderSide(color: Color(0xFF26374E), width: 0.8),
+            bottom: BorderSide(color: Color(0x14FFFFFF), width: 0.8),
           ),
           title: const Row(
             children: [
@@ -8394,22 +8394,22 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Widget _dashboardPanel({required Widget child}) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xFF131F30),
+      color: const Color(0xFF131629),
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0xFF30445E), width: 1),
+      border: Border.all(color: const Color(0x14FFFFFF), width: 1),
     ),
     child: child,
   );
 
   Widget _dashboardToolCard(_DashboardAction action) => Material(
-    color: const Color(0xFF101D36),
+    color: const Color(0xFF131629),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
     clipBehavior: Clip.antiAlias,
     child: InkWell(onTap: action.onTap, borderRadius: BorderRadius.circular(19),
       child: Container(
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(19),
           gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [action.color.withValues(alpha: .17), const Color(0xFF111B34), const Color(0xFF0C142A)]),
+            colors: [action.color.withValues(alpha: .17), const Color(0xFF181C32), const Color(0xFF0E1022)]),
           border: Border.all(color: action.color.withValues(alpha: .38)),
           boxShadow: [BoxShadow(color: action.color.withValues(alpha: .10), blurRadius: 12)]),
         constraints: const BoxConstraints(minHeight: 104),
@@ -8427,7 +8427,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   );
 
   Widget _dashboardSectionTitle(IconData icon, String title) => Row(children: [
-    Icon(icon, color: const Color(0xFF38BDF8), size: 20),
+    Icon(icon, color: const Color(0xFFA78BFA), size: 20),
     const SizedBox(width: 8),
     Expanded(child: Text(title, style: const TextStyle(
       color: Color(0xFFE5EDF7), fontSize: 14, fontWeight: FontWeight.w700))),
@@ -8436,7 +8436,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Widget _dashboardProjectCard({required IconData icon, required String title,
     required String subtitle, required VoidCallback onTap, required Color accent}) =>
     Material(
-      color: const Color(0xFF101B34),
+      color: const Color(0xFF131629),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -8452,7 +8452,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           child: Row(children: [
             Container(width: 42, height: 42,
               decoration: BoxDecoration(
-                color: const Color(0xFF1B293D),
+                color: const Color(0xFF202541),
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(icon, color: accent, size: 23),
