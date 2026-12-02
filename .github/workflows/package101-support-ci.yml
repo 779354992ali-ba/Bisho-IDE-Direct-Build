@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work/package101-support-integration
+      - ui/visual-refresh-phase-1-theme
     paths:
       - '**'
       - '.github/workflows/package101-support-ci.yml'
