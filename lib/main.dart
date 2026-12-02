@@ -7140,12 +7140,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       ...preferenceActions,
     ];
 
+    final quickActions = <_DashboardAction>[
+      _DashboardAction(Icons.code_rounded, 'محرر الأكواد', _openEditorFullScreen, violet),
+      _DashboardAction(Icons.play_circle_fill_rounded, 'معاينة وتشغيل المشاريع', openLanguagePreview, green),
+      _DashboardAction(Icons.school_rounded, 'الأكاديمية التعليمية', _openProgrammingAcademy, amber),
+      _DashboardAction(Icons.extension_rounded, 'المترجمات والمحركات', _openLanguageRuntimes, violet),
+      _DashboardAction(Icons.folder_copy_rounded, 'إدارة الملفات', showProjectManager, amber),
+      _DashboardAction(Icons.grid_view_rounded, 'المزيد من الأدوات', _openCommandPalette, cyan),
+    ];
+
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF101D32), Color(0xFF0B1220), Color(0xFF080E19)],
+          colors: [Color(0xFF0E1022), Color(0xFF090B18), Color(0xFF070812)],
           stops: [0, .38, 1],
         ),
       ),
@@ -7160,6 +7169,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           const SizedBox(height: 13),
           _dashboardHero(tab),
           const SizedBox(height: 16),
+          _dashboardSectionTitle(Icons.auto_awesome_rounded, 'أدوات التطوير'),
+          const SizedBox(height: 11),
+          LayoutBuilder(builder: (context, constraints) {
+            final columns = BishoResponsiveLayout.dashboardColumns(
+              constraints.maxWidth,
+            );
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: quickActions.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 1.22,
+              ),
+              itemBuilder: (context, index) =>
+                  _dashboardToolCard(quickActions[index]),
+            );
+          }),
+          const SizedBox(height: 18),
           _dashboardPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -7342,21 +7372,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         gradient: const LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: [Color(0xFF173D61), Color(0xFF18264B), Color(0xFF251D49)],
+          colors: [Color(0xFF4C238A), Color(0xFF28245F), Color(0xFF0E526B)],
         ),
-        border: Border.all(color: const Color(0xFF47739C).withValues(alpha: .65)),
+        border: Border.all(color: const Color(0x558B5CF6)),
         boxShadow: const [BoxShadow(color: Color(0x26038BCE), blurRadius: 22, offset: Offset(0, 8))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(width: 46, height: 46,
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), borderRadius: BorderRadius.circular(15)),
-            child: const Icon(Icons.terminal_rounded, color: cyan, size: 27)),
+            child: const Icon(Icons.code_rounded, color: Colors.white, size: 27)),
           const SizedBox(width: 12),
           const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('مرحباً بك في Bisho IDE', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('ابدأ رحلتك في عالم البرمجة', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
             SizedBox(height: 4),
-            Text('بيئة عملك البرمجية — أنشئ، حرّر، وابنِ تطبيقاتك', maxLines: 2,
+            Text('أهلاً بك في Bisho IDE — بيئة تطوير متكاملة بين يديك', maxLines: 2,
               style: TextStyle(color: Color(0xFFC5D8EF), fontSize: 11, height: 1.35)),
           ])),
           Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFF34D399), shape: BoxShape.circle)),
@@ -7375,7 +7405,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             onPressed: projectUri == null ? createNewProject : openProjectFolder,
             icon: Icon(projectUri == null ? Icons.add_rounded : Icons.folder_open_rounded, size: 18),
             label: Text(projectUri == null ? 'ابدأ مشروعاً' : 'فتح المشروع'),
-            style: FilledButton.styleFrom(backgroundColor: cyan, foregroundColor: const Color(0xFF06243A),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7C3AED), foregroundColor: Colors.white,
               minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
           )),
           const SizedBox(width: 9),
@@ -9027,6 +9057,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     showMessage(success);
   }
 
+
+  void _openProgrammingAcademy() {
+    Navigator.of(context).push(_DarkPageRoute<void>(
+      builder: (_) => ProgrammingLearningScreen(
+        onOpenInEditor: (language, fileName, code) async {
+          if (!mounted) return;
+          setState(() {
+            tabs.add(createTab(
+              fileName: fileName,
+              language: language,
+              code: code,
+            ));
+            activeIndex = tabs.length - 1;
+            status = 'تم فتح مشروع التعلم في المحرر';
+          });
+          saveTabStateSilently();
+          Navigator.of(context).pop();
+        },
+      ),
+    ));
+  }
 
   Future<void> _openLanguageRuntimes() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
