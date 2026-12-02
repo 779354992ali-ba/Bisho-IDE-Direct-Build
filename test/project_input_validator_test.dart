@@ -14,7 +14,8 @@ void main() {
       expect(ProjectInputValidator.isValidProjectName('../escape'), isFalse);
       expect(ProjectInputValidator.isValidProjectName('folder\\file'), isFalse);
       expect(ProjectInputValidator.isValidProjectName('safe app'), isTrue);
-      for (final name in ['CON', 'nul.txt', 'bad:name', 'trailing.', 'trailing ']) {
+      expect(ProjectInputValidator.isValidProjectName('safe app '), isFalse);
+      for (final name in ['CON', 'nul.txt', 'CON .txt', 'bad:name', 'trailing.', 'trailing ']) {
         expect(ProjectInputValidator.isValidProjectName(name), isFalse, reason: name);
       }
     });
