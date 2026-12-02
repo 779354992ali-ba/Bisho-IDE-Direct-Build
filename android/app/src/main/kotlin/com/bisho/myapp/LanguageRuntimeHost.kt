@@ -526,7 +526,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                     lines.forEach { line ->
                         synchronized(webServerOutput) {
                             if (webServerOutput.length > 24000) webServerOutput.delete(0, webServerOutput.length - 12000)
-                            webServerOutput.append(line.take(1500)).append('\\n')
+                            webServerOutput.append(line.take(1500)).append('\n')
                         }
                     }
                 }
