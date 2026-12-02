@@ -132,7 +132,7 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
         JavaScriptMode.unrestricted,
       )
       ..setBackgroundColor(
-        const Color(0xFF101318),
+        const Color(0xFF070812),
       )
       ..addJavaScriptChannel(
         'BishoConsole',
@@ -819,13 +819,13 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF101318),
+      backgroundColor: const Color(0xFF070812),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101B2D),
+        backgroundColor: const Color(0xFF0E1022),
         foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
-        shape: const Border(bottom: BorderSide(color: Color(0xFF26374E))),
+        shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
         title: const Text(
           'معاينة مشروع الويب',
           style: TextStyle(
@@ -885,7 +885,7 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
                 if (_error != null)
                   Positioned.fill(
                     child: Container(
-                      color: const Color(0xFF101318),
+                      color: const Color(0xFF070812),
                       alignment: Alignment.center,
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.all(20),
@@ -893,7 +893,7 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF252B35),
+                            color: const Color(0xFF181C32),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: Colors.white12),
                           ),
@@ -942,7 +942,7 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
             duration: const Duration(milliseconds: 180),
             height: _consoleExpanded ? 210 : 46,
             width: double.infinity,
-            color: const Color(0xFF080D19),
+            color: const Color(0xFF070812),
             child: Column(
               children: [
                 Container(
