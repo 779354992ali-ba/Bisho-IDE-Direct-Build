@@ -130,8 +130,18 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
 
   Widget _panel(String title, Widget child) => Container(
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: const Color(0xFF131629),
-      borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF2A2D4A))),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: [Color(0xFF181C32), Color(0xFF111426)],
+      ),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0x338B5CF6)),
+      boxShadow: const [
+        BoxShadow(color: Color(0x128B5CF6), blurRadius: 14, offset: Offset(0, 5)),
+      ],
+    ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(title, style: const TextStyle(color: Color(0xFFE5EDF7), fontWeight: FontWeight.w800)),
       const SizedBox(height: 9), child,
