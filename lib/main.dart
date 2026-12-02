@@ -7591,7 +7591,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Widget _dashboardFeatureCard(_DashboardAction action) {
     return Material(
-      color: const Color(0xFF111C2D),
+      color: const Color(0xFF131629),
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -7608,8 +7608,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               end: Alignment.bottomLeft,
               colors: [
                 action.color.withValues(alpha: .15),
-                const Color(0xFF17263A),
-                const Color(0xFF101827),
+                const Color(0xFF181C32),
+                const Color(0xFF0E1022),
               ],
             ),
             border: Border.all(color: action.color.withValues(alpha: .30)),
@@ -7651,19 +7651,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Widget _dashboardFileStrip(EditorTab tab) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
     decoration: BoxDecoration(
-      color: const Color(0xFF111D30),
+      color: const Color(0xFF131629),
       borderRadius: BorderRadius.circular(15),
-      border: Border.all(color: const Color(0xFF26374E)),
+      border: Border.all(color: const Color(0x14FFFFFF)),
     ),
     child: Row(children: [
       Container(
         width: 38,
         height: 38,
         decoration: BoxDecoration(
-          color: const Color(0xFF38BDF8).withValues(alpha: .12),
+          color: const Color(0xFF8B5CF6).withValues(alpha: .14),
           borderRadius: BorderRadius.circular(11),
         ),
-        child: const Icon(Icons.insert_drive_file_rounded, color: Color(0xFF38BDF8)),
+        child: const Icon(Icons.insert_drive_file_rounded, color: Color(0xFFA78BFA)),
       ),
       const SizedBox(width: 10),
       Expanded(child: Column(
@@ -7678,7 +7678,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       IconButton(
         tooltip: 'إنشاء تبويب جديد',
         onPressed: createNewTab,
-        icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF38BDF8), size: 25),
+        icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFFA78BFA), size: 25),
       ),
     ]),
   );
