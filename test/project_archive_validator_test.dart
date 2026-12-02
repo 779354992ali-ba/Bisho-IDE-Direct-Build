@@ -17,6 +17,27 @@ void main() {
           throwsFormatException);
     });
 
+    test('rejects non-portable ZIP names and accepts Arabic paths', () {
+      for (final path in [
+        'lib/CON .txt',
+        'lib/trailing./main.dart',
+        'lib/trailing /main.dart',
+        'lib/bad:name.dart',
+        'lib/control\\u0001name.dart',
+        'lib/delete\\u007Fname.dart',
+      ]) {
+        expect(
+          () => ProjectArchiveValidator.normalizePath(path),
+          throwsFormatException,
+          reason: path,
+        );
+      }
+      expect(
+        ProjectArchiveValidator.normalizePath('مشروعي/lib/main.dart'),
+        'مشروعي/lib/main.dart',
+      );
+    });
+
     test('rejects duplicate file paths', () {
       expect(
         () => ProjectArchiveValidator.validateFilePaths(
