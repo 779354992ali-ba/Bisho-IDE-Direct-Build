@@ -9601,7 +9601,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
           leading: IconButton(
             tooltip: _explorerVisible ? 'إخفاء مستكشف الملفات' : 'إظهار مستكشف الملفات',
             icon: const Icon(Icons.menu_rounded, size: 27),
-            onPressed: widget.hasProject ? _toggleExplorer : () => Navigator.of(context).pop(),
+            onPressed: _toggleExplorer,
           ),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -9787,7 +9787,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                 child: Directionality(
                   textDirection: TextDirection.ltr,
                   child: Row(children: [
-                  if (widget.hasProject && _explorerVisible)
+                  if (_explorerVisible)
                     widget.buildExplorer(),
                   Expanded(child: Directionality(
                     textDirection: TextDirection.ltr,
