@@ -5,13 +5,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 class BishoColors {
   const BishoColors._();
 
-  static const Color background = Color(0xFF0B1020);
-  static const Color surface = Color(0xFF111827);
-  static const Color surfaceHigh = Color(0xFF151C30);
-  static const Color surfaceHighest = Color(0xFF1E293B);
-  static const Color outline = Color(0xFF263248);
-  static const Color primary = Color(0xFF38BDF8);
-  static const Color secondary = Color(0xFF8B5CF6);
+  static const Color background = Color(0xFF070812);
+  static const Color surface = Color(0xFF131629);
+  static const Color surfaceHigh = Color(0xFF181C32);
+  static const Color surfaceHighest = Color(0xFF202541);
+  static const Color outline = Color(0x14FFFFFF);
+  static const Color primary = Color(0xFF8B5CF6);
+  static const Color secondary = Color(0xFF38BDF8);
   static const Color success = Color(0xFF22C55E);
   static const Color warning = Color(0xFFF59E0B);
   static const Color danger = Color(0xFFEF4444);
@@ -26,7 +26,7 @@ class BishoThemeController {
   static const String _accentKey = 'bisho_accent_color';
   static const String _densityKey = 'bisho_ui_density';
   static const List<Color> accentPresets = [
-    Color(0xFF38BDF8), Color(0xFF8B5CF6), Color(0xFF10B981),
+    Color(0xFF8B5CF6), Color(0xFF38BDF8), Color(0xFF10B981),
     Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFFEF4444),
     Color(0xFF14B8A6), Color(0xFF6366F1),
   ];
@@ -225,7 +225,7 @@ class BishoTheme {
       brightness: Brightness.dark,
     ).copyWith(
       primary: accent,
-      onPrimary: const Color(0xFF04202E),
+      onPrimary: Colors.white,
       secondary: BishoColors.secondary,
       error: BishoColors.danger,
       surface: BishoColors.surface,
@@ -273,7 +273,7 @@ class BishoTheme {
       ),
       splashFactory: InkSparkle.splashFactory,
       appBarTheme: const AppBarTheme(
-        backgroundColor: BishoColors.surfaceHigh,
+        backgroundColor: BishoColors.background,
         foregroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
