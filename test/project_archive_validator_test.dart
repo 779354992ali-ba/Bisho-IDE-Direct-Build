@@ -23,8 +23,8 @@ void main() {
         'lib/trailing./main.dart',
         'lib/trailing /main.dart',
         'lib/bad:name.dart',
-        'lib/control\\u0001name.dart',
-        'lib/delete\\u007Fname.dart',
+        'lib/control\u0001name.dart',
+        'lib/delete\u007Fname.dart',
       ]) {
         expect(
           () => ProjectArchiveValidator.normalizePath(path),
