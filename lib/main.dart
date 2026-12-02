@@ -8375,6 +8375,56 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ]),
                 const SizedBox(height: 14),
                 _dashboardPanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        const Icon(Icons.palette_rounded, color: Color(0xFFA78BFA)),
+                        const SizedBox(width: 9),
+                        const Expanded(child: Text('لون الواجهة',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+                      ]),
+                      const SizedBox(height: 12),
+                      ValueListenableBuilder<Color>(
+                        valueListenable: BishoThemeController.accent,
+                        builder: (context, selectedAccent, _) => Wrap(
+                          spacing: 12,
+                          runSpacing: 10,
+                          children: BishoThemeController.accentPresets.map((accentColor) {
+                            final selected = selectedAccent.value == accentColor.value;
+                            return Tooltip(
+                              message: 'اختيار لون الواجهة',
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => BishoThemeController.setAccent(accentColor),
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: accentColor,
+                                    border: Border.all(
+                                      color: selected ? Colors.white : Colors.white24,
+                                      width: selected ? 2.5 : 1,
+                                    ),
+                                    boxShadow: selected
+                                        ? [BoxShadow(color: accentColor.withValues(alpha: .35), blurRadius: 10)]
+                                        : const [],
+                                  ),
+                                  child: selected
+                                      ? const Icon(Icons.check_rounded, color: Colors.white, size: 17)
+                                      : null,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _dashboardPanel(
                   child: SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     secondary: const Icon(Icons.folder_copy_rounded, color: Color(0xFF38BDF8)),
