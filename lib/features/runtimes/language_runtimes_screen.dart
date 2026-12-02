@@ -337,37 +337,55 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: colors.outlineVariant.withValues(alpha: .65))),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.storage_rounded, size: 15, color: colors.onSurfaceVariant),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text('الحجم التقريبي: ${runtime.estimatedSize}',
-                      style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant)),
+                  Row(
+                    children: [
+                      Icon(Icons.storage_rounded, size: 15, color: colors.onSurfaceVariant),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text('الحجم التقريبي: ${runtime.estimatedSize}',
+                          style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant)),
+                      ),
+                    ],
                   ),
-                  if (runtime.canDownload && !isInstalled)
-                    FilledButton.tonalIcon(
-                      onPressed: busy ? null : () => perform(runtime, 'install'),
-                      icon: active
-                          ? const SizedBox(width: 14, height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.download_rounded, size: 16),
-                      label: const Text('تنزيل وتثبيت', style: TextStyle(fontSize: 10)),
+                  if (runtime.canDownload && !isInstalled) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FilledButton.tonalIcon(
+                        onPressed: busy ? null : () => perform(runtime, 'install'),
+                        icon: active
+                            ? const SizedBox(width: 14, height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.download_rounded, size: 16),
+                        label: const Text('تنزيل وتثبيت', style: TextStyle(fontSize: 10)),
+                      ),
                     ),
+                  ],
                   if (runtime.canDownload && isInstalled) ...[
-                    TextButton(
-                      onPressed: busy ? null : () => perform(runtime, 'verify'),
-                      child: const Text('فحص', style: TextStyle(fontSize: 10)),
-                    ),
-                    PopupMenuButton<String>(
-                      tooltip: 'خيارات المحرك',
-                      enabled: !busy,
-                      onSelected: (value) => perform(runtime, value),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'update', child: Text('تحديث')),
-                        PopupMenuItem(value: 'remove', child: Text('إزالة')),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      children: [
+                        TextButton(
+                          onPressed: busy ? null : () => perform(runtime, 'verify'),
+                          child: const Text('فحص', style: TextStyle(fontSize: 10)),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'خيارات المحرك',
+                          enabled: !busy,
+                          onSelected: (value) => perform(runtime, value),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'update', child: Text('تحديث')),
+                            PopupMenuItem(value: 'remove', child: Text('إزالة')),
+                          ],
+                          icon: const Icon(Icons.more_vert_rounded, size: 19),
+                        ),
                       ],
-                      icon: const Icon(Icons.more_vert_rounded, size: 19),
                     ),
                   ],
                 ],
