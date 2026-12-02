@@ -7442,6 +7442,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       ...preferenceActions,
     ];
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final workspaceHorizontalPadding = screenWidth > 1120
+        ? (screenWidth - 1080) / 2
+        : screenWidth > 720 ? 28.0 : 14.0;
     final quickActions = <_DashboardAction>[
       _DashboardAction(Icons.code_rounded, 'محرر الأكواد', _openEditorFullScreen, violet),
       _DashboardAction(Icons.play_circle_fill_rounded, 'معاينة وتشغيل المشاريع', openLanguagePreview, green),
@@ -7461,7 +7465,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         ),
       ),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 30),
+        padding: EdgeInsets.fromLTRB(workspaceHorizontalPadding, 12, workspaceHorizontalPadding, 30),
         children: [
           _dashboardFileStrip(tab),
           if (_splitTabId != null) ...[
