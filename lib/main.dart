@@ -6178,7 +6178,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: Color(0xFF27313B),
+                                color: Color(0xFFF8FAFC),
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -6187,7 +6187,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           PopupMenuButton<String>(
                             tooltip: 'إجراءات المشروع',
                             padding: EdgeInsets.zero,
-                            icon: const Icon(Icons.more_vert, color: Color(0xFF4B5563), size: 20),
+                            icon: const Icon(Icons.more_vert, color: Color(0xFF9AA4C2), size: 20),
                             onSelected: (value) {
                               if (value == 'open') openProjectFolder();
                               if (value == 'refresh') refreshExplorer();
@@ -6332,8 +6332,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                               height: 32,
                               padding: const EdgeInsets.symmetric(horizontal: 9),
                               decoration: const BoxDecoration(
-                                color: Color(0xFFF7F8F9),
-                                border: Border(top: BorderSide(color: Color(0xFFE5E8EB))),
+                                color: Color(0xFF0E1022),
+                                border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
                               ),
                               child: Row(
                                 children: [
@@ -6406,8 +6406,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return Container(
       height: 56,
       decoration: const BoxDecoration(
-        color: Color(0xFF0C1727),
-        border: Border(bottom: BorderSide(color: Color(0xFF30445E))),
+        color: Color(0xFF131629),
+        border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
       ),
       child: Row(
         children: [
@@ -6429,12 +6429,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     padding: const EdgeInsets.symmetric(horizontal: 9),
                     decoration: BoxDecoration(
                       color: selected
-                          ? const Color(0xFF182A40)
+                          ? const Color(0xFF2B1C4F)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: selected
-                            ? const Color(0xFF3B7198)
+                            ? const Color(0xFF8B5CF6)
                             : Colors.transparent,
                       ),
                     ),
@@ -6451,7 +6451,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11,
-                              color: selected ? const Color(0xFFE6F4FF) : const Color(0xFF9AABC0),
+                              color: selected ? const Color(0xFFF8FAFC) : const Color(0xFF9AABC0),
                               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                             ),
                           ),
