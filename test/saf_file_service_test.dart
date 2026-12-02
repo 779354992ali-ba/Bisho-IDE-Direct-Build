@@ -3,14 +3,23 @@ import 'package:bisho_ide/core/services/saf_file_service.dart';
 
 void main() {
   group('SafFileService', () {
-    test('trims a valid child name', () {
-      expect(SafFileService.validateChildName('  main.dart  '), 'main.dart');
+    test('preserves valid names and rejects leading or trailing spaces', () {
+      expect(SafFileService.validateChildName('main.dart'), 'main.dart');
+      expect(SafFileService.validateChildName('my project'), 'my project');
+      expect(
+        () => SafFileService.validateChildName('  main.dart  '),
+        throwsArgumentError,
+      );
+      expect(
+        () => SafFileService.validateChildName('main.dart '),
+        throwsArgumentError,
+      );
     });
 
     test('rejects empty names and path traversal segments', () {
       for (final name in [
         '', '   ', '.', '..', '../secret', r'folder\file',
-        'bad:name', 'trailing.', 'CON.txt', 'LPT1.log',
+        'bad:name', 'trailing.', 'CON.txt', 'CON .txt', 'LPT1.log',
         'control\u0001name',
       ]) {
         expect(() => SafFileService.validateChildName(name),
