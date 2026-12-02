@@ -1789,7 +1789,11 @@ Thumbs.db
     final colors = theme.colorScheme;
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.92,
+      height: (MediaQuery.of(context).size.height -
+              MediaQuery.of(context).viewInsets.bottom -
+              MediaQuery.of(context).viewPadding.top)
+          .clamp(360.0, MediaQuery.of(context).size.height * 0.96)
+          .toDouble(),
       decoration: BoxDecoration(
         color: theme.scaffoldBackgroundColor,
         borderRadius: const BorderRadius.vertical(
