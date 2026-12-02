@@ -9517,7 +9517,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     ));
   }
 
-  Future<void> _onBottomNavigationSelected(int index) async {
+  void _onBottomNavigationSelected(int index) {
     _selectPrimarySection(index);
   }
 
