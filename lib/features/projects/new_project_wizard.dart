@@ -1815,9 +1815,22 @@ Thumbs.db
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: .12),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        colors.primary,
+                        colors.secondary,
+                      ],
+                    ),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: colors.primary.withValues(alpha: .18)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.primary.withValues(alpha: .22),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
                   ),
                   child: Icon(
                     Icons.create_new_folder_outlined,
@@ -1918,10 +1931,23 @@ Thumbs.db
                     duration: const Duration(milliseconds: 200),
                     height: 4,
                     decoration: BoxDecoration(
-                      color: active
-                          ? colors.primary
-                          : colors.surfaceContainerHighest,
+                      gradient: active
+                          ? LinearGradient(
+                              colors: [colors.primary, colors.secondary],
+                              begin: Alignment.centerRight,
+                              end: Alignment.centerLeft,
+                            )
+                          : null,
+                      color: active ? null : colors.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(10),
+                      boxShadow: active
+                          ? [
+                              BoxShadow(
+                                color: colors.primary.withValues(alpha: .18),
+                                blurRadius: 8,
+                              ),
+                            ]
+                          : const [],
                     ),
                   ),
                   const SizedBox(height: 7),
