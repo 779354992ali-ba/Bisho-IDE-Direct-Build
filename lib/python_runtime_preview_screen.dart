@@ -99,9 +99,9 @@ class _PythonRuntimePreviewScreenState
   Widget build(BuildContext context) {
     final succeeded = _exitCode == 0;
     return Scaffold(
-      backgroundColor: const Color(0xFF101318),
+      backgroundColor: const Color(0xFF070812),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101B2D),
+        backgroundColor: const Color(0xFF0E1022),
         foregroundColor: Colors.white,
         title: Text(widget.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
@@ -122,7 +122,7 @@ class _PythonRuntimePreviewScreenState
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: const Color(0xFF172235),
+            color: const Color(0xFF181C32),
             child: const Row(
               children: [
                 Icon(Icons.memory_rounded, color: Color(0xFF38BDF8), size: 18),
@@ -138,7 +138,7 @@ class _PythonRuntimePreviewScreenState
             flex: 5,
             child: Container(
               width: double.infinity,
-              color: const Color(0xFF101318),
+              color: const Color(0xFF070812),
               padding: const EdgeInsets.all(16),
               child: SingleChildScrollView(
                 child: SelectableText(
@@ -158,8 +158,8 @@ class _PythonRuntimePreviewScreenState
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
             decoration: const BoxDecoration(
-              color: Color(0xFF080D19),
-              border: Border(top: BorderSide(color: Color(0xFF26374E))),
+              color: Color(0xFF070812),
+              border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
             ),
             child: Row(
               children: [
@@ -191,7 +191,7 @@ class _PythonRuntimePreviewScreenState
             flex: 3,
             child: Container(
               width: double.infinity,
-              color: const Color(0xFF080D19),
+              color: const Color(0xFF070812),
               padding: const EdgeInsets.all(14),
               child: _running
                   ? const Center(
@@ -290,9 +290,9 @@ class _PythonWebPreviewScreenState extends State<PythonWebPreviewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF101318),
+      backgroundColor: const Color(0xFF070812),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101B2D),
+        backgroundColor: const Color(0xFF0E1022),
         foregroundColor: Colors.white,
         title: const Text('معاينة واجهة Python'),
         actions: [
