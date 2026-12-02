@@ -229,49 +229,165 @@ class _BishoSplashGateState extends State<_BishoSplashGate>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B1220),
-      body: Center(
-        child: FadeTransition(
-          opacity: _fade,
-          child: ScaleTransition(
-            scale: _scale,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 112,
-                  height: 112,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF172337),
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: const Color(0xFF33465F)),
-                  ),
-                  child: const Icon(Icons.code_rounded,
-                    size: 62, color: Color(0xFF38BDF8)),
-                ),
-                const SizedBox(height: 22),
-                const Text('Bisho IDE', style: TextStyle(
-                  fontSize: 30, fontWeight: FontWeight.w700,
-                  letterSpacing: .2, color: Color(0xFFE5EDF7))),
-                const SizedBox(height: 7),
-                const Text('CODE  •  BUILD  •  CREATE', style: TextStyle(
-                  color: Color(0xFF94A3B8), fontSize: 11, letterSpacing: 2)),
-                const SizedBox(height: 28),
-                SizedBox(width: 150, child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: const LinearProgressIndicator(
-                    minHeight: 3,
-                    backgroundColor: Color(0xFF243247),
-                    valueColor: AlwaysStoppedAnimation(Color(0xFF38BDF8)),
-                  ),
-                )),
-                const SizedBox(height: 14),
-                const Text('جاري تجهيز بيئة التطوير...', style: TextStyle(
-                  color: Color(0xFF94A3B8), fontSize: 12)),
-              ],
+      backgroundColor: const Color(0xFF070812),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF10102B),
+                  Color(0xFF080A18),
+                  Color(0xFF070812),
+                ],
+              ),
             ),
           ),
-        ),
+          Positioned(
+            top: -150,
+            right: -100,
+            child: Container(
+              width: 330,
+              height: 330,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [Color(0x448B5CF6), Color(0x008B5CF6)],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -180,
+            left: -110,
+            child: Container(
+              width: 370,
+              height: 370,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [Color(0x3338BDF8), Color(0x0038BDF8)],
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: FadeTransition(
+              opacity: _fade,
+              child: ScaleTransition(
+                scale: _scale,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 132,
+                      height: 132,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(34),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF8B5CF6), Color(0xFF38BDF8)],
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x558B5CF6),
+                            blurRadius: 34,
+                            spreadRadius: 2,
+                          ),
+                        ],
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF111326),
+                          borderRadius: BorderRadius.circular(31),
+                          border: Border.all(color: const Color(0x668B5CF6)),
+                        ),
+                        alignment: Alignment.center,
+                        child: ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: [Color(0xFFA78BFA), Color(0xFF38BDF8)],
+                          ).createShader(bounds),
+                          child: const Text(
+                            '</>',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 43,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -3,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    const Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Bisho ',
+                            style: TextStyle(
+                              color: Color(0xFFF8FAFC),
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          TextSpan(
+                            text: 'IDE',
+                            style: TextStyle(
+                              color: Color(0xFFA78BFA),
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                      style: TextStyle(fontSize: 32, letterSpacing: .3),
+                    ),
+                    const SizedBox(height: 9),
+                    const Text(
+                      'Code  •  Learn  •  Build',
+                      style: TextStyle(
+                        color: Color(0xFFB8C0D8),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1.7,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'بيئة تطوير متكاملة بين يديك',
+                      style: TextStyle(
+                        color: Color(0xFF8993B2),
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 38),
+                    const SizedBox(
+                      width: 25,
+                      height: 25,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation(Color(0xFF8B5CF6)),
+                        backgroundColor: Color(0x2238BDF8),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'جاري تجهيز بيئة التطوير...',
+                      style: TextStyle(
+                        color: Color(0xFF9AA4C2),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
