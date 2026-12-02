@@ -158,7 +158,13 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
         title: const Row(children: [Icon(Icons.api_rounded, color: Color(0xFF38BDF8)),
           SizedBox(width: 9), Text('مختبر واجهات API')]),
       ),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
+      body: LayoutBuilder(builder: (context, constraints) {
+        final horizontalPadding = constraints.maxWidth > 820
+            ? (constraints.maxWidth - 780) / 2
+            : constraints.maxWidth > 600 ? 24.0 : 12.0;
+        return ListView(
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),
+          children: [
         _panel('إنشاء الطلب', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             SizedBox(width: 105, child: DropdownButtonFormField<String>(
@@ -228,7 +234,9 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
                 subtitle: SelectableText(e.value, textDirection: TextDirection.ltr))).toList()),
           ])),
         ],
-      ]),
+          ],
+        );
+      }),
     ),
   );
 }
