@@ -162,7 +162,7 @@ class MainActivity : FlutterActivity() {
                                 if (runtimeId.isNullOrBlank() || source == null) {
                                     throw IllegalArgumentException("بيانات تشغيل محرك اللغة غير مكتملة.")
                                 }
-                                val execution = languageRuntimeHost.executeRuntime(runtimeId, source)
+                                val execution = languageRuntimeHost.executeRuntime(runtimeId, source, call.argument<String>("fileName").orEmpty())
                                 runOnUiThread { result.success(execution) }
                             } catch (error: Exception) {
                                 runOnUiThread {
