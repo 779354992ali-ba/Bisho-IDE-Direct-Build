@@ -5782,9 +5782,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       final entries = await collectSubtree(root);
       final files = entries.where((entry) => !entry.isDir).toList();
-      final byName(String name) => files.where(
-        (entry) => entry.name.toLowerCase() == name.toLowerCase(),
-      ).firstOrNull;
+      _SafTreeEntry? byName(String name) {
+        for (final entry in files) {
+          if (entry.name.toLowerCase() == name.toLowerCase()) return entry;
+        }
+        return null;
+      }
 
       // Flutter projects go through the existing real build workflow.
       final pubspec = byName('pubspec.yaml');
@@ -5817,10 +5820,16 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       // Choose conventional Python entrypoints first, then another executable
       // source file whose runtime is available in the language runtime catalog.
-      final entry = byName('main.py') ?? byName('app.py') ?? byName('run.py') ??
-          files.firstWhereOrNull((item) =>
-            LanguageEngineManager.extensionOf(item.name) == 'py' ||
-            LanguageEngineManager.runtimeIdForFile(item.name) != null);
+      var entry = byName('main.py') ?? byName('app.py') ?? byName('run.py');
+      if (entry == null) {
+        for (final item in files) {
+          if (LanguageEngineManager.extensionOf(item.name) == 'py' ||
+              LanguageEngineManager.runtimeIdForFile(item.name) != null) {
+            entry = item;
+            break;
+          }
+        }
+      }
 
       if (entry == null) {
         showMessage('لم أجد نقطة تشغيل معروفة. افتح ملف البداية من مستكشف المشروع ثم شغّله.');
