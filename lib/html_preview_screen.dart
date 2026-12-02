@@ -997,6 +997,13 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
                   avatar: const Icon(Icons.phone_android_rounded, size: 16),
                   label: const Text('جوال'),
                   selected: _viewportMode == 'phone',
+                  showCheckmark: false,
+                  selectedColor: const Color(0xFF39216F),
+                  side: BorderSide(
+                    color: _viewportMode == 'phone'
+                        ? const Color(0xFF8B5CF6)
+                        : const Color(0x22FFFFFF),
+                  ),
                   onSelected: (_) async {
                     setState(() => _viewportMode = 'phone');
                     await _applyViewportPreset();
@@ -1007,6 +1014,13 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
                   avatar: const Icon(Icons.tablet_android_rounded, size: 16),
                   label: const Text('لوحي'),
                   selected: _viewportMode == 'tablet',
+                  showCheckmark: false,
+                  selectedColor: const Color(0xFF39216F),
+                  side: BorderSide(
+                    color: _viewportMode == 'tablet'
+                        ? const Color(0xFF8B5CF6)
+                        : const Color(0x22FFFFFF),
+                  ),
                   onSelected: (_) async {
                     setState(() => _viewportMode = 'tablet');
                     await _applyViewportPreset();
@@ -1017,6 +1031,13 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
                   avatar: const Icon(Icons.desktop_windows_rounded, size: 16),
                   label: const Text('سطح المكتب'),
                   selected: _viewportMode == 'desktop',
+                  showCheckmark: false,
+                  selectedColor: const Color(0xFF39216F),
+                  side: BorderSide(
+                    color: _viewportMode == 'desktop'
+                        ? const Color(0xFF8B5CF6)
+                        : const Color(0x22FFFFFF),
+                  ),
                   onSelected: (_) async {
                     setState(() => _viewportMode = 'desktop');
                     await _applyViewportPreset();
