@@ -1832,9 +1832,9 @@ Thumbs.db
                       ),
                     ],
                   ),
-                  child: Icon(
+                  child: const Icon(
                     Icons.create_new_folder_outlined,
-                    color: colors.primary,
+                    color: Colors.white,
                     size: 23,
                   ),
                 ),
