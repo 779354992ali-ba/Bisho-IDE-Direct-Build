@@ -27,7 +27,14 @@ class ProjectArchiveValidator {
         throw FormatException('اسم عنصر غير متوافق داخل ZIP: $segment');
       }
       final deviceName = segment.split('.').first.trimRight().toUpperCase();
-      if (RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])
+      final reservedDeviceName = RegExp(
+        r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])' + r'$'
+      );
+      if (reservedDeviceName.hasMatch(deviceName)) {
+        throw FormatException('اسم جهاز محجوز داخل ZIP: $segment');
+      }
+    }
+    return meaningful.join('/');
   }
 
   static void validateArchive({
