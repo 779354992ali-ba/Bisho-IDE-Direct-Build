@@ -5854,7 +5854,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             padding: const EdgeInsets.all(8),
             child: Text(
               filter.isEmpty ? 'المجلد فارغ' : 'لا توجد عناصر تطابق البحث',
-              style: TextStyle(color: const Color(0xFF8A949D)),
+              style: TextStyle(color: BishoColors.textMuted),
             ),
           );
         }
@@ -5879,8 +5879,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                         ? Icons.folder_special
                         : Icons.folder,
                     color: isSelectedDirectory
-                        ? const Color(0xFF2684D8)
-                        : const Color(0xFFF0B642),
+                        ? BishoColors.primary
+                        : BishoColors.primary,
                     size: 20,
                   ),
                   title: Text(
@@ -5890,7 +5890,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     style: TextStyle(
                       fontSize: 12,
                       color: isSelectedDirectory
-                          ? const Color(0xFF2684D8)
+                          ? BishoColors.primary
                           : null,
                       fontWeight: isSelectedDirectory
                           ? FontWeight.bold
@@ -5971,7 +5971,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   entity.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF34404A)),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFE5EDF7)),
                 ),
                 onTap: () => openProjectFile(entity, directoryUri),
                 trailing: PopupMenuButton<String>(
@@ -6018,14 +6018,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return SizedBox(
       width: explorerWidth,
       child: Material(
-        color: const Color(0xFFFFFFFF),
+        color: BishoColors.surface,
         child: Row(
           textDirection: TextDirection.ltr,
           children: [
             SizedBox(
               width: 48,
               child: Container(
-                color: const Color(0xFFE0E0E0),
+                decoration: const BoxDecoration(
+                  color: BishoColors.surfaceHigh,
+                  border: Border(left: BorderSide(color: BishoColors.outline)),
+                ),
                 child: Column(
                   children: [
                     const SizedBox(height: 8),
@@ -6048,10 +6051,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     Container(
                       height: 54,
                       padding: const EdgeInsetsDirectional.only(start: 10, end: 5),
-                      color: const Color(0xFFF0F0F0),
+                      color: BishoColors.surfaceHigh,
                       child: Row(
                         children: [
-                          const Icon(Icons.folder_rounded, color: Color(0xFFF2B84B), size: 22),
+                          const Icon(Icons.folder_rounded, color: BishoColors.primary, size: 22),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -6104,14 +6107,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           child: TextField(
                             controller: _explorerFilterController,
                             onChanged: (value) => setState(() => _explorerFilter = value),
-                            style: const TextStyle(color: Color(0xFF263238), fontSize: 12),
+                            style: const TextStyle(color: Color(0xFFE5EDF7), fontSize: 12),
                             decoration: InputDecoration(
                               isDense: true,
                               filled: true,
-                              fillColor: const Color(0xFFF7F8F9),
+                              fillColor: BishoColors.surface,
                               hintText: 'بحث في الملفات...',
-                              hintStyle: const TextStyle(color: Color(0xFF8A929A), fontSize: 11),
-                              prefixIcon: const Icon(Icons.search, size: 17, color: Color(0xFF68737D)),
+                              hintStyle: const TextStyle(color: BishoColors.textMuted, fontSize: 11),
+                              prefixIcon: const Icon(Icons.search, size: 17, color: BishoColors.textMuted),
                               suffixIcon: _explorerFilter.isEmpty
                                   ? null
                                   : IconButton(
@@ -6126,15 +6129,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                               contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(7),
-                                borderSide: const BorderSide(color: Color(0xFFD9DEE3)),
+                                borderSide: const BorderSide(color: BishoColors.outline),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(7),
-                                borderSide: const BorderSide(color: Color(0xFFD9DEE3)),
+                                borderSide: const BorderSide(color: BishoColors.outline),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(7),
-                                borderSide: const BorderSide(color: Color(0xFF8CBCEB)),
+                                borderSide: const BorderSide(color: BishoColors.primary),
                               ),
                             ),
                           ),
@@ -6148,12 +6151,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.folder_open_rounded, size: 34, color: Color(0xFF9AA3AB)),
+                                const Icon(Icons.folder_open_rounded, size: 34, color: BishoColors.textMuted),
                                 const SizedBox(height: 9),
                                 const Text(
                                   'لا يوجد مشروع مفتوح',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(color: Color(0xFF58636D), fontSize: 12),
+                                  style: TextStyle(color: BishoColors.textMuted, fontSize: 12),
                                 ),
                                 const SizedBox(height: 10),
                                 OutlinedButton.icon(
@@ -6176,7 +6179,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                               alignment: Alignment.centerRight,
                               child: Row(
                                 children: [
-                                  const Icon(Icons.keyboard_arrow_down, size: 17, color: Color(0xFF69737C)),
+                                  const Icon(Icons.keyboard_arrow_down, size: 17, color: BishoColors.textMuted),
                                   const SizedBox(width: 3),
                                   Expanded(
                                     child: Text(
@@ -6184,7 +6187,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        color: Color(0xFF34404A),
+                                        color: Color(0xFFE5EDF7),
                                         fontSize: 11,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -6196,7 +6199,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints.tightFor(width: 26, height: 26),
-                                    icon: const Icon(Icons.home_outlined, size: 16, color: Color(0xFF68737D)),
+                                    icon: const Icon(Icons.home_outlined, size: 16, color: BishoColors.textMuted),
                                   ),
                                 ],
                               ),
@@ -6218,14 +6221,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.folder_open_outlined, size: 14, color: Color(0xFF7B8791)),
+                                  const Icon(Icons.folder_open_outlined, size: 14, color: BishoColors.textMuted),
                                   const SizedBox(width: 5),
                                   Expanded(
                                     child: Text(
                                       'مجلد الإنشاء: $creationDirectoryName',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 9, color: Color(0xFF65717B)),
+                                      style: const TextStyle(fontSize: 9, color: BishoColors.textMuted),
                                     ),
                                   ),
                                   IconButton(
@@ -6234,7 +6237,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints.tightFor(width: 24, height: 24),
-                                    icon: const Icon(Icons.refresh, size: 15, color: Color(0xFF68737D)),
+                                    icon: const Icon(Icons.refresh, size: 15, color: BishoColors.textMuted),
                                   ),
                                 ],
                               ),
@@ -6263,7 +6266,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       child: Tooltip(
         message: tooltip,
         child: Material(
-          color: selected ? const Color(0xFFBFC2C5) : Colors.transparent,
+          color: selected ? BishoColors.primary.withValues(alpha: .16) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
@@ -6274,7 +6277,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               child: Icon(
                 icon,
                 size: 22,
-                color: selected ? const Color(0xFF26323D) : const Color(0xFF68727C),
+                color: selected ? BishoColors.primary : BishoColors.textMuted,
               ),
             ),
           ),
