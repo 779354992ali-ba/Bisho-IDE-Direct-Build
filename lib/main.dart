@@ -65,6 +65,7 @@ import 'features/learning/programming_learning_screen.dart';
 import 'flutter_preview_screen.dart';
 import 'html_preview_screen.dart';
 import 'web_code_runner_screen.dart';
+import 'python_runtime_preview_screen.dart';
 import 'core/services/language_engine_manager.dart';
 import 'features/runtimes/language_runtimes_screen.dart';
 import 'core/services/editor_editing_assist.dart';
@@ -1396,13 +1397,38 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void createNewTab() {
-    setState(() {
-      tabs.add(createTab());
-      activeIndex = tabs.length - 1;
-      status = 'تم إنشاء ملف جديد';
-    });
+    _createNewTabWithName();
+  }
 
-    saveTabStateSilently();
+  Future<void> _createNewTabWithName() async {
+    // A project-backed file must be created through SAF so it appears in
+    // the explorer and is persisted immediately.
+    if (projectUri != null) {
+      await createProjectFile();
+      return;
+    }
+
+    final name = await askName('إنشاء ملف جديد', 'مثال: main.py');
+    if (name == null || !mounted) return;
+    final fileName = name.trim();
+    if (fileName.isEmpty || fileName.contains('/') || fileName.contains('\\')) {
+      showMessage('اكتب اسم ملف صالحًا دون مسارات');
+      return;
+    }
+
+    final extension = fileName.contains('.') ? fileName.split('.').last : '';
+    final language = detectLanguage(extension);
+    setState(() {
+      tabs.add(createTab(
+        fileName: fileName,
+        language: language,
+        code: '',
+        isSaved: false,
+      ));
+      activeIndex = tabs.length - 1;
+      status = 'تم إنشاء $fileName — احفظه داخل مشروع لإضافته إلى الملفات';
+    });
+    await saveTabStateSilently();
   }
 
   void selectTab(int index) {
@@ -2283,31 +2309,57 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<String?> askName(String title, String hint) async {
     final controller = TextEditingController();
+    final focusNode = FocusNode();
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: hint),
+    try {
+      return await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            textCapitalization: TextCapitalization.none,
+            textInputAction: TextInputAction.done,
+            maxLength: 128,
+            onSubmitted: (value) {
+              if (value.trim().isNotEmpty) {
+                Navigator.pop(dialogContext, value.trim());
+              }
+            },
+            decoration: InputDecoration(
+              labelText: 'اسم الملف أو المجلد',
+              hintText: hint,
+              prefixIcon: const Icon(Icons.drive_file_rename_outline),
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isNotEmpty) {
+                  Navigator.pop(dialogContext, value);
+                }
+              },
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('إنشاء'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('موافق'),
-          ),
-        ],
-      ),
-    );
-
-    controller.dispose();
-    return result;
+      );
+    } finally {
+      focusNode.dispose();
+      controller.dispose();
+    }
   }
 
   Future<List<_SafTreeEntry>> collectSubtree(
@@ -5684,6 +5736,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         );
         return;
 
+      case LanguageEngine.pythonRuntime:
+        await Navigator.push(
+          context,
+          _DarkPageRoute(
+            builder: (_) => PythonRuntimePreviewScreen(
+              fileName: tab.fileName,
+              source: tab.controller.text,
+            ),
+          ),
+        );
+        return;
+
       case LanguageEngine.unsupported:
         _showExecutionCapabilityDialog(tab.fileName);
         return;
@@ -5790,7 +5854,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             padding: const EdgeInsets.all(8),
             child: Text(
               filter.isEmpty ? 'المجلد فارغ' : 'لا توجد عناصر تطابق البحث',
-              style: TextStyle(color: Colors.white54),
+              style: TextStyle(color: BishoColors.textMuted),
             ),
           );
         }
@@ -5815,8 +5879,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                         ? Icons.folder_special
                         : Icons.folder,
                     color: isSelectedDirectory
-                        ? const Color(0xFF38BDF8)
-                        : const Color(0xFFFBBF24),
+                        ? BishoColors.primary
+                        : BishoColors.primary,
                     size: 20,
                   ),
                   title: Text(
@@ -5826,7 +5890,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     style: TextStyle(
                       fontSize: 12,
                       color: isSelectedDirectory
-                          ? const Color(0xFF38BDF8)
+                          ? BishoColors.primary
                           : null,
                       fontWeight: isSelectedDirectory
                           ? FontWeight.bold
@@ -5907,7 +5971,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   entity.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFE5EDF7)),
                 ),
                 onTap: () => openProjectFile(entity, directoryUri),
                 trailing: PopupMenuButton<String>(
@@ -5949,223 +6013,275 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   Widget buildExplorer() {
-    return Container(
-      width: 300,
-      color: const Color(0xFF0F1A2A),
-      child: Column(
-        children: [
-          Container(
-            height: 58,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFF16263B),
-              border: Border(bottom: BorderSide(color: Color(0xFF30445E))),
+    final screenWidth = MediaQuery.of(context).size.width;
+    final explorerWidth = screenWidth < 380 ? 224.0 : screenWidth < 600 ? 260.0 : 304.0;
+    return SizedBox(
+      width: explorerWidth,
+      child: Material(
+        color: BishoColors.surface,
+        child: Row(
+          textDirection: TextDirection.ltr,
+          children: [
+            SizedBox(
+              width: 48,
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: BishoColors.surfaceHigh,
+                  border: Border(left: BorderSide(color: BishoColors.outline)),
+                ),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 8),
+                    _explorerRailButton(Icons.folder_copy_rounded, 'الملفات', true, () {}),
+                    _explorerRailButton(Icons.search_rounded, 'بحث في المشروع', false, searchCode),
+                    _explorerRailButton(Icons.extension_rounded, 'محركات اللغات', false, _openLanguageRuntimes),
+                    _explorerRailButton(Icons.notifications_none_rounded, 'التشخيصات', false, _openDiagnosticsPanel),
+                    const Spacer(),
+                    _explorerRailButton(Icons.favorite_border_rounded, 'مدير المشاريع', false, showProjectManager),
+                    const SizedBox(height: 12),
+                  ],
+                ),
+              ),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF38BDF8).withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.folder_copy_rounded, color: Color(0xFF38BDF8), size: 19),
-                ),
-                const SizedBox(width: 9),
-                const Expanded(
-                  child: Text(
-                    'مستكشف الملفات',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
+            Expanded(
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Column(
+                  children: [
+                    Container(
+                      height: 54,
+                      padding: const EdgeInsetsDirectional.only(start: 10, end: 5),
+                      color: BishoColors.surfaceHigh,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.folder_rounded, color: BishoColors.primary, size: 22),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              projectName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF27313B),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'إجراءات المشروع',
+                            padding: EdgeInsets.zero,
+                            icon: const Icon(Icons.more_vert, color: Color(0xFF4B5563), size: 20),
+                            onSelected: (value) {
+                              if (value == 'open') openProjectFolder();
+                              if (value == 'refresh') refreshExplorer();
+                              if (value == 'new_file') createProjectFile();
+                              if (value == 'new_folder') createProjectFolder();
+                              if (value == 'all') setState(() => _explorerTypeFilter = 'all');
+                              if (value == 'code') setState(() => _explorerTypeFilter = 'code');
+                              if (value == 'config') setState(() => _explorerTypeFilter = 'config');
+                              if (value == 'web') setState(() => _explorerTypeFilter = 'web');
+                              if (value == 'media') setState(() => _explorerTypeFilter = 'media');
+                            },
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(value: 'new_file', child: Text('ملف جديد')),
+                              PopupMenuItem(value: 'new_folder', child: Text('مجلد جديد')),
+                              PopupMenuItem(value: 'refresh', child: Text('تحديث الملفات')),
+                              PopupMenuItem(value: 'open', child: Text('فتح مجلد آخر')),
+                              PopupMenuDivider(),
+                              PopupMenuItem(value: 'all', child: Text('كل الملفات')),
+                              PopupMenuItem(value: 'code', child: Text('ملفات البرمجة')),
+                              PopupMenuItem(value: 'config', child: Text('ملفات الإعدادات')),
+                              PopupMenuItem(value: 'web', child: Text('ملفات الويب')),
+                              PopupMenuItem(value: 'media', child: Text('الصور والوسائط')),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                    if (projectUri != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                        child: SizedBox(
+                          height: 38,
+                          child: TextField(
+                            controller: _explorerFilterController,
+                            onChanged: (value) => setState(() => _explorerFilter = value),
+                            style: const TextStyle(color: Color(0xFFE5EDF7), fontSize: 12),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              filled: true,
+                              fillColor: BishoColors.surface,
+                              hintText: 'بحث في الملفات...',
+                              hintStyle: const TextStyle(color: BishoColors.textMuted, fontSize: 11),
+                              prefixIcon: const Icon(Icons.search, size: 17, color: BishoColors.textMuted),
+                              suffixIcon: _explorerFilter.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'مسح البحث',
+                                      padding: EdgeInsets.zero,
+                                      icon: const Icon(Icons.close, size: 16),
+                                      onPressed: () {
+                                        _explorerFilterController.clear();
+                                        setState(() => _explorerFilter = '');
+                                      },
+                                    ),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(7),
+                                borderSide: const BorderSide(color: BishoColors.outline),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(7),
+                                borderSide: const BorderSide(color: BishoColors.outline),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(7),
+                                borderSide: const BorderSide(color: BishoColors.primary),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (projectUri == null)
+                      Expanded(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.folder_open_rounded, size: 34, color: BishoColors.textMuted),
+                                const SizedBox(height: 9),
+                                const Text(
+                                  'لا يوجد مشروع مفتوح',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: BishoColors.textMuted, fontSize: 12),
+                                ),
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  onPressed: openProjectFolder,
+                                  icon: const Icon(Icons.folder_open, size: 16),
+                                  label: const Text('فتح مجلد'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Container(
+                              height: 34,
+                              padding: const EdgeInsetsDirectional.only(start: 10, end: 6),
+                              alignment: Alignment.centerRight,
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.keyboard_arrow_down, size: 17, color: BishoColors.textMuted),
+                                  const SizedBox(width: 3),
+                                  Expanded(
+                                    child: Text(
+                                      projectName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Color(0xFFE5EDF7),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'مجلد عمل جديد',
+                                    onPressed: resetCreationDirectory,
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+                                    icon: const Icon(Icons.home_outlined, size: 16, color: BishoColors.textMuted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Expanded(
+                              child: Scrollbar(
+                                child: SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
+                                  child: buildExplorerNode(projectUri!, 0),
+                                ),
+                              ),
+                            ),
+                            Container(
+                              height: 32,
+                              padding: const EdgeInsets.symmetric(horizontal: 9),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFF7F8F9),
+                                border: Border(top: BorderSide(color: Color(0xFFE5E8EB))),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.folder_open_outlined, size: 14, color: BishoColors.textMuted),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      'مجلد الإنشاء: $creationDirectoryName',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 9, color: BishoColors.textMuted),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'تحديث',
+                                    onPressed: refreshExplorer,
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints.tightFor(width: 24, height: 24),
+                                    icon: const Icon(Icons.refresh, size: 15, color: BishoColors.textMuted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
-                IconButton(
-                  onPressed: createProjectFile,
-                  icon: const Icon(Icons.note_add, size: 19),
-                  tooltip: 'ملف جديد',
-                ),
-                IconButton(
-                  onPressed: createProjectFolder,
-                  icon: const Icon(Icons.create_new_folder, size: 19),
-                  tooltip: 'مجلد جديد',
-                ),
-                IconButton(
-                  onPressed: refreshExplorer,
-                  icon: const Icon(Icons.refresh, size: 19),
-                  tooltip: 'تحديث المستكشف',
-                ),
-              ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _explorerRailButton(
+    IconData icon,
+    String tooltip,
+    bool selected,
+    VoidCallback onPressed,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: selected ? BishoColors.primary.withValues(alpha: .16) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onPressed,
+            child: SizedBox(
+              width: 38,
+              height: 42,
+              child: Icon(
+                icon,
+                size: 22,
+                color: selected ? BishoColors.primary : BishoColors.textMuted,
+              ),
             ),
           ),
-          const Divider(height: 1),
-          if (projectUri != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 7, 8, 5),
-              child: TextField(
-                controller: _explorerFilterController,
-                onChanged: (value) => setState(() => _explorerFilter = value),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: 'تصفية الملفات والمجلدات',
-                  prefixIcon: const Icon(Icons.search, size: 18),
-                  suffixIcon: _explorerFilter.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'مسح التصفية',
-                          icon: const Icon(Icons.close, size: 17),
-                          onPressed: () {
-                            _explorerFilterController.clear();
-                            setState(() => _explorerFilter = '');
-                          },
-                        ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-            ),
-          if (projectUri != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-              child: DropdownButtonFormField<String>(
-                initialValue: _explorerTypeFilter,
-                isDense: true,
-                decoration: const InputDecoration(
-                  labelText: 'نوع الملفات',
-                  prefixIcon: Icon(Icons.filter_alt_outlined, size: 18),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                ),
-                items: const [
-                  DropdownMenuItem(value: 'all', child: Text('كل الملفات')),
-                  DropdownMenuItem(value: 'code', child: Text('ملفات البرمجة')),
-                  DropdownMenuItem(value: 'config', child: Text('ملفات الإعدادات')),
-                  DropdownMenuItem(value: 'web', child: Text('الويب والتوثيق')),
-                  DropdownMenuItem(value: 'media', child: Text('الصور والوسائط')),
-                ],
-                onChanged: (value) => setState(() => _explorerTypeFilter = value ?? 'all'),
-              ),
-            ),
-          if (projectUri == null)
-            Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.folder_open,
-                        size: 38,
-                        color: Colors.white54,
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'لم يتم فتح مشروع',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      const SizedBox(height: 10),
-                      FilledButton(
-                        onPressed: openProjectFolder,
-                        child: const Text('فتح مجلد'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else
-            Expanded(
-              child: Column(
-                children: [
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(
-                      Icons.folder,
-                      color: Color(0xFFFBBF24),
-                    ),
-                    title: Text(
-                      projectName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                    trailing: IconButton(
-                      onPressed: openProjectFolder,
-                      icon: const Icon(Icons.folder_open, size: 18),
-                    ),
-                  ),
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 3,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E293B),
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(
-                        color: selectedDirectoryUri != null
-                            ? const Color(0xFF38BDF8)
-                            : const Color(0xFF334155),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          selectedDirectoryUri != null
-                              ? Icons.folder_special
-                              : Icons.home_work,
-                          size: 15,
-                          color: const Color(0xFF38BDF8),
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(
-                            'العمل: $creationDirectoryName',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 10),
-                          ),
-                        ),
-                        if (selectedDirectoryUri != null)
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(
-                              minWidth: 26,
-                              minHeight: 26,
-                            ),
-                            padding: EdgeInsets.zero,
-                            tooltip: 'العودة إلى جذر المشروع',
-                            onPressed: resetCreationDirectory,
-                            icon: const Icon(
-                              Icons.home,
-                              size: 17,
-                              color: Colors.white70,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: buildExplorerNode(projectUri!, 0),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -6293,6 +6409,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     searchCode(startInReplaceMode: replaceMode),
                 onPreview: openLanguagePreview,
                 onFlutterPreview: openFlutterPreview,
+                hasProject: projectUri != null,
+                explorerInitiallyVisible: explorerVisible,
+                buildExplorer: buildExplorer,
+                onExplorerVisibilityChanged: (visible) {
+                  if (explorerVisible == visible) return;
+                  setState(() => explorerVisible = visible);
+                  _saveEditorPreferences();
+                },
               ),
             ),
           )
@@ -6739,9 +6863,16 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ),
 
             Expanded(
-              child: Theme(
-                data: BishoTheme.darkTheme,
-                child: _buildToolsDashboard(tab),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Theme(
+                      data: BishoTheme.darkTheme,
+                      child: _buildToolsDashboard(tab),
+                    ),
+                  ),
+                ],
               ),
             ),
             if (!_editorFullScreen && _bottomPanelVisible)
@@ -9037,6 +9168,10 @@ class EditorFullScreenScreen extends StatefulWidget {
     required this.onSearch,
     required this.onPreview,
     required this.onFlutterPreview,
+    required this.hasProject,
+    required this.explorerInitiallyVisible,
+    required this.buildExplorer,
+    required this.onExplorerVisibilityChanged,
   });
 
   final EditorTab tab;
@@ -9047,6 +9182,10 @@ class EditorFullScreenScreen extends StatefulWidget {
   final Future<void> Function(bool replaceMode) onSearch;
   final Future<void> Function() onPreview;
   final void Function() onFlutterPreview;
+  final bool hasProject;
+  final bool explorerInitiallyVisible;
+  final Widget Function() buildExplorer;
+  final ValueChanged<bool> onExplorerVisibilityChanged;
 
   @override
   State<EditorFullScreenScreen> createState() =>
@@ -9059,11 +9198,13 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   late double _fontSize;
   bool _wordWrap = false;
   bool _showMinimap = true;
+  late bool _explorerVisible;
 
   @override
   void initState() {
     super.initState();
     _fontSize = widget.fontSize;
+    _explorerVisible = widget.explorerInitiallyVisible;
     _restoreWordWrapPreference();
   }
 
@@ -9080,6 +9221,12 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     } catch (_) {
       // Word wrap remains available with its default when preferences fail.
     }
+  }
+
+  void _toggleExplorer() {
+    final nextValue = !_explorerVisible;
+    setState(() => _explorerVisible = nextValue);
+    widget.onExplorerVisibilityChanged(nextValue);
   }
 
   Future<void> _toggleWordWrap() async {
@@ -9449,14 +9596,15 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       child: Scaffold(
         backgroundColor: const Color(0xFF080D19),
         appBar: AppBar(
-          backgroundColor: const Color(0xFF101B2D),
+          backgroundColor: const Color(0xFFFFFFFF),
+          foregroundColor: const Color(0xFF18212B),
           elevation: 0,
           scrolledUnderElevation: 0,
-          shape: const Border(bottom: BorderSide(color: Color(0xFF26374E))),
+          shape: const Border(bottom: BorderSide(color: Color(0xFFE1E5E9))),
           leading: IconButton(
-            tooltip: 'العودة إلى Bisho IDE',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.of(context).pop(),
+            tooltip: _explorerVisible ? 'إخفاء مستكشف الملفات' : 'إظهار مستكشف الملفات',
+            icon: const Icon(Icons.menu_rounded, size: 27),
+            onPressed: _toggleExplorer,
           ),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -9465,15 +9613,24 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                 tab.fileName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF17212B)),
               ),
               Text(
                 tab.language,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF38BDF8)),
+                style: const TextStyle(fontSize: 10, color: Color(0xFF737D87)),
               ),
             ],
           ),
           actions: [
+            if (widget.hasProject)
+              IconButton(
+                tooltip: _explorerVisible ? 'إخفاء ملفات المشروع' : 'إظهار ملفات المشروع',
+                onPressed: _toggleExplorer,
+                icon: Icon(
+                  _explorerVisible ? Icons.folder_open_rounded : Icons.folder_outlined,
+                  color: const Color(0xFF38BDF8),
+                ),
+              ),
             IconButton(
               tooltip: 'معاينة / تشغيل الملف الحالي',
               onPressed: widget.onPreview,
@@ -9618,8 +9775,6 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             onKeyEvent: _handleEditorKey,
             child: Column(
             children: [
-              _buildMobileSymbolBar(),
-              _buildCursorPad(),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
@@ -9632,7 +9787,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
               clipBehavior: Clip.antiAlias,
               child: CodeTheme(
                 data: CodeThemeData(styles: monokaiSublimeTheme),
-                child: Row(children: [
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(children: [
+                  if (_explorerVisible)
+                    widget.buildExplorer(),
                   Expanded(child: Directionality(
                     textDirection: TextDirection.ltr,
                     child: CodeField(
@@ -9655,11 +9814,14 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                     ),
                   )),
                   if (_showMinimap) _buildMinimap(tab),
-                ]),
+                 ]),
+                ),
               ),
             ),
                 ),
               ),
+              _buildMobileSymbolBar(),
+              _buildCursorPad(),
             ],
           ),
           ),

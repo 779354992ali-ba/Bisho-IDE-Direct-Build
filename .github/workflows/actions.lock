@@ -5,6 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/build-proot-android-arm64.yml':
         - 'actions/checkout@v4.4.0'
+        - 'android-actions/setup-android@v4.0.2'
         - 'actions/upload-artifact@v4.6.2'
     '.github/workflows/direct-apk-build.yml':
         - 'actions/checkout@v5.1.0'

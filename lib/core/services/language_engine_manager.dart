@@ -6,6 +6,7 @@ enum LanguageEngine {
   webProject,
   webCode,
   jsonViewer,
+  pythonRuntime,
   unsupported,
 }
 
@@ -32,7 +33,7 @@ class LanguageEngineManager {
 
   static const List<LanguageCapabilities> capabilities = [
     LanguageCapabilities(language: 'Dart', extensions: ['dart'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false, note: 'تحرير وفحص بنيوي؛ لا يوجد مترجم Dart مضمّن.'),
-    LanguageCapabilities(language: 'Python', extensions: ['py', 'pyw', 'pyi'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false, note: 'تحرير وفحص بنيوي؛ لا يوجد مفسر Python مضمّن.'),
+    LanguageCapabilities(language: 'Python', extensions: ['py', 'pyw', 'pyi'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تشغيل محلي عبر مفسر Python المثبت في بيئة Alpine ARM64.'),
     LanguageCapabilities(language: 'JavaScript', extensions: ['js', 'mjs', 'cjs'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تنفيذ JavaScript داخل WebView؛ ليس Node.js.'),
     LanguageCapabilities(language: 'TypeScript', extensions: ['ts', 'tsx'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false, note: 'تلوين وفحص بنيوي فقط؛ يلزم مترجم TypeScript قبل التشغيل.'),
     LanguageCapabilities(language: 'Java', extensions: ['java'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
@@ -82,8 +83,10 @@ class LanguageEngineManager {
   static bool hasStructuralDiagnostics(String fileName) =>
       capabilitiesForFile(fileName)?.structuralDiagnostics ?? false;
 
-  static bool hasExecutionEngine(String fileName) =>
-      capabilitiesForFile(fileName)?.executionEngine ?? false;
+  static bool hasExecutionEngine(String fileName) {
+    if (extensionOf(fileName) == 'pyi') return false;
+    return capabilitiesForFile(fileName)?.executionEngine ?? false;
+  }
 
   static LanguageEngine engineForFile(String fileName) {
     switch (extensionOf(fileName)) {
@@ -107,6 +110,9 @@ class LanguageEngineManager {
         return LanguageEngine.webCode;
       case 'json':
         return LanguageEngine.jsonViewer;
+      case 'py':
+      case 'pyw':
+        return LanguageEngine.pythonRuntime;
       default:
         return LanguageEngine.unsupported;
     }
