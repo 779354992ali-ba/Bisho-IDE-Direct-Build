@@ -7277,8 +7277,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     const cyan = Color(0xFF38BDF8);
     const green = Color(0xFF34D399);
     const amber = Color(0xFFFBBF24);
+    final actionWidth =
+        ((MediaQuery.sizeOf(context).width - 36) / 2).clamp(132.0, 180.0);
     Widget action(IconData icon, String label, VoidCallback callback, Color color) => SizedBox(
-      width: 150,
+      width: actionWidth,
       child: OutlinedButton.icon(
         onPressed: callback,
         icon: Icon(icon, color: color, size: 18),
