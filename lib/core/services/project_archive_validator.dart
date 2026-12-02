@@ -22,7 +22,7 @@ class ProjectArchiveValidator {
       throw FormatException('مسار غير آمن داخل ZIP');
     }
     for (final segment in meaningful) {
-      if (RegExp(r'[<>:"|?*\\x00-\\x1F\\x7F]').hasMatch(segment) ||
+      if (RegExp(r'[<>:"|?*\x00-\x1F\x7F]').hasMatch(segment) ||
           segment.endsWith('.') || segment.endsWith(' ')) {
         throw FormatException('اسم عنصر غير متوافق داخل ZIP: $segment');
       }
