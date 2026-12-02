@@ -40,7 +40,7 @@ class _WebCodeRunnerScreenState extends State<WebCodeRunnerScreen> {
             ? JavaScriptMode.unrestricted
             : JavaScriptMode.disabled,
       )
-      ..setBackgroundColor(const Color(0xFF101318))
+      ..setBackgroundColor(const Color(0xFF070812))
       ..addJavaScriptChannel(
         'BishoConsole',
         onMessageReceived: (message) {
@@ -312,13 +312,13 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080d19;padding:14px;
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF101318),
+      backgroundColor: const Color(0xFF070812),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101B2D),
+        backgroundColor: const Color(0xFF0E1022),
         foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
-        shape: const Border(bottom: BorderSide(color: Color(0xFF26374E))),
+        shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
         title: Text(
           widget.fileName,
           maxLines: 1,
@@ -362,7 +362,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080d19;padding:14px;
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: const BoxDecoration(
-                color: Color(0xFF080D19),
+                color: Color(0xFF070812),
                 border: Border(
                   top: BorderSide(color: Colors.white12),
                 ),
