@@ -58,6 +58,8 @@ class LanguageEngineManager {
     LanguageCapabilities(language: 'YAML', extensions: ['yaml', 'yml'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
     LanguageCapabilities(language: 'SQL', extensions: ['sql'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
     LanguageCapabilities(language: 'Bash', extensions: ['sh', 'bash', 'zsh'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تشغيل محلي عبر Bash المثبت.'),
+    LanguageCapabilities(language: 'Lua', extensions: ['lua'], syntaxHighlighting: true, structuralDiagnostics: false, executionEngine: true, note: 'تشغيل محلي عبر Lua المثبت.'),
+    LanguageCapabilities(language: 'Perl', extensions: ['pl', 'pm'], syntaxHighlighting: true, structuralDiagnostics: false, executionEngine: true, note: 'تشغيل محلي عبر Perl المثبت.'),
     LanguageCapabilities(language: 'Markdown', extensions: ['md', 'markdown', 'mdown'], syntaxHighlighting: true, structuralDiagnostics: false, executionEngine: false),
     LanguageCapabilities(language: 'Plain Text', extensions: ['txt', 'log'], syntaxHighlighting: false, structuralDiagnostics: false, executionEngine: false),
   ];
