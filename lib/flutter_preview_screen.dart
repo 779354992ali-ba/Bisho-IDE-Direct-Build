@@ -1299,8 +1299,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               tooltip: 'نسخ سجل البناء'),
           ],
         ),
-        body: ListView(
-          padding: const EdgeInsets.all(14),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final horizontalPadding = constraints.maxWidth > 900
+                ? (constraints.maxWidth - 860) / 2
+                : constraints.maxWidth > 600 ? 24.0 : 14.0;
+            return ListView(
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 14),
           children: [
             _panel(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1906,6 +1911,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               style: TextStyle(color: _muted, fontSize: 12, height: 1.6),
             )),
           ],
+            );
+          },
         ),
       ),
     );
