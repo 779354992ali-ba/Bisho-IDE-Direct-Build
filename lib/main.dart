@@ -7157,6 +7157,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   Widget _dashboardHero(EditorTab tab) {
     const cyan = Color(0xFF38BDF8);
     const violet = Color(0xFFA78BFA);
@@ -7237,6 +7238,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     ]),
   );
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   Widget _dashboardCategoryChip(int index, IconData icon, String label) {
     final selected = _dashboardToolTab == index;
     return Material(
@@ -7286,6 +7288,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   Widget _dashboardActionSection({
     required IconData icon,
     required String title,
@@ -7404,6 +7407,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   Widget _dashboardFileStrip(EditorTab tab) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
     decoration: BoxDecoration(
@@ -7467,6 +7471,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFDCE8F7),
         side: const BorderSide(color: Color(0xFF3155A7)), shape: const StadiumBorder()));
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   void _showAllDashboardTools(List<_DashboardAction> actions) {
     var query = '';
     showModalBottomSheet<void>(
@@ -7548,6 +7553,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   Widget _workspaceMetricsPanel() {
     final metrics = WorkspaceMetrics.fromSources(
       tabs.map((tab) => tab.controller.text),
@@ -7587,6 +7593,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     ),
   );
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   Future<void> _openTextDiffDialog() async {
     final previousController = TextEditingController();
     ProjectTextDiffReport? report;
@@ -7940,6 +7947,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     showMessage(message);
   }
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   void _openAdvancedSearch() {
     final tab = activeTab;
     showAdvancedSearchSheet(
@@ -8228,6 +8236,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       color: Color(0xFFE5EDF7), fontSize: 14, fontWeight: FontWeight.w700))),
   ]);
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   Widget _dashboardProjectCard({required IconData icon, required String title,
     required String subtitle, required VoidCallback onTap, required Color accent}) =>
     Material(
@@ -8267,6 +8276,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       ),
     );
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   void _showDashboardThemeInfo() {
     showModalBottomSheet<void>(
       context: context,
@@ -8859,6 +8869,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     ));
   }
 
+  // ignore: unused_element // Kept for compatibility with the advanced dashboard tools.
   void _showLanguageCapabilities() {
     showModalBottomSheet<void>(
       context: context,
