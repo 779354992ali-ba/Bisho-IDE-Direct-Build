@@ -438,11 +438,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 )
             }
         }
-        // Install declared project dependencies when the root requirements file exists.
-        val requirementsBytes = files["requirements.txt"]
-        if (requirementsBytes != null && requirementsBytes.isNotEmpty()) {
-            // The file is written into the isolated workspace below; installation follows after extraction.
-        }
         stopPythonWebApp()
         if (!temp.exists() && !temp.mkdirs()) {
             throw IllegalStateException("تعذر إنشاء مساحة تشغيل تطبيق الويب.")
@@ -471,6 +466,23 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         } catch (error: Exception) {
             workspace.deleteRecursively()
             throw error
+        }
+
+        val requirementsFile = File(workspace, "requirements.txt")
+        if (requirementsFile.isFile && requirementsFile.length() > 0L) {
+            prepareNetwork()
+            val requirementsPath = "/tmp/" + workspace.name + "/requirements.txt"
+            val dependencyInstall = run(
+                "python3 -m pip install --break-system-packages -r " + quote(requirementsPath),
+                12
+            )
+            if (dependencyInstall.first != 0) {
+                workspace.deleteRecursively()
+                throw IllegalStateException(
+                    "تعذر تثبيت متطلبات المشروع من requirements.txt.\\n" +
+                        dependencyInstall.second.takeLast(6000)
+                )
+            }
         }
 
         val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
