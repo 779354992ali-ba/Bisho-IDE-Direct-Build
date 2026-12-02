@@ -387,7 +387,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
 
 
     /** Execute a single source file using an explicitly installed Alpine ARM64 runtime. */
-    fun executeRuntime(runtimeId: String, source: String): Map<String, Any> {
+    fun executeRuntime(runtimeId: String, source: String, fileName: String): Map<String, Any> {
         val spec = specs[runtimeId]
             ?: throw IllegalArgumentException("محرك اللغة غير متاح للتشغيل: " + runtimeId)
         if (runtimeId == "dotnet") {
@@ -419,8 +419,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "ruby" -> "rb"
             "go" -> "go"
             "rust" -> "rs"
-            "clang" -> if (Regex("""#\s*include\s*<[^>]+>""").containsMatchIn(source) &&
-                (source.contains("std::") || source.contains("cout") || source.contains("iostream"))) "cpp" else "c"
+            "clang" -> when (fileName.substringAfterLast('.', "").lowercase()) {
+                "cc", "cpp", "cxx", "hh", "hpp", "hxx" -> "cpp"
+                else -> "c"
+            }
             "lua" -> "lua"
             "perl" -> "pl"
             "bash" -> "sh"
