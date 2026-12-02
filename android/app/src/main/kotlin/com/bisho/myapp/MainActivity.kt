@@ -190,6 +190,26 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "startPythonWebProject" -> {
+                        val files = call.argument<Map<String, ByteArray>>("files")
+                        val entrypoint = call.argument<String>("entrypoint")
+                        executeBackgroundTask {
+                            try {
+                                if (files == null || entrypoint.isNullOrBlank()) {
+                                    throw IllegalArgumentException("ملفات مشروع Python أو ملف البداية غير متاحة.")
+                                }
+                                val preview = languageRuntimeHost.startPythonWebProject(files, entrypoint)
+                                runOnUiThread { result.success(preview) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.success(mapOf(
+                                        "success" to false,
+                                        "message" to (error.message ?: "تعذر تشغيل مشروع Python.")
+                                    ))
+                                }
+                            }
+                        }
+                    }
                     "stopPythonWebApp" -> {
                         result.success(languageRuntimeHost.stopPythonWebApp())
                     }

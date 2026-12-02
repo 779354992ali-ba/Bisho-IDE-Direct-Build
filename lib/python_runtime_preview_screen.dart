@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -10,10 +12,14 @@ class PythonRuntimePreviewScreen extends StatefulWidget {
     super.key,
     required this.fileName,
     required this.source,
+    this.projectFiles,
+    this.entrypoint,
   });
 
   final String fileName;
   final String source;
+  final Map<String, Uint8List>? projectFiles;
+  final String? entrypoint;
 
   @override
   State<PythonRuntimePreviewScreen> createState() =>
@@ -61,7 +67,14 @@ class _PythonRuntimePreviewScreenState
   Future<void> _openWebPreview() async {
     if (_running) return;
     try {
-      final result = await _runtime.startPythonWebApp(widget.source);
+      final projectFiles = widget.projectFiles;
+      final entrypoint = widget.entrypoint;
+      final result = projectFiles != null && entrypoint != null
+          ? await _runtime.startPythonWebProject(
+              files: projectFiles,
+              entrypoint: entrypoint,
+            )
+          : await _runtime.startPythonWebApp(widget.source);
       if (!mounted) {
         await _runtime.stopPythonWebApp();
         return;
@@ -106,7 +119,7 @@ class _PythonRuntimePreviewScreenState
         title: Text(widget.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
-            tooltip: 'معاينة واجهة Python عبر Flask',
+            tooltip: 'معاينة تطبيق Python (مشروع متعدد الملفات)',
             onPressed: _running ? null : _openWebPreview,
             icon: const Icon(Icons.web_rounded, color: Color(0xFF38BDF8)),
           ),

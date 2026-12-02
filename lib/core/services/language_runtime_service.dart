@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -219,6 +220,53 @@ class LanguageRuntimeService {
     if (result['success'] != true) {
       throw LanguageRuntimeException(
         result['message']?.toString() ?? 'تعذر تشغيل واجهة Python.',
+      );
+    }
+    return result;
+  }
+
+  Future<Map<Object?, Object?>> startPythonWebProject({
+    required Map<String, Uint8List> files,
+    required String entrypoint,
+  }) async {
+    if (files.isEmpty || files.length > 400) {
+      throw const LanguageRuntimeException(
+        'يجب أن يحتوي مشروع Python على 1 إلى 400 ملف.',
+      );
+    }
+    var totalBytes = 0;
+    for (final entry in files.entries) {
+      final path = entry.key;
+      if (path.isEmpty || path.startsWith('/') || path.contains('\\') ||
+          path.split('/').any((part) => part.isEmpty || part == '.' || part == '..')) {
+        throw const LanguageRuntimeException('يوجد مسار ملف غير آمن في المشروع.');
+      }
+      if (entry.value.lengthInBytes > 4 * 1024 * 1024) {
+        throw LanguageRuntimeException('الملف $path يتجاوز 4 MB.');
+      }
+      totalBytes += entry.value.lengthInBytes;
+      if (totalBytes > 16 * 1024 * 1024) {
+        throw const LanguageRuntimeException(
+          'حجم ملفات المعاينة يتجاوز 16 MB.',
+        );
+      }
+    }
+    if (!files.containsKey(entrypoint)) {
+      throw const LanguageRuntimeException('ملف البداية غير موجود في المشروع.');
+    }
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'startPythonWebProject',
+      <String, Object>{
+        'files': files,
+        'entrypoint': entrypoint,
+      },
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException('لم يصل رد من خادم مشروع Python.');
+    }
+    if (result['success'] != true) {
+      throw LanguageRuntimeException(
+        result['message']?.toString() ?? 'تعذر تشغيل مشروع Python.',
       );
     }
     return result;

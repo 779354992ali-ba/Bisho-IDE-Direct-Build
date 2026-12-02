@@ -390,21 +390,51 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private val webServerScript = AtomicReference<File?>(null)
     private val webServerOutput = StringBuilder()
 
-    /** Start a single-file Python web app (Flask default port 5000) for the embedded preview. */
-    fun startPythonWebApp(source: String): Map<String, Any> {
-        if (source.toByteArray(Charsets.UTF_8).size > 512 * 1024) {
-            throw IllegalArgumentException("ملف Python أكبر من الحد المسموح للتشغيل (512 KB).")
-        }
+    /** Start the legacy single-file Flask entrypoint through the project runner. */
+    fun startPythonWebApp(source: String): Map<String, Any> =
+        startPythonWebProject(mapOf("app.py" to source.toByteArray(Charsets.UTF_8)), "app.py")
+
+    /**
+     * Start a Python web project from a bounded, app-private file snapshot.
+     * Relative paths are validated before any file is created; the source project
+     * selected through Android SAF is never modified.
+     */
+    fun startPythonWebProject(files: Map<String, ByteArray>, entrypoint: String): Map<String, Any> {
         if (!pythonRuntimeAvailable()) {
             throw IllegalStateException("محرك Python غير جاهز. ثبّت Python ثم أعد المحاولة.")
         }
-        // Flask is installed once into the app-private Alpine Python environment.
+        if (files.isEmpty() || files.size > 400) {
+            throw IllegalArgumentException("يجب أن يحتوي مشروع Python على 1 إلى 400 ملف.")
+        }
+        fun safePath(value: String): String {
+            if (value.isBlank() || value.length > 240 || value.startsWith("/") ||
+                value.contains('\\') || value.split('/').any { it.isBlank() || it == "." || it == ".." }) {
+                throw SecurityException("مسار ملف غير آمن في مشروع Python: $value")
+            }
+            return value
+        }
+        val safeEntry = safePath(entrypoint)
+        var totalBytes = 0L
+        for ((path, bytes) in files) {
+            safePath(path)
+            if (bytes.size > 4 * 1024 * 1024) {
+                throw IllegalArgumentException("أحد ملفات المشروع يتجاوز 4 MB: $path")
+            }
+            totalBytes += bytes.size
+            if (totalBytes > 16L * 1024 * 1024) {
+                throw IllegalArgumentException("حجم ملفات المعاينة يتجاوز 16 MB.")
+            }
+        }
+        if (!files.containsKey(safeEntry)) {
+            throw IllegalArgumentException("ملف البداية غير موجود داخل لقطة المشروع: $safeEntry")
+        }
+        // Flask is a common project target; install it once, without modifying the build engine.
         if (run("python3 -c 'import flask' ", 2).first != 0) {
             prepareNetwork()
             val installFlask = run("python3 -m pip install --break-system-packages flask", 8)
             if (installFlask.first != 0) {
                 throw IllegalStateException(
-                    "تعذر تجهيز Flask لمعاينة الواجهة.\n" + installFlask.second.takeLast(5000)
+                    "تعذر تجهيز Flask لمعاينة الواجهة.\\n" + installFlask.second.takeLast(5000)
                 )
             }
         }
@@ -412,31 +442,64 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         if (!temp.exists() && !temp.mkdirs()) {
             throw IllegalStateException("تعذر إنشاء مساحة تشغيل تطبيق الويب.")
         }
-        val scriptFile = File(
+        val workspace = File(
             temp,
-            "webapp-" + java.util.UUID.randomUUID().toString().replace("-", "") + ".py"
+            "webproject-" + java.util.UUID.randomUUID().toString().replace("-", "")
         ).canonicalFile
-        if (!scriptFile.path.startsWith(temp.path + File.separator)) {
-            throw SecurityException("مسار تطبيق Python المؤقت غير آمن.")
+        if (!workspace.path.startsWith(temp.path + File.separator) || !workspace.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مجلد مشروع Python المؤقت.")
         }
-        scriptFile.writeBytes(source.toByteArray(Charsets.UTF_8))
-        Os.chmod(scriptFile.absolutePath, 0x180) // 0600
+        try {
+            for ((relative, bytes) in files) {
+                val target = File(workspace, safePath(relative)).canonicalFile
+                if (!target.path.startsWith(workspace.path + File.separator)) {
+                    throw SecurityException("مسار ملف يتجاوز مجلد المشروع.")
+                }
+                val parent = target.parentFile
+                    ?: throw SecurityException("ملف مشروع بلا مجلد أب صالح.")
+                if (!parent.exists() && !parent.mkdirs()) {
+                    throw IllegalStateException("تعذر إنشاء مجلد: $relative")
+                }
+                target.writeBytes(bytes)
+                Os.chmod(target.absolutePath, 0x180) // 0600
+            }
+        } catch (error: Exception) {
+            workspace.deleteRecursively()
+            throw error
+        }
+
+        val requirementsFile = File(workspace, "requirements.txt")
+        if (requirementsFile.isFile && requirementsFile.length() > 0L) {
+            prepareNetwork()
+            val requirementsPath = "/tmp/" + workspace.name + "/requirements.txt"
+            val dependencyInstall = run(
+                "python3 -m pip install --break-system-packages -r " + quote(requirementsPath),
+                12
+            )
+            if (dependencyInstall.first != 0) {
+                workspace.deleteRecursively()
+                throw IllegalStateException(
+                    "تعذر تثبيت متطلبات المشروع من requirements.txt.\\n" +
+                        dependencyInstall.second.takeLast(6000)
+                )
+            }
+        }
+
         val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
         val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
         if (!launcher.path.startsWith(nativeDir.path + File.separator) ||
             !launcher.isFile || !Os.access(launcher.absolutePath, OsConstants.X_OK)) {
-            scriptFile.delete()
+            workspace.deleteRecursively()
             throw IllegalStateException("ملف PRoot المضمّن غير متاح لتشغيل بيئة اللغات.")
         }
+        val guestWorkspace = "/tmp/" + workspace.name
         val command = mutableListOf(launcher.absolutePath)
-        command.addAll(listOf(
-            "-0", "-r", root.absolutePath,
-            "-b", temp.absolutePath + ":/tmp"
-        ))
-        for (host in listOf("/dev", "/proc")) {
-            if (File(host).exists()) command.addAll(4, listOf("-b", host))
+        command.addAll(listOf("-0", "-r", root.absolutePath, "-b", temp.absolutePath + ":/tmp"))
+        for (hostPath in listOf("/dev", "/proc")) {
+            if (File(hostPath).exists()) command.addAll(4, listOf("-b", hostPath))
         }
-        command.addAll(listOf("/bin/sh", "-lc", "python3 " + quote("/tmp/" + scriptFile.name)))
+        val launchScript = "cd " + quote(guestWorkspace) + " && export PORT=5000 PYTHONUNBUFFERED=1 && python3 " + quote(safeEntry)
+        command.addAll(listOf("/bin/sh", "-lc", launchScript))
         val process = try {
             ProcessBuilder(command).redirectErrorStream(true).apply {
                 environment()["HOME"] = "/root"
@@ -444,17 +507,18 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 environment()["PROOT_TMP_DIR"] = temp.absolutePath
                 environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
                 environment()["PORT"] = "5000"
+                environment()["PYTHONUNBUFFERED"] = "1"
             }.start()
         } catch (error: Exception) {
-            scriptFile.delete()
+            workspace.deleteRecursively()
             throw IllegalStateException("تعذر بدء خادم Python: " + (error.message ?: "خطأ غير معروف"))
         }
         if (!webServerProcess.compareAndSet(null, process)) {
             process.destroyForcibly()
-            scriptFile.delete()
+            workspace.deleteRecursively()
             throw IllegalStateException("يوجد تطبيق Python آخر قيد المعاينة.")
         }
-        webServerScript.set(scriptFile)
+        webServerScript.set(workspace)
         synchronized(webServerOutput) { webServerOutput.setLength(0) }
         Thread {
             try {
@@ -469,12 +533,12 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             } catch (_: Exception) { }
         }.apply { isDaemon = true; start() }
 
-        val deadline = System.currentTimeMillis() + 15000L
+        val deadline = System.currentTimeMillis() + 20000L
         while (System.currentTimeMillis() < deadline) {
             if (!process.isAlive) {
                 val detail = synchronized(webServerOutput) { webServerOutput.toString() }
                 stopPythonWebApp()
-                throw IllegalStateException("توقف تطبيق Python قبل فتح المعاينة.\n" + detail.takeLast(6000))
+                throw IllegalStateException("توقف تطبيق Python قبل فتح المعاينة.\\n" + detail.takeLast(6000))
             }
             try {
                 java.net.Socket().use { socket ->
@@ -484,6 +548,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                     "success" to true,
                     "url" to "http://127.0.0.1:5000/",
                     "port" to 5000,
+                    "entrypoint" to safeEntry,
+                    "fileCount" to files.size,
                     "output" to synchronized(webServerOutput) { webServerOutput.toString().takeLast(6000) }
                 )
             } catch (_: Exception) {
@@ -497,7 +563,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val detail = synchronized(webServerOutput) { webServerOutput.toString() }
         stopPythonWebApp()
         throw IllegalStateException(
-            "لم يبدأ خادم الويب على المنفذ 5000 خلال 15 ثانية. لتطبيق Flask استخدم app.run(host='127.0.0.1', port=5000).\n" +
+            "لم يبدأ خادم الويب على المنفذ 5000 خلال 20 ثانية. تحقق من ملف البداية وإعداد host/port.\\n" +
                 detail.takeLast(6000)
         )
     }
@@ -513,7 +579,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 process.destroyForcibly()
             }
         }
-        webServerScript.getAndSet(null)?.delete()
+        webServerScript.getAndSet(null)?.deleteRecursively()
         return true
     }
 

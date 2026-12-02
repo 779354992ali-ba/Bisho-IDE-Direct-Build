@@ -5645,6 +5645,88 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  Future<({Map<String, Uint8List> files, String entrypoint})?>
+      _snapshotPythonProject(EditorTab activeTab) async {
+    final rootUri = projectUri;
+    final activeFileUri = activeTab.fileUri;
+    if (rootUri == null || rootUri.isEmpty ||
+        activeFileUri == null || activeFileUri.isEmpty) {
+      return null;
+    }
+    final root = await safFiles.getItem(rootUri);
+    if (root == null || !root.isDir) {
+      throw StateError('تعذر الوصول إلى مجلد مشروع Python المفتوح.');
+    }
+
+    const ignoredDirectories = <String>{
+      '.git', '.dart_tool', '.idea', '.gradle', 'build',
+      'node_modules', '.venv', 'venv', '__pycache__',
+      '.pytest_cache', '.mypy_cache', 'Pods',
+    };
+    final files = <String, Uint8List>{};
+    final visited = <String>{};
+    var totalBytes = 0;
+    String? entrypoint;
+
+    Future<void> visit(
+      SafDocumentFile item,
+      String relativePath, {
+      int depth = 0,
+    }) async {
+      if (depth > 32) {
+        throw StateError('تجاوز عمق مجلدات المشروع 32 مستوى.');
+      }
+      if (!visited.add(item.uri)) return;
+      if (item.isDir) {
+        if (relativePath.isNotEmpty &&
+            ignoredDirectories.contains(item.name.toLowerCase())) {
+          return;
+        }
+        final children = await safFiles.listDirectory(item.uri);
+        for (final child in children) {
+          final name = child.name.trim();
+          if (name.isEmpty || name == '.' || name == '..' ||
+              name.contains('/') || name.contains('\\')) {
+            continue;
+          }
+          final childPath = relativePath.isEmpty
+              ? name
+              : '$relativePath/$name';
+          await visit(child, childPath, depth: depth + 1);
+        }
+        return;
+      }
+
+      if (relativePath.isEmpty || relativePath.startsWith('/') ||
+          relativePath.split('/').any((part) =>
+              part.isEmpty || part == '.' || part == '..')) {
+        throw FormatException('مسار ملف غير صالح: $relativePath');
+      }
+      if (files.length >= 400) {
+        throw StateError('المشروع يحتوي أكثر من 400 ملف؛ قلّل الملفات غير الضرورية.');
+      }
+      final openIndex = tabs.indexWhere((tab) => tab.fileUri == item.uri);
+      final bytes = openIndex >= 0
+          ? Uint8List.fromList(utf8.encode(tabs[openIndex].controller.text))
+          : await safFiles.readFile(item.uri);
+      if (bytes.lengthInBytes > 4 * 1024 * 1024) {
+        throw StateError('الملف $relativePath يتجاوز 4 MB ولا يمكن تضمينه في المعاينة.');
+      }
+      totalBytes += bytes.lengthInBytes;
+      if (totalBytes > 16 * 1024 * 1024) {
+        throw StateError('حجم ملفات المشروع يتجاوز 16 MB للمعاينة المحلية.');
+      }
+      files[relativePath] = Uint8List.fromList(bytes);
+      if (item.uri == activeFileUri) entrypoint = relativePath;
+    }
+
+    await visit(root, '');
+    if (entrypoint == null || !files.containsKey(entrypoint)) {
+      throw StateError('ملف Python المفتوح ليس ضمن مجلد المشروع الحالي.');
+    }
+    return (files: files, entrypoint: entrypoint!);
+  }
+
   Future<void> openLanguagePreview() async {
     final tab = activeTab;
     final engine = LanguageEngineManager.engineForFile(tab.fileName);
@@ -5737,12 +5819,25 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         return;
 
       case LanguageEngine.pythonRuntime:
+        Map<String, Uint8List>? projectFiles;
+        String? projectEntrypoint;
+        try {
+          final snapshot = await _snapshotPythonProject(tab);
+          projectFiles = snapshot?.files;
+          projectEntrypoint = snapshot?.entrypoint;
+        } catch (error) {
+          showMessage('تعذر تجهيز ملفات مشروع Python للمعاينة: $error');
+          return;
+        }
+        if (!mounted) return;
         await Navigator.push(
           context,
           _DarkPageRoute(
             builder: (_) => PythonRuntimePreviewScreen(
               fileName: tab.fileName,
               source: tab.controller.text,
+              projectFiles: projectFiles,
+              entrypoint: projectEntrypoint,
             ),
           ),
         );
