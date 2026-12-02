@@ -267,9 +267,9 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
     };
     final languageIcon = switch (runtime.id) {
       'python' => Icons.terminal_rounded,
-      'node' => Icons.javascript_rounded,
+      'node' => Icons.terminal_rounded,
       'java' => Icons.coffee_rounded,
-      'php' => Icons.php_rounded,
+      'php' => Icons.code_rounded,
       'ruby' => Icons.diamond_rounded,
       'go' => Icons.speed_rounded,
       'rust' => Icons.settings_rounded,
