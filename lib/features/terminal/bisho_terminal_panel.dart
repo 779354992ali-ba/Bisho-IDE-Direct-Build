@@ -67,13 +67,13 @@ class _BishoTerminalPanelState extends State<BishoTerminalPanel> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFF080D19),
+      color: const Color(0xFF070812),
       child: Column(children: [
         Container(
           height: 42,
           decoration: const BoxDecoration(
-            color: Color(0xFF101B2D),
-            border: Border(bottom: BorderSide(color: Color(0xFF26374E))),
+            color: Color(0xFF0E1022),
+            border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
           ),
           child: Row(children: [
             Expanded(
@@ -89,13 +89,13 @@ class _BishoTerminalPanelState extends State<BishoTerminalPanel> {
                       constraints: const BoxConstraints(minWidth: 116, maxWidth: 150),
                       padding: const EdgeInsetsDirectional.only(start: 10, end: 4),
                       decoration: BoxDecoration(
-                        color: selected ? const Color(0xFF1B3551) : Colors.transparent,
+                        color: selected ? const Color(0xFF2B1C4F) : Colors.transparent,
                         border: Border(
                           bottom: BorderSide(
                             color: selected ? const Color(0xFF38BDF8) : Colors.transparent,
                             width: 2,
                           ),
-                          right: const BorderSide(color: Color(0xFF26374E), width: .6),
+                          right: const BorderSide(color: Color(0x14FFFFFF), width: .6),
                         ),
                       ),
                       child: Row(children: [
@@ -180,7 +180,7 @@ class _ResolvedPath {
 
 class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> {
   static const Color _green = Color(0xFF86EFAC);
-  static const Color _cyan = Color(0xFF7DD3FC);
+  static const Color _cyan = Color(0xFFA78BFA);
   static const Color _red = Color(0xFFFCA5A5);
   static const Color _muted = Color(0xFF94A3B8);
   static const Color _yellow = Color(0xFFFDE68A);
@@ -1072,8 +1072,8 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
           padding: const EdgeInsetsDirectional.only(end: 7),
           child: ActionChip(
             visualDensity: VisualDensity.compact,
-            side: const BorderSide(color: Color(0xFF2A3C55)),
-            backgroundColor: const Color(0xFF152238),
+            side: const BorderSide(color: Color(0xFF202541)),
+            backgroundColor: const Color(0xFF131629),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             avatar: icon == null ? null : Icon(icon, size: 15, color: _cyan),
             label: Text(label, style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
@@ -1083,8 +1083,8 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     return Container(
       height: 46,
       decoration: const BoxDecoration(
-        color: Color(0xFF0E1929),
-        border: Border(top: BorderSide(color: Color(0xFF26374E))),
+        color: Color(0xFF0E1022),
+        border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
       ),
       child: ListView(
         scrollDirection: Axis.horizontal,
@@ -1113,7 +1113,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFF080D19),
+      color: const Color(0xFF070812),
       child: Column(
         children: [
           Expanded(
@@ -1130,7 +1130,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
                             decoration: BoxDecoration(
                               color: _cyan.withValues(alpha: .10),
                               borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: const Color(0xFF26374E)),
+                              border: Border.all(color: const Color(0x14FFFFFF)),
                             ),
                             child: const Icon(Icons.terminal_rounded, color: _cyan, size: 29),
                           ),
@@ -1160,7 +1160,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
                     ),
                   ),
           ),
-          const Divider(height: 1, color: Color(0xFF263449)),
+          const Divider(height: 1, color: Color(0x14FFFFFF)),
           _quickBar(),
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 5, 6, 6),
@@ -1171,9 +1171,9 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF111D30),
+                      color: const Color(0xFF131629),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF2A3C55)),
+                      border: Border.all(color: const Color(0xFF202541)),
                     ),
                     child: Shortcuts(
                     shortcuts: <ShortcutActivator, Intent>{
