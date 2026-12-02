@@ -7759,7 +7759,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             Text('أهلاً بك في Bisho IDE — بيئة تطوير متكاملة بين يديك', maxLines: 2,
               style: TextStyle(color: Color(0xFFC5D8EF), fontSize: 11, height: 1.35)),
           ])),
-          Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFF34D399), shape: BoxShape.circle)),
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              color: const Color(0xFF34D399),
+              shape: BoxShape.circle,
+              border: Border.all(color: cyan, width: 1.2),
+            ),
+          ),
         ]),
         const SizedBox(height: 17),
         Row(children: [
@@ -9517,6 +9525,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _selectPrimarySection(index);
   }
 
+  // Retained as a dedicated settings route for compatibility with existing callers.
+  // ignore: unused_element
   Future<void> _openSettingsScreen() async {
     await Navigator.of(context).push(_DarkPageRoute<void>(
       builder: (_) => BishoSettingsScreen(
