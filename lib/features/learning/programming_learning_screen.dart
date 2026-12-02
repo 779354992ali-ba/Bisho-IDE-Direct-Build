@@ -240,9 +240,46 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           const SizedBox(height: 22),
           _heading('مسارات البرمجة', 'اختر اللغة وابدأ من الأساسيات'),
           const SizedBox(height: 10),
-          TextField(controller: searchController, onChanged: (v) => setState(() => search = v),
-            style: const TextStyle(color: Colors.white),
-            decoration: InputDecoration(prefixIcon: const Icon(Icons.search, color: blue), suffixIcon: search.isEmpty ? null : IconButton(icon: const Icon(Icons.close, color: muted), onPressed: () { searchController.clear(); setState(() => search = ''); }), hintText: 'ابحث في جميع المسارات والدروس...', hintStyle: const TextStyle(color: muted), filled: true, fillColor: const Color(0xFF131629), border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)))),
+          TextField(
+            controller: searchController,
+            onChanged: (value) => setState(() => search = value),
+            textInputAction: TextInputAction.search,
+            autocorrect: false,
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search_rounded, color: blue),
+              suffixIcon: search.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'مسح البحث',
+                      icon: const Icon(Icons.close_rounded, color: muted),
+                      onPressed: () {
+                        searchController.clear();
+                        setState(() => search = '');
+                      },
+                    ),
+              hintText: 'ابحث في جميع المسارات والدروس...',
+              hintStyle: const TextStyle(color: muted, fontSize: 12),
+              filled: true,
+              fillColor: const Color(0xFF131629),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 15,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0x2238BDF8)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0x2238BDF8)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: blue, width: 1.4),
+              ),
+            ),
+          ),
           const SizedBox(height: 11),
           SizedBox(height: 100, child: ListView.separated(
             scrollDirection: Axis.horizontal, itemCount: tracks.length,
@@ -391,7 +428,13 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
             title: Text(item.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
             subtitle: Text(query.isEmpty ? '${item.duration} • ${item.level}' : '${currentTrack.name} • ${item.duration} • ${item.level}',
               style: const TextStyle(color: muted, fontSize: 11)),
-            trailing: const Icon(Icons.chevron_left, color: muted),
+            trailing: Icon(
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.chevron_left_rounded,
+              color: selected ? blue : muted,
+              size: 19,
+            ),
           ),
         ));
       }
