@@ -8,11 +8,19 @@
 - Confirmed the main release workflow is configured for manual dispatch and the dedicated integration branch `fix/app-stream-rootfs-install`; this development branch is not its push trigger.
 - Reviewed the direct APK workflow and noted that it builds without running analysis/tests; it is not being used for final validation.
 - Reviewed the streamed-installer validation workflow; it includes analysis, Flutter tests, a debug build, and a subsequent release build, and its pull-request trigger can run independently of the development branch's push trigger.
-- Confirmed there are no workflow runs on `work/ten-phase-continuation` at the time of this review.
+- No validation or APK workflow has been dispatched for `ui/visual-refresh-phase-1-theme` in this continuation.
+
+
+## Current continuation notes
+
+- Rechecked project-name, generated-path, ZIP-import, SAF child-name, backup, GitHub Build Center, and security integration points.
+- Corrected SAF child-name handling so leading/trailing spaces are rejected rather than silently rewritten; internal spaces remain valid.
+- Hardened ZIP path normalization against control characters, DEL, non-portable characters, trailing dots/spaces, and padded reserved device names.
+- Added focused regression cases for the SAF and ZIP path edge cases. These tests are committed but remain unexecuted.
 
 ## Delivery status
 
-- Source development and phase documentation are saved on `work/ten-phase-continuation`.
+- Source development and phase documentation for this continuation are saved on `ui/visual-refresh-phase-1-theme`; this branch has not been merged into the original branch.
 - The final release workflow has **not** been dispatched.
 - Flutter dependency resolution, analyzer, Flutter tests, Android/JVM tests, debug/release builds, APK installation, and on-device SAF/engine checks remain pending.
 - No APK or ZIP delivery artifact is claimed in this phase.
