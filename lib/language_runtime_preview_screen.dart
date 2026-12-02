@@ -45,6 +45,7 @@ class _LanguageRuntimePreviewScreenState
       final result = await _runtime.executeRuntime(
         runtimeId: widget.runtimeId,
         source: widget.source,
+        fileName: widget.fileName,
       );
       if (!mounted) return;
       setState(() {
