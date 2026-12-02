@@ -246,39 +246,136 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
     }
   }
 
-  Widget runtimeCard(LanguageRuntimeDescriptor runtime){
-    final colors=Theme.of(context).colorScheme;
-    final isInstalled=installed[runtime.id]==true;
-    final active=busy&&(busyId==runtime.id||busyId=='all');
-    return Card(color:colors.surfaceContainerHigh,margin:const EdgeInsets.only(bottom:9),
-      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
-        side:BorderSide(color:isInstalled?colors.tertiary:colors.outlineVariant)),
-      child:Padding(padding:const EdgeInsets.symmetric(horizontal:13,vertical:12),
-        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Row(children:[
-            Container(width:40,height:40,decoration:BoxDecoration(color:colors.primary.withValues(alpha:.10),borderRadius:BorderRadius.circular(11)),
-              child:Icon(Icons.code_rounded,color:colors.primary)),
-            const SizedBox(width:10),
-            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text(runtime.name,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
-              const SizedBox(height:3),Text(runtime.description,style:TextStyle(fontSize:10,color:colors.onSurfaceVariant)),
-            ])),
-            if(isInstalled)stateChip(states[runtime.id]??'installed')
-            else if(!runtime.canDownload)const Chip(visualDensity:VisualDensity.compact,label:Text('قيد التجهيز',style:TextStyle(fontSize:9))),
-          ]),
-          const SizedBox(height:8),
-          Row(children:[
-            Expanded(child:Text('الحجم التقريبي: '+runtime.estimatedSize,style:TextStyle(fontSize:10,color:colors.primary))),
-            if(runtime.canDownload&&!isInstalled)FilledButton.tonalIcon(
-              onPressed:busy?null:()=>perform(runtime,'install'),
-              icon:active?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.download_rounded,size:16),
-              label:const Text('تنزيل وتثبيت',style:TextStyle(fontSize:10))),
-            if(runtime.canDownload&&isInstalled)...[
-              TextButton(onPressed:busy?null:()=>perform(runtime,'verify'),child:const Text('فحص التشغيل',style:TextStyle(fontSize:10))),
-              TextButton(onPressed:busy?null:()=>perform(runtime,'update'),child:const Text('تحديث',style:TextStyle(fontSize:10))),
-              TextButton(onPressed:busy?null:()=>perform(runtime,'remove'),child:const Text('حذف',style:TextStyle(fontSize:10,color:Colors.redAccent))),
-            ],
-          ]),
-        ])));
+  Widget runtimeCard(LanguageRuntimeDescriptor runtime) {
+    final colors = Theme.of(context).colorScheme;
+    final isInstalled = installed[runtime.id] == true;
+    final active = busy && (busyId == runtime.id || busyId == 'all');
+    final accent = switch (runtime.id) {
+      'python' => const Color(0xFFFBBF24),
+      'node' => const Color(0xFF4ADE80),
+      'java' => const Color(0xFFF97316),
+      'php' => const Color(0xFF60A5FA),
+      'ruby' => const Color(0xFFFB7185),
+      'go' => const Color(0xFF38BDF8),
+      'rust' => const Color(0xFFFB923C),
+      'clang' => const Color(0xFFA78BFA),
+      'dotnet' => const Color(0xFF818CF8),
+      'lua' => const Color(0xFF22D3EE),
+      'perl' => const Color(0xFF93C5FD),
+      'bash' => const Color(0xFF34D399),
+      _ => colors.primary,
+    };
+    final languageIcon = switch (runtime.id) {
+      'python' => Icons.terminal_rounded,
+      'node' => Icons.javascript_rounded,
+      'java' => Icons.coffee_rounded,
+      'php' => Icons.php_rounded,
+      'ruby' => Icons.diamond_rounded,
+      'go' => Icons.speed_rounded,
+      'rust' => Icons.settings_rounded,
+      'clang' => Icons.memory_rounded,
+      'dotnet' => Icons.window_rounded,
+      'lua' => Icons.code_rounded,
+      'perl' => Icons.data_object_rounded,
+      'bash' => Icons.keyboard_rounded,
+      _ => Icons.code_rounded,
+    };
+    return Card(
+      color: colors.surfaceContainerHigh,
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: isInstalled
+              ? colors.tertiary.withValues(alpha: .55)
+              : accent.withValues(alpha: .25),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: .13),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: accent.withValues(alpha: .28)),
+                  ),
+                  child: Icon(languageIcon, color: accent, size: 25),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(runtime.name,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                      const SizedBox(height: 4),
+                      Text(runtime.description,
+                        style: TextStyle(fontSize: 10, height: 1.4, color: colors.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+                if (isInstalled)
+                  stateChip(states[runtime.id] ?? 'installed')
+                else if (!runtime.canDownload)
+                  const Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text('قيد التجهيز', style: TextStyle(fontSize: 9)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.only(top: 10),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: colors.outlineVariant.withValues(alpha: .65))),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.storage_rounded, size: 15, color: colors.onSurfaceVariant),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text('الحجم التقريبي: ${runtime.estimatedSize}',
+                      style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant)),
+                  ),
+                  if (runtime.canDownload && !isInstalled)
+                    FilledButton.tonalIcon(
+                      onPressed: busy ? null : () => perform(runtime, 'install'),
+                      icon: active
+                          ? const SizedBox(width: 14, height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.download_rounded, size: 16),
+                      label: const Text('تنزيل وتثبيت', style: TextStyle(fontSize: 10)),
+                    ),
+                  if (runtime.canDownload && isInstalled) ...[
+                    TextButton(
+                      onPressed: busy ? null : () => perform(runtime, 'verify'),
+                      child: const Text('فحص', style: TextStyle(fontSize: 10)),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'خيارات المحرك',
+                      enabled: !busy,
+                      onSelected: (value) => perform(runtime, value),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'update', child: Text('تحديث')),
+                        PopupMenuItem(value: 'remove', child: Text('إزالة')),
+                      ],
+                      icon: const Icon(Icons.more_vert_rounded, size: 19),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
