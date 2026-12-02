@@ -386,6 +386,101 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     }
 
 
+    /** Execute a single source file using an explicitly installed Alpine ARM64 runtime. */
+    fun executeRuntime(runtimeId: String, source: String): Map<String, Any> {
+        val spec = specs[runtimeId]
+            ?: throw IllegalArgumentException("محرك اللغة غير متاح للتشغيل: " + runtimeId)
+        if (runtimeId == "dotnet") {
+            throw IllegalStateException("محرك .NET متاح جزئياً حالياً؛ تشغيل مشاريع C# غير معتمد بعد.")
+        }
+        if (!rootfsInstalled()) {
+            throw IllegalStateException("جهّز بيئة محركات اللغات أولاً ثم أعد المحاولة.")
+        }
+        val sourceBytes = source.toByteArray(Charsets.UTF_8)
+        if (sourceBytes.isEmpty()) throw IllegalArgumentException("ملف المصدر فارغ.")
+        if (sourceBytes.size > 512 * 1024) {
+            throw IllegalArgumentException("حجم الملف يتجاوز الحد المسموح للتشغيل (512 KB).")
+        }
+        val packages = spec.packages.joinToString(" ") { quote(it) }
+        if (run("apk info -e " + packages + " >/dev/null 2>&1", 2).first != 0) {
+            throw IllegalStateException("محرك " + runtimeId + " غير مثبت. افتح صفحة المحركات والمترجمات وثبّته أولاً.")
+        }
+
+        val extension = when (runtimeId) {
+            "node" -> "js"
+            "java" -> {
+                val publicType = Regex("""public\s+(?:(?:final|abstract)\s+)?(?:class|record|enum)\s+([A-Za-z_][A-Za-z0-9_]*)""")
+                    .find(source)?.groupValues?.get(1)
+                publicType ?: Regex("""(?:class|record|enum)\s+([A-Za-z_][A-Za-z0-9_]*)""")
+                    .find(source)?.groupValues?.get(1) ?: "BishoMain"
+                // Java source file must match its public top-level type.
+            }
+            "php" -> "php"
+            "ruby" -> "rb"
+            "go" -> "go"
+            "rust" -> "rs"
+            "clang" -> if (Regex("""#\s*include\s*<[^>]+>""").containsMatchIn(source) &&
+                (source.contains("std::") || source.contains("cout") || source.contains("iostream"))) "cpp" else "c"
+            "lua" -> "lua"
+            "perl" -> "pl"
+            "bash" -> "sh"
+            else -> throw IllegalArgumentException("لا يوجد مشغل ملف معتمد لهذا المحرك.")
+        }
+        val javaType = if (runtimeId == "java") {
+            Regex("""(?:public\s+(?:(?:final|abstract)\s+)?|)(?:class|record|enum)\s+([A-Za-z_][A-Za-z0-9_]*)""")
+                .find(source)?.groupValues?.get(1) ?: "BishoMain"
+        } else ""
+        val javaPackage = if (runtimeId == "java") {
+            Regex("""(?m)^\s*package\s+([A-Za-z_][A-Za-z0-9_.]*)\s*;""")
+                .find(source)?.groupValues?.get(1)
+        } else null
+        val fileName = if (runtimeId == "java") "$javaType.java" else
+            "editor-" + java.util.UUID.randomUUID().toString().replace("-", "") + "." + extension
+        val sourceFile = File(temp, fileName).canonicalFile
+        if (!sourceFile.path.startsWith(temp.path + File.separator)) {
+            throw SecurityException("مسار ملف المصدر المؤقت غير آمن.")
+        }
+        if (!temp.exists() && !temp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة مؤقتة للتشغيل.")
+        }
+        val executable = File(temp, "editor-bin-" + java.util.UUID.randomUUID().toString().replace("-", "")).canonicalFile
+        try {
+            sourceFile.writeBytes(sourceBytes)
+            Os.chmod(sourceFile.absolutePath, 0x180)
+            val guestSource = "/tmp/" + sourceFile.name
+            val guestExecutable = "/tmp/" + executable.name
+            val command = when (runtimeId) {
+                "node" -> "node " + quote(guestSource)
+                "java" -> {
+                    val target = if (javaPackage.isNullOrBlank()) javaType else "$javaPackage.$javaType"
+                    "javac -d /tmp " + quote(guestSource) + " && java -cp /tmp " + quote(target)
+                }
+                "php" -> "php84 " + quote(guestSource)
+                "ruby" -> "ruby " + quote(guestSource)
+                "go" -> "go run " + quote(guestSource)
+                "rust" -> "rustc " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
+                "clang" -> {
+                    val compiler = if (extension == "cpp") "clang++-20 -std=c++17" else "clang-20"
+                    compiler + " " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
+                }
+                "lua" -> "lua5.4 " + quote(guestSource)
+                "perl" -> "perl " + quote(guestSource)
+                "bash" -> "bash " + quote(guestSource)
+                else -> throw IllegalArgumentException("محرك التشغيل غير مدعوم.")
+            }
+            val result = run(command, if (runtimeId == "go" || runtimeId == "rust" || runtimeId == "clang" || runtimeId == "java") 4 else 2)
+            return mapOf(
+                "success" to (result.first == 0),
+                "exitCode" to result.first,
+                "output" to result.second,
+                "runtime" to runtimeId
+            )
+        } finally {
+            sourceFile.delete()
+            executable.delete()
+        }
+    }
+
     private val webServerProcess = AtomicReference<Process?>(null)
     private val webServerScript = AtomicReference<File?>(null)
     private val webServerOutput = StringBuilder()
