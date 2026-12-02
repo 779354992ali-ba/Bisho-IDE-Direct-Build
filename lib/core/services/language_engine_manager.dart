@@ -7,6 +7,7 @@ enum LanguageEngine {
   webCode,
   jsonViewer,
   pythonRuntime,
+  languageRuntime,
   unsupported,
 }
 
@@ -36,16 +37,16 @@ class LanguageEngineManager {
     LanguageCapabilities(language: 'Python', extensions: ['py', 'pyw', 'pyi'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تشغيل محلي عبر مفسر Python المثبت في بيئة Alpine ARM64.'),
     LanguageCapabilities(language: 'JavaScript', extensions: ['js', 'mjs', 'cjs'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تنفيذ JavaScript داخل WebView؛ ليس Node.js.'),
     LanguageCapabilities(language: 'TypeScript', extensions: ['ts', 'tsx'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false, note: 'تلوين وفحص بنيوي فقط؛ يلزم مترجم TypeScript قبل التشغيل.'),
-    LanguageCapabilities(language: 'Java', extensions: ['java'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
+    LanguageCapabilities(language: 'Java', extensions: ['java'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تشغيل محلي عبر Java JDK المثبت في Alpine ARM64.'),
     LanguageCapabilities(language: 'Kotlin', extensions: ['kt', 'kts'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
     LanguageCapabilities(language: 'Swift', extensions: ['swift'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
-    LanguageCapabilities(language: 'C', extensions: ['c', 'h'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
-    LanguageCapabilities(language: 'C++', extensions: ['cc', 'cpp', 'cxx', 'hh', 'hpp', 'hxx'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
-    LanguageCapabilities(language: 'Go', extensions: ['go'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
-    LanguageCapabilities(language: 'Rust', extensions: ['rs'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
-    LanguageCapabilities(language: 'PHP', extensions: ['php', 'phtml'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
+    LanguageCapabilities(language: 'C', extensions: ['c', 'h'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'ترجمة وتشغيل محلي عبر Clang ARM64 المثبت.'),
+    LanguageCapabilities(language: 'C++', extensions: ['cc', 'cpp', 'cxx', 'hh', 'hpp', 'hxx'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'ترجمة وتشغيل محلي عبر Clang++ ARM64 المثبت.'),
+    LanguageCapabilities(language: 'Go', extensions: ['go'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تشغيل محلي عبر Go toolchain المثبت.'),
+    LanguageCapabilities(language: 'Rust', extensions: ['rs'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'ترجمة وتشغيل محلي عبر rustc المثبت.'),
+    LanguageCapabilities(language: 'PHP', extensions: ['php', 'phtml'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تشغيل محلي عبر PHP المثبت.'),
     LanguageCapabilities(language: 'C#', extensions: ['cs'], syntaxHighlighting: true, structuralDiagnostics: false, executionEngine: false, note: 'تلوين الكود متاح؛ يلزم تثبيت محرك .NET لتجميع وتشغيل C#.'),
-    LanguageCapabilities(language: 'Ruby', extensions: ['rb', 'rake', 'gemspec'], syntaxHighlighting: true, structuralDiagnostics: false, executionEngine: false, note: 'تلوين الكود متاح؛ يلزم تثبيت مفسر Ruby للتشغيل.'),
+    LanguageCapabilities(language: 'Ruby', extensions: ['rb', 'rake', 'gemspec'], syntaxHighlighting: true, structuralDiagnostics: false, executionEngine: true, note: 'تشغيل محلي عبر مفسر Ruby المثبت.'),
     LanguageCapabilities(language: 'TOML', extensions: ['toml'], syntaxHighlighting: false, structuralDiagnostics: false, executionEngine: false),
     LanguageCapabilities(language: 'GraphQL', extensions: ['graphql', 'gql'], syntaxHighlighting: false, structuralDiagnostics: false, executionEngine: false),
     LanguageCapabilities(language: 'PowerShell', extensions: ['ps1', 'psm1'], syntaxHighlighting: false, structuralDiagnostics: false, executionEngine: false),
@@ -56,7 +57,7 @@ class LanguageEngineManager {
     LanguageCapabilities(language: 'JSON', extensions: ['json'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
     LanguageCapabilities(language: 'YAML', extensions: ['yaml', 'yml'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
     LanguageCapabilities(language: 'SQL', extensions: ['sql'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
-    LanguageCapabilities(language: 'Bash', extensions: ['sh', 'bash', 'zsh'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false),
+    LanguageCapabilities(language: 'Bash', extensions: ['sh', 'bash', 'zsh'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تشغيل محلي عبر Bash المثبت.'),
     LanguageCapabilities(language: 'Markdown', extensions: ['md', 'markdown', 'mdown'], syntaxHighlighting: true, structuralDiagnostics: false, executionEngine: false),
     LanguageCapabilities(language: 'Plain Text', extensions: ['txt', 'log'], syntaxHighlighting: false, structuralDiagnostics: false, executionEngine: false),
   ];
@@ -88,6 +89,34 @@ class LanguageEngineManager {
     return capabilitiesForFile(fileName)?.executionEngine ?? false;
   }
 
+  static String? runtimeIdForFile(String fileName) {
+    switch (extensionOf(fileName)) {
+      case 'java': return 'java';
+      case 'c':
+      case 'h':
+      case 'cc':
+      case 'cpp':
+      case 'cxx':
+      case 'hh':
+      case 'hpp':
+      case 'hxx': return 'clang';
+      case 'go': return 'go';
+      case 'rs': return 'rust';
+      case 'php':
+      case 'phtml': return 'php';
+      case 'rb':
+      case 'rake':
+      case 'gemspec': return 'ruby';
+      case 'lua': return 'lua';
+      case 'pl':
+      case 'pm': return 'perl';
+      case 'sh':
+      case 'bash':
+      case 'zsh': return 'bash';
+      default: return null;
+    }
+  }
+
   static LanguageEngine engineForFile(String fileName) {
     switch (extensionOf(fileName)) {
       case 'html':
@@ -114,6 +143,8 @@ class LanguageEngineManager {
       case 'pyw':
         return LanguageEngine.pythonRuntime;
       default:
+        if (runtimeIdForFile(fileName) != null) return LanguageEngine.languageRuntime;
+
         return LanguageEngine.unsupported;
     }
   }
