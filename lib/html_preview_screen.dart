@@ -975,6 +975,48 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
               ],
             ),
           ),
+          Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: const BoxDecoration(
+              color: Color(0xFF0E1022),
+              border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ChoiceChip(
+                  avatar: const Icon(Icons.phone_android_rounded, size: 16),
+                  label: const Text('جوال'),
+                  selected: _viewportMode == 'phone',
+                  onSelected: (_) async {
+                    setState(() => _viewportMode = 'phone');
+                    await _applyViewportPreset();
+                  },
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  avatar: const Icon(Icons.tablet_android_rounded, size: 16),
+                  label: const Text('لوحي'),
+                  selected: _viewportMode == 'tablet',
+                  onSelected: (_) async {
+                    setState(() => _viewportMode = 'tablet');
+                    await _applyViewportPreset();
+                  },
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  avatar: const Icon(Icons.desktop_windows_rounded, size: 16),
+                  label: const Text('سطح المكتب'),
+                  selected: _viewportMode == 'desktop',
+                  onSelected: (_) async {
+                    setState(() => _viewportMode = 'desktop');
+                    await _applyViewportPreset();
+                  },
+                ),
+              ],
+            ),
+          ),
           AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             height: _consoleExpanded ? 210 : 46,
