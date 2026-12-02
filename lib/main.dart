@@ -9495,6 +9495,7 @@ class _BishoSettingsScreenState extends State<BishoSettingsScreen> {
   late double _fontSize;
   late bool _showExplorer;
   bool _saving = false;
+  String? _saveError;
 
   @override
   void initState() {
@@ -9504,12 +9505,28 @@ class _BishoSettingsScreenState extends State<BishoSettingsScreen> {
   }
 
   Future<void> _save() async {
-    setState(() => _saving = true);
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
     try {
       await widget.onSaveWorkspace(_fontSize, _showExplorer);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم حفظ إعدادات مساحة العمل')),
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('تم حفظ إعدادات مساحة العمل'),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saveError = 'تعذر حفظ الإعدادات. تحقق من مساحة التخزين ثم حاول مجدداً.');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('لم يتم حفظ الإعدادات'),
+        ),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -9682,7 +9699,9 @@ class _BishoSettingsScreenState extends State<BishoSettingsScreen> {
                 subtitle: const Text('عرض شجرة ملفات المشروع بجانب مساحة العمل',
                   style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
                 value: _showExplorer,
-                onChanged: (value) => setState(() => _showExplorer = value),
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _showExplorer = value),
               ),
               const Divider(color: Color(0x14FFFFFF)),
               Row(children: [
@@ -9698,8 +9717,40 @@ class _BishoSettingsScreenState extends State<BishoSettingsScreen> {
                 max: 24,
                 divisions: 14,
                 value: _fontSize,
-                onChanged: (value) => setState(() => _fontSize = value),
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _fontSize = value),
               ),
+              if (_saveError != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF3A1822),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0x66F87171)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.error_outline_rounded,
+                          color: Color(0xFFFCA5A5), size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _saveError!,
+                          style: const TextStyle(
+                            color: Color(0xFFFECACA),
+                            fontSize: 11,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
