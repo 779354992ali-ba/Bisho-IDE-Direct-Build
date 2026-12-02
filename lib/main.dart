@@ -6368,6 +6368,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     searchCode(startInReplaceMode: replaceMode),
                 onPreview: openLanguagePreview,
                 onFlutterPreview: openFlutterPreview,
+                hasProject: projectUri != null,
+                explorerInitiallyVisible: explorerVisible,
+                buildExplorer: buildExplorer,
+                onExplorerVisibilityChanged: (visible) {
+                  if (explorerVisible == visible) return;
+                  setState(() => explorerVisible = visible);
+                  _saveEditorPreferences();
+                },
               ),
             ),
           )
@@ -6649,18 +6657,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ],
           ),
           actions: [
-            if (projectUri != null)
-              IconButton(
-                tooltip: explorerVisible ? 'إخفاء مستكشف الملفات' : 'إظهار مستكشف الملفات',
-                onPressed: () {
-                  setState(() => explorerVisible = !explorerVisible);
-                  _saveEditorPreferences();
-                },
-                icon: Icon(
-                  explorerVisible ? Icons.folder_open_rounded : Icons.folder_outlined,
-                  color: const Color(0xFF38BDF8),
-                ),
-              ),
             if (MediaQuery.of(context).size.width >= 420)
               IconButton(
                 onPressed: searchCode,
@@ -6829,11 +6825,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (projectUri != null && explorerVisible)
-                    Theme(
-                      data: BishoTheme.darkTheme,
-                      child: buildExplorer(),
-                    ),
                   Expanded(
                     child: Theme(
                       data: BishoTheme.darkTheme,
@@ -9136,6 +9127,10 @@ class EditorFullScreenScreen extends StatefulWidget {
     required this.onSearch,
     required this.onPreview,
     required this.onFlutterPreview,
+    required this.hasProject,
+    required this.explorerInitiallyVisible,
+    required this.buildExplorer,
+    required this.onExplorerVisibilityChanged,
   });
 
   final EditorTab tab;
@@ -9146,6 +9141,10 @@ class EditorFullScreenScreen extends StatefulWidget {
   final Future<void> Function(bool replaceMode) onSearch;
   final Future<void> Function() onPreview;
   final void Function() onFlutterPreview;
+  final bool hasProject;
+  final bool explorerInitiallyVisible;
+  final Widget Function() buildExplorer;
+  final ValueChanged<bool> onExplorerVisibilityChanged;
 
   @override
   State<EditorFullScreenScreen> createState() =>
@@ -9158,11 +9157,13 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   late double _fontSize;
   bool _wordWrap = false;
   bool _showMinimap = true;
+  late bool _explorerVisible;
 
   @override
   void initState() {
     super.initState();
     _fontSize = widget.fontSize;
+    _explorerVisible = widget.explorerInitiallyVisible;
     _restoreWordWrapPreference();
   }
 
@@ -9179,6 +9180,12 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     } catch (_) {
       // Word wrap remains available with its default when preferences fail.
     }
+  }
+
+  void _toggleExplorer() {
+    final nextValue = !_explorerVisible;
+    setState(() => _explorerVisible = nextValue);
+    widget.onExplorerVisibilityChanged(nextValue);
   }
 
   Future<void> _toggleWordWrap() async {
@@ -9573,6 +9580,15 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             ],
           ),
           actions: [
+            if (widget.hasProject)
+              IconButton(
+                tooltip: _explorerVisible ? 'إخفاء ملفات المشروع' : 'إظهار ملفات المشروع',
+                onPressed: _toggleExplorer,
+                icon: Icon(
+                  _explorerVisible ? Icons.folder_open_rounded : Icons.folder_outlined,
+                  color: const Color(0xFF38BDF8),
+                ),
+              ),
             IconButton(
               tooltip: 'معاينة / تشغيل الملف الحالي',
               onPressed: widget.onPreview,
@@ -9732,6 +9748,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
               child: CodeTheme(
                 data: CodeThemeData(styles: monokaiSublimeTheme),
                 child: Row(children: [
+                  if (widget.hasProject && _explorerVisible)
+                    Theme(
+                      data: BishoTheme.darkTheme,
+                      child: widget.buildExplorer(),
+                    ),
                   Expanded(child: Directionality(
                     textDirection: TextDirection.ltr,
                     child: CodeField(
