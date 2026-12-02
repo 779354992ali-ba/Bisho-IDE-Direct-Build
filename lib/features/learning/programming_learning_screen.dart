@@ -14,7 +14,7 @@ class ProgrammingLearningScreen extends StatefulWidget {
 }
 
 class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
-  static const blue = Color(0xFF38BDF8);
+  static const blue = Color(0xFF8B5CF6);
   static const muted = Color(0xFF91A4BE);
   final tracks = _tracks();
   final done = <String>{};
@@ -226,13 +226,13 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFF080D19),
+        backgroundColor: const Color(0xFF070812),
         appBar: AppBar(
-          backgroundColor: const Color(0xFF101B2D), foregroundColor: Colors.white,
+          backgroundColor: const Color(0xFF0E1022), foregroundColor: Colors.white,
           elevation: 0,
           title: const Row(children: [
             Icon(Icons.school_rounded, color: blue), SizedBox(width: 9),
-            Text('أكاديمية Bisho', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text('الأكاديمية التعليمية', style: TextStyle(fontWeight: FontWeight.w800)),
           ]),
         ),
         body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -242,7 +242,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           const SizedBox(height: 10),
           TextField(controller: searchController, onChanged: (v) => setState(() => search = v),
             style: const TextStyle(color: Colors.white),
-            decoration: InputDecoration(prefixIcon: const Icon(Icons.search, color: blue), suffixIcon: search.isEmpty ? null : IconButton(icon: const Icon(Icons.close, color: muted), onPressed: () { searchController.clear(); setState(() => search = ''); }), hintText: 'ابحث في جميع المسارات والدروس...', hintStyle: const TextStyle(color: muted), filled: true, fillColor: const Color(0xFF111C2E), border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)))),
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search, color: blue), suffixIcon: search.isEmpty ? null : IconButton(icon: const Icon(Icons.close, color: muted), onPressed: () { searchController.clear(); setState(() => search = ''); }), hintText: 'ابحث في جميع المسارات والدروس...', hintStyle: const TextStyle(color: muted), filled: true, fillColor: const Color(0xFF131629), border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)))),
           const SizedBox(height: 11),
           SizedBox(height: 100, child: ListView.separated(
             scrollDirection: Axis.horizontal, itemCount: tracks.length,
@@ -255,9 +255,9 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
                   duration: const Duration(milliseconds: 160), width: 112,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: selected ? const Color(0xFF15334A) : const Color(0xFF111C2E),
+                    color: selected ? const Color(0xFF2B1C4F) : const Color(0xFF131629),
                     borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: selected ? blue : const Color(0xFF26374E)),
+                    border: Border.all(color: selected ? blue : const Color(0x14FFFFFF)),
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -268,7 +268,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
                       ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(
                         minHeight: 4,
                         value: t.lessons.isEmpty ? 0 : t.lessons.where((lesson) => done.contains(lesson.id)).length / t.lessons.length,
-                        backgroundColor: const Color(0xFF34445A),
+                        backgroundColor: const Color(0xFF202541),
                         valueColor: AlwaysStoppedAnimation(t.color),
                       )),
                     ]),
@@ -317,10 +317,10 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(20),
       gradient: const LinearGradient(
-        colors: [Color(0xFF173B57), Color(0xFF17243B), Color(0xFF211F3D)],
+        colors: [Color(0xFF4C238A), Color(0xFF242044), Color(0xFF211C45)],
         begin: Alignment.topRight, end: Alignment.bottomLeft,
       ),
-      border: Border.all(color: const Color(0xFF31506D)),
+      border: Border.all(color: const Color(0x558B5CF6)),
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Row(children: [
@@ -334,7 +334,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       const SizedBox(height: 15),
       ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
         value: total == 0 ? 0 : completed / total, minHeight: 7,
-        backgroundColor: const Color(0xFF34445A), valueColor: const AlwaysStoppedAnimation(blue),
+        backgroundColor: const Color(0xFF202541), valueColor: const AlwaysStoppedAnimation(blue),
       )),
       const SizedBox(height: 6),
       Text('$completed من $total درس مكتمل', style: const TextStyle(color: Colors.white, fontSize: 11)),
@@ -378,13 +378,13 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           padding: const EdgeInsets.only(bottom: 8),
           child: ListTile(
             onTap: () => _chooseLessonAt(ti, li),
-            tileColor: selected ? const Color(0xFF142B40) : const Color(0xFF111C2E),
+            tileColor: selected ? const Color(0xFF2B1C4F) : const Color(0xFF131629),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(13),
-              side: BorderSide(color: selected ? blue : const Color(0xFF26374E)),
+              side: BorderSide(color: selected ? blue : const Color(0x14FFFFFF)),
             ),
             leading: CircleAvatar(
-              backgroundColor: completed ? const Color(0xFF123C32) : const Color(0xFF203149),
+              backgroundColor: completed ? const Color(0xFF123C32) : const Color(0xFF202541),
               child: Icon(completed ? Icons.check : Icons.menu_book_rounded,
                 color: completed ? const Color(0xFF4ADE80) : blue, size: 19),
             ),
@@ -413,7 +413,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       const SizedBox(width: 8),
       Text('${lessonIndex + 1} / ${track.lessons.length}', style: const TextStyle(color: muted, fontWeight: FontWeight.w700)),
       const SizedBox(width: 8),
-      Expanded(child: FilledButton.icon(onPressed: hasNext ? () => chooseLesson(lessonIndex + 1) : null, icon: const Icon(Icons.arrow_back, size: 17), label: const Text('الدرس التالي'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF087EAC)))),
+      Expanded(child: FilledButton.icon(onPressed: hasNext ? () => chooseLesson(lessonIndex + 1) : null, icon: const Icon(Icons.arrow_back, size: 17), label: const Text('الدرس التالي'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7C3AED)))),
     ]);
   }
 
@@ -426,7 +426,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       'Flutter': ['RenderFlex overflow: استخدم Expanded أو SingleChildScrollView حسب التصميم.', 'setState after dispose: تحقق من mounted قبل تحديث الحالة.', 'Widget لا يتحدث: راجع موضع setState وتحديث البيانات.'],
       'SQL': ['no such table: تحقق من اسم الجدول واتصال قاعدة البيانات.', 'syntax error: راجع ترتيب الكلمات والأقواس والفواصل.', 'نتائج مكررة: افحص شروط JOIN أو استخدم DISTINCT عند الحاجة.'],
     };
-    return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF211D2B), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF59415A))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF181C32), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x558B5CF6))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Row(children: [Icon(Icons.build_circle_outlined, color: Color(0xFFFBBF24)), SizedBox(width: 8), Text('أخطاء شائعة وكيفية إصلاحها', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800))]),
       const SizedBox(height: 8),
       ...(tips[track.name] ?? const <String>['راجع رسالة الخطأ ورقم السطر.', 'تحقق من أسماء المتغيرات والأقواس والفواصل.']).map((tip) => Padding(padding: const EdgeInsets.only(bottom: 5), child: Text('• ' + tip, style: const TextStyle(color: Color(0xFFD6C9DE), fontSize: 12, height: 1.5)))),
@@ -473,7 +473,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     final answer = q['a'] as String;
     return Container(
       padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(color: const Color(0xFF101B2D), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF2A405A))),
+      decoration: BoxDecoration(color: const Color(0xFF0E1022), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF2A405A))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Row(children: [Icon(Icons.quiz_outlined, color: blue), SizedBox(width: 8), Text('اختبار هذا الدرس', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15))]),
         const SizedBox(height: 10),
@@ -492,8 +492,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           },
           borderRadius: BorderRadius.circular(10),
           child: Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(
-            color: selectedQuiz == option ? (option == answer ? const Color(0xFF123C32) : const Color(0xFF49252B)) : const Color(0xFF080D19),
-            borderRadius: BorderRadius.circular(10), border: Border.all(color: selectedQuiz == option ? (option == answer ? const Color(0xFF4ADE80) : const Color(0xFFF87171)) : const Color(0xFF26374E))),
+            color: selectedQuiz == option ? (option == answer ? const Color(0xFF123C32) : const Color(0xFF49252B)) : const Color(0xFF070812),
+            borderRadius: BorderRadius.circular(10), border: Border.all(color: selectedQuiz == option ? (option == answer ? const Color(0xFF4ADE80) : const Color(0xFFF87171)) : const Color(0x14FFFFFF))),
             child: Text(option, style: const TextStyle(color: Colors.white, fontSize: 12)),
           ),
         ))),
@@ -509,7 +509,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
             return Padding(padding: const EdgeInsets.only(top: 3), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('نتيجتك: $correct من $attempts إجابة صحيحة ($percent%)', style: const TextStyle(color: muted, fontSize: 11)),
               const SizedBox(height: 5),
-              ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: attempts == 0 ? 0 : correct / attempts, minHeight: 4, backgroundColor: const Color(0xFF34445A), valueColor: const AlwaysStoppedAnimation(blue))),
+              ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: attempts == 0 ? 0 : correct / attempts, minHeight: 4, backgroundColor: const Color(0xFF202541), valueColor: const AlwaysStoppedAnimation(blue))),
             ]));
           }),
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setState(() { selectedQuiz = null; quizAnswered = false; }),
@@ -520,7 +520,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   Widget _lessonCard() => Container(
     padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(
-      color: const Color(0xFF101B2D), borderRadius: BorderRadius.circular(17),
+      color: const Color(0xFF0E1022), borderRadius: BorderRadius.circular(17),
       border: Border.all(color: const Color(0xFF2A405A)),
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -538,8 +538,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       Container(
         width: double.infinity, padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFF080D19), borderRadius: BorderRadius.circular(11),
-          border: Border.all(color: const Color(0xFF26374E)),
+          color: const Color(0xFF070812), borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: const Color(0x14FFFFFF)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Align(alignment: Alignment.centerLeft, child: IconButton(
@@ -560,7 +560,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
           Expanded(child: Text(p, style: const TextStyle(color: muted, fontSize: 12, height: 1.5))),
         ]),
       )),
-      const Divider(color: Color(0xFF26374E), height: 24),
+      const Divider(color: Color(0x14FFFFFF), height: 24),
       const Text('تحدّيك العملي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
       const SizedBox(height: 5),
       Text(lesson.challenge, style: const TextStyle(color: muted, fontSize: 12, height: 1.6)),
@@ -569,7 +569,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         controller: editor, onChanged: (_) => _queueSave(), minLines: 4, maxLines: 8, textDirection: TextDirection.ltr,
         style: const TextStyle(color: Colors.white, fontFamily: 'monospace', fontSize: 12),
         decoration: InputDecoration(
-          filled: true, fillColor: const Color(0xFF080D19), hintText: 'عدّل الكود هنا...',
+          filled: true, fillColor: const Color(0xFF070812), hintText: 'عدّل الكود هنا...',
           hintStyle: const TextStyle(color: muted),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
@@ -581,7 +581,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         Expanded(child: FilledButton.icon(
           onPressed: verify, icon: const Icon(Icons.fact_check_rounded, size: 18),
           label: const Text('تحقق من التمرين'),
-          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF087EAC), foregroundColor: Colors.white),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7C3AED), foregroundColor: Colors.white),
         )),
         IconButton(
           onPressed: () { setState(() { editor.text = lesson.starter; feedback = ''; drafts[lesson.id] = editor.text; }); _queueSave(); },
@@ -613,8 +613,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   Widget _projectCard(_Project p) => Container(
     margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
-      color: const Color(0xFF111C2E), borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: const Color(0xFF26374E)),
+      color: const Color(0xFF131629), borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0x14FFFFFF)),
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -639,7 +639,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
         onPressed: () => _openInEditor(p.starter, p.title), icon: const Icon(Icons.code_rounded, size: 17),
         label: const Text('فتح المشروع في المحرر'),
-        style: OutlinedButton.styleFrom(foregroundColor: blue, side: const BorderSide(color: Color(0xFF31506D))),
+        style: OutlinedButton.styleFrom(foregroundColor: blue, side: const BorderSide(color: Color(0x558B5CF6))),
       )),
     ]),
   );
