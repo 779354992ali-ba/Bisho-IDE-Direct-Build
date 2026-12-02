@@ -203,6 +203,29 @@ class LanguageRuntimeService {
     return result;
   }
 
+  Future<Map<Object?, Object?>> executeRuntime({
+    required String runtimeId,
+    required String source,
+  }) async {
+    const supported = <String>{
+      'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash',
+    };
+    if (!supported.contains(runtimeId)) {
+      throw LanguageRuntimeException('لا يوجد مشغل معتمد للمحرك: $runtimeId');
+    }
+    if (utf8.encode(source).isEmpty || utf8.encode(source).length > 512 * 1024) {
+      throw const LanguageRuntimeException('حجم ملف المصدر يجب أن يكون بين 1 بايت و512 KB.');
+    }
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'executeRuntime',
+      {'runtimeId': runtimeId, 'source': source},
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException('لم يصل رد من محرك اللغة.');
+    }
+    return result;
+  }
+
   Future<Map<Object?, Object?>> startPythonWebApp(String source) async {
     if (utf8.encode(source).length > 512 * 1024) {
       throw const LanguageRuntimeException(
