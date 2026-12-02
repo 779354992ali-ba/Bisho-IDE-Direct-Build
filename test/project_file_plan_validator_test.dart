@@ -99,6 +99,9 @@ void main() {
         'src/trailing./main.dart',
         'src/CON.txt',
         'src/Lpt1.log',
+        'src/CON .txt',
+        'src/control\u0001name.dart',
+        'src/delete\u007Fname.dart',
       ]) {
         expect(
           () => ProjectFilePlanValidator.validate(
