@@ -19,3 +19,9 @@
 - No APK build has been started.
 - No physical-device test has been run.
 - Do not mark Phase 9 complete until these checks pass.
+
+## Follow-up on 2026-12-02
+- The latest branch CI run reached Dart analysis and failed because `lib/core/services/project_archive_validator.dart` contained a duplicated trailing implementation after the complete `ProjectArchiveBudget` class.
+- Removed only the duplicated trailing fragment; the original validator and export-budget implementation and the existing archive-validator tests remain intact.
+- The fix is committed on `ui/visual-refresh-phase-1-theme` as `372325b833b74821838b1a3faa002f37cda62ff9`.
+- A fresh CI result for the fix is still pending; do not treat Phase 9 as passed until analysis, Flutter tests, and Android Kotlin tests complete successfully.
