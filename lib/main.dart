@@ -9747,9 +9747,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     return Container(
       height: 48,
       decoration: const BoxDecoration(
-        color: Color(0xFF111827),
+        color: Color(0xFF131629),
         border: Border(
-          bottom: BorderSide(color: Color(0xFF26334D)),
+          bottom: BorderSide(color: Color(0x14FFFFFF)),
         ),
       ),
       child: Directionality(
@@ -9763,7 +9763,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             final symbol = symbols[index];
             final label = symbol == 'TAB' ? '⇥' : symbol;
             return Material(
-              color: const Color(0xFF1B293D),
+              color: const Color(0xFF202541),
               borderRadius: BorderRadius.circular(8),
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
@@ -9779,7 +9779,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                   child: Text(
                     label,
                     style: const TextStyle(
-                      color: Color(0xFFBAE6FD),
+                      color: Color(0xFFD9D0FF),
                       fontFamily: 'monospace',
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -9986,9 +9986,12 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                   padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
                   child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF080D19),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF26334D)),
+                color: const Color(0xFF070812),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0x14FFFFFF)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x188B5CF6), blurRadius: 16),
+                ],
               ),
               clipBehavior: Clip.antiAlias,
               child: CodeTheme(
