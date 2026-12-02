@@ -7527,6 +7527,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             child: const Text('</>', style: TextStyle(
               color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900,
             )),
+          ),
           const SizedBox(width: 12),
           const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('ابدأ رحلتك في عالم البرمجة', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
