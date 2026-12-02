@@ -8463,6 +8463,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF0E1022),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        side: BorderSide(color: Color(0x338B5CF6)),
+      ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, refreshSheet) => SafeArea(
           child: Padding(
@@ -8474,8 +8480,16 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 Row(children: [
                   const Icon(Icons.tune_rounded, color: Color(0xFF38BDF8)),
                   const SizedBox(width: 9),
-                  const Expanded(child: Text('إعدادات مساحة العمل',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                  const Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('إعدادات مساحة العمل',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                      SizedBox(height: 3),
+                      Text('خصّص المحرر وطريقة عرض ملفات مشروعك',
+                        style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                    ],
+                  )),
                   IconButton(onPressed: () => Navigator.pop(sheetContext, false),
                     icon: const Icon(Icons.close)),
                 ]),
