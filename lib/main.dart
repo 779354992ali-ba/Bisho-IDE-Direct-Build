@@ -9786,9 +9786,13 @@ class _BishoSettingsScreenState extends State<BishoSettingsScreen> {
           scrolledUnderElevation: 0,
           shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
         ),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+        body: LayoutBuilder(builder: (context, constraints) {
+          final horizontalPadding = constraints.maxWidth > 820
+              ? (constraints.maxWidth - 780) / 2
+              : constraints.maxWidth > 600 ? 24.0 : 16.0;
+          return ListView(
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 16),
+            children: [
             Container(
               padding: const EdgeInsets.all(17),
               decoration: BoxDecoration(
@@ -10023,8 +10027,9 @@ class _BishoSettingsScreenState extends State<BishoSettingsScreen> {
                 onTap: widget.onAbout,
               ),
             ])),
-          ],
-        ),
+            ],
+          );
+        }),
       ),
     );
   }
