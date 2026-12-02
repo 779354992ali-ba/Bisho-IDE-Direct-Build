@@ -580,6 +580,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int nextTabId = 1;
   int _explorerRevision = 0;
   int _dashboardToolTab = 0;
+  Future<List<Map<String, String>>>? _recentProjectsFuture;
   String _explorerFilter = '';
   String _explorerTypeFilter = 'all';
   final TextEditingController _explorerFilterController = TextEditingController();
@@ -635,6 +636,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _recentProjectsFuture = _readRecentProjects();
     restoreTabs();
   }
 
@@ -1751,6 +1753,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         recent.removeAt(removableIndex);
       }
       await prefs.setString(_recentProjectsKey, jsonEncode(recent));
+      _recentProjectsFuture = _readRecentProjects();
+      if (mounted) setState(() {});
     } catch (_) {
       // Project opening must remain available when optional history storage fails.
     }
@@ -7276,6 +7280,76 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ]),
                 const SizedBox(height: 8),
                 _workspaceMetricsPanel(),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _dashboardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const Icon(Icons.history_rounded, color: Color(0xFFA78BFA), size: 19),
+                  const SizedBox(width: 8),
+                  const Expanded(child: Text('أحدث المشاريع',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
+                  TextButton(
+                    onPressed: showProjectManager,
+                    child: const Text('عرض الكل'),
+                  ),
+                ]),
+                FutureBuilder<List<Map<String, String>>>(
+                  future: _recentProjectsFuture,
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Center(child: SizedBox(
+                          width: 18, height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )),
+                      );
+                    }
+                    final recent = snapshot.data!;
+                    if (recent.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 10),
+                        child: Text('ستظهر هنا المشاريع التي تفتحها لاحقاً.',
+                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
+                      );
+                    }
+                    return Column(
+                      children: recent.take(3).map((item) {
+                        final uri = item['uri']!;
+                        final name = item['name']!;
+                        final openedAt = item['openedAt']!;
+                        final timestamp = DateTime.tryParse(openedAt);
+                        final subtitle = timestamp == null
+                            ? 'مشروع محفوظ'
+                            : 'آخر فتح: ${timestamp.toLocal().toString().substring(0, 16)}';
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Container(
+                            width: 38, height: 38,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF8B5CF6).withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: const Icon(Icons.folder_special_rounded,
+                              color: Color(0xFFA78BFA), size: 20),
+                          ),
+                          title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                          subtitle: Text(subtitle,
+                            style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                          trailing: const Icon(Icons.chevron_left_rounded,
+                            color: Color(0xFF9AA4C2), size: 19),
+                          onTap: () => _openRememberedProject(uri, name),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
               ],
             ),
           ),
