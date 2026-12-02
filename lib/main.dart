@@ -1875,9 +1875,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
               leading: CircleAvatar(
                 radius: 19,
-                backgroundColor: const Color(0xFF38BDF8).withValues(alpha: .12),
+                backgroundColor: const Color(0xFF8B5CF6).withValues(alpha: .14),
                 child: Icon(isCurrent ? Icons.folder_open_rounded : Icons.folder_rounded,
-                  color: const Color(0xFF38BDF8), size: 20),
+                  color: const Color(0xFFA78BFA), size: 20),
               ),
               title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600)),
@@ -1916,7 +1916,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             title: Row(
               children: [
-                const Icon(Icons.workspaces_rounded, color: Color(0xFF38BDF8)),
+                const Icon(Icons.workspaces_rounded, color: Color(0xFFA78BFA)),
                 const SizedBox(width: 10),
                 const Expanded(child: Text('مدير المشاريع الذكي')),
                 IconButton(
@@ -1971,7 +1971,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                                 const Padding(
                                   padding: EdgeInsets.fromLTRB(4, 12, 4, 6),
                                   child: Text('المشاريع الأخيرة', style: TextStyle(
-                                    color: Color(0xFF38BDF8), fontWeight: FontWeight.w800)),
+                                    color: Color(0xFFA78BFA), fontWeight: FontWeight.w800)),
                                 ),
                                 ...otherItems.map(projectTile),
                               ],
