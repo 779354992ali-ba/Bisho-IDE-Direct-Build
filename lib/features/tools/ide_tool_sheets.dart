@@ -61,9 +61,9 @@ Future<void> showFixAssistantSheet(
             height: 170,
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: const Color(0xFF0B1220),
+              color: const Color(0xFF070812),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFF26374E)),
+              border: Border.all(color: const Color(0xFF2A2D4A)),
             ),
             child: SingleChildScrollView(
               child: SelectableText(
