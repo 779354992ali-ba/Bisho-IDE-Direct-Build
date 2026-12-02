@@ -868,41 +868,49 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
       body: Column(
         children: [
           Container(
-            height: 46,
-            padding: const EdgeInsetsDirectional.only(start: 12, end: 6),
+            height: 58,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: const BoxDecoration(
-              color: Color(0xFF131629),
+              color: Color(0xFF0E1022),
               border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
             ),
-            child: Row(children: [
-              const Icon(Icons.link_rounded, color: Color(0xFFA78BFA), size: 18),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    _previewPageUri?.toString() ?? 'جاري تجهيز رابط المعاينة...',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
-                      fontSize: 11,
-                      fontFamily: 'monospace',
+            child: Container(
+              padding: const EdgeInsetsDirectional.only(start: 12, end: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFF181C32),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: const Color(0x228B5CF6)),
+              ),
+              child: Row(children: [
+                const Icon(Icons.language_rounded, color: Color(0xFF38BDF8), size: 18),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      _previewPageUri?.toString() ?? 'جاري تجهيز رابط المعاينة...',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFCBD5E1),
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                      ),
                     ),
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'نسخ رابط المعاينة',
-                visualDensity: VisualDensity.compact,
-                onPressed: _previewPageUri == null
-                    ? null
-                    : () => Clipboard.setData(
-                          ClipboardData(text: _previewPageUri.toString()),
-                        ),
-                icon: const Icon(Icons.copy_rounded, size: 17),
-              ),
-            ]),
+                IconButton(
+                  tooltip: 'نسخ رابط المعاينة',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _previewPageUri == null
+                      ? null
+                      : () => Clipboard.setData(
+                            ClipboardData(text: _previewPageUri.toString()),
+                          ),
+                  icon: const Icon(Icons.copy_rounded, size: 17, color: Color(0xFFA78BFA)),
+                ),
+              ]),
+            ),
           ),
           Expanded(
             child: Stack(
