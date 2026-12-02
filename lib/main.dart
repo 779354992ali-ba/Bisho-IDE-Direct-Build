@@ -7267,12 +7267,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ),
           ])),
           const SizedBox(height: 12),
-          _dashboardPanel(child: Row(children: [
-            const Icon(Icons.code_rounded, color: cyan),
-            const SizedBox(width: 9),
-            Expanded(child: Text('الملف المفتوح: ${tab.fileName}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-            Text(tab.language, style: const TextStyle(color: cyan, fontSize: 10)),
-          ])),
         ],
       ),
     );
