@@ -92,7 +92,6 @@ import 'core/services/local_code_assistant.dart';
 import 'core/services/editor_minimap_model.dart';
 import 'features/terminal/bisho_terminal_panel.dart';
 import 'features/tools/ide_tool_sheets.dart';
-import 'features/tools/api_workbench_screen.dart';
 import 'core/services/file_version_history.dart';
 
 const MethodChannel _appLifecycleChannel =
