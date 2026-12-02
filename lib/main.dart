@@ -9434,8 +9434,8 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         return Container(
           width: 54,
           decoration: const BoxDecoration(
-            color: Color(0xFF0D1727),
-            border: Border(left: BorderSide(color: Color(0xFF26374E))),
+            color: Color(0xFF0E1022),
+            border: Border(left: BorderSide(color: Color(0x14FFFFFF))),
           ),
           child: Column(children: [
             const SizedBox(height: 5),
@@ -9456,7 +9456,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                     margin: const EdgeInsets.symmetric(vertical: .4),
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     decoration: BoxDecoration(
-                      color: active ? const Color(0x5538BDF8) : Colors.transparent,
+                      color: active ? const Color(0x558B5CF6) : Colors.transparent,
                       borderRadius: BorderRadius.circular(2),
                     ),
                     child: Text(
@@ -9468,7 +9468,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                         fontFamily: 'monospace',
                         fontSize: 4.2,
                         height: 1,
-                        color: active ? const Color(0xFF7DD3FC) : const Color(0xFF64748B),
+                        color: active ? const Color(0xFFA78BFA) : const Color(0xFF64748B),
                       ),
                     ),
                   ),
@@ -9655,7 +9655,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       return Tooltip(
         message: tooltip,
         child: Material(
-          color: const Color(0xFF1B293D),
+          color: const Color(0xFF202541),
           borderRadius: BorderRadius.circular(8),
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
@@ -9663,7 +9663,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             child: SizedBox(
               width: 38,
               height: 34,
-              child: Icon(icon, size: 18, color: const Color(0xFFBAE6FD)),
+              child: Icon(icon, size: 18, color: const Color(0xFFD9D0FF)),
             ),
           ),
         ),
@@ -9673,9 +9673,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: const BoxDecoration(
-        color: Color(0xFF111827),
+        color: Color(0xFF131629),
         border: Border(
-          bottom: BorderSide(color: Color(0xFF26334D)),
+          bottom: BorderSide(color: Color(0x14FFFFFF)),
         ),
       ),
       child: Row(
@@ -9735,7 +9735,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF304158)),
+                    border: Border.all(color: const Color(0x14FFFFFF)),
                   ),
                   child: Text(
                     label,
@@ -9761,13 +9761,13 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFF080D19),
+        backgroundColor: const Color(0xFF070812),
         appBar: AppBar(
-          backgroundColor: const Color(0xFFFFFFFF),
-          foregroundColor: const Color(0xFF18212B),
+          backgroundColor: const Color(0xFF131629),
+          foregroundColor: Colors.white,
           elevation: 0,
           scrolledUnderElevation: 0,
-          shape: const Border(bottom: BorderSide(color: Color(0xFFE1E5E9))),
+          shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
           leading: IconButton(
             tooltip: _explorerVisible ? 'إخفاء مستكشف الملفات' : 'إظهار مستكشف الملفات',
             icon: const Icon(Icons.menu_rounded, size: 27),
@@ -9780,11 +9780,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                 tab.fileName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF17212B)),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFFF8FAFC)),
               ),
               Text(
                 tab.language,
-                style: const TextStyle(fontSize: 10, color: Color(0xFF737D87)),
+                style: const TextStyle(fontSize: 10, color: Color(0xFF9AA4C2)),
               ),
             ],
           ),
@@ -9972,8 +9972,8 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                       fontSize: _fontSize,
                     ),
                     gutterStyle: const GutterStyle(
-                      width: 38,
-                      margin: 4,
+                      width: 34,
+                      margin: 3,
                       showLineNumbers: true,
                       showErrors: true,
                       showFoldingHandles: true,
