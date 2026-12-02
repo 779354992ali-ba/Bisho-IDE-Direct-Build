@@ -206,6 +206,7 @@ class LanguageRuntimeService {
   Future<Map<Object?, Object?>> executeRuntime({
     required String runtimeId,
     required String source,
+    required String fileName,
   }) async {
     const supported = <String>{
       'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash',
@@ -218,7 +219,7 @@ class LanguageRuntimeService {
     }
     final result = await _channel.invokeMapMethod<Object?, Object?>(
       'executeRuntime',
-      {'runtimeId': runtimeId, 'source': source},
+      {'runtimeId': runtimeId, 'source': source, 'fileName': fileName},
     );
     if (result == null) {
       throw const LanguageRuntimeException('لم يصل رد من محرك اللغة.');
