@@ -867,6 +867,43 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
       ),
       body: Column(
         children: [
+          Container(
+            height: 46,
+            padding: const EdgeInsetsDirectional.only(start: 12, end: 6),
+            decoration: const BoxDecoration(
+              color: Color(0xFF131629),
+              border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
+            ),
+            child: Row(children: [
+              const Icon(Icons.link_rounded, color: Color(0xFFA78BFA), size: 18),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    _previewPageUri?.toString() ?? 'جاري تجهيز رابط المعاينة...',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFFCBD5E1),
+                      fontSize: 11,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'نسخ رابط المعاينة',
+                visualDensity: VisualDensity.compact,
+                onPressed: _previewPageUri == null
+                    ? null
+                    : () => Clipboard.setData(
+                          ClipboardData(text: _previewPageUri.toString()),
+                        ),
+                icon: const Icon(Icons.copy_rounded, size: 17),
+              ),
+            ]),
+          ),
           Expanded(
             child: Stack(
               children: [
