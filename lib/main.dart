@@ -6692,9 +6692,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               padding: EdgeInsets.zero,
               children: [
                 section('التنقل'),
-                item(Icons.home_rounded, 'الرئيسية', () {}, selected: true),
-                item(Icons.folder_copy_rounded, 'المشاريع والملفات', showProjectManager),
-                item(Icons.code_rounded, 'المحرر', _openEditorFullScreen),
+                item(Icons.home_rounded, 'الرئيسية', () => _selectPrimarySection(0), selected: _bottomNavigationIndex == 0 && !_showEditorWorkspace),
+                item(Icons.folder_copy_rounded, 'المشاريع والملفات', () => _selectPrimarySection(1), selected: _bottomNavigationIndex == 1),
+                item(Icons.code_rounded, 'المحرر', _openEditorWorkspace, selected: _showEditorWorkspace),
                 section('التطوير والتشغيل'),
                 item(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview,
                   color: const Color(0xFF34D399)),
@@ -6705,23 +6705,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 item(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel),
                 section('الأدوات والإعدادات'),
                 item(Icons.widgets_rounded, 'جميع الأدوات', _openCommandPalette),
-                item(Icons.school_rounded, 'أكاديمية البرمجة', () {
-                  Navigator.of(context).push(_DarkPageRoute<void>(
-                    builder: (_) => ProgrammingLearningScreen(
-                      onOpenInEditor: (language, fileName, code) async {
-                        if (!mounted) return;
-                        setState(() {
-                          tabs.add(createTab(fileName: fileName, language: language, code: code));
-                          activeIndex = tabs.length - 1;
-                          status = 'تم فتح مشروع التعلم في المحرر';
-                        });
-                        saveTabStateSilently();
-                        Navigator.of(context).pop();
-                      },
-                    ),
-                  ));
-                }),
-                item(Icons.tune_rounded, 'إعدادات مساحة العمل', _showWorkspaceSettings),
+                item(Icons.school_rounded, 'أكاديمية البرمجة', () => _selectPrimarySection(2), selected: _bottomNavigationIndex == 2),
+                item(Icons.tune_rounded, 'الإعدادات', () => _selectPrimarySection(3), selected: _bottomNavigationIndex == 3),
                 item(Icons.palette_rounded, 'تبديل المظهر', BishoThemeController.toggle),
                 item(Icons.info_outline_rounded, 'حول Bisho IDE', _showEditorInfoDialog),
               ],
