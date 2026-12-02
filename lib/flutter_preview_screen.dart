@@ -49,8 +49,8 @@ class FlutterPreviewScreen extends StatefulWidget {
 }
 
 class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
-  static const _background = Color(0xFF0B1020);
-  static const _panelColor = Color(0xFF111B30);
+  static const _background = Color(0xFF070812);
+  static const _panelColor = Color(0xFF131629);
   static const _cyan = Color(0xFF38BDF8);
   static const _muted = Color(0xFF94A3B8);
 
@@ -337,9 +337,9 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF10243A),
+                color: const Color(0xFF181C32),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF2B4965)),
+                border: Border.all(color: const Color(0x14FFFFFF)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1201,14 +1201,14 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           labelText: label,
           hintText: hint,
           filled: true,
-          fillColor: const Color(0xFF080D19),
+          fillColor: const Color(0xFF070812),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFF26334D)),
+            borderSide: const BorderSide(color: Color(0x14FFFFFF)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFF26334D)),
+            borderSide: const BorderSide(color: Color(0x14FFFFFF)),
           ),
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
         ),
@@ -1245,9 +1245,9 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     decoration: BoxDecoration(
       color: _panelColor,
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0xFF26334D)),
+      border: Border.all(color: const Color(0x14FFFFFF)),
       boxShadow: const [
-        BoxShadow(color: Color(0x2200B8FF), blurRadius: 18, spreadRadius: -10),
+        BoxShadow(color: Color(0x228B5CF6), blurRadius: 18, spreadRadius: -10),
       ],
     ),
     child: child,
@@ -1262,10 +1262,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       child: Scaffold(
         backgroundColor: _background,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF101B2D),
+          backgroundColor: const Color(0xFF0E1022),
           elevation: 0,
           scrolledUnderElevation: 0,
-          shape: const Border(bottom: BorderSide(color: Color(0xFF26374E))),
+          shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
           title: const Text('بناء ومعاينة Flutter',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           actions: [
@@ -1305,7 +1305,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1E293B),
+                      color: const Color(0xFF202541),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Column(
@@ -1392,9 +1392,9 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0C1728),
+                      color: const Color(0xFF131629),
                       borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: const Color(0xFF26374E)),
+                      border: Border.all(color: const Color(0x14FFFFFF)),
                     ),
                     child: Column(children: [
                       _localBuildInfoRow('معمارية الهاتف', _localBuildEnvironment!.deviceAbi),
@@ -1405,7 +1405,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                           ? 'يحقق المتطلبات الأولية' : 'لا يحقق المتطلبات الأولية'),
                       _localBuildInfoRow('المساحة المطلوبة', _localBuildEnvironment!.requiredStorageLabel),
                       if (_localBuildEnvironment!.storageBreakdown.isNotEmpty) ...[
-                        const Divider(height: 14, color: Color(0xFF26374E)),
+                        const Divider(height: 14, color: Color(0x14FFFFFF)),
                         const Align(
                           alignment: Alignment.centerRight,
                           child: Text('تفصيل استهلاك مساحة التطبيق',
@@ -1414,7 +1414,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                         ..._localBuildEnvironment!.storageBreakdown.map((item) =>
                           _localBuildInfoRow(item.label, item.sizeLabel)),
                       ],
-                      const Divider(height: 14, color: Color(0xFF26374E)),
+                      const Divider(height: 14, color: Color(0x14FFFFFF)),
                       _localBuildInfoRow('نظام Alpine ARM64', _localBuildEnvironment!.alpineRootfsInstalled
                           ? 'مثبّت وموجود' : 'غير مثبّت'),
                       _localBuildInfoRow('ملفات المحرك', _localBuildEnvironment!.engineInstalled
@@ -1424,7 +1424,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                       _localBuildInfoRow('اختبار Release/AOT', _localBuildEnvironment!.releaseBuildVerified
                           ? 'تم إنتاج APK والتحقق من توقيعه' : 'لم ينجح بعد؛ Debug لا يكفي لاعتماده'),
                       if (_localBuildEnvironment!.missingRequirements.isNotEmpty) ...[
-                        const Divider(height: 14, color: Color(0xFF26374E)),
+                        const Divider(height: 14, color: Color(0x14FFFFFF)),
                         const Align(
                           alignment: Alignment.centerRight,
                           child: Text('النواقص والمتطلبات',
@@ -1453,9 +1453,9 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0A1424),
+                        color: const Color(0xFF0E1022),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF26374E)),
+                        border: Border.all(color: const Color(0x14FFFFFF)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1469,7 +1469,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                           const SizedBox(height: 5),
                           Text('ناجح: ${report.passed}  •  تنبيه: ${report.warnings}  •  يحتاج معالجة: ${report.failed}',
                             style: const TextStyle(color: _muted, fontSize: 10)),
-                          const Divider(height: 16, color: Color(0xFF26374E)),
+                          const Divider(height: 16, color: Color(0x14FFFFFF)),
                           ...report.checks.map((check) {
                             final passed = check.state == EngineCheckState.passed;
                             final failed = check.state == EngineCheckState.failed;
@@ -1660,9 +1660,9 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0C1728),
+                    color: const Color(0xFF131629),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF26374E)),
+                    border: Border.all(color: const Color(0x14FFFFFF)),
                   ),
                   child: Row(children: [
                   Icon(_githubAccount == null ? Icons.link_off : Icons.verified_user,
@@ -1750,10 +1750,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
                     color: success ? const Color(0xFF0D2B25)
-                        : failed ? const Color(0xFF321A24) : const Color(0xFF0C1728),
+                        : failed ? const Color(0xFF321A24) : const Color(0xFF131629),
                     borderRadius: BorderRadius.circular(11),
                     border: Border.all(color: success ? const Color(0xFF167A5B)
-                        : failed ? const Color(0xFF8D3448) : const Color(0xFF26374E)),
+                        : failed ? const Color(0xFF8D3448) : const Color(0x14FFFFFF)),
                   ),
                   child: Row(children: [
                     Icon(success ? Icons.check_circle_rounded
@@ -1785,7 +1785,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                     child: LinearProgressIndicator(
                       value: _workflowProgressSnapshot.progress,
                       minHeight: 7,
-                      backgroundColor: const Color(0xFF26374E),
+                      backgroundColor: const Color(0x14FFFFFF),
                     ),
                   ),
                   const SizedBox(height: 7),
@@ -1823,7 +1823,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                   constraints: const BoxConstraints(minHeight: 100, maxHeight: 230),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF080D19),
+                    color: const Color(0xFF070812),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: SingleChildScrollView(
