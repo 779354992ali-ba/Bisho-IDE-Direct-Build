@@ -6872,7 +6872,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 icon: const Icon(Icons.terminal_rounded, color: Color(0xFF38BDF8)),
                 tooltip: 'فتح الطرفية',
               ),
-            PopupMenuButton<String>(
+            if (_showEditorWorkspace)
+              PopupMenuButton<String>(
               tooltip: 'المزيد من الأدوات',
               icon: const Icon(Icons.more_vert_rounded),
               onSelected: (value) {
