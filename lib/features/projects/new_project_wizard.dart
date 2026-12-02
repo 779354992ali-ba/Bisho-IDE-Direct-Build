@@ -351,7 +351,7 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
 
   Future<void> _nextStep() async {
     if (_currentStep == 0) {
-      if (!_isValidProjectName(_projectName)) {
+      if (!_isValidProjectName(_nameController.text)) {
         _showError('اسم المشروع غير صالح. أدخل اسمًا صحيحًا.');
         return;
       }
@@ -644,7 +644,7 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
 
       final rootUri = await widget.createDirectory(
         location.uri,
-        _safeProjectName,
+        _projectName,
       );
       createdRootUri = rootUri;
 
@@ -2289,7 +2289,7 @@ Thumbs.db
           icon: Icons.badge_outlined,
           children: [
             _summaryRow('اسم المشروع', _projectName, Icons.drive_file_rename_outline),
-            _summaryRow('اسم المجلد', _safeProjectName, Icons.folder_outlined),
+            _summaryRow('اسم المجلد', _projectName, Icons.folder_outlined),
             _summaryRow('اللغة', _selectedLanguage, Icons.code_rounded),
             _summaryRow('نوع المشروع', _projectMode == 'integrated' ? 'متكامل' : 'أساسي', Icons.layers_outlined),
             _summaryRow('القالب', _templateLabel(_selectedTemplate), Icons.dashboard_customize_outlined),
