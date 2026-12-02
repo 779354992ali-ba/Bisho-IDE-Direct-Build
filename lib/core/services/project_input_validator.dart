@@ -3,7 +3,7 @@
 class ProjectInputValidator {
   const ProjectInputValidator._();
 
-  static final RegExp _portableInvalidCharacters = RegExp(r'[<>:"|?*\x00-\x1F]');
+  static final RegExp _portableInvalidCharacters = RegExp(r'[<>:"|?*\x00-\x1F\x7F]');
   static final RegExp _reservedDeviceName =
       RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$', caseSensitive: false);
 
@@ -16,7 +16,7 @@ class ProjectInputValidator {
         _portableInvalidCharacters.hasMatch(segment)) {
       return false;
     }
-    final deviceName = segment.split('.').first;
+    final deviceName = segment.split('.').first.trimRight();
     return !_reservedDeviceName.hasMatch(deviceName);
   }
 
