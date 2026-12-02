@@ -235,7 +235,13 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
             Text('الأكاديمية التعليمية', style: TextStyle(fontWeight: FontWeight.w800)),
           ]),
         ),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
+        body: LayoutBuilder(builder: (context, constraints) {
+          final horizontalPadding = constraints.maxWidth > 820
+              ? (constraints.maxWidth - 780) / 2
+              : constraints.maxWidth > 600 ? 24.0 : 16.0;
+          return ListView(
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 16),
+            children: [
           _hero(done.length, total),
           const SizedBox(height: 22),
           _heading('مسارات البرمجة', 'اختر اللغة وابدأ من الأساسيات'),
@@ -344,7 +350,9 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
               )),
             ]),
           ),
-        ]),
+            ],
+          );
+        }),
       ),
     );
   }
