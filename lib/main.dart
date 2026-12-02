@@ -6848,23 +6848,25 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ],
           ),
           actions: [
-            if (MediaQuery.of(context).size.width >= 420)
+            if (_showEditorWorkspace && MediaQuery.of(context).size.width >= 420)
               IconButton(
                 onPressed: searchCode,
                 icon: const Icon(Icons.search_rounded),
                 tooltip: 'بحث في المشروع والكود',
               ),
-            IconButton(
-              onPressed: _openCommandPalette,
-              icon: const Icon(Icons.keyboard_command_key_rounded, color: Color(0xFF38BDF8)),
-              tooltip: 'لوحة الأوامر',
-            ),
-            IconButton(
-              onPressed: saveCurrentToDisk,
-              icon: const Icon(Icons.save_rounded),
-              tooltip: 'حفظ الملف',
-            ),
-            if (MediaQuery.of(context).size.width >= 420)
+            if (_showEditorWorkspace)
+              IconButton(
+                onPressed: _openCommandPalette,
+                icon: const Icon(Icons.keyboard_command_key_rounded, color: Color(0xFF38BDF8)),
+                tooltip: 'لوحة الأوامر',
+              ),
+            if (_showEditorWorkspace)
+              IconButton(
+                onPressed: saveCurrentToDisk,
+                icon: const Icon(Icons.save_rounded),
+                tooltip: 'حفظ الملف',
+              ),
+            if (_showEditorWorkspace && MediaQuery.of(context).size.width >= 420)
               IconButton(
                 onPressed: _showTerminalPanel,
                 icon: const Icon(Icons.terminal_rounded, color: Color(0xFF38BDF8)),
