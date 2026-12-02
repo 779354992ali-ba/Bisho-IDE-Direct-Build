@@ -15,7 +15,11 @@ void main() {
       expect(ProjectInputValidator.isValidProjectName('folder\\file'), isFalse);
       expect(ProjectInputValidator.isValidProjectName('safe app'), isTrue);
       expect(ProjectInputValidator.isValidProjectName('safe app '), isFalse);
-      for (final name in ['CON', 'nul.txt', 'CON .txt', 'bad:name', 'trailing.', 'trailing ']) {
+      expect(ProjectInputValidator.isValidProjectName('مشروعي'), isTrue);
+      for (final name in [
+        'CON', 'nul.txt', 'CON .txt', 'bad:name', 'trailing.', 'trailing ',
+        'control\u0001name', 'delete\u007Fname',
+      ]) {
         expect(ProjectInputValidator.isValidProjectName(name), isFalse, reason: name);
       }
     });
@@ -30,6 +34,7 @@ void main() {
       for (final path in [
         'lib/bad:name.dart', 'lib/CON.txt', 'lib/trailing./main.dart',
         'lib/trailing /main.dart', 'C:/absolute.dart', 'lib/question?.dart',
+        'lib/control\u0001name.dart', 'lib/delete\u007Fname.dart',
       ]) {
         expect(ProjectInputValidator.isValidRelativePath(path), isFalse, reason: path);
       }
