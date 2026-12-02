@@ -66,6 +66,7 @@ import 'flutter_preview_screen.dart';
 import 'html_preview_screen.dart';
 import 'web_code_runner_screen.dart';
 import 'python_runtime_preview_screen.dart';
+import 'language_runtime_preview_screen.dart';
 import 'core/services/language_engine_manager.dart';
 import 'features/runtimes/language_runtimes_screen.dart';
 import 'core/services/editor_editing_assist.dart';
@@ -5863,6 +5864,24 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           context,
           _DarkPageRoute(
             builder: (_) => PythonRuntimePreviewScreen(
+              fileName: tab.fileName,
+              source: tab.controller.text,
+            ),
+          ),
+        );
+        return;
+
+      case LanguageEngine.languageRuntime:
+        final runtimeId = LanguageEngineManager.runtimeIdForFile(tab.fileName);
+        if (runtimeId == null) {
+          _showExecutionCapabilityDialog(tab.fileName);
+          return;
+        }
+        await Navigator.push(
+          context,
+          _DarkPageRoute(
+            builder: (_) => LanguageRuntimePreviewScreen(
+              runtimeId: runtimeId,
               fileName: tab.fileName,
               source: tab.controller.text,
             ),
