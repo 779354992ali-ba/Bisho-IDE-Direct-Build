@@ -80,6 +80,27 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
 
   Future<void> perform(LanguageRuntimeDescriptor runtime,String action) async {
     if(busy||!runtime.canDownload)return;
+    if(action=='remove') {
+      final confirmed=await showDialog<bool>(
+        context:context,
+        builder:(dialogContext)=>AlertDialog(
+          title:const Text('إزالة محرك اللغة؟'),
+          content:Text('سيتم حذف ملفات ${runtime.name} المثبتة داخل مساحة التطبيق. لن تتأثر ملفات مشاريعك أو محرك Linux/PRoot.'),
+          actions:[
+            TextButton(
+              onPressed:()=>Navigator.pop(dialogContext,false),
+              child:const Text('إلغاء'),
+            ),
+            FilledButton(
+              style:FilledButton.styleFrom(backgroundColor:Theme.of(dialogContext).colorScheme.error),
+              onPressed:()=>Navigator.pop(dialogContext,true),
+              child:const Text('إزالة المحرك'),
+            ),
+          ],
+        ),
+      );
+      if(confirmed!=true||!mounted)return;
+    }
     final verb=action=='install'?'تنزيل وتثبيت':action=='update'?'تحديث':action=='verify'?'فحص التشغيل':'حذف';
     setState((){busy=true;busyId=runtime.id;status='جارٍ '+verb+' '+runtime.name+'...';});
     try {
@@ -171,7 +192,11 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
           Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:colors.surfaceContainerHigh,
             borderRadius:BorderRadius.circular(12),border:Border.all(color:colors.outlineVariant)),
             child:Row(children:[Icon(busy?Icons.sync_rounded:Icons.info_outline_rounded,color:colors.primary,size:19),const SizedBox(width:9),
-              Expanded(child:Text(status,style:TextStyle(fontSize:11,height:1.5,color:colors.onSurfaceVariant))),
+              Expanded(child:Semantics(
+                liveRegion:true,
+                label:'حالة عمليات المحركات',
+                child:Text(status,style:TextStyle(fontSize:11,height:1.5,color:colors.onSurfaceVariant)),
+              )),
               if(busy) TextButton.icon(onPressed:cancelOperation,icon:const Icon(Icons.close_rounded,size:16),
                 label:const Text('إلغاء',style:TextStyle(fontSize:10)),style:TextButton.styleFrom(foregroundColor:Colors.redAccent))])),
           if(lastReport!=null&&!busy) Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(
