@@ -990,9 +990,12 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
               color: Color(0xFF0E1022),
               border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                 ChoiceChip(
                   avatar: const Icon(Icons.phone_android_rounded, size: 16),
                   label: const Text('جوال'),
@@ -1043,7 +1046,8 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
                     await _applyViewportPreset();
                   },
                 ),
-              ],
+                ],
+              ),
             ),
           ),
           AnimatedContainer(
