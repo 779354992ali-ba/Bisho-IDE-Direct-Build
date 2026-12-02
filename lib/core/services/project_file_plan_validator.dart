@@ -116,14 +116,14 @@ class ProjectFilePlanValidator {
     }
 
     for (final segment in segments) {
-      if (RegExp(r'[<>:"|?*]').hasMatch(segment) ||
+      if (RegExp(r'[<>:"|?*\x00-\x1F\x7F]').hasMatch(segment) ||
           segment.endsWith('.') ||
           segment.endsWith(' ')) {
         throw FormatException(
           'اسم ملف غير متوافق مع أنظمة الملفات الشائعة: $rawPath',
         );
       }
-      final deviceName = segment.split('.').first.toUpperCase();
+      final deviceName = segment.split('.').first.trimRight().toUpperCase();
       if (RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$')
           .hasMatch(deviceName)) {
         throw FormatException('اسم محجوز في أنظمة Windows: $rawPath');
