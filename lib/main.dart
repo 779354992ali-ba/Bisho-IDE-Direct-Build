@@ -5857,7 +5857,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       await saveTabStateSilently();
       if (!mounted) return;
-      await openLanguagePreview();
+      final runtimeId = LanguageEngineManager.runtimeIdForFile(entry.name);
+      if (runtimeId != null) {
+        await Navigator.of(context).push(_DarkPageRoute<void>(
+          builder: (_) => LanguageRuntimePreviewScreen(
+            runtimeId: runtimeId,
+            fileName: entry.name,
+            source: source,
+          ),
+        ));
+      } else {
+        await openLanguagePreview();
+      }
     } catch (error) {
       showMessage('تعذر تشغيل المشروع: $error');
     }
