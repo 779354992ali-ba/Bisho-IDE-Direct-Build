@@ -221,7 +221,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
             ]),
           ),
           const SizedBox(height:12),
-          Text('تتحقق Alpine من توقيع المستودعات الرسمية وبصمات الحزم وتبعياتها قبل التثبيت.',
+          Text('تتحقق Alpine من توقيع المستودعات الرسمية وبصمات الحزم وتبعياتها قبل التثبيت. المحركات غير المتوافقة مع ARM64 تبقى معطلة.',
             style:TextStyle(fontSize:10,height:1.5,color:colors.onSurfaceVariant)),
         ],
       ),
