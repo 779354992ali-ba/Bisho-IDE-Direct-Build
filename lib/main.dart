@@ -4417,8 +4417,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               padding: const EdgeInsets.all(9),
               textStyle: TextStyle(fontFamily: 'monospace', fontSize: (_editorFontSize - 2).clamp(10.0, 18.0).toDouble()),
               gutterStyle: const GutterStyle(
-                width: 38,
-                margin: 4,
+                width: 32,
+                margin: 2,
                 showLineNumbers: true,
                 showErrors: true,
                 showFoldingHandles: true,
@@ -10765,8 +10765,8 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                       fontSize: _fontSize,
                     ),
                     gutterStyle: const GutterStyle(
-                      width: 34,
-                      margin: 3,
+                      width: 30,
+                      margin: 2,
                       showLineNumbers: true,
                       showErrors: true,
                       showFoldingHandles: true,
