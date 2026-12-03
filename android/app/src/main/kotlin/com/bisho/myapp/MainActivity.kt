@@ -154,6 +154,31 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "manageRuntimePack" -> {
+                        val runtimeId = call.argument<String>("runtimeId")
+                        val action = call.argument<String>("action")
+                        val archivePath = call.argument<String>("archivePath")
+                        val manifestJson = call.argument<String>("manifestJson")
+                        executeBackgroundTask {
+                            try {
+                                if (runtimeId.isNullOrBlank() || action.isNullOrBlank() || manifestJson.isNullOrBlank()) {
+                                    throw IllegalArgumentException("بيانات حزمة محرك اللغة غير مكتملة.")
+                                }
+                                val operation = when (action) {
+                                    "install", "update" -> {
+                                        if (archivePath.isNullOrBlank()) throw IllegalArgumentException("ملف حزمة المحرك غير موجود.")
+                                        installLanguageRuntimePack(archivePath, manifestJson)
+                                    }
+                                    "verify" -> languageRuntimeHost.verifyRuntimePack(manifestJson)
+                                    "remove" -> languageRuntimeHost.removeRuntimePack(manifestJson)
+                                    else -> throw IllegalArgumentException("عملية حزمة المحرك غير مدعومة.")
+                                }
+                                runOnUiThread { result.success(operation) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشلت عملية حزمة المحرك."))) }
+                            }
+                        }
+                    }
                     "executeRuntime" -> {
                         val runtimeId = call.argument<String>("runtimeId")
                         val source = call.argument<String>("source")
@@ -663,6 +688,189 @@ class MainActivity : FlutterActivity() {
             if (previous.exists()) previous.deleteRecursively()
             return mapOf("success" to true, "rootfsDirectory" to root.absolutePath, "bytes" to expanded,
                 "entries" to count, "release" to expected, "message" to "تم التحقق من Alpine واستخراجه. لم يتم تثبيت PRoot أو Flutter أو SDK بعد.")
+        } catch (error: Exception) {
+            staging.deleteRecursively()
+            throw error
+        }
+    }
+
+    private fun installLanguageRuntimePack(archivePath: String, manifestJson: String): Map<String, Any> {
+        if (!languageRuntimeHost.rootfsInstalled()) throw IllegalStateException("يجب تجهيز بيئة Alpine الحالية أولاً.")
+        val manifest = JSONObject(manifestJson)
+        val runtimeId = manifest.optString("runtime_id")
+        val version = manifest.optString("version")
+        if (!runtimeId.matches(Regex("^[a-z][a-z0-9-]{1,31}$")) ||
+            !version.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$"))) {
+            throw SecurityException("هوية أو إصدار حزمة المحرك غير صالح.")
+        }
+        val allowed = setOf("lua", "node", "java", "php", "ruby", "go", "rust", "clang", "perl", "bash", "dotnet")
+        if (runtimeId !in allowed) throw SecurityException("حزمة محرك غير معتمدة: $runtimeId")
+        val platform = manifest.optJSONObject("platform") ?: throw IllegalArgumentException("بيانات منصة الحزمة مفقودة.")
+        if (platform.optString("os") != "android-linux" || platform.optString("architecture") != "aarch64" ||
+            manifest.optString("libc") != "musl" || manifest.optString("abi") != "alpine-musl-aarch64") {
+            throw SecurityException("حزمة المحرك غير متوافقة مع ARM64/Alpine musl.")
+        }
+        val prefix = "/opt/bisho/runtimes/$runtimeId/$version"
+        val install = manifest.optJSONObject("install") ?: throw IllegalArgumentException("بيانات تثبيت الحزمة مفقودة.")
+        if (install.optString("prefix") != prefix || install.optInt("strip_components", -1) != 0) {
+            throw SecurityException("مسار تثبيت الحزمة لا يطابق هويتها.")
+        }
+        val execution = manifest.optJSONObject("execution") ?: throw IllegalArgumentException("بيانات تنفيذ الحزمة مفقودة.")
+        val smoke = manifest.optJSONObject("smoke_test") ?: throw IllegalArgumentException("اختبار الحزمة مفقود.")
+        if (!execution.optString("command").startsWith("$prefix/") ||
+            !smoke.optString("command").startsWith("$prefix/") ||
+            smoke.optInt("expected_exit_code", -1) != 0) {
+            throw SecurityException("أمر التنفيذ أو اختبار الحزمة خارج المسار المسموح.")
+        }
+        val archiveMeta = manifest.optJSONObject("archive") ?: throw IllegalArgumentException("بيانات الأرشيف مفقودة.")
+        val expectedSize = archiveMeta.optLong("size_bytes", -1L)
+        val expectedSha = archiveMeta.optString("sha256")
+        val archiveUrl = archiveMeta.optString("url")
+        if (archiveMeta.optString("format") != "tar.gz" || expectedSize <= 0L ||
+            expectedSize > 2L * 1024L * 1024L * 1024L ||
+            !expectedSha.matches(Regex("^[a-fA-F0-9]{64}$")) ||
+            !archiveUrl.startsWith("https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/")) {
+            throw SecurityException("بيانات تنزيل الحزمة أو بصمتها غير صالحة.")
+        }
+        val downloads = File(filesDir, "bisho-language-runtimes-downloads").canonicalFile
+        val archive = File(archivePath).canonicalFile
+        if (!archive.path.startsWith(downloads.path + File.separator) || !archive.isFile ||
+            archive.length() != expectedSize) {
+            throw SecurityException("حجم الأرشيف أو موقعه لا يطابق Manifest.")
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(archive).use { input ->
+            val buffer = ByteArray(256 * 1024)
+            while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+        }
+        val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+        if (!actualSha.equals(expectedSha, true)) throw SecurityException("فشلت مطابقة SHA-256 لحزمة $runtimeId.")
+
+        val root = File(filesDir, "bisho-language-runtimes/rootfs/alpine-aarch64").canonicalFile
+        val prefixRelative = prefix.removePrefix("/")
+        val staging = File(root, "$prefixRelative.installing").canonicalFile
+        val target = File(root, prefixRelative).canonicalFile
+        val previous = File(root, "$prefixRelative.previous").canonicalFile
+        if (!staging.path.startsWith(root.path + File.separator) ||
+            !target.path.startsWith(root.path + File.separator) ||
+            !previous.path.startsWith(root.path + File.separator)) {
+            throw SecurityException("مسار الحزمة يخرج عن بيئة Alpine.")
+        }
+        if (staging.exists()) staging.deleteRecursively()
+        if (!staging.mkdirs()) throw IllegalStateException("تعذر إنشاء مساحة فك الحزمة.")
+        val stagingPath = staging.toPath().normalize()
+        val prefixPath = java.nio.file.Paths.get(prefixRelative)
+        val seen = HashSet<String>()
+        val links = ArrayList<Pair<TarArchiveEntry, Path>>()
+        var expanded = 0L
+        var entries = 0
+        try {
+            TarArchiveInputStream(GzipCompressorInputStream(BufferedInputStream(FileInputStream(archive), 256 * 1024))).use { tar ->
+                val buffer = ByteArray(256 * 1024)
+                while (true) {
+                    val entry = tar.nextTarEntry ?: break
+                    entries++
+                    if (entries > 100000) throw SecurityException("أرشيف الحزمة يحتوي عدداً مفرطاً من الملفات.")
+                    var clean = entry.name.replace('\\\\', '/').removeSuffix("/")
+                    while (clean.startsWith("./")) clean = clean.removePrefix("./")
+                    if (clean.isBlank() || clean.startsWith("/") || clean.contains('\u0000') ||
+                        clean.split('/').any { it.isBlank() || it == "." || it == ".." }) {
+                        throw SecurityException("مسار TAR غير آمن: ${entry.name}")
+                    }
+                    val archivePath = java.nio.file.Paths.get(clean).normalize()
+                    if (archivePath.startsWith("..")) throw SecurityException("مسار TAR يخرج عن جذر الحزمة.")
+                    if (archivePath == prefixPath || prefixPath.startsWith(archivePath)) {
+                        if (!entry.isDirectory) throw SecurityException("عنصر غير مجلد أعلى مسار الحزمة.")
+                        continue
+                    }
+                    if (!archivePath.startsWith(prefixPath)) throw SecurityException("عنصر خارج مسار المحرك: $clean")
+                    val relative = prefixPath.relativize(archivePath)
+                    if (relative.toString().isBlank()) continue
+                    val destination = stagingPath.resolve(relative).normalize()
+                    if (!destination.startsWith(stagingPath) || !seen.add(destination.toString())) {
+                        throw SecurityException("مسار مكرر أو خارج الحزمة: $clean")
+                    }
+                    if (entry.isSymbolicLink || entry.isLink) {
+                        links.add(entry to destination)
+                        continue
+                    }
+                    if (entry.isCharacterDevice || entry.isBlockDevice || entry.isFIFO) {
+                        throw SecurityException("الحزمة تحتوي ملفاً خاصاً غير مسموح: $clean")
+                    }
+                    if (entry.isDirectory) {
+                        Files.createDirectories(destination)
+                        continue
+                    }
+                    if (!entry.isFile || entry.size < 0L) throw SecurityException("نوع ملف TAR غير مدعوم: $clean")
+                    expanded += entry.size
+                    if (expanded > 3L * 1024L * 1024L * 1024L) throw SecurityException("الحجم المفكوك للحزمة تجاوز الحد الآمن.")
+                    ensureExtractionCapacity("فك حزمة $runtimeId: $clean", entry.size, expanded,
+                        reserveBytes = 256L * 1024L * 1024L)
+                    Files.createDirectories(destination.parent)
+                    FileOutputStream(destination.toFile()).use { output ->
+                        var copied = 0L
+                        while (true) {
+                            val n = tar.read(buffer)
+                            if (n < 0) break
+                            copied += n
+                            if (copied > entry.size) throw SecurityException("ملف TAR تجاوز حجمه المعلن.")
+                            output.write(buffer, 0, n)
+                        }
+                        if (copied != entry.size) throw SecurityException("حجم ملف TAR غير مكتمل.")
+                        output.fd.sync()
+                    }
+                    val mode = entry.mode
+                    destination.toFile().setReadable(mode and 0x124 != 0, false)
+                    destination.toFile().setWritable(mode and 0x092 != 0, false)
+                    destination.toFile().setExecutable(mode and 0x049 != 0, false)
+                }
+            }
+            for ((entry, linkPath) in links) {
+                val linkName = entry.linkName.replace('\\\\', '/')
+                if (linkName.isBlank() || linkName.contains('\u0000') || linkName.startsWith("/")) {
+                    throw SecurityException("رابط TAR مطلق أو غير صالح: $linkName")
+                }
+                val linkTarget = if (entry.isSymbolicLink) {
+                    linkPath.parent.resolve(linkName).normalize()
+                } else {
+                    val hardName = linkName.removePrefix("$prefixRelative/")
+                    stagingPath.resolve(hardName).normalize()
+                }
+                if (!linkTarget.startsWith(stagingPath) || !Files.exists(linkTarget, LinkOption.NOFOLLOW_LINKS)) {
+                    throw SecurityException("رابط TAR يشير إلى هدف خارج الحزمة أو غير موجود.")
+                }
+                Files.createDirectories(linkPath.parent)
+                if (Files.exists(linkPath, LinkOption.NOFOLLOW_LINKS)) throw SecurityException("تعارض مسار رابط داخل الحزمة.")
+                if (entry.isSymbolicLink) {
+                    Files.createSymbolicLink(linkPath, linkPath.parent.relativize(linkTarget))
+                } else {
+                    Files.createLink(linkPath, linkTarget)
+                }
+            }
+            val commandRelative = execution.optString("command").removePrefix("$prefix/")
+            val commandFile = File(staging, commandRelative).canonicalFile
+            if (!commandFile.path.startsWith(staging.path + File.separator) ||
+                !commandFile.isFile || !commandFile.canExecute()) {
+                throw SecurityException("ملف تشغيل المحرك مفقود أو غير قابل للتنفيذ.")
+            }
+            File(staging, ".bisho-runtime-manifest.json").writeText(manifestJson)
+            if (previous.exists()) previous.deleteRecursively()
+            if (target.exists() && !target.renameTo(previous)) throw IllegalStateException("تعذر حفظ نسخة المحرك السابقة.")
+            if (!staging.renameTo(target)) {
+                if (previous.exists()) previous.renameTo(target)
+                throw IllegalStateException("تعذر تفعيل حزمة المحرك الجديدة.")
+            }
+            try {
+                val verification = languageRuntimeHost.verifyRuntimePack(manifestJson)
+                if (verification["success"] != true) throw IllegalStateException("فشل اختبار تشغيل حزمة $runtimeId.")
+                if (previous.exists()) previous.deleteRecursively()
+                return verification + mapOf("runtimeId" to runtimeId, "version" to version,
+                    "bytes" to expanded, "entries" to entries, "installed" to true)
+            } catch (error: Exception) {
+                target.deleteRecursively()
+                if (previous.exists()) previous.renameTo(target)
+                throw error
+            }
         } catch (error: Exception) {
             staging.deleteRecursively()
             throw error
