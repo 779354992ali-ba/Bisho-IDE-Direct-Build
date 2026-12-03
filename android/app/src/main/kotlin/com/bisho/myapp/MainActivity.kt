@@ -704,7 +704,7 @@ class MainActivity : FlutterActivity() {
             !version.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$"))) {
             throw SecurityException("هوية أو إصدار حزمة المحرك غير صالح.")
         }
-        val allowed = setOf("lua", "node", "java", "php", "ruby", "go", "rust", "clang", "perl", "bash", "dotnet")
+        val allowed = setOf("lua", "node", "java", "php", "ruby", "go", "rust", "clang", "perl", "bash", "dotnet", "kotlin", "powershell")
         if (runtimeId !in allowed) throw SecurityException("حزمة محرك غير معتمدة: $runtimeId")
         val platform = manifest.optJSONObject("platform") ?: throw IllegalArgumentException("بيانات منصة الحزمة مفقودة.")
         if (platform.optString("os") != "android-linux" || platform.optString("architecture") != "aarch64" ||
@@ -730,6 +730,8 @@ class MainActivity : FlutterActivity() {
             "perl" -> "$prefix/usr/bin/perl"
             "bash" -> "$prefix/bin/bash"
             "dotnet" -> "$prefix/usr/bin/dotnet"
+            "kotlin" -> "$prefix/kotlinc/bin/kotlinc"
+            "powershell" -> "$prefix/usr/bin/pwsh"
             else -> throw SecurityException("أمر محرك غير معتمد.")
         }
         if (execution.optString("command") != expectedCommand ||
