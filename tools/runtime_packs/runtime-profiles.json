@@ -120,10 +120,10 @@
       "packages": [
         "busybox",
         "clang21",
-        "lld21",
         "musl-dev",
         "libstdc++",
-        "libgcc"
+        "libgcc",
+        "binutils"
       ],
       "command": "/usr/bin/clang-21",
       "extensions": [
