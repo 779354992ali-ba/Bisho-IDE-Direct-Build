@@ -74,9 +74,16 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         return executable.path.startsWith(base.path + File.separator) && executable.isFile && executable.canExecute()
     }
 
-    fun verifyRuntimePack(manifestJson: String): Map<String, Any> {
-        val manifest = JSONObject(manifestJson)
-        val id = manifest.optString("runtime_id")
+    fun verifyRuntimePack(manifestJson: String, runtimeIdHint: String? = null): Map<String, Any> {
+        val id = runtimeIdHint ?: JSONObject(manifestJson).optString("runtime_id")
+        val packForManifest = packSpecs[id] ?: throw IllegalArgumentException("حزمة المحرك غير معتمدة: $id")
+        val localManifest = File(root, "opt/bisho/runtimes/$id/${packForManifest.version}/.bisho-runtime-manifest.json")
+        val manifest = if (manifestJson.isNotBlank()) JSONObject(manifestJson) else {
+            if (!localManifest.isFile) throw IllegalStateException("ملف تعريف حزمة المحرك غير موجود.")
+            JSONObject(localManifest.readText())
+        }
+        if (manifest.optString("runtime_id") != id) throw SecurityException("هوية Manifest لا تطابق المحرك.")
+        
         val version = manifest.optString("version")
         val pack = packSpecs[id] ?: throw IllegalArgumentException("حزمة المحرك غير معتمدة: $id")
         if (version != pack.version || !isRuntimePackInstalled(id)) {
@@ -115,12 +122,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "detail" to "اجتاز اختبار تشغيل حزمة ARM64 المعزولة.", "output" to result.second.takeLast(5000))
     }
 
-    fun removeRuntimePack(manifestJson: String): Map<String, Any> {
-        val manifest = JSONObject(manifestJson)
-        val id = manifest.optString("runtime_id")
-        val version = manifest.optString("version")
+    fun removeRuntimePack(id: String): Map<String, Any> {
         val pack = packSpecs[id] ?: throw IllegalArgumentException("حزمة المحرك غير معتمدة: $id")
-        if (version != pack.version) throw SecurityException("إصدار إزالة المحرك غير مطابق.")
+        val version = pack.version
         val base = File(root, "opt/bisho/runtimes/$id").canonicalFile
         val target = File(base, version).canonicalFile
         if (!target.path.startsWith(base.path + File.separator) ||
