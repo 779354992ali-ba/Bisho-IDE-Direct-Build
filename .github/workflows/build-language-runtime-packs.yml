@@ -126,7 +126,7 @@ jobs:
           tag = "runtime-packs-alpine-3.23-" + os.environ["HEAD_SHA"]
           base = "https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/" + tag
           manifests = sorted(root.glob("runtime-manifest-*.json"))
-          if len(manifests) != 12:
+          if len(manifests) != 13:
               raise SystemExit(f"Expected 13 runtime manifests (Python + 10 language packs + Lua + Kotlin), found {len(manifests)}")
           runtimes = {}
           for path in manifests:
