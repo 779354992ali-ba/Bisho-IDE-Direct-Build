@@ -199,7 +199,9 @@
         "--info"
       ],
       "env": {
-        "DOTNET_ROOT": "/opt/bisho/runtimes/dotnet/3.23/usr/lib/dotnet"
+        "DOTNET_ROOT": "/usr/lib/dotnet",
+        "DOTNET_CLI_HOME": "/tmp/dotnet-home",
+        "HOME": "/tmp/dotnet-home"
       }
     }
   ]
