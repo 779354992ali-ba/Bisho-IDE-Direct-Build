@@ -430,8 +430,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
 
     private fun pythonPackCommand(command: String): String {
         val prefix = "/opt/bisho/runtimes/python/3.12"
-        return "export PATH=" + quote("$prefix/usr/bin:$prefix/bin") + ":\\$PATH; " +
-            "export LD_LIBRARY_PATH=" + quote("$prefix/usr/lib") + ":\\$LD_LIBRARY_PATH; " +
+        return "export PATH=" + quote("$prefix/usr/bin:$prefix/bin") + ":\$PATH; " +
+            "export LD_LIBRARY_PATH=" + quote("$prefix/usr/lib") + ":\$LD_LIBRARY_PATH; " +
             "export PYTHONHOME=" + quote("$prefix/usr") + "; " +
             "export PYTHONNOUSERSITE=1; export PIP_BREAK_SYSTEM_PACKAGES=1; " + command
     }
