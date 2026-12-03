@@ -169,8 +169,8 @@ class MainActivity : FlutterActivity() {
                                         if (archivePath.isNullOrBlank()) throw IllegalArgumentException("ملف حزمة المحرك غير موجود.")
                                         installLanguageRuntimePack(archivePath, manifestJson)
                                     }
-                                    "verify" -> languageRuntimeHost.verifyRuntimePack(manifestJson)
-                                    "remove" -> languageRuntimeHost.removeRuntimePack(manifestJson)
+                                    "verify" -> languageRuntimeHost.verifyRuntimePack("", runtimeId)
+                                    "remove" -> languageRuntimeHost.removeRuntimePack(runtimeId)
                                     else -> throw IllegalArgumentException("عملية حزمة المحرك غير مدعومة.")
                                 }
                                 runOnUiThread { result.success(operation) }
