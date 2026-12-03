@@ -6,6 +6,7 @@ on:
       - ui/visual-refresh-phase-1-theme
       - redesign/seven-core-ide-workspace
       - feature/unified-language-preview
+      - feature/runtime-packs-architecture
     paths:
       - '**'
       - '.github/workflows/ui-release-apk.yml'
