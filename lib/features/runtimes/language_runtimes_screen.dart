@@ -117,7 +117,9 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
           if(mounted)setState(()=>status=total>0?message+' '+(received/1048576).toStringAsFixed(1)+' / '+(total/1048576).toStringAsFixed(1)+' MB':message);
         });
       }
-      final result=await service.manage(runtime.id,action);
+      final result=await service.manage(runtime.id,action,onProgress:(message,received,total){
+        if(mounted)setState(()=>status=total>0?message+' '+(received/1048576).toStringAsFixed(1)+' / '+(total/1048576).toStringAsFixed(1)+' MB':message);
+      });
       final partial=result['state']=='partial';
       if(mounted)setState((){
         if(action=='remove') states.remove(runtime.id);
@@ -157,9 +159,13 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
         if(alreadyInstalled&&verified)continue;
         setState(()=>status=(alreadyInstalled?'جارٍ فحص ':'جارٍ تثبيت ')+runtime.name+'...');
         try {
-          var result=await service.manage(runtime.id,alreadyInstalled?'verify':'install');
+          var result=await service.manage(runtime.id,alreadyInstalled?'verify':'install',onProgress:(message,received,total){
+            if(mounted)setState(()=>status=total>0?message+' '+(received/1048576).toStringAsFixed(1)+' / '+(total/1048576).toStringAsFixed(1)+' MB':message);
+          });
           if(alreadyInstalled&&result['success']!=true){
-            result=await service.manage(runtime.id,'update');
+            result=await service.manage(runtime.id,'update',onProgress:(message,received,total){
+              if(mounted)setState(()=>status=total>0?message+' '+(received/1048576).toStringAsFixed(1)+' / '+(total/1048576).toStringAsFixed(1)+' MB':message);
+            });
           }
           if(mounted)setState((){
             installed[runtime.id]=true;
@@ -168,7 +174,9 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
         } catch(error) {
           if(alreadyInstalled){
             try {
-              final repaired=await service.manage(runtime.id,'update');
+              final repaired=await service.manage(runtime.id,'update',onProgress:(message,received,total){
+                if(mounted)setState(()=>status=total>0?message+' '+(received/1048576).toStringAsFixed(1)+' / '+(total/1048576).toStringAsFixed(1)+' MB':message);
+              });
               if(mounted)setState((){
                 installed[runtime.id]=true;
                 states[runtime.id]=repaired['state']?.toString()??'works';
