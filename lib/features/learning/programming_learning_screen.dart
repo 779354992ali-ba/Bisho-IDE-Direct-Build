@@ -265,7 +265,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
                       },
                     ),
               hintText: 'ابحث في جميع المسارات والدروس...',
-              hintStyle: const TextStyle(color: muted, fontSize: 12),
+              hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
               filled: true,
               fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
               contentPadding: const EdgeInsets.symmetric(
@@ -307,7 +307,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
                       Icon(t.icon, color: t.color, size: 26),
                       Text(t.name, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
                       Text('${t.lessons.where((lesson) => done.contains(lesson.id)).length}/${t.lessons.length} مكتمل',
-                        style: const TextStyle(color: muted, fontSize: 10)),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 10)),
                       ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(
                         minHeight: 4,
                         value: t.lessons.isEmpty ? 0 : t.lessons.where((lesson) => done.contains(lesson.id)).length / t.lessons.length,
@@ -371,7 +371,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       Row(children: [
         Icon(Icons.auto_awesome, color: Color(0xFFFBBF24), size: 19), SizedBox(width: 7),
         Text('تعلّم بالتدرّج وطبّق بنفسك',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
       ]),
       const SizedBox(height: 8),
       Text('دروس عربية مبسطة وأمثلة مشروحة وتمارين ومشاريع صغيرة لبناء مهارتك خطوة بخطوة.',
@@ -390,7 +390,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w800)),
       const SizedBox(height: 4),
-      Text(subtitle, style: const TextStyle(color: muted, fontSize: 11)),
+      Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
     ],
   );
 
@@ -435,7 +435,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
             ),
             title: Text(item.title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
             subtitle: Text(query.isEmpty ? '${item.duration} • ${item.level}' : '${currentTrack.name} • ${item.duration} • ${item.level}',
-              style: const TextStyle(color: muted, fontSize: 11)),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
             trailing: Icon(
               selected
                   ? Icons.radio_button_checked_rounded
@@ -462,7 +462,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     return Row(children: [
       Expanded(child: OutlinedButton.icon(onPressed: hasPrevious ? () => chooseLesson(lessonIndex - 1) : null, icon: const Icon(Icons.arrow_forward, size: 17), label: Text('الدرس السابق'), style: OutlinedButton.styleFrom(foregroundColor: blue))),
       const SizedBox(width: 8),
-      Text('${lessonIndex + 1} / ${track.lessons.length}', style: const TextStyle(color: muted, fontWeight: FontWeight.w700)),
+      Text('${lessonIndex + 1} / ${track.lessons.length}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
       const SizedBox(width: 8),
       Expanded(child: FilledButton.icon(onPressed: hasNext ? () => chooseLesson(lessonIndex + 1) : null, icon: const Icon(Icons.arrow_back, size: 17), label: Text('الدرس التالي'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7C3AED)))),
     ]);
@@ -478,9 +478,9 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       'SQL': ['no such table: تحقق من اسم الجدول واتصال قاعدة البيانات.', 'syntax error: راجع ترتيب الكلمات والأقواس والفواصل.', 'نتائج مكررة: افحص شروط JOIN أو استخدم DISTINCT عند الحاجة.'],
     };
     return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x558B5CF6))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [Icon(Icons.build_circle_outlined, color: Color(0xFFFBBF24)), SizedBox(width: 8), Text('أخطاء شائعة وكيفية إصلاحها', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800))]),
+      Row(children: [Icon(Icons.build_circle_outlined, color: Color(0xFFFBBF24)), SizedBox(width: 8), Text('أخطاء شائعة وكيفية إصلاحها', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800))]),
       const SizedBox(height: 8),
-      ...(tips[track.name] ?? const <String>['راجع رسالة الخطأ ورقم السطر.', 'تحقق من أسماء المتغيرات والأقواس والفواصل.']).map((tip) => Padding(padding: const EdgeInsets.only(bottom: 5), child: Text('• ' + tip, style: const TextStyle(color: Color(0xFFD6C9DE), fontSize: 12, height: 1.5)))),
+      ...(tips[track.name] ?? const <String>['راجع رسالة الخطأ ورقم السطر.', 'تحقق من أسماء المتغيرات والأقواس والفواصل.']).map((tip) => Padding(padding: const EdgeInsets.only(bottom: 5), child: Text('• ' + tip, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5)))),
     ]));
   }
   Widget _quizCard() {
@@ -526,9 +526,9 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF2A405A))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Icon(Icons.quiz_outlined, color: blue), SizedBox(width: 8), Text('اختبار هذا الدرس', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15))]),
+        Row(children: [Icon(Icons.quiz_outlined, color: blue), SizedBox(width: 8), Text('اختبار هذا الدرس', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 15))]),
         const SizedBox(height: 10),
-        Text(q['q'] as String, style: const TextStyle(color: Color(0xFFC7D4E5), fontSize: 13)),
+        Text(q['q'] as String, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
         const SizedBox(height: 8),
         ...options.map((option) => Padding(padding: const EdgeInsets.only(bottom: 6), child: InkWell(
           onTap: quizAnswered ? null : () {
@@ -558,7 +558,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
             final correct = quizStats[key + ':correct'] ?? 0;
             final percent = attempts == 0 ? 0 : (correct * 100 / attempts).round();
             return Padding(padding: const EdgeInsets.only(top: 3), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('نتيجتك: $correct من $attempts إجابة صحيحة ($percent%)', style: const TextStyle(color: muted, fontSize: 11)),
+              Text('نتيجتك: $correct من $attempts إجابة صحيحة ($percent%)', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
               const SizedBox(height: 5),
               ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: attempts == 0 ? 0 : correct / attempts, minHeight: 4, backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest, valueColor: const AlwaysStoppedAnimation(blue))),
             ]));
@@ -582,9 +582,9 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         Text(lesson.level, style: const TextStyle(color: blue, fontSize: 10)),
       ]),
       const SizedBox(height: 10),
-      Text(lesson.explanation, style: const TextStyle(color: Color(0xFFC7D4E5), height: 1.8, fontSize: 13)),
+      Text(lesson.explanation, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.8, fontSize: 13)),
       const SizedBox(height: 13),
-      Text('مثال عملي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+      Text('مثال عملي', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
       const SizedBox(height: 7),
       Container(
         width: double.infinity, padding: const EdgeInsets.all(12),
@@ -602,26 +602,26 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         ]),
       ),
       const SizedBox(height: 11),
-      Text('الشرح خطوة بخطوة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+      Text('الشرح خطوة بخطوة', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
       const SizedBox(height: 5),
       ...lesson.points.map((p) => Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('• ', style: TextStyle(color: blue)),
-          Expanded(child: Text(p, style: const TextStyle(color: muted, fontSize: 12, height: 1.5))),
+          Expanded(child: Text(p, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5))),
         ]),
       )),
-      const Divider(color: Color(0x14FFFFFF), height: 24),
-      Text('تحدّيك العملي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+      Divider(color: Theme.of(context).colorScheme.outlineVariant, height: 24),
+      Text('تحدّيك العملي', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
       const SizedBox(height: 5),
-      Text(lesson.challenge, style: const TextStyle(color: muted, fontSize: 12, height: 1.6)),
+      Text(lesson.challenge, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.6)),
       const SizedBox(height: 9),
       TextField(
         controller: editor, onChanged: (_) => _queueSave(), minLines: 4, maxLines: 8, textDirection: TextDirection.ltr,
         style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontFamily: 'monospace', fontSize: 12),
         decoration: InputDecoration(
           filled: true, fillColor: const Color(0xFF070812), hintText: 'عدّل الكود هنا...',
-          hintStyle: const TextStyle(color: muted),
+          hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
             borderSide: const BorderSide(color: Color(0xFF2A405A))),
@@ -672,20 +672,20 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
         Icon(p.icon, color: blue, size: 25), const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(p.title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
-          Text(p.level, style: const TextStyle(color: muted, fontSize: 10)),
+          Text(p.level, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 10)),
         ])),
         IconButton(onPressed: () => copy(p.starter), tooltip: 'نسخ قالب المشروع',
           icon: const Icon(Icons.copy_rounded, color: blue, size: 18)),
       ]),
       const SizedBox(height: 7),
-      Text(p.description, style: const TextStyle(color: Color(0xFFC3D2E5), fontSize: 12, height: 1.6)),
+      Text(p.description, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.6)),
       const SizedBox(height: 7),
-      Text('خطوات التنفيذ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+      Text('خطوات التنفيذ', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700, fontSize: 12)),
       const SizedBox(height: 4),
       ...p.steps.asMap().entries.map((e) => Padding(
         padding: const EdgeInsets.only(bottom: 3),
         child: Text('${e.key}. ${e.value}',
-          style: const TextStyle(color: muted, fontSize: 11, height: 1.5)),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11, height: 1.5)),
       )),
       Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
         onPressed: () => _openInEditor(p.starter, p.title), icon: const Icon(Icons.code_rounded, size: 17),
