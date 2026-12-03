@@ -103,7 +103,7 @@ class LanguageRuntimeService {
       }
 
       if (await partial.exists()) await partial.delete();
-      final sink = partialFile.openWrite();
+      final sink = partial.openWrite();
       var received = 0;
       try {
         await for (final chunk in response.timeout(
@@ -125,8 +125,8 @@ class LanguageRuntimeService {
         await sink.close();
       }
       _throwIfCancelled();
-      if (received != total || !await partialFile.exists() ||
-          await partialFile.length() != total) {
+      if (received != total || !await partial.exists() ||
+          await partial.length() != total) {
         throw StateError('حجم تنزيل Alpine غير مطابق للحجم المعلن.');
       }
 
@@ -139,7 +139,7 @@ class LanguageRuntimeService {
       }
       _throwIfCancelled();
       if (await archive.exists()) await archive.delete();
-      await partialFile.rename(archiveFile.path);
+      await partial.rename(archive.path);
 
       onProgress?.call('فك بيئة اللغات والتحقق منها...', received, total);
       final result = await _channel.invokeMapMethod<Object?, Object?>(
@@ -461,7 +461,7 @@ class LanguageRuntimeService {
           uri: archiveUrl,
         );
       }
-      final sink = partial.openWrite();
+      final sink = partialFile.openWrite();
       var received = 0;
       try {
         await for (final chunk in response.timeout(
@@ -483,8 +483,8 @@ class LanguageRuntimeService {
         await sink.close();
       }
       _throwIfCancelled();
-      if (received != total || !await partial.exists() ||
-          await partial.length() != total) {
+      if (received != total || !await partialFile.exists() ||
+          await partialFile.length() != total) {
         throw StateError('حجم حزمة المحرك غير مكتمل.');
       }
       onProgress?.call('التحقق من SHA-256 لحزمة $runtimeId...', received, total);
@@ -493,14 +493,14 @@ class LanguageRuntimeService {
         throw const FormatException('فشلت مطابقة SHA-256 لحزمة المحرك؛ تم رفض الملف.');
       }
       _throwIfCancelled();
-      await partial.rename(archive.path);
+      await partialFile.rename(archiveFile.path);
       onProgress?.call('فك وتفعيل حزمة $runtimeId بأمان...', total, total);
       final result = await _channel.invokeMapMethod<Object?, Object?>(
         'manageRuntimePack',
         {
           'runtimeId': runtimeId,
           'action': action,
-          'archivePath': archive.path,
+          'archivePath': archiveFile.path,
           'manifestJson': jsonEncode(manifest),
         },
       );
