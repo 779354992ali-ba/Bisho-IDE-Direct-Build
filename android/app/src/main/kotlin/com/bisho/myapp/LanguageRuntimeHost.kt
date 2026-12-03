@@ -526,7 +526,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 "go" -> "go run " + quote(guestSource)
                 "rust" -> "rustc " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
                 "clang" -> {
-                    val compiler = if (extension == "cpp") "clang++-21 --sysroot=/opt/bisho/runtimes/clang/3.23 -std=c++17" else "clang-21 --sysroot=/opt/bisho/runtimes/clang/3.23"
+                    val compiler = if (extension == "cpp") "clang++-21 --sysroot=/opt/bisho/runtimes/clang/3.23 -resource-dir=/opt/bisho/runtimes/clang/3.23/usr/lib/clang/21 -std=c++17" else "clang-21 --sysroot=/opt/bisho/runtimes/clang/3.23 -resource-dir=/opt/bisho/runtimes/clang/3.23/usr/lib/clang/21"
                     compiler + " " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
                 }
                 "lua" -> "lua " + quote(guestSource)
@@ -549,7 +549,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 environment.append("export LD_LIBRARY_PATH=").append(quote("$runtimePrefix/usr/lib:$runtimePrefix/usr/lib/jvm/java-17-openjdk/lib/server")).append(":\$LD_LIBRARY_PATH; ")
                 when (runtimeId) {
                     "java" -> environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
-                    "go" -> environment.append("export GOROOT=").append(quote("$runtimePrefix/usr/lib/go")).append("; export GOTOOLCHAIN=local; ")
+                    "go" -> environment.append("export GOROOT=").append(quote("$runtimePrefix/usr/lib/go")).append("; export GOTOOLCHAIN=local; export CGO_ENABLED=0; ")
                     "dotnet", "powershell" -> environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
                     "kotlin" -> {
                         environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
