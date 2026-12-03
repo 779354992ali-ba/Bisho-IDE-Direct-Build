@@ -6770,7 +6770,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (_showEditorWorkspace) {
-          setState(() => _showEditorWorkspace = false);
+          setState(() {
+            _showEditorWorkspace = false;
+            _bottomNavigationIndex = 0;
+          });
         } else if (_bottomNavigationIndex != 0) {
           setState(() => _bottomNavigationIndex = 0);
         } else {
