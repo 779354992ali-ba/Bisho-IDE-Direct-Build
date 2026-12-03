@@ -50,7 +50,7 @@ jobs:
             alpine:3.23 \
             sh -ec '
               apk add --no-cache python3 tar curl unzip
-              for runtime in node java php ruby go rust clang perl bash dotnet; do
+              for runtime in python node java php ruby go rust clang perl bash dotnet; do
                 echo "===== Building runtime: $runtime ====="
                 sh tools/runtime_packs/build_apk_runtime_pack.sh "$runtime"
               done
@@ -127,7 +127,7 @@ jobs:
           base = "https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/" + tag
           manifests = sorted(root.glob("runtime-manifest-*.json"))
           if len(manifests) != 12:
-              raise SystemExit(f"Expected 12 runtime manifests (10 language packs + Lua + Kotlin), found {len(manifests)}")
+              raise SystemExit(f"Expected 13 runtime manifests (Python + 10 language packs + Lua + Kotlin), found {len(manifests)}")
           runtimes = {}
           for path in manifests:
               data = json.loads(path.read_text())
@@ -141,7 +141,7 @@ jobs:
                   "version": data["version"],
                   "archive_sha256": data["archive"]["sha256"]
               }
-          expected = {"lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet","kotlin"}
+          expected = {"python","lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet","kotlin"}
           if set(runtimes) != expected:
               raise SystemExit(f"Runtime catalog mismatch: missing={sorted(expected-set(runtimes))}, extra={sorted(set(runtimes)-expected)}")
           (root / "runtime-catalog.json").write_text(json.dumps({
