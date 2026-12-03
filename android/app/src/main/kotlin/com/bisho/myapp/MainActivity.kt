@@ -718,10 +718,24 @@ class MainActivity : FlutterActivity() {
         }
         val execution = manifest.optJSONObject("execution") ?: throw IllegalArgumentException("بيانات تنفيذ الحزمة مفقودة.")
         val smoke = manifest.optJSONObject("smoke_test") ?: throw IllegalArgumentException("اختبار الحزمة مفقود.")
-        if (!execution.optString("command").startsWith("$prefix/") ||
-            !smoke.optString("command").startsWith("$prefix/") ||
+        val expectedCommand = when (runtimeId) {
+            "lua" -> "$prefix/bin/lua"
+            "node" -> "$prefix/usr/bin/node"
+            "java" -> "$prefix/usr/lib/jvm/java-17-openjdk/bin/java"
+            "php" -> "$prefix/usr/bin/php84"
+            "ruby" -> "$prefix/usr/bin/ruby"
+            "go" -> "$prefix/usr/bin/go"
+            "rust" -> "$prefix/usr/bin/rustc"
+            "clang" -> "$prefix/usr/bin/clang-21"
+            "perl" -> "$prefix/usr/bin/perl"
+            "bash" -> "$prefix/bin/bash"
+            "dotnet" -> "$prefix/usr/bin/dotnet"
+            else -> throw SecurityException("أمر محرك غير معتمد.")
+        }
+        if (execution.optString("command") != expectedCommand ||
+            smoke.optString("command") != expectedCommand ||
             smoke.optInt("expected_exit_code", -1) != 0) {
-            throw SecurityException("أمر التنفيذ أو اختبار الحزمة خارج المسار المسموح.")
+            throw SecurityException("أمر التنفيذ أو اختبار الحزمة لا يطابق تعريف المحرك المعتمد.")
         }
         val archiveMeta = manifest.optJSONObject("archive") ?: throw IllegalArgumentException("بيانات الأرشيف مفقودة.")
         val expectedSize = archiveMeta.optLong("size_bytes", -1L)
