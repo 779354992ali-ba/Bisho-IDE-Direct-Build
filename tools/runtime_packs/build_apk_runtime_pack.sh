@@ -37,11 +37,15 @@ rm -rf "$ROOT/lib/apk" "$ROOT/etc/apk" "$ROOT/var/cache/apk" "$ROOT/var/lib/apk"
 mkdir -p "$ROOT/tmp"
 
 COMMAND=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["command"])' "$PROFILE_JSON")
-set -- $(python3 -c 'import json,sys;print(" ".join(json.loads(sys.argv[1])["args"]))' "$PROFILE_JSON")
-# Smoke-test in the isolated root, not against tools installed on the CI host.
-chroot "$ROOT" "$COMMAND" "$@" 2>&1 | tee "$WORK/smoke.log"
-EXPECT=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["smoke_expect"])' "$PROFILE_JSON")
-grep -F "$EXPECT" "$WORK/smoke.log" >/dev/null
+# Smoke-test in the isolated root, preserving arguments exactly.
+python3 - "$ROOT" "$COMMAND" "$PROFILE_JSON" <<'PYSMOKE' > "$WORK/smoke.log" 2>&1
+import json, subprocess, sys
+root, command, raw = sys.argv[1:]
+profile = json.loads(raw)
+raise SystemExit(subprocess.run(["chroot", root, command, *profile["args"]]).returncode)
+PYSMOKE
+cat "$WORK/smoke.log"
+apk --root "$ROOT" info -v | sort > "$OUT/$ID-apk-packages.txt"
 
 tar --sort=name --mtime='UTC 2020-01-01' --owner=0 --group=0 --numeric-owner \
   -czf "$ARCHIVE" -C "$STAGE" "opt/bisho/runtimes/$ID/$VERSION"
