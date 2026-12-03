@@ -174,7 +174,7 @@ class LanguageRuntimeService {
   static const _runtimeCatalogUrl =
       'https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/runtime-packs-latest/runtime-catalog.json';
   static const _runtimePackIds = <String>{
-    'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash', 'dotnet'', 'kotlin',
+    'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash', 'dotnet', 'kotlin',
   };
   static const _maxRuntimePackBytes = 2 * 1024 * 1024 * 1024;
 
