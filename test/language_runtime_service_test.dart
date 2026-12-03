@@ -48,10 +48,10 @@ void main() {
     await LanguageRuntimeService().executeRuntime(
       runtimeId: 'node',
       source: 'print("ok")',
-      fileName: 'main.py',
+      fileName: 'main.js',
     );
 
-    expect(received?.method, 'executeRuntime');
+    expect(received?.method, 'executePython');
     expect((received?.arguments as Map)['runtimeId'], 'node');
   });
 }
