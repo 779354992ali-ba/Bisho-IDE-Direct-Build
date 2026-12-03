@@ -7,7 +7,7 @@ Install language runtimes on ARM64 Android without running Alpine `apk add` on t
 ## Non-negotiable compatibility boundaries
 
 - Keep the existing Flutter local build engine, verified PRoot executable, and rootfs archive unchanged.
-- Keep Python's current canonical execution route unchanged during the first migration phase.
+- Keep Python is packaged as an isolated ARM64/musl Runtime Pack at `/opt/bisho/runtimes/python/3.12`; the legacy Alpine Python path remains only as a compatibility fallback and is not the managed execution target.
 - Runtime packs are opt-in and isolated. Do not mutate the shared Alpine rootfs or its APK database.
 - All execution continues through the existing PRoot/MethodChannel host. A runtime pack contributes a command and environment only; it does not introduce a second execution host.
 - A pack is not "installed" or "ready" until archive integrity, manifest compatibility, executable presence, shared-library checks, and a real smoke test pass.
