@@ -12,6 +12,7 @@ on:
       - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
       - "pubspec.yaml"
       - "pubspec.lock"
+      - "test/language_runtime_catalog_test.dart"
       - "android/**"
       - ".github/workflows/runtime-pack-app-validation.yml"
   push:
