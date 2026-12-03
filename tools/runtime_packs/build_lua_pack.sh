@@ -29,7 +29,7 @@ test -x "/work/stage$PREFIX/bin/luac"
 "/work/stage$PREFIX/bin/lua" -e 'local x = 6 * 7; assert(x == 42); print("BISHO_LUA_MATH_OK")' | grep -Fx BISHO_LUA_MATH_OK
 
 tar --sort=name --mtime='UTC 2020-01-01' --owner=0 --group=0 --numeric-owner \
-  -czf "$OUT/lua-${VERSION}-android-linux-aarch64-musl.tar.gz" -C /work/stage .
+  -czf "$OUT/lua-${VERSION}-android-linux-aarch64-musl.tar.gz" -C /work/stage opt
 
 python3 - "$OUT" "$VERSION" <<'PY'
 import hashlib, json, pathlib, sys
