@@ -6881,6 +6881,20 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'تغيير مظهر التطبيق',
+              onPressed: _showDashboardThemeInfo,
+              icon: ValueListenableBuilder<ThemeMode>(
+                valueListenable: BishoThemeController.mode,
+                builder: (context, mode, _) => Icon(
+                  mode == ThemeMode.light
+                      ? Icons.light_mode_rounded
+                      : mode == ThemeMode.dark
+                          ? Icons.dark_mode_rounded
+                          : Icons.brightness_auto_rounded,
+                ),
+              ),
+            ),
             if (_showEditorWorkspace && MediaQuery.of(context).size.width >= 420)
               IconButton(
                 onPressed: searchCode,
