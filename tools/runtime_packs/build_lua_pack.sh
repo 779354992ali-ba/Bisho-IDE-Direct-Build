@@ -48,7 +48,7 @@ manifest = {
   "abi": "alpine-musl-aarch64",
   "archive": {
     "format": "tar.gz",
-    "url": f"https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/runtime-lua-{version}/{archive.name}",
+    "url": f"https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/runtime-packs-alpine-3.23-{__import__('os').environ.get('GITHUB_SHA','unpublished')}/{archive.name}",
     "size_bytes": len(raw),
     "sha256": hashlib.sha256(raw).hexdigest()
   },
