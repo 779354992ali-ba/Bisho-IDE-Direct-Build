@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - feature/unified-language-preview
+      - feature/runtime-packs-architecture
       - redesign/seven-core-ide-workspace
     paths:
       - "lib/core/services/language_runtime_*.dart"
