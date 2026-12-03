@@ -8402,6 +8402,32 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text('مظهر التطبيق',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800,
+                          color: Theme.of(context).colorScheme.onSurface)),
+                      const SizedBox(height: 8),
+                      ValueListenableBuilder<ThemeMode>(
+                        valueListenable: BishoThemeController.mode,
+                        builder: (context, mode, _) => Column(children: [
+                          _themeModeTile(sheetContext, ThemeMode.light, mode,
+                            Icons.light_mode_rounded, 'الوضع النهاري',
+                            'ألوان فاتحة وهادئة للاستخدام نهاراً'),
+                          _themeModeTile(sheetContext, ThemeMode.dark, mode,
+                            Icons.dark_mode_rounded, 'الوضع الليلي',
+                            'ألوان داكنة مريحة في الإضاءة المنخفضة'),
+                          _themeModeTile(sheetContext, ThemeMode.system, mode,
+                            Icons.brightness_auto_rounded, 'تلقائي',
+                            'يتبع إعدادات مظهر جهازك'),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _dashboardPanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Row(children: [
                         const Icon(Icons.palette_rounded, color: Color(0xFFA78BFA)),
                         const SizedBox(width: 9),
