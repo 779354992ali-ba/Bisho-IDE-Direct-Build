@@ -35,89 +35,43 @@ permissions:
   contents: write
 
 jobs:
-  build-runtime:
+  build-all-runtimes:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        runtime: [node, java, php, ruby, go, rust, clang, perl, bash, dotnet]
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Build isolated runtime pack in Alpine ARM64
+      - name: Build all isolated ARM64 runtime packs
         run: |
           docker run --rm --privileged \
             -e GITHUB_SHA="$GITHUB_SHA" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             alpine:3.23 \
-            sh -ec 'apk add --no-cache python3 tar; sh tools/runtime_packs/build_apk_runtime_pack.sh "${{ matrix.runtime }}"'
-
-      - name: Upload validated runtime pack
+            sh -ec '
+              apk add --no-cache python3 tar curl unzip
+              for runtime in node java php ruby go rust clang perl bash dotnet; do
+                echo "===== Building runtime: $runtime ====="
+                sh tools/runtime_packs/build_apk_runtime_pack.sh "$runtime"
+              done
+              echo "===== Building Kotlin 2.5.0 ====="
+              sh tools/runtime_packs/build_kotlin_pack.sh
+              echo "===== Building PowerShell 7.5.4 ====="
+              sh tools/runtime_packs/build_powershell_pack.sh
+            '
+      - name: Upload all validated language runtime packs
         uses: actions/upload-artifact@v4
         with:
-          name: bisho-runtime-${{ matrix.runtime }}-android-arm64-musl
+          name: bisho-runtime-all-android-arm64-musl
           path: |
-            dist/runtime-packs/*-android-linux-aarch64-musl.tar.gz
+            dist/runtime-packs/*.tar.gz
             dist/runtime-packs/runtime-manifest-*.json
             dist/runtime-packs/*-apk-packages.txt
           if-no-files-found: error
           retention-days: 30
 
-  build-kotlin:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Build Kotlin 2.5.0 with isolated JDK 17
-        run: |
-          docker run --rm --privileged \
-            -e GITHUB_SHA="$GITHUB_SHA" \
-            -v "$GITHUB_WORKSPACE:/work" \
-            -w /work \
-            alpine:3.23 \
-            sh -ec 'apk add --no-cache curl unzip python3 tar; sh tools/runtime_packs/build_kotlin_pack.sh'
-      - name: Upload Kotlin runtime pack
-        uses: actions/upload-artifact@v4
-        with:
-          name: bisho-runtime-kotlin-android-arm64-musl
-          path: |
-            dist/runtime-packs/kotlin-2.5.0-android-linux-aarch64-musl.tar.gz
-            dist/runtime-packs/runtime-manifest-kotlin.json
-            dist/runtime-packs/kotlin-apk-packages.txt
-          if-no-files-found: error
-          retention-days: 30
-
-  build-powershell:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Build PowerShell 7.5.4 for ARM64 musl
-        run: |
-          docker run --rm --privileged \
-            -e GITHUB_SHA="$GITHUB_SHA" \
-            -v "$GITHUB_WORKSPACE:/work" \
-            -w /work \
-            alpine:3.23 \
-            sh -ec 'apk add --no-cache python3 tar; sh tools/runtime_packs/build_powershell_pack.sh'
-      - name: Upload PowerShell runtime pack
-        uses: actions/upload-artifact@v4
-        with:
-          name: bisho-runtime-powershell-android-arm64-musl
-          path: |
-            dist/runtime-packs/powershell-7.5.4-android-linux-aarch64-musl.tar.gz
-            dist/runtime-packs/runtime-manifest-powershell.json
-            dist/runtime-packs/powershell-apk-packages.txt
-          if-no-files-found: error
-          retention-days: 30
-
   publish-runtime-release:
-    needs: [build-runtime, build-kotlin, build-powershell]
+    needs: build-all-runtimes
     if: github.event_name == 'push' && github.ref == 'refs/heads/feature/runtime-packs-architecture'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -149,7 +103,7 @@ jobs:
       - name: Download language runtime artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: bisho-runtime-*-android-arm64-musl
+          pattern: bisho-runtime-all-android-arm64-musl
           path: dist/runtime-packs
           merge-multiple: true
           run-id: ${{ github.run_id }}
