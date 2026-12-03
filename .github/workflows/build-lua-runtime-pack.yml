@@ -28,6 +28,10 @@ on:
       - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
       - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
 
+concurrency:
+  group: bisho-runtime-pack-lua-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
