@@ -35,7 +35,7 @@ jobs:
             dist/runtime-packs/lua-runtime-manifest.json \
             dist/runtime-packs/lua-5.4.8-android-linux-aarch64-musl.tar.gz
 
-      - name: Confirm ELF architecture and runtime dependencies
+      - name: Confirm ELF architecture and runtime smoke test
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/work:ro" \
@@ -46,7 +46,8 @@ jobs:
               mkdir -p /tmp/lua-pack
               tar -xzf dist/runtime-packs/lua-5.4.8-android-linux-aarch64-musl.tar.gz -C /tmp/lua-pack
               file /tmp/lua-pack/opt/bisho/runtimes/lua/5.4.8/bin/lua
-              /tmp/lua-pack/opt/bisho/runtimes/lua/5.4.8/bin/lua -e "assert(_VERSION == \"Lua 5.4\"); print(\"BISHO_RUNTIME_OK\")"
+              /tmp/lua-pack/opt/bisho/runtimes/lua/5.4.8/bin/lua -e "print(_VERSION)" | grep -Fx "Lua 5.4"
+              /tmp/lua-pack/opt/bisho/runtimes/lua/5.4.8/bin/lua -e "print(6 * 7)" | grep -Fx "42"
             '
 
       - name: Upload validated Lua runtime pack
