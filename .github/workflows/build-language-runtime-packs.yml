@@ -46,5 +46,6 @@ jobs:
           path: |
             dist/runtime-packs/*-android-linux-aarch64-musl.tar.gz
             dist/runtime-packs/*-runtime-manifest.json
+            dist/runtime-packs/*-apk-packages.txt
           if-no-files-found: error
           retention-days: 30
