@@ -29,7 +29,7 @@ class RuntimePackToolTests(unittest.TestCase):
                 "--libc", "musl", "--abi", "alpine-musl-aarch64",
                 "--release-url", "https://example.invalid/runtime.tar.gz",
                 "--command", "bin/lua", "--extension", ".lua",
-                "--smoke-arg", "-e", "--smoke-arg", "print('ok')"
+                "--smoke-arg=-e", "--smoke-arg", "print('ok')"
             ]
             subprocess.run(common + ["--output-dir", str(output_a)], check=True)
             subprocess.run(common + ["--output-dir", str(output_b)], check=True)
