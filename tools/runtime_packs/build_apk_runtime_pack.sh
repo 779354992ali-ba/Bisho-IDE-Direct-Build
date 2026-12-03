@@ -44,9 +44,12 @@ python3 - "$ROOT" "$COMMAND" "$PROFILE_JSON" <<'PYSMOKE' > "$WORK/smoke.log" 2>&
 import json, subprocess, sys
 root, command, raw = sys.argv[1:]
 profile = json.loads(raw)
-raise SystemExit(subprocess.run(["chroot", root, command, *profile["args"]]).returncode)
+result = subprocess.run(["chroot", root, command, *profile["args"]])
+print("BISHO_SMOKE_EXIT", result.returncode)
+raise SystemExit(0)
 PYSMOKE
 cat "$WORK/smoke.log"
+grep -Fx "BISHO_SMOKE_EXIT 0" "$WORK/smoke.log" >/dev/null || { echo "Runtime smoke test failed"; exit 1; }
 
 tar --sort=name --mtime='UTC 2020-01-01' --owner=0 --group=0 --numeric-owner \
   -czf "$ARCHIVE" -C "$STAGE" "opt/bisho/runtimes/$ID/$VERSION"
