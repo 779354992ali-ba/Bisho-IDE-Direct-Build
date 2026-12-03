@@ -13,14 +13,14 @@ case "$(uname -m)" in
   *) echo "ERROR: Lua pack must be built on native ARM64; got $(uname -m)" >&2; exit 2 ;;
 esac
 
-apk add --no-cache build-base curl python3
+apk add --no-cache build-base curl python3 tar
 rm -rf "$WORK" /work/stage "$OUT"
 mkdir -p "$WORK" /work/stage "$OUT"
 
 curl --fail --location --retry 3 "$SOURCE_URL" -o "$WORK/lua.tar.gz"
 echo "$SOURCE_SHA256  $WORK/lua.tar.gz" | sha256sum -c -
 tar -xzf "$WORK/lua.tar.gz" -C "$WORK"
-make -C "$WORK/lua-${VERSION}" linux
+make -C "$WORK/lua-${VERSION}" all MYCFLAGS="-DLUA_USE_POSIX" MYLIBS="-ldl"
 make -C "$WORK/lua-${VERSION}" install INSTALL_TOP="/work/stage$PREFIX"
 
 test -x "/work/stage$PREFIX/bin/lua"
