@@ -4,7 +4,7 @@ The first concrete pack target is Lua 5.4.8 for Android/Linux AArch64 using Alpi
 
 ## Build
 
-The workflow `.github/workflows/build-lua-runtime-pack.yml` builds on a native ARM64 GitHub runner and inside Alpine 3.23. It downloads the official Lua source archive and verifies the published SHA-256 before compiling.
+The workflow `.github/workflows/build-lua-runtime-pack.yml` builds on a native ARM64 GitHub runner and inside Alpine 3.23. It uploads a validated artifact; the combined release job publishes Lua with the other runtime packs only after both workflows pass for the same commit. It downloads the official Lua source archive and verifies the published SHA-256 before compiling.
 
 Source: https://www.lua.org/ftp/lua-5.4.8.tar.gz
 
@@ -29,4 +29,4 @@ A pack is not considered device-ready until all of the following pass:
 3. ELF architecture and dynamic dependency inspection.
 4. Execution through the app's existing PRoot/Alpine environment on a real supported Android device.
 
-This workflow produces a CI artifact only. It does not publish a GitHub Release, modify the APK, install anything on the phone, or change the existing Python/Flutter/PRoot engines. The manifest URL is the intended release asset location and must not be used for downloads until that asset is actually published.
+The coordinated release publishes an immutable prerelease and a `runtime-catalog.json` only after every matrix runtime and Lua pass. The app verifies the catalog, manifest, archive size, and SHA-256 before invoking the native path-safe extractor. Device execution still requires a real Galaxy A32/Android ARM64 PRoot test before any engine is declared production-ready.
