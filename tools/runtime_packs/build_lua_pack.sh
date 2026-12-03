@@ -71,7 +71,7 @@ manifest = {
   },
   "release_notes": "Built from the official Lua source archive with its published SHA-256 verified; native ARM64 Alpine/musl."
 }
-(out / "lua-runtime-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+(out / "runtime-manifest-lua.json").write_text(json.dumps(manifest, indent=2) + "\n")
 print(f"Created {archive} ({len(raw)} bytes)")
 print(f"SHA-256: {hashlib.sha256(raw).hexdigest()}")
 PY
