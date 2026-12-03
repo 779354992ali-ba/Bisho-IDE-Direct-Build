@@ -45,7 +45,10 @@
       "version": "3.23",
       "packages": [
         "busybox",
-        "php84"
+        "php84",
+        "php84-openssl",
+        "php84-mbstring",
+        "php84-xml"
       ],
       "command": "/usr/bin/php84",
       "extensions": [
