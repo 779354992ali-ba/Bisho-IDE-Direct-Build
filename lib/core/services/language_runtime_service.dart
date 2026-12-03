@@ -203,8 +203,10 @@ class LanguageRuntimeService {
     if (!supported.contains(runtimeId)) {
       throw LanguageRuntimeException('لا يوجد مشغل معتمد للمحرك: $runtimeId');
     }
-    if (utf8.encode(source).isEmpty || utf8.encode(source).length > 512 * 1024) {
-      throw const LanguageRuntimeException('حجم ملف المصدر يجب أن يكون بين 1 بايت و512 KB.');
+    final sourceBytes = utf8.encode(source);
+    if ((sourceBytes.isEmpty && runtimeId != 'python') ||
+        sourceBytes.length > 512 * 1024) {
+      throw const LanguageRuntimeException('حجم ملف المصدر غير صالح (الحد الأقصى 512 KB).');
     }
     final result = await _channel.invokeMapMethod<Object?, Object?>(
       'executeRuntime',

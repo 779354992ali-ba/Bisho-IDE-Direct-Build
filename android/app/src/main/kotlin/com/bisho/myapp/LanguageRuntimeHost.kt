@@ -365,7 +365,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("جهّز بيئة محركات اللغات أولاً ثم أعد المحاولة.")
         }
         val sourceBytes = source.toByteArray(Charsets.UTF_8)
-        if (sourceBytes.isEmpty()) throw IllegalArgumentException("ملف المصدر فارغ.")
+        if (sourceBytes.isEmpty() && runtimeId != "python") throw IllegalArgumentException("ملف المصدر فارغ.")
         if (sourceBytes.size > 512 * 1024) {
             throw IllegalArgumentException("حجم الملف يتجاوز الحد المسموح للتشغيل (512 KB).")
         }
