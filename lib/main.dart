@@ -5815,7 +5815,35 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       // Choose conventional Python entrypoints first, then another executable
       // source file whose runtime is available in the language runtime catalog.
-      var entry = byName('main.py') ?? byName('app.py') ?? byName('run.py');
+      // Prefer the file currently open in the editor when it is part of
+      // this project and has a real execution route. This avoids selecting
+      // an unrelated source file from a multi-language workspace.
+      _SafTreeEntry? entry;
+      final activeFileUri = activeTab.fileUri;
+      if (activeFileUri != null) {
+        for (final item in files) {
+          if (item.uri == activeFileUri &&
+              (LanguageEngineManager.extensionOf(item.name) == 'py' ||
+                  LanguageEngineManager.runtimeIdForFile(item.name) != null)) {
+            entry = item;
+            break;
+          }
+        }
+      }
+
+      entry ??= byName('main.py') ?? byName('app.py') ?? byName('run.py');
+      const preferredEntrypoints = <String>[
+        'main.js', 'index.js', 'app.js', 'server.js',
+        'Main.java', 'main.c', 'main.cpp', 'main.go', 'main.rs',
+        'index.php', 'main.php', 'main.rb', 'main.lua', 'main.pl',
+        'main.sh', 'main.bash',
+      ];
+      if (entry == null) {
+        for (final name in preferredEntrypoints) {
+          entry = byName(name);
+          if (entry != null) break;
+        }
+      }
       if (entry == null) {
         for (final item in files) {
           if (LanguageEngineManager.extensionOf(item.name) == 'py' ||
