@@ -19,9 +19,14 @@ on:
     branches:
       - feature/runtime-packs-architecture
     paths:
-      - "tools/runtime_packs/build_lua_pack.sh"
-      - "tools/runtime_packs/validate_manifest.py"
+      - "tools/runtime_packs/**"
       - ".github/workflows/build-lua-runtime-pack.yml"
+      - ".github/workflows/build-language-runtime-packs.yml"
+      - "lib/core/services/language_runtime_service.dart"
+      - "lib/core/services/language_runtime_catalog.dart"
+      - "lib/features/runtimes/**"
+      - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
+      - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
 
 permissions:
   contents: read
@@ -37,7 +42,6 @@ jobs:
       - name: Build Lua inside native Alpine ARM64
         run: |
           docker run --rm \
-            -e GITHUB_SHA="$GITHUB_SHA" \
             -e GITHUB_SHA="$GITHUB_SHA" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
