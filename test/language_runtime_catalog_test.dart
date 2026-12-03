@@ -10,6 +10,7 @@ void main() {
       expect(LanguageRuntimeCatalog.downloadable.map((item)=>item.id),containsAll([
         'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash','kotlin'
       ]));
+      expect(LanguageRuntimeCatalog.byId('python')!.canDownload,isTrue);
       for(final id in ['dart','swift','powershell']) {
         expect(LanguageRuntimeCatalog.byId(id)!.canDownload,isFalse);
       }
