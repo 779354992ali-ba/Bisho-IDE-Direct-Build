@@ -1,6 +1,6 @@
 # Bisho Runtime Pack build matrix
 
-Lua 5.4.8 has a dedicated source-build workflow and is included in the coordinated release catalog. Kotlin bundles its own isolated JDK 17 so it can compile JVM source independently. This matrix adds isolated Alpine 3.23 ARM64/musl package-root builds for Python 3.12 + pip, Node.js, Java 17 JDK, PHP CLI, Ruby, Go, Rust, Clang C/C++, Perl, Bash, .NET 10 SDK, and Kotlin 2.5.0. Python 3.12 + pip is included as an isolated Alpine 3.23 ARM64/musl pack under its own prefix; the legacy rootfs copy is not the managed runtime.
+Lua 5.4.8 has a dedicated source-build workflow and is included in the coordinated release catalog. Kotlin bundles its own isolated JDK 17 so it can compile JVM source independently. This matrix adds isolated Alpine 3.23 ARM64/musl package-root builds for Python 3.12 + pip, Node.js, Java 17 JDK, PHP CLI, Ruby, Go, Rust, Clang C/C++, Perl, Bash, .NET 10 SDK, and Kotlin 2.5.0. 
 
 Each matrix job:
 - runs on a native ARM64 GitHub runner;
