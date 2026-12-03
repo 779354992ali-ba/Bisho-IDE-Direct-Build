@@ -33,7 +33,7 @@ jobs:
 
       - name: Build isolated runtime pack in Alpine ARM64
         run: |
-          docker run --rm \
+          docker run --rm --privileged \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             alpine:3.23 \
