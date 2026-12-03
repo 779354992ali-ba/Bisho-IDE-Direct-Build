@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ui/visual-refresh-phase-1-theme
+      - work/seven-core-ide-ui
     paths:
       - '**'
       - '.github/workflows/ui-release-apk.yml'
