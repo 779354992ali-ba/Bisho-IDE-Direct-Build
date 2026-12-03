@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   build-proot:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/runtime-packs-architecture' }}
     name: Build verified Android ARM64 PRoot
     uses: ./.github/workflows/build-proot-android-arm64.yml
     permissions:
