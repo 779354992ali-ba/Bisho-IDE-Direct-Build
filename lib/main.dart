@@ -7270,11 +7270,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         onPressed: callback,
         icon: Icon(icon, color: color, size: 18),
         label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Color(0x2238BDF8)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
+        style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface, side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
       ),
     );
     return Container(
-      color: const Color(0xFF070812),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: ListView(
         padding: EdgeInsets.fromLTRB(pageHorizontalPadding, 18, pageHorizontalPadding, 28),
         children: [
@@ -7341,7 +7341,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _DashboardAction(Icons.memory_rounded, 'المحركات والمترجمات', _openLanguageRuntimes, const Color(0xFF34D399)),
     ];
     return Container(
-      color: const Color(0xFF070812),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: ListView(padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 28), children: [
         _dashboardFileStrip(tab),
         const SizedBox(height: 14),
@@ -7449,7 +7449,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             onPressed: projectUri == null ? createNewProject : openProjectFolder,
             icon: Icon(projectUri == null ? Icons.add_rounded : Icons.folder_open_rounded, size: 18),
             label: Text(projectUri == null ? 'ابدأ مشروعاً' : 'فتح المشروع'),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7C3AED), foregroundColor: Colors.white,
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
           )),
           const SizedBox(width: 9),
