@@ -1,0 +1,36 @@
+name: Runtime Pack Contract Validation
+
+on:
+  pull_request:
+    branches:
+      - redesign/seven-core-ide-workspace
+      - main
+    paths:
+      - "docs/runtime-packs/**"
+      - "tools/runtime_packs/**"
+      - ".github/workflows/runtime-pack-validation.yml"
+  push:
+    branches:
+      - feature/runtime-packs-architecture
+    paths:
+      - "docs/runtime-packs/**"
+      - "tools/runtime_packs/**"
+      - ".github/workflows/runtime-pack-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile validator
+        run: python -m py_compile tools/runtime_packs/validate_manifest.py
+      - name: Validate example manifest
+        run: python tools/runtime_packs/validate_manifest.py tools/runtime_packs/runtime-pack.example.json
