@@ -30,7 +30,7 @@ rm -rf "$ROOT" "$ARCHIVE"
 mkdir -p "$ROOT" "$OUT"
 
 set -- $(python3 -c 'import json,sys;print(" ".join(json.loads(sys.argv[1])["packages"]))' "$PROFILE_JSON")
-apk --root "$ROOT" --initdb --no-cache --repositories-file /etc/apk/repositories add "$@"
+apk --root "$ROOT" --initdb --keys-dir /etc/apk/keys --no-cache --repositories-file /etc/apk/repositories add "$@"
 
 # APK's package database and download caches are build-time only; never ship them.
 rm -rf "$ROOT/lib/apk" "$ROOT/etc/apk" "$ROOT/var/cache/apk" "$ROOT/var/lib/apk"
