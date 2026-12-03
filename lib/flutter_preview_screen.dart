@@ -1286,12 +1286,12 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: _background,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF0E1022),
+          backgroundColor: Theme.of(context).colorScheme.surface,
           elevation: 0,
           scrolledUnderElevation: 0,
-          shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
+          shape: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
           title: const Text('بناء ومعاينة Flutter',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           actions: [
