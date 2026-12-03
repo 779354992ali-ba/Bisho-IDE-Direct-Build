@@ -147,17 +147,45 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
     ));
     if(ok!=true||!mounted)return;
     setState((){busy=true;busyId='all';status='جارٍ تجهيز بيئة اللغات...';});
+    final failures=<String>[];
     try {
       await service.ensureEnvironment(onProgress:(m,_,__){if(mounted)setState(()=>status=m);});
       for(final runtime in LanguageRuntimeCatalog.downloadable){
-        if(installed[runtime.id]==true)continue;
         if(!mounted)return;
-        setState(()=>status='جارٍ تثبيت '+runtime.name+'...');
-        await service.manage(runtime.id,'install');
-        if(mounted)setState(()=>installed[runtime.id]=true);
+        final alreadyInstalled=installed[runtime.id]==true;
+        final verified=states[runtime.id]=='works'||states[runtime.id]=='partial';
+        if(alreadyInstalled&&verified)continue;
+        setState(()=>status=(alreadyInstalled?'جارٍ فحص ':'جارٍ تثبيت ')+runtime.name+'...');
+        try {
+          var result=await service.manage(runtime.id,alreadyInstalled?'verify':'install');
+          if(alreadyInstalled&&result['success']!=true){
+            result=await service.manage(runtime.id,'update');
+          }
+          if(mounted)setState((){
+            installed[runtime.id]=true;
+            states[runtime.id]=result['state']?.toString()??'works';
+          });
+        } catch(error) {
+          if(alreadyInstalled){
+            try {
+              final repaired=await service.manage(runtime.id,'update');
+              if(mounted)setState((){
+                installed[runtime.id]=true;
+                states[runtime.id]=repaired['state']?.toString()??'works';
+              });
+              continue;
+            } catch(updateError) {
+              failures.add(runtime.name+': '+updateError.toString());
+            }
+          } else {
+            failures.add(runtime.name+': '+error.toString());
+          }
+        }
       }
-      if(mounted)setState(()=>status='اكتمل تثبيت المحركات المتاحة. يعرض التطبيق مستوى التحقق لكل محرك، وقد يكون فحص .NET جزئياً.');
-    } catch(e){if(mounted)setState(()=>status='توقف التثبيت: $e');}
+      if(mounted)setState(()=>status=failures.isEmpty
+        ?'اكتمل فحص وتثبيت جميع المحركات المتاحة بنجاح.'
+        :'اكتملت المحاولة مع تعذر '+failures.length.toString()+' محرك/محركات: '+failures.join(' | '));
+    } catch(e){if(mounted)setState(()=>status='توقف تجهيز بيئة اللغات: $e');}
     finally{if(mounted){setState((){busy=false;busyId=null;});await refresh();}}
   }
 
