@@ -93,13 +93,13 @@ if p["id"] == "java":
 manifest={
  "schema_version":1,"runtime_id":p["id"],"display_name":p["display_name"],"version":p["version"],
  "platform":{"os":"android-linux","architecture":"aarch64"},"libc":"musl","abi":"alpine-musl-aarch64",
- "archive":{"format":"tar.gz","url":f"https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/runtime-{p['id']}-{p['version']}/{archive.name}","size_bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest()},
+ "archive":{"format":"tar.gz","url":f"https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/runtime-packs-alpine-3.23-{__import__('os').environ.get('GITHUB_SHA','unpublished')}/{archive.name}","size_bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest()},
  "install":{"prefix":prefix,"strip_components":0},
  "execution":{"command":prefix+p["command"],"arguments":[],"extensions":p["extensions"],"environment":env,"required_libraries":["libc.musl-aarch64.so.1"]},
  "smoke_test":{"command":prefix+p["command"],"arguments":p["args"],"expected_exit_code":0,"timeout_seconds":30},
  "release_notes":"CI-built isolated Alpine 3.23 ARM64/musl runtime. Device PRoot validation is still required."
 }
-(out/f"{p['id']}-runtime-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+(out/f"runtime-manifest-{p['id']}.json").write_text(json.dumps(manifest,indent=2)+"\n")
 print(f"PACK_READY {p['id']} {p['version']} {len(raw)} bytes sha256={hashlib.sha256(raw).hexdigest()}")
 PY
-python3 /work/tools/runtime_packs/validate_manifest.py "$OUT/$ID-runtime-manifest.json" "$ARCHIVE"
+python3 /work/tools/runtime_packs/validate_manifest.py "$OUT/runtime-manifest-$ID.json" "$ARCHIVE"
