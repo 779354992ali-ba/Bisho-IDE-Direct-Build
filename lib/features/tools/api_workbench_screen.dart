@@ -116,14 +116,14 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
   }
 
   Color _statusColor(int? code) {
-    if (code == null) return Colors.white54;
+    if (code == null) return Theme.of(context).colorScheme.onSurfaceVariant;
     if (code >= 200 && code < 300) return const Color(0xFF34D399);
     if (code >= 400) return const Color(0xFFFB7185);
     return const Color(0xFFFBBF24);
   }
 
   InputDecoration _decoration(String label) => InputDecoration(
-    labelText: label, filled: true, fillColor: const Color(0xFF0E1022),
+    labelText: label, filled: true, fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
     contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
   );
@@ -131,11 +131,7 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
   Widget _panel(String title, Widget child) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: [Color(0xFF181C32), Color(0xFF111426)],
-      ),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: const Color(0x338B5CF6)),
       boxShadow: const [
@@ -143,7 +139,7 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
       ],
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(title, style: const TextStyle(color: Color(0xFFE5EDF7), fontWeight: FontWeight.w800)),
+      Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
       const SizedBox(height: 9), child,
     ]),
   );
@@ -152,9 +148,9 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
-      backgroundColor: const Color(0xFF070812),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF131629), foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surface, foregroundColor: Theme.of(context).colorScheme.onSurface,
         title: const Row(children: [Icon(Icons.api_rounded, color: Color(0xFF38BDF8)),
           SizedBox(width: 9), Text('مختبر واجهات API')]),
       ),
@@ -223,11 +219,11 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
             ]),
             Container(constraints: const BoxConstraints(minHeight: 110, maxHeight: 360),
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: const Color(0xFF070812), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(10)),
               child: SingleChildScrollView(child: SelectableText(
                 _response.isEmpty ? '(استجابة فارغة)' : _response,
                 textDirection: TextDirection.ltr,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 11, height: 1.5)))),
+                style: TextStyle(fontFamily: 'monospace', fontSize: 11, height: 1.5, color: Theme.of(context).colorScheme.onSurface)))),
             ExpansionTile(title: Text('ترويسات الاستجابة (' + _responseHeaders.length.toString() + ')'),
               children: _responseHeaders.entries.map((e) => ListTile(
                 dense: true, title: Text(e.key, textDirection: TextDirection.ltr),

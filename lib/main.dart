@@ -226,21 +226,13 @@ class _BishoSplashGateState extends State<_BishoSplashGate>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF070812),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const DecoratedBox(
+          DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF10102B),
-                  Color(0xFF080A18),
-                  Color(0xFF070812),
-                ],
-              ),
+              color: Theme.of(context).scaffoldBackgroundColor,
             ),
           ),
           Positioned(
@@ -6781,9 +6773,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if (_editorFullScreen) {
       // The actual editor is displayed by EditorFullScreenScreen on its own
       // route. Keep this route lightweight while it is underneath.
-      return const Scaffold(
-        backgroundColor: Color(0xFF080D19),
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
