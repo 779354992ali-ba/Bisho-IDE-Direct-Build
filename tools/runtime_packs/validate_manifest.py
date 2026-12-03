@@ -77,8 +77,13 @@ def validate_archive(manifest: dict, archive_path: Path) -> None:
                     fail(f"special file is not allowed: {member.name}")
                 parts = path.parts[strip:]
                 member_path = PurePosixPath(*parts)
-                if member_path != prefix and prefix not in member_path.parents:
+                is_prefix_ancestor = prefix in member_path.parents
+                is_inside_prefix = member_path == prefix or prefix in member_path.parents
+                is_parent_directory = member.isdir() and member_path in prefix.parents
+                if not (is_inside_prefix or is_parent_directory):
                     fail(f"archive member is outside declared prefix: {member.name}")
+                if is_parent_directory and not member.isdir():
+                    fail(f"non-directory entry is above runtime prefix: {member.name}")
                 if member.issym() or member.islnk():
                     link = PurePosixPath(member.linkname)
                     if link.is_absolute():
