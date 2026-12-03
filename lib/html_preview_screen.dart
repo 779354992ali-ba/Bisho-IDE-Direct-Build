@@ -821,16 +821,20 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF070812),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0E1022),
+        backgroundColor: const Color(0xFF101629),
         foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
-        shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
-        title: const Text(
-          'معاينة مشروع الويب',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+        centerTitle: false,
+        shape: const Border(bottom: BorderSide(color: Color(0x2238BDF8))),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('معاينة مشروع الويب',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+            Text('Live project preview',
+              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 9)),
+          ],
         ),
         actions: [
           IconButton(
