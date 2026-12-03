@@ -516,10 +516,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 "go" -> "go run " + quote(guestSource)
                 "rust" -> "rustc " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
                 "clang" -> {
-                    val compiler = if (extension == "cpp") "clang++-20 -std=c++17" else "clang-20"
+                    val compiler = if (extension == "cpp") "clang++-21 --sysroot=/opt/bisho/runtimes/clang/3.23 -std=c++17" else "clang-21 --sysroot=/opt/bisho/runtimes/clang/3.23"
                     compiler + " " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
                 }
-                "lua" -> "lua5.4 " + quote(guestSource)
+                "lua" -> "lua " + quote(guestSource)
                 "perl" -> "perl " + quote(guestSource)
                 "bash" -> "bash " + quote(guestSource)
                 "dotnet" -> {
@@ -530,7 +530,19 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 }
                 else -> throw IllegalArgumentException("محرك التشغيل غير مدعوم.")
             }
-            val result = run(command, if (runtimeId == "go" || runtimeId == "rust" || runtimeId == "clang" || runtimeId == "java") 4 else 2)
+            val runtimePrefix = packSpecs[runtimeId]?.let { "/opt/bisho/runtimes/$runtimeId/${it.version}" }
+            val runtimeCommand = if (runtimePrefix == null) command else {
+                val environment = StringBuilder()
+                environment.append("export PATH=").append(quote("$runtimePrefix/usr/bin:$runtimePrefix/bin:$runtimePrefix/usr/lib/jvm/java-17-openjdk/bin:$runtimePrefix/usr/lib/go/bin")).append(":\$PATH; ")
+                environment.append("export LD_LIBRARY_PATH=").append(quote("$runtimePrefix/usr/lib:$runtimePrefix/usr/lib/jvm/java-17-openjdk/lib/server")).append(":\$LD_LIBRARY_PATH; ")
+                when (runtimeId) {
+                    "java" -> environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
+                    "go" -> environment.append("export GOROOT=").append(quote("$runtimePrefix/usr/lib/go")).append("; export GOTOOLCHAIN=local; ")
+                    "dotnet" -> environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
+                }
+                environment.append(command).toString()
+            }
+            val result = run(runtimeCommand, if (runtimeId == "go" || runtimeId == "rust" || runtimeId == "clang" || runtimeId == "java" || runtimeId == "dotnet") 6 else 2)
             return mapOf(
                 "success" to (result.first == 0),
                 "exitCode" to result.first,
