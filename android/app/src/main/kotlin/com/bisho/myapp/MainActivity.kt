@@ -853,8 +853,11 @@ class MainActivity : FlutterActivity() {
                     val hardName = linkName.removePrefix("$prefixRelative/")
                     stagingPath.resolve(hardName).normalize()
                 }
-                if (!linkTarget.startsWith(stagingPath) || !Files.exists(linkTarget, LinkOption.NOFOLLOW_LINKS)) {
-                    throw SecurityException("رابط TAR يشير إلى هدف خارج الحزمة أو غير موجود.")
+                if (!linkTarget.startsWith(stagingPath)) {
+                    throw SecurityException("رابط TAR يشير إلى خارج الحزمة.")
+                }
+                if (!entry.isSymbolicLink && !Files.exists(linkTarget, LinkOption.NOFOLLOW_LINKS)) {
+                    throw SecurityException("Hard link في TAR يشير إلى هدف غير موجود.")
                 }
                 Files.createDirectories(linkPath.parent)
                 if (Files.exists(linkPath, LinkOption.NOFOLLOW_LINKS)) throw SecurityException("تعارض مسار رابط داخل الحزمة.")
