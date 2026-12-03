@@ -170,6 +170,27 @@
         "--version"
       ],
       "env": {}
+    },
+    {
+      "id": "dotnet",
+      "display_name": ".NET SDK",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "dotnet10-sdk"
+      ],
+      "command": "/usr/bin/dotnet",
+      "extensions": [
+        ".cs",
+        ".fs",
+        ".vb"
+      ],
+      "args": [
+        "--info"
+      ],
+      "env": {
+        "DOTNET_ROOT": "/opt/bisho/runtimes/dotnet/3.23/usr/lib/dotnet"
+      }
     }
   ]
 }
