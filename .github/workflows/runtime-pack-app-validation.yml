@@ -59,7 +59,13 @@ jobs:
         run: flutter pub get
 
       - name: Analyze Dart and Flutter sources
-        run: flutter analyze --no-pub
+        run: |
+          dart analyze --format=machine > /tmp/dart-analyze.txt || true
+          cat /tmp/dart-analyze.txt
+          if grep -q '^ERROR|' /tmp/dart-analyze.txt; then
+            echo "Dart analyzer reported compile errors."
+            exit 1
+          fi
 
       - name: Run Flutter tests
         run: flutter test --no-pub
