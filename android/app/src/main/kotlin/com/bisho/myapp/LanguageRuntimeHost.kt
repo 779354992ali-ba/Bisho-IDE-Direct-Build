@@ -546,7 +546,12 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 when (runtimeId) {
                     "java" -> environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
                     "go" -> environment.append("export GOROOT=").append(quote("$runtimePrefix/usr/lib/go")).append("; export GOTOOLCHAIN=local; export CGO_ENABLED=0; ")
-                    "dotnet" -> environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
+                    "dotnet" -> {
+                        environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
+                        environment.append("export DOTNET_CLI_HOME=").append(quote("$runtimePrefix/tmp/dotnet-home")).append("; ")
+                        environment.append("export HOME=").append(quote("$runtimePrefix/tmp/dotnet-home")).append("; ")
+                        environment.append("mkdir -p ").append(quote("$runtimePrefix/tmp/dotnet-home")).append("; ")
+                    }
                     "kotlin" -> {
                         environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
                         environment.append("export KOTLIN_HOME=").append(quote("$runtimePrefix/kotlinc")).append("; ")
