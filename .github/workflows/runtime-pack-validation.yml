@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - redesign/seven-core-ide-workspace
+      - feature/unified-language-preview
       - main
     paths:
       - "docs/runtime-packs/**"
@@ -30,7 +31,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile validator
-        run: python -m py_compile tools/runtime_packs/validate_manifest.py
+      - name: Compile runtime pack tools
+        run: python -m py_compile tools/runtime_packs/*.py
       - name: Validate example manifest
         run: python tools/runtime_packs/validate_manifest.py tools/runtime_packs/runtime-pack.example.json
+      - name: Test deterministic packager and safety checks
+        run: python -m unittest discover -s tools/runtime_packs -p "test_*.py" -v
