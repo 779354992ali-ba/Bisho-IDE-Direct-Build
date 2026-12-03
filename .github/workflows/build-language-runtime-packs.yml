@@ -20,6 +20,11 @@ on:
     paths:
       - "tools/runtime_packs/**"
       - ".github/workflows/build-language-runtime-packs.yml"
+      - "lib/core/services/language_runtime_service.dart"
+      - "lib/core/services/language_runtime_catalog.dart"
+      - "lib/features/runtimes/**"
+      - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
+      - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
 
 permissions:
   actions: read
