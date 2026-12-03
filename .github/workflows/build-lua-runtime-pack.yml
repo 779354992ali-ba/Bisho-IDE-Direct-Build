@@ -1,0 +1,60 @@
+name: Build Lua ARM64 Runtime Pack
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/runtime-packs-architecture
+    paths:
+      - "tools/runtime_packs/build_lua_pack.sh"
+      - "tools/runtime_packs/validate_manifest.py"
+      - ".github/workflows/build-lua-runtime-pack.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-lua-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Lua inside native Alpine ARM64
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            alpine:3.23 \
+            sh tools/runtime_packs/build_lua_pack.sh
+
+      - name: Validate manifest and archive integrity
+        run: |
+          python3 tools/runtime_packs/validate_manifest.py \
+            dist/runtime-packs/lua-runtime-manifest.json \
+            dist/runtime-packs/lua-5.4.8-android-linux-aarch64-musl.tar.gz
+
+      - name: Confirm ELF architecture and runtime dependencies
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work:ro" \
+            -w /work \
+            alpine:3.23 \
+            sh -ec '
+              apk add --no-cache file
+              mkdir -p /tmp/lua-pack
+              tar -xzf dist/runtime-packs/lua-5.4.8-android-linux-aarch64-musl.tar.gz -C /tmp/lua-pack
+              file /tmp/lua-pack/opt/bisho/runtimes/lua/5.4.8/bin/lua
+              /tmp/lua-pack/opt/bisho/runtimes/lua/5.4.8/bin/lua -e "assert(_VERSION == \"Lua 5.4\"); print(\"BISHO_RUNTIME_OK\")"
+            '
+
+      - name: Upload validated Lua runtime pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: bisho-runtime-lua-5.4.8-android-arm64-musl
+          path: |
+            dist/runtime-packs/lua-5.4.8-android-linux-aarch64-musl.tar.gz
+            dist/runtime-packs/lua-runtime-manifest.json
+          if-no-files-found: error
+          retention-days: 30
