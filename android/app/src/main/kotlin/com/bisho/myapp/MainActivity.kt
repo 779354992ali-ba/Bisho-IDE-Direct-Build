@@ -787,7 +787,7 @@ class MainActivity : FlutterActivity() {
                     val entry = tar.nextTarEntry ?: break
                     entries++
                     if (entries > 100000) throw SecurityException("أرشيف الحزمة يحتوي عدداً مفرطاً من الملفات.")
-                    var clean = entry.name.replace('\\\\', '/').removeSuffix("/")
+                    var clean = entry.name.replace('\\', '/').removeSuffix("/")
                     while (clean.startsWith("./")) clean = clean.removePrefix("./")
                     if (clean.isBlank() || clean.startsWith("/") || clean.contains('\u0000') ||
                         clean.split('/').any { it.isBlank() || it == "." || it == ".." }) {
