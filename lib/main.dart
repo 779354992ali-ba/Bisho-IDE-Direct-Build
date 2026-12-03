@@ -120,10 +120,7 @@ class BishoIDE extends StatelessWidget {
         theme: BishoTheme.lightTheme,
         darkTheme: BishoTheme.darkTheme,
         themeMode: BishoThemeController.mode.value,
-        home: Theme(
-          data: BishoTheme.darkTheme,
-          child: const _BishoSplashGate(),
-        ),
+        home: const _BishoSplashGate(),
       ),
     );
   }
@@ -140,8 +137,7 @@ class _DarkPageRoute<T> extends MaterialPageRoute<T> {
   });
 
   @override
-  Widget buildContent(BuildContext context) =>
-      Theme(data: BishoTheme.darkTheme, child: super.buildContent(context));
+  Widget buildContent(BuildContext context) => super.buildContent(context);
 }
 
 
