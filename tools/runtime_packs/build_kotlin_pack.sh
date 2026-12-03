@@ -39,7 +39,7 @@ PYLINKS
 mount --bind /proc "$ROOT/proc"
 mount --bind /dev "$ROOT/dev"
 trap 'umount "$ROOT/dev" 2>/dev/null || true; umount "$ROOT/proc" 2>/dev/null || true' EXIT
-chroot "$ROOT" /usr/bin/env JAVA_HOME=/usr/lib/jvm/java-17-openjdk KOTLIN_HOME=/kotlinc PATH=/usr/bin:/kotlinc/bin LD_LIBRARY_PATH=/usr/lib /kotlinc/bin/kotlinc -version > "$WORK/smoke.log" 2>&1
+chroot "$ROOT" /usr/bin/env JAVA_HOME=/usr/lib/jvm/java-17-openjdk KOTLIN_HOME=/kotlinc PATH=/usr/bin:/bin:/kotlinc/bin LD_LIBRARY_PATH=/usr/lib:/usr/lib/jvm/java-17-openjdk/lib/server /kotlinc/bin/kotlinc -version > "$WORK/smoke.log" 2>&1
 cat "$WORK/smoke.log"
 grep -F "kotlinc-jvm ${VERSION}" "$WORK/smoke.log" >/dev/null
 umount "$ROOT/dev"; umount "$ROOT/proc"; trap - EXIT
