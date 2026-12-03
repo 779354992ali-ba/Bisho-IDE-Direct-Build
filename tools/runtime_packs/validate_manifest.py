@@ -9,7 +9,6 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
-SCHEMA = ROOT / "runtime-pack.schema.json"
 
 def fail(message: str) -> None:
     raise SystemExit(f"ERROR: {message}")
@@ -76,6 +75,10 @@ def validate_archive(manifest: dict, archive_path: Path) -> None:
                     fail(f"unsafe archive path: {member.name}")
                 if member.isdev() or member.isfifo():
                     fail(f"special file is not allowed: {member.name}")
+                parts = path.parts[strip:]
+                member_path = PurePosixPath(*parts)
+                if member_path != prefix and prefix not in member_path.parents:
+                    fail(f"archive member is outside declared prefix: {member.name}")
                 if member.issym() or member.islnk():
                     link = PurePosixPath(member.linkname)
                     if link.is_absolute():
@@ -89,9 +92,9 @@ def validate_archive(manifest: dict, archive_path: Path) -> None:
                             stack.pop()
                         elif part not in ("", "."):
                             stack.append(part)
-                parts = path.parts[strip:]
-                if parts and parts[0] not in prefix.parts:
-                    fail(f"archive member is outside declared prefix: {member.name}")
+                    resolved_path = PurePosixPath(*stack)
+                    if resolved_path != prefix and prefix not in resolved_path.parents:
+                        fail(f"link escapes declared runtime prefix: {member.name}")
     except (tarfile.TarError, OSError) as exc:
         fail(f"cannot read archive: {exc}")
 
