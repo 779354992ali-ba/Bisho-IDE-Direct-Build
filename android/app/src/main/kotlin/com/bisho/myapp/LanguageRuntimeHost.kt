@@ -521,7 +521,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 "php" -> "php84 " + quote(guestSource)
                 "ruby" -> "ruby " + quote(guestSource)
                 "go" -> "go run " + quote(guestSource)
-                "rust" -> "rustc " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
+                "rust" -> "rustc --sysroot=/opt/bisho/runtimes/rust/3.23/usr " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
                 "clang" -> {
                     val compiler = if (extension == "cpp") "clang++-21 --sysroot=/opt/bisho/runtimes/clang/3.23 -resource-dir=/opt/bisho/runtimes/clang/3.23/usr/lib/clang/21 -std=c++17" else "clang-21 --sysroot=/opt/bisho/runtimes/clang/3.23 -resource-dir=/opt/bisho/runtimes/clang/3.23/usr/lib/clang/21"
                     compiler + " " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
