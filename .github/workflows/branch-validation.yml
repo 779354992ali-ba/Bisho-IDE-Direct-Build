@@ -17,7 +17,7 @@ jobs:
   flutter-validation:
     name: Flutter analysis and tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Checkout source
         uses: actions/checkout@v5.1.0
@@ -27,6 +27,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: android/*.gradle*
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2.23.0
@@ -43,3 +45,7 @@ jobs:
 
       - name: Run Flutter tests
         run: flutter test --no-pub
+
+      - name: Run Android Kotlin unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
