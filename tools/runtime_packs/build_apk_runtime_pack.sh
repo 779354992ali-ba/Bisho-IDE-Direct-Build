@@ -56,7 +56,10 @@ import hashlib,json,pathlib,sys
 p=json.loads(sys.argv[1]); prefix=sys.argv[2]; archive=pathlib.Path(sys.argv[3]); out=pathlib.Path(sys.argv[4])
 raw=archive.read_bytes()
 env=dict(p.get("env",{}))
-env["LD_LIBRARY_PATH"]=prefix+"/usr/lib:"+prefix+"/usr/lib/jvm/java-17-openjdk/lib/server"
+env["LD_LIBRARY_PATH"]=prefix+"/usr/lib"
+if p["id"] == "java":
+ env["JAVA_HOME"]=prefix+"/usr/lib/jvm/java-17-openjdk"
+ env["LD_LIBRARY_PATH"] += ":"+env["JAVA_HOME"]+"/lib/server"
 manifest={
  "schema_version":1,"runtime_id":p["id"],"display_name":p["display_name"],"version":p["version"],
  "platform":{"os":"android-linux","architecture":"aarch64"},"libc":"musl","abi":"alpine-musl-aarch64",
