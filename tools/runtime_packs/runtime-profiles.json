@@ -7,6 +7,7 @@
       "display_name": "Node.js",
       "version": "3.23",
       "packages": [
+        "busybox",
         "nodejs",
         "npm"
       ],
@@ -26,6 +27,7 @@
       "display_name": "Java JDK",
       "version": "3.23",
       "packages": [
+        "busybox",
         "openjdk17-jdk"
       ],
       "command": "/usr/lib/jvm/java-17-openjdk/bin/java",
@@ -42,6 +44,7 @@
       "display_name": "PHP CLI",
       "version": "3.23",
       "packages": [
+        "busybox",
         "php84"
       ],
       "command": "/usr/bin/php84",
@@ -58,6 +61,7 @@
       "display_name": "Ruby",
       "version": "3.23",
       "packages": [
+        "busybox",
         "ruby-full"
       ],
       "command": "/usr/bin/ruby",
@@ -74,6 +78,7 @@
       "display_name": "Go",
       "version": "3.23",
       "packages": [
+        "busybox",
         "go"
       ],
       "command": "/usr/bin/go",
@@ -92,6 +97,7 @@
       "display_name": "Rust",
       "version": "3.23",
       "packages": [
+        "busybox",
         "rust",
         "cargo"
       ],
@@ -109,6 +115,7 @@
       "display_name": "C/C++ Clang",
       "version": "3.23",
       "packages": [
+        "busybox",
         "clang21",
         "lld21",
         "musl-dev"
@@ -132,6 +139,7 @@
       "display_name": "Perl",
       "version": "3.23",
       "packages": [
+        "busybox",
         "perl"
       ],
       "command": "/usr/bin/perl",
@@ -150,6 +158,7 @@
       "display_name": "Bash",
       "version": "3.23",
       "packages": [
+        "busybox",
         "bash"
       ],
       "command": "/bin/bash",
