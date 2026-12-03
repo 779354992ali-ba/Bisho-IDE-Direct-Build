@@ -109,6 +109,8 @@
         ".rs"
       ],
       "args": [
+        "--sysroot",
+        "/usr",
         "--version"
       ],
       "env": {}
