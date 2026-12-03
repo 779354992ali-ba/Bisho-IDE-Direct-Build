@@ -46,9 +46,7 @@ class LanguageRuntimeService {
     void Function(String message, int received, int total)? onProgress,
   }) async {
     final state = await inspect();
-    final currentRuntimes = state['installed'];
-    final pythonReady = currentRuntimes is Map && currentRuntimes['python'] == true;
-    if (state['rootfsInstalled'] == true && pythonReady) return;
+    if (state['rootfsInstalled'] == true) return;
 
     final support = await getApplicationSupportDirectory();
     final downloads =
@@ -155,17 +153,11 @@ class LanguageRuntimeService {
           result?['message']?.toString() ?? 'فشل تجهيز بيئة محركات اللغات.',
         );
       }
-      // Do not report provisioning as complete until Python and pip actually run
-      // inside the active rootfs (including the additive path for existing users).
+      // Provision only the shared PRoot host. Python itself is installed and
+      // verified separately as an isolated Runtime Pack, never through APK here.
       final verifiedState = await inspect();
-      final verifiedRuntimes = verifiedState['installed'];
-      if (verifiedState['rootfsInstalled'] != true ||
-          verifiedRuntimes is! Map ||
-          verifiedRuntimes['python'] != true) {
-        throw StateError(
-          'تم الحفاظ على بيئة Alpine الحالية، لكن اختبار Python وpip لم ينجح. '
-          'لم يتم استبدال ملفات البيئة الموجودة.',
-        );
+      if (verifiedState['rootfsInstalled'] != true) {
+        throw StateError('لم تكتمل تهيئة بيئة PRoot الأساسية؛ لم يتم تعديل الحزم المثبتة.');
       }
     } finally {
       if (identical(_activeClient, client)) _activeClient = null;
