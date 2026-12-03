@@ -247,6 +247,402 @@ class LanguageRuntimeService {
           catalog['libc'] != 'musl' || catalog['runtimes'] is! Map) {
         throw const FormatException('فهرس حزم المحركات غير صالح أو غير متوافق.');
       }
+      final releaseTag = catalog['release_tag']?.toString() ?? '';
+      if (releaseTag.isEmpty || !RegExp(r'^runtime-packs-alpine-3\\.23-[a-f0-9]{40}
+      if (runtime is! Map || runtime['manifest_url'] is! String) {
+        throw StateError('لا توجد حزمة منشورة للمحرك $runtimeId.');
+      }
+      final manifestUrl = Uri.parse(runtime['manifest_url'] as String);
+      if (manifestUrl.scheme != 'https' ||
+          manifestUrl.host != 'github.com' ||
+          !manifestUrl.path.contains('/releases/download/$releaseTag/')) {
+        throw const FormatException('رابط Manifest غير موثوق.');
+      }
+      onProgress?.call('جلب تعريف محرك $runtimeId...', 0, 0);
+      final manifestText = await _getText(client, manifestUrl.toString());
+      final decoded = jsonDecode(manifestText);
+      if (decoded is! Map) throw const FormatException('تعريف المحرك ليس JSON صالحاً.');
+      final manifest = Map<String, dynamic>.from(decoded);
+      final version = manifest['version']?.toString() ?? '';
+      final expectedPrefix = '/opt/bisho/runtimes/$runtimeId/$version';
+      final platform = manifest['platform'];
+      final install = manifest['install'];
+      final execution = manifest['execution'];
+      final smoke = manifest['smoke_test'];
+      final archiveMeta = manifest['archive'];
+      if (manifest['schema_version'] != 1 ||
+          manifest['runtime_id'] != runtimeId ||
+          version.isEmpty ||
+          platform is! Map ||
+          platform['os'] != 'android-linux' ||
+          platform['architecture'] != 'aarch64' ||
+          manifest['libc'] != 'musl' ||
+          manifest['abi'] != 'alpine-musl-aarch64' ||
+          install is! Map ||
+          install['prefix'] != expectedPrefix ||
+          install['strip_components'] != 0 ||
+          execution is! Map ||
+          execution['command'] is! String ||
+          !(execution['command'] as String).startsWith('$expectedPrefix/') ||
+          smoke is! Map ||
+          smoke['command'] is! String ||
+          !(smoke['command'] as String).startsWith('$expectedPrefix/') ||
+          archiveMeta is! Map ||
+          archiveMeta['format'] != 'tar.gz') {
+        throw const FormatException('Manifest المحرك لا يطابق عقد Bisho Runtime Pack.');
+      }
+      if (runtime['version']?.toString() != version ||
+          runtime['archive_sha256']?.toString() != archiveMeta['sha256']?.toString()) {
+        throw const FormatException('فهرس المحركات لا يطابق بصمة Manifest.');
+      }
+      final archiveUrl = Uri.parse(archiveMeta['url']?.toString() ?? '');
+      if (archiveUrl.scheme != 'https' ||
+          archiveUrl.host != 'github.com' ||
+          !archiveUrl.path.contains('/releases/download/$releaseTag/')) {
+        throw const FormatException('رابط الأرشيف لا ينتمي إلى إصدار الحزمة المعتمد.');
+      }
+      final sizeValue = archiveMeta['size_bytes'];
+      if (sizeValue is! num) throw const FormatException('حجم الأرشيف غير صالح.');
+      final total = sizeValue.toInt();
+      final expectedSha = archiveMeta['sha256']?.toString() ?? '';
+      if (total <= 0 || total > _maxRuntimePackBytes ||
+          !RegExp(r'^[a-f0-9]{64}
+
+  /// Python's proven native execution path is the canonical path for every
+  /// language. Runtime-specific differences are limited to command and suffix.
+  Future<Map<Object?, Object?>> executePython(String source) =>
+      executeLanguage(source: source, runtimeId: 'python', fileName: 'main.py');
+
+  Future<Map<Object?, Object?>> executeRuntime({
+    required String runtimeId,
+    required String source,
+    required String fileName,
+  }) => executeLanguage(
+        source: source,
+        runtimeId: runtimeId,
+        fileName: fileName,
+      );
+
+  Future<Map<Object?, Object?>> executeLanguage({
+    required String runtimeId,
+    required String source,
+    required String fileName,
+  }) async {
+    const supported = <String>{
+      'python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash', 'dotnet', 'kotlin',
+    };
+    if (!supported.contains(runtimeId)) {
+      throw LanguageRuntimeException('لا يوجد مشغل معتمد للمحرك: $runtimeId');
+    }
+    final sourceBytes = utf8.encode(source);
+    if ((sourceBytes.isEmpty && runtimeId != 'python') ||
+        sourceBytes.length > 512 * 1024) {
+      throw const LanguageRuntimeException('حجم ملف المصدر غير صالح (الحد الأقصى 512 KB).');
+    }
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'executePython',
+      {'runtimeId': runtimeId, 'source': source, 'fileName': fileName},
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException('لم يصل رد من محرك اللغة.');
+    }
+    return result;
+  }
+
+  Future<Map<Object?, Object?>> startPythonWebApp(String source) async {
+    if (utf8.encode(source).length > 512 * 1024) {
+      throw const LanguageRuntimeException(
+        'ملف Python أكبر من الحد المسموح للتشغيل (512 KB).',
+      );
+    }
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'startPythonWebApp',
+      {'source': source},
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException('لم يصل رد من خادم Python.');
+    }
+    if (result['success'] != true) {
+      throw LanguageRuntimeException(
+        result['message']?.toString() ?? 'تعذر تشغيل واجهة Python.',
+      );
+    }
+    return result;
+  }
+
+  Future<void> stopPythonWebApp() async {
+    await _channel.invokeMethod<bool>('stopPythonWebApp');
+  }
+
+  Future<String> pythonWebAppOutput() async {
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'pythonWebAppOutput',
+    );
+    return result?['output']?.toString() ?? '';
+  }
+
+  Future<Map<Object?, Object?>> diagnose() async {
+    return await _channel.invokeMapMethod<Object?, Object?>('diagnose') ??
+        const <Object?, Object?>{};
+  }
+
+  Future<void> cancel() async {
+    _cancelRequested = true;
+    _activeClient?.close(force: true);
+    await _channel.invokeMethod<void>('cancel');
+  }
+
+  void _throwIfCancelled() {
+    if (_cancelRequested) {
+      throw const HttpException('ألغى المستخدم تنزيل بيئة اللغات.');
+    }
+  }
+
+  bool _isValidDigest(String value) =>
+      value.length == 64 &&
+      value.split('').every((char) =>
+          '0123456789abcdefABCDEF'.contains(char));
+
+  Future<String> _getText(HttpClient client, String url) async {
+    final request = await client.getUrl(Uri.parse(url));
+    request.followRedirects = true;
+    request.maxRedirects = 5;
+    request.headers.set(HttpHeaders.acceptHeader, 'text/plain');
+    final response = await request.close().timeout(
+      const Duration(minutes: 2),
+      onTimeout: () => throw TimeoutException('انتهت مهلة جلب بصمة Alpine.'),
+    );
+    if (response.statusCode != HttpStatus.ok) {
+      throw HttpException(
+        'تعذر جلب بصمة Alpine: HTTP ${response.statusCode}',
+        uri: request.uri,
+      );
+    }
+    if (response.contentLength > 16 * 1024) {
+      throw const FormatException('ملف بصمة Alpine أكبر من المتوقع.');
+    }
+    final bytes = await response
+        .fold<List<int>>(<int>[], (buffer, chunk) => buffer..addAll(chunk))
+        .timeout(const Duration(seconds: 30));
+    _throwIfCancelled();
+    return utf8.decode(bytes);
+  }
+}
+).hasMatch(expectedSha)) {
+        throw const FormatException('حجم الأرشيف أو SHA-256 غير صالح.');
+      }
+
+      final fileName = archiveUrl.pathSegments.last;
+      if (fileName.isEmpty || fileName.contains('/') || fileName.contains('..')) {
+        throw const FormatException('اسم ملف حزمة المحرك غير آمن.');
+      }
+      final archiveFile = File('${downloads.path}/$fileName');
+      final partialFile = File('${downloads.path}/$fileName.part');
+      archive = archiveFile;
+      partial = partialFile;
+      if (await archiveFile.exists()) await archiveFile.delete();
+      if (await partialFile.exists()) await partialFile.delete();
+
+      onProgress?.call('تنزيل حزمة $runtimeId...', 0, total);
+      final request = await client.getUrl(archiveUrl);
+      request.followRedirects = true;
+      request.maxRedirects = 5;
+      request.headers.set(
+        HttpHeaders.acceptHeader,
+        'application/gzip, application/octet-stream',
+      );
+      final response = await request.close().timeout(
+        const Duration(minutes: 3),
+        onTimeout: () => throw TimeoutException('انتهت مهلة تنزيل حزمة المحرك.'),
+      );
+      if (response.statusCode != HttpStatus.ok || response.contentLength != total) {
+        throw HttpException(
+          'استجابة حزمة المحرك غير مطابقة للحجم المعلن (HTTP ${response.statusCode}).',
+          uri: archiveUrl,
+        );
+      }
+      final sink = partialFile.openWrite();
+      var received = 0;
+      try {
+        await for (final chunk in response.timeout(
+          const Duration(seconds: 90),
+          onTimeout: (sink) => sink.addError(
+            TimeoutException('توقف تدفق بيانات حزمة المحرك.'),
+          ),
+        )) {
+          _throwIfCancelled();
+          received += chunk.length;
+          if (received > total || received > _maxRuntimePackBytes) {
+            throw StateError('تجاوز تنزيل حزمة المحرك الحجم المعلن.');
+          }
+          sink.add(chunk);
+          onProgress?.call('تنزيل حزمة $runtimeId...', received, total);
+        }
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+      _throwIfCancelled();
+      if (received != total || !await partialFile.exists() ||
+          await partialFile.length() != total) {
+        throw StateError('حجم حزمة المحرك غير مكتمل.');
+      }
+      onProgress?.call('التحقق من SHA-256 لحزمة $runtimeId...', received, total);
+      final actualSha = (await sha256.bind(partialFile.openRead()).first).toString();
+      if (actualSha != expectedSha) {
+        throw const FormatException('فشلت مطابقة SHA-256 لحزمة المحرك؛ تم رفض الملف.');
+      }
+      _throwIfCancelled();
+      await partialFile.rename(archiveFile.path);
+      onProgress?.call('فك وتفعيل حزمة $runtimeId بأمان...', total, total);
+      final result = await _channel.invokeMapMethod<Object?, Object?>(
+        'manageRuntimePack',
+        {
+          'runtimeId': runtimeId,
+          'action': action,
+          'archivePath': archiveFile.path,
+          'manifestJson': jsonEncode(manifest),
+        },
+      );
+      if (result?['success'] != true) {
+        throw LanguageRuntimeException(
+          result?['message']?.toString() ?? 'فشل تثبيت حزمة المحرك.',
+        );
+      }
+      return result ?? const <Object?, Object?>{};
+    } finally {
+      if (identical(_activeClient, client)) _activeClient = null;
+      client.close(force: true);
+      final partialFile = partial;
+      final archiveFile = archive;
+      if (partialFile != null && await partialFile.exists()) await partialFile.delete();
+      if (archiveFile != null && await archiveFile.exists()) await archiveFile.delete();
+    }
+  }
+
+  /// Python's proven native execution path is the canonical path for every
+  /// language. Runtime-specific differences are limited to command and suffix.
+  Future<Map<Object?, Object?>> executePython(String source) =>
+      executeLanguage(source: source, runtimeId: 'python', fileName: 'main.py');
+
+  Future<Map<Object?, Object?>> executeRuntime({
+    required String runtimeId,
+    required String source,
+    required String fileName,
+  }) => executeLanguage(
+        source: source,
+        runtimeId: runtimeId,
+        fileName: fileName,
+      );
+
+  Future<Map<Object?, Object?>> executeLanguage({
+    required String runtimeId,
+    required String source,
+    required String fileName,
+  }) async {
+    const supported = <String>{
+      'python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash',
+    };
+    if (!supported.contains(runtimeId)) {
+      throw LanguageRuntimeException('لا يوجد مشغل معتمد للمحرك: $runtimeId');
+    }
+    final sourceBytes = utf8.encode(source);
+    if ((sourceBytes.isEmpty && runtimeId != 'python') ||
+        sourceBytes.length > 512 * 1024) {
+      throw const LanguageRuntimeException('حجم ملف المصدر غير صالح (الحد الأقصى 512 KB).');
+    }
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'executePython',
+      {'runtimeId': runtimeId, 'source': source, 'fileName': fileName},
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException('لم يصل رد من محرك اللغة.');
+    }
+    return result;
+  }
+
+  Future<Map<Object?, Object?>> startPythonWebApp(String source) async {
+    if (utf8.encode(source).length > 512 * 1024) {
+      throw const LanguageRuntimeException(
+        'ملف Python أكبر من الحد المسموح للتشغيل (512 KB).',
+      );
+    }
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'startPythonWebApp',
+      {'source': source},
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException('لم يصل رد من خادم Python.');
+    }
+    if (result['success'] != true) {
+      throw LanguageRuntimeException(
+        result['message']?.toString() ?? 'تعذر تشغيل واجهة Python.',
+      );
+    }
+    return result;
+  }
+
+  Future<void> stopPythonWebApp() async {
+    await _channel.invokeMethod<bool>('stopPythonWebApp');
+  }
+
+  Future<String> pythonWebAppOutput() async {
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'pythonWebAppOutput',
+    );
+    return result?['output']?.toString() ?? '';
+  }
+
+  Future<Map<Object?, Object?>> diagnose() async {
+    return await _channel.invokeMapMethod<Object?, Object?>('diagnose') ??
+        const <Object?, Object?>{};
+  }
+
+  Future<void> cancel() async {
+    _cancelRequested = true;
+    _activeClient?.close(force: true);
+    await _channel.invokeMethod<void>('cancel');
+  }
+
+  void _throwIfCancelled() {
+    if (_cancelRequested) {
+      throw const HttpException('ألغى المستخدم تنزيل بيئة اللغات.');
+    }
+  }
+
+  bool _isValidDigest(String value) =>
+      value.length == 64 &&
+      value.split('').every((char) =>
+          '0123456789abcdefABCDEF'.contains(char));
+
+  Future<String> _getText(HttpClient client, String url) async {
+    final request = await client.getUrl(Uri.parse(url));
+    request.followRedirects = true;
+    request.maxRedirects = 5;
+    request.headers.set(HttpHeaders.acceptHeader, 'text/plain');
+    final response = await request.close().timeout(
+      const Duration(minutes: 2),
+      onTimeout: () => throw TimeoutException('انتهت مهلة جلب بصمة Alpine.'),
+    );
+    if (response.statusCode != HttpStatus.ok) {
+      throw HttpException(
+        'تعذر جلب بصمة Alpine: HTTP ${response.statusCode}',
+        uri: request.uri,
+      );
+    }
+    if (response.contentLength > 16 * 1024) {
+      throw const FormatException('ملف بصمة Alpine أكبر من المتوقع.');
+    }
+    final bytes = await response
+        .fold<List<int>>(<int>[], (buffer, chunk) => buffer..addAll(chunk))
+        .timeout(const Duration(seconds: 30));
+    _throwIfCancelled();
+    return utf8.decode(bytes);
+  }
+}
+).hasMatch(releaseTag)) {
+        throw const FormatException('وسم إصدار حزم المحركات غير صالح.');
+      }
       final runtime = (catalog['runtimes'] as Map)[runtimeId];
       if (runtime is! Map || runtime['manifest_url'] is! String) {
         throw StateError('لا توجد حزمة منشورة للمحرك $runtimeId.');
