@@ -18,6 +18,7 @@ on:
   push:
     branches:
       - feature/runtime-packs-architecture
+      - feature/python-runtime-pack
     paths:
       - "tools/runtime_packs/**"
       - ".github/workflows/build-language-runtime-packs.yml"
@@ -71,7 +72,7 @@ jobs:
 
   publish-runtime-release:
     needs: build-all-runtimes
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/runtime-packs-architecture'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/runtime-packs-architecture' || github.ref == 'refs/heads/feature/python-runtime-pack')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -158,7 +159,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: runtime-packs-alpine-3.23-${{ github.sha }}
-          target_commitish: feature/runtime-packs-architecture
+          target_commitish: ${{ github.ref_name }}
           name: Bisho ARM64 Runtime Packs ${{ github.sha }}
           prerelease: true
           make_latest: false
@@ -172,7 +173,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: runtime-packs-latest
-          target_commitish: feature/runtime-packs-architecture
+          target_commitish: ${{ github.ref_name }}
           name: Bisho ARM64 Runtime Pack Catalog
           prerelease: true
           make_latest: false
