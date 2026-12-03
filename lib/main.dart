@@ -7149,65 +7149,154 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   Widget _buildRunWorkspace() {
-    const accent = Color(0xFF38BDF8);
+    const cyan = Color(0xFF38BDF8);
+    const violet = Color(0xFFA78BFA);
+    const green = Color(0xFF34D399);
+    Widget action({
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required Color color,
+      required VoidCallback onTap,
+      bool primary = false,
+    }) => Material(
+      color: const Color(0xFF151A30),
+      borderRadius: BorderRadius.circular(17),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(color: color.withValues(alpha: .28)),
+          ),
+          child: Row(children: [
+            Container(
+              width: 44, height: 44,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .13),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: color, size: 23),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w800,
+                  color: Color(0xFFEAF2FF))),
+                const SizedBox(height: 4),
+                Text(subtitle, style: const TextStyle(
+                  fontSize: 10, color: Color(0xFF94A3B8))),
+              ],
+            )),
+            Icon(Icons.chevron_left_rounded, color: color),
+          ]),
+        ),
+      ),
+    );
     return Container(
-      color: const Color(0xFF070812),
+      color: const Color(0xFF080B18),
       child: ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
         children: [
-          const Text('تشغيل ومعاينة المشروع',
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          const Text('جرّب مشروعك، افحص النتيجة، ثم عدّل الكود وأعد التشغيل.',
-              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
-          const SizedBox(height: 18),
-          _dashboardPanel(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('المشروع النشط',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 5),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: const LinearGradient(
+                begin: Alignment.topRight, end: Alignment.bottomLeft,
+                colors: [Color(0xFF35236D), Color(0xFF172B4D), Color(0xFF102D39)],
+              ),
+              border: Border.all(color: const Color(0x448B5CF6)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.rocket_launch_rounded, color: cyan, size: 25),
+                const SizedBox(width: 9),
+                const Expanded(child: Text('مركز التشغيل والمعاينة',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: green.withValues(alpha: .13),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text('مساحة العمل',
+                    style: TextStyle(color: green, fontSize: 9, fontWeight: FontWeight.w800)),
+                ),
+              ]),
+              const SizedBox(height: 10),
               Text(projectName,
-                  style: const TextStyle(color: accent, fontSize: 13)),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFD9E7FA), fontSize: 13)),
+              const SizedBox(height: 5),
+              const Text('عدّل ملفات مشروعك، شغّله، وافحص النتيجة ثم كرر التجربة.',
+                style: TextStyle(color: Color(0xFFB9C8DC), fontSize: 11, height: 1.5)),
               const SizedBox(height: 14),
-              FilledButton.icon(
+              SizedBox(width: double.infinity, child: FilledButton.icon(
                 onPressed: openLanguagePreview,
                 icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('تشغيل المشروع ومعاينته'),
-              ),
-              const SizedBox(height: 9),
-              OutlinedButton.icon(
-                onPressed: openFlutterPreview,
-                icon: const Icon(Icons.flutter_dash),
-                label: const Text('البناء ومحرك Flutter'),
-              ),
-              const SizedBox(height: 9),
-              OutlinedButton.icon(
-                onPressed: _openLanguageRuntimes,
-                icon: const Icon(Icons.memory_rounded),
-                label: const Text('محركات ومترجمات اللغات'),
-              ),
-            ],
-          )),
-          const SizedBox(height: 14),
-          _dashboardPanel(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('المعاينة حسب نوع المشروع',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              const Text(
-                'يختار Bisho IDE مسار المعاينة المناسب اعتماداً على الملف واللغة المفتوحة. لمعاينة الويب افتح ملف HTML من مجلد المشروع.',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, height: 1.5),
-              ),
-              const SizedBox(height: 10),
-              TextButton.icon(
-                onPressed: openLanguagePreview,
-                icon: const Icon(Icons.language_rounded),
-                label: const Text('فتح معاينة الويب / اللغة'),
-              ),
-            ],
-          )),
+                label: const Text('تشغيل المشروع الآن'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF6D4AE8),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                ),
+              )),
+            ]),
+          ),
+          const SizedBox(height: 20),
+          _dashboardSectionTitle(Icons.tune_rounded, 'أدوات التجربة'),
+          const SizedBox(height: 10),
+          action(
+            icon: Icons.preview_rounded,
+            title: 'معاينة جميع اللغات',
+            subtitle: 'افتح المعاينة المناسبة للملف واللغة الحالية',
+            color: violet,
+            onTap: openLanguagePreview,
+          ),
+          const SizedBox(height: 9),
+          action(
+            icon: Icons.language_rounded,
+            title: 'معاينة الويب',
+            subtitle: 'شاهد صفحات HTML وجرّب تصميمها',
+            color: cyan,
+            onTap: openLanguagePreview,
+          ),
+          const SizedBox(height: 9),
+          action(
+            icon: Icons.flutter_dash,
+            title: 'البناء ومحرك Flutter',
+            subtitle: 'فحص بيئة البناء وإنشاء APK',
+            color: green,
+            onTap: openFlutterPreview,
+          ),
+          const SizedBox(height: 9),
+          action(
+            icon: Icons.memory_rounded,
+            title: 'محركات ومترجمات اللغات',
+            subtitle: 'إدارة بيئات التشغيل اللازمة لمشاريعك',
+            color: const Color(0xFFFBBF24),
+            onTap: _openLanguageRuntimes,
+          ),
+          const SizedBox(height: 16),
+          _dashboardPanel(child: Row(children: [
+            const Icon(Icons.tips_and_updates_outlined, color: cyan, size: 20),
+            const SizedBox(width: 10),
+            const Expanded(child: Text(
+              'يمكنك الرجوع إلى المحرر في أي وقت لتعديل الكود ثم إعادة التشغيل.',
+              style: TextStyle(color: Color(0xFFB9C8DC), fontSize: 11, height: 1.45),
+            )),
+            IconButton(
+              tooltip: 'فتح المحرر',
+              onPressed: _openEditorWorkspace,
+              icon: const Icon(Icons.code_rounded, color: violet),
+            ),
+          ])),
         ],
       ),
     );
@@ -7277,9 +7366,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               boxShadow: const [BoxShadow(color: Color(0x26038BCE), blurRadius: 22, offset: Offset(0, 8))],
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('ابدأ رحلتك في عالم البرمجة', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+              const Text('مساحة تطويرك، من الكود إلى التطبيق', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
-              const Text('أهلاً بك في Bisho IDE — بيئة تطوير متكاملة بين يديك', style: TextStyle(color: Color(0xFFC5D8EF), fontSize: 11, height: 1.4)),
+              const Text('حرّر مشروعك، عاين النتيجة، شغّله وابنِ تطبيقك من مكان واحد.', style: TextStyle(color: Color(0xFFC5D8EF), fontSize: 11, height: 1.5)),
               const SizedBox(height: 15),
               FilledButton.icon(
                 onPressed: _openEditorWorkspace,
@@ -7369,11 +7458,28 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return Container(
       color: const Color(0xFF070812),
       child: ListView(
-        padding: EdgeInsets.fromLTRB(pageHorizontalPadding, 18, pageHorizontalPadding, 28),
+        padding: EdgeInsets.fromLTRB(pageHorizontalPadding, 16, pageHorizontalPadding, 30),
         children: [
-        const Text('إدارة المشاريع', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 5),
-        const Text('أنشئ مشاريعك وافتحها ونظّم ملفاتها ونسخها الاحتياطية من مكان واحد.', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
+        Container(
+          padding: const EdgeInsets.all(17),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: const LinearGradient(
+              begin: Alignment.topRight, end: Alignment.bottomLeft,
+              colors: [Color(0xFF30215F), Color(0xFF172B43)],
+            ),
+            border: Border.all(color: const Color(0x448B5CF6)),
+          ),
+          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(Icons.folder_special_rounded, color: Color(0xFF38BDF8), size: 23),
+              SizedBox(width: 9),
+              Text('مشاريعك البرمجية', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            ]),
+            SizedBox(height: 7),
+            Text('افتح مشروعاً قائماً أو أنشئ مساحة عمل جديدة، ثم انتقل مباشرة إلى التحرير والتجربة.',
+              style: TextStyle(color: Color(0xFFC5D8EF), fontSize: 11, height: 1.5)),
+          ]),
         const SizedBox(height: 16),
         _dashboardPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('إجراءات المشاريع', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
@@ -8939,14 +9045,22 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           border: Border.all(color: action.color.withValues(alpha: .38)),
           boxShadow: [BoxShadow(color: action.color.withValues(alpha: .10), blurRadius: 12)]),
         constraints: const BoxConstraints(minHeight: 104),
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
         child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(action.icon, size: 27, color: action.color),
+          Container(
+            width: 46, height: 46,
+            decoration: BoxDecoration(
+              color: action.color.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            alignment: Alignment.center,
+            child: Icon(action.icon, size: 25, color: action.color),
+          ),
           const SizedBox(height: 6),
           Flexible(child: Text(action.label, maxLines: 2, softWrap: true,
             overflow: TextOverflow.visible, textAlign: TextAlign.center,
             style: const TextStyle(color: Color(0xFFEAF2FF),
-              fontSize: 10, height: 1.16, fontWeight: FontWeight.w600))),
+              fontSize: 10.5, height: 1.25, fontWeight: FontWeight.w700))),
         ]),
       ),
     ),
