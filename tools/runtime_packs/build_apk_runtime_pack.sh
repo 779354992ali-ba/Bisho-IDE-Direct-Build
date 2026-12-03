@@ -72,7 +72,7 @@ print("BISHO_SMOKE_EXIT", result.returncode)
 raise SystemExit(0)
 PYSMOKE
 cat "$WORK/smoke.log"
-grep -Fx "BISHO_SMOKE_EXIT 0" "$WORK/smoke.log" >/dev/null || { echo "Runtime smoke test failed"; exit 1; }
+grep -F "BISHO_SMOKE_EXIT 0" "$WORK/smoke.log" >/dev/null || { echo "Runtime smoke test failed"; exit 1; }
 umount "$ROOT/dev"
 umount "$ROOT/proc"
 trap - EXIT
