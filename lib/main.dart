@@ -7484,6 +7484,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  // Kept as a reusable legacy projects layout; not currently in the active navigation.
+  // ignore: unused_element
   Widget _buildProjectsSection() {
     const violet = Color(0xFF8B5CF6);
     const cyan = Color(0xFF38BDF8);
