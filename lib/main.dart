@@ -7321,7 +7321,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   contentPadding: EdgeInsets.zero,
                   leading: const CircleAvatar(backgroundColor: Color(0x228B5CF6), child: Icon(Icons.folder_rounded, color: violet)),
                   title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(item['openedAt']?.isNotEmpty == true ? 'آخر فتح: ${item['openedAt']!.replaceFirst('T', ' ').split('.').first}' : 'مشروع محفوظ', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                  subtitle: Text(item['openedAt']?.isNotEmpty == true ? 'آخر فتح: ${item['openedAt']!.replaceFirst('T', ' ').split('.').first}' : 'مشروع محفوظ', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   trailing: const Icon(Icons.chevron_left_rounded, color: Color(0xFF94A3B8)),
                   onTap: () => _openRememberedProject(uri, name),
                 );
@@ -8368,10 +8368,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: const Color(0xFF0E1022),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        side: BorderSide(color: Color(0x338B5CF6)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, refreshSheet) => SafeArea(
@@ -8507,22 +8507,22 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Widget _dashboardPanel({required Widget child}) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xFF131629),
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0x14FFFFFF), width: 1),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant, width: 1),
     ),
     child: child,
   );
 
   Widget _dashboardToolCard(_DashboardAction action) => Material(
-    color: const Color(0xFF131629),
+    color: Theme.of(context).colorScheme.surface,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
     clipBehavior: Clip.antiAlias,
     child: InkWell(onTap: action.onTap, borderRadius: BorderRadius.circular(19),
       child: Container(
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(19),
           gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [action.color.withValues(alpha: .17), const Color(0xFF181C32), const Color(0xFF0E1022)]),
+            colors: [action.color.withValues(alpha: .13), Theme.of(context).colorScheme.surfaceContainerHigh, Theme.of(context).colorScheme.surface]),
           border: Border.all(color: action.color.withValues(alpha: .38)),
           boxShadow: [BoxShadow(color: action.color.withValues(alpha: .10), blurRadius: 12)]),
         constraints: const BoxConstraints(minHeight: 104),
@@ -8532,7 +8532,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           const SizedBox(height: 6),
           Flexible(child: Text(action.label, maxLines: 2, softWrap: true,
             overflow: TextOverflow.visible, textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFFEAF2FF),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface,
               fontSize: 10, height: 1.16, fontWeight: FontWeight.w600))),
         ]),
       ),
@@ -8549,7 +8549,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Widget _dashboardProjectCard({required IconData icon, required String title,
     required String subtitle, required VoidCallback onTap, required Color accent}) =>
     Material(
-      color: const Color(0xFF131629),
+      color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -8565,7 +8565,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           child: Row(children: [
             Container(width: 42, height: 42,
               decoration: BoxDecoration(
-                color: const Color(0xFF202541),
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(icon, color: accent, size: 23),
@@ -8573,11 +8573,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             const SizedBox(width: 11),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFFE5EDF7),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface,
                   fontWeight: FontWeight.w700, fontSize: 12)),
               const SizedBox(height: 4),
               Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 10)),
             ])),
             Icon(Icons.chevron_left_rounded, color: accent),
           ]),
@@ -9450,11 +9450,11 @@ class _BishoSettingsScreenState extends State<BishoSettingsScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFF070812),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: const Text('الإعدادات'),
-          backgroundColor: const Color(0xFF0E1022),
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
           elevation: 0,
           scrolledUnderElevation: 0,
           shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
@@ -9535,7 +9535,7 @@ class _BishoSettingsScreenState extends State<BishoSettingsScreen> {
                   valueListenable: BishoThemeController.mode,
                   builder: (context, mode, _) => SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(Icons.dark_mode_rounded, color: Color(0xFFA78BFA)),
+                    secondary: Icon(Icons.dark_mode_rounded, color: Theme.of(context).colorScheme.primary),
                     title: const Text('الوضع الداكن'),
                     subtitle: Text(mode == ThemeMode.dark ? 'مفعّل' : 'غير مفعّل',
                       style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
