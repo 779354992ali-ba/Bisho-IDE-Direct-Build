@@ -7,8 +7,7 @@ on:
       - feature/unified-language-preview
       - redesign/seven-core-ide-workspace
     paths:
-      - "tools/runtime_packs/build_lua_pack.sh"
-      - "tools/runtime_packs/validate_manifest.py"
+      - "tools/runtime_packs/**"
       - ".github/workflows/build-lua-runtime-pack.yml"
   push:
     branches:
