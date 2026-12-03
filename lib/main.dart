@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
 import 'package:flutter_highlight/themes/monokai-sublime.dart';
+import 'package:flutter_highlight/themes/github.dart';
 
 import 'package:highlight/languages/dart.dart' as dart_lang;
 import 'package:highlight/languages/python.dart' as python_lang;
@@ -4402,7 +4403,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ]),
           ),
           Expanded(child: CodeTheme(
-            data: CodeThemeData(styles: monokaiSublimeTheme),
+            data: CodeThemeData(
+                  styles: Theme.of(context).brightness == Brightness.dark
+                      ? monokaiSublimeTheme
+                      : githubTheme,
+                ),
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: CodeField(
