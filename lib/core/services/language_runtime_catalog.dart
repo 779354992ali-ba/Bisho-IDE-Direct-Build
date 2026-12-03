@@ -35,7 +35,7 @@ class LanguageRuntimeCatalog {
     LanguageRuntimeDescriptor(id:'dart',name:'Dart SDK',description:'يحتاج حزمة ARM64 مستقلة متوافقة مع بيئة Android.',estimatedSize:'80–160 MB',state:RuntimeReleaseState.preparing),
     LanguageRuntimeDescriptor(id:'kotlin',name:'Kotlin 2.5',description:'مترجم Kotlin/JVM 2.5.0 مع JDK 17 معزول.',estimatedSize:'180–300 MB',state:RuntimeReleaseState.available,packageNames:['kotlin-compiler-2.5.0'],license:'Apache-2.0'),
     LanguageRuntimeDescriptor(id:'swift',name:'Swift',description:'حزمة Swift الرسمية لا تتوافق مباشرة مع بيئة Alpine الحالية.',estimatedSize:'150–300 MB',state:RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell 7.5',description:'مفسر PowerShell 7.5.4 مع بيئة .NET 9 المعزولة.',estimatedSize:'45–90 MB',state:RuntimeReleaseState.available,packageNames:['powershell'],license:'MIT'),
+    LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell',description:'نسخة ARM64 المتاحة تعتمد glibc ولا تتوافق حالياً مع Alpine musl.',estimatedSize:'70–150 MB',state:RuntimeReleaseState.preparing),
   ];
   static LanguageRuntimeDescriptor? byId(String id) {
     for (final runtime in runtimes) { if (runtime.id == id) return runtime; }
