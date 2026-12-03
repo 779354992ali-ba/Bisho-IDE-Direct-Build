@@ -22,7 +22,7 @@ The validator checks declared byte size, SHA-256, archive member paths, special 
 
 A future pack recipe must pin every upstream input and produce a clean runtime prefix. Do not use the app's installed rootfs as a mutable build workspace. Do not include APK database files. Keep each runtime in its own prefix and declare libc/ABI dependencies in its manifest.
 
-No runtime binaries are published by this phase.
+The CI workflow publishes immutable runtime-pack assets only after the complete ARM64 build matrix and Lua build pass for the same commit.
 
  
 ## Python 3.12 ARM64 pack
