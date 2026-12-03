@@ -4482,6 +4482,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _PaletteCommand(title: 'إدارة GitHub', description: 'ربط الحساب ورفع مشروع Flutter', icon: Icons.account_tree_rounded, run: _openGitHubManager, keywords: 'git github repository push'),
       _PaletteCommand(title: 'Flutter Widget Inspector', description: 'استعراض شجرة Widgets والتنقل للأسطر', icon: Icons.account_tree_rounded, run: _openWidgetTreeInspector, keywords: 'widget tree inspector flutter'),
       _PaletteCommand(title: 'مدير حزم Flutter وDart', description: 'البحث في pub.dev وإدارة dependencies', icon: Icons.inventory_2_rounded, run: _openFlutterPackageManager, keywords: 'pub package dependencies pub.dev'),
+      _PaletteCommand(title: 'معاينة وتشغيل الملف الحالي', description: 'فتح معاينة اللغة أو مخرجات التنفيذ', icon: Icons.preview_rounded, run: openLanguagePreview, keywords: 'preview run execute current file'),
+      _PaletteCommand(title: 'تشغيل المشروع كاملاً', description: 'تشغيل واجهة الويب أو مشروع Flutter أو نقطة تشغيل اللغة', icon: Icons.play_circle_fill_rounded, run: _runProject, keywords: 'run project launch app'),
       _PaletteCommand(title: 'مترجمات ومحركات اللغات', description: 'إدارة محركات التشغيل الاختيارية', icon: Icons.memory_rounded, run: _openLanguageRuntimes, keywords: 'compiler runtime python node java c cpp'),
       _PaletteCommand(title: 'مساعد الكود المحلي', description: 'شرح وفحص وتحسين وأمان دون اتصال', icon: Icons.smart_toy_rounded, run: _openLocalCodeAssistant, keywords: 'local assistant ai explain debug security'),
       _PaletteCommand(title: 'حفظ الملف', description: 'حفظ التعديلات الحالية', icon: Icons.save_rounded, run: saveCurrentToDisk, keywords: 'save'),
@@ -6047,6 +6049,23 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('حسناً'),
           ),
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              Navigator.push(
+                context,
+                _DarkPageRoute(
+                  builder: (_) => WebCodeRunnerScreen(
+                    code: activeTab.controller.text,
+                    fileName: activeTab.fileName,
+                    mode: 'source',
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.visibility_outlined),
+            label: const Text('عرض الكود'),
+          ),
           FilledButton.icon(
             onPressed: () {
               Navigator.pop(dialogContext);
@@ -7026,6 +7045,16 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
+                    ),
+                    IconButton(
+                      onPressed: openLanguagePreview,
+                      icon: const Icon(Icons.preview_rounded, color: Color(0xFF38BDF8)),
+                      tooltip: 'معاينة وتشغيل الملف الحالي',
+                    ),
+                    IconButton(
+                      onPressed: _runProject,
+                      icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF34D399)),
+                      tooltip: 'تشغيل المشروع كاملاً',
                     ),
                     IconButton(
                       onPressed: saveCurrentToDisk,
