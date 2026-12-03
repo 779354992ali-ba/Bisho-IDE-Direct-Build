@@ -103,7 +103,7 @@ class LanguageRuntimeService {
       }
 
       if (await partial.exists()) await partial.delete();
-      final sink = partial.openWrite();
+      final sink = partialFile.openWrite();
       var received = 0;
       try {
         await for (final chunk in response.timeout(
@@ -125,8 +125,8 @@ class LanguageRuntimeService {
         await sink.close();
       }
       _throwIfCancelled();
-      if (received != total || !await partial.exists() ||
-          await partial.length() != total) {
+      if (received != total || !await partialFile.exists() ||
+          await partialFile.length() != total) {
         throw StateError('حجم تنزيل Alpine غير مطابق للحجم المعلن.');
       }
 
@@ -139,7 +139,7 @@ class LanguageRuntimeService {
       }
       _throwIfCancelled();
       if (await archive.exists()) await archive.delete();
-      await partial.rename(archive.path);
+      await partialFile.rename(archiveFile.path);
 
       onProgress?.call('فك بيئة اللغات والتحقق منها...', received, total);
       final result = await _channel.invokeMapMethod<Object?, Object?>(
@@ -436,10 +436,12 @@ class LanguageRuntimeService {
       if (fileName.isEmpty || fileName.contains('/') || fileName.contains('..')) {
         throw const FormatException('اسم ملف حزمة المحرك غير آمن.');
       }
-      archive = File('${downloads.path}/$fileName');
-      partial = File('${downloads.path}/$fileName.part');
-      if (await archive.exists()) await archive.delete();
-      if (await partial.exists()) await partial.delete();
+      final archiveFile = File('${downloads.path}/$fileName');
+      final partialFile = File('${downloads.path}/$fileName.part');
+      archive = archiveFile;
+      partial = partialFile;
+      if (await archiveFile.exists()) await archiveFile.delete();
+      if (await partialFile.exists()) await partialFile.delete();
 
       onProgress?.call('تنزيل حزمة $runtimeId...', 0, total);
       final request = await client.getUrl(archiveUrl);
@@ -486,7 +488,7 @@ class LanguageRuntimeService {
         throw StateError('حجم حزمة المحرك غير مكتمل.');
       }
       onProgress?.call('التحقق من SHA-256 لحزمة $runtimeId...', received, total);
-      final actualSha = (await sha256.bind(partial.openRead()).first).toString();
+      final actualSha = (await sha256.bind(partialFile.openRead()).first).toString();
       if (actualSha != expectedSha) {
         throw const FormatException('فشلت مطابقة SHA-256 لحزمة المحرك؛ تم رفض الملف.');
       }
@@ -511,8 +513,10 @@ class LanguageRuntimeService {
     } finally {
       if (identical(_activeClient, client)) _activeClient = null;
       client.close(force: true);
-      if (partial != null && await partial.exists()) await partial.delete();
-      if (archive != null && await archive.exists()) await archive.delete();
+      final partialFile = partial;
+      final archiveFile = archive;
+      if (partialFile != null && await partialFile.exists()) await partialFile.delete();
+      if (archiveFile != null && await archiveFile.exists()) await archiveFile.delete();
     }
   }
 
