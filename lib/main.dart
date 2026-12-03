@@ -5870,6 +5870,35 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<void> openLanguagePreview() async {
     final tab = activeTab;
+
+    // Route Dart files in Flutter projects to the existing Flutter workspace.
+    if (LanguageEngineManager.extensionOf(tab.fileName) == 'dart' &&
+        projectUri != null && projectUri!.isNotEmpty) {
+      try {
+        final root = await safFiles.getItem(projectUri!);
+        if (root != null && root.isDir) {
+          final pubspec = await safFiles.findChild(
+            parentUri: root.uri,
+            name: 'pubspec.yaml',
+          );
+          if (pubspec != null && !pubspec.isDir) {
+            final manifest = utf8.decode(
+              await safFiles.readFile(pubspec.uri),
+              allowMalformed: true,
+            );
+            if (RegExp(r'^\\s*flutter\\s*:', multiLine: true)
+                .hasMatch(manifest)) {
+              openFlutterPreview();
+              return;
+            }
+          }
+        }
+      } catch (error) {
+        showMessage('تعذر التحقق من مشروع Flutter: $error');
+        return;
+      }
+    }
+
     final engine = LanguageEngineManager.engineForFile(tab.fileName);
 
     switch (engine) {
@@ -7043,6 +7072,20 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       );
                     }).toList(),
                     onChanged: changeLanguage,
+                  ),
+                  IconButton(
+                    tooltip: 'معاينة وتشغيل الملف الحالي',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: openLanguagePreview,
+                    icon: const Icon(Icons.preview_rounded,
+                      color: Color(0xFF38BDF8), size: 21),
+                  ),
+                  IconButton(
+                    tooltip: 'تشغيل المشروع كاملاً',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _runProject,
+                    icon: const Icon(Icons.play_circle_fill_rounded,
+                      color: Color(0xFF34D399), size: 22),
                   ),
                 ],
               ),
