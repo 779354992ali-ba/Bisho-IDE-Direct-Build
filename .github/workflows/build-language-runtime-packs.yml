@@ -62,8 +62,58 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  build-kotlin:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build Kotlin 2.5.0 with isolated JDK 17
+        run: |
+          docker run --rm --privileged \
+            -e GITHUB_SHA="$GITHUB_SHA" \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            alpine:3.23 \
+            sh -ec 'apk add --no-cache curl unzip python3 tar; sh tools/runtime_packs/build_kotlin_pack.sh'
+      - name: Upload Kotlin runtime pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: bisho-runtime-kotlin-android-arm64-musl
+          path: |
+            dist/runtime-packs/kotlin-2.5.0-android-linux-aarch64-musl.tar.gz
+            dist/runtime-packs/runtime-manifest-kotlin.json
+            dist/runtime-packs/kotlin-apk-packages.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  build-powershell:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build PowerShell 7.5.4 for ARM64 musl
+        run: |
+          docker run --rm --privileged \
+            -e GITHUB_SHA="$GITHUB_SHA" \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            alpine:3.23 \
+            sh -ec 'apk add --no-cache python3 tar; sh tools/runtime_packs/build_powershell_pack.sh'
+      - name: Upload PowerShell runtime pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: bisho-runtime-powershell-android-arm64-musl
+          path: |
+            dist/runtime-packs/powershell-7.5.4-android-linux-aarch64-musl.tar.gz
+            dist/runtime-packs/runtime-manifest-powershell.json
+            dist/runtime-packs/powershell-apk-packages.txt
+          if-no-files-found: error
+          retention-days: 30
+
   publish-runtime-release:
-    needs: build-runtime
+    needs: [build-runtime, build-kotlin, build-powershell]
     if: github.event_name == 'push' && github.ref == 'refs/heads/feature/runtime-packs-architecture'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -120,8 +170,8 @@ jobs:
           tag = "runtime-packs-alpine-3.23-" + os.environ["HEAD_SHA"]
           base = "https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/" + tag
           manifests = sorted(root.glob("runtime-manifest-*.json"))
-          if len(manifests) != 11:
-              raise SystemExit(f"Expected 11 runtime manifests (10 matrix + Lua), found {len(manifests)}")
+          if len(manifests) != 13:
+              raise SystemExit(f"Expected 13 runtime manifests (10 matrix + Lua + Kotlin + PowerShell), found {len(manifests)}")
           runtimes = {}
           for path in manifests:
               data = json.loads(path.read_text())
@@ -135,7 +185,7 @@ jobs:
                   "version": data["version"],
                   "archive_sha256": data["archive"]["sha256"]
               }
-          expected = {"lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet"}
+          expected = {"lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet","kotlin","powershell"}
           if set(runtimes) != expected:
               raise SystemExit(f"Runtime catalog mismatch: missing={sorted(expected-set(runtimes))}, extra={sorted(set(runtimes)-expected)}")
           (root / "runtime-catalog.json").write_text(json.dumps({
