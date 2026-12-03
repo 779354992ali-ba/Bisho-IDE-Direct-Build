@@ -7255,7 +7255,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Color(0xFFD9E7FA), fontSize: 13)),
               const SizedBox(height: 5),
-              const Text('عدّل ملفات مشروعك، شغّله، وافحص النتيجة ثم كرر التجربة.',
+              const Text('شغّل الملف النشط أو عاين مشروع الويب. يعتمد التنفيذ على المحرك المتاح لنوع الملف.',
                 style: TextStyle(color: Color(0xFFB9C8DC), fontSize: 11, height: 1.5)),
               const SizedBox(height: 14),
               SizedBox(width: double.infinity, child: FilledButton.icon(
@@ -7351,7 +7351,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 children: [
                   const Text('طرفية المشروع', style: TextStyle(
                     fontSize: 15, fontWeight: FontWeight.w900)),
-                  Text(projectName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  Text('أوامر إدارة الملفات · $projectName',
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
                 ],
               )),
