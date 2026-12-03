@@ -32,6 +32,8 @@ mkdir -p "$ROOT" "$OUT"
 set -- $(python3 -c 'import json,sys;print(" ".join(json.loads(sys.argv[1])["packages"]))' "$PROFILE_JSON")
 apk --root "$ROOT" --initdb --keys-dir /etc/apk/keys --no-cache --repositories-file /etc/apk/repositories add "$@"
 
+# Capture the exact resolved package versions before removing build-time APK state.
+apk --root "$ROOT" info -v | sort > "$OUT/$ID-apk-packages.txt"
 # APK's package database and download caches are build-time only; never ship them.
 rm -rf "$ROOT/lib/apk" "$ROOT/etc/apk" "$ROOT/var/cache/apk" "$ROOT/var/lib/apk"
 mkdir -p "$ROOT/tmp"
