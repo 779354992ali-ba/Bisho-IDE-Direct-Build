@@ -12,7 +12,7 @@ case "$(uname -m)" in aarch64|arm64) ;; *) echo "ERROR: native ARM64 runner requ
 rm -rf "$WORK" "$ROOT"
 mkdir -p "$WORK" "$ROOT" "$OUT"
 apk add --no-cache curl unzip python3 tar
-apk --root "$ROOT" --initdb --keys-dir /etc/apk/keys --no-cache --repositories-file /etc/apk/repositories add busybox openjdk17-jdk
+apk --root "$ROOT" --initdb --keys-dir /etc/apk/keys --no-cache --repositories-file /etc/apk/repositories add busybox bash openjdk17-jdk
 curl --fail --location --retry 3 "$SOURCE_URL" -o "$WORK/kotlin.zip"
 echo "$SOURCE_SHA256  $WORK/kotlin.zip" | sha256sum -c -
 mkdir -p "$WORK/unpacked"
