@@ -842,7 +842,7 @@ class MainActivity : FlutterActivity() {
                 }
             }
             for ((entry, linkPath) in links) {
-                val linkName = entry.linkName.replace('\\\\', '/')
+                val linkName = entry.linkName.replace('\\', '/')
                 if (linkName.isBlank() || linkName.contains('\u0000') || linkName.startsWith("/")) {
                     throw SecurityException("رابط TAR مطلق أو غير صالح: $linkName")
                 }
