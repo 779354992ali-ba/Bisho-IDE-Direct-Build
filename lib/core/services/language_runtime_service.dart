@@ -240,19 +240,27 @@ class LanguageRuntimeService {
     try {
       onProgress?.call('جلب فهرس حزم المحركات...', 0, 0);
       final catalogText = await _getText(client, _runtimeCatalogUrl);
-      final catalog = jsonDecode(catalogText);
-      if (catalog is! Map || catalog['schema_version'] != 1 ||
-          catalog['platform'] is! Map ||
-          catalog['platform']['architecture'] != 'aarch64' ||
-          catalog['libc'] != 'musl' || catalog['runtimes'] is! Map) {
+      final decodedCatalog = jsonDecode(catalogText);
+      if (decodedCatalog is! Map<String, dynamic>) {
+        throw const FormatException('فهرس حزم المحركات ليس JSON صالحاً.');
+      }
+      final catalog = decodedCatalog;
+      final catalogPlatform = catalog['platform'];
+      final runtimeCatalog = catalog['runtimes'];
+      if (catalog['schema_version'] != 1 ||
+          catalogPlatform is! Map<String, dynamic> ||
+          catalogPlatform['os'] != 'android-linux' ||
+          catalogPlatform['architecture'] != 'aarch64' ||
+          catalog['libc'] != 'musl' ||
+          runtimeCatalog is! Map<String, dynamic>) {
         throw const FormatException('فهرس حزم المحركات غير صالح أو غير متوافق.');
       }
       final releaseTag = catalog['release_tag']?.toString() ?? '';
       if (releaseTag.isEmpty || !RegExp(r'^runtime-packs-alpine-3\.23-[a-f0-9]{40}$').hasMatch(releaseTag)) {
         throw const FormatException('وسم إصدار حزم المحركات غير صالح.');
       }
-      final runtime = (catalog['runtimes'] as Map)[runtimeId];
-      if (runtime is! Map || runtime['manifest_url'] is! String) {
+      final runtime = runtimeCatalog[runtimeId];
+      if (runtime is! Map<String, dynamic> || runtime['manifest_url'] is! String) {
         throw StateError('لا توجد حزمة منشورة للمحرك $runtimeId.');
       }
       final manifestUrl = Uri.parse(runtime['manifest_url'] as String);
@@ -264,8 +272,10 @@ class LanguageRuntimeService {
       onProgress?.call('جلب تعريف محرك $runtimeId...', 0, 0);
       final manifestText = await _getText(client, manifestUrl.toString());
       final decoded = jsonDecode(manifestText);
-      if (decoded is! Map) throw const FormatException('تعريف المحرك ليس JSON صالحاً.');
-      final manifest = Map<String, dynamic>.from(decoded);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('تعريف المحرك ليس JSON صالحاً.');
+      }
+      final manifest = decoded;
       final version = manifest['version']?.toString() ?? '';
       final expectedPrefix = '/opt/bisho/runtimes/$runtimeId/$version';
       final platform = manifest['platform'];
@@ -276,21 +286,21 @@ class LanguageRuntimeService {
       if (manifest['schema_version'] != 1 ||
           manifest['runtime_id'] != runtimeId ||
           version.isEmpty ||
-          platform is! Map ||
+          platform is! Map<String, dynamic> ||
           platform['os'] != 'android-linux' ||
           platform['architecture'] != 'aarch64' ||
           manifest['libc'] != 'musl' ||
           manifest['abi'] != 'alpine-musl-aarch64' ||
-          install is! Map ||
+          install is! Map<String, dynamic> ||
           install['prefix'] != expectedPrefix ||
           install['strip_components'] != 0 ||
-          execution is! Map ||
+          execution is! Map<String, dynamic> ||
           execution['command'] is! String ||
           !(execution['command'] as String).startsWith('$expectedPrefix/') ||
-          smoke is! Map ||
+          smoke is! Map<String, dynamic> ||
           smoke['command'] is! String ||
           !(smoke['command'] as String).startsWith('$expectedPrefix/') ||
-          archiveMeta is! Map ||
+          archiveMeta is! Map<String, dynamic> ||
           archiveMeta['format'] != 'tar.gz') {
         throw const FormatException('Manifest المحرك لا يطابق عقد Bisho Runtime Pack.');
       }
