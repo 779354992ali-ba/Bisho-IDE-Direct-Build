@@ -47,7 +47,6 @@ profile = json.loads(raw)
 raise SystemExit(subprocess.run(["chroot", root, command, *profile["args"]]).returncode)
 PYSMOKE
 cat "$WORK/smoke.log"
-apk --root "$ROOT" info -v | sort > "$OUT/$ID-apk-packages.txt"
 
 tar --sort=name --mtime='UTC 2020-01-01' --owner=0 --group=0 --numeric-owner \
   -czf "$ARCHIVE" -C "$STAGE" "opt/bisho/runtimes/$ID/$VERSION"
