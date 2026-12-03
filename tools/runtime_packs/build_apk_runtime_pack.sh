@@ -93,6 +93,10 @@ if p["id"] == "go":
 if p["id"] == "java":
  env["JAVA_HOME"]=prefix+"/usr/lib/jvm/java-17-openjdk"
  env["LD_LIBRARY_PATH"] += ":"+prefix+"/usr/lib/jvm/java-17-openjdk/lib/server"
+if p["id"] == "dotnet":
+ env["DOTNET_ROOT"]="/usr/lib/dotnet"
+ env["DOTNET_CLI_HOME"]="/tmp/dotnet-home"
+ env["HOME"]="/tmp/dotnet-home"
  env["LD_LIBRARY_PATH"] += ":"+env["JAVA_HOME"]+"/lib/server"
 manifest={
  "schema_version":1,"runtime_id":p["id"],"display_name":p["display_name"],"version":p["version"],
