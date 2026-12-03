@@ -99,7 +99,10 @@
       "packages": [
         "busybox",
         "rust",
-        "cargo"
+        "cargo",
+        "gcc",
+        "musl-dev",
+        "binutils"
       ],
       "command": "/usr/bin/rustc",
       "extensions": [
@@ -118,7 +121,9 @@
         "busybox",
         "clang21",
         "lld21",
-        "musl-dev"
+        "musl-dev",
+        "libstdc++",
+        "libgcc"
       ],
       "command": "/usr/bin/clang-21",
       "extensions": [
