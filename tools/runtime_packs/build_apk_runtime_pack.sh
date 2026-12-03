@@ -92,6 +92,7 @@ if p["id"] == "go":
  env["GOTOOLCHAIN"]="local"
 if p["id"] == "java":
  env["JAVA_HOME"]=prefix+"/usr/lib/jvm/java-17-openjdk"
+ env["LD_LIBRARY_PATH"] += ":"+prefix+"/usr/lib/jvm/java-17-openjdk/lib/server"
  env["LD_LIBRARY_PATH"] += ":"+env["JAVA_HOME"]+"/lib/server"
 manifest={
  "schema_version":1,"runtime_id":p["id"],"display_name":p["display_name"],"version":p["version"],
