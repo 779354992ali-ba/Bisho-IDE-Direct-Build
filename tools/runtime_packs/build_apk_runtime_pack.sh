@@ -67,7 +67,8 @@ python3 - "$ROOT" "$COMMAND" "$PROFILE_JSON" <<'PYSMOKE' > "$WORK/smoke.log" 2>&
 import json, subprocess, sys
 root, command, raw = sys.argv[1:]
 profile = json.loads(raw)
-result = subprocess.run(["chroot", root, command, *profile["args"]])
+env_args = [f"{key}={value}" for key, value in profile.get("env", {}).items()]
+result = subprocess.run(["chroot", root, "/usr/bin/env", *env_args, command, *profile["args"]])
 print("BISHO_SMOKE_EXIT", result.returncode)
 raise SystemExit(0)
 PYSMOKE
@@ -94,10 +95,9 @@ if p["id"] == "java":
  env["JAVA_HOME"]=prefix+"/usr/lib/jvm/java-17-openjdk"
  env["LD_LIBRARY_PATH"] += ":"+prefix+"/usr/lib/jvm/java-17-openjdk/lib/server"
 if p["id"] == "dotnet":
- env["DOTNET_ROOT"]="/usr/lib/dotnet"
- env["DOTNET_CLI_HOME"]="/tmp/dotnet-home"
- env["HOME"]="/tmp/dotnet-home"
- env["LD_LIBRARY_PATH"] += ":"+env["JAVA_HOME"]+"/lib/server"
+ env["DOTNET_ROOT"]=prefix+"/usr/lib/dotnet"
+ env["DOTNET_CLI_HOME"]=prefix+"/tmp/dotnet-home"
+ env["HOME"]=prefix+"/tmp/dotnet-home"
 manifest={
  "schema_version":1,"runtime_id":p["id"],"display_name":p["display_name"],"version":p["version"],
  "platform":{"os":"android-linux","architecture":"aarch64"},"libc":"musl","abi":"alpine-musl-aarch64",
