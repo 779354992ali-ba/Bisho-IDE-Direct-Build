@@ -7304,14 +7304,41 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Widget _buildTerminalWorkspace() {
     return Container(
-      color: const Color(0xFF070812),
+      color: const Color(0xFF080B18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Text('الطرفية',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 13, 16, 12),
+            decoration: const BoxDecoration(
+              color: Color(0xFF101629),
+              border: Border(bottom: BorderSide(color: Color(0x2238BDF8))),
+            ),
+            child: Row(children: [
+              Container(
+                width: 40, height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0x2238BDF8),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.terminal_rounded, color: Color(0xFF38BDF8)),
+              ),
+              const SizedBox(width: 11),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('طرفية المشروع', style: TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w900)),
+                  Text(projectName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                ],
+              )),
+              IconButton(
+                tooltip: 'فتح المحرر',
+                onPressed: _openEditorWorkspace,
+                icon: const Icon(Icons.code_rounded, color: Color(0xFFA78BFA)),
+              ),
+            ]),
           ),
           Expanded(
             child: BishoTerminalPanel(
