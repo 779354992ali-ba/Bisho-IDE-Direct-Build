@@ -51,7 +51,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "bash" to PackSpec("3.23", "bin/bash"),
         "dotnet" to PackSpec("3.23", "usr/bin/dotnet"),
         "kotlin" to PackSpec("2.5.0", "kotlinc/bin/kotlinc"),
-        "powershell" to PackSpec("7.5.4", "usr/bin/pwsh")
     )
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
@@ -64,7 +63,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "clang" to Spec(listOf("clang21", "lld21", "musl-dev", "libstdc++", "libgcc"), "clang-21 --version && clang++-21 --version", "Apache-2.0 WITH LLVM-exception"),
         "dotnet" to Spec(listOf("dotnet10-sdk"), "dotnet --info", "MIT"),
         "kotlin" to Spec(listOf("openjdk17-jdk"), "kotlinc -version", "Apache-2.0"),
-        "powershell" to Spec(listOf("powershell"), "pwsh --version", "MIT"),
         "lua" to Spec(listOf("lua5.4"), "lua -v", "MIT"),
         "perl" to Spec(listOf("perl"), "perl -v", "Artistic-1.0 OR GPL-1.0-or-later"),
         "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later")
@@ -488,7 +486,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "bash" -> "sh"
             "dotnet" -> "cs"
             "kotlin" -> "kt"
-            "powershell" -> "ps1"
             else -> throw IllegalArgumentException("لا يوجد مشغل ملف معتمد لهذا المحرك.")
         }
         val javaType = if (runtimeId == "java") {
@@ -533,7 +530,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 "perl" -> "perl " + quote(guestSource)
                 "bash" -> "bash " + quote(guestSource)
                 "kotlin" -> "kotlinc " + quote(guestSource) + " -include-runtime -d " + quote(guestExecutable + ".jar") + " && java -jar " + quote(guestExecutable + ".jar")
-                "powershell" -> "pwsh -NoLogo -NoProfile -File " + quote(guestSource)
                 "dotnet" -> {
                     val project = "/tmp/bisho-dotnet-" + java.util.UUID.randomUUID().toString().replace("-", "")
                     "mkdir -p " + quote(project) + " && cp " + quote(guestSource) + " " + quote(project + "/Program.cs") +
@@ -550,7 +546,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 when (runtimeId) {
                     "java" -> environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
                     "go" -> environment.append("export GOROOT=").append(quote("$runtimePrefix/usr/lib/go")).append("; export GOTOOLCHAIN=local; export CGO_ENABLED=0; ")
-                    "dotnet", "powershell" -> environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
+                    "dotnet" -> environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
                     "kotlin" -> {
                         environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
                         environment.append("export KOTLIN_HOME=").append(quote("$runtimePrefix/kotlinc")).append("; ")
