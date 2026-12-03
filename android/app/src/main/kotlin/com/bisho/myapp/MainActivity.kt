@@ -161,13 +161,14 @@ class MainActivity : FlutterActivity() {
                         val manifestJson = call.argument<String>("manifestJson")
                         executeBackgroundTask {
                             try {
-                                if (runtimeId.isNullOrBlank() || action.isNullOrBlank() || manifestJson.isNullOrBlank()) {
+                                if (runtimeId.isNullOrBlank() || action.isNullOrBlank() ||
+                                    (action in listOf("install", "update") && manifestJson.isNullOrBlank())) {
                                     throw IllegalArgumentException("بيانات حزمة محرك اللغة غير مكتملة.")
                                 }
                                 val operation = when (action) {
                                     "install", "update" -> {
                                         if (archivePath.isNullOrBlank()) throw IllegalArgumentException("ملف حزمة المحرك غير موجود.")
-                                        installLanguageRuntimePack(archivePath, manifestJson)
+                                        installLanguageRuntimePack(archivePath, manifestJson.orEmpty())
                                     }
                                     "verify" -> languageRuntimeHost.verifyRuntimePack("", runtimeId)
                                     "remove" -> languageRuntimeHost.removeRuntimePack(runtimeId)
