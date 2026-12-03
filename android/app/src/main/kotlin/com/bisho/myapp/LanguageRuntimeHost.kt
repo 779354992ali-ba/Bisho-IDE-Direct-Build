@@ -349,13 +349,16 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             2
         ).first == 0
 
-    /** Python uses the same isolated source-file runner as every other runtime. */
-    fun executePython(source: String): Map<String, Any> =
-        executeRuntime("python", source, "main.py")
-
-
-    /** Execute a single source file using an explicitly installed Alpine ARM64 runtime. */
-    fun executeRuntime(runtimeId: String, source: String, fileName: String): Map<String, Any> {
+    /**
+     * Canonical language execution path, based on the proven Python runner:
+     * app-private temporary source file, mode 0600, /tmp bind mount, and the
+     * existing isolated PRoot/Alpine run() host. Only the guest command varies.
+     */
+    fun executePython(
+        source: String,
+        runtimeId: String = "python",
+        originalFileName: String = "main.py"
+    ): Map<String, Any> {
         val spec = specs[runtimeId]
             ?: throw IllegalArgumentException("محرك اللغة غير متاح للتشغيل: " + runtimeId)
         if (runtimeId == "dotnet") {
@@ -393,7 +396,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "ruby" -> "rb"
             "go" -> "go"
             "rust" -> "rs"
-            "clang" -> when (fileName.substringAfterLast('.', "").lowercase()) {
+            "clang" -> when (originalFileName.substringAfterLast('.', "").lowercase()) {
                 "cc", "cpp", "cxx", "hh", "hpp", "hxx" -> "cpp"
                 else -> "c"
             }
@@ -457,6 +460,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             executable.delete()
         }
     }
+
+    /** Backward-compatible alias; all callers ultimately use the Python execution path. */
+    fun executeRuntime(runtimeId: String, source: String, fileName: String): Map<String, Any> =
+        executePython(source, runtimeId, fileName)
 
     private val webServerProcess = AtomicReference<Process?>(null)
     private val webServerScript = AtomicReference<File?>(null)

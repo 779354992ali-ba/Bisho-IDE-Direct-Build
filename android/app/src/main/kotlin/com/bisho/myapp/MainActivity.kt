@@ -178,18 +178,20 @@ class MainActivity : FlutterActivity() {
                     }
                     "executePython" -> {
                         val source = call.argument<String>("source")
+                        val runtimeId = call.argument<String>("runtimeId") ?: "python"
+                        val fileName = call.argument<String>("fileName") ?: "main.py"
                         executeBackgroundTask {
                             try {
-                                if (source == null) throw IllegalArgumentException("لم يصل كود Python للتنفيذ.")
-                                val execution = languageRuntimeHost.executePython(source)
+                                if (source == null) throw IllegalArgumentException("لم يصل كود المصدر للتنفيذ.")
+                                val execution = languageRuntimeHost.executePython(source, runtimeId, fileName)
                                 runOnUiThread { result.success(execution) }
                             } catch (error: Exception) {
                                 runOnUiThread {
                                     result.success(mapOf(
                                         "success" to false,
                                         "exitCode" to -1,
-                                        "output" to (error.message ?: "تعذر تشغيل ملف Python."),
-                                        "runtime" to "python3"
+                                        "output" to (error.message ?: "تعذر تشغيل الملف."),
+                                        "runtime" to runtimeId
                                     ))
                                 }
                             }

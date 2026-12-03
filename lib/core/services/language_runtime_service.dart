@@ -187,12 +187,22 @@ class LanguageRuntimeService {
     return result ?? const <Object?, Object?>{};
   }
 
-  /// Python and every other compiled/interpreted language share one
-  /// native execution path and the same isolated Alpine ARM64 PRoot rootfs.
+  /// Python's proven native execution path is the canonical path for every
+  /// language. Runtime-specific differences are limited to command and suffix.
   Future<Map<Object?, Object?>> executePython(String source) =>
-      executeRuntime(runtimeId: 'python', source: source, fileName: 'main.py');
+      executeLanguage(source: source, runtimeId: 'python', fileName: 'main.py');
 
   Future<Map<Object?, Object?>> executeRuntime({
+    required String runtimeId,
+    required String source,
+    required String fileName,
+  }) => executeLanguage(
+        source: source,
+        runtimeId: runtimeId,
+        fileName: fileName,
+      );
+
+  Future<Map<Object?, Object?>> executeLanguage({
     required String runtimeId,
     required String source,
     required String fileName,
@@ -209,7 +219,7 @@ class LanguageRuntimeService {
       throw const LanguageRuntimeException('حجم ملف المصدر غير صالح (الحد الأقصى 512 KB).');
     }
     final result = await _channel.invokeMapMethod<Object?, Object?>(
-      'executeRuntime',
+      'executePython',
       {'runtimeId': runtimeId, 'source': source, 'fileName': fileName},
     );
     if (result == null) {

@@ -12,7 +12,7 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  test('Python execution is routed through the shared runtime method', () async {
+  test('Python execution uses the canonical Python native method', () async {
     MethodCall? received;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -27,7 +27,7 @@ void main() {
 
     final result = await LanguageRuntimeService().executePython('print(42)');
 
-    expect(received?.method, 'executeRuntime');
+    expect(received?.method, 'executePython');
     expect(received?.arguments, {
       'runtimeId': 'python',
       'source': 'print(42)',
@@ -37,7 +37,7 @@ void main() {
     expect(result['output'], '42\n');
   });
 
-  test('shared runtime API accepts Python alongside other local runtimes', () async {
+  test('other languages are routed through the canonical Python native method', () async {
     MethodCall? received;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -46,12 +46,12 @@ void main() {
     });
 
     await LanguageRuntimeService().executeRuntime(
-      runtimeId: 'python',
+      runtimeId: 'node',
       source: 'print("ok")',
       fileName: 'main.py',
     );
 
     expect(received?.method, 'executeRuntime');
-    expect((received?.arguments as Map)['runtimeId'], 'python');
+    expect((received?.arguments as Map)['runtimeId'], 'node');
   });
 }
