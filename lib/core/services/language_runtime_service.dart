@@ -329,7 +329,7 @@ class LanguageRuntimeService {
     required String fileName,
   }) async {
     const supported = <String>{
-      'python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash',
+      'python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash', 'dotnet',
     };
     if (!supported.contains(runtimeId)) {
       throw LanguageRuntimeException('لا يوجد مشغل معتمد للمحرك: $runtimeId');
