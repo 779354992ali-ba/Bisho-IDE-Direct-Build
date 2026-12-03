@@ -87,6 +87,9 @@ p=json.loads(sys.argv[1]); prefix=sys.argv[2]; archive=pathlib.Path(sys.argv[3])
 raw=archive.read_bytes()
 env=dict(p.get("env",{}))
 env["LD_LIBRARY_PATH"]=prefix+"/usr/lib"
+if p["id"] == "go":
+ env["GOROOT"]=prefix+"/usr/lib/go"
+ env["GOTOOLCHAIN"]="local"
 if p["id"] == "java":
  env["JAVA_HOME"]=prefix+"/usr/lib/jvm/java-17-openjdk"
  env["LD_LIBRARY_PATH"] += ":"+env["JAVA_HOME"]+"/lib/server"
