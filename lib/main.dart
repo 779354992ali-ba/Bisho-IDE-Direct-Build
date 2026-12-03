@@ -6947,7 +6947,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ? null
             : NavigationBar(
                 height: 64,
-                backgroundColor: const Color(0xFF131629),
+                backgroundColor: const Color(0xFF101426),
                 indicatorColor: const Color(0x338B5CF6),
                 selectedIndex: _bottomNavigationIndex,
                 onDestinationSelected: _onBottomNavigationSelected,
@@ -6958,19 +6958,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     label: 'الرئيسية',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.folder_copy_outlined),
-                    selectedIcon: Icon(Icons.folder_copy_rounded, color: Color(0xFFA78BFA)),
-                    label: 'المشاريع',
+                    icon: Icon(Icons.code_outlined),
+                    selectedIcon: Icon(Icons.code_rounded, color: Color(0xFFA78BFA)),
+                    label: 'المحرر',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.school_outlined),
-                    selectedIcon: Icon(Icons.school_rounded, color: Color(0xFFA78BFA)),
-                    label: 'الأكاديمية',
+                    icon: Icon(Icons.play_circle_outline_rounded),
+                    selectedIcon: Icon(Icons.play_circle_fill_rounded, color: Color(0xFF34D399)),
+                    label: 'التشغيل',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings_rounded, color: Color(0xFFA78BFA)),
-                    label: 'الإعدادات',
+                    icon: Icon(Icons.terminal_rounded),
+                    selectedIcon: Icon(Icons.terminal, color: Color(0xFF38BDF8)),
+                    label: 'الطرفية',
                   ),
                 ],
               ),
@@ -7119,38 +7119,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Widget _buildPrimarySection(EditorTab tab) {
     switch (_bottomNavigationIndex) {
-      case 1:
-        return _buildProjectsSection();
       case 2:
-        return ProgrammingLearningScreen(
-          onOpenInEditor: (language, fileName, code) async {
-            if (!mounted) return;
-            setState(() {
-              tabs.add(createTab(fileName: fileName, language: language, code: code));
-              activeIndex = tabs.length - 1;
-              status = 'تم فتح مشروع التعلم في المحرر';
-              _showEditorWorkspace = true;
-              _bottomNavigationIndex = 0;
-            });
-            saveTabStateSilently();
-          },
-        );
+        return _buildRunWorkspace();
       case 3:
-        return BishoSettingsScreen(
-          initialFontSize: _editorFontSize,
-          initialExplorerVisible: explorerVisible,
-          onSaveWorkspace: (fontSize, showExplorer) async {
-            if (!mounted) return;
-            setState(() {
-              _editorFontSize = fontSize.clamp(10.0, 24.0).toDouble();
-              explorerVisible = showExplorer;
-            });
-            await _saveEditorPreferences();
-          },
-          onOpenBuildSettings: openFlutterPreview,
-          onAbout: _showEditorInfoDialog,
-          onLanguageGuide: _showLanguageCapabilities,
-        );
+        return _buildTerminalWorkspace();
       default:
         return _buildHomeSection(tab);
     }
@@ -7160,16 +7132,109 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if (!mounted) return;
     setState(() {
       _showEditorWorkspace = true;
-      _bottomNavigationIndex = 0;
+      _bottomNavigationIndex = 1;
     });
   }
 
   void _selectPrimarySection(int index) {
     if (!mounted) return;
     setState(() {
-      _showEditorWorkspace = false;
+      _showEditorWorkspace = index == 1;
       _bottomNavigationIndex = index;
     });
+  }
+
+  Widget _buildRunWorkspace() {
+    const accent = Color(0xFF38BDF8);
+    return Container(
+      color: const Color(0xFF070812),
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Text('تشغيل ومعاينة المشروع',
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          const Text('جرّب مشروعك، افحص النتيجة، ثم عدّل الكود وأعد التشغيل.',
+              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+          const SizedBox(height: 18),
+          _dashboardPanel(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('المشروع النشط',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              Text(projectName,
+                  style: const TextStyle(color: accent, fontSize: 13)),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: openLanguagePreview,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('تشغيل المشروع ومعاينته'),
+              ),
+              const SizedBox(height: 9),
+              OutlinedButton.icon(
+                onPressed: openFlutterPreview,
+                icon: const Icon(Icons.flutter_dash_rounded),
+                label: const Text('البناء ومحرك Flutter'),
+              ),
+              const SizedBox(height: 9),
+              OutlinedButton.icon(
+                onPressed: _openLanguageRuntimes,
+                icon: const Icon(Icons.memory_rounded),
+                label: const Text('محركات ومترجمات اللغات'),
+              ),
+            ],
+          )),
+          const SizedBox(height: 14),
+          _dashboardPanel(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('المعاينة حسب نوع المشروع',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              const Text(
+                'يختار Bisho IDE مسار المعاينة المناسب اعتماداً على الملف واللغة المفتوحة. لمعاينة الويب افتح ملف HTML من مجلد المشروع.',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, height: 1.5),
+              ),
+              const SizedBox(height: 10),
+              TextButton.icon(
+                onPressed: openLanguagePreview,
+                icon: const Icon(Icons.language_rounded),
+                label: const Text('فتح معاينة الويب / اللغة'),
+              ),
+            ],
+          )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTerminalWorkspace() {
+    return Container(
+      color: const Color(0xFF070812),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Text('الطرفية',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          ),
+          Expanded(
+            child: BishoTerminalPanel(
+              files: safFiles,
+              projectUri: projectUri,
+              projectName: projectName,
+              onOpenFile: (file, parentUri) => openProjectFile(
+                file,
+                parentUri,
+                closeOverlay: false,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildHomeSection(EditorTab tab) {
@@ -7182,12 +7247,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         ? (screenWidth - 1000) / 2
         : screenWidth > 680 ? 28.0 : 14.0;
     final tools = <_DashboardAction>[
-      _DashboardAction(Icons.code_rounded, 'محرر الأكواد', _openEditorWorkspace, violet),
-      _DashboardAction(Icons.play_circle_fill_rounded, 'معاينة وتشغيل المشاريع', openLanguagePreview, green),
-      _DashboardAction(Icons.school_rounded, 'الأكاديمية التعليمية', () => _selectPrimarySection(2), amber),
-      _DashboardAction(Icons.memory_rounded, 'المترجمات والمحركات', _openLanguageRuntimes, violet),
-      _DashboardAction(Icons.folder_copy_rounded, 'إدارة الملفات والمشاريع', () => _selectPrimarySection(1), amber),
-      _DashboardAction(Icons.grid_view_rounded, 'المزيد من الأدوات', _openCommandPalette, cyan),
+      _DashboardAction(Icons.code_rounded, 'المحرر', _openEditorWorkspace, violet),
+      _DashboardAction(Icons.preview_rounded, 'معاينة جميع اللغات', openLanguagePreview, green),
+      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', () => _selectPrimarySection(2), cyan),
+      _DashboardAction(Icons.flutter_dash_rounded, 'البناء ومحرك Flutter', openFlutterPreview, violet),
+      _DashboardAction(Icons.language_rounded, 'معاينة الويب', openLanguagePreview, green),
+      _DashboardAction(Icons.terminal_rounded, 'الطرفية', () => _selectPrimarySection(3), amber),
+      _DashboardAction(Icons.memory_rounded, 'محركات ومترجمات اللغات', _openLanguageRuntimes, violet),
     ];
     return Container(
       color: const Color(0xFF070812),
