@@ -4482,6 +4482,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _PaletteCommand(title: 'إدارة GitHub', description: 'ربط الحساب ورفع مشروع Flutter', icon: Icons.account_tree_rounded, run: _openGitHubManager, keywords: 'git github repository push'),
       _PaletteCommand(title: 'Flutter Widget Inspector', description: 'استعراض شجرة Widgets والتنقل للأسطر', icon: Icons.account_tree_rounded, run: _openWidgetTreeInspector, keywords: 'widget tree inspector flutter'),
       _PaletteCommand(title: 'مدير حزم Flutter وDart', description: 'البحث في pub.dev وإدارة dependencies', icon: Icons.inventory_2_rounded, run: _openFlutterPackageManager, keywords: 'pub package dependencies pub.dev'),
+      _PaletteCommand(title: 'معاينة وتشغيل الملف الحالي', description: 'فتح معاينة اللغة أو مخرجات التنفيذ', icon: Icons.preview_rounded, run: openLanguagePreview, keywords: 'preview run execute current file'),
+      _PaletteCommand(title: 'تشغيل المشروع كاملاً', description: 'تشغيل واجهة الويب أو مشروع Flutter أو نقطة تشغيل اللغة', icon: Icons.play_circle_fill_rounded, run: _runProject, keywords: 'run project launch app'),
       _PaletteCommand(title: 'مترجمات ومحركات اللغات', description: 'إدارة محركات التشغيل الاختيارية', icon: Icons.memory_rounded, run: _openLanguageRuntimes, keywords: 'compiler runtime python node java c cpp'),
       _PaletteCommand(title: 'مساعد الكود المحلي', description: 'شرح وفحص وتحسين وأمان دون اتصال', icon: Icons.smart_toy_rounded, run: _openLocalCodeAssistant, keywords: 'local assistant ai explain debug security'),
       _PaletteCommand(title: 'حفظ الملف', description: 'حفظ التعديلات الحالية', icon: Icons.save_rounded, run: saveCurrentToDisk, keywords: 'save'),
@@ -5813,7 +5815,35 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       // Choose conventional Python entrypoints first, then another executable
       // source file whose runtime is available in the language runtime catalog.
-      var entry = byName('main.py') ?? byName('app.py') ?? byName('run.py');
+      // Prefer the file currently open in the editor when it is part of
+      // this project and has a real execution route. This avoids selecting
+      // an unrelated source file from a multi-language workspace.
+      _SafTreeEntry? entry;
+      final activeFileUri = activeTab.fileUri;
+      if (activeFileUri != null) {
+        for (final item in files) {
+          if (item.uri == activeFileUri &&
+              (LanguageEngineManager.extensionOf(item.name) == 'py' ||
+                  LanguageEngineManager.runtimeIdForFile(item.name) != null)) {
+            entry = item;
+            break;
+          }
+        }
+      }
+
+      entry ??= byName('main.py') ?? byName('app.py') ?? byName('run.py');
+      const preferredEntrypoints = <String>[
+        'main.js', 'index.js', 'app.js', 'server.js',
+        'Main.java', 'main.c', 'main.cpp', 'main.go', 'main.rs',
+        'index.php', 'main.php', 'main.rb', 'main.lua', 'main.pl',
+        'main.sh', 'main.bash',
+      ];
+      if (entry == null) {
+        for (final name in preferredEntrypoints) {
+          entry = byName(name);
+          if (entry != null) break;
+        }
+      }
       if (entry == null) {
         for (final item in files) {
           if (LanguageEngineManager.extensionOf(item.name) == 'py' ||
@@ -5870,6 +5900,35 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<void> openLanguagePreview() async {
     final tab = activeTab;
+
+    // Route Dart files in Flutter projects to the existing Flutter workspace.
+    if (LanguageEngineManager.extensionOf(tab.fileName) == 'dart' &&
+        projectUri != null && projectUri!.isNotEmpty) {
+      try {
+        final root = await safFiles.getItem(projectUri!);
+        if (root != null && root.isDir) {
+          final pubspec = await safFiles.findChild(
+            parentUri: root.uri,
+            name: 'pubspec.yaml',
+          );
+          if (pubspec != null && !pubspec.isDir) {
+            final manifest = utf8.decode(
+              await safFiles.readFile(pubspec.uri),
+              allowMalformed: true,
+            );
+            if (RegExp(r'^\\s*flutter\\s*:', multiLine: true)
+                .hasMatch(manifest)) {
+              openFlutterPreview();
+              return;
+            }
+          }
+        }
+      } catch (error) {
+        showMessage('تعذر التحقق من مشروع Flutter: $error');
+        return;
+      }
+    }
+
     final engine = LanguageEngineManager.engineForFile(tab.fileName);
 
     switch (engine) {
@@ -6017,6 +6076,23 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('حسناً'),
+          ),
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              Navigator.push(
+                context,
+                _DarkPageRoute(
+                  builder: (_) => WebCodeRunnerScreen(
+                    code: activeTab.controller.text,
+                    fileName: activeTab.fileName,
+                    mode: 'source',
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.visibility_outlined),
+            label: const Text('عرض الكود'),
           ),
           FilledButton.icon(
             onPressed: () {
@@ -6999,6 +7075,16 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       ),
                     ),
                     IconButton(
+                      onPressed: openLanguagePreview,
+                      icon: const Icon(Icons.preview_rounded, color: Color(0xFF38BDF8)),
+                      tooltip: 'معاينة وتشغيل الملف الحالي',
+                    ),
+                    IconButton(
+                      onPressed: _runProject,
+                      icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF34D399)),
+                      tooltip: 'تشغيل المشروع كاملاً',
+                    ),
+                    IconButton(
                       onPressed: saveCurrentToDisk,
                       icon: const Icon(Icons.save),
                       tooltip: 'حفظ الملف',
@@ -7043,6 +7129,20 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       );
                     }).toList(),
                     onChanged: changeLanguage,
+                  ),
+                  IconButton(
+                    tooltip: 'معاينة وتشغيل الملف الحالي',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: openLanguagePreview,
+                    icon: const Icon(Icons.preview_rounded,
+                      color: Color(0xFF38BDF8), size: 21),
+                  ),
+                  IconButton(
+                    tooltip: 'تشغيل المشروع كاملاً',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _runProject,
+                    icon: const Icon(Icons.play_circle_fill_rounded,
+                      color: Color(0xFF34D399), size: 22),
                   ),
                 ],
               ),

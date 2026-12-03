@@ -5,6 +5,7 @@ on:
     branches:
       - ui/visual-refresh-phase-1-theme
       - redesign/seven-core-ide-workspace
+      - feature/unified-language-preview
     paths:
       - '**'
       - '.github/workflows/ui-release-apk.yml'
@@ -104,7 +105,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build one production release APK
-        run: flutter build apk --release --build-number 1000345 --build-name 1.0.345 --no-pub
+        run: flutter build apk --release --build-number 1000346 --build-name 1.0.346 --no-pub
 
       - name: Verify package, upgrade version, signature, alignment, and ARM64 payload
         shell: bash
@@ -117,7 +118,7 @@ jobs:
           ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)"
           test -x "$AAPT" && test -x "$APKSIGNER" && test -x "$ZIPALIGN"
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='1000345' versionName='1.0.345'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='1000346' versionName='1.0.346'"
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libproot.so'
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libflutter.so'
           unzip -p "$APK" lib/arm64-v8a/libproot.so > build/apk-libproot.so
@@ -147,8 +148,8 @@ jobs:
             echo "commit=${GITHUB_SHA}"
             echo "ref=${GITHUB_REF}"
             echo "package=com.bisho.myapp"
-            echo "version_name=1.0.345"
-            echo "version_code=1000345"
+            echo "version_name=1.0.346"
+            echo "version_code=1000346"
             echo "proot_source_run=46925649215 (verified existing artifact; not rebuilt)"
           } > BUILD_INFO.txt
           ls -lh app-release.apk SHA256SUMS.txt BUILD_INFO.txt
@@ -156,7 +157,7 @@ jobs:
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bisho-IDE-Release-APK-1.0.345
+          name: Bisho-IDE-Release-APK-1.0.346
           path: |
             build/release-artifact/app-release.apk
             build/release-artifact/SHA256SUMS.txt
