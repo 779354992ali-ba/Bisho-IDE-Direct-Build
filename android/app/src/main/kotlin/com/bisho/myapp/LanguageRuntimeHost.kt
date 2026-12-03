@@ -60,7 +60,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "ruby" to Spec(listOf("ruby"), "ruby --version", "Ruby AND BSD-2-Clause AND MIT"),
         "go" to Spec(listOf("go"), "go version", "BSD-3-Clause"),
         "rust" to Spec(listOf("rust", "cargo"), "rustc --version && cargo --version", "Apache-2.0 OR MIT"),
-        "clang" to Spec(listOf("clang21", "lld21", "musl-dev", "libstdc++", "libgcc"), "clang-21 --version && clang++-21 --version", "Apache-2.0 WITH LLVM-exception"),
+        "clang" to Spec(listOf("clang21", "musl-dev", "libstdc++", "libgcc", "binutils"), "clang-21 --version && clang++-21 --version", "Apache-2.0 WITH LLVM-exception"),
         "dotnet" to Spec(listOf("dotnet10-sdk"), "dotnet --info", "MIT"),
         "kotlin" to Spec(listOf("openjdk17-jdk"), "kotlinc -version", "Apache-2.0"),
         "lua" to Spec(listOf("lua5.4"), "lua -v", "MIT"),
