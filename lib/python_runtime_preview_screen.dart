@@ -99,10 +99,10 @@ class _PythonRuntimePreviewScreenState
   Widget build(BuildContext context) {
     final succeeded = _exitCode == 0;
     return Scaffold(
-      backgroundColor: const Color(0xFF070812),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0E1022),
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
         title: Text(widget.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
@@ -290,10 +290,10 @@ class _PythonWebPreviewScreenState extends State<PythonWebPreviewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF070812),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0E1022),
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
         title: const Text('معاينة واجهة Python'),
         actions: [
           IconButton(
