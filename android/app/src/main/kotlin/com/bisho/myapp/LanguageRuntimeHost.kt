@@ -428,10 +428,19 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         return mapOf("success" to true, "report" to report.toString(), "tests" to results)
     }
 
+    private fun pythonPackCommand(command: String): String {
+        val prefix = "/opt/bisho/runtimes/python/3.12"
+        return "export PATH=" + quote("$prefix/usr/bin:$prefix/bin") + ":\\$PATH; " +
+            "export LD_LIBRARY_PATH=" + quote("$prefix/usr/lib") + ":\\$LD_LIBRARY_PATH; " +
+            "export PYTHONHOME=" + quote("$prefix/usr") + "; " +
+            "export PYTHONNOUSERSITE=1; export PIP_BREAK_SYSTEM_PACKAGES=1; " + command
+    }
+
     private fun pythonRuntimeAvailable(): Boolean =
-        rootfsInstalled() && run(
-            "python3 --version && python3 -m pip --version && python3 -c 'import ssl, sqlite3, venv'",
-            2
+        rootfsInstalled() && isRuntimePackInstalled("python") && run(
+            pythonPackCommand("python3 --version && python3 -m pip --version && python3 -c 'import ssl, sqlite3, venv'"),
+            2,
+            ensureApkState = false
         ).first == 0
 
     /**
@@ -599,9 +608,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("محرك Python غير جاهز. ثبّت Python ثم أعد المحاولة.")
         }
         // Flask is installed once into the app-private Alpine Python environment.
-        if (run("python3 -c 'import flask' ", 2).first != 0) {
+        if (run(pythonPackCommand("python3 -c 'import flask'"), 2, ensureApkState = false).first != 0) {
             prepareNetwork()
-            val installFlask = run("python3 -m pip install --break-system-packages flask", 8)
+            val installFlask = run(pythonPackCommand("python3 -m pip install flask"), 8, ensureApkState = false)
             if (installFlask.first != 0) {
                 throw IllegalStateException(
                     "تعذر تجهيز Flask لمعاينة الواجهة.\n" + installFlask.second.takeLast(5000)
@@ -636,7 +645,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         for (host in listOf("/dev", "/proc")) {
             if (File(host).exists()) command.addAll(4, listOf("-b", host))
         }
-        command.addAll(listOf("/bin/sh", "-lc", "python3 " + quote("/tmp/" + scriptFile.name)))
+        command.addAll(listOf("/bin/sh", "-lc", pythonPackCommand("python3 " + quote("/tmp/" + scriptFile.name))))
         val process = try {
             ProcessBuilder(command).redirectErrorStream(true).apply {
                 environment()["HOME"] = "/root"
