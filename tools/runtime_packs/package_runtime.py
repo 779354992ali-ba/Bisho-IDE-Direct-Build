@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import stat
 import tarfile
 from pathlib import Path, PurePosixPath
@@ -70,14 +71,17 @@ def main():
     parser.add_argument("--output-dir", required=True, type=Path)
     args = parser.parse_args()
 
-    if not args.runtime_id.replace("-", "").isalnum() or args.runtime_id.lower() != args.runtime_id:
-        parser.error("runtime-id must be lowercase alphanumeric with optional hyphens")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,31}", args.runtime_id):
+        parser.error("runtime-id must be 2-32 lowercase letters, digits, or hyphens")
+    command_relative = PurePosixPath(args.command)
+    if command_relative.is_absolute() or ".." in command_relative.parts:
+        parser.error("command must be a relative path inside prefix-dir")
     if not args.version or "/" in args.version or ".." in args.version:
         parser.error("version must be a simple path-safe version string")
     prefix = args.prefix_dir.resolve(strict=True)
     if not prefix.is_dir():
         parser.error("prefix-dir must be a directory")
-    command = prefix / args.command
+    command = prefix / command_relative
     if not command.is_file() or not os.access(command, os.X_OK):
         parser.error(f"command is missing or not executable: {command}")
     try:
@@ -99,7 +103,7 @@ def main():
 
     archive_size = archive_path.stat().st_size
     archive_sha = digest(archive_path)
-    absolute_command = "/" + (archive_root / PurePosixPath(args.command)).as_posix()
+    absolute_command = "/" + (archive_root / command_relative).as_posix()
     manifest = {
         "schema_version": 1,
         "runtime_id": args.runtime_id,
