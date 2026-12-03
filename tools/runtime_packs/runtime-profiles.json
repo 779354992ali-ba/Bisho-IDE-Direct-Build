@@ -152,7 +152,7 @@
       "packages": [
         "bash"
       ],
-      "command": "/usr/bin/bash",
+      "command": "/bin/bash",
       "extensions": [
         ".sh",
         ".bash"
