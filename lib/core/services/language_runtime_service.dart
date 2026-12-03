@@ -187,21 +187,10 @@ class LanguageRuntimeService {
     return result ?? const <Object?, Object?>{};
   }
 
-  Future<Map<Object?, Object?>> executePython(String source) async {
-    if (utf8.encode(source).length > 512 * 1024) {
-      throw const LanguageRuntimeException(
-        'ملف Python أكبر من الحد المسموح للتشغيل (512 KB).',
-      );
-    }
-    final result = await _channel.invokeMapMethod<Object?, Object?>(
-      'executePython',
-      {'source': source},
-    );
-    if (result == null) {
-      throw const LanguageRuntimeException('لم يصل رد من محرك Python.');
-    }
-    return result;
-  }
+  /// Python and every other compiled/interpreted language share one
+  /// native execution path and the same isolated Alpine ARM64 PRoot rootfs.
+  Future<Map<Object?, Object?>> executePython(String source) =>
+      executeRuntime(runtimeId: 'python', source: source, fileName: 'main.py');
 
   Future<Map<Object?, Object?>> executeRuntime({
     required String runtimeId,
@@ -209,7 +198,7 @@ class LanguageRuntimeService {
     required String fileName,
   }) async {
     const supported = <String>{
-      'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash',
+      'python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash',
     };
     if (!supported.contains(runtimeId)) {
       throw LanguageRuntimeException('لا يوجد مشغل معتمد للمحرك: $runtimeId');

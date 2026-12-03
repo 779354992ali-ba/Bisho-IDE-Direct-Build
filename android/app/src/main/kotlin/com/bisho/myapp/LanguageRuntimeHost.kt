@@ -349,41 +349,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             2
         ).first == 0
 
-    /** Execute editor-supplied Python source in the installed Alpine runtime. */
-    fun executePython(source: String): Map<String, Any> {
-        val sourceBytes = source.toByteArray(Charsets.UTF_8)
-        if (sourceBytes.size > 512 * 1024) {
-            throw IllegalArgumentException("ملف Python أكبر من الحد المسموح للتشغيل (512 KB).")
-        }
-        if (!pythonRuntimeAvailable()) {
-            throw IllegalStateException("محرك Python غير جاهز. افتح محركات اللغات وثبّت Python ثم أعد المحاولة.")
-        }
-        if (!temp.exists() && !temp.mkdirs()) {
-            throw IllegalStateException("تعذر إنشاء مساحة مؤقتة لتشغيل Python.")
-        }
-        val scriptFile = File(
-            temp,
-            "editor-${java.util.UUID.randomUUID().toString().replace("-", "")}.py"
-        ).canonicalFile
-        if (!scriptFile.path.startsWith(temp.path + File.separator)) {
-            throw SecurityException("مسار ملف Python المؤقت غير آمن.")
-        }
-        try {
-            scriptFile.writeBytes(sourceBytes)
-            Os.chmod(scriptFile.absolutePath, 0x180) // 0600
-            // The app-private temp directory is already bind-mounted at guest /tmp.
-            // Running from a file avoids command-line size limits and shell injection.
-            val result = run("python3 ${quote("/tmp/" + scriptFile.name)}", 2)
-            return mapOf(
-                "success" to (result.first == 0),
-                "exitCode" to result.first,
-                "output" to result.second,
-                "runtime" to "python3"
-            )
-        } finally {
-            scriptFile.delete()
-        }
-    }
+    /** Python uses the same isolated source-file runner as every other runtime. */
+    fun executePython(source: String): Map<String, Any> =
+        executeRuntime("python", source, "main.py")
 
 
     /** Execute a single source file using an explicitly installed Alpine ARM64 runtime. */
@@ -402,11 +370,17 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalArgumentException("حجم الملف يتجاوز الحد المسموح للتشغيل (512 KB).")
         }
         val packages = spec.packages.joinToString(" ") { quote(it) }
-        if (run("apk info -e " + packages + " >/dev/null 2>&1", 2).first != 0) {
-            throw IllegalStateException("محرك " + runtimeId + " غير مثبت. افتح صفحة المحركات والمترجمات وثبّته أولاً.")
+        val runtimeReady = if (runtimeId == "python") {
+            pythonRuntimeAvailable()
+        } else {
+            run("apk info -e " + packages + " >/dev/null 2>&1", 2).first == 0
+        }
+        if (!runtimeReady) {
+            throw IllegalStateException("محرك " + runtimeId + " غير مثبت أو غير جاهز. افتح صفحة المحركات والمترجمات وشغّل فحص المحرك.")
         }
 
         val extension = when (runtimeId) {
+            "python" -> "py"
             "node" -> "js"
             "java" -> {
                 val publicType = Regex("""public\s+(?:(?:final|abstract)\s+)?(?:class|record|enum)\s+([A-Za-z_][A-Za-z0-9_]*)""")
@@ -452,6 +426,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             val guestSource = "/tmp/" + sourceFile.name
             val guestExecutable = "/tmp/" + executable.name
             val command = when (runtimeId) {
+                "python" -> "python3 " + quote(guestSource)
                 "node" -> "node " + quote(guestSource)
                 "java" -> {
                     val target = if (javaPackage.isNullOrBlank()) javaType else "$javaPackage.$javaType"
