@@ -35,18 +35,16 @@
       "args": [
         "-version"
       ],
-      "env": {
-        "JAVA_HOME": "/opt/bisho/runtimes/java/17/usr/lib/jvm/java-17-openjdk"
-      }
+      "env": {}
     },
     {
       "id": "php",
       "display_name": "PHP CLI",
       "version": "3.23",
       "packages": [
-        "php83"
+        "php84"
       ],
-      "command": "/usr/bin/php83",
+      "command": "/usr/bin/php84",
       "extensions": [
         ".php"
       ],
@@ -60,7 +58,7 @@
       "display_name": "Ruby",
       "version": "3.23",
       "packages": [
-        "ruby"
+        "ruby-full"
       ],
       "command": "/usr/bin/ruby",
       "extensions": [
@@ -104,20 +102,18 @@
       "args": [
         "--version"
       ],
-      "env": {
-        "CARGO_HOME": "/opt/bisho/runtimes/rust/1.83/.cargo"
-      }
+      "env": {}
     },
     {
       "id": "cpp",
       "display_name": "C/C++ Clang",
       "version": "3.23",
       "packages": [
-        "clang",
-        "lld",
+        "clang21",
+        "lld21",
         "musl-dev"
       ],
-      "command": "/usr/bin/clang",
+      "command": "/usr/bin/clang-21",
       "extensions": [
         ".c",
         ".h",
