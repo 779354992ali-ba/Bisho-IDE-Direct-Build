@@ -6731,7 +6731,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   () => _selectPrimarySection(3)),
                 item(Icons.memory_rounded, 'محركات ومترجمات اللغات',
                   _openLanguageRuntimes),
-              ]
               ],
             ),
           ),
@@ -7530,6 +7529,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             Text('افتح مشروعاً قائماً أو أنشئ مساحة عمل جديدة، ثم انتقل مباشرة إلى التحرير والتجربة.',
               style: TextStyle(color: Color(0xFFC5D8EF), fontSize: 11, height: 1.5)),
           ]),
+        ),
         const SizedBox(height: 16),
         _dashboardPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('إجراءات المشاريع', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
