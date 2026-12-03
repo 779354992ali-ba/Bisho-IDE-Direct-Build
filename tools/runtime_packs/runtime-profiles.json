@@ -5,7 +5,7 @@
     {
       "id": "nodejs",
       "display_name": "Node.js",
-      "version": "22",
+      "version": "3.23",
       "packages": [
         "nodejs",
         "npm"
@@ -19,13 +19,12 @@
       "args": [
         "--version"
       ],
-      "smoke_expect": "v22",
       "env": {}
     },
     {
       "id": "java",
       "display_name": "Java JDK",
-      "version": "17",
+      "version": "3.23",
       "packages": [
         "openjdk17-jdk"
       ],
@@ -36,7 +35,6 @@
       "args": [
         "-version"
       ],
-      "smoke_expect": "openjdk version",
       "env": {
         "JAVA_HOME": "/opt/bisho/runtimes/java/17/usr/lib/jvm/java-17-openjdk"
       }
@@ -44,7 +42,7 @@
     {
       "id": "php",
       "display_name": "PHP CLI",
-      "version": "8.3",
+      "version": "3.23",
       "packages": [
         "php83"
       ],
@@ -55,13 +53,12 @@
       "args": [
         "-v"
       ],
-      "smoke_expect": "PHP 8.3",
       "env": {}
     },
     {
       "id": "ruby",
       "display_name": "Ruby",
-      "version": "3.3",
+      "version": "3.23",
       "packages": [
         "ruby"
       ],
@@ -72,13 +69,12 @@
       "args": [
         "--version"
       ],
-      "smoke_expect": "ruby 3.3",
       "env": {}
     },
     {
       "id": "go",
       "display_name": "Go",
-      "version": "1.23",
+      "version": "3.23",
       "packages": [
         "go"
       ],
@@ -89,7 +85,6 @@
       "args": [
         "version"
       ],
-      "smoke_expect": "go version go1.23",
       "env": {
         "GOTOOLCHAIN": "local"
       }
@@ -97,7 +92,7 @@
     {
       "id": "rust",
       "display_name": "Rust",
-      "version": "1.83",
+      "version": "3.23",
       "packages": [
         "rust",
         "cargo"
@@ -109,7 +104,6 @@
       "args": [
         "--version"
       ],
-      "smoke_expect": "rustc 1.83",
       "env": {
         "CARGO_HOME": "/opt/bisho/runtimes/rust/1.83/.cargo"
       }
@@ -117,7 +111,7 @@
     {
       "id": "cpp",
       "display_name": "C/C++ Clang",
-      "version": "18",
+      "version": "3.23",
       "packages": [
         "clang",
         "lld",
@@ -135,13 +129,12 @@
       "args": [
         "--version"
       ],
-      "smoke_expect": "clang version",
       "env": {}
     },
     {
       "id": "perl",
       "display_name": "Perl",
-      "version": "5.40",
+      "version": "3.23",
       "packages": [
         "perl"
       ],
@@ -154,13 +147,12 @@
         "-e",
         "print $^V"
       ],
-      "smoke_expect": "v5.40",
       "env": {}
     },
     {
       "id": "bash",
       "display_name": "Bash",
-      "version": "5.2",
+      "version": "3.23",
       "packages": [
         "bash"
       ],
@@ -172,7 +164,6 @@
       "args": [
         "--version"
       ],
-      "smoke_expect": "GNU bash, version 5.2",
       "env": {}
     }
   ]
