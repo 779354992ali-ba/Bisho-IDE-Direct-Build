@@ -6813,11 +6813,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ? null
             : Drawer(
                 width: 304,
-                backgroundColor: const Color(0xFF070812),
-                child: Theme(
-                  data: BishoTheme.darkTheme,
-                  child: SafeArea(child: _buildNavigationDrawer()),
-                ),
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                child: SafeArea(child: _buildNavigationDrawer()),
               ),
         appBar: _editorFullScreen ||
                 (!_showEditorWorkspace &&
@@ -6831,7 +6828,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               onPressed: () => Scaffold.of(drawerContext).openDrawer(),
             ),
           ),
-          backgroundColor: const Color(0xFF0E1022),
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
@@ -6940,8 +6938,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ? null
             : NavigationBar(
                 height: 66,
-                backgroundColor: const Color(0xFF131629),
-                indicatorColor: const Color(0x338B5CF6),
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                indicatorColor: Theme.of(context).colorScheme.primary.withValues(alpha: .12),
                 selectedIndex: _bottomNavigationIndex,
                 onDestinationSelected: _onBottomNavigationSelected,
                 destinations: const [
@@ -6998,7 +6996,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ),
               ),
             if (!_editorFullScreen) ...[
-            Theme(data: BishoTheme.darkTheme, child: buildTabBar()),
+            buildTabBar(),
             Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: 10,
@@ -7044,16 +7042,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    child: Theme(
-                      data: BishoTheme.darkTheme,
-                      child: _buildToolsDashboard(tab),
-                    ),
+                    child: _buildToolsDashboard(tab),
                   ),
                 ],
               ),
             ),
             if (!_editorFullScreen && _bottomPanelVisible)
-              Theme(data: BishoTheme.darkTheme, child: buildBottomPanel(tab)),
+              buildBottomPanel(tab),
             if (!_editorFullScreen)
               Container(
               height: 40,
@@ -7148,7 +7143,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _DashboardAction(Icons.memory_rounded, 'محركات ومترجمات اللغات', _openLanguageRuntimes, green),
     ];
     return Container(
-      color: const Color(0xFF070812),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: ListView(
         padding: EdgeInsets.fromLTRB(horizontal, 18, horizontal, 28),
         children: [
@@ -7601,7 +7596,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Widget _dashboardFeatureCard(_DashboardAction action) {
     return Material(
-      color: const Color(0xFF131629),
+      color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -7661,7 +7656,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Widget _dashboardFileStrip(EditorTab tab) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
     decoration: BoxDecoration(
-      color: const Color(0xFF131629),
+      color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(15),
       border: Border.all(color: const Color(0x14FFFFFF)),
     ),
@@ -10279,10 +10274,10 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFF070812),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF131629),
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
           elevation: 0,
           scrolledUnderElevation: 0,
           shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
@@ -10465,7 +10460,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                   padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
                   child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF070812),
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: const Color(0x14FFFFFF)),
                 boxShadow: const [
