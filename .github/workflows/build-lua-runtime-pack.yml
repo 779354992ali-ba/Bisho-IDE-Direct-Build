@@ -2,6 +2,14 @@ name: Build Lua ARM64 Runtime Pack
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - feature/unified-language-preview
+      - redesign/seven-core-ide-workspace
+    paths:
+      - "tools/runtime_packs/build_lua_pack.sh"
+      - "tools/runtime_packs/validate_manifest.py"
+      - ".github/workflows/build-lua-runtime-pack.yml"
   push:
     branches:
       - feature/runtime-packs-architecture
