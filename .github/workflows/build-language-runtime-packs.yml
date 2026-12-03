@@ -82,10 +82,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TRIGGER_EVENT: ${{ github.event_name }}
+          PR_HEAD_BRANCH: ${{ github.event.pull_request.head.ref || '' }}
         run: |
           for attempt in $(seq 1 60); do
             response=$(gh api "repos/$REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100")
-            lua=$(printf '%s' "$response" | jq -c '[.workflow_runs[] | select(.name == "Build Lua ARM64 Runtime Pack" and ((.event == "push") or (.event == "pull_request" and .head_branch == "feature/python-runtime-pack")) )] | sort_by(.run_number) | last')
+            lua=$(printf '%s' "$response" | jq -c --arg event "$TRIGGER_EVENT" --arg branch "$PR_HEAD_BRANCH" '[.workflow_runs[] | select(.name == "Build Lua ARM64 Runtime Pack" and .event == $event and ($event != "pull_request" or .head_branch == $branch))] | sort_by(.run_number) | last')
             if [ "$lua" != "null" ] && [ "$(printf '%s' "$lua" | jq -r .status)" = "completed" ]; then
               conclusion=$(printf '%s' "$lua" | jq -r .conclusion)
               if [ "$conclusion" != "success" ]; then
