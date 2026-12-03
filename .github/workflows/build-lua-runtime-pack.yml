@@ -19,6 +19,7 @@ on:
   push:
     branches:
       - feature/runtime-packs-architecture
+      - feature/python-runtime-pack
     paths:
       - "tools/runtime_packs/**"
       - ".github/workflows/build-lua-runtime-pack.yml"
