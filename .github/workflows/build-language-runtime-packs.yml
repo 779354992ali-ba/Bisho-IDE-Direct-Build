@@ -1,0 +1,50 @@
+name: Build Bisho Language Runtime Packs
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - feature/unified-language-preview
+      - redesign/seven-core-ide-workspace
+    paths:
+      - "tools/runtime_packs/**"
+      - ".github/workflows/build-language-runtime-packs.yml"
+  push:
+    branches:
+      - feature/runtime-packs-architecture
+    paths:
+      - "tools/runtime_packs/**"
+      - ".github/workflows/build-language-runtime-packs.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-runtime:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [nodejs, java, php, ruby, go, rust, cpp, perl, bash]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build isolated runtime pack in Alpine ARM64
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            alpine:3.23 \
+            sh -ec 'apk add --no-cache python3 tar; sh tools/runtime_packs/build_apk_runtime_pack.sh "${{ matrix.runtime }}"'
+
+      - name: Upload validated runtime pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: bisho-runtime-${{ matrix.runtime }}-android-arm64-musl
+          path: |
+            dist/runtime-packs/*-android-linux-aarch64-musl.tar.gz
+            dist/runtime-packs/*-runtime-manifest.json
+          if-no-files-found: error
+          retention-days: 30
