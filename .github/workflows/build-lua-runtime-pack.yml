@@ -32,6 +32,7 @@ jobs:
       - name: Build Lua inside native Alpine ARM64
         run: |
           docker run --rm \
+            -e GITHUB_SHA="$GITHUB_SHA" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             alpine:3.23 \
@@ -40,7 +41,7 @@ jobs:
       - name: Validate manifest and archive integrity
         run: |
           python3 tools/runtime_packs/validate_manifest.py \
-            dist/runtime-packs/lua-runtime-manifest.json \
+            dist/runtime-packs/runtime-manifest-lua.json \
             dist/runtime-packs/lua-5.4.8-android-linux-aarch64-musl.tar.gz
 
       - name: Confirm ELF architecture and runtime smoke test
@@ -64,6 +65,6 @@ jobs:
           name: bisho-runtime-lua-5.4.8-android-arm64-musl
           path: |
             dist/runtime-packs/lua-5.4.8-android-linux-aarch64-musl.tar.gz
-            dist/runtime-packs/lua-runtime-manifest.json
+            dist/runtime-packs/runtime-manifest-lua.json
           if-no-files-found: error
           retention-days: 30
