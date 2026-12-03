@@ -1,6 +1,6 @@
-/// Optional ARM64 language runtimes installed into Bisho's private,
-/// isolated Alpine rootfs. APK repository signatures and package checksums
-/// are verified by Alpine apk; this rootfs is not the Flutter build rootfs.
+/// Optional ARM64 language runtimes. Python retains its canonical Alpine path;
+/// other downloadable languages use prebuilt, SHA-256-verified isolated packs.
+/// Packs never modify the Flutter local build rootfs or the verified PRoot binary.
 enum RuntimeReleaseState { preparing, available }
 
 class LanguageRuntimeDescriptor {
@@ -33,9 +33,9 @@ class LanguageRuntimeCatalog {
     LanguageRuntimeDescriptor(id:'perl',name:'Perl',description:'مفسر Perl وأدواته الأساسية.',estimatedSize:'15–35 MB',state:RuntimeReleaseState.available,packageNames:['perl'],license:'Artistic-1.0 OR GPL-1.0-or-later'),
     LanguageRuntimeDescriptor(id:'bash',name:'Bash',description:'مفسر أوامر Bash مستقل لسكربتات shell.',estimatedSize:'3–8 MB',state:RuntimeReleaseState.available,packageNames:['bash'],license:'GPL-3.0-or-later'),
     LanguageRuntimeDescriptor(id:'dart',name:'Dart SDK',description:'يحتاج حزمة ARM64 مستقلة متوافقة مع بيئة Android.',estimatedSize:'80–160 MB',state:RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(id:'kotlin',name:'Kotlin Compiler',description:'يحتاج حزمة مترجم مستقلة واختبار تشغيل ARM64.',estimatedSize:'70–150 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'kotlin',name:'Kotlin 2.5',description:'مترجم Kotlin/JVM 2.5.0 مع JDK 17 معزول.',estimatedSize:'180–300 MB',state:RuntimeReleaseState.available,packageNames:['kotlin-compiler-2.5.0'],license:'Apache-2.0'),
     LanguageRuntimeDescriptor(id:'swift',name:'Swift',description:'حزمة Swift الرسمية لا تتوافق مباشرة مع بيئة Alpine الحالية.',estimatedSize:'150–300 MB',state:RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell',description:'حزمة ARM64 تحتاج تثبيتاً متوافقاً مع إصدار النظام.',estimatedSize:'80–180 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell 7.5',description:'مفسر PowerShell 7.5.4 مع بيئة .NET 9 المعزولة.',estimatedSize:'45–90 MB',state:RuntimeReleaseState.available,packageNames:['powershell'],license:'MIT'),
   ];
   static LanguageRuntimeDescriptor? byId(String id) {
     for (final runtime in runtimes) { if (runtime.id == id) return runtime; }
