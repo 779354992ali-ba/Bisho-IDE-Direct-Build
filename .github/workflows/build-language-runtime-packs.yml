@@ -37,7 +37,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             alpine:3.23 \
-            sh -ec 'apk add --no-cache python3 tar proot; sh tools/runtime_packs/build_apk_runtime_pack.sh "${{ matrix.runtime }}"'
+            sh -ec 'apk add --no-cache python3 tar; sh tools/runtime_packs/build_apk_runtime_pack.sh "${{ matrix.runtime }}"'
 
       - name: Upload validated runtime pack
         uses: actions/upload-artifact@v4
