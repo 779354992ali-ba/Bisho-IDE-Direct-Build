@@ -36,7 +36,7 @@ apk --root "$ROOT" --initdb --keys-dir /etc/apk/keys --no-cache --repositories-f
 apk --root "$ROOT" info -v | sort > "$OUT/$ID-apk-packages.txt"
 # APK's package database and download caches are build-time only; never ship them.
 rm -rf "$ROOT/lib/apk" "$ROOT/etc/apk" "$ROOT/var/cache/apk" "$ROOT/var/lib/apk"
-mkdir -p "$ROOT/tmp"
+mkdir -p "$ROOT/tmp" "$ROOT/proc" "$ROOT/dev"
 
 # Convert absolute links only when their target is contained in this pack root.
 python3 - "$ROOT" <<'PYLINKS'
@@ -57,17 +57,26 @@ for current, dirs, files in os.walk(root, followlinks=False):
 PYLINKS
 
 COMMAND=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["command"])' "$PROFILE_JSON")
+# Bind proc/dev only for the build-time smoke test; neither mount enters the archive.
+mount --bind /proc "$ROOT/proc"
+mount --bind /dev "$ROOT/dev"
+trap 'umount "$ROOT/dev" 2>/dev/null || true; umount "$ROOT/proc" 2>/dev/null || true' EXIT
+
 # Smoke-test in the isolated root, preserving arguments exactly.
 python3 - "$ROOT" "$COMMAND" "$PROFILE_JSON" <<'PYSMOKE' > "$WORK/smoke.log" 2>&1
 import json, subprocess, sys
 root, command, raw = sys.argv[1:]
 profile = json.loads(raw)
-result = subprocess.run(["proot", "-r", root, "-b", "/proc", "-b", "/dev", "-w", "/", command, *profile["args"]])
+result = subprocess.run(["chroot", root, command, *profile["args"]])
 print("BISHO_SMOKE_EXIT", result.returncode)
 raise SystemExit(0)
 PYSMOKE
 cat "$WORK/smoke.log"
 grep -Fx "BISHO_SMOKE_EXIT 0" "$WORK/smoke.log" >/dev/null || { echo "Runtime smoke test failed"; exit 1; }
+umount "$ROOT/dev"
+umount "$ROOT/proc"
+trap - EXIT
+rm -rf "$ROOT/dev" "$ROOT/proc"
 
 tar --sort=name --mtime='UTC 2020-01-01' --owner=0 --group=0 --numeric-owner \
   -czf "$ARCHIVE" -C "$STAGE" "opt/bisho/runtimes/$ID/$VERSION"
