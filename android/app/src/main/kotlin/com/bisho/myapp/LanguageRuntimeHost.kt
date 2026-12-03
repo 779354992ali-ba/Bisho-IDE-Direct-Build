@@ -543,6 +543,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                     "java" -> environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
                     "go" -> environment.append("export GOROOT=").append(quote("$runtimePrefix/usr/lib/go")).append("; export GOTOOLCHAIN=local; ")
                     "dotnet" -> environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
+                    "lua" -> environment.append("export LUA_PATH=").append(quote("$runtimePrefix/share/lua/5.4/?.lua;$runtimePrefix/share/lua/5.4/?/init.lua;;")).append("; export LUA_CPATH=").append(quote("$runtimePrefix/lib/lua/5.4/?.so;;")).append("; ")
                 }
                 environment.append(command).toString()
             }
