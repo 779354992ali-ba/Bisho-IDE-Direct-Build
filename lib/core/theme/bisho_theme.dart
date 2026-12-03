@@ -5,17 +5,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 class BishoColors {
   const BishoColors._();
 
-  static const Color background = Color(0xFF070812);
-  static const Color surface = Color(0xFF131629);
-  static const Color surfaceHigh = Color(0xFF181C32);
-  static const Color surfaceHighest = Color(0xFF202541);
-  static const Color outline = Color(0x14FFFFFF);
+  // Softer neutral surfaces reduce glare while keeping clear IDE hierarchy.
+  static const Color background = Color(0xFF10141D);
+  static const Color surface = Color(0xFF1A202B);
+  static const Color surfaceHigh = Color(0xFF222B38);
+  static const Color surfaceHighest = Color(0xFF2B3645);
+  static const Color outline = Color(0xFF354253);
   static const Color primary = Color(0xFF8B5CF6);
-  static const Color secondary = Color(0xFF38BDF8);
+  static const Color secondary = Color(0xFF4AA7D8);
   static const Color success = Color(0xFF22C55E);
   static const Color warning = Color(0xFFF59E0B);
   static const Color danger = Color(0xFFEF4444);
-  static const Color textMuted = Color(0xFF94A3B8);
+  static const Color textMuted = Color(0xFFA6B2C2);
 }
 
 /// Persisted light/dark/system preference shared by the whole app.
@@ -108,11 +109,12 @@ class BishoTheme {
       primary: accent,
       secondary: BishoColors.secondary,
       error: BishoColors.danger,
-      surface: const Color(0xFFF8FAFC),
-      surfaceContainerHighest: const Color(0xFFE2E8F0),
-      surfaceContainerHigh: const Color(0xFFEFF3F8),
-      outline: const Color(0xFFCBD5E1),
-      outlineVariant: const Color(0xFFCBD5E1),
+      surface: const Color(0xFFFFFFFF),
+      surfaceContainerHighest: const Color(0xFFE8EDF3),
+      surfaceContainerHigh: const Color(0xFFF0F3F7),
+      surfaceContainerLow: const Color(0xFFF7F8FA),
+      outline: const Color(0xFFD5DCE5),
+      outlineVariant: const Color(0xFFD5DCE5),
     );
     final shape12 = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
@@ -143,7 +145,7 @@ class BishoTheme {
         elevation: 0,
       ),
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF1F5F9),
+      scaffoldBackgroundColor: const Color(0xFFF4F6F9),
       canvasColor: scheme.surface,
       visualDensity: VisualDensity(
         horizontal: BishoThemeController.density.value,
@@ -159,7 +161,7 @@ class BishoTheme {
         titleTextStyle: TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.w700,
-          color: Color(0xFF0F172A),
+          color: Color(0xFF202938),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
@@ -185,7 +187,7 @@ class BishoTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: const Color(0xFFFFFFFF),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: OutlineInputBorder(
