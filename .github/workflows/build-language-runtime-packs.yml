@@ -56,8 +56,6 @@ jobs:
               done
               echo "===== Building Kotlin 2.5.0 ====="
               sh tools/runtime_packs/build_kotlin_pack.sh
-              echo "===== Building PowerShell 7.5.4 ====="
-              sh tools/runtime_packs/build_powershell_pack.sh
             '
       - name: Upload all validated language runtime packs
         uses: actions/upload-artifact@v4
@@ -128,8 +126,8 @@ jobs:
           tag = "runtime-packs-alpine-3.23-" + os.environ["HEAD_SHA"]
           base = "https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/" + tag
           manifests = sorted(root.glob("runtime-manifest-*.json"))
-          if len(manifests) != 13:
-              raise SystemExit(f"Expected 13 runtime manifests (10 matrix + Lua + Kotlin + PowerShell), found {len(manifests)}")
+          if len(manifests) != 12:
+              raise SystemExit(f"Expected 12 runtime manifests (10 language packs + Lua + Kotlin), found {len(manifests)}")
           runtimes = {}
           for path in manifests:
               data = json.loads(path.read_text())
@@ -143,7 +141,7 @@ jobs:
                   "version": data["version"],
                   "archive_sha256": data["archive"]["sha256"]
               }
-          expected = {"lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet","kotlin","powershell"}
+          expected = {"lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet","kotlin"}
           if set(runtimes) != expected:
               raise SystemExit(f"Runtime catalog mismatch: missing={sorted(expected-set(runtimes))}, extra={sorted(set(runtimes)-expected)}")
           (root / "runtime-catalog.json").write_text(json.dumps({
