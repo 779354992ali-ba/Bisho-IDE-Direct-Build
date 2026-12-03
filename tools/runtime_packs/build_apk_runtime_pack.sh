@@ -38,13 +38,31 @@ apk --root "$ROOT" info -v | sort > "$OUT/$ID-apk-packages.txt"
 rm -rf "$ROOT/lib/apk" "$ROOT/etc/apk" "$ROOT/var/cache/apk" "$ROOT/var/lib/apk"
 mkdir -p "$ROOT/tmp"
 
+# Convert absolute links only when their target is contained in this pack root.
+python3 - "$ROOT" <<'PYLINKS'
+import os, pathlib, sys
+root = pathlib.Path(sys.argv[1]).resolve()
+for current, dirs, files in os.walk(root, followlinks=False):
+    for name in dirs + files:
+        item = pathlib.Path(current) / name
+        if not item.is_symlink():
+            continue
+        target = os.readlink(item)
+        if target.startswith("/"):
+            resolved = root / target.lstrip("/")
+            if not (resolved.exists() or resolved.is_symlink()):
+                raise SystemExit(f"absolute symlink target is outside runtime pack: {item} -> {target}")
+            os.unlink(item)
+            os.symlink(os.path.relpath(resolved, item.parent), item)
+PYLINKS
+
 COMMAND=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["command"])' "$PROFILE_JSON")
 # Smoke-test in the isolated root, preserving arguments exactly.
 python3 - "$ROOT" "$COMMAND" "$PROFILE_JSON" <<'PYSMOKE' > "$WORK/smoke.log" 2>&1
 import json, subprocess, sys
 root, command, raw = sys.argv[1:]
 profile = json.loads(raw)
-result = subprocess.run(["chroot", root, command, *profile["args"]])
+result = subprocess.run(["proot", "-r", root, "-b", "/proc", "-b", "/dev", "-w", "/", command, *profile["args"]])
 print("BISHO_SMOKE_EXIT", result.returncode)
 raise SystemExit(0)
 PYSMOKE
