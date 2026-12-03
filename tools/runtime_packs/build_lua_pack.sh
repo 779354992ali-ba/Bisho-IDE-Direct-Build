@@ -20,7 +20,7 @@ mkdir -p "$WORK" /work/stage "$OUT"
 curl --fail --location --retry 3 "$SOURCE_URL" -o "$WORK/lua.tar.gz"
 echo "$SOURCE_SHA256  $WORK/lua.tar.gz" | sha256sum -c -
 tar -xzf "$WORK/lua.tar.gz" -C "$WORK"
-make -C "$WORK/lua-${VERSION}" all MYCFLAGS="-DLUA_USE_POSIX" MYLIBS="-ldl"
+make -C "$WORK/lua-${VERSION}" posix MYCFLAGS="-DLUA_USE_POSIX" MYLIBS="-ldl"
 make -C "$WORK/lua-${VERSION}" install INSTALL_TOP="/work/stage$PREFIX"
 
 test -x "/work/stage$PREFIX/bin/lua"
