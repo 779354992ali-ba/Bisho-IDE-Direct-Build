@@ -226,9 +226,9 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFF070812),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF0E1022), foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surface, foregroundColor: Theme.of(context).colorScheme.onSurface,
           elevation: 0,
           title: const Row(children: [
             Icon(Icons.school_rounded, color: blue), SizedBox(width: 9),
@@ -251,7 +251,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
             onChanged: (value) => setState(() => search = value),
             textInputAction: TextInputAction.search,
             autocorrect: false,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search_rounded, color: blue),
               suffixIcon: search.isEmpty
