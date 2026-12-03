@@ -3,6 +3,25 @@
   "alpine_release": "v3.23",
   "runtimes": [
     {
+      "id": "python",
+      "display_name": "Python 3.12 + pip",
+      "version": "3.12",
+      "packages": [
+        "busybox",
+        "python3",
+        "py3-pip"
+      ],
+      "command": "/usr/bin/python3",
+      "extensions": [
+        ".py"
+      ],
+      "args": [
+        "-c",
+        "import pip, ssl, sqlite3, venv; print('Python runtime OK; pip', pip.__version__)"
+      ],
+      "env": {}
+    },
+    {
       "id": "node",
       "display_name": "Node.js",
       "version": "3.23",
