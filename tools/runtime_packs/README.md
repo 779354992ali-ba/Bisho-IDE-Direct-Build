@@ -1,0 +1,25 @@
+# Runtime pack tooling
+
+This directory contains the v1 manifest contract and pre-publication validation.
+
+## Validate a manifest
+
+```sh
+python3 tools/runtime_packs/validate_manifest.py tools/runtime_packs/runtime-pack.example.json
+```
+
+The example deliberately contains placeholder release metadata and is not downloadable.
+
+## Validate a finished archive
+
+```sh
+python3 tools/runtime_packs/validate_manifest.py path/to/runtime-manifest.json path/to/runtime.tar.gz
+```
+
+The validator checks declared byte size, SHA-256, archive member paths, special files, and link escape attempts. It is a release gate, not a substitute for executing the pack's smoke test inside the target PRoot environment.
+
+## Build requirements
+
+A future pack recipe must pin every upstream input and produce a clean runtime prefix. Do not use the app's installed rootfs as a mutable build workspace. Do not include APK database files. Keep each runtime in its own prefix and declare libc/ABI dependencies in its manifest.
+
+No runtime binaries are published by this phase.

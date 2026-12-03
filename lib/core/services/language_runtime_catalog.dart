@@ -1,6 +1,6 @@
-/// Optional ARM64 language runtimes installed into Bisho's private,
-/// isolated Alpine rootfs. APK repository signatures and package checksums
-/// are verified by Alpine apk; this rootfs is not the Flutter build rootfs.
+/// Optional ARM64 language runtimes. Python retains its canonical Alpine path;
+/// other downloadable languages use prebuilt, SHA-256-verified isolated packs.
+/// Packs never modify the Flutter local build rootfs or the verified PRoot binary.
 enum RuntimeReleaseState { preparing, available }
 
 class LanguageRuntimeDescriptor {
@@ -22,20 +22,20 @@ class LanguageRuntimeCatalog {
   static const runtimes = <LanguageRuntimeDescriptor>[
     LanguageRuntimeDescriptor(id:'python',name:'Python',description:'مفسر Python مع pip لإدارة الحزم.',estimatedSize:'25–60 MB',state:RuntimeReleaseState.available,packageNames:['python3','py3-pip'],license:'PSF-2.0'),
     LanguageRuntimeDescriptor(id:'node',name:'Node.js',description:'بيئة Node.js لتشغيل JavaScript.',estimatedSize:'50–90 MB',state:RuntimeReleaseState.available,packageNames:['nodejs'],license:'MIT'),
-    LanguageRuntimeDescriptor(id:'java',name:'Java JDK',description:'بيئة Java ومترجم javac لتطوير تطبيقات Java.',estimatedSize:'180–300 MB',state:RuntimeReleaseState.available,packageNames:['openjdk21-jdk'],license:'GPL-2.0-with-classpath-exception'),
+    LanguageRuntimeDescriptor(id:'java',name:'Java JDK 17',description:'بيئة Java ومترجم javac لتطوير تطبيقات Java.',estimatedSize:'180–300 MB',state:RuntimeReleaseState.available,packageNames:['openjdk17-jdk'],license:'GPL-2.0-with-classpath-exception'),
     LanguageRuntimeDescriptor(id:'php',name:'PHP',description:'مفسر PHP لتشغيل السكربتات.',estimatedSize:'25–50 MB',state:RuntimeReleaseState.available,packageNames:['php84'],license:'PHP-3.01 BSD-3-Clause LGPL-2.0-or-later MIT Zend-2.0'),
     LanguageRuntimeDescriptor(id:'ruby',name:'Ruby',description:'مفسر Ruby وأدواته الأساسية.',estimatedSize:'35–60 MB',state:RuntimeReleaseState.available,packageNames:['ruby'],license:'Ruby AND BSD-2-Clause AND MIT'),
     LanguageRuntimeDescriptor(id:'go',name:'Go',description:'مترجم Go وأدوات بناء البرامج.',estimatedSize:'100–180 MB',state:RuntimeReleaseState.available,packageNames:['go'],license:'BSD-3-Clause'),
     LanguageRuntimeDescriptor(id:'rust',name:'Rust',description:'rustc وCargo لبناء مشاريع Rust.',estimatedSize:'180–350 MB',state:RuntimeReleaseState.available,packageNames:['rust','cargo'],license:'Apache-2.0 OR MIT'),
-    LanguageRuntimeDescriptor(id:'clang',name:'C / C++',description:'Clang وLLD وMake لتجميع C وC++.',estimatedSize:'180–400 MB',state:RuntimeReleaseState.available,packageNames:['clang20','lld20','make'],license:'Apache-2.0 WITH LLVM-exception'),
-    LanguageRuntimeDescriptor(id:'dotnet',name:'.NET 9 SDK',description:'مترجم وأدوات بناء وتشغيل C# و.NET على ARM64.',estimatedSize:'350–600 MB',state:RuntimeReleaseState.available,packageNames:['dotnet9-sdk'],license:'MIT'),
+    LanguageRuntimeDescriptor(id:'clang',name:'C / C++',description:'Clang وLLD وMake لتجميع C وC++.',estimatedSize:'180–400 MB',state:RuntimeReleaseState.available,packageNames:['clang21','musl-dev','binutils'],license:'Apache-2.0 WITH LLVM-exception'),
+    LanguageRuntimeDescriptor(id:'dotnet',name:'.NET 10 SDK',description:'مترجم وأدوات بناء وتشغيل C# و.NET على ARM64.',estimatedSize:'350–600 MB',state:RuntimeReleaseState.available,packageNames:['dotnet10-sdk'],license:'MIT'),
     LanguageRuntimeDescriptor(id:'lua',name:'Lua 5.4',description:'مفسر Lua للبرمجة النصية.',estimatedSize:'3–10 MB',state:RuntimeReleaseState.available,packageNames:['lua5.4'],license:'MIT'),
     LanguageRuntimeDescriptor(id:'perl',name:'Perl',description:'مفسر Perl وأدواته الأساسية.',estimatedSize:'15–35 MB',state:RuntimeReleaseState.available,packageNames:['perl'],license:'Artistic-1.0 OR GPL-1.0-or-later'),
     LanguageRuntimeDescriptor(id:'bash',name:'Bash',description:'مفسر أوامر Bash مستقل لسكربتات shell.',estimatedSize:'3–8 MB',state:RuntimeReleaseState.available,packageNames:['bash'],license:'GPL-3.0-or-later'),
     LanguageRuntimeDescriptor(id:'dart',name:'Dart SDK',description:'يحتاج حزمة ARM64 مستقلة متوافقة مع بيئة Android.',estimatedSize:'80–160 MB',state:RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(id:'kotlin',name:'Kotlin Compiler',description:'يحتاج حزمة مترجم مستقلة واختبار تشغيل ARM64.',estimatedSize:'70–150 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'kotlin',name:'Kotlin 2.5',description:'مترجم Kotlin/JVM 2.5.0 مع JDK 17 معزول.',estimatedSize:'180–300 MB',state:RuntimeReleaseState.available,packageNames:['kotlin-compiler-2.5.0'],license:'Apache-2.0'),
     LanguageRuntimeDescriptor(id:'swift',name:'Swift',description:'حزمة Swift الرسمية لا تتوافق مباشرة مع بيئة Alpine الحالية.',estimatedSize:'150–300 MB',state:RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell',description:'حزمة ARM64 تحتاج تثبيتاً متوافقاً مع إصدار النظام.',estimatedSize:'80–180 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell',description:'نسخة ARM64 المتاحة تعتمد glibc ولا تتوافق حالياً مع Alpine musl.',estimatedSize:'70–150 MB',state:RuntimeReleaseState.preparing),
   ];
   static LanguageRuntimeDescriptor? byId(String id) {
     for (final runtime in runtimes) { if (runtime.id == id) return runtime; }

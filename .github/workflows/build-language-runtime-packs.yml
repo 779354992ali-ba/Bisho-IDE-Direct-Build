@@ -1,0 +1,179 @@
+name: Build Bisho Language Runtime Packs
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - feature/unified-language-preview
+      - redesign/seven-core-ide-workspace
+    paths:
+      - "tools/runtime_packs/**"
+      - ".github/workflows/build-language-runtime-packs.yml"
+      - "lib/core/services/language_runtime_service.dart"
+      - "lib/core/services/language_runtime_catalog.dart"
+      - "lib/features/runtimes/**"
+      - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
+      - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
+  push:
+    branches:
+      - feature/runtime-packs-architecture
+    paths:
+      - "tools/runtime_packs/**"
+      - ".github/workflows/build-language-runtime-packs.yml"
+      - "lib/core/services/language_runtime_service.dart"
+      - "lib/core/services/language_runtime_catalog.dart"
+      - "lib/features/runtimes/**"
+      - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
+      - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
+
+concurrency:
+  group: bisho-runtime-pack-matrix-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  build-all-runtimes:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build all isolated ARM64 runtime packs
+        run: |
+          docker run --rm --privileged \
+            -e GITHUB_SHA="$GITHUB_SHA" \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            alpine:3.23 \
+            sh -ec '
+              apk add --no-cache python3 tar curl unzip
+              for runtime in node java php ruby go rust clang perl bash dotnet; do
+                echo "===== Building runtime: $runtime ====="
+                sh tools/runtime_packs/build_apk_runtime_pack.sh "$runtime"
+              done
+              echo "===== Building Kotlin 2.5.0 ====="
+              sh tools/runtime_packs/build_kotlin_pack.sh
+            '
+      - name: Upload all validated language runtime packs
+        uses: actions/upload-artifact@v4
+        with:
+          name: bisho-runtime-all-android-arm64-musl
+          path: |
+            dist/runtime-packs/*.tar.gz
+            dist/runtime-packs/runtime-manifest-*.json
+            dist/runtime-packs/*-apk-packages.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-runtime-release:
+    needs: build-all-runtimes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/runtime-packs-architecture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Wait for matching Lua build
+        id: lua
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          for attempt in $(seq 1 60); do
+            response=$(gh api "repos/$REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100")
+            lua=$(printf '%s' "$response" | jq -c '[.workflow_runs[] | select(.name == "Build Lua ARM64 Runtime Pack" and .event == "push")] | sort_by(.run_number) | last')
+            if [ "$lua" != "null" ] && [ "$(printf '%s' "$lua" | jq -r .status)" = "completed" ]; then
+              conclusion=$(printf '%s' "$lua" | jq -r .conclusion)
+              if [ "$conclusion" != "success" ]; then
+                echo "Lua runtime pack build failed: $conclusion"
+                exit 1
+              fi
+              echo "run_id=$(printf '%s' "$lua" | jq -r .id)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "Timed out waiting for Lua runtime pack build."
+          exit 1
+
+      - name: Download language runtime artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bisho-runtime-all-android-arm64-musl
+          path: dist/runtime-packs
+          merge-multiple: true
+          run-id: ${{ github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Lua runtime artifact
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bisho-runtime-lua-5.4.8-android-arm64-musl
+          path: dist/runtime-packs
+          merge-multiple: true
+          run-id: ${{ steps.lua.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create immutable runtime catalog
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, os
+          root = pathlib.Path("dist/runtime-packs")
+          tag = "runtime-packs-alpine-3.23-" + os.environ["HEAD_SHA"]
+          base = "https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/" + tag
+          manifests = sorted(root.glob("runtime-manifest-*.json"))
+          if len(manifests) != 12:
+              raise SystemExit(f"Expected 12 runtime manifests (10 language packs + Lua + Kotlin), found {len(manifests)}")
+          runtimes = {}
+          for path in manifests:
+              data = json.loads(path.read_text())
+              runtime_id = data["runtime_id"]
+              if path.name != f"runtime-manifest-{runtime_id}.json":
+                  raise SystemExit(f"Manifest filename mismatch: {path.name}")
+              if data["archive"]["url"] != base + "/" + pathlib.Path(data["archive"]["url"]).name:
+                  raise SystemExit(f"Archive URL does not match release tag: {runtime_id}")
+              runtimes[runtime_id] = {
+                  "manifest_url": base + "/" + path.name,
+                  "version": data["version"],
+                  "archive_sha256": data["archive"]["sha256"]
+              }
+          expected = {"lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet","kotlin"}
+          if set(runtimes) != expected:
+              raise SystemExit(f"Runtime catalog mismatch: missing={sorted(expected-set(runtimes))}, extra={sorted(set(runtimes)-expected)}")
+          (root / "runtime-catalog.json").write_text(json.dumps({
+              "schema_version": 1,
+              "release_tag": tag,
+              "platform": {"os": "android-linux", "architecture": "aarch64"},
+              "libc": "musl",
+              "runtimes": runtimes
+          }, indent=2) + "\n")
+          print("Validated catalog:", ", ".join(sorted(runtimes)))
+
+      - name: Publish immutable prerelease assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: runtime-packs-alpine-3.23-${{ github.sha }}
+          target_commitish: feature/runtime-packs-architecture
+          name: Bisho ARM64 Runtime Packs ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          files: |
+            dist/runtime-packs/*.tar.gz
+            dist/runtime-packs/runtime-manifest-*.json
+            dist/runtime-packs/*-apk-packages.txt
+            dist/runtime-packs/runtime-catalog.json
+
+      - name: Update stable runtime catalog pointer
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: runtime-packs-latest
+          target_commitish: feature/runtime-packs-architecture
+          name: Bisho ARM64 Runtime Pack Catalog
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: dist/runtime-packs/runtime-catalog.json

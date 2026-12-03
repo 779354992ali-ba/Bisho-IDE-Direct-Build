@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "alpine_release": "v3.23",
+  "runtimes": [
+    {
+      "id": "node",
+      "display_name": "Node.js",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "nodejs",
+        "npm"
+      ],
+      "command": "/usr/bin/node",
+      "extensions": [
+        ".js",
+        ".mjs",
+        ".cjs"
+      ],
+      "args": [
+        "--version"
+      ],
+      "env": {}
+    },
+    {
+      "id": "java",
+      "display_name": "Java JDK",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "openjdk17-jdk"
+      ],
+      "command": "/usr/lib/jvm/java-17-openjdk/bin/java",
+      "extensions": [
+        ".java"
+      ],
+      "args": [
+        "-version"
+      ],
+      "env": {}
+    },
+    {
+      "id": "php",
+      "display_name": "PHP CLI",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "php84",
+        "php84-openssl",
+        "php84-mbstring",
+        "php84-xml"
+      ],
+      "command": "/usr/bin/php84",
+      "extensions": [
+        ".php"
+      ],
+      "args": [
+        "-v"
+      ],
+      "env": {}
+    },
+    {
+      "id": "ruby",
+      "display_name": "Ruby",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "ruby-full"
+      ],
+      "command": "/usr/bin/ruby",
+      "extensions": [
+        ".rb"
+      ],
+      "args": [
+        "--version"
+      ],
+      "env": {}
+    },
+    {
+      "id": "go",
+      "display_name": "Go",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "go"
+      ],
+      "command": "/usr/bin/go",
+      "extensions": [
+        ".go"
+      ],
+      "args": [
+        "version"
+      ],
+      "env": {
+        "GOTOOLCHAIN": "local"
+      }
+    },
+    {
+      "id": "rust",
+      "display_name": "Rust",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "rust",
+        "cargo",
+        "gcc",
+        "musl-dev",
+        "binutils"
+      ],
+      "command": "/usr/bin/rustc",
+      "extensions": [
+        ".rs"
+      ],
+      "args": [
+        "--sysroot",
+        "/usr",
+        "--version"
+      ],
+      "env": {}
+    },
+    {
+      "id": "clang",
+      "display_name": "C/C++ Clang",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "clang21",
+        "musl-dev",
+        "libstdc++",
+        "libgcc",
+        "binutils"
+      ],
+      "command": "/usr/bin/clang-21",
+      "extensions": [
+        ".c",
+        ".h",
+        ".cc",
+        ".cpp",
+        ".cxx",
+        ".hpp"
+      ],
+      "args": [
+        "--version"
+      ],
+      "env": {}
+    },
+    {
+      "id": "perl",
+      "display_name": "Perl",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "perl"
+      ],
+      "command": "/usr/bin/perl",
+      "extensions": [
+        ".pl",
+        ".pm"
+      ],
+      "args": [
+        "-e",
+        "print $^V"
+      ],
+      "env": {}
+    },
+    {
+      "id": "bash",
+      "display_name": "Bash",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "bash"
+      ],
+      "command": "/bin/bash",
+      "extensions": [
+        ".sh",
+        ".bash"
+      ],
+      "args": [
+        "--version"
+      ],
+      "env": {}
+    },
+    {
+      "id": "dotnet",
+      "display_name": ".NET SDK",
+      "version": "3.23",
+      "packages": [
+        "busybox",
+        "dotnet10-sdk"
+      ],
+      "command": "/usr/bin/dotnet",
+      "extensions": [
+        ".cs",
+        ".fs",
+        ".vb"
+      ],
+      "args": [
+        "--info"
+      ],
+      "env": {
+        "DOTNET_ROOT": "/usr/lib/dotnet",
+        "DOTNET_CLI_HOME": "/tmp/dotnet-home",
+        "HOME": "/tmp/dotnet-home"
+      }
+    }
+  ]
+}

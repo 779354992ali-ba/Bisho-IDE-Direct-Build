@@ -37,20 +37,104 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private val apkConfig = File(temp, "apk-etc").canonicalFile
     private val active = AtomicReference<Process?>(null)
     private data class Spec(val packages: List<String>, val verify: String, val license: String, val depth: String = "run")
+    private data class PackSpec(val version: String, val command: String)
+    private val packSpecs = mapOf(
+        "node" to PackSpec("3.23", "usr/bin/node"),
+        "java" to PackSpec("3.23", "usr/lib/jvm/java-17-openjdk/bin/java"),
+        "php" to PackSpec("3.23", "usr/bin/php84"),
+        "ruby" to PackSpec("3.23", "usr/bin/ruby"),
+        "go" to PackSpec("3.23", "usr/bin/go"),
+        "rust" to PackSpec("3.23", "usr/bin/rustc"),
+        "clang" to PackSpec("3.23", "usr/bin/clang-21"),
+        "lua" to PackSpec("5.4.8", "bin/lua"),
+        "perl" to PackSpec("3.23", "usr/bin/perl"),
+        "bash" to PackSpec("3.23", "bin/bash"),
+        "dotnet" to PackSpec("3.23", "usr/bin/dotnet"),
+        "kotlin" to PackSpec("2.5.0", "kotlinc/bin/kotlinc"),
+    )
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
         "node" to Spec(listOf("nodejs"), "node --version", "MIT"),
-        "java" to Spec(listOf("openjdk21-jdk"), "java -version && javac -version", "GPL-2.0-with-classpath-exception"),
+        "java" to Spec(listOf("openjdk17-jdk"), "java -version && javac -version", "GPL-2.0-with-classpath-exception"),
         "php" to Spec(listOf("php84"), "php84 --version", "PHP-3.01"),
         "ruby" to Spec(listOf("ruby"), "ruby --version", "Ruby AND BSD-2-Clause AND MIT"),
         "go" to Spec(listOf("go"), "go version", "BSD-3-Clause"),
         "rust" to Spec(listOf("rust", "cargo"), "rustc --version && cargo --version", "Apache-2.0 OR MIT"),
-        "clang" to Spec(listOf("clang20", "lld20", "make"), "clang-20 --version && clang++-20 --version", "Apache-2.0 WITH LLVM-exception"),
-        "dotnet" to Spec(listOf("dotnet9-sdk"), "dotnet --info", "MIT", "partial"),
-        "lua" to Spec(listOf("lua5.4"), "lua5.4 -v", "MIT"),
+        "clang" to Spec(listOf("clang21", "musl-dev", "libstdc++", "libgcc", "binutils"), "clang-21 --version && clang++-21 --version", "Apache-2.0 WITH LLVM-exception"),
+        "dotnet" to Spec(listOf("dotnet10-sdk"), "dotnet --info", "MIT"),
+        "kotlin" to Spec(listOf("openjdk17-jdk"), "kotlinc -version", "Apache-2.0"),
+        "lua" to Spec(listOf("lua5.4"), "lua -v", "MIT"),
         "perl" to Spec(listOf("perl"), "perl -v", "Artistic-1.0 OR GPL-1.0-or-later"),
         "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later")
     )
+
+    fun isRuntimePackInstalled(runtimeId: String): Boolean {
+        val pack = packSpecs[runtimeId] ?: return false
+        if (!rootfsInstalled()) return false
+        val executable = File(root, "opt/bisho/runtimes/$runtimeId/${pack.version}/${pack.command}").canonicalFile
+        val base = File(root, "opt/bisho/runtimes/$runtimeId/${pack.version}").canonicalFile
+        return executable.path.startsWith(base.path + File.separator) && executable.isFile && executable.canExecute()
+    }
+
+    fun verifyRuntimePack(manifestJson: String, runtimeIdHint: String? = null): Map<String, Any> {
+        val id = runtimeIdHint ?: JSONObject(manifestJson).optString("runtime_id")
+        val packForManifest = packSpecs[id] ?: throw IllegalArgumentException("حزمة المحرك غير معتمدة: $id")
+        val localManifest = File(root, "opt/bisho/runtimes/$id/${packForManifest.version}/.bisho-runtime-manifest.json")
+        val manifest = if (manifestJson.isNotBlank()) JSONObject(manifestJson) else {
+            if (!localManifest.isFile) throw IllegalStateException("ملف تعريف حزمة المحرك غير موجود.")
+            JSONObject(localManifest.readText())
+        }
+        if (manifest.optString("runtime_id") != id) throw SecurityException("هوية Manifest لا تطابق المحرك.")
+        
+        val version = manifest.optString("version")
+        val pack = packSpecs[id] ?: throw IllegalArgumentException("حزمة المحرك غير معتمدة: $id")
+        if (version != pack.version || !isRuntimePackInstalled(id)) {
+            throw IllegalStateException("ملفات حزمة $id غير مثبتة أو إصدارها غير مطابق.")
+        }
+        val prefix = "/opt/bisho/runtimes/$id/$version"
+        val smoke = manifest.optJSONObject("smoke_test") ?: throw IllegalArgumentException("اختبار الحزمة مفقود.")
+        val command = smoke.optString("command")
+        if (!command.startsWith("$prefix/")) throw SecurityException("أمر اختبار المحرك خارج مساره.")
+        val args = smoke.optJSONArray("arguments") ?: org.json.JSONArray()
+        val env = manifest.optJSONObject("execution")?.optJSONObject("environment") ?: JSONObject()
+        val script = StringBuilder()
+        script.append("export PATH=").append(quote("$prefix/usr/bin:$prefix/bin:$prefix/usr/lib/jvm/java-17-openjdk/bin:$prefix/usr/lib/go/bin")).append(":\$PATH; ")
+        script.append("export LD_LIBRARY_PATH=").append(quote("$prefix/usr/lib:$prefix/usr/lib/jvm/java-17-openjdk/lib/server")).append(":\$LD_LIBRARY_PATH; ")
+        val keys = env.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (!key.matches(Regex("^[A-Z_][A-Z0-9_]*$"))) throw SecurityException("اسم متغير بيئة غير صالح.")
+            script.append("export ").append(key).append("=").append(quote(env.optString(key))).append("; ")
+        }
+        script.append(quote(command))
+        for (index in 0 until args.length()) {
+            val value = args.opt(index)
+            if (value !is String) throw SecurityException("وسيط اختبار غير نصي.")
+            script.append(" ").append(quote(value))
+        }
+        val timeout = smoke.optInt("timeout_seconds", 30).coerceIn(1, 180)
+        val result = run(script.toString(), maxOf(1L, (timeout + 59L) / 60L), ensureApkState = false)
+        val expected = smoke.optInt("expected_exit_code", 0)
+        if (result.first != expected) {
+            saveRuntimeState(id, "failed", "run", result.second.takeLast(3000))
+            throw IllegalStateException("فشل اختبار تشغيل $id (رمز ${result.first}).\n${result.second.takeLast(5000)}")
+        }
+        saveRuntimeState(id, "works", "run", "اجتاز اختبار تشغيل حزمة ARM64 المعزولة.")
+        return mapOf("success" to true, "runtimeId" to id, "state" to "works",
+            "detail" to "اجتاز اختبار تشغيل حزمة ARM64 المعزولة.", "output" to result.second.takeLast(5000))
+    }
+
+    fun removeRuntimePack(id: String): Map<String, Any> {
+        val pack = packSpecs[id] ?: throw IllegalArgumentException("حزمة المحرك غير معتمدة: $id")
+        val version = pack.version
+        val base = File(root, "opt/bisho/runtimes/$id").canonicalFile
+        val target = File(base, version).canonicalFile
+        if (!target.path.startsWith(base.path + File.separator) ||
+            !target.path.startsWith(root.path + File.separator)) throw SecurityException("مسار إزالة غير آمن.")
+        if (target.exists() && !target.deleteRecursively()) throw IllegalStateException("تعذر حذف ملفات المحرك.")
+        saveRuntimeState(id, null, "run", "")
+        return mapOf("success" to true, "runtimeId" to id, "state" to "notInstalled")
+    }
 
     fun rootfsInstalled(): Boolean = File(root, "etc/alpine-release").let { it.isFile && it.readText().trim() == "3.23.8" } && File(root, "sbin/apk").exists() && File(root, "bin/sh").exists()
 
@@ -361,9 +445,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     ): Map<String, Any> {
         val spec = specs[runtimeId]
             ?: throw IllegalArgumentException("محرك اللغة غير متاح للتشغيل: " + runtimeId)
-        if (runtimeId == "dotnet") {
-            throw IllegalStateException("محرك .NET متاح جزئياً حالياً؛ تشغيل مشاريع C# غير معتمد بعد.")
-        }
         if (!rootfsInstalled()) {
             throw IllegalStateException("جهّز بيئة محركات اللغات أولاً ثم أعد المحاولة.")
         }
@@ -373,10 +454,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalArgumentException("حجم الملف يتجاوز الحد المسموح للتشغيل (512 KB).")
         }
         val packages = spec.packages.joinToString(" ") { quote(it) }
-        val runtimeReady = if (runtimeId == "python") {
-            pythonRuntimeAvailable()
-        } else {
-            run("apk info -e " + packages + " >/dev/null 2>&1", 2).first == 0
+        val runtimeReady = when {
+            runtimeId == "python" -> pythonRuntimeAvailable()
+            packSpecs.containsKey(runtimeId) -> isRuntimePackInstalled(runtimeId)
+            else -> run("apk info -e " + packages + " >/dev/null 2>&1", 2).first == 0
         }
         if (!runtimeReady) {
             throw IllegalStateException("محرك " + runtimeId + " غير مثبت أو غير جاهز. افتح صفحة المحركات والمترجمات وشغّل فحص المحرك.")
@@ -403,6 +484,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "lua" -> "lua"
             "perl" -> "pl"
             "bash" -> "sh"
+            "dotnet" -> "cs"
+            "kotlin" -> "kt"
             else -> throw IllegalArgumentException("لا يوجد مشغل ملف معتمد لهذا المحرك.")
         }
         val javaType = if (runtimeId == "java") {
@@ -438,17 +521,50 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 "php" -> "php84 " + quote(guestSource)
                 "ruby" -> "ruby " + quote(guestSource)
                 "go" -> "go run " + quote(guestSource)
-                "rust" -> "rustc " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
+                "rust" -> "rustc --sysroot=/opt/bisho/runtimes/rust/3.23/usr " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
                 "clang" -> {
-                    val compiler = if (extension == "cpp") "clang++-20 -std=c++17" else "clang-20"
+                    val compiler = if (extension == "cpp") "clang++-21 --sysroot=/opt/bisho/runtimes/clang/3.23 -resource-dir=/opt/bisho/runtimes/clang/3.23/usr/lib/clang/21 -std=c++17" else "clang-21 --sysroot=/opt/bisho/runtimes/clang/3.23 -resource-dir=/opt/bisho/runtimes/clang/3.23/usr/lib/clang/21"
                     compiler + " " + quote(guestSource) + " -o " + quote(guestExecutable) + " && " + quote(guestExecutable)
                 }
-                "lua" -> "lua5.4 " + quote(guestSource)
+                "lua" -> "lua " + quote(guestSource)
                 "perl" -> "perl " + quote(guestSource)
                 "bash" -> "bash " + quote(guestSource)
+                "kotlin" -> "kotlinc " + quote(guestSource) + " -include-runtime -d " + quote(guestExecutable + ".jar") + " && java -jar " + quote(guestExecutable + ".jar")
+                "dotnet" -> {
+                    val project = "/tmp/bisho-dotnet-" + java.util.UUID.randomUUID().toString().replace("-", "")
+                    "mkdir -p " + quote(project) + " && cp " + quote(guestSource) + " " + quote(project + "/Program.cs") +
+                        " && printf '%s\\n' '<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>' > " +
+                        quote(project + "/Bisho.csproj") + " && dotnet run --project " + quote(project + "/Bisho.csproj")
+                }
                 else -> throw IllegalArgumentException("محرك التشغيل غير مدعوم.")
             }
-            val result = run(command, if (runtimeId == "go" || runtimeId == "rust" || runtimeId == "clang" || runtimeId == "java") 4 else 2)
+            val runtimePrefix = packSpecs[runtimeId]?.let { "/opt/bisho/runtimes/$runtimeId/${it.version}" }
+            val runtimeCommand = if (runtimePrefix == null) command else {
+                val environment = StringBuilder()
+                environment.append("export PATH=").append(quote("$runtimePrefix/usr/bin:$runtimePrefix/bin:$runtimePrefix/kotlinc/bin:$runtimePrefix/usr/lib/jvm/java-17-openjdk/bin:$runtimePrefix/usr/lib/go/bin")).append(":\$PATH; ")
+                environment.append("export LD_LIBRARY_PATH=").append(quote("$runtimePrefix/usr/lib:$runtimePrefix/usr/lib/jvm/java-17-openjdk/lib/server")).append(":\$LD_LIBRARY_PATH; ")
+                when (runtimeId) {
+                    "java" -> environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
+                    "go" -> environment.append("export GOROOT=").append(quote("$runtimePrefix/usr/lib/go")).append("; export GOTOOLCHAIN=local; export CGO_ENABLED=0; ")
+                    "dotnet" -> {
+                        environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
+                        environment.append("export DOTNET_CLI_HOME=").append(quote("$runtimePrefix/tmp/dotnet-home")).append("; ")
+                        environment.append("export HOME=").append(quote("$runtimePrefix/tmp/dotnet-home")).append("; ")
+                        environment.append("mkdir -p ").append(quote("$runtimePrefix/tmp/dotnet-home")).append("; ")
+                    }
+                    "kotlin" -> {
+                        environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
+                        environment.append("export KOTLIN_HOME=").append(quote("$runtimePrefix/kotlinc")).append("; ")
+                    }
+                    "lua" -> environment.append("export LUA_PATH=").append(quote("$runtimePrefix/share/lua/5.4/?.lua;$runtimePrefix/share/lua/5.4/?/init.lua;;")).append("; export LUA_CPATH=").append(quote("$runtimePrefix/lib/lua/5.4/?.so;;")).append("; ")
+                }
+                environment.append(command).toString()
+            }
+            val result = run(
+                runtimeCommand,
+                if (runtimeId == "go" || runtimeId == "rust" || runtimeId == "clang" || runtimeId == "java" || runtimeId == "dotnet" || runtimeId == "kotlin") 6 else 2,
+                ensureApkState = !packSpecs.containsKey(runtimeId),
+            )
             return mapOf(
                 "success" to (result.first == 0),
                 "exitCode" to result.first,
@@ -605,10 +721,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val saved = try { if (runtimeStateFile.isFile) JSONObject(runtimeStateFile.readText()) else JSONObject() } catch (_: Exception) { JSONObject() }
         for ((id, spec) in specs) {
             val pkgs = spec.packages.joinToString(" ") { quote(it) }
-            val present = rootfsInstalled() && if (id == "python") {
-                pythonRuntimeAvailable()
-            } else {
-                run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
+            val present = rootfsInstalled() && when {
+                id == "python" -> pythonRuntimeAvailable()
+                packSpecs.containsKey(id) -> isRuntimePackInstalled(id)
+                else -> run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
             }
             installed[id] = present
             val savedState = saved.optJSONObject(id)?.optString("state")
@@ -722,7 +838,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
     }
 
-    private fun run(script: String, timeoutMinutes: Long, verboseLevel: Int = 0): Pair<Int, String> {
+    private fun run(script: String, timeoutMinutes: Long, verboseLevel: Int = 0, ensureApkState: Boolean = true): Pair<Int, String> {
         if (!rootfsInstalled()) throw IllegalStateException("بيئة محركات اللغات غير مثبتة.")
         val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
         val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
@@ -733,7 +849,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         // Migrate the previous app-private APK state into the writable rootfs once.
         // APK then performs dirfd-relative database commits on its native rootfs paths,
         // without bind mounts covering /lib/apk/db, /etc/apk, or /var/cache/apk.
-        ensureApkRootfsState()
+        if (ensureApkState) ensureApkRootfsState()
         val command = mutableListOf(launcher.absolutePath)
         if (verboseLevel > 0) command.addAll(listOf("-v", verboseLevel.toString()))
         command.addAll(listOf(

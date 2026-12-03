@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "runtime_id": "lua",
+  "display_name": "Lua",
+  "version": "5.4.8",
+  "platform": {
+    "os": "android-linux",
+    "architecture": "aarch64"
+  },
+  "libc": "musl",
+  "abi": "alpine-musl-aarch64",
+  "archive": {
+    "format": "tar.gz",
+    "url": "https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/runtime-lua-5.4.8/runtime.tar.gz",
+    "size_bytes": 1234567,
+    "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
+  "install": {
+    "prefix": "/opt/bisho/runtimes/lua/5.4.8",
+    "strip_components": 0
+  },
+  "execution": {
+    "command": "/opt/bisho/runtimes/lua/5.4.8/bin/lua",
+    "arguments": [],
+    "extensions": [
+      ".lua"
+    ],
+    "environment": {
+      "LUA_PATH": "/opt/bisho/runtimes/lua/5.4.8/share/lua/5.4/?.lua"
+    },
+    "required_libraries": [
+      "libc.musl-aarch64.so.1"
+    ]
+  },
+  "smoke_test": {
+    "command": "/opt/bisho/runtimes/lua/5.4.8/bin/lua",
+    "arguments": [
+      "-e",
+      "print('BISHO_RUNTIME_OK')"
+    ],
+    "expected_exit_code": 0,
+    "timeout_seconds": 15
+  },
+  "release_notes": "Example only; URL, size and checksum are placeholders. Not a published runtime."
+}

@@ -1,0 +1,113 @@
+#!/bin/sh
+set -eu
+
+PROFILE="${1:?usage: build_apk_runtime_pack.sh RUNTIME_ID}"
+PROFILES="/work/tools/runtime_packs/runtime-profiles.json"
+ALPINE_RELEASE="v3.23"
+WORK="/tmp/bisho-runtime-build"
+STAGE="/work/dist/runtime-packs/stage"
+OUT="/work/dist/runtime-packs"
+
+python3 - "$PROFILES" "$PROFILE" "$ALPINE_RELEASE" <<'PY' > "$WORK.profile"
+import json, sys
+data=json.load(open(sys.argv[1]))
+items=[x for x in data["runtimes"] if x["id"] == sys.argv[2]]
+if len(items) != 1: raise SystemExit("unknown runtime profile: "+sys.argv[2])
+p=items[0]
+if data["alpine_release"] != sys.argv[3]: raise SystemExit("Alpine release mismatch")
+print(json.dumps(p))
+PY
+mkdir -p "$WORK"
+PROFILE_JSON=$(cat "$WORK.profile")
+ID=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["id"])' "$PROFILE_JSON")
+VERSION=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["version"])' "$PROFILE_JSON")
+PREFIX="/opt/bisho/runtimes/$ID/$VERSION"
+ROOT="$STAGE$PREFIX"
+ARCHIVE="$OUT/$ID-$VERSION-android-linux-aarch64-musl.tar.gz"
+
+case "$(uname -m)" in aarch64|arm64) ;; *) echo "ERROR: native ARM64 runner required" >&2; exit 2;; esac
+rm -rf "$ROOT" "$ARCHIVE"
+mkdir -p "$ROOT" "$OUT"
+
+set -- $(python3 -c 'import json,sys;print(" ".join(json.loads(sys.argv[1])["packages"]))' "$PROFILE_JSON")
+apk --root "$ROOT" --initdb --keys-dir /etc/apk/keys --no-cache --repositories-file /etc/apk/repositories add "$@"
+
+# Capture the exact resolved package versions before removing build-time APK state.
+apk --root "$ROOT" info -v | sort > "$OUT/$ID-apk-packages.txt"
+# APK's package database and download caches are build-time only; never ship them.
+rm -rf "$ROOT/lib/apk" "$ROOT/etc/apk" "$ROOT/var/cache/apk" "$ROOT/var/lib/apk"
+mkdir -p "$ROOT/tmp" "$ROOT/proc" "$ROOT/dev"
+
+# Convert absolute links only when their target is contained in this pack root.
+python3 - "$ROOT" <<'PYLINKS'
+import os, pathlib, sys
+root = pathlib.Path(sys.argv[1]).resolve()
+for current, dirs, files in os.walk(root, followlinks=False):
+    for name in dirs + files:
+        item = pathlib.Path(current) / name
+        if not item.is_symlink():
+            continue
+        target = os.readlink(item)
+        if target.startswith("/"):
+            resolved = root / target.lstrip("/")
+            if not (resolved.exists() or resolved.is_symlink()):
+                raise SystemExit(f"absolute symlink target is outside runtime pack: {item} -> {target}")
+            os.unlink(item)
+            os.symlink(os.path.relpath(resolved, item.parent), item)
+PYLINKS
+
+COMMAND=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["command"])' "$PROFILE_JSON")
+# Bind proc/dev only for the build-time smoke test; neither mount enters the archive.
+mount --bind /proc "$ROOT/proc"
+mount --bind /dev "$ROOT/dev"
+trap 'umount "$ROOT/dev" 2>/dev/null || true; umount "$ROOT/proc" 2>/dev/null || true' EXIT
+
+# Smoke-test in the isolated root, preserving arguments exactly.
+python3 - "$ROOT" "$COMMAND" "$PROFILE_JSON" <<'PYSMOKE' > "$WORK/smoke.log" 2>&1
+import json, subprocess, sys
+root, command, raw = sys.argv[1:]
+profile = json.loads(raw)
+env_args = [f"{key}={value}" for key, value in profile.get("env", {}).items()]
+result = subprocess.run(["chroot", root, "/usr/bin/env", *env_args, command, *profile["args"]])
+print("BISHO_SMOKE_EXIT", result.returncode)
+raise SystemExit(0)
+PYSMOKE
+cat "$WORK/smoke.log"
+grep -F "BISHO_SMOKE_EXIT 0" "$WORK/smoke.log" >/dev/null || { echo "Runtime smoke test failed"; exit 1; }
+umount "$ROOT/dev"
+umount "$ROOT/proc"
+trap - EXIT
+rm -rf "$ROOT/dev" "$ROOT/proc"
+
+tar --sort=name --mtime='UTC 2020-01-01' --owner=0 --group=0 --numeric-owner \
+  -czf "$ARCHIVE" -C "$STAGE" "opt/bisho/runtimes/$ID/$VERSION"
+
+python3 - "$PROFILE_JSON" "$PREFIX" "$ARCHIVE" "$OUT" <<'PY'
+import hashlib,json,pathlib,sys
+p=json.loads(sys.argv[1]); prefix=sys.argv[2]; archive=pathlib.Path(sys.argv[3]); out=pathlib.Path(sys.argv[4])
+raw=archive.read_bytes()
+env=dict(p.get("env",{}))
+env["LD_LIBRARY_PATH"]=prefix+"/usr/lib"
+if p["id"] == "go":
+ env["GOROOT"]=prefix+"/usr/lib/go"
+ env["GOTOOLCHAIN"]="local"
+if p["id"] == "java":
+ env["JAVA_HOME"]=prefix+"/usr/lib/jvm/java-17-openjdk"
+ env["LD_LIBRARY_PATH"] += ":"+prefix+"/usr/lib/jvm/java-17-openjdk/lib/server"
+if p["id"] == "dotnet":
+ env["DOTNET_ROOT"]=prefix+"/usr/lib/dotnet"
+ env["DOTNET_CLI_HOME"]=prefix+"/tmp/dotnet-home"
+ env["HOME"]=prefix+"/tmp/dotnet-home"
+manifest={
+ "schema_version":1,"runtime_id":p["id"],"display_name":p["display_name"],"version":p["version"],
+ "platform":{"os":"android-linux","architecture":"aarch64"},"libc":"musl","abi":"alpine-musl-aarch64",
+ "archive":{"format":"tar.gz","url":f"https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/runtime-packs-alpine-3.23-{__import__('os').environ.get('GITHUB_SHA','unpublished')}/{archive.name}","size_bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest()},
+ "install":{"prefix":prefix,"strip_components":0},
+ "execution":{"command":prefix+p["command"],"arguments":[],"extensions":p["extensions"],"environment":env,"required_libraries":["libc.musl-aarch64.so.1"]},
+ "smoke_test":{"command":prefix+p["command"],"arguments":p["args"],"expected_exit_code":0,"timeout_seconds":30},
+ "release_notes":"CI-built isolated Alpine 3.23 ARM64/musl runtime. Device PRoot validation is still required."
+}
+(out/f"runtime-manifest-{p['id']}.json").write_text(json.dumps(manifest,indent=2)+"\n")
+print(f"PACK_READY {p['id']} {p['version']} {len(raw)} bytes sha256={hashlib.sha256(raw).hexdigest()}")
+PY
+python3 /work/tools/runtime_packs/validate_manifest.py "$OUT/runtime-manifest-$ID.json" "$ARCHIVE"

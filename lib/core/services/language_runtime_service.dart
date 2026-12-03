@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'language_runtime_pack_service.dart';
+
 /// Structured failure from the native runtime host.
 class LanguageRuntimeException implements Exception {
   const LanguageRuntimeException(this.message, {
@@ -32,6 +34,8 @@ class LanguageRuntimeService {
 
   HttpClient? _activeClient;
   bool _cancelRequested = false;
+  final LanguageRuntimePackService _runtimePackService =
+      LanguageRuntimePackService();
 
   Future<Map<Object?, Object?>> inspect() async {
     return await _channel.invokeMapMethod<Object?, Object?>('inspect') ??
@@ -171,7 +175,18 @@ class LanguageRuntimeService {
     }
   }
 
-  Future<Map<Object?, Object?>> manage(String runtimeId, String action) async {
+  Future<Map<Object?, Object?>> manage(
+    String runtimeId,
+    String action, {
+    void Function(String message, int received, int total)? onProgress,
+  }) async {
+    if (LanguageRuntimePackService.supportedRuntimeIds.contains(runtimeId)) {
+      return _runtimePackService.manage(
+        runtimeId,
+        action,
+        onProgress: onProgress,
+      );
+    }
     final result = await _channel.invokeMapMethod<Object?, Object?>(
       'manage',
       {'runtimeId': runtimeId, 'action': action},
@@ -208,7 +223,7 @@ class LanguageRuntimeService {
     required String fileName,
   }) async {
     const supported = <String>{
-      'python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash',
+      'python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash', 'dotnet', 'kotlin',
     };
     if (!supported.contains(runtimeId)) {
       throw LanguageRuntimeException('لا يوجد مشغل معتمد للمحرك: $runtimeId');
@@ -268,6 +283,7 @@ class LanguageRuntimeService {
   Future<void> cancel() async {
     _cancelRequested = true;
     _activeClient?.close(force: true);
+    await _runtimePackService.cancel();
     await _channel.invokeMethod<void>('cancel');
   }
 
