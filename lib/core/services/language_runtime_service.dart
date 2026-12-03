@@ -174,7 +174,7 @@ class LanguageRuntimeService {
   static const _runtimeCatalogUrl =
       'https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/runtime-packs-latest/runtime-catalog.json';
   static const _runtimePackIds = <String>{
-    'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash', 'dotnet',
+    'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash', 'dotnet', 'kotlin', 'powershell',
   };
   static const _maxRuntimePackBytes = 2 * 1024 * 1024 * 1024;
 
@@ -329,7 +329,7 @@ class LanguageRuntimeService {
     required String fileName,
   }) async {
     const supported = <String>{
-      'python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash', 'dotnet',
+      'python', 'node', 'java', 'php', 'ruby', 'go', 'rust', 'clang', 'lua', 'perl', 'bash', 'dotnet', 'kotlin', 'powershell',
     };
     if (!supported.contains(runtimeId)) {
       throw LanguageRuntimeException('لا يوجد مشغل معتمد للمحرك: $runtimeId');
