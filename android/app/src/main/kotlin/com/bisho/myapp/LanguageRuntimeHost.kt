@@ -49,7 +49,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "lua" to PackSpec("5.4.8", "bin/lua"),
         "perl" to PackSpec("3.23", "usr/bin/perl"),
         "bash" to PackSpec("3.23", "bin/bash"),
-        "dotnet" to PackSpec("3.23", "usr/bin/dotnet")
+        "dotnet" to PackSpec("3.23", "usr/bin/dotnet"),
+        "kotlin" to PackSpec("2.5.0", "kotlinc/bin/kotlinc"),
+        "powershell" to PackSpec("7.5.4", "usr/bin/pwsh")
     )
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
@@ -61,6 +63,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "rust" to Spec(listOf("rust", "cargo"), "rustc --version && cargo --version", "Apache-2.0 OR MIT"),
         "clang" to Spec(listOf("clang21", "lld21", "make"), "clang-20 --version && clang++-20 --version", "Apache-2.0 WITH LLVM-exception"),
         "dotnet" to Spec(listOf("dotnet10-sdk"), "dotnet --info", "MIT"),
+        "kotlin" to Spec(listOf("openjdk17-jdk"), "kotlinc -version", "Apache-2.0"),
+        "powershell" to Spec(listOf("powershell"), "pwsh --version", "MIT"),
         "lua" to Spec(listOf("lua5.4"), "lua5.4 -v", "MIT"),
         "perl" to Spec(listOf("perl"), "perl -v", "Artistic-1.0 OR GPL-1.0-or-later"),
         "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later")
@@ -483,6 +487,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "perl" -> "pl"
             "bash" -> "sh"
             "dotnet" -> "cs"
+            "kotlin" -> "kt"
+            "powershell" -> "ps1"
             else -> throw IllegalArgumentException("لا يوجد مشغل ملف معتمد لهذا المحرك.")
         }
         val javaType = if (runtimeId == "java") {
@@ -526,6 +532,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 "lua" -> "lua " + quote(guestSource)
                 "perl" -> "perl " + quote(guestSource)
                 "bash" -> "bash " + quote(guestSource)
+                "kotlin" -> "kotlinc " + quote(guestSource) + " -include-runtime -d " + quote(guestExecutable + ".jar") + " && java -jar " + quote(guestExecutable + ".jar")
+                "powershell" -> "pwsh -NoLogo -NoProfile -File " + quote(guestSource)
                 "dotnet" -> {
                     val project = "/tmp/bisho-dotnet-" + java.util.UUID.randomUUID().toString().replace("-", "")
                     "mkdir -p " + quote(project) + " && cp " + quote(guestSource) + " " + quote(project + "/Program.cs") +
@@ -537,12 +545,16 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             val runtimePrefix = packSpecs[runtimeId]?.let { "/opt/bisho/runtimes/$runtimeId/${it.version}" }
             val runtimeCommand = if (runtimePrefix == null) command else {
                 val environment = StringBuilder()
-                environment.append("export PATH=").append(quote("$runtimePrefix/usr/bin:$runtimePrefix/bin:$runtimePrefix/usr/lib/jvm/java-17-openjdk/bin:$runtimePrefix/usr/lib/go/bin")).append(":\$PATH; ")
+                environment.append("export PATH=").append(quote("$runtimePrefix/usr/bin:$runtimePrefix/bin:$runtimePrefix/kotlinc/bin:$runtimePrefix/usr/lib/jvm/java-17-openjdk/bin:$runtimePrefix/usr/lib/go/bin")).append(":\$PATH; ")
                 environment.append("export LD_LIBRARY_PATH=").append(quote("$runtimePrefix/usr/lib:$runtimePrefix/usr/lib/jvm/java-17-openjdk/lib/server")).append(":\$LD_LIBRARY_PATH; ")
                 when (runtimeId) {
                     "java" -> environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
                     "go" -> environment.append("export GOROOT=").append(quote("$runtimePrefix/usr/lib/go")).append("; export GOTOOLCHAIN=local; ")
-                    "dotnet" -> environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
+                    "dotnet", "powershell" -> environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
+                    "kotlin" -> {
+                        environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
+                        environment.append("export KOTLIN_HOME=").append(quote("$runtimePrefix/kotlinc")).append("; ")
+                    }
                     "lua" -> environment.append("export LUA_PATH=").append(quote("$runtimePrefix/share/lua/5.4/?.lua;$runtimePrefix/share/lua/5.4/?/init.lua;;")).append("; export LUA_CPATH=").append(quote("$runtimePrefix/lib/lua/5.4/?.so;;")).append("; ")
                 }
                 environment.append(command).toString()
