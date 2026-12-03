@@ -248,8 +248,9 @@ class LanguageRuntimeService {
         throw const FormatException('فهرس حزم المحركات غير صالح أو غير متوافق.');
       }
       final releaseTag = catalog['release_tag']?.toString() ?? '';
-      if (releaseTag.isEmpty || !RegExp(r'^runtime-packs-alpine-3\.23-[a-f0-9]{40}
-      if (runtime is! Map || runtime['manifest_url'] is! String) {
+      if (releaseTag.isEmpty || !RegExp(r'^runtime-packs-alpine-3\.23-[a-f0-9]{40}$').hasMatch(releaseTag)) {
+        throw const FormatException('وسم إصدار حزم المحركات غير صالح.');
+      }
         throw StateError('لا توجد حزمة منشورة للمحرك $runtimeId.');
       }
       final manifestUrl = Uri.parse(runtime['manifest_url'] as String);
