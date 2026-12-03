@@ -3,7 +3,7 @@
   "alpine_release": "v3.23",
   "runtimes": [
     {
-      "id": "nodejs",
+      "id": "node",
       "display_name": "Node.js",
       "version": "3.23",
       "packages": [
@@ -111,7 +111,7 @@
       "env": {}
     },
     {
-      "id": "cpp",
+      "id": "clang",
       "display_name": "C/C++ Clang",
       "version": "3.23",
       "packages": [
