@@ -55,7 +55,7 @@ manifest={
  "platform":{"os":"android-linux","architecture":"aarch64"},"libc":"musl","abi":"alpine-musl-aarch64",
  "archive":{"format":"tar.gz","url":f"https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/runtime-packs-alpine-3.23-{os.environ.get('GITHUB_SHA','unpublished')}/{archive.name}","size_bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest()},
  "install":{"prefix":prefix,"strip_components":0},
- "execution":{"command":prefix+"/kotlinc/bin/kotlinc","arguments":[],"extensions":[".kt"],"environment":{"JAVA_HOME":prefix+"/usr/lib/jvm/java-17-openjdk","KOTLIN_HOME":prefix+"/kotlinc","LD_LIBRARY_PATH":prefix+"/usr/lib"},"required_libraries":["libc.musl-aarch64.so.1"]},
+ "execution":{"command":prefix+"/kotlinc/bin/kotlinc","arguments":[],"extensions":[".kt"],"environment":{"JAVA_HOME":prefix+"/usr/lib/jvm/java-17-openjdk","KOTLIN_HOME":prefix+"/kotlinc","LD_LIBRARY_PATH":prefix+"/usr/lib:"+prefix+"/usr/lib/jvm/java-17-openjdk/lib/server"},"required_libraries":["libc.musl-aarch64.so.1"]},
  "smoke_test":{"command":prefix+"/kotlinc/bin/kotlinc","arguments":["-version"],"expected_exit_code":0,"timeout_seconds":60},
  "release_notes":"Kotlin/JVM compiler 2.5.0 with an isolated OpenJDK 17 toolchain, native ARM64 Alpine/musl."
 }
