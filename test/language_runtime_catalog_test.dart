@@ -8,9 +8,9 @@ void main() {
         'dart','kotlin','swift','powershell'
       ]));
       expect(LanguageRuntimeCatalog.downloadable.map((item)=>item.id),containsAll([
-        'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash'
+        'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash','kotlin'
       ]));
-      for(final id in ['dart','kotlin','swift','powershell']) {
+      for(final id in ['dart','swift','powershell']) {
         expect(LanguageRuntimeCatalog.byId(id)!.canDownload,isFalse);
       }
     });
