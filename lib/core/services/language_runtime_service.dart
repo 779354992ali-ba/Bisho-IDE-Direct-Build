@@ -251,6 +251,8 @@ class LanguageRuntimeService {
       if (releaseTag.isEmpty || !RegExp(r'^runtime-packs-alpine-3\.23-[a-f0-9]{40}$').hasMatch(releaseTag)) {
         throw const FormatException('وسم إصدار حزم المحركات غير صالح.');
       }
+      final runtime = (catalog['runtimes'] as Map)[runtimeId];
+      if (runtime is! Map || runtime['manifest_url'] is! String) {
         throw StateError('لا توجد حزمة منشورة للمحرك $runtimeId.');
       }
       final manifestUrl = Uri.parse(runtime['manifest_url'] as String);
