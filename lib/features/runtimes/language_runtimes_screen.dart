@@ -175,17 +175,34 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
     final colors=Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor:colors.surface,
-      appBar:AppBar(title:const Text('مترجمات ومحركات اللغات'),
+      appBar:AppBar(
+        backgroundColor:colors.surface,
+        elevation:0,
+        scrolledUnderElevation:0,
+        centerTitle:false,
+        title:const Column(
+          crossAxisAlignment:CrossAxisAlignment.start,
+          children:[
+            Text('محركات ومترجمات اللغات',
+              style:TextStyle(fontSize:15,fontWeight:FontWeight.w900)),
+            Text('إدارة بيئات التشغيل للمشاريع',
+              style:TextStyle(fontSize:9,color:Color(0xFF94A3B8))),
+          ],
+        ),
         actions:[
           IconButton(tooltip:'تشخيص بيئة المحركات',onPressed:busy?null:runDiagnostics,icon:const Icon(Icons.health_and_safety_rounded)),
-          IconButton(onPressed:busy?null:refresh,icon:const Icon(Icons.refresh_rounded)),
-        ]),
+          IconButton(tooltip:'تحديث الحالة',onPressed:busy?null:refresh,icon:const Icon(Icons.refresh_rounded)),
+        ],
+      ),
       body:loading?const Center(child:CircularProgressIndicator()):ListView(
-        padding:const EdgeInsets.all(16),
+        padding:const EdgeInsets.fromLTRB(16,12,16,28),
         children:[
-          Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(
-            borderRadius:BorderRadius.circular(18),gradient:LinearGradient(colors:[colors.primary.withValues(alpha:.18),colors.surfaceContainerHigh]),
-            border:Border.all(color:colors.primary.withValues(alpha:.35))),
+          Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(
+            borderRadius:BorderRadius.circular(22),
+            gradient:LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,
+              colors:[colors.primary.withValues(alpha:.20),colors.surfaceContainerHigh,colors.surface]),
+            border:Border.all(color:colors.primary.withValues(alpha:.32)),
+            boxShadow:[BoxShadow(color:colors.primary.withValues(alpha:.08),blurRadius:18,offset:const Offset(0,7))]),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Row(children:[Icon(Icons.memory_rounded,color:colors.primary,size:28),const SizedBox(width:10),
                 Expanded(child:Text('مركز المترجمات وبيئات التشغيل',style:TextStyle(fontSize:17,fontWeight:FontWeight.w800)))]),
