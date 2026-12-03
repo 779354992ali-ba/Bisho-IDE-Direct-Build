@@ -34,6 +34,7 @@ jobs:
       - name: Build isolated runtime pack in Alpine ARM64
         run: |
           docker run --rm --privileged \
+            -e GITHUB_SHA="$GITHUB_SHA" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             alpine:3.23 \
@@ -45,7 +46,7 @@ jobs:
           name: bisho-runtime-${{ matrix.runtime }}-android-arm64-musl
           path: |
             dist/runtime-packs/*-android-linux-aarch64-musl.tar.gz
-            dist/runtime-packs/*-runtime-manifest.json
+            dist/runtime-packs/runtime-manifest-*.json
             dist/runtime-packs/*-apk-packages.txt
           if-no-files-found: error
           retention-days: 30
