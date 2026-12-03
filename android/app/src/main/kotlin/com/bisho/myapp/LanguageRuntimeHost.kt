@@ -555,7 +555,11 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 }
                 environment.append(command).toString()
             }
-            val result = run(runtimeCommand, if (runtimeId == "go" || runtimeId == "rust" || runtimeId == "clang" || runtimeId == "java" || runtimeId == "dotnet") 6 else 2)
+            val result = run(
+                runtimeCommand,
+                if (runtimeId == "go" || runtimeId == "rust" || runtimeId == "clang" || runtimeId == "java" || runtimeId == "dotnet" || runtimeId == "kotlin") 6 else 2,
+                ensureApkState = !packSpecs.containsKey(runtimeId),
+            )
             return mapOf(
                 "success" to (result.first == 0),
                 "exitCode" to result.first,
