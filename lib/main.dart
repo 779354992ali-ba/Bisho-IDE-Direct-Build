@@ -5767,6 +5767,28 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  Future<void> _runCurrentProject() async {
+    if (projectUri == null || projectUri!.isEmpty) {
+      showMessage('افتح مجلد المشروع أولاً لتشغيل ملفاته.');
+      await openProjectFolder();
+      if (!mounted || projectUri == null || projectUri!.isEmpty) return;
+    }
+    // Run only through a registered execution/preview route. Unsupported
+    // languages keep their explicit capability explanation; they are never
+    // reported as successfully executed.
+    await openLanguagePreview();
+  }
+
+  Future<void> _openWebPreview() async {
+    final engine = LanguageEngineManager.engineForFile(activeTab.fileName);
+    if (engine != LanguageEngine.webProject &&
+        engine != LanguageEngine.webCode) {
+      showMessage('لمعاينة الويب افتح ملف HTML أو JavaScript أو CSS أو SVG أولاً.');
+      return;
+    }
+    await openLanguagePreview();
+  }
+
   Future<void> openLanguagePreview() async {
     final tab = activeTab;
     final engine = LanguageEngineManager.engineForFile(tab.fileName);
@@ -6699,11 +6721,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 item(Icons.folder_open_rounded, 'فتح مشروع', openProjectFolder),
                 item(Icons.create_new_folder_rounded, 'إنشاء مشروع', createNewProject),
                 section('أدوات التطوير السبع'),
-                item(Icons.preview_rounded, 'معاينة جميع اللغات', openLanguagePreview),
+                item(Icons.preview_rounded, 'معاينة حسب اللغة', openLanguagePreview),
                 item(Icons.play_circle_fill_rounded, 'تشغيل المشروع',
-                  () => _selectPrimarySection(2), color: const Color(0xFF34D399)),
+                  _runCurrentProject, color: const Color(0xFF34D399)),
                 item(Icons.flutter_dash, 'البناء ومحرك Flutter', openFlutterPreview),
-                item(Icons.web_rounded, 'معاينة الويب', openLanguagePreview,
+                item(Icons.web_rounded, 'معاينة الويب', _openWebPreview,
                   color: const Color(0xFF38BDF8)),
                 item(Icons.terminal_rounded, 'الطرفية',
                   () => _selectPrimarySection(3)),
@@ -7237,7 +7259,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 style: TextStyle(color: Color(0xFFB9C8DC), fontSize: 11, height: 1.5)),
               const SizedBox(height: 14),
               SizedBox(width: double.infinity, child: FilledButton.icon(
-                onPressed: openLanguagePreview,
+                onPressed: _runCurrentProject,
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: const Text('تشغيل المشروع الآن'),
                 style: FilledButton.styleFrom(
@@ -7254,18 +7276,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           const SizedBox(height: 10),
           action(
             icon: Icons.preview_rounded,
-            title: 'معاينة جميع اللغات',
-            subtitle: 'افتح المعاينة المناسبة للملف واللغة الحالية',
+            title: 'معاينة حسب اللغة',
+            subtitle: 'معاينة أو تنفيذ الملف الحالي وفق المحرك المتاح',
             color: violet,
-            onTap: openLanguagePreview,
+            onTap: _runCurrentProject,
           ),
           const SizedBox(height: 9),
           action(
             icon: Icons.language_rounded,
             title: 'معاينة الويب',
-            subtitle: 'شاهد صفحات HTML وجرّب تصميمها',
+            subtitle: 'تتطلب فتح ملف HTML أو JavaScript أو CSS أو SVG',
             color: cyan,
-            onTap: openLanguagePreview,
+            onTap: _openWebPreview,
           ),
           const SizedBox(height: 9),
           action(
@@ -7368,10 +7390,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         : screenWidth > 680 ? 28.0 : 14.0;
     final tools = <_DashboardAction>[
       _DashboardAction(Icons.code_rounded, 'المحرر', _openEditorWorkspace, violet),
-      _DashboardAction(Icons.preview_rounded, 'معاينة جميع اللغات', openLanguagePreview, green),
-      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', () => _selectPrimarySection(2), cyan),
+      _DashboardAction(Icons.preview_rounded, 'معاينة حسب اللغة', openLanguagePreview, green),
+      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', _runCurrentProject, cyan),
       _DashboardAction(Icons.flutter_dash, 'البناء ومحرك Flutter', openFlutterPreview, violet),
-      _DashboardAction(Icons.language_rounded, 'معاينة الويب', openLanguagePreview, green),
+      _DashboardAction(Icons.language_rounded, 'معاينة الويب', _openWebPreview, green),
       _DashboardAction(Icons.terminal_rounded, 'الطرفية', () => _selectPrimarySection(3), amber),
       _DashboardAction(Icons.memory_rounded, 'محركات ومترجمات اللغات', _openLanguageRuntimes, violet),
     ];
@@ -7588,7 +7610,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     ];
 
     final buildActions = <_DashboardAction>[
-      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', openLanguagePreview, green),
+      _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل الملف المدعوم', _runCurrentProject, green),
       _DashboardAction(Icons.build_circle_rounded, 'مركز البناء والمحرك', openFlutterPreview, blue),
       _DashboardAction(Icons.memory_rounded, 'مدير محركات اللغات', _openLanguageRuntimes, violet),
     ];
