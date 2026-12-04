@@ -57,6 +57,7 @@ import 'package:xml/xml.dart';
 import 'package:yaml/yaml.dart';
 
 import 'core/theme/bisho_theme.dart';
+import 'core/ui/bisho_3d_components.dart';
 import 'core/ui/bisho_responsive_layout.dart';
 import 'core/services/saf_file_service.dart';
 import 'core/languages/language_identity.dart';
@@ -8648,6 +8649,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Widget _dashboardToolCard(_DashboardAction action) => Material(
     color: Theme.of(context).colorScheme.surface,
+    elevation: 9,
+    shadowColor: action.color.withValues(alpha: .28),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
     clipBehavior: Clip.antiAlias,
     child: InkWell(onTap: action.onTap, borderRadius: BorderRadius.circular(19),
@@ -8660,7 +8663,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         constraints: const BoxConstraints(minHeight: 104),
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
         child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(action.icon, size: 27, color: action.color),
+          Bisho3DIcon(icon: action.icon, color: action.color, size: 46),
           const SizedBox(height: 6),
           Flexible(child: Text(action.label, maxLines: 2, softWrap: true,
             overflow: TextOverflow.visible, textAlign: TextAlign.center,
@@ -8682,6 +8685,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     required String subtitle, required VoidCallback onTap, required Color accent}) =>
     Material(
       color: Theme.of(context).colorScheme.surface,
+      elevation: 7,
+      shadowColor: accent.withValues(alpha: .24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -8695,13 +8700,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             boxShadow: [BoxShadow(color: accent.withValues(alpha: .10), blurRadius: 13)],
           ),
           child: Row(children: [
-            Container(width: 42, height: 42,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(icon, color: accent, size: 23),
-            ),
+            Bisho3DIcon(icon: icon, color: accent, size: 48),
             const SizedBox(width: 11),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
