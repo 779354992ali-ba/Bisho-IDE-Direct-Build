@@ -2096,9 +2096,9 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             ],
             const SizedBox(height: 12),
             _panel(child: const Text(
-              'مهم: شاشة المعاينة لا تشغّل APK داخل التطبيق. هي تتحقق من مشروع Flutter '
-              'وتدير طلب بناء سحابي حقيقي. معاينة واجهة التطبيق على الجهاز تتطلب تشغيل '
-              'التطبيق الناتج أو ربط جهاز/محاكي ببيئة Flutter.',
+              'مهم: مركز البناء ينشئ APK محليًا أو عبر GitHub بحسب التبويب المحدد، '
+              'لكنه لا يشغّل APK الناتج داخل المعاينة. لمعاينة التطبيق على الجهاز، '
+              'ثبّت ملف APK الناتج أو اربط جهازًا/محاكيًا ببيئة Flutter.',
               style: TextStyle(color: _muted, fontSize: 12, height: 1.6),
             )),
           ],
