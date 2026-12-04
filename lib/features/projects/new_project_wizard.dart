@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../../core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/services/project_input_validator.dart';
@@ -1815,33 +1816,7 @@ Thumbs.db
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        colors.primary,
-                        colors.secondary,
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: colors.primary.withValues(alpha: .22),
-                        blurRadius: 14,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.create_new_folder_outlined,
-                    color: Colors.white,
-                    size: 23,
-                  ),
-                ),
+                Bisho3DIcon(icon: Icons.create_new_folder_outlined, color: colors.primary, size: 48),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -2456,11 +2431,12 @@ Thumbs.db
       width: double.infinity,
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Theme.of(context)
-            .colorScheme
-            .surfaceContainerHighest
-            .withValues(alpha: 0.45),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Theme.of(context).colorScheme.surfaceContainerHighest,
+            Theme.of(context).colorScheme.surfaceContainerHigh]),
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: .25)),
+        boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: .12), blurRadius: 14, offset: const Offset(0, 5))],
       ),
       child: Text(
         text,
