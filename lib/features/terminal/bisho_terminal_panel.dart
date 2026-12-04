@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
 import 'package:saf/saf.dart';
 
@@ -1124,16 +1125,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 58,
-                            height: 58,
-                            decoration: BoxDecoration(
-                              color: _cyan.withValues(alpha: .10),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: const Color(0x14FFFFFF)),
-                            ),
-                            child: const Icon(Icons.terminal_rounded, color: _cyan, size: 29),
-                          ),
+                          Bisho3DIcon(icon: Icons.terminal_rounded, color: _cyan, size: 58),
                           const SizedBox(height: 13),
                           const Text('الطرفية جاهزة',
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -125,7 +126,7 @@ class _PythonRuntimePreviewScreenState
             color: const Color(0xFF181C32),
             child: const Row(
               children: [
-                Icon(Icons.memory_rounded, color: Color(0xFF38BDF8), size: 18),
+                Bisho3DIcon(icon: Icons.memory_rounded, color: const Color(0xFF38BDF8), size: 40),
                 SizedBox(width: 8),
                 Text(
                   'تنفيذ محلي · Python 3 · Alpine ARM64',
@@ -163,7 +164,7 @@ class _PythonRuntimePreviewScreenState
             ),
             child: Row(
               children: [
-                const Icon(Icons.terminal_rounded, color: Color(0xFF38BDF8), size: 18),
+                Bisho3DIcon(icon: Icons.terminal_rounded, color: const Color(0xFF38BDF8), size: 40),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(

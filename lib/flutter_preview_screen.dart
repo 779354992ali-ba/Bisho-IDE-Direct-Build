@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io' show Directory;
 
 import 'package:flutter/material.dart';
+import 'core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -1269,11 +1270,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     width: double.infinity,
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: _panelColor,
+      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFF202944), Color(0xFF151B30)]),
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0x14FFFFFF)),
+      border: Border.all(color: const Color(0x4438BDF8)),
       boxShadow: const [
-        BoxShadow(color: Color(0x228B5CF6), blurRadius: 18, spreadRadius: -10),
+        BoxShadow(color: Color(0x338B5CF6), blurRadius: 20, offset: Offset(0, 6)),
+        BoxShadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 3)),
       ],
     ),
     child: child,
@@ -1311,7 +1314,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  const Icon(Icons.folder_special_rounded, color: _cyan),
+                  Bisho3DIcon(icon: Icons.folder_special_rounded, color: _cyan, size: 42),
                   const SizedBox(width: 9),
                   const Expanded(child: Text('فحص المشروع',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
@@ -1404,7 +1407,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  const Icon(Icons.memory_rounded, color: _cyan),
+                  Bisho3DIcon(icon: Icons.memory_rounded, color: _cyan, size: 42),
                   const SizedBox(width: 9),
                   const Expanded(child: Text('البناء المحلي داخل Bisho IDE',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),

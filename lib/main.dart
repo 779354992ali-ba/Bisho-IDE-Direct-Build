@@ -57,6 +57,7 @@ import 'package:xml/xml.dart';
 import 'package:yaml/yaml.dart';
 
 import 'core/theme/bisho_theme.dart';
+import 'core/ui/bisho_3d_components.dart';
 import 'core/ui/bisho_responsive_layout.dart';
 import 'core/services/saf_file_service.dart';
 import 'core/languages/language_identity.dart';
@@ -6191,14 +6192,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   tilePadding: const EdgeInsets.symmetric(
                     horizontal: 8,
                   ),
-                  leading: Icon(
-                    isSelectedDirectory
-                        ? Icons.folder_special
-                        : Icons.folder,
-                    color: isSelectedDirectory
-                        ? BishoColors.primary
-                        : BishoColors.primary,
-                    size: 20,
+                  leading: Bisho3DIcon(
+                    icon: isSelectedDirectory
+                        ? Icons.folder_special_rounded
+                        : Icons.folder_rounded,
+                    color: BishoColors.primary,
+                    size: 34,
                   ),
                   title: Text(
                     entity.name,
@@ -6280,9 +6279,28 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
                 ),
-                leading: LanguageBrandBadge(
-                  language: LanguageIdentity.fromFileName(entity.name).name,
-                  size: 25,
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF334B70), Color(0xFF17263D), Color(0xFF101827)],
+                    ),
+                    border: Border.all(color: const Color(0x5538BDF8)),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x4438BDF8), blurRadius: 8, offset: Offset(0, 3)),
+                    ],
+                  ),
+                  child: Center(
+                    child: LanguageBrandBadge(
+                      language: LanguageIdentity.fromFileName(entity.name).name,
+                      size: 24,
+                    ),
+                  ),
                 ),
                 title: Text(
                   entity.name,
@@ -6371,7 +6389,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       color: BishoColors.surfaceHigh,
                       child: Row(
                         children: [
-                          const Icon(Icons.folder_rounded, color: BishoColors.primary, size: 22),
+                          const Bisho3DIcon(
+                            icon: Icons.folder_rounded,
+                            color: BishoColors.primary,
+                            size: 34,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -6591,10 +6613,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             child: SizedBox(
               width: 38,
               height: 42,
-              child: Icon(
-                icon,
-                size: 22,
-                color: selected ? BishoColors.primary : BishoColors.textMuted,
+              child: Center(
+                child: Bisho3DIcon(
+                  icon: icon,
+                  color: selected ? BishoColors.primary : const Color(0xFF64748B),
+                  size: 30,
+                ),
               ),
             ),
           ),
@@ -8387,7 +8411,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
                 child: Row(
                   children: [
-                    const Icon(Icons.bug_report_outlined, color: Color(0xFF38BDF8)),
+                    const Bisho3DIcon(
+                      icon: Icons.bug_report_rounded,
+                      color: Color(0xFF38BDF8),
+                      size: 38,
+                    ),
                     const SizedBox(width: 9),
                     Expanded(child: Text('مشكلات ${tab.fileName}',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -8428,7 +8456,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           if (index < parserCount) {
                             return ListTile(
                               dense: true,
-                              leading: const Icon(Icons.error_outline, color: Colors.orange),
+                              leading: const Bisho3DIcon(
+                                icon: Icons.error_outline_rounded,
+                                color: Colors.orange,
+                                size: 34,
+                              ),
                               title: Text(diagnostics[index], style: const TextStyle(fontSize: 12)),
                               subtitle: Text('فحص محلي\n${_diagnosticAdvice(diagnostics[index])}', maxLines: 3, overflow: TextOverflow.ellipsis),
                             );
@@ -8436,7 +8468,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           final issue = structural[index - parserCount];
                           return ListTile(
                             dense: true,
-                            leading: const Icon(Icons.warning_amber_rounded, color: Colors.amber),
+                            leading: const Bisho3DIcon(
+                              icon: Icons.warning_amber_rounded,
+                              color: Colors.amber,
+                              size: 34,
+                            ),
                             title: Text(issue.message, style: const TextStyle(fontSize: 12)),
                             subtitle: Text('السطر ${issue.line}، العمود ${issue.column}\n${_diagnosticAdvice(issue.message)}', maxLines: 3, overflow: TextOverflow.ellipsis),
                             trailing: const Icon(Icons.my_location, size: 17),
@@ -8648,6 +8684,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Widget _dashboardToolCard(_DashboardAction action) => Material(
     color: Theme.of(context).colorScheme.surface,
+    elevation: 9,
+    shadowColor: action.color.withValues(alpha: .28),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
     clipBehavior: Clip.antiAlias,
     child: InkWell(onTap: action.onTap, borderRadius: BorderRadius.circular(19),
@@ -8660,7 +8698,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         constraints: const BoxConstraints(minHeight: 104),
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
         child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(action.icon, size: 27, color: action.color),
+          Bisho3DIcon(icon: action.icon, color: action.color, size: 46),
           const SizedBox(height: 6),
           Flexible(child: Text(action.label, maxLines: 2, softWrap: true,
             overflow: TextOverflow.visible, textAlign: TextAlign.center,
@@ -8682,6 +8720,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     required String subtitle, required VoidCallback onTap, required Color accent}) =>
     Material(
       color: Theme.of(context).colorScheme.surface,
+      elevation: 7,
+      shadowColor: accent.withValues(alpha: .24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -8695,13 +8735,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             boxShadow: [BoxShadow(color: accent.withValues(alpha: .10), blurRadius: 13)],
           ),
           child: Row(children: [
-            Container(width: 42, height: 42,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(icon, color: accent, size: 23),
-            ),
+            Bisho3DIcon(icon: icon, color: accent, size: 48),
             const SizedBox(width: 11),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
