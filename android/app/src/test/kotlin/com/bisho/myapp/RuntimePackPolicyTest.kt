@@ -1,0 +1,39 @@
+package com.bisho.myapp
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RuntimePackPolicyTest {
+    @Test
+    fun pythonPackIsExplicitlyApprovedWithItsPinnedExecutable() {
+        val prefix = "/opt/bisho/runtimes/python/3.12"
+
+        assertTrue(RuntimePackPolicy.isApproved("python"))
+        assertEquals(
+            "$prefix/usr/bin/python3",
+            RuntimePackPolicy.expectedCommand("python", prefix)
+        )
+    }
+
+    @Test
+    fun allPublishedPackIdsHaveAnApprovedCommand() {
+        val ids = listOf(
+            "python", "node", "java", "php", "ruby", "go", "rust",
+            "clang", "lua", "perl", "bash", "dotnet", "kotlin"
+        )
+
+        for (id in ids) {
+            assertTrue(id, RuntimePackPolicy.isApproved(id))
+            assertTrue(id, RuntimePackPolicy.expectedCommand(id, "/opt/bisho/runtimes/$id/1").orEmpty().startsWith("/opt/bisho/runtimes/$id/1/"))
+        }
+    }
+
+    @Test
+    fun unknownRuntimeRemainsRejected() {
+        assertFalse(RuntimePackPolicy.isApproved("unknown"))
+        assertNull(RuntimePackPolicy.expectedCommand("unknown", "/opt/bisho/runtimes/unknown/1"))
+    }
+}
