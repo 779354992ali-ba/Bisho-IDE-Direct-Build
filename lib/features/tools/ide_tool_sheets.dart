@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/ui/bisho_3d_components.dart';
 import '../../core/services/build_history_store.dart';
 import '../../core/services/file_version_history.dart';
 import '../../core/services/editor_quick_fix_engine.dart';
@@ -104,7 +105,7 @@ Future<void> showVersionHistorySheet(BuildContext context,{required FileVersionH
  final items=await history.list(historyKey);if(!context.mounted)return;
  await showModalBottomSheet<void>(context:context,useSafeArea:true,builder:(ctx)=>SizedBox(height:MediaQuery.of(ctx).size.height*.65,child:Column(children:[
  Padding(padding:const EdgeInsets.all(16),child:Text('سجل الإصدارات · $fileName')),
- Expanded(child:items.isEmpty?const Center(child:Text('لا توجد نسخ محفوظة بعد.')):ListView.builder(itemCount:items.length,itemBuilder:(_,i){final e=items[i];return ListTile(leading:const Icon(Icons.history),title:Text(e['label']?.toString()??'نسخة محفوظة'),subtitle:Text(e['createdAt']?.toString()??''),onTap:(){onRestore(e['content']?.toString()??'');Navigator.pop(ctx);});}))
+ Expanded(child:items.isEmpty?const Center(child:Text('لا توجد نسخ محفوظة بعد.')):ListView.builder(itemCount:items.length,itemBuilder:(_,i){final e=items[i];return ListTile(leading:const Bisho3DIcon(icon:Icons.history,color:Color(0xFF38BDF8),size:40),title:Text(e['label']?.toString()??'نسخة محفوظة'),subtitle:Text(e['createdAt']?.toString()??''),onTap:(){onRestore(e['content']?.toString()??'');Navigator.pop(ctx);});}))
  ])));
 }
 Future<void> showBuildAnalysisSheet(BuildContext context,{required String log,required BuildHistoryStore? store}) async {
@@ -113,6 +114,6 @@ Future<void> showBuildAnalysisSheet(BuildContext context,{required String log,re
  Padding(padding:const EdgeInsets.all(16),child:Text('تحليل وسجل البناء',style:Theme.of(ctx).textTheme.titleMedium)),
  Expanded(flex:2,child:SingleChildScrollView(padding:const EdgeInsets.all(12),child:SelectableText(log.isEmpty?'لا يوجد سجل بناء حالي.':log,style:const TextStyle(fontFamily:'monospace',fontSize:11)))),
  const Divider(),Text('عمليات البناء السابقة: ${items.length}'),
- Expanded(child:items.isEmpty?const Center(child:Text('لا توجد عمليات محفوظة.')):ListView.builder(itemCount:items.length,itemBuilder:(_,i){final e=items[i];return ListTile(leading:Icon(e['success']==true?Icons.check_circle:Icons.error_outline),title:Text(e['projectName']?.toString()??'مشروع'),subtitle:Text('${e['mode']??''} · ${e['createdAt']??''}'),onTap:()=>showDialog<void>(context:ctx,builder:(d)=>AlertDialog(title:const Text('سجل البناء'),content:SizedBox(width:double.maxFinite,height:300,child:SingleChildScrollView(child:SelectableText(e['log']?.toString()??''))),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:const Text('إغلاق'))])));}))
+ Expanded(child:items.isEmpty?const Center(child:Text('لا توجد عمليات محفوظة.')):ListView.builder(itemCount:items.length,itemBuilder:(_,i){final e=items[i];return ListTile(leading:Bisho3DIcon(icon:e['success']==true?Icons.check_circle:Icons.error_outline,color:e['success']==true?const Color(0xFF34D399):const Color(0xFFFB7185),size:40),title:Text(e['projectName']?.toString()??'مشروع'),subtitle:Text('${e['mode']??''} · ${e['createdAt']??''}'),onTap:()=>showDialog<void>(context:ctx,builder:(d)=>AlertDialog(title:const Text('سجل البناء'),content:SizedBox(width:double.maxFinite,height:300,child:SingleChildScrollView(child:SelectableText(e['log']?.toString()??''))),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:const Text('إغلاق'))])));}))
  ])));
 }
