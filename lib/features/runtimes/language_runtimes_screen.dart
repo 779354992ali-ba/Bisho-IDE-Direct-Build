@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/ui/bisho_3d_components.dart';
 import '../../core/services/language_runtime_catalog.dart';
 import '../../core/services/language_runtime_service.dart';
 
@@ -387,7 +388,8 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
     return Card(
       color: colors.surfaceContainerHigh,
       margin: const EdgeInsets.only(bottom: 10),
-      elevation: 0,
+      elevation: 7,
+      shadowColor: accent.withValues(alpha: .22),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
@@ -403,16 +405,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
           children: [
             Row(
               children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: .13),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: accent.withValues(alpha: .28)),
-                  ),
-                  child: Icon(languageIcon, color: accent, size: 25),
-                ),
+                Bisho3DIcon(icon: languageIcon, color: accent, size: 52),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
