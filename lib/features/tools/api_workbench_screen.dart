@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -131,11 +132,13 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
   Widget _panel(String title, Widget child) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Theme.of(context).colorScheme.surfaceContainerHighest,
+          Theme.of(context).colorScheme.surfaceContainerHigh]),
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0x338B5CF6)),
+      border: Border.all(color: const Color(0x5538BDF8)),
       boxShadow: const [
-        BoxShadow(color: Color(0x128B5CF6), blurRadius: 14, offset: Offset(0, 5)),
+        BoxShadow(color: Color(0x2238BDF8), blurRadius: 17, offset: Offset(0, 6)),
       ],
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -151,8 +154,8 @@ class _ApiWorkbenchScreenState extends State<ApiWorkbenchScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface, foregroundColor: Theme.of(context).colorScheme.onSurface,
-        title: const Row(children: [Icon(Icons.api_rounded, color: Color(0xFF38BDF8)),
-          SizedBox(width: 9), Text('مختبر واجهات API')]),
+        title: Row(children: [Bisho3DIcon(icon: Icons.api_rounded, color: const Color(0xFF38BDF8), size: 40),
+          const SizedBox(width: 9), const Text('مختبر واجهات API')]),
       ),
       body: LayoutBuilder(builder: (context, constraints) {
         final horizontalPadding = constraints.maxWidth > 820
