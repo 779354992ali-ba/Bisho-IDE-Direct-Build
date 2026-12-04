@@ -123,7 +123,8 @@ class BishoTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       cardTheme: CardThemeData(
-        elevation: 0,
+        elevation: 7,
+        shadowColor: const Color(0x332B3B55),
         margin: EdgeInsets.zero,
         color: const Color(0xFFFFFFFF),
         surfaceTintColor: Colors.transparent,
@@ -218,7 +219,15 @@ class BishoTheme {
         space: 1,
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+        style: IconButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          backgroundColor: const Color(0xFFF1F5F9),
+          foregroundColor: accent,
+          elevation: 3,
+          shadowColor: const Color(0x332B3B55),
+          side: const BorderSide(color: Color(0xFFD8E0EA)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+        ),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: accent,
@@ -259,7 +268,8 @@ class BishoTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       cardTheme: CardThemeData(
-        elevation: 0,
+        elevation: 8,
+        shadowColor: const Color(0x66000000),
         margin: EdgeInsets.zero,
         color: BishoColors.surface,
         surfaceTintColor: Colors.transparent,
@@ -371,7 +381,15 @@ class BishoTheme {
         style: TextButton.styleFrom(shape: shape12),
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+        style: IconButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          backgroundColor: BishoColors.surfaceHigh,
+          foregroundColor: accent,
+          elevation: 4,
+          shadowColor: const Color(0x88000000),
+          side: const BorderSide(color: BishoColors.outline),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+        ),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: accent,
