@@ -120,6 +120,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   }
   LocalBuildEnvironment? _localBuildEnvironment;
   bool _checkingLocalBuild = false;
+  int _selectedBuildTab = 0;
   GitHubAccount? _githubAccount;
   bool _connectingGitHub = false;
 
@@ -1282,6 +1283,188 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     child: child,
   );
 
+  Widget _buildModeTabs() {
+    Widget tab({
+      required int index,
+      required IconData icon,
+      required Color accent,
+      required String title,
+      required String subtitle,
+    }) {
+      final selected = _selectedBuildTab == index;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => setState(() => _selectedBuildTab = index),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                decoration: BoxDecoration(
+                  gradient: selected
+                      ? LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color.lerp(accent, Colors.white, .13)!,
+                            const Color(0xFF18243B),
+                            const Color(0xFF111827),
+                          ],
+                        )
+                      : const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF171D31), Color(0xFF101525)],
+                        ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: selected ? accent.withValues(alpha: .75) : Colors.white12,
+                  ),
+                  boxShadow: selected
+                      ? [
+                          BoxShadow(
+                            color: accent.withValues(alpha: .22),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                        ]
+                      : const [],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Bisho3DIcon(icon: icon, color: accent, size: 39),
+                    const SizedBox(height: 7),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: selected ? Colors.white : const Color(0xFFCBD5E1),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: selected ? accent : _muted,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [Color(0xFF202B49), Color(0xFF111827), Color(0xFF0B1020)],
+            ),
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(color: const Color(0x5538BDF8)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x2238BDF8),
+                blurRadius: 20,
+                offset: Offset(0, 7),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Bisho3DIcon(
+                icon: Icons.rocket_launch_rounded,
+                color: Color(0xFF38BDF8),
+                size: 47,
+              ),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'مركز بناء التطبيقات',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'اختر بيئة البناء وابدأ تجهيز ملف APK',
+                      style: TextStyle(color: _muted, fontSize: 10, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0x2238BDF8),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0x5538BDF8)),
+                ),
+                child: const Text(
+                  'BUILD',
+                  style: TextStyle(
+                    color: Color(0xFF7DD3FC),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            tab(
+              index: 0,
+              icon: Icons.memory_rounded,
+              accent: const Color(0xFF38BDF8),
+              title: 'البناء المحلي',
+              subtitle: 'على الهاتف • ARM64',
+            ),
+            const SizedBox(width: 9),
+            tab(
+              index: 1,
+              icon: Icons.cloud_sync_rounded,
+              accent: const Color(0xFFA78BFA),
+              title: 'البناء السحابي',
+              subtitle: 'GitHub Actions',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final success = _workflowConclusion == 'success';
@@ -1403,7 +1586,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               ],
             )),
             const SizedBox(height: 12),
-            _panel(child: Column(
+            _buildModeTabs(),
+            const SizedBox(height: 12),
+            if (_selectedBuildTab == 0)
+              _panel(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
@@ -1675,11 +1861,12 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               ],
             )),
             const SizedBox(height: 12),
+            if (_selectedBuildTab == 1) ...[
             _panel(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Row(children: [
-                  Icon(Icons.cloud_sync_rounded, color: _cyan),
+                  Bisho3DIcon(icon: Icons.cloud_sync_rounded, color: const Color(0xFFA78BFA), size: 42),
                   SizedBox(width: 9),
                   Expanded(child: Text('البناء السحابي عبر GitHub Actions',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
@@ -1906,6 +2093,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                   ),
               ],
             )),
+            ],
             const SizedBox(height: 12),
             _panel(child: const Text(
               'مهم: شاشة المعاينة لا تشغّل APK داخل التطبيق. هي تتحقق من مشروع Flutter '
