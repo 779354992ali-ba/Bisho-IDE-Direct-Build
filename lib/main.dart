@@ -6613,10 +6613,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             child: SizedBox(
               width: 38,
               height: 42,
-              child: Icon(
-                icon,
-                size: 22,
-                color: selected ? BishoColors.primary : BishoColors.textMuted,
+              child: Center(
+                child: Bisho3DIcon(
+                  icon: icon,
+                  color: selected ? BishoColors.primary : const Color(0xFF64748B),
+                  size: 30,
+                ),
               ),
             ),
           ),
