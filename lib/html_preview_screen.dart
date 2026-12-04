@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -877,12 +878,14 @@ class _HtmlPreviewScreenState extends State<HtmlPreviewScreen> {
             child: Container(
               padding: const EdgeInsetsDirectional.only(start: 12, end: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFF181C32),
+                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [Color(0xFF252B48), Color(0xFF181C32)]),
                 borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: const Color(0x228B5CF6)),
+                border: Border.all(color: const Color(0x5538BDF8)),
+                boxShadow: const [BoxShadow(color: Color(0x2238BDF8), blurRadius: 13, offset: Offset(0, 4))],
               ),
               child: Row(children: [
-                const Icon(Icons.language_rounded, color: Color(0xFF38BDF8), size: 18),
+                Bisho3DIcon(icon: Icons.language_rounded, color: const Color(0xFF38BDF8), size: 40),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Directionality(
