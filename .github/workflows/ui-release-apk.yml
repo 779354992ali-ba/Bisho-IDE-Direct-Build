@@ -39,7 +39,7 @@ jobs:
           name: bisho-proot-android-arm64-termux-v5.1.107.80
           path: build/proot-artifact
           repository: ${{ github.repository }}
-          run-id: 46925649215
+          run-id: 47381772700
           github-token: ${{ github.token }}
 
       - name: Verify and stage existing PRoot
@@ -153,7 +153,7 @@ jobs:
             echo "package=com.bisho.myapp"
             echo "version_name=1.0.351"
             echo "version_code=1000351"
-            echo "proot_source_run=46925649215 (verified existing artifact; not rebuilt)"
+            echo "proot_source_run=47381772700 (latest verified existing artifact; not rebuilt)"
           } > BUILD_INFO.txt
           ls -lh app-release.apk SHA256SUMS.txt BUILD_INFO.txt
 
