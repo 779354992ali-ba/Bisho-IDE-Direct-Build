@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
 
 import 'core/services/language_runtime_service.dart';
@@ -110,7 +111,7 @@ class _LanguageRuntimePreviewScreenState
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               color: const Color(0xFF181C32),
               child: Row(children: [
-                const Icon(Icons.terminal_rounded, color: Color(0xFF38BDF8), size: 18),
+                Bisho3DIcon(icon: Icons.terminal_rounded, color: const Color(0xFF38BDF8), size: 40),
                 const SizedBox(width: 8),
                 const Expanded(child: Text('مخرجات تشغيل الملف',
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12))),
