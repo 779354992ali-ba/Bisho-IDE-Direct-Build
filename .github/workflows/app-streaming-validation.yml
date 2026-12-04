@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build-proot:
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.ref != 'feature/runtime-packs-architecture' && github.event.pull_request.head.ref != 'feature/python-runtime-pack' && github.event.pull_request.head.ref != 'ui/3d-premium-refresh') }}
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.ref != 'feature/runtime-packs-architecture' && github.event.pull_request.head.ref != 'feature/python-runtime-pack' && github.event.pull_request.head.ref != 'ui/3d-premium-refresh' && github.event.pull_request.head.ref != 'feature/local-cloud-build-tabs') }}
     name: Build verified Android ARM64 PRoot
     uses: ./.github/workflows/build-proot-android-arm64.yml
     permissions:
@@ -25,7 +25,7 @@ jobs:
 
   validate:
     needs: build-proot
-    if: ${{ always() && (needs.build-proot.result == 'success' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ui/3d-premium-refresh')) }}
+    if: ${{ always() && (needs.build-proot.result == 'success' || (github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'ui/3d-premium-refresh' || github.event.pull_request.head.ref == 'feature/local-cloud-build-tabs'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -37,7 +37,7 @@ jobs:
         with:
           name: bisho-proot-android-arm64-termux-v5.1.107.80
           path: build/proot-artifact
-          run-id: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ui/3d-premium-refresh' && '47381772700' || github.run_id }}
+          run-id: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'ui/3d-premium-refresh' || github.event.pull_request.head.ref == 'feature/local-cloud-build-tabs') && '47381772700' || github.run_id }}
           github-token: ${{ github.token }}
 
       - name: Stage and verify PRoot for Android ARM64
@@ -55,7 +55,7 @@ jobs:
           echo "Verified PRoot staged at jniLibs/arm64-v8a/libproot.so"
 
       - name: Re-publish the verified PRoot artifact for the release job
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ui/3d-premium-refresh' }}
+        if: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'ui/3d-premium-refresh' || github.event.pull_request.head.ref == 'feature/local-cloud-build-tabs') }}
         uses: actions/upload-artifact@v4.6.2
         with:
           name: bisho-proot-android-arm64-termux-v5.1.107.80
