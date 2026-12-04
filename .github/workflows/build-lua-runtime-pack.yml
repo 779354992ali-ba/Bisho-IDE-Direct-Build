@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - feature/unified-language-preview
+      - feature/runtime-packs-architecture
       - redesign/seven-core-ide-workspace
     paths:
       - "tools/runtime_packs/**"
@@ -18,6 +19,7 @@ on:
   push:
     branches:
       - feature/runtime-packs-architecture
+      - feature/python-runtime-pack
     paths:
       - "tools/runtime_packs/**"
       - ".github/workflows/build-lua-runtime-pack.yml"

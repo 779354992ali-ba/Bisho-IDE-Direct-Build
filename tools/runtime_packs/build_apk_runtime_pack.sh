@@ -88,6 +88,10 @@ p=json.loads(sys.argv[1]); prefix=sys.argv[2]; archive=pathlib.Path(sys.argv[3])
 raw=archive.read_bytes()
 env=dict(p.get("env",{}))
 env["LD_LIBRARY_PATH"]=prefix+"/usr/lib"
+if p["id"] == "python":
+ env["PYTHONHOME"]=prefix+"/usr"
+ env["PYTHONNOUSERSITE"]="1"
+ env["PIP_BREAK_SYSTEM_PACKAGES"]="1"
 if p["id"] == "go":
  env["GOROOT"]=prefix+"/usr/lib/go"
  env["GOTOOLCHAIN"]="local"

@@ -5,6 +5,7 @@ on:
     branches:
       - redesign/seven-core-ide-workspace
       - feature/unified-language-preview
+      - feature/runtime-packs-architecture
       - main
     paths:
       - "docs/runtime-packs/**"

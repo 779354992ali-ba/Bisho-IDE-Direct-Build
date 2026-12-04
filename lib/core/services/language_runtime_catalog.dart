@@ -20,7 +20,7 @@ class LanguageRuntimeDescriptor {
 class LanguageRuntimeCatalog {
   LanguageRuntimeCatalog._();
   static const runtimes = <LanguageRuntimeDescriptor>[
-    LanguageRuntimeDescriptor(id:'python',name:'Python',description:'مفسر Python مع pip لإدارة الحزم.',estimatedSize:'25–60 MB',state:RuntimeReleaseState.available,packageNames:['python3','py3-pip'],license:'PSF-2.0'),
+    LanguageRuntimeDescriptor(id:'python',name:'Python',description:'مفسر Python 3.12 مع pip داخل حزمة ARM64 معزولة.',estimatedSize:'35–70 MB',state:RuntimeReleaseState.available,packageNames:['python3','py3-pip'],license:'PSF-2.0'),
     LanguageRuntimeDescriptor(id:'node',name:'Node.js',description:'بيئة Node.js لتشغيل JavaScript.',estimatedSize:'50–90 MB',state:RuntimeReleaseState.available,packageNames:['nodejs'],license:'MIT'),
     LanguageRuntimeDescriptor(id:'java',name:'Java JDK 17',description:'بيئة Java ومترجم javac لتطوير تطبيقات Java.',estimatedSize:'180–300 MB',state:RuntimeReleaseState.available,packageNames:['openjdk17-jdk'],license:'GPL-2.0-with-classpath-exception'),
     LanguageRuntimeDescriptor(id:'php',name:'PHP',description:'مفسر PHP لتشغيل السكربتات.',estimatedSize:'25–50 MB',state:RuntimeReleaseState.available,packageNames:['php84'],license:'PHP-3.01 BSD-3-Clause LGPL-2.0-or-later MIT Zend-2.0'),

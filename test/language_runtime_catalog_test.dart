@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/core/services/language_runtime_catalog.dart';
+import 'package:bisho_ide/core/services/language_runtime_pack_service.dart';
 void main() {
   group('LanguageRuntimeCatalog', () {
     test('lists ARM64 engines and enables only packaged runtimes', () {
@@ -10,6 +11,8 @@ void main() {
       expect(LanguageRuntimeCatalog.downloadable.map((item)=>item.id),containsAll([
         'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash','kotlin'
       ]));
+      expect(LanguageRuntimeCatalog.byId('python')!.canDownload,isTrue);
+      expect(LanguageRuntimePackService.supportedRuntimeIds,contains('python'));
       for(final id in ['dart','swift','powershell']) {
         expect(LanguageRuntimeCatalog.byId(id)!.canDownload,isFalse);
       }

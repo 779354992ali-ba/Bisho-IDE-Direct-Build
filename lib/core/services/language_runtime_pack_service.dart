@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 /// Downloads and installs prebuilt, isolated ARM64 language runtime packs.
 class LanguageRuntimePackService {
   static const supportedRuntimeIds = <String>{
+    'python',
     'node',
     'java',
     'php',

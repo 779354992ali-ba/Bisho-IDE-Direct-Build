@@ -704,8 +704,9 @@ class MainActivity : FlutterActivity() {
             !version.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$"))) {
             throw SecurityException("هوية أو إصدار حزمة المحرك غير صالح.")
         }
-        val allowed = setOf("lua", "node", "java", "php", "ruby", "go", "rust", "clang", "perl", "bash", "dotnet", "kotlin")
-        if (runtimeId !in allowed) throw SecurityException("حزمة محرك غير معتمدة: $runtimeId")
+        if (!RuntimePackPolicy.isApproved(runtimeId)) {
+            throw SecurityException("حزمة محرك غير معتمدة: $runtimeId")
+        }
         val platform = manifest.optJSONObject("platform") ?: throw IllegalArgumentException("بيانات منصة الحزمة مفقودة.")
         if (platform.optString("os") != "android-linux" || platform.optString("architecture") != "aarch64" ||
             manifest.optString("libc") != "musl" || manifest.optString("abi") != "alpine-musl-aarch64") {
@@ -718,21 +719,8 @@ class MainActivity : FlutterActivity() {
         }
         val execution = manifest.optJSONObject("execution") ?: throw IllegalArgumentException("بيانات تنفيذ الحزمة مفقودة.")
         val smoke = manifest.optJSONObject("smoke_test") ?: throw IllegalArgumentException("اختبار الحزمة مفقود.")
-        val expectedCommand = when (runtimeId) {
-            "lua" -> "$prefix/bin/lua"
-            "node" -> "$prefix/usr/bin/node"
-            "java" -> "$prefix/usr/lib/jvm/java-17-openjdk/bin/java"
-            "php" -> "$prefix/usr/bin/php84"
-            "ruby" -> "$prefix/usr/bin/ruby"
-            "go" -> "$prefix/usr/bin/go"
-            "rust" -> "$prefix/usr/bin/rustc"
-            "clang" -> "$prefix/usr/bin/clang-21"
-            "perl" -> "$prefix/usr/bin/perl"
-            "bash" -> "$prefix/bin/bash"
-            "dotnet" -> "$prefix/usr/bin/dotnet"
-            "kotlin" -> "$prefix/kotlinc/bin/kotlinc"
-            else -> throw SecurityException("أمر محرك غير معتمد.")
-        }
+        val expectedCommand = RuntimePackPolicy.expectedCommand(runtimeId, prefix)
+            ?: throw SecurityException("أمر محرك غير معتمد.")
         if (execution.optString("command") != expectedCommand ||
             smoke.optString("command") != expectedCommand ||
             smoke.optInt("expected_exit_code", -1) != 0) {

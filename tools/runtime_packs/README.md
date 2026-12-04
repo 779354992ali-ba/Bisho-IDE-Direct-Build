@@ -22,4 +22,9 @@ The validator checks declared byte size, SHA-256, archive member paths, special 
 
 A future pack recipe must pin every upstream input and produce a clean runtime prefix. Do not use the app's installed rootfs as a mutable build workspace. Do not include APK database files. Keep each runtime in its own prefix and declare libc/ABI dependencies in its manifest.
 
-No runtime binaries are published by this phase.
+The CI workflow publishes immutable runtime-pack assets only after the complete ARM64 build matrix and Lua build pass for the same commit.
+
+ 
+## Python 3.12 ARM64 pack
+
+Python is built from Alpine 3.23 `python3` and `py3-pip` packages into its own `/opt/bisho/runtimes/python/3.12` prefix. The manifest sets `PYTHONHOME` to the isolated prefix so the relocated standard library and site-packages resolve without using the rootfs Python installation. The build smoke test imports `pip`, `ssl`, `sqlite3`, and `venv`; device readiness still requires the app-side PRoot install and verify flow.

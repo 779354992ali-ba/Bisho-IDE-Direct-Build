@@ -44,6 +44,17 @@ class RuntimePackToolTests(unittest.TestCase):
             self.assertEqual(manifest["platform"]["architecture"], "aarch64")
             self.assertEqual(manifest["install"]["prefix"], "/opt/bisho/runtimes/lua/5.4.8")
 
+    def test_python_profile_is_included_in_pack_matrix(self):
+        profiles = json.loads((TOOLS / "runtime-profiles.json").read_text())
+        python = [item for item in profiles["runtimes"] if item["id"] == "python"]
+        self.assertEqual(len(python), 1)
+        profile = python[0]
+        self.assertEqual(profile["version"], "3.12")
+        self.assertEqual(profile["packages"], ["busybox", "python3", "py3-pip"])
+        self.assertEqual(profile["command"], "/usr/bin/python3")
+        self.assertIn(".py", profile["extensions"])
+        self.assertIn("pip", profile["args"][-1])
+
     def test_rejects_symlink_escape(self):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)

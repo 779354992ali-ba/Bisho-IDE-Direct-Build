@@ -7,7 +7,7 @@ Install language runtimes on ARM64 Android without running Alpine `apk add` on t
 ## Non-negotiable compatibility boundaries
 
 - Keep the existing Flutter local build engine, verified PRoot executable, and rootfs archive unchanged.
-- Keep Python's current canonical execution route unchanged during the first migration phase.
+- Python is packaged as an isolated ARM64/musl Runtime Pack at `/opt/bisho/runtimes/python/3.12`. Python execution, pip, and Flask web preview use this prefix; the old rootfs Python is retained only as compatibility data and is not the managed execution target.
 - Runtime packs are opt-in and isolated. Do not mutate the shared Alpine rootfs or its APK database.
 - All execution continues through the existing PRoot/MethodChannel host. A runtime pack contributes a command and environment only; it does not introduce a second execution host.
 - A pack is not "installed" or "ready" until archive integrity, manifest compatibility, executable presence, shared-library checks, and a real smoke test pass.
@@ -63,13 +63,13 @@ Artifact URLs must be HTTPS and point to a release asset controlled by this proj
 
 ## Initial rollout
 
-Phase 1 (this branch): architecture contract, manifest schema/example, packager and validator. No app execution behavior changes and no runtime binaries are asserted as available.
+Phase 1: architecture contract, manifest schema/example, packager and validator.
 
-Phase 2: CI recipes and verified Python-compatible test pack, without replacing the existing Python installation or canonical execution path.
+Phase 2: CI recipes and verified isolated ARM64 runtime packs, including Python 3.12 + pip.
 
-Phase 3: add one runtime at a time after ARM64/PRoot smoke tests; wire installer and runtime registry to the existing host.
+Phase 3: add runtime packs to the catalog and route installation, verification, removal, and execution through the existing host.
 
-Phase 4: optional migration of Python only after parity tests, rollback support, and explicit user-facing confirmation. The current Python route remains the fallback.
+Phase 4: validate Python and all other packs on a real Android ARM64 device; retain the old Python files only as compatibility data until parity is confirmed.
 
 ## Runtime rollout order
 
@@ -83,4 +83,4 @@ Start with compact, low-dependency runtimes (Lua, Bash, Perl, PHP CLI, Node.js),
 - [ ] Incompatible architecture/libc/ABI is rejected before activation.
 - [ ] Existing active pack survives failed update.
 - [ ] Real smoke test runs through the existing PRoot execution channel.
-- [ ] Python canonical route and verified Flutter/PRoot build assets are unchanged.
+- [ ] Python runs from its isolated pack prefix; verified Flutter/PRoot build assets remain unchanged.

@@ -39,6 +39,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private data class Spec(val packages: List<String>, val verify: String, val license: String, val depth: String = "run")
     private data class PackSpec(val version: String, val command: String)
     private val packSpecs = mapOf(
+        "python" to PackSpec("3.12", "usr/bin/python3"),
         "node" to PackSpec("3.23", "usr/bin/node"),
         "java" to PackSpec("3.23", "usr/lib/jvm/java-17-openjdk/bin/java"),
         "php" to PackSpec("3.23", "usr/bin/php84"),
@@ -427,10 +428,19 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         return mapOf("success" to true, "report" to report.toString(), "tests" to results)
     }
 
+    private fun pythonPackCommand(command: String): String {
+        val prefix = "/opt/bisho/runtimes/python/3.12"
+        return "export PATH=" + quote("$prefix/usr/bin:$prefix/bin") + ":\$PATH; " +
+            "export LD_LIBRARY_PATH=" + quote("$prefix/usr/lib") + ":\$LD_LIBRARY_PATH; " +
+            "export PYTHONHOME=" + quote("$prefix/usr") + "; " +
+            "export PYTHONNOUSERSITE=1; export PIP_BREAK_SYSTEM_PACKAGES=1; " + command
+    }
+
     private fun pythonRuntimeAvailable(): Boolean =
-        rootfsInstalled() && run(
-            "python3 --version && python3 -m pip --version && python3 -c 'import ssl, sqlite3, venv'",
-            2
+        rootfsInstalled() && isRuntimePackInstalled("python") && run(
+            pythonPackCommand("python3 --version && python3 -m pip --version && python3 -c 'import ssl, sqlite3, venv'"),
+            2,
+            ensureApkState = false
         ).first == 0
 
     /**
@@ -455,7 +465,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val packages = spec.packages.joinToString(" ") { quote(it) }
         val runtimeReady = when {
-            runtimeId == "python" -> pythonRuntimeAvailable()
+            runtimeId == "python" -> isRuntimePackInstalled(runtimeId)
             packSpecs.containsKey(runtimeId) -> isRuntimePackInstalled(runtimeId)
             else -> run("apk info -e " + packages + " >/dev/null 2>&1", 2).first == 0
         }
@@ -544,6 +554,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 environment.append("export PATH=").append(quote("$runtimePrefix/usr/bin:$runtimePrefix/bin:$runtimePrefix/kotlinc/bin:$runtimePrefix/usr/lib/jvm/java-17-openjdk/bin:$runtimePrefix/usr/lib/go/bin")).append(":\$PATH; ")
                 environment.append("export LD_LIBRARY_PATH=").append(quote("$runtimePrefix/usr/lib:$runtimePrefix/usr/lib/jvm/java-17-openjdk/lib/server")).append(":\$LD_LIBRARY_PATH; ")
                 when (runtimeId) {
+                    "python" -> {
+                        environment.append("export PYTHONHOME=").append(quote("$runtimePrefix/usr")).append("; ")
+                        environment.append("export PYTHONNOUSERSITE=1; export PIP_BREAK_SYSTEM_PACKAGES=1; ")
+                    }
                     "java" -> environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
                     "go" -> environment.append("export GOROOT=").append(quote("$runtimePrefix/usr/lib/go")).append("; export GOTOOLCHAIN=local; export CGO_ENABLED=0; ")
                     "dotnet" -> {
@@ -594,9 +608,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("محرك Python غير جاهز. ثبّت Python ثم أعد المحاولة.")
         }
         // Flask is installed once into the app-private Alpine Python environment.
-        if (run("python3 -c 'import flask' ", 2).first != 0) {
+        if (run(pythonPackCommand("python3 -c 'import flask'"), 2, ensureApkState = false).first != 0) {
             prepareNetwork()
-            val installFlask = run("python3 -m pip install --break-system-packages flask", 8)
+            val installFlask = run(pythonPackCommand("python3 -m pip install flask"), 8, ensureApkState = false)
             if (installFlask.first != 0) {
                 throw IllegalStateException(
                     "تعذر تجهيز Flask لمعاينة الواجهة.\n" + installFlask.second.takeLast(5000)
@@ -631,7 +645,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         for (host in listOf("/dev", "/proc")) {
             if (File(host).exists()) command.addAll(4, listOf("-b", host))
         }
-        command.addAll(listOf("/bin/sh", "-lc", "python3 " + quote("/tmp/" + scriptFile.name)))
+        command.addAll(listOf("/bin/sh", "-lc", pythonPackCommand("python3 " + quote("/tmp/" + scriptFile.name))))
         val process = try {
             ProcessBuilder(command).redirectErrorStream(true).apply {
                 environment()["HOME"] = "/root"
@@ -722,7 +736,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         for ((id, spec) in specs) {
             val pkgs = spec.packages.joinToString(" ") { quote(it) }
             val present = rootfsInstalled() && when {
-                id == "python" -> pythonRuntimeAvailable()
+                id == "python" -> isRuntimePackInstalled(id)
                 packSpecs.containsKey(id) -> isRuntimePackInstalled(id)
                 else -> run("apk info -e " + pkgs + " >/dev/null 2>&1", 2).first == 0
             }

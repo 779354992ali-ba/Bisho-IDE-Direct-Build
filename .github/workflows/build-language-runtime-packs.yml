@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - feature/unified-language-preview
+      - feature/runtime-packs-architecture
       - redesign/seven-core-ide-workspace
     paths:
       - "tools/runtime_packs/**"
@@ -17,6 +18,7 @@ on:
   push:
     branches:
       - feature/runtime-packs-architecture
+      - feature/python-runtime-pack
     paths:
       - "tools/runtime_packs/**"
       - ".github/workflows/build-language-runtime-packs.yml"
@@ -50,7 +52,7 @@ jobs:
             alpine:3.23 \
             sh -ec '
               apk add --no-cache python3 tar curl unzip
-              for runtime in node java php ruby go rust clang perl bash dotnet; do
+              for runtime in python node java php ruby go rust clang perl bash dotnet; do
                 echo "===== Building runtime: $runtime ====="
                 sh tools/runtime_packs/build_apk_runtime_pack.sh "$runtime"
               done
@@ -70,7 +72,7 @@ jobs:
 
   publish-runtime-release:
     needs: build-all-runtimes
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/runtime-packs-architecture'
+    if: (github.event_name == 'push' && (github.ref == 'refs/heads/feature/runtime-packs-architecture' || github.ref == 'refs/heads/feature/python-runtime-pack')) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/python-runtime-pack' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -79,11 +81,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TRIGGER_EVENT: ${{ github.event_name }}
+          PR_HEAD_BRANCH: ${{ github.event.pull_request.head.ref || '' }}
         run: |
           for attempt in $(seq 1 60); do
             response=$(gh api "repos/$REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100")
-            lua=$(printf '%s' "$response" | jq -c '[.workflow_runs[] | select(.name == "Build Lua ARM64 Runtime Pack" and .event == "push")] | sort_by(.run_number) | last')
+            lua=$(printf '%s' "$response" | jq -c --arg event "$TRIGGER_EVENT" --arg branch "$PR_HEAD_BRANCH" '[.workflow_runs[] | select(.name == "Build Lua ARM64 Runtime Pack" and .event == $event and ($event != "pull_request" or .head_branch == $branch))] | sort_by(.run_number) | last')
             if [ "$lua" != "null" ] && [ "$(printf '%s' "$lua" | jq -r .status)" = "completed" ]; then
               conclusion=$(printf '%s' "$lua" | jq -r .conclusion)
               if [ "$conclusion" != "success" ]; then
@@ -126,8 +130,8 @@ jobs:
           tag = "runtime-packs-alpine-3.23-" + os.environ["HEAD_SHA"]
           base = "https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/" + tag
           manifests = sorted(root.glob("runtime-manifest-*.json"))
-          if len(manifests) != 12:
-              raise SystemExit(f"Expected 12 runtime manifests (10 language packs + Lua + Kotlin), found {len(manifests)}")
+          if len(manifests) != 13:
+              raise SystemExit(f"Expected 13 runtime manifests (Python + 10 language packs + Lua + Kotlin), found {len(manifests)}")
           runtimes = {}
           for path in manifests:
               data = json.loads(path.read_text())
@@ -141,7 +145,7 @@ jobs:
                   "version": data["version"],
                   "archive_sha256": data["archive"]["sha256"]
               }
-          expected = {"lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet","kotlin"}
+          expected = {"python","lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet","kotlin"}
           if set(runtimes) != expected:
               raise SystemExit(f"Runtime catalog mismatch: missing={sorted(expected-set(runtimes))}, extra={sorted(set(runtimes)-expected)}")
           (root / "runtime-catalog.json").write_text(json.dumps({
@@ -157,7 +161,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: runtime-packs-alpine-3.23-${{ github.sha }}
-          target_commitish: feature/runtime-packs-architecture
+          target_commitish: ${{ github.event.pull_request.head.ref || github.ref_name }}
           name: Bisho ARM64 Runtime Packs ${{ github.sha }}
           prerelease: true
           make_latest: false
@@ -171,7 +175,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: runtime-packs-latest
-          target_commitish: feature/runtime-packs-architecture
+          target_commitish: ${{ github.ref_name }}
           name: Bisho ARM64 Runtime Pack Catalog
           prerelease: true
           make_latest: false
