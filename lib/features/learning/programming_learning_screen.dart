@@ -480,7 +480,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       'SQL': ['no such table: تحقق من اسم الجدول واتصال قاعدة البيانات.', 'syntax error: راجع ترتيب الكلمات والأقواس والفواصل.', 'نتائج مكررة: افحص شروط JOIN أو استخدم DISTINCT عند الحاجة.'],
     };
     return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x558B5CF6)), boxShadow: [BoxShadow(color: const Color(0x338B5CF6), blurRadius: 16, offset: const Offset(0, 5))]), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [Icon(Icons.build_circle_outlined, color: Color(0xFFFBBF24)), SizedBox(width: 8), Text('أخطاء شائعة وكيفية إصلاحها', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800))]),
+      Row(children: [Bisho3DIcon(icon: Icons.build_circle_outlined, color: const Color(0xFFFBBF24), size: 38), SizedBox(width: 8), Text('أخطاء شائعة وكيفية إصلاحها', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800))]),
       const SizedBox(height: 8),
       ...(tips[track.name] ?? const <String>['راجع رسالة الخطأ ورقم السطر.', 'تحقق من أسماء المتغيرات والأقواس والفواصل.']).map((tip) => Padding(padding: const EdgeInsets.only(bottom: 5), child: Text('• ' + tip, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5)))),
     ]));
@@ -528,7 +528,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF2A405A))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Icon(Icons.quiz_outlined, color: blue), SizedBox(width: 8), Text('اختبار هذا الدرس', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 15))]),
+        Row(children: [Bisho3DIcon(icon: Icons.quiz_outlined, color: blue, size: 40), SizedBox(width: 8), Text('اختبار هذا الدرس', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 15))]),
         const SizedBox(height: 10),
         Text(q['q'] as String, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
         const SizedBox(height: 8),
@@ -573,12 +573,15 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   Widget _lessonCard() => Container(
     padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(17),
-      border: Border.all(color: const Color(0xFF2A405A)),
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Theme.of(context).colorScheme.surfaceContainerHighest, Theme.of(context).colorScheme.surface]),
+      borderRadius: BorderRadius.circular(17),
+      border: Border.all(color: const Color(0x5538BDF8)),
+      boxShadow: const [BoxShadow(color: Color(0x2238BDF8), blurRadius: 17, offset: Offset(0, 6))],
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const Icon(Icons.menu_book_rounded, color: blue), const SizedBox(width: 8),
+        Bisho3DIcon(icon: Icons.menu_book_rounded, color: blue, size: 42), const SizedBox(width: 8),
         Expanded(child: Text(lesson.title, style: const TextStyle(
           color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
         Text(lesson.level, style: const TextStyle(color: blue, fontSize: 10)),
@@ -666,8 +669,11 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
   Widget _projectCard(_Project p) => Container(
     margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: const Color(0x14FFFFFF)),
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Theme.of(context).colorScheme.surfaceContainerHighest, Theme.of(context).colorScheme.surfaceContainerHigh]),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0x3338BDF8)),
+      boxShadow: const [BoxShadow(color: Color(0x2238BDF8), blurRadius: 15, offset: Offset(0, 5))],
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
