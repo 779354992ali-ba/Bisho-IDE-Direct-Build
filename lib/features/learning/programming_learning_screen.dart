@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../../core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -298,13 +299,17 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
                   duration: const Duration(milliseconds: 160), width: 112,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: selected ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainerHigh,
+                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                      colors: selected
+                        ? [Color.lerp(blue, Colors.white, .16)!, Theme.of(context).colorScheme.primaryContainer]
+                        : [Theme.of(context).colorScheme.surfaceContainerHighest, Theme.of(context).colorScheme.surfaceContainerHigh]),
                     borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: selected ? blue : const Color(0x14FFFFFF)),
+                    border: Border.all(color: selected ? blue : const Color(0x2238BDF8)),
+                    boxShadow: [BoxShadow(color: (selected ? blue : Colors.black).withValues(alpha: .18), blurRadius: 13, offset: const Offset(0, 5))],
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      Icon(t.icon, color: t.color, size: 26),
+                      Bisho3DIcon(icon: t.icon, color: t.color, size: 43),
                       Text(t.name, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
                       Text('${t.lessons.where((lesson) => done.contains(lesson.id)).length}/${t.lessons.length} مكتمل',
                         style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 10)),
@@ -428,11 +433,8 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
               borderRadius: BorderRadius.circular(13),
               side: BorderSide(color: selected ? blue : const Color(0x14FFFFFF)),
             ),
-            leading: CircleAvatar(
-              backgroundColor: completed ? Theme.of(context).colorScheme.secondaryContainer : Theme.of(context).colorScheme.surfaceContainerHigh,
-              child: Icon(completed ? Icons.check : Icons.menu_book_rounded,
-                color: completed ? const Color(0xFF4ADE80) : blue, size: 19),
-            ),
+            leading: Bisho3DIcon(icon: completed ? Icons.check_rounded : Icons.menu_book_rounded,
+              color: completed ? const Color(0xFF4ADE80) : blue, size: 42),
             title: Text(item.title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
             subtitle: Text(query.isEmpty ? '${item.duration} • ${item.level}' : '${currentTrack.name} • ${item.duration} • ${item.level}',
               style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
@@ -477,7 +479,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
       'Flutter': ['RenderFlex overflow: استخدم Expanded أو SingleChildScrollView حسب التصميم.', 'setState after dispose: تحقق من mounted قبل تحديث الحالة.', 'Widget لا يتحدث: راجع موضع setState وتحديث البيانات.'],
       'SQL': ['no such table: تحقق من اسم الجدول واتصال قاعدة البيانات.', 'syntax error: راجع ترتيب الكلمات والأقواس والفواصل.', 'نتائج مكررة: افحص شروط JOIN أو استخدم DISTINCT عند الحاجة.'],
     };
-    return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x558B5CF6))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x558B5CF6)), boxShadow: [BoxShadow(color: const Color(0x338B5CF6), blurRadius: 16, offset: const Offset(0, 5))]), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [Icon(Icons.build_circle_outlined, color: Color(0xFFFBBF24)), SizedBox(width: 8), Text('أخطاء شائعة وكيفية إصلاحها', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800))]),
       const SizedBox(height: 8),
       ...(tips[track.name] ?? const <String>['راجع رسالة الخطأ ورقم السطر.', 'تحقق من أسماء المتغيرات والأقواس والفواصل.']).map((tip) => Padding(padding: const EdgeInsets.only(bottom: 5), child: Text('• ' + tip, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5)))),
@@ -669,7 +671,7 @@ class _ProgrammingLearningScreenState extends State<ProgrammingLearningScreen> {
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Icon(p.icon, color: blue, size: 25), const SizedBox(width: 9),
+        Bisho3DIcon(icon: p.icon, color: blue, size: 44), const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(p.title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
           Text(p.level, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 10)),
