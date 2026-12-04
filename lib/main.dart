@@ -6192,14 +6192,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   tilePadding: const EdgeInsets.symmetric(
                     horizontal: 8,
                   ),
-                  leading: Icon(
-                    isSelectedDirectory
-                        ? Icons.folder_special
-                        : Icons.folder,
-                    color: isSelectedDirectory
-                        ? BishoColors.primary
-                        : BishoColors.primary,
-                    size: 20,
+                  leading: Bisho3DIcon(
+                    icon: isSelectedDirectory
+                        ? Icons.folder_special_rounded
+                        : Icons.folder_rounded,
+                    color: BishoColors.primary,
+                    size: 34,
                   ),
                   title: Text(
                     entity.name,
@@ -6281,9 +6279,28 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
                 ),
-                leading: LanguageBrandBadge(
-                  language: LanguageIdentity.fromFileName(entity.name).name,
-                  size: 25,
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF334B70), Color(0xFF17263D), Color(0xFF101827)],
+                    ),
+                    border: Border.all(color: const Color(0x5538BDF8)),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x4438BDF8), blurRadius: 8, offset: Offset(0, 3)),
+                    ],
+                  ),
+                  child: Center(
+                    child: LanguageBrandBadge(
+                      language: LanguageIdentity.fromFileName(entity.name).name,
+                      size: 24,
+                    ),
+                  ),
                 ),
                 title: Text(
                   entity.name,
@@ -6372,7 +6389,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       color: BishoColors.surfaceHigh,
                       child: Row(
                         children: [
-                          const Icon(Icons.folder_rounded, color: BishoColors.primary, size: 22),
+                          const Bisho3DIcon(
+                            icon: Icons.folder_rounded,
+                            color: BishoColors.primary,
+                            size: 34,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -8388,7 +8409,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
                 child: Row(
                   children: [
-                    const Icon(Icons.bug_report_outlined, color: Color(0xFF38BDF8)),
+                    const Bisho3DIcon(
+                      icon: Icons.bug_report_rounded,
+                      color: Color(0xFF38BDF8),
+                      size: 38,
+                    ),
                     const SizedBox(width: 9),
                     Expanded(child: Text('مشكلات ${tab.fileName}',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -8429,7 +8454,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           if (index < parserCount) {
                             return ListTile(
                               dense: true,
-                              leading: const Icon(Icons.error_outline, color: Colors.orange),
+                              leading: const Bisho3DIcon(
+                                icon: Icons.error_outline_rounded,
+                                color: Colors.orange,
+                                size: 34,
+                              ),
                               title: Text(diagnostics[index], style: const TextStyle(fontSize: 12)),
                               subtitle: Text('فحص محلي\n${_diagnosticAdvice(diagnostics[index])}', maxLines: 3, overflow: TextOverflow.ellipsis),
                             );
@@ -8437,7 +8466,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           final issue = structural[index - parserCount];
                           return ListTile(
                             dense: true,
-                            leading: const Icon(Icons.warning_amber_rounded, color: Colors.amber),
+                            leading: const Bisho3DIcon(
+                              icon: Icons.warning_amber_rounded,
+                              color: Colors.amber,
+                              size: 34,
+                            ),
                             title: Text(issue.message, style: const TextStyle(fontSize: 12)),
                             subtitle: Text('السطر ${issue.line}، العمود ${issue.column}\n${_diagnosticAdvice(issue.message)}', maxLines: 3, overflow: TextOverflow.ellipsis),
                             trailing: const Icon(Icons.my_location, size: 17),
