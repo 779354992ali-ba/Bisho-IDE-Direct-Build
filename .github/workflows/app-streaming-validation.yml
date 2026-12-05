@@ -240,7 +240,9 @@ jobs:
           VERSION_CODE="${VERSION_LINE##*+}"
           test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
           echo "Expected release identity: com.bisho.myapp $VERSION_NAME ($VERSION_CODE)"
-          # Pass pubspec's exact identity explicitly; do not rely on Gradle defaults.
+          # Pin the Android Gradle application identity directly from pubspec.yaml.
+          export BISHO_VERSION_NAME="$VERSION_NAME"
+          export BISHO_VERSION_CODE="$VERSION_CODE"
           flutter build apk --release --no-pub --build-name "$VERSION_NAME" --build-number "$VERSION_CODE" --target-platform android-arm64 --split-per-abi
           APK='build/app/outputs/flutter-apk/app-arm64-v8a-release.apk'
           test -s "$APK"
