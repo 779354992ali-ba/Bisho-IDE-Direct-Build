@@ -243,8 +243,11 @@ jobs:
           # Pin the Android Gradle application identity directly from pubspec.yaml.
           export BISHO_VERSION_NAME="$VERSION_NAME"
           export BISHO_VERSION_CODE="$VERSION_CODE"
-          flutter build apk --release --no-pub --build-name "$VERSION_NAME" --build-number "$VERSION_CODE" --target-platform android-arm64 --split-per-abi
-          APK='build/app/outputs/flutter-apk/app-arm64-v8a-release.apk'
+          # Do not use --split-per-abi: Flutter adds ABI-specific versionCode offsets
+          # (for ARM64 this adds 2000), which breaks updates over the installed app.
+          # A universal APK is acceptable and preserves the exact pubspec versionCode.
+          flutter build apk --release --no-pub --build-name "$VERSION_NAME" --build-number "$VERSION_CODE" --target-platform android-arm64
+          APK='build/app/outputs/flutter-apk/app-release.apk'
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$AAPT"
@@ -258,8 +261,8 @@ jobs:
           test -x "$ZIPALIGN"
           "$ZIPALIGN" -c -v 4 "$APK"
           APK_ABIS="$(unzip -Z1 "$APK" | awk -F/ '$1 == "lib" && NF >= 3 { print $2 }' | sort -u | tr '\n' ' ' | xargs)"
-          test "$APK_ABIS" = "arm64-v8a" || { echo "ERROR: Expected ARM64-only APK, found ABI directories: $APK_ABIS"; exit 1; }
-          echo "APK_ZIPALIGN_AND_ARM64_ONLY_CHECKS_PASSED"
+          printf '%s\n' "$APK_ABIS" | grep -qw "arm64-v8a" || { echo "ERROR: APK does not contain the required ARM64 runtime; found ABI directories: $APK_ABIS"; exit 1; }
+          echo "APK_ZIPALIGN_AND_ARM64_COMPATIBILITY_CHECKS_PASSED"
           CERTS="$("$APKSIGNER" verify --print-certs "$APK")"
           printf '%s\n' "$CERTS"
           ACTUAL_CERT="$(printf '%s\n' "$CERTS" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')"
