@@ -36,8 +36,8 @@ class LocalBuildEngineInstaller {
   HttpClient? _client;
   StreamSubscription<dynamic>? _nativeProgressSubscription;
 
-  void _listenNativeProgress() {
-    _nativeProgressSubscription?.cancel();
+  Future<void> _listenNativeProgress() async {
+    await _nativeProgressSubscription?.cancel();
     _nativeProgressSubscription = const EventChannel('com.bisho.ide/local_build/events')
         .receiveBroadcastStream().listen((event) {
       if (event is! Map) return;
@@ -208,7 +208,7 @@ class LocalBuildEngineInstaller {
       _downloadActive = false;
       _nativeInstallStarted = true;
       _report(const EngineInstallProgress('اكتمل تنزيل الحزمة. جارٍ التحقق من SHA-256 وفك الحزمة بأمان...', progressPercent: 30, stage: 'verify-extract'));
-      _listenNativeProgress();
+      await _listenNativeProgress();
       final result = await _channel.invokeMapMethod<Object?, Object?>(
         'installEngine', {'archivePath': archive.path, 'sha256': digest},
       );
@@ -251,7 +251,7 @@ class LocalBuildEngineInstaller {
     _nativeInstallStarted = true;
     try {
       _report(const EngineInstallProgress('تم اختيار الملف المحلي. جارٍ فحص الحزمة واستخراج المحرك مباشرة دون نسخة مؤقتة...', progressPercent: 1, stage: 'verify-extract'));
-      _listenNativeProgress();
+      await _listenNativeProgress();
       final result = await _channel.invokeMapMethod<Object?, Object?>(
         'installEngineFromUri',
         {'archiveUri': uri.toString(), 'sha256': digest},
