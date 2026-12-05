@@ -135,6 +135,9 @@ jobs:
   build-release:
     name: Build installable Bisho IDE release APK
     needs: validate
+    # validate deliberately runs after the PRoot job is skipped on this branch.
+    # Override the default success() dependency check so the verified Release job is not skipped transitively.
+    if: ${{ always() && needs.validate.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
