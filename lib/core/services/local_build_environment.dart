@@ -95,11 +95,12 @@ class LocalBuildEnvironment {
           .toList(growable: false),
       // This flag is deliberately fail-closed. A manifest is not an
       // end-to-end build test and cannot enable the build button.
+      // Match the native preflight exactly: Alpine is part of the engine
+      // bundle, and a successful Debug device build is the required proof.
+      // Release verification must not be required to enable the first build.
       canBuildLocally: map['canBuildLocally'] == true &&
           engineInstalled &&
-          alpineRootfsInstalled &&
           deviceSupported &&
-          runtimeVerified &&
           debugBuildVerified,
       message: map['message']?.toString() ?? 'تعذر تحديد حالة بيئة البناء.',
     );
