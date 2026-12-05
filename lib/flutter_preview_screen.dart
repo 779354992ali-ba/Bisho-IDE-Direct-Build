@@ -70,6 +70,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   final _engineShaController = TextEditingController();
   StreamSubscription<EngineInstallProgress>? _engineInstallSubscription;
   bool _engineInstalling = false;
+  int _engineProgressPercent = 0;
+  String _engineProgressMessage = 'بانتظار بدء تثبيت المحرك';
+  bool _engineProgressFinished = false;
+  bool _engineProgressSucceeded = false;
   bool _probingLocalEngine = false;
   StreamSubscription<LocalBuildProgress>? _localBuildSubscription;
   bool _localBuildRunning = false;
@@ -490,12 +494,26 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       ),
     );
     if (accepted != true || !mounted) return;
-    setState(() { _engineInstalling = true; _localBuildLog = 'بدء تجهيز تثبيت محرك البناء...'; });
+    setState(() {
+      _engineInstalling = true;
+      _engineProgressPercent = 0;
+      _engineProgressMessage = 'بدء تجهيز تثبيت محرك البناء...';
+      _engineProgressFinished = false;
+      _engineProgressSucceeded = false;
+      _localBuildLog = _engineProgressMessage;
+    });
     await _engineInstallSubscription?.cancel();
     _engineInstallSubscription = _engineInstaller.progress.listen((event) {
       if (!mounted) return;
-      final progress = event.fraction == null ? '' : ' ${(event.fraction! * 100).toStringAsFixed(1)}%';
-      setState(() => _localBuildLog = '${event.message}$progress');
+      final nextPercent = event.progressPercent ??
+          (event.fraction == null ? null : (event.fraction! * 100).round());
+      setState(() {
+        if (nextPercent != null) {
+          _engineProgressPercent = nextPercent.clamp(0, 100);
+        }
+        _engineProgressMessage = event.message;
+        _localBuildLog = '${event.message}${nextPercent == null ? '' : ' ${nextPercent.clamp(0, 100)}%'}';
+      });
     });
     try {
       if (selectedArchiveUri != null) {
@@ -509,9 +527,21 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           sha256: _engineShaController.text,
         );
       }
-      _showMessage('تم تثبيت ملفات المحرك والتحقق من سلامة الحزمة.');
+      if (mounted) setState(() {
+        _engineProgressPercent = 100;
+        _engineProgressMessage = 'اكتمل فحص المحرك واختبار PRoot وبناء APK التجريبي بنجاح.';
+        _engineProgressFinished = true;
+        _engineProgressSucceeded = true;
+        _localBuildLog = _engineProgressMessage;
+      });
+      _showMessage('تم تثبيت المحرك واجتاز اختبار الهاتف بنجاح.');
     } catch (error) {
-      if (mounted) setState(() => _localBuildLog = 'فشل تثبيت المحرك: $error');
+      if (mounted) setState(() {
+        _engineProgressFinished = true;
+        _engineProgressSucceeded = false;
+        _engineProgressMessage = 'فشل تثبيت أو فحص المحرك: $error';
+        _localBuildLog = _engineProgressMessage;
+      });
       _showMessage('تعذر تثبيت محرك البناء: $error');
     } finally {
       if (mounted) setState(() => _engineInstalling = false);
@@ -1883,6 +1913,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               ]),
             )),
           ],
+          if (_engineInstalling || _engineProgressFinished) ...[
+            const SizedBox(height: 14),
+            _buildEngineInstallProgressPanel(),
+          ],
           if (_probingLocalEngine || _localBuildRunning || _buildProgressFinished) ...[
             const SizedBox(height: 14),
             _buildProgressPanel(),
@@ -2004,6 +2038,61 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildEngineInstallProgressPanel() {
+    final active = _engineInstalling;
+    final success = _engineProgressFinished && _engineProgressSucceeded;
+    final failed = _engineProgressFinished && !_engineProgressSucceeded;
+    final accent = success ? const Color(0xFF34D399)
+        : failed ? const Color(0xFFFB7185) : _cyan;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFF091323),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: accent.withValues(alpha: .45)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(success ? Icons.verified_rounded
+              : failed ? Icons.error_rounded : Icons.downloading_rounded,
+              color: accent, size: 19),
+          const SizedBox(width: 7),
+          const Expanded(child: Text('تقدم تثبيت وفحص محرك البناء',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12))),
+          Text('$_engineProgressPercent%',
+              style: TextStyle(color: accent, fontSize: 16, fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: _engineProgressPercent / 100,
+            minHeight: 9,
+            backgroundColor: const Color(0xFF26334A),
+            valueColor: AlwaysStoppedAnimation<Color>(accent),
+          ),
+        ),
+        const SizedBox(height: 9),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (active) ...[
+            SizedBox(width: 13, height: 13,
+                child: CircularProgressIndicator(strokeWidth: 1.7, color: accent)),
+            const SizedBox(width: 8),
+          ],
+          Expanded(child: Text(_engineProgressMessage,
+              style: TextStyle(color: accent, fontSize: 11, height: 1.45,
+                  fontWeight: FontWeight.w700))),
+        ]),
+        const SizedBox(height: 5),
+        const Text(
+          'تشمل النسبة تنزيل الحزمة أو قراءتها، والتحقق من SHA-256، واستخراج RootFS، وفحص الملفات، ثم اختبار PRoot وبناء APK تجريبي. لا تصل إلى 100% إلا بعد نجاح الاختبار.',
+          style: TextStyle(color: _muted, fontSize: 9, height: 1.4),
+        ),
+      ]),
     );
   }
 
