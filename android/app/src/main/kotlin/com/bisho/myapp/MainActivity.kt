@@ -3291,6 +3291,7 @@ class MainActivity : FlutterActivity() {
     }
 
     /** Provide the id utility in guest PATH when a minimal RootFS omits it. */
+    /** Provide the id utility in guest PATH when a minimal RootFS omits it. */
     private fun ensureGuestIdHelper(rootfs: File, persistentHome: File) {
         val helperBin = File(persistentHome, "bin")
         if (!helperBin.exists() && !helperBin.mkdirs()) {
@@ -3300,8 +3301,37 @@ class MainActivity : FlutterActivity() {
             .any { it.isFile && it.canExecute() }
         if (guestId) return
 
-        val shim = """#!/bin/sh
-case "${'
+        val shim = buildString {
+            append("#!/bin/sh\n")
+            append("case \"")
+            append('$')
+            append("1\" in\n")
+            append("  -u|-ur) echo 0 ;;\n")
+            append("  -g|-gr|-G) echo 0 ;;\n")
+            append("  -un|-nu|-gn|-ng) echo root ;;\n")
+            append("  *) echo 'uid=0(root) gid=0(root) groups=0(root)' ;;\n")
+            append("esac\n")
+        }
+        val idShim = File(helperBin, "id")
+        idShim.writeText(shim)
+        if (!idShim.setExecutable(true, false) && !idShim.canExecute()) {
+            throw IllegalStateException("تعذر تجهيز بديل id داخل مساحة البناء الخاصة بالتطبيق.")
+        }
+
+        // PRoot startup scripts may call id before HOME is mounted into PATH.
+        // Supply the missing utility inside this app-owned RootFS without
+        // changing any packaged binary or the signed PRoot executable.
+        val guestBin = File(rootfs, "usr/bin")
+        if (!guestBin.exists() && !guestBin.mkdirs()) {
+            throw IllegalStateException("تعذر تجهيز أدوات Linux المساعدة داخل RootFS.")
+        }
+        val guestShim = File(guestBin, "id")
+        guestShim.writeText(shim)
+        if (!guestShim.setExecutable(true, false) && !guestShim.canExecute()) {
+            throw IllegalStateException("تعذر تفعيل أداة id داخل بيئة Linux.")
+        }
+    }
+
     private fun hasDeviceVerification(engineDirectory: File, manifest: File, mode: String): Boolean = try {
         val name = if (mode == "release") "local-build-verification.json" else "local-build-debug-verification.json"
         val record = File(engineDirectory, name)
