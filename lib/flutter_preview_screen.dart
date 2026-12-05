@@ -248,8 +248,9 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       _showMessage('افتح مشروع Flutter أولاً.');
       return;
     }
-    if (environment == null || !environment.deviceSupported || !environment.engineInstalled) {
-      _showMessage('محرك البناء أو متطلبات الجهاز غير مكتملة.');
+    if (environment == null || !environment.canBuildLocally) {
+      _showMessage(environment?.message ??
+          'لم يجتز محرك البناء اختبار Debug الفعلي على هذا الهاتف بعد.');
       return;
     }
     _fullBuildLog.clear();
