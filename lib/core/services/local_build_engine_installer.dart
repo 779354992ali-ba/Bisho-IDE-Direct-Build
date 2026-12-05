@@ -89,7 +89,7 @@ class LocalBuildEngineInstaller {
   Future<void> _verifyInstalledEngine() async {
     _report(const EngineInstallProgress(
       'اكتمل استخراج الحزمة. جارٍ التحقق من مكونات المحرك وتجهيز اختبار الهاتف...',
-      progressPercent: 92, stage: 'validate',
+      progressPercent: 95, stage: 'validate',
     ));
     // Alpine is a separate optional rootfs. Provision it automatically when
     // network and storage allow, but do not block Flutter's own bundled rootfs
@@ -101,7 +101,7 @@ class LocalBuildEngineInstaller {
         await alpine.install(onProgress: (message, received, total) {
           final fraction = total > 0 ? (received / total).clamp(0, 1) : 0.0;
           _report(EngineInstallProgress(message, received: received, total: total,
-              progressPercent: 92 + (fraction * 2).round(), stage: 'optional-rootfs'));
+              progressPercent: 95 + (fraction * 2).round(), stage: 'optional-rootfs'));
         });
         _report(const EngineInstallProgress('تم تثبيت Alpine ARM64 والتحقق منه تلقائياً.'));
       }
@@ -113,7 +113,7 @@ class LocalBuildEngineInstaller {
 
     _report(const EngineInstallProgress(
       'اكتمل فحص المكونات. جارٍ اختبار PRoot وبناء APK تجريبي على هذا الهاتف قبل اعتماد المحرك...',
-      progressPercent: 95, stage: 'device-smoke-test',
+      progressPercent: 98, stage: 'device-smoke-test',
     ));
     final result = await _channel.invokeMapMethod<Object?, Object?>('probeEngine');
     if (result?['success'] != true || result?['activated'] != true) {
