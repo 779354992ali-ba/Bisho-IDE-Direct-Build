@@ -237,7 +237,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
         value.contains('نسخ ملفات المشروع')) {
       stage = 0; percent = 8;
     } else if (value.contains('precache') || value.contains('flutter --version') ||
-        value.startsWith('flutter ') || value.contains('تهيئة flutter') ||
+        value.contains('flutter doctor') || value.contains('تهيئة flutter') ||
         value.contains('android sdk')) {
       stage = 1; percent = 20;
     } else if (value.contains('pub get') || value.contains('resolving dependencies') ||
@@ -568,10 +568,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       _applyBuildProgressMessage(event.message);
       if (!mounted) return;
       setState(() {
-        final lines = <String>[..._localBuildLog.split('\\n'), event.message];
+        final lines = <String>[..._localBuildLog.split('\n'), event.message];
         _localBuildLog = lines.length > 120
-            ? lines.sublist(lines.length - 120).join('\\n')
-            : lines.join('\\n');
+            ? lines.sublist(lines.length - 120).join('\n')
+            : lines.join('\n');
       });
     }, onError: (Object error) {
       if (mounted) setState(() => _buildProgressMessage = 'تعذر استقبال تقدم الاختبار: $error');
@@ -726,10 +726,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       }
       if (report.conflicts.isNotEmpty) {
         message.writeln('تعارضات تحتاج مراجعة: ${report.conflicts.length}');
-        message.writeln(report.conflicts.join('\\n'));
+        message.writeln(report.conflicts.join('\n'));
       }
       if (report.created.isNotEmpty) {
-        message.writeln('\\nالعناصر المضافة:\\n${report.created.join('\\n')}');
+        message.writeln('\\nالعناصر المضافة:\\n${report.created.join('\n')}');
       }
       if (report.conflicts.isNotEmpty) {
         message.writeln('\\nلم يتم استبدال أي عنصر متعارض أو موجود مسبقًا.');
