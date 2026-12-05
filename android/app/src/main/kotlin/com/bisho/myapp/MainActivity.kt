@@ -1128,7 +1128,7 @@ class MainActivity : FlutterActivity() {
             )
         }
         ensureInstallCapacity("بدء التثبيت")
-        emitEngineInstallProgress("جارٍ التحقق من SHA-256 لحزمة المحرك...", 0, "verify")
+        emitEngineInstallProgress("جارٍ التحقق من SHA-256 لحزمة المحرك...", 31, "verify")
         val digest = MessageDigest.getInstance("SHA-256")
         openArchive().use { input ->
             val buffer = ByteArray(1024 * 1024)
@@ -1142,14 +1142,14 @@ class MainActivity : FlutterActivity() {
                 digest.update(buffer, 0, count)
                 val now = System.currentTimeMillis()
                 if (now - lastProgressAt >= 300L) {
-                    val percent = (hashedBytes * 12L / archiveSize).toInt().coerceIn(1, 12)
+                    val percent = (31L + hashedBytes * 11L / archiveSize).toInt().coerceIn(31, 42)
                     emitEngineInstallProgress("فحص SHA-256: ${hashedBytes / (1024L * 1024L)} / ${archiveSize / (1024L * 1024L)} MB", percent, "verify")
                     lastProgressAt = now
                 }
             }
             if (hashedBytes != archiveSize) throw SecurityException("حجم ملف المحرك لا يطابق الحجم المعلن من مزود التخزين.")
         }
-        emitEngineInstallProgress("اكتمل فحص SHA-256 للحزمة.", 13, "verify")
+        emitEngineInstallProgress("اكتمل فحص SHA-256 للحزمة.", 43, "verify")
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         if (!actual.equals(expectedSha256, ignoreCase = true)) {
             throw SecurityException("فشلت مطابقة SHA-256؛ لم يتم تثبيت أي ملف.")
@@ -1189,7 +1189,7 @@ class MainActivity : FlutterActivity() {
                     archiveReadBytes += count.toLong()
                     val now = System.currentTimeMillis()
                     if (now - lastArchiveProgressAt >= 300L) {
-                        val percent = (15L + archiveReadBytes * 65L / archiveSize).toInt().coerceIn(15, 80)
+                        val percent = (43L + archiveReadBytes * 39L / archiveSize).toInt().coerceIn(43, 82)
                         emitEngineInstallProgress(
                             "استخراج المحرك وRootFS: ${archiveReadBytes / (1024L * 1024L)} / ${archiveSize / (1024L * 1024L)} MB",
                             percent, "extract"
@@ -1617,7 +1617,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
-            emitEngineInstallProgress("اكتمل فك الأرشيف. جارٍ التحقق من البيان والملفات التنفيذية...", 82, "validate")
+            emitEngineInstallProgress("اكتمل فك الأرشيف. جارٍ التحقق من البيان والملفات التنفيذية...", 84, "validate")
             if (!rootfsArchiveSeen) throw IllegalStateException("الحزمة لا تحتوي rootfs.tar.gz؛ ارفض تثبيت صيغة ZIP القديمة.")
             val manifest = File(staging, "engine-manifest.json")
             if (!manifest.isFile || manifest.length() <= 0L || manifest.length() > 1024L * 1024L) {
