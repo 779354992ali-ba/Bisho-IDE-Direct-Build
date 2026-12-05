@@ -1465,6 +1465,321 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     );
   }
 
+
+  Future<void> _pickProjectForBuild() async {
+    if (_busy || _localBuildRunning) return;
+    await widget.onPickProject();
+    _projectUri = widget.projectUriProvider();
+    _projectName = widget.projectNameProvider();
+    _repoController.text = _projectName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
+    await _checkProject();
+  }
+
+  Widget _buildLocalBuildPanel() {
+    final env = _localBuildEnvironment;
+    final hasProject = _isFlutterProject && (_projectUri?.isNotEmpty ?? false);
+    final engineReady = env?.engineInstalled == true;
+    final debugVerified = env?.debugBuildVerified == true;
+    final storageReady = env?.hasSufficientStorage == true;
+    final ready = env?.canBuildLocally == true && hasProject;
+    final busy = _engineInstalling || _alpineInstalling || _localBuildRunning ||
+        _probingLocalEngine || _checkingLocalBuild;
+    final reason = !hasProject
+        ? 'اختر مجلد مشروع Flutter أولاً.'
+        : env == null || _checkingLocalBuild
+            ? 'جارٍ فحص بيئة البناء المحلية.'
+            : !env.deviceSupported
+                ? 'الجهاز لا يحقق متطلبات البناء المحلي.'
+                : !engineReady
+                    ? 'ثبّت حزمة محرك البناء الموثوقة أولاً.'
+                    : !debugVerified
+                        ? 'اختبر المحرك ببناء Debug تجريبي على هذا الهاتف أولاً.'
+                        : !storageReady
+                            ? 'المساحة الحرة غير كافية لبدء البناء.'
+                            : 'البيئة جاهزة للبناء المحلي.';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topRight, end: Alignment.bottomLeft,
+          colors: [Color(0xFF1B2947), Color(0xFF12182D), Color(0xFF0B1020)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0x6638BDF8)),
+        boxShadow: const [BoxShadow(
+          color: Color(0x2238BDF8), blurRadius: 22, offset: Offset(0, 8))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const Bisho3DIcon(icon: Icons.memory_rounded, color: _cyan, size: 48),
+            const SizedBox(width: 11),
+            const Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('البناء المحلي', style: TextStyle(
+                    color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                SizedBox(height: 3),
+                Text('إنشاء APK على الهاتف مباشرة',
+                    style: TextStyle(color: _muted, fontSize: 10)),
+              ],
+            )),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24))
+                    .withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: (ready
+                    ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .5)),
+              ),
+              child: Text(ready ? 'جاهز' : 'غير جاهز', style: TextStyle(
+                  color: ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
+                  fontSize: 10, fontWeight: FontWeight.w800)),
+            ),
+          ]),
+          const SizedBox(height: 15),
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0B1020).withValues(alpha: .72),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0x2238BDF8)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                const Icon(Icons.folder_special_rounded, color: _cyan, size: 19),
+                const SizedBox(width: 7),
+                const Expanded(child: Text('المشروع الحالي', style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12))),
+                TextButton.icon(
+                  onPressed: busy ? null : _pickProjectForBuild,
+                  icon: const Icon(Icons.drive_folder_upload_outlined, size: 16),
+                  label: Text(hasProject ? 'تغيير' : 'اختيار مشروع'),
+                ),
+              ]),
+              Text(hasProject ? _projectName : 'لم يتم اختيار مشروع بعد',
+                  style: const TextStyle(color: Colors.white, fontSize: 14,
+                      fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(hasProject ? _projectMessage :
+                  'اختر المجلد الذي يحتوي pubspec.yaml ومجلد android.',
+                  style: const TextStyle(color: _muted, fontSize: 11, height: 1.45)),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            const Expanded(child: Text('صيغة ملف APK', style: TextStyle(
+                color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800))),
+            SizedBox(width: 178, child: DropdownButtonFormField<String>(
+              value: _localBuildMode, isExpanded: true,
+              decoration: InputDecoration(
+                isDense: true, filled: true, fillColor: const Color(0xFF0B1020),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0x3338BDF8))),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'debug', child: Text('Debug • اختبار')),
+                DropdownMenuItem(value: 'release', child: Text('Release • إصدار')),
+              ],
+              onChanged: _localBuildRunning ? null : (value) {
+                if (value != null) _setLocalBuildMode(value);
+              },
+            )),
+          ]),
+          const SizedBox(height: 13),
+          const Text('متطلبات البناء', style: TextStyle(
+              color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 9),
+          if (env == null)
+            const Text('جارٍ قراءة حالة الجهاز والمحرك...',
+                style: TextStyle(color: _muted, fontSize: 11))
+          else
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              _buildReadinessTile('الجهاز', env.deviceAbi, env.deviceSupported),
+              _buildReadinessTile('محرك Flutter',
+                  engineReady ? 'مثبّت' : 'غير مثبت', engineReady),
+              _buildReadinessTile('اختبار Debug',
+                  debugVerified ? 'تم التحقق' : 'لم يُختبر', debugVerified),
+              _buildReadinessTile('التخزين', env.availableStorageLabel, storageReady),
+            ]),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: ready ? const Color(0xFF0B3028) : const Color(0xFF302719),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: ready
+                  ? const Color(0x5534D399) : const Color(0x55FBBF24)),
+            ),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(ready ? Icons.verified_rounded : Icons.info_outline_rounded,
+                  color: ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
+                  size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(reason, style: const TextStyle(
+                  color: Colors.white, fontSize: 11, height: 1.45))),
+            ]),
+          ),
+          if (env?.missingRequirements.isNotEmpty == true) ...[
+            const SizedBox(height: 9),
+            ...env!.missingRequirements.take(5).map((item) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.warning_amber_rounded,
+                    color: Color(0xFFFBBF24), size: 14),
+                const SizedBox(width: 6),
+                Expanded(child: Text(item, style: const TextStyle(
+                    color: _muted, fontSize: 10, height: 1.35))),
+              ]),
+            )),
+          ],
+          const SizedBox(height: 14),
+          SizedBox(height: 52, child: FilledButton.icon(
+            onPressed: !busy && ready ? _startLocalBuild : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: _cyan, foregroundColor: const Color(0xFF06111E),
+              disabledBackgroundColor: const Color(0xFF30384D),
+              disabledForegroundColor: const Color(0xFF9AA6BC),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+            ),
+            icon: _localBuildRunning
+                ? const SizedBox(width: 19, height: 19,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.rocket_launch_rounded),
+            label: Text(_localBuildRunning ? 'جارٍ إنشاء APK...' : 'ابدأ البناء المحلي',
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+          )),
+          if (!debugVerified && engineReady) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: busy ? null : _probeLocalBuildEngine,
+              icon: const Icon(Icons.health_and_safety_rounded),
+              label: const Text('اختبار المحرك وبناء APK تجريبي'),
+            ),
+          ],
+          if (!engineReady && env?.deviceSupported == true) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: busy ? null : _installLocalBuildEngine,
+              icon: const Icon(Icons.download_for_offline_rounded),
+              label: const Text('تثبيت محرك البناء من حزمة موثوقة'),
+            ),
+          ],
+          const SizedBox(height: 9),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 6),
+              iconColor: _cyan, collapsedIconColor: _muted,
+              title: const Text('إدارة المحرك والتشخيص المتقدم',
+                  style: TextStyle(color: Colors.white, fontSize: 12,
+                      fontWeight: FontWeight.w800)),
+              subtitle: const Text('Alpine • اختبار المحرك • تقرير الصحة • السجلات',
+                  style: TextStyle(color: _muted, fontSize: 10)),
+              children: [
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                  onPressed: busy ? null : _installAlpineRootfs,
+                  icon: const Icon(Icons.inventory_2_outlined),
+                  label: const Text('تثبيت / تجهيز Alpine ARM64'),
+                )),
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                  onPressed: busy || !engineReady ? null : _probeLocalBuildEngine,
+                  icon: const Icon(Icons.science_outlined),
+                  label: const Text('إعادة اختبار المحرك'),
+                )),
+                if (env != null) ...[
+                  const SizedBox(height: 8),
+                  Builder(builder: (context) {
+                    final report = EngineHealthReport.fromEnvironment(env);
+                    return Container(
+                      width: double.infinity, padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(color: const Color(0xFF0B1020),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: const Color(0x2238BDF8))),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(report.headline, style: const TextStyle(
+                            color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 7),
+                        ...report.checks.map((check) {
+                          final ok = check.state == EngineCheckState.passed;
+                          final fail = check.state == EngineCheckState.failed;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Icon(ok ? Icons.check_circle : fail ? Icons.error : Icons.info,
+                                  size: 14, color: ok ? const Color(0xFF34D399)
+                                      : fail ? const Color(0xFFFB7185) : const Color(0xFFFBBF24)),
+                              const SizedBox(width: 7),
+                              Expanded(child: Text('${check.title}: ${check.detail}',
+                                  style: const TextStyle(color: _muted, fontSize: 10))),
+                            ]),
+                          );
+                        }),
+                      ]),
+                    );
+                  }),
+                ],
+                if (_localBuildLog.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    const Expanded(child: Text('سجل البناء', style: TextStyle(
+                        color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
+                    IconButton(onPressed: _openBuildAnalysis,
+                        icon: const Icon(Icons.analytics_outlined, size: 18)),
+                    IconButton(onPressed: _copyLog,
+                        icon: const Icon(Icons.copy_rounded, size: 18)),
+                  ]),
+                  Container(
+                    constraints: const BoxConstraints(maxHeight: 170),
+                    width: double.infinity, padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: Colors.black26,
+                        borderRadius: BorderRadius.circular(11)),
+                    child: SingleChildScrollView(child: SelectableText(_localBuildLog,
+                        style: const TextStyle(fontFamily: 'monospace',
+                            fontSize: 10, color: Colors.white70))),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 7),
+          const Text(
+            'ينقل Bisho IDE نسخة مؤقتة من المشروع إلى مساحة التطبيق، يشغّل Flutter داخل محرك Linux، ثم يحفظ APK الناتج في مجلد المشروع.',
+            style: TextStyle(color: _muted, fontSize: 10, height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReadinessTile(String title, String detail, bool passed) {
+    final color = passed ? const Color(0xFF34D399) : const Color(0xFFFBBF24);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 125),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0D1428),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: .25)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(passed ? Icons.check_circle_rounded : Icons.pending_rounded,
+            color: color, size: 16),
+        const SizedBox(width: 6),
+        Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: Colors.white, fontSize: 10,
+              fontWeight: FontWeight.w700)),
+          Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: _muted, fontSize: 9)),
+        ])),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final success = _workflowConclusion == 'success';
@@ -1588,278 +1903,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             const SizedBox(height: 12),
             _buildModeTabs(),
             const SizedBox(height: 12),
-            if (_selectedBuildTab == 0)
-              _panel(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Bisho3DIcon(icon: Icons.memory_rounded, color: _cyan, size: 42),
-                  const SizedBox(width: 9),
-                  const Expanded(child: Text('البناء المحلي داخل Bisho IDE',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-                  if (_checkingLocalBuild)
-                    const SizedBox(width: 18, height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2)),
-                ]),
-                const SizedBox(height: 8),
-                Text(
-                  _localBuildEnvironment?.message ?? 'جارٍ فحص بيئة البناء المحلية...',
-                  style: const TextStyle(color: _muted, fontSize: 12, height: 1.5),
-                ),
-                const SizedBox(height: 10),
-                if (_localBuildEnvironment != null) ...[
-                  _sectionHeading('حالة الجهاز والمحرك', Icons.fact_check_rounded),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF131629),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: const Color(0x14FFFFFF)),
-                    ),
-                    child: Column(children: [
-                      _localBuildInfoRow('معمارية الهاتف', _localBuildEnvironment!.deviceAbi),
-                      _localBuildInfoRow('إصدار Android API', _localBuildEnvironment!.androidVersion == 0
-                          ? 'غير متاح' : _localBuildEnvironment!.androidVersion.toString()),
-                      _localBuildInfoRow('المساحة الحرة', _localBuildEnvironment!.availableStorageLabel),
-                      _localBuildInfoRow('دعم الجهاز', _localBuildEnvironment!.deviceSupported
-                          ? 'يحقق المتطلبات الأولية' : 'لا يحقق المتطلبات الأولية'),
-                      _localBuildInfoRow('المساحة المطلوبة', _localBuildEnvironment!.requiredStorageLabel),
-                      if (_localBuildEnvironment!.storageBreakdown.isNotEmpty) ...[
-                        const Divider(height: 14, color: Color(0x14FFFFFF)),
-                        const Align(
-                          alignment: Alignment.centerRight,
-                          child: Text('تفصيل استهلاك مساحة التطبيق',
-                            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12)),
-                        ),
-                        ..._localBuildEnvironment!.storageBreakdown.map((item) =>
-                          _localBuildInfoRow(item.label, item.sizeLabel)),
-                      ],
-                      const Divider(height: 14, color: Color(0x14FFFFFF)),
-                      _localBuildInfoRow('نظام Alpine ARM64', _localBuildEnvironment!.alpineRootfsInstalled
-                          ? 'مثبّت وموجود' : 'غير مثبّت'),
-                      _localBuildInfoRow('ملفات المحرك', _localBuildEnvironment!.engineInstalled
-                          ? 'موجودة بنيويًا' : 'غير مكتملة'),
-                      _localBuildInfoRow('اختبار Debug APK', _localBuildEnvironment!.debugBuildVerified
-                          ? 'نجح البناء والتحقق من التوقيع والمحاذاة' : 'لم ينجح بعد'),
-                      _localBuildInfoRow('اختبار Release/AOT', _localBuildEnvironment!.releaseBuildVerified
-                          ? 'تم إنتاج APK والتحقق من توقيعه' : 'لم ينجح بعد؛ Debug لا يكفي لاعتماده'),
-                      if (_localBuildEnvironment!.missingRequirements.isNotEmpty) ...[
-                        const Divider(height: 14, color: Color(0x14FFFFFF)),
-                        const Align(
-                          alignment: Alignment.centerRight,
-                          child: Text('النواقص والمتطلبات',
-                            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orangeAccent, fontSize: 12)),
-                        ),
-                        ..._localBuildEnvironment!.missingRequirements.map((item) =>
-                          Padding(
-                            padding: const EdgeInsets.only(top: 5),
-                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              const Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 15),
-                              const SizedBox(width: 6),
-                              Expanded(child: Text(item,
-                                style: const TextStyle(color: _muted, fontSize: 11, height: 1.4))),
-                            ]),
-                          )),
-                      ],
-                    ]),
-                  ),
-                ],
-                if (_localBuildEnvironment != null) ...[
-                  const SizedBox(height: 12),
-                  _sectionHeading('تقرير صحة المحرك — فحص آمن', Icons.health_and_safety_rounded),
-                  Builder(builder: (context) {
-                    final report = EngineHealthReport.fromEnvironment(_localBuildEnvironment!);
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(11),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0E1022),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0x14FFFFFF)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(report.headline,
-                            style: TextStyle(
-                              color: report.failed > 0 ? Colors.orangeAccent : Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
-                            )),
-                          const SizedBox(height: 5),
-                          Text('ناجح: ${report.passed}  •  تنبيه: ${report.warnings}  •  يحتاج معالجة: ${report.failed}',
-                            style: const TextStyle(color: _muted, fontSize: 10)),
-                          const Divider(height: 16, color: Color(0x14FFFFFF)),
-                          ...report.checks.map((check) {
-                            final passed = check.state == EngineCheckState.passed;
-                            final failed = check.state == EngineCheckState.failed;
-                            final color = passed ? Colors.greenAccent :
-                                failed ? Colors.redAccent : Colors.orangeAccent;
-                            final icon = passed ? Icons.check_circle_rounded :
-                                failed ? Icons.error_rounded : Icons.info_rounded;
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(icon, color: color, size: 15),
-                                  const SizedBox(width: 7),
-                                  Expanded(child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(check.title, style: const TextStyle(
-                                        color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
-                                      Text(check.detail, style: const TextStyle(
-                                        color: _muted, fontSize: 10, height: 1.35)),
-                                    ],
-                                  )),
-                                ],
-                              ),
-                            );
-                          }),
-                          const SizedBox(height: 5),
-                          const Text(
-                            'هذا التقرير لا يغيّر ملفات المحرك ولا يحذف النسخ السابقة. فحوص البناء غير المجراة تبقى غير معتمدة.',
-                            style: TextStyle(color: _muted, fontSize: 10, height: 1.4),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                ],
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'اختبار المحرك ينشئ مشروع Flutter مؤقتًا ويبني APK Debug حقيقيًا؛ قد يستغرق حتى 60 دقيقة عند تنزيل Gradle ومكونات Android لأول مرة.',
-                    style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _sectionHeading('تجهيز بيئة Linux', Icons.inventory_2_outlined),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _alpineInstalling || _engineInstalling || _localBuildRunning || _probingLocalEngine || _checkingLocalBuild
-                        ? null : _installAlpineRootfs,
-                    icon: _alpineInstalling
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.archive_outlined),
-                    label: Text(_alpineInstalling ? 'جارٍ تنزيل واستخراج Alpine...' : 'تثبيت Alpine ARM64 داخل التطبيق'),
-                  ),
-                ),
-                if (_alpineInstalling)
-                  Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                    onPressed: _cancelAlpineInstall,
-                    icon: const Icon(Icons.cancel_outlined),
-                    label: const Text('إلغاء تثبيت Alpine'),
-                  )),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _engineInstalling || _alpineInstalling || _localBuildRunning || _probingLocalEngine || _checkingLocalBuild ||
-                        !(_localBuildEnvironment?.engineInstalled == true)
-                        ? null : _probeLocalBuildEngine,
-                    icon: _probingLocalEngine
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.health_and_safety_outlined),
-                    label: Text(_probingLocalEngine ? 'جارٍ اختبار المحرك...' : 'اختبار بناء APK تجريبي فعليًا'),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                _sectionHeading('اختبار وإدارة المحرك', Icons.build_circle_outlined),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _engineInstalling || _alpineInstalling || _localBuildRunning || _probingLocalEngine || _checkingLocalBuild ||
-                        !(_localBuildEnvironment?.deviceSupported == true)
-                        ? null : _installLocalBuildEngine,
-                    icon: _engineInstalling
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.downloading_rounded),
-                    label: Text(_engineInstalling ? 'جارٍ تنزيل/تثبيت المحرك...' : 'تثبيت محرك البناء من حزمة موثوقة'),
-                  ),
-                ),
-                if (_engineInstaller.canCancel)
-                  Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                    onPressed: () async {
-                      await _engineInstaller.cancel();
-                      if (mounted) setState(() => _localBuildLog = 'تم طلب إيقاف التنزيل.');
-                    },
-                    icon: const Icon(Icons.cancel_outlined),
-                    label: const Text('إلغاء تنزيل المحرك'),
-                  )),
-                const SizedBox(height: 14),
-                _sectionHeading('إعدادات البناء المحلي', Icons.tune_rounded),
-                DropdownButtonFormField<String>(
-                  initialValue: _localBuildMode,
-                  decoration: const InputDecoration(
-                    labelText: 'نوع ملف APK المحلي',
-                    helperText: 'Debug مناسب لاختبار البناء على ARM64؛ Release يحتاج أدوات AOT متوافقة.',
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'debug', child: Text('Debug APK — للاختبار')),
-                    DropdownMenuItem(value: 'release', child: Text('Release APK — يتطلب AOT ARM64')),
-                  ],
-                  onChanged: _localBuildRunning ? null : (value) {
-                    if (value != null) _setLocalBuildMode(value);
-                  },
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _localBuildRunning || _probingLocalEngine || _checkingLocalBuild ||
-                        !(_localBuildEnvironment?.deviceSupported == true &&
-                          _localBuildEnvironment?.engineInstalled == true)
-                        ? null : _startLocalBuild,
-                    icon: _localBuildRunning
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.build_circle_outlined),
-                    label: Text(_localBuildRunning ? 'جارٍ البناء محليًا...' : 'بناء APK محليًا داخل التطبيق'),
-                  ),
-                ),
-                if (_localBuildRunning)
-                  Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                    onPressed: _cancelLocalBuild,
-                    icon: const Icon(Icons.stop_circle_outlined),
-                    label: const Text('إلغاء البناء'),
-                  )),
-                if (_localBuildLog.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  _sectionHeading('سجل العمليات', Icons.receipt_long_rounded),
-                  Container(
-                    width: double.infinity,
-                    constraints: const BoxConstraints(maxHeight: 180),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(8)),
-                    child: SingleChildScrollView(child: SelectableText(_localBuildLog,
-                      style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: Colors.white70))),
-                  ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: TextButton.icon(
-                      onPressed: _openBuildAnalysis,
-                      icon: const Icon(Icons.fact_check_outlined),
-                      label: const Text('تحليل السجل والأخطاء وعمليات البناء السابقة'),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton.icon(
-                    onPressed: _checkingLocalBuild ? null : _inspectLocalBuildEnvironment,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('فحص صحة المحرك الآن (قراءة فقط)'),
-                  ),
-                ),
-                const Text(
-                  'يعمل البناء المحلي فقط عند تثبيت محرك Linux المدمج المتوافق. يقوم التطبيق بترحيل المشروع لمساحته الخاصة ثم يشغّل Flutter عبر المحرك، ويحفظ APK في مجلد المشروع. لم يُثبت نجاحه على جهازك بعد؛ البناء عبر GitHub أدناه سحابي.',
-                  style: TextStyle(color: Colors.orangeAccent, fontSize: 11, height: 1.5),
-                ),
-              ],
-            )),
+            if (_selectedBuildTab == 0) _buildLocalBuildPanel(),
             const SizedBox(height: 12),
             if (_selectedBuildTab == 1) ...[
             _panel(child: Column(
