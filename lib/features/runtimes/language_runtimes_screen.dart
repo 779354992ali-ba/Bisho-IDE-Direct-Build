@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:simple_icons/simple_icons.dart';
 import '../../core/ui/bisho_3d_components.dart';
 import '../../core/services/language_runtime_catalog.dart';
 import '../../core/services/language_runtime_service.dart';
@@ -737,10 +738,30 @@ class RuntimeBrandMark extends StatelessWidget {
     _=>id.toUpperCase(),
   };
 
+  static IconData? logoFor(String id)=>switch(id){
+    'python'=>SimpleIcons.python,
+    'node'=>SimpleIcons.nodedotjs,
+    'java'=>SimpleIcons.openjdk,
+    'php'=>SimpleIcons.php,
+    'ruby'=>SimpleIcons.ruby,
+    'go'=>SimpleIcons.go,
+    'rust'=>SimpleIcons.rust,
+    'clang'=>SimpleIcons.cplusplus,
+    'dotnet'=>SimpleIcons.dotnet,
+    'lua'=>SimpleIcons.lua,
+    'perl'=>SimpleIcons.perl,
+    'bash'=>SimpleIcons.gnubash,
+    'dart'=>SimpleIcons.dart,
+    'kotlin'=>SimpleIcons.kotlin,
+    'swift'=>SimpleIcons.swift,
+    _=>null,
+  };
+
   @override
   Widget build(BuildContext context){
     final accent=accentFor(runtimeId);
     final mark=markFor(runtimeId);
+    final logo=logoFor(runtimeId);
     return Container(
       width:size,height:size,
       padding:const EdgeInsets.all(3),
@@ -773,20 +794,27 @@ class RuntimeBrandMark extends StatelessWidget {
               decoration:BoxDecoration(color:Colors.white.withValues(alpha:.26),
                 borderRadius:BorderRadius.circular(10))),
           ),
-          FittedBox(
-            fit:BoxFit.scaleDown,
-            child:Text(mark,maxLines:1,
-              style:TextStyle(
-                color:Colors.white,
-                fontSize:size*(mark.length>3?.22:mark.length>2?.28:.39),
-                fontWeight:FontWeight.w900,
-                letterSpacing:-.8,
-                shadows:const [
-                  Shadow(color:Color(0x88000000),blurRadius:3,offset:Offset(0,2)),
-                  Shadow(color:Color(0x55FFFFFF),blurRadius:1,offset:Offset(0,-1)),
-                ],
-              )),
-          ),
+          if(logo!=null)
+            Icon(logo,size:size*.48,color:Colors.white,
+              shadows:const [
+                Shadow(color:Color(0x99000000),blurRadius:3,offset:Offset(0,2)),
+                Shadow(color:Color(0x55FFFFFF),blurRadius:1,offset:Offset(0,-1)),
+              ])
+          else
+            FittedBox(
+              fit:BoxFit.scaleDown,
+              child:Text(mark,maxLines:1,
+                style:TextStyle(
+                  color:Colors.white,
+                  fontSize:size*(mark.length>3?.22:mark.length>2?.28:.39),
+                  fontWeight:FontWeight.w900,
+                  letterSpacing:-.8,
+                  shadows:const [
+                    Shadow(color:Color(0x88000000),blurRadius:3,offset:Offset(0,2)),
+                    Shadow(color:Color(0x55FFFFFF),blurRadius:1,offset:Offset(0,-1)),
+                  ],
+                )),
+            ),
         ]),
       ),
     );
