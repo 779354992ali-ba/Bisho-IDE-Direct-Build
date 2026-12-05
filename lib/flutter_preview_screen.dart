@@ -73,6 +73,16 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   bool _probingLocalEngine = false;
   StreamSubscription<LocalBuildProgress>? _localBuildSubscription;
   bool _localBuildRunning = false;
+  int _buildProgressStageIndex = 0;
+  int _buildProgressPercent = 0;
+  String _buildProgressMessage = 'بانتظار بدء العملية';
+  bool _buildProgressFinished = false;
+  bool _buildProgressSucceeded = false;
+  static const List<String> _buildProgressStages = [
+    'تجهيز المشروع', 'تهيئة Flutter وأدوات Android', 'حل اعتمادات المشروع',
+    'تجميع التطبيق عبر Gradle', 'إنشاء ملف APK', 'التحقق من APK وسلامته',
+    'اختبار النتيجة وحفظها',
+  ];
   static const _localBuildModePreferenceKey = 'bisho_local_build_mode';
   String _localBuildMode = 'debug';
   bool _localBuildModeChanged = false;
@@ -210,6 +220,69 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     }
   }
 
+  void _resetBuildProgress(String message) {
+    _buildProgressStageIndex = 0;
+    _buildProgressPercent = 0;
+    _buildProgressMessage = message;
+    _buildProgressFinished = false;
+    _buildProgressSucceeded = false;
+  }
+
+  void _applyBuildProgressMessage(String message) {
+    final value = message.toLowerCase();
+    int? stage;
+    int? percent;
+    if (value.contains('stage project') || value.contains('staging project') ||
+        value.contains('تم تجهيز المشروع') || value.contains('نسخ ملفات المشروع')) {
+      stage = 0; percent = 8;
+    } else if (value.contains('precache') || value.contains('flutter --version') ||
+        value.contains('تهيئة flutter') || value.contains('android sdk')) {
+      stage = 1; percent = 20;
+    } else if (value.contains('pub get') || value.contains('resolving dependencies') ||
+        value.contains('got dependencies') || value.contains('حل الاعتمادات')) {
+      stage = 2; percent = 36;
+    } else if (value.contains('running gradle') || value.contains('gradle task') ||
+        value.contains('assembledebug') || value.contains('compile') ||
+        value.contains('flutter build') || value.contains('تجميع')) {
+      stage = 3; percent = 58;
+    } else if (value.contains('built build/') || (value.contains('built ') && value.contains('.apk')) ||
+        value.contains('تم إنتاج apk') || value.contains('app-debug.apk') ||
+        value.contains('app-release.apk')) {
+      stage = 4; percent = 80;
+    } else if (value.contains('apksigner') || value.contains('zipalign') ||
+        value.contains('badging') || value.contains('التحقق من التوقيع') ||
+        value.contains('التحقق من apk')) {
+      stage = 5; percent = 92;
+    } else if (value.contains('install') || value.contains('launch') ||
+        value.contains('حفظ') || value.contains('تم تثبيت') ||
+        value.contains('تشغيل تطبيق')) {
+      stage = 6; percent = 97;
+    }
+    if (stage == null || !mounted) return;
+    setState(() {
+      if (stage! >= _buildProgressStageIndex) {
+        _buildProgressStageIndex = stage;
+        _buildProgressPercent = percent!;
+        _buildProgressMessage = _buildProgressStages[stage];
+      }
+    });
+  }
+
+  void _finishBuildProgress({required bool success, required String message}) {
+    if (!mounted) return;
+    setState(() {
+      _buildProgressFinished = true;
+      _buildProgressSucceeded = success;
+      if (success) {
+        _buildProgressStageIndex = _buildProgressStages.length - 1;
+        _buildProgressPercent = 100;
+        _buildProgressMessage = 'اكتمل البناء والتحقق بنجاح';
+      } else {
+        _buildProgressMessage = message;
+      }
+    });
+  }
+
   Future<void> _setLocalBuildMode(String mode) async {
     if (mode != 'debug' && mode != 'release') return;
     setState(() {
@@ -256,12 +329,14 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _fullBuildLog.clear();
     setState(() {
       _localBuildRunning = true;
+      _resetBuildProgress('جارٍ تجهيز ملفات المشروع');
       _localBuildLog = 'جارٍ نسخ ملفات المشروع إلى مساحة البناء الخاصة بالتطبيق...';
     });
     _localBuildSubscription?.cancel();
     _localBuildSubscription = _localBuildRunner.progress.listen((event) {
       if (_fullBuildLog.length < 400000) _fullBuildLog.writeln(event.message);
       if (!mounted) return;
+      _applyBuildProgressMessage(event.message);
       setState(() {
         final lines = <String>[..._localBuildLog.split('\n'), event.message];
         _localBuildLog = lines.length > 120
@@ -289,6 +364,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       if (!mounted) return;
       _fullBuildLog.writeln('نجح البناء المحلي وحُفظ $apkName');
       setState(() => _localBuildLog = 'نجح البناء المحلي وحُفظ $apkName داخل مجلد المشروع.');
+      _finishBuildProgress(success: true, message: 'اكتمل البناء المحلي وحُفظ $apkName.');
       _showMessage('اكتمل البناء المحلي وحُفظ $apkName.');
     } catch (error) {
       _fullBuildLog.writeln('فشل البناء المحلي: $error');
@@ -299,6 +375,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             ? 'فشل البناء المحلي: $error'
             : '$previous\nفشل البناء المحلي: $error';
       });
+      _finishBuildProgress(success: false, message: 'فشل البناء المحلي: $error');
       _showMessage('تعذر إكمال البناء المحلي: $error');
     } finally {
       if (staged != null) {
@@ -477,7 +554,22 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     if (_probingLocalEngine || _engineInstalling || _localBuildRunning) return;
     setState(() {
       _probingLocalEngine = true;
+      _resetBuildProgress('جارٍ إنشاء مشروع Flutter تجريبي');
       _localBuildLog = 'جارٍ إنشاء مشروع Flutter تجريبي وبناء APK Debug حقيقي داخل المحرك؛ قد تستغرق العملية وقتًا...';
+    });
+    await _localBuildSubscription?.cancel();
+    _localBuildSubscription = _localBuildRunner.progress.listen((event) {
+      if (_fullBuildLog.length < 400000) _fullBuildLog.writeln(event.message);
+      _applyBuildProgressMessage(event.message);
+      if (!mounted) return;
+      setState(() {
+        final lines = <String>[..._localBuildLog.split('\\n'), event.message];
+        _localBuildLog = lines.length > 120
+            ? lines.sublist(lines.length - 120).join('\\n')
+            : lines.join('\\n');
+      });
+    }, onError: (Object error) {
+      if (mounted) setState(() => _buildProgressMessage = 'تعذر استقبال تقدم الاختبار: $error');
     });
     try {
       final result = await _localBuildService.probeEngine();
@@ -485,14 +577,18 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       final log = result['log']?.toString() ?? '';
       if (mounted) {
         setState(() => _localBuildLog = log.isEmpty ? message : '$message\n$log');
+        _finishBuildProgress(success: result['success'] == true, message: message);
         _showMessage(message);
       }
     } catch (error) {
       if (mounted) {
         setState(() => _localBuildLog = 'فشل اختبار المحرك: $error');
+        _finishBuildProgress(success: false, message: 'فشل اختبار المحرك: $error');
         _showMessage('فشل اختبار المحرك: $error');
       }
     } finally {
+      await _localBuildSubscription?.cancel();
+      _localBuildSubscription = null;
       if (mounted) setState(() => _probingLocalEngine = false);
       await _inspectLocalBuildEnvironment();
     }
@@ -1782,6 +1878,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               ]),
             )),
           ],
+          if (_probingLocalEngine || _localBuildRunning || _buildProgressFinished) ...[
+            const SizedBox(height: 14),
+            _buildProgressPanel(),
+          ],
           const SizedBox(height: 14),
           SizedBox(height: 52, child: FilledButton.icon(
             onPressed: !busy && ready ? _startLocalBuild : null,
@@ -1899,6 +1999,74 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildProgressPanel() {
+    final active = _probingLocalEngine || _localBuildRunning;
+    final success = _buildProgressFinished && _buildProgressSucceeded;
+    final failed = _buildProgressFinished && !_buildProgressSucceeded;
+    final accent = success ? const Color(0xFF34D399)
+        : failed ? const Color(0xFFFB7185) : _cyan;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFF091323),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: accent.withValues(alpha: .45)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(success ? Icons.check_circle_rounded
+              : failed ? Icons.error_rounded : Icons.speed_rounded,
+              color: accent, size: 19),
+          const SizedBox(width: 7),
+          const Expanded(child: Text('تقدم عملية البناء',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12))),
+          Text('$_buildProgressPercent%',
+              style: TextStyle(color: accent, fontSize: 16, fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: _buildProgressPercent / 100,
+            minHeight: 9,
+            backgroundColor: const Color(0xFF26334A),
+            valueColor: AlwaysStoppedAnimation<Color>(accent),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(_buildProgressMessage,
+            style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        ...List.generate(_buildProgressStages.length, (index) {
+          final complete = ( _buildProgressFinished && success) || index < _buildProgressStageIndex;
+          final current = !complete && index == _buildProgressStageIndex && active;
+          final color = complete ? const Color(0xFF34D399) : current ? _cyan : _muted;
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              Icon(complete ? Icons.check_circle_rounded
+                  : current ? Icons.radio_button_checked_rounded : Icons.circle_outlined,
+                  color: color, size: 14),
+              const SizedBox(width: 7),
+              Expanded(child: Text(_buildProgressStages[index],
+                  style: TextStyle(color: color, fontSize: 10,
+                      fontWeight: current ? FontWeight.w800 : FontWeight.w500))),
+              if (current && active)
+                const SizedBox(width: 13, height: 13,
+                    child: CircularProgressIndicator(strokeWidth: 1.7)),
+            ]),
+          );
+        }),
+        const SizedBox(height: 6),
+        const Text(
+          'النسبة تقديرية حسب مراحل وأحداث البناء الفعلية؛ لا تمثل قياسًا دقيقًا للوقت المتبقي.',
+          style: TextStyle(color: _muted, fontSize: 9, height: 1.4),
+        ),
+      ]),
     );
   }
 
