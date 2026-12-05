@@ -1128,20 +1128,28 @@ class MainActivity : FlutterActivity() {
             )
         }
         ensureInstallCapacity("بدء التثبيت")
-        emitBuildEvent("جارٍ حساب SHA-256 لحزمة المحرك...")
+        emitEngineInstallProgress("جارٍ التحقق من SHA-256 لحزمة المحرك...", 0, "verify")
         val digest = MessageDigest.getInstance("SHA-256")
         openArchive().use { input ->
             val buffer = ByteArray(1024 * 1024)
             var hashedBytes = 0L
+            var lastProgressAt = 0L
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
                 hashedBytes += count
                 if (hashedBytes > archiveSize) throw SecurityException("تجاوز ملف المحرك الحجم المعلن أثناء التحقق.")
                 digest.update(buffer, 0, count)
+                val now = System.currentTimeMillis()
+                if (now - lastProgressAt >= 300L) {
+                    val percent = (hashedBytes * 12L / archiveSize).toInt().coerceIn(1, 12)
+                    emitEngineInstallProgress("فحص SHA-256: ${hashedBytes / (1024L * 1024L)} / ${archiveSize / (1024L * 1024L)} MB", percent, "verify")
+                    lastProgressAt = now
+                }
             }
             if (hashedBytes != archiveSize) throw SecurityException("حجم ملف المحرك لا يطابق الحجم المعلن من مزود التخزين.")
         }
+        emitEngineInstallProgress("اكتمل فحص SHA-256 للحزمة.", 13, "verify")
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         if (!actual.equals(expectedSha256, ignoreCase = true)) {
             throw SecurityException("فشلت مطابقة SHA-256؛ لم يتم تثبيت أي ملف.")
@@ -1173,7 +1181,34 @@ class MainActivity : FlutterActivity() {
         val canonicalTargets = HashSet<String>()
         var rootfsArchiveSeen = false
         try {
-            ZipInputStream(BufferedInputStream(openArchive(), 1024 * 1024)).use { archiveZip ->
+            var archiveReadBytes = 0L
+            var lastArchiveProgressAt = 0L
+            val countedArchiveInput = object : FilterInputStream(openArchive()) {
+                private fun report(count: Int) {
+                    if (count <= 0) return
+                    archiveReadBytes += count.toLong()
+                    val now = System.currentTimeMillis()
+                    if (now - lastArchiveProgressAt >= 300L) {
+                        val percent = (15L + archiveReadBytes * 65L / archiveSize).toInt().coerceIn(15, 80)
+                        emitEngineInstallProgress(
+                            "استخراج المحرك وRootFS: ${archiveReadBytes / (1024L * 1024L)} / ${archiveSize / (1024L * 1024L)} MB",
+                            percent, "extract"
+                        )
+                        lastArchiveProgressAt = now
+                    }
+                }
+                override fun read(): Int {
+                    val value = super.read()
+                    if (value >= 0) report(1)
+                    return value
+                }
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    val count = super.read(buffer, offset, length)
+                    report(count)
+                    return count
+                }
+            }
+            ZipInputStream(BufferedInputStream(countedArchiveInput, 1024 * 1024)).use { archiveZip ->
                 val firstEntry = archiveZip.nextEntry
                     ?: throw IllegalStateException("ملف ZIP فارغ أو غير صالح.")
                 val wrappedArtifact = firstEntry.name == "bisho-flutter-engine-arm64.zip"
@@ -1582,6 +1617,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+            emitEngineInstallProgress("اكتمل فك الأرشيف. جارٍ التحقق من البيان والملفات التنفيذية...", 82, "validate")
             if (!rootfsArchiveSeen) throw IllegalStateException("الحزمة لا تحتوي rootfs.tar.gz؛ ارفض تثبيت صيغة ZIP القديمة.")
             val manifest = File(staging, "engine-manifest.json")
             if (!manifest.isFile || manifest.length() <= 0L || manifest.length() > 1024L * 1024L) {
@@ -1707,7 +1743,9 @@ class MainActivity : FlutterActivity() {
             if (json.opt("deviceRuntimeTestRequired") != true) {
                 throw SecurityException("بيان المحرك لا يشترط اختبار PRoot الفعلي على الهاتف قبل التفعيل.")
             }
+            emitEngineInstallProgress("جارٍ مطابقة بصمات الملفات الحرجة وتهيئة صلاحيات التنفيذ...", 89, "validate")
             verifyCriticalFileHashes(staging, json)?.let { throw SecurityException(it) }
+            emitEngineInstallProgress("اكتمل التحقق من ملفات Flutter وJDK وAndroid SDK وPRoot.", 92, "validate")
 
             if (backup.exists()) backup.deleteRecursively()
             if (engineRoot.exists() && !engineRoot.renameTo(backup)) throw IllegalStateException("تعذر حفظ النسخة السابقة من المحرك.")
@@ -1719,9 +1757,11 @@ class MainActivity : FlutterActivity() {
             File(engineRoot, "local-build-verification.json").delete()
             File(engineRoot, "local-build-debug-verification.json").delete()
             engineActivationAwaitingProbe = true
+            emitEngineInstallProgress("تم تجهيز المحرك. جارٍ اختبار PRoot وبناء APK تجريبي على الهاتف قبل اعتماده...", 94, "device-smoke-test")
             emitBuildEvent("تم تجهيز ملفات المحرك والتحقق من manifest وSHA-256؛ لم يُفعّل للبناء المحلي بعد. يلزم نجاح اختبار الهاتف أولًا.")
             return mapOf("success" to true, "activated" to false, "message" to "تم تجهيز ملفات المحرك والتحقق من سلامتها. لم يُفعّل للبناء المحلي؛ شغّل اختبار الهاتف أولًا.", "bytes" to extractedBytes)
         } catch (error: Exception) {
+            emitEngineInstallProgress("فشل تثبيت المحرك: ${error.message ?: "خطأ غير معروف"}", 0, "failed", true)
             var cause: Throwable? = error
             var filesystemFull = false
             while (cause != null) {
@@ -1938,6 +1978,23 @@ class MainActivity : FlutterActivity() {
         runOnUiThread {
             buildEventSink?.success(mapOf("message" to message, "isError" to isError))
         }
+    }
+
+    /** Emits real, stage-weighted engine installation progress to the existing build event stream. */
+    private fun emitEngineInstallProgress(
+        message: String,
+        percent: Int,
+        stage: String,
+        isError: Boolean = false
+    ) {
+        val event = mapOf(
+            "message" to message,
+            "isError" to isError,
+            "engineInstallProgress" to true,
+            "progressPercent" to percent.coerceIn(0, 100),
+            "stage" to stage
+        )
+        runOnUiThread { buildEventSink?.success(event) }
     }
 
     private fun executeLocalBuild(projectPath: String, buildMode: String, result: MethodChannel.Result) {
