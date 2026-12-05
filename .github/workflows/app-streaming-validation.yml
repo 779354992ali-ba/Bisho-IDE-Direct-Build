@@ -235,7 +235,7 @@ jobs:
       - name: Build production Release APK
         run: |
           set -euo pipefail
-          flutter build apk --release --no-pub
+          flutter build apk --release --no-pub --target-platform android-arm64
           APK='build/app/outputs/flutter-apk/app-release.apk'
           test -s "$APK"
           VERSION_LINE="$(grep '^version:' pubspec.yaml | head -n 1 | awk '{print $2}')"
@@ -248,6 +248,12 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose "$APK"
+          ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)"
+          test -x "$ZIPALIGN"
+          "$ZIPALIGN" -c -v 4 "$APK"
+          APK_ABIS="$(unzip -Z1 "$APK" | awk -F/ '$1 == "lib" && NF >= 3 { print $2 }' | sort -u | tr '\n' ' ' | xargs)"
+          test "$APK_ABIS" = "arm64-v8a" || { echo "ERROR: Expected ARM64-only APK, found ABI directories: $APK_ABIS"; exit 1; }
+          echo "APK_ZIPALIGN_AND_ARM64_ONLY_CHECKS_PASSED"
           CERTS="$("$APKSIGNER" verify --print-certs "$APK")"
           printf '%s\n' "$CERTS"
           ACTUAL_CERT="$(printf '%s\n' "$CERTS" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')"
