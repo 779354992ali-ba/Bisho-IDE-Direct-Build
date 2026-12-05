@@ -6930,17 +6930,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
-          titleSpacing: 14,
+          // Keep the title flexible on compact phones so the AppBar never
+          // paints Flutter's yellow RenderFlex overflow warning.
+          titleSpacing: 8,
           shape: const Border(
             bottom: BorderSide(color: Color(0x14FFFFFF), width: 0.8),
           ),
           title: Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(10),
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -6952,24 +6954,26 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ),
                 alignment: Alignment.center,
                 child: const Text('</>', style: TextStyle(
-                  color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900,
+                  color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900,
                 )),
               ),
-              const SizedBox(width: 9),
-              const Column(
+              const SizedBox(width: 7),
+              const Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text.rich(TextSpan(children: [
                     TextSpan(text: 'Bisho ', style: TextStyle(color: Colors.white)),
                     TextSpan(text: 'IDE', style: TextStyle(color: Color(0xFFA78BFA))),
-                  ]), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                  ]), maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                   SizedBox(height: 1),
-                  Text('Code • Learn • Build', style: TextStyle(
+                  Text('Code • Learn • Build', maxLines: 1,
+                    overflow: TextOverflow.ellipsis, style: TextStyle(
                     color: Color(0xFF91A4BE), fontSize: 9, fontWeight: FontWeight.w600,
                   )),
                 ],
-              ),
+              )),
             ],
           ),
           actions: [

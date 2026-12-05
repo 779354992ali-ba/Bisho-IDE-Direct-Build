@@ -5,6 +5,7 @@ on:
     branches:
       - fix/app-stream-rootfs-install
       - feature/python-editor-execution
+      - feature/local-cloud-build-tabs
   pull_request:
 
 permissions:
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   build-proot:
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.ref != 'feature/runtime-packs-architecture' && github.event.pull_request.head.ref != 'feature/python-runtime-pack' && github.event.pull_request.head.ref != 'ui/3d-premium-refresh') }}
+    if: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.ref != 'feature/runtime-packs-architecture' && github.event.pull_request.head.ref != 'feature/python-runtime-pack' && github.event.pull_request.head.ref != 'ui/3d-premium-refresh' && github.event.pull_request.head.ref != 'feature/local-cloud-build-tabs')) && !(github.event_name == 'push' && github.ref == 'refs/heads/feature/local-cloud-build-tabs') }}
     name: Build verified Android ARM64 PRoot
     uses: ./.github/workflows/build-proot-android-arm64.yml
     permissions:
@@ -25,7 +26,7 @@ jobs:
 
   validate:
     needs: build-proot
-    if: ${{ always() && (needs.build-proot.result == 'success' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ui/3d-premium-refresh')) }}
+    if: ${{ always() && (needs.build-proot.result == 'success' || (github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'ui/3d-premium-refresh' || github.event.pull_request.head.ref == 'feature/local-cloud-build-tabs')) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/local-cloud-build-tabs')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -37,7 +38,7 @@ jobs:
         with:
           name: bisho-proot-android-arm64-termux-v5.1.107.80
           path: build/proot-artifact
-          run-id: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ui/3d-premium-refresh' && '47381772700' || github.run_id }}
+          run-id: ${{ ((github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'ui/3d-premium-refresh' || github.event.pull_request.head.ref == 'feature/local-cloud-build-tabs')) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/local-cloud-build-tabs')) && '47381772700' || github.run_id }}
           github-token: ${{ github.token }}
 
       - name: Stage and verify PRoot for Android ARM64
@@ -55,7 +56,7 @@ jobs:
           echo "Verified PRoot staged at jniLibs/arm64-v8a/libproot.so"
 
       - name: Re-publish the verified PRoot artifact for the release job
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ui/3d-premium-refresh' }}
+        if: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'ui/3d-premium-refresh' || github.event.pull_request.head.ref == 'feature/local-cloud-build-tabs')) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/local-cloud-build-tabs') }}
         uses: actions/upload-artifact@v4.6.2
         with:
           name: bisho-proot-android-arm64-termux-v5.1.107.80
@@ -134,6 +135,9 @@ jobs:
   build-release:
     name: Build installable Bisho IDE release APK
     needs: validate
+    # validate deliberately runs after the PRoot job is skipped on this branch.
+    # Override the default success() dependency check so the verified Release job is not skipped transitively.
+    if: ${{ always() && needs.validate.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -231,19 +235,34 @@ jobs:
       - name: Build production Release APK
         run: |
           set -euo pipefail
-          flutter build apk --release --no-pub
-          APK='build/app/outputs/flutter-apk/app-release.apk'
-          test -s "$APK"
           VERSION_LINE="$(grep '^version:' pubspec.yaml | head -n 1 | awk '{print $2}')"
           VERSION_NAME="${VERSION_LINE%%+*}"
           VERSION_CODE="${VERSION_LINE##*+}"
           test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
+          echo "Expected release identity: com.bisho.myapp $VERSION_NAME ($VERSION_CODE)"
+          # Pin the Android Gradle application identity directly from pubspec.yaml.
+          export BISHO_VERSION_NAME="$VERSION_NAME"
+          export BISHO_VERSION_CODE="$VERSION_CODE"
+          # Do not use --split-per-abi: Flutter adds ABI-specific versionCode offsets
+          # (for ARM64 this adds 2000), which breaks updates over the installed app.
+          # A universal APK is acceptable and preserves the exact pubspec versionCode.
+          flutter build apk --release --no-pub --build-name "$VERSION_NAME" --build-number "$VERSION_CODE" --target-platform android-arm64
+          APK='build/app/outputs/flutter-apk/app-release.apk'
+          test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.bisho.myapp' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\\n' "$BADGING" | grep -E "^package:|^native-code:"
+          printf '%s\\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose "$APK"
+          ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)"
+          test -x "$ZIPALIGN"
+          "$ZIPALIGN" -c -v 4 "$APK"
+          APK_ABIS="$(unzip -Z1 "$APK" | awk -F/ '$1 == "lib" && NF >= 3 { print $2 }' | sort -u | tr '\n' ' ' | xargs)"
+          printf '%s\n' "$APK_ABIS" | grep -qw "arm64-v8a" || { echo "ERROR: APK does not contain the required ARM64 runtime; found ABI directories: $APK_ABIS"; exit 1; }
+          echo "APK_ZIPALIGN_AND_ARM64_COMPATIBILITY_CHECKS_PASSED"
           CERTS="$("$APKSIGNER" verify --print-certs "$APK")"
           printf '%s\n' "$CERTS"
           ACTUAL_CERT="$(printf '%s\n' "$CERTS" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')"

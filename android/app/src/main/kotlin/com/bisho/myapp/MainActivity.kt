@@ -1980,7 +1980,7 @@ class MainActivity : FlutterActivity() {
             prepareProotLauncher(launcher)
             ensureRootfsShellExecutable(rootfs)
             ensureGuestTmpDirectory(rootfs)
-            refreshGuestResolver(rootfs)
+            val networkOverlay = refreshGuestResolver()
             if (!hasDeviceVerification(engineDirectory, manifest, "debug")) {
                 throw IllegalStateException("يجب نجاح اختبار PRoot وبناء APK والتحقق منه على هذا الهاتف قبل السماح بالبناء.")
             }
@@ -2026,15 +2026,18 @@ class MainActivity : FlutterActivity() {
                 if (!exists() && !mkdirs()) throw IllegalStateException("تعذر إنشاء مساحة ذاكرة البناء المحلية.")
             }.canonicalFile
             val prootTmpDirectory = ensureProotTmpDirectory()
+            ensureGuestIdHelper(rootfs, persistentHome)
             val command = mutableListOf(
                 launcher.absolutePath, "-0", "-r", rootfs.absolutePath,
                 "-b", "${prootTmpDirectory.absolutePath}:/tmp",
+                "-b", "${networkOverlay.resolver.absolutePath}:/etc/resolv.conf",
+                "-b", "${networkOverlay.hosts.absolutePath}:/etc/hosts",
                 "-b", "${project.absolutePath}:/workspace/project",
                 "-b", "${persistentHome.absolutePath}:/bisho-home",
                 "-w", "/workspace/project", "/bin/sh", "-lc",
                 "set -eu; export HOME=/bisho-home; export TMPDIR=/tmp; export PUB_CACHE=/bisho-home/.pub-cache; export GRADLE_USER_HOME=/bisho-home/.gradle; " +
                     "export JAVA_HOME=${shellQuote(javaHome)}; export ANDROID_HOME=${shellQuote(sdkPath)}; " +
-                    "export ANDROID_SDK_ROOT=${shellQuote(sdkPath)}; export PATH=${shellQuote("$flutterBin:$javaBin:$sdkTools:$sdkPlatformTools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")}; " +
+                    "export ANDROID_SDK_ROOT=${shellQuote(sdkPath)}; export PATH=${shellQuote("/bisho-home/bin:$flutterBin:$javaBin:$sdkTools:$sdkPlatformTools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")}; " +
                     "test -x ${shellQuote(flutterGuest)}; test -x ${shellQuote(javaGuest)}; " +
                     "test -d ${shellQuote("$sdkPath/platforms")}; test -d ${shellQuote("$sdkPath/build-tools")}; " +
                     "TOOLS=; for candidate in $(printf '%s\n' ${shellQuote(sdkPath)}/build-tools/* | sort -Vr); do " +
@@ -2085,7 +2088,7 @@ class MainActivity : FlutterActivity() {
             }
             // Verify the actual artifact, not only the Flutter process exit code.
             val verifyScript =
-                "set -eu; export TMPDIR=/tmp; export JAVA_HOME=${shellQuote(javaHome)}; export PATH=${shellQuote("$javaBin:$sdkTools:$sdkPlatformTools:/usr/local/bin:/usr/bin:/bin")}; " +
+                "set -eu; export TMPDIR=/tmp; export HOME=/bisho-home; export JAVA_HOME=${shellQuote(javaHome)}; export PATH=${shellQuote("/bisho-home/bin:$javaBin:$sdkTools:$sdkPlatformTools:/usr/local/bin:/usr/bin:/bin")}; " +
                 "TOOLS=; for candidate in $(printf '%s\n' ${shellQuote(sdkPath)}/build-tools/* | sort -Vr); do " +
                 "if [ -x \"\$candidate/aapt2\" ] && [ -x \"\$candidate/aidl\" ] && [ -x \"\$candidate/zipalign\" ] && [ -x \"\$candidate/split-select\" ] && [ -x \"\$candidate/apksigner\" ]; then TOOLS=\"\$candidate\"; break; fi; done; " +
                 "test -n \"\$TOOLS\"; \"\$TOOLS/apksigner\" verify --verbose /workspace/project/${apkRelativePath}; \"\$TOOLS/zipalign\" -c -v 4 /workspace/project/${apkRelativePath}; " +
@@ -2093,6 +2096,9 @@ class MainActivity : FlutterActivity() {
             val verifyCommand = mutableListOf(
                 launcher.absolutePath, "-0", "-r", rootfs.absolutePath,
                 "-b", "${prootTmpDirectory.absolutePath}:/tmp",
+                "-b", "${networkOverlay.resolver.absolutePath}:/etc/resolv.conf",
+                "-b", "${networkOverlay.hosts.absolutePath}:/etc/hosts",
+                "-b", "${persistentHome.absolutePath}:/bisho-home",
                 "-b", "${project.absolutePath}:/workspace/project",
                 "/bin/sh", "-lc", verifyScript
             )
@@ -2340,7 +2346,7 @@ class MainActivity : FlutterActivity() {
         val flutterBin = flutterGuest.substringBeforeLast('/')
         ensureRootfsShellExecutable(rootfs)
         ensureGuestTmpDirectory(rootfs)
-        refreshGuestResolver(rootfs)
+        val networkOverlay = refreshGuestResolver()
         val smokeRoot = File(cacheDir, "bisho-engine-smoke").canonicalFile
         val persistentHome = File(filesDir, "bisho-local-build-home").canonicalFile
         val artifactRoot = File(filesDir, "bisho-local-build-artifacts").canonicalFile
@@ -2352,31 +2358,7 @@ class MainActivity : FlutterActivity() {
         val projectHost = File(smokeRoot, "project")
         if (!projectHost.mkdirs()) throw IllegalStateException("تعذر إنشاء مشروع Flutter التجريبي.")
 
-        // Some minimal ARM64 rootfs builds omit coreutils' id binary even though
-        // Flutter's shell helpers call "id -u". Supply a tiny root-compatible
-        // fallback only when the real guest binary is absent.
-        val helperBin = File(persistentHome, "bin")
-        if (!helperBin.exists() && !helperBin.mkdirs()) {
-            throw IllegalStateException("تعذر إنشاء أدوات مساعدة لبيئة Flutter.")
-        }
-        val guestId = listOf(File(rootfs, "usr/bin/id"), File(rootfs, "bin/id"))
-            .any { it.isFile && it.canExecute() }
-        if (!guestId) {
-            val idShim = File(helperBin, "id")
-            idShim.writeText(
-                """#!/bin/sh
-case "${'$'}{1:-}" in
-  -u) echo 0 ;;
-  -g|-G) echo 0 ;;
-  -un|-gn) echo root ;;
-  *) echo 'uid=0(root) gid=0(root) groups=0(root)' ;;
-esac
-"""
-            )
-            if (!idShim.setExecutable(true, false) && !idShim.canExecute()) {
-                throw IllegalStateException("تعذر تجهيز بديل id داخل بيئة الاختبار.")
-            }
-        }
+        ensureGuestIdHelper(rootfs, persistentHome)
 
         val gradleProperties = File(persistentHome, ".gradle/gradle.properties")
         gradleProperties.parentFile?.let { if (!it.exists() && !it.mkdirs()) throw IllegalStateException("تعذر إنشاء إعدادات Gradle.") }
@@ -2440,6 +2422,8 @@ esac
         val command = mutableListOf(
             launcher.absolutePath, "-0", "-r", rootfs.absolutePath,
             "-b", "${prootTmpDirectory.absolutePath}:/tmp",
+            "-b", "${networkOverlay.resolver.absolutePath}:/etc/resolv.conf",
+            "-b", "${networkOverlay.hosts.absolutePath}:/etc/hosts",
             "-b", "${smokeRoot.absolutePath}:/bisho-engine-smoke",
             "-b", "${persistentHome.absolutePath}:/bisho-home",
             "/bin/sh", "-lc", script
@@ -3194,33 +3178,44 @@ esac
         return directory
     }
 
-    /** Refresh the guest resolver from Android's active network, never the CI runner's DNS. */
-    private fun refreshGuestResolver(rootfs: File) {
+    private data class GuestNetworkOverlay(val resolver: File, val hosts: File)
+
+    /**
+     * Resolve guest repository hosts through Android's active Network and keep
+     * the result in app-owned cache files. PRoot bind-mounts these files over
+     * /etc/resolv.conf and /etc/hosts, so the installed RootFS is never edited.
+     */
+    private fun refreshGuestResolver(): GuestNetworkOverlay {
         val connectivity = getSystemService(ConnectivityManager::class.java)
             ?: throw IllegalStateException("تعذر الوصول إلى إعدادات شبكة Android.")
         val network = connectivity.activeNetwork
             ?: throw IllegalStateException("لا توجد شبكة نشطة لاختبار تنزيل حزم Flutter.")
         val linkProperties = connectivity.getLinkProperties(network)
             ?: throw IllegalStateException("تعذر قراءة إعدادات DNS للشبكة النشطة.")
-        val dnsServers = linkProperties.dnsServers.mapNotNull { it.hostAddress }
-            .filter { it.isNotBlank() }.distinct()
-        if (dnsServers.isEmpty()) throw IllegalStateException("الشبكة النشطة لا تعلن خوادم DNS قابلة للاستخدام.")
-        val etc = File(rootfs, "etc").canonicalFile
-        if (!etc.isDirectory || !etc.path.startsWith(rootfs.canonicalPath + File.separator)) {
-            throw SecurityException("مجلد etc داخل RootFS غير صالح.")
+        val dnsServers = linkProperties.dnsServers
+            .mapNotNull { it.hostAddress?.substringBefore('%') }
+            .filter { it.isNotBlank() }
+            .distinct()
+        if (dnsServers.isEmpty()) {
+            throw IllegalStateException("الشبكة النشطة لا تعلن خوادم DNS قابلة للاستخدام.")
         }
-        val resolver = File(etc, "resolv.conf")
-        val content = dnsServers.joinToString(separator = "\n", postfix = "\n") { "nameserver $it" }
+
+        val overlayDirectory = File(cacheDir, "bisho-local-build-network").canonicalFile
+        if (!overlayDirectory.exists() && !overlayDirectory.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء إعدادات الشبكة المؤقتة للبناء المحلي.")
+        }
+        val resolver = File(overlayDirectory, "resolv.conf")
+        val hosts = File(overlayDirectory, "hosts")
+        val resolverContent = dnsServers.joinToString(separator = "\n", postfix = "\n") {
+            "nameserver $it"
+        }
         FileOutputStream(resolver, false).use { output ->
-            output.write(content.toByteArray(Charsets.UTF_8))
+            output.write(resolverContent.toByteArray(Charsets.UTF_8))
             output.fd.sync()
         }
 
-        // Android's resolver can reach networks that a guest libc resolver cannot
-        // reach directly (notably scoped IPv6/private-DNS configurations). Resolve
-        // the known Flutter/Gradle repositories through Android's active Network
-        // and seed the guest hosts file as a fallback; these entries are refreshed
-        // on every probe and are never shipped in the engine archive.
+        // Rebuild hosts from scratch on every run: never retain stale IPs from
+        // a previous Wi-Fi/mobile network or append duplicate entries forever.
         val repositories = listOf(
             "pub.dev", "storage.googleapis.com", "services.gradle.org",
             "downloads.gradle.org", "repo.maven.apache.org", "repo1.maven.org",
@@ -3228,7 +3223,7 @@ esac
             "plugins-artifacts.gradle.org", "github.com", "objects.githubusercontent.com",
             "raw.githubusercontent.com"
         )
-        val hostEntries = StringBuilder()
+        val hostEntries = StringBuilder("127.0.0.1 localhost\n::1 localhost\n")
         for (host in repositories) {
             try {
                 network.getAllByName(host).forEach { address ->
@@ -3236,16 +3231,42 @@ esac
                         .append(' ').append(host).append('\n')
                 }
             } catch (error: Exception) {
-                emitBuildEvent("تعذر حل اسم المستودع $host عبر DNS الخاص بـAndroid: ${error.message ?: "غير معروف"}", true)
+                emitBuildEvent(
+                    "تعذر حل اسم المستودع $host عبر DNS الخاص بـAndroid: ${error.message ?: "غير معروف"}",
+                    true
+                )
             }
         }
-        if (hostEntries.isNotEmpty()) {
-            val hosts = File(etc, "hosts")
-            val existing = if (hosts.isFile) hosts.readText() else "127.0.0.1 localhost\n::1 localhost\n"
-            FileOutputStream(hosts, false).use { output ->
-                output.write((existing.trimEnd() + "\n" + hostEntries.toString()).toByteArray(Charsets.UTF_8))
-                output.fd.sync()
-            }
+        FileOutputStream(hosts, false).use { output ->
+            output.write(hostEntries.toString().toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+        }
+        return GuestNetworkOverlay(resolver, hosts)
+    }
+
+    /** A minimal id fallback lives only in app-private build HOME, never in RootFS. */
+    private fun ensureGuestIdHelper(rootfs: File, persistentHome: File) {
+        val helperBin = File(persistentHome, "bin")
+        if (!helperBin.exists() && !helperBin.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء أدوات مساعدة لبيئة Flutter.")
+        }
+        val guestId = listOf(File(rootfs, "usr/bin/id"), File(rootfs, "bin/id"))
+            .any { it.isFile && it.canExecute() }
+        if (guestId) return
+
+        val idShim = File(helperBin, "id")
+        idShim.writeText(
+            """#!/bin/sh
+case "${'$'}{1:-}" in
+  -u|-ur) echo 0 ;;
+  -g|-gr|-G) echo 0 ;;
+  -un|-nu|-gn|-ng) echo root ;;
+  *) echo 'uid=0(root) gid=0(root) groups=0(root)' ;;
+esac
+"""
+        )
+        if (!idShim.setExecutable(true, false) && !idShim.canExecute()) {
+            throw IllegalStateException("تعذر تجهيز بديل id داخل مساحة البناء الخاصة بالتطبيق.")
         }
     }
 
