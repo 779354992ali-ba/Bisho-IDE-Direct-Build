@@ -53,10 +53,6 @@ android {
     defaultConfig {
         applicationId = "com.bisho.myapp"
         minSdk = 24
-        // Release artifact is intentionally ARM64-only for the supported device target.
-        ndk {
-            abiFilters "arm64-v8a"
-        }
         // Android 10+ blocks execve() from writable app_data_file for targetSdk >= 29.
         // PRoot must execute Linux guest binaries from the writable private RootFS.
         // Keep targetSdk at 28 (Android 11+ still accepts it) for the legacy
