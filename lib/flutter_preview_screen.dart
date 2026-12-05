@@ -233,10 +233,12 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     int? stage;
     int? percent;
     if (value.contains('stage project') || value.contains('staging project') ||
-        value.contains('تم تجهيز المشروع') || value.contains('نسخ ملفات المشروع')) {
+        value.contains('إنشاء مشروع flutter') || value.contains('تم تجهيز المشروع') ||
+        value.contains('نسخ ملفات المشروع')) {
       stage = 0; percent = 8;
     } else if (value.contains('precache') || value.contains('flutter --version') ||
-        value.contains('تهيئة flutter') || value.contains('android sdk')) {
+        value.startsWith('flutter ') || value.contains('تهيئة flutter') ||
+        value.contains('android sdk')) {
       stage = 1; percent = 20;
     } else if (value.contains('pub get') || value.contains('resolving dependencies') ||
         value.contains('got dependencies') || value.contains('حل الاعتمادات')) {
@@ -258,12 +260,14 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
         value.contains('تشغيل تطبيق')) {
       stage = 6; percent = 97;
     }
-    if (stage == null || !mounted) return;
+    final nextStage = stage;
+    final nextPercent = percent;
+    if (nextStage == null || nextPercent == null || !mounted) return;
     setState(() {
-      if (stage! >= _buildProgressStageIndex) {
-        _buildProgressStageIndex = stage;
-        _buildProgressPercent = percent!;
-        _buildProgressMessage = _buildProgressStages[stage];
+      if (nextStage >= _buildProgressStageIndex) {
+        _buildProgressStageIndex = nextStage;
+        _buildProgressPercent = nextPercent;
+        _buildProgressMessage = _buildProgressStages[nextStage];
       }
     });
   }
@@ -554,6 +558,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     if (_probingLocalEngine || _engineInstalling || _localBuildRunning) return;
     setState(() {
       _probingLocalEngine = true;
+      _fullBuildLog.clear();
       _resetBuildProgress('جارٍ إنشاء مشروع Flutter تجريبي');
       _localBuildLog = 'جارٍ إنشاء مشروع Flutter تجريبي وبناء APK Debug حقيقي داخل المحرك؛ قد تستغرق العملية وقتًا...';
     });
