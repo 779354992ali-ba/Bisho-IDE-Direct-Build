@@ -401,7 +401,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
         ClipRRect(
           borderRadius:BorderRadius.circular(20),
           child:LinearProgressIndicator(
-            value:total==0?0:(count/total).clamp(0.0,1.0),
+            value:total==0?0.0:(count/total).clamp(0.0,1.0).toDouble(),
             minHeight:7,
             backgroundColor:const Color(0xFF0A1426),
             valueColor:const AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
@@ -773,17 +773,20 @@ class RuntimeBrandMark extends StatelessWidget {
               decoration:BoxDecoration(color:Colors.white.withValues(alpha:.26),
                 borderRadius:BorderRadius.circular(10))),
           ),
-          Text(mark,maxLines:1,overflow:TextOverflow.scaleDown,
-            style:TextStyle(
-              color:Colors.white,
-              fontSize:size*(mark.length>3?.22:mark.length>2?.28:.39),
-              fontWeight:FontWeight.w900,
-              letterSpacing:-.8,
-              shadows:const [
-                Shadow(color:Color(0x88000000),blurRadius:3,offset:Offset(0,2)),
-                Shadow(color:Color(0x55FFFFFF),blurRadius:1,offset:Offset(0,-1)),
-              ],
-            )),
+          FittedBox(
+            fit:BoxFit.scaleDown,
+            child:Text(mark,maxLines:1,
+              style:TextStyle(
+                color:Colors.white,
+                fontSize:size*(mark.length>3?.22:mark.length>2?.28:.39),
+                fontWeight:FontWeight.w900,
+                letterSpacing:-.8,
+                shadows:const [
+                  Shadow(color:Color(0x88000000),blurRadius:3,offset:Offset(0,2)),
+                  Shadow(color:Color(0x55FFFFFF),blurRadius:1,offset:Offset(0,-1)),
+                ],
+              )),
+          ),
         ]),
       ),
     );
