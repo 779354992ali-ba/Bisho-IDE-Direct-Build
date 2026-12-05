@@ -83,6 +83,34 @@ class LocalBuildEngineInstaller {
 
   String _formatBytes(int value) => '${(value / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
 
+  /// Follow GitHub release-asset redirects without allowing an HTTPS downgrade.
+  Future<HttpClientResponse> _openHttpsResponse(Uri initialUri) async {
+    var currentUri = initialUri;
+    for (var attempt = 0; attempt <= 5; attempt++) {
+      if (currentUri.scheme.toLowerCase() != 'https' ||
+          currentUri.host.isEmpty || currentUri.userInfo.isNotEmpty ||
+          currentUri.hasFragment) {
+        throw SecurityException('رفض رابط تحويل غير آمن أثناء تنزيل حزمة المحرك.');
+      }
+      final request = await _client!.getUrl(currentUri);
+      request.followRedirects = false;
+      request.headers.set(
+        HttpHeaders.acceptHeader,
+        'application/zip, application/octet-stream',
+      );
+      final response = await request.close();
+      const redirectCodes = <int>{301, 302, 303, 307, 308};
+      if (!redirectCodes.contains(response.statusCode)) return response;
+      final location = response.headers.value(HttpHeaders.locationHeader);
+      await response.drain<void>();
+      if (location == null || location.trim().isEmpty || attempt == 5) {
+        throw HttpException('تعذر إكمال تحويل رابط حزمة GitHub.');
+      }
+      currentUri = currentUri.resolve(location.trim());
+    }
+    throw HttpException('تجاوز رابط حزمة GitHub الحد الآمن للتحويلات.');
+  }
+
   /// Automatically run the full on-device PRoot + Flutter APK smoke test.
   /// Native code keeps the previous engine until this test passes and rolls
   /// back automatically on any failure.
@@ -163,10 +191,7 @@ class LocalBuildEngineInstaller {
       _downloadActive = true;
       _report(const EngineInstallProgress('جارٍ الاتصال بمصدر حزمة المحرك...', progressPercent: 0, stage: 'download'));
       _client = HttpClient()..connectionTimeout = const Duration(seconds: 30);
-      final request = await _client!.getUrl(uri);
-      request.followRedirects = false;
-      request.headers.set(HttpHeaders.acceptHeader, 'application/zip, application/octet-stream');
-      final response = await request.close();
+      final response = await _openHttpsResponse(uri);
       if (response.statusCode != HttpStatus.ok) {
         throw HttpException('استجاب الخادم برمز HTTP ${response.statusCode}.');
       }
