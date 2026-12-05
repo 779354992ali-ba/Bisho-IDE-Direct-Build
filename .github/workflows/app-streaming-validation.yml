@@ -104,9 +104,9 @@ jobs:
               if "mavenCentral()" not in source:
                   continue
               if path.suffix == ".kts":
-                  entry = f'maven {{ url = uri("{mirror}") }}\\n'
+                  entry = f'maven {{ url = uri("{mirror}") }}\n'
               else:
-                  entry = f'maven {{ url "{mirror}" }}\\n'
+                  entry = f'maven {{ url "{mirror}" }}\n'
               updated = source.replace("mavenCentral()", entry + "mavenCentral()")
               if updated != source:
                   path.write_text(updated)
@@ -215,9 +215,9 @@ jobs:
               if "mavenCentral()" not in source:
                   continue
               if path.suffix == ".kts":
-                  entry = f'maven {{ url = uri("{mirror}") }}\\n'
+                  entry = f'maven {{ url = uri("{mirror}") }}\n'
               else:
-                  entry = f'maven {{ url "{mirror}" }}\\n'
+                  entry = f'maven {{ url "{mirror}" }}\n'
               updated = source.replace("mavenCentral()", entry + "mavenCentral()")
               if updated != source:
                   path.write_text(updated)
@@ -274,8 +274,8 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\\n' "$BADGING" | grep -E "^package:|^native-code:"
-          printf '%s\\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          printf '%s\n' "$BADGING" | grep -E "^package:|^native-code:"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose "$APK"
