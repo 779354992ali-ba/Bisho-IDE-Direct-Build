@@ -27,6 +27,7 @@ dependencies:
   http: ^1.2.2
   url_launcher: ^6.3.2
   flutter_secure_storage: ^9.2.4
+  simple_icons: ^16.23.0
 
 dev_dependencies:
   flutter_test:
