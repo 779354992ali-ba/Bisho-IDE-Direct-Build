@@ -1329,18 +1329,54 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                   boxShadow: selected
                       ? [
                           BoxShadow(
-                            color: accent.withValues(alpha: .22),
-                            blurRadius: 18,
-                            offset: const Offset(0, 6),
+                            color: accent.withValues(alpha: .30),
+                            blurRadius: 22,
+                            spreadRadius: 1,
+                            offset: const Offset(0, 8),
+                          ),
+                          const BoxShadow(
+                            color: Color(0x77060A16),
+                            blurRadius: 8,
+                            offset: Offset(0, 5),
+                          ),
+                          BoxShadow(
+                            color: Colors.white.withValues(alpha: .07),
+                            blurRadius: 1,
+                            offset: const Offset(0, -1),
                           ),
                         ]
-                      : const [],
+                      : const [
+                          BoxShadow(
+                            color: Color(0x66060A16),
+                            blurRadius: 8,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Bisho3DIcon(icon: icon, color: accent, size: 39),
-                    const SizedBox(height: 7),
+                    Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            accent.withValues(alpha: selected ? .24 : .12),
+                            const Color(0xFF101827),
+                          ],
+                        ),
+                        border: Border.all(color: accent.withValues(alpha: selected ? .55 : .22)),
+                        boxShadow: selected ? [
+                          BoxShadow(color: accent.withValues(alpha: .22),
+                            blurRadius: 14, offset: const Offset(0, 4)),
+                        ] : const [],
+                      ),
+                      child: Bisho3DIcon(icon: icon, color: accent, size: 40),
+                    ),
+                    const SizedBox(height: 9),
                     Text(
                       title,
                       maxLines: 1,
@@ -1377,31 +1413,43 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
-              colors: [Color(0xFF202B49), Color(0xFF111827), Color(0xFF0B1020)],
+              colors: [Color(0xFF263B62), Color(0xFF17243F), Color(0xFF0B1020)],
+              stops: [0, .48, 1],
             ),
-            borderRadius: BorderRadius.circular(19),
-            border: Border.all(color: const Color(0x5538BDF8)),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0x7738BDF8), width: 1.15),
             boxShadow: const [
-              BoxShadow(
-                color: Color(0x2238BDF8),
-                blurRadius: 20,
-                offset: Offset(0, 7),
-              ),
+              BoxShadow(color: Color(0x3338BDF8), blurRadius: 28, offset: Offset(0, 10)),
+              BoxShadow(color: Color(0x88060914), blurRadius: 12, offset: Offset(0, 7)),
+              BoxShadow(color: Color(0x22FFFFFF), blurRadius: 1, offset: Offset(0, -1)),
             ],
           ),
           child: Row(
             children: [
-              const Bisho3DIcon(
-                icon: Icons.rocket_launch_rounded,
-                color: Color(0xFF38BDF8),
-                size: 47,
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(19),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    colors: [Color(0x6638BDF8), Color(0x221A2A49)],
+                  ),
+                  border: Border.all(color: const Color(0x5538BDF8)),
+                  boxShadow: const [BoxShadow(
+                    color: Color(0x4438BDF8), blurRadius: 16, offset: Offset(0, 5))],
+                ),
+                child: const Bisho3DIcon(
+                  icon: Icons.rocket_launch_rounded,
+                  color: Color(0xFF38BDF8),
+                  size: 50,
+                ),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 13),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1410,33 +1458,48 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                       'مركز بناء التطبيقات',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 15,
+                        fontSize: 16,
+                        letterSpacing: .1,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    SizedBox(height: 5),
                     Text(
-                      'اختر بيئة البناء وابدأ تجهيز ملف APK',
-                      style: TextStyle(color: _muted, fontSize: 10, height: 1.4),
+                      'بيئة بناء ذكية • محليًا أو عبر السحابة',
+                      style: TextStyle(color: Color(0xFFB8C8E2), fontSize: 10, height: 1.5),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'BISHO BUILD STUDIO',
+                      style: TextStyle(
+                        color: Color(0xFF7DD3FC), fontSize: 8,
+                        letterSpacing: 1.8, fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                 decoration: BoxDecoration(
-                  color: const Color(0x2238BDF8),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0x5538BDF8)),
-                ),
-                child: const Text(
-                  'BUILD',
-                  style: TextStyle(
-                    color: Color(0xFF7DD3FC),
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1,
+                  gradient: const LinearGradient(
+                    colors: [Color(0x4438BDF8), Color(0x221A2A49)],
                   ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0x6638BDF8)),
+                  boxShadow: const [BoxShadow(
+                    color: Color(0x2238BDF8), blurRadius: 10, offset: Offset(0, 3))],
+                ),
+                child: const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.bolt_rounded, color: Color(0xFF7DD3FC), size: 17),
+                    SizedBox(height: 2),
+                    Text('BUILD', style: TextStyle(
+                      color: Color(0xFFBAE6FD), fontSize: 8,
+                      fontWeight: FontWeight.w900, letterSpacing: 1,
+                    )),
+                  ],
                 ),
               ),
             ],
@@ -1503,19 +1566,36 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topRight, end: Alignment.bottomLeft,
-          colors: [Color(0xFF1B2947), Color(0xFF12182D), Color(0xFF0B1020)],
+          colors: [Color(0xFF243858), Color(0xFF17233D), Color(0xFF0B1020)],
+          stops: [0, .42, 1],
         ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0x6638BDF8)),
-        boxShadow: const [BoxShadow(
-          color: Color(0x2238BDF8), blurRadius: 22, offset: Offset(0, 8))],
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: const Color(0x7738BDF8), width: 1.15),
+        boxShadow: const [
+          BoxShadow(color: Color(0x3338BDF8), blurRadius: 26, offset: Offset(0, 10)),
+          BoxShadow(color: Color(0x99050912), blurRadius: 12, offset: Offset(0, 7)),
+          BoxShadow(color: Color(0x1AFFFFFF), blurRadius: 1, offset: Offset(0, -1)),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            const Bisho3DIcon(icon: Icons.memory_rounded, color: _cyan, size: 48),
-            const SizedBox(width: 11),
+            Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [Color(0x5538BDF8), Color(0x22121D32)],
+                ),
+                border: Border.all(color: const Color(0x6638BDF8)),
+                boxShadow: const [BoxShadow(
+                  color: Color(0x4438BDF8), blurRadius: 18, offset: Offset(0, 6))],
+              ),
+              child: const Bisho3DIcon(icon: Icons.memory_rounded, color: _cyan, size: 49),
+            ),
+            const SizedBox(width: 12),
             const Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1527,13 +1607,22 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               ],
             )),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
               decoration: BoxDecoration(
-                color: (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24))
-                    .withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(20),
+                gradient: LinearGradient(
+                  colors: [
+                    (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .22),
+                    (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .06),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: (ready
-                    ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .5)),
+                    ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .65)),
+                boxShadow: [BoxShadow(
+                  color: (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24))
+                      .withValues(alpha: .12),
+                  blurRadius: 12, offset: const Offset(0, 4),
+                )],
               ),
               child: Text(ready ? 'جاهز' : 'غير جاهز', style: TextStyle(
                   color: ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
