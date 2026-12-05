@@ -1270,15 +1270,19 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
 
   Widget _panel({required Widget child}) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [Color(0xFF202944), Color(0xFF151B30)]),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0x4438BDF8)),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFF29395D), Color(0xFF1A2541), Color(0xFF11182B)],
+        stops: [0, .48, 1],
+      ),
+      borderRadius: BorderRadius.circular(21),
+      border: Border.all(color: const Color(0x5538BDF8), width: 1.05),
       boxShadow: const [
-        BoxShadow(color: Color(0x338B5CF6), blurRadius: 20, offset: Offset(0, 6)),
-        BoxShadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 3)),
+        BoxShadow(color: Color(0x2238BDF8), blurRadius: 22, offset: Offset(0, 8)),
+        BoxShadow(color: Color(0x88060914), blurRadius: 10, offset: Offset(0, 6)),
+        BoxShadow(color: Color(0x1AFFFFFF), blurRadius: 1, offset: Offset(0, -1)),
       ],
     ),
     child: child,
