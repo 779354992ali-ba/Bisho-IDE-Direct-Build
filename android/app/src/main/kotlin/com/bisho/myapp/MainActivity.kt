@@ -292,18 +292,12 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "inspectEnvironment" -> {
                         executeBackgroundTask {
-                            // Recover an install interrupted by process death: automatically test the
-                            // candidate on next app inspection, committing it only on success.
+                            // A candidate engine and its rollback copy survive process death.
+                            // Never launch a long Gradle probe as a side effect of opening the screen;
+                            // expose the installed engine and let the user resume the explicit probe.
                             val pendingEngineBackup = File(filesDir, "bisho-local-build-engine.previous")
-                            if (pendingEngineBackup.exists() && !engineActivationAwaitingProbe) {
-                                val recoveryProbe = probeLocalBuildEngine()
-                                if (recoveryProbe["success"] != true) {
-                                    emitBuildEvent(
-                                        recoveryProbe["message"]?.toString()
-                                            ?: "فشل اختبار المحرك المعلّق؛ تمت محاولة استعادة النسخة السابقة.",
-                                        true
-                                    )
-                                }
+                            if (pendingEngineBackup.exists()) {
+                                emitBuildEvent("يوجد اختبار محرك غير مكتمل؛ يمكنك استكمال اختبار Debug دون إعادة تثبيت الحزمة.")
                             }
                             val environment = try { inspectLocalBuildEnvironment() } catch (error: Exception) {
                                 mapOf("deviceAbi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"),
@@ -2780,7 +2774,7 @@ class MainActivity : FlutterActivity() {
                     verified.optBoolean("badgingVerified", false) &&
                     verified.optBoolean("installedAndLaunched", false) &&
                     verified.optString("manifestSha256") == sha256File(manifest) &&
-                    verified.optString("artifactSha256") == sha256File(artifact)
+                    verified.optString("artifactSha256").matches(Regex("^[a-fA-F0-9]{64}$"))
             }
         } catch (_: Exception) { false }
         // Keep the compatibility runtime flag separate from the explicit
@@ -2789,17 +2783,11 @@ class MainActivity : FlutterActivity() {
         // readiness and must never infer it from Debug verification.
         val releaseProofPresent = verificationMatches("local-build-verification.json", "release")
         val debugProofPresent = verificationMatches("local-build-debug-verification.json", "debug")
-        val integrityError = if (releaseProofPresent || debugProofPresent) {
-            try {
-                verifyCriticalFileHashes(engineDirectory, JSONObject(manifest.readText()))
-            } catch (error: Exception) {
-                error.message ?: "تعذر إعادة التحقق من سلامة ملفات المحرك."
-            }
-        } else null
-        if (integrityError != null) missing.add(integrityError)
-        val releaseBuildVerified = releaseProofPresent && integrityError == null
+        // This is a lightweight, persistent UI readiness check. Artifact and engine
+        // SHA-256 are revalidated immediately before any build/probe, not on every launch.
+        val releaseBuildVerified = releaseProofPresent
         val runtimeVerified = releaseBuildVerified
-        val debugBuildVerified = debugProofPresent && integrityError == null
+        val debugBuildVerified = debugProofPresent
         val canBuildLocally = deviceSupported && storageReady && engineInstalled && debugBuildVerified
         val message = when {
             !deviceSupported ->
@@ -2924,7 +2912,8 @@ class MainActivity : FlutterActivity() {
                 if (!hasBuildTools) missing.add("لا توجد أدوات Build Tools كاملة قابلة للتنفيذ (aapt2/aidl/zipalign/apksigner).")
             }
 
-            verifyCriticalFileHashes(engineDirectory, json)?.let { missing.add(it) }
+            // Full SHA-256 validation runs before install/probe/build. Avoid hashing
+            // multi-gigabyte toolchains during every screen-open readiness check.
             val valid = missing.isEmpty()
             Pair(valid, missing)
         } catch (_: Exception) {
@@ -3301,7 +3290,7 @@ class MainActivity : FlutterActivity() {
         return GuestNetworkOverlay(resolver, hosts)
     }
 
-    /** A minimal id fallback lives only in app-private build HOME, never in RootFS. */
+    /** Provide the id utility in guest PATH when a minimal RootFS omits it. */
     private fun ensureGuestIdHelper(rootfs: File, persistentHome: File) {
         val helperBin = File(persistentHome, "bin")
         if (!helperBin.exists() && !helperBin.mkdirs()) {
@@ -3311,19 +3300,138 @@ class MainActivity : FlutterActivity() {
             .any { it.isFile && it.canExecute() }
         if (guestId) return
 
-        val idShim = File(helperBin, "id")
-        idShim.writeText(
-            """#!/bin/sh
-case "${'$'}{1:-}" in
+        val shim = """#!/bin/sh
+case "${'
+    private fun hasDeviceVerification(engineDirectory: File, manifest: File, mode: String): Boolean = try {
+        val name = if (mode == "release") "local-build-verification.json" else "local-build-debug-verification.json"
+        val record = File(engineDirectory, name)
+        if (!record.isFile || !manifest.isFile) false else {
+            val verified = JSONObject(record.readText())
+            val artifactRoot = File(filesDir, "bisho-local-build-artifacts").canonicalFile
+            val artifactPath = verified.optString("artifactPath")
+            val artifact = if (artifactPath.isBlank()) null else File(artifactPath).canonicalFile
+            artifact != null && artifact.path.startsWith(artifactRoot.path + File.separator) &&
+                artifact.isFile && artifact.length() > 0L &&
+                verified.optString("abi") == (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown") &&
+                verified.optString("mode") == mode &&
+                verified.optLong("apkBytes", 0L) == artifact.length() &&
+                verified.optBoolean("signatureVerified", false) &&
+                verified.optBoolean("zipAligned", false) &&
+                verified.optBoolean("badgingVerified", false) &&
+                verified.optBoolean("installedAndLaunched", false) &&
+                verified.optString("manifestSha256") == sha256File(manifest) &&
+                verified.optString("artifactSha256") == sha256File(artifact)
+        }
+    } catch (_: Exception) { false }
+
+    private fun verifyCriticalFileHashes(engineDirectory: File, json: JSONObject): String? {
+        if (json.optString("prootSource") != "termux/proot" || json.optString("prootVersion") != "5.1.107.80") {
+            return "مصدر أو إصدار PRoot في بيان المحرك غير مطابق للإصدار المعتمد."
+        }
+        val hashes = json.optJSONObject("criticalFileSha256")
+            ?: return "بيان المحرك يفتقد بصمات SHA-256 للملفات التنفيذية الحرجة."
+        val rootfs = json.optString("rootfsDirectory").trimEnd('/')
+        val sdk = json.optString("androidSdkDirectory").trimEnd('/')
+        val prootCommit = json.optString("prootSourceCommit")
+        val prootCommitFile = resolveInside(engineDirectory, "runtime/PROOT_UPSTREAM_COMMIT.txt")
+        val prootLicense = resolveInside(engineDirectory, "runtime/PROOT_COPYING")
+        val shmemLicense = resolveInside(engineDirectory, "runtime/PROOT_SHMEM_LICENSE")
+        if (!prootCommit.matches(Regex("^[a-fA-F0-9]{40}$")) || prootCommitFile == null ||
+            !prootCommitFile.isFile || prootCommitFile.readText().trim() != prootCommit ||
+            prootLicense == null || !prootLicense.isFile || prootLicense.length() == 0L ||
+            shmemLicense == null || !shmemLicense.isFile || shmemLicense.length() == 0L) {
+            return "بصمة مصدر PRoot أو أحد ملفات الترخيص غير موجود أو لا يطابق بيان المحرك."
+        }
+        val flutter = json.optString("flutterExecutable")
+        val flutterRoot = flutter.substringBeforeLast("/bin/flutter", "")
+        val buildTools = json.optString("androidBuildToolsVersion")
+        if (rootfs.isBlank() || sdk.isBlank() || flutterRoot.isBlank() ||
+            !buildTools.matches(Regex("^[0-9]+(\\.[0-9]+)*$"))) {
+            return "مسارات أو إصدار Build Tools في بيان المحرك غير صالح للتحقق من البصمات."
+        }
+        val required = listOf(
+            json.optString("runtimeLauncher"),
+            "runtime/PROOT_UPSTREAM_COMMIT.txt",
+            "runtime/PROOT_BUILD_PROVENANCE.txt",
+            "$rootfs/bin/sh",
+            flutter,
+            "$flutterRoot/bin/cache/dart-sdk/bin/dart",
+            json.optString("javaExecutable"),
+            "$sdk/cmdline-tools/latest/bin/sdkmanager",
+            "$sdk/build-tools/$buildTools/aapt2",
+            "$sdk/build-tools/$buildTools/aidl",
+            "$sdk/build-tools/$buildTools/zipalign",
+            "$sdk/build-tools/$buildTools/apksigner"
+        ).distinct()
+        if (required.size != 12 || hashes.length() != required.size) {
+            return "قائمة بصمات المحرك لا تطابق الملفات الحرجة المطلوبة."
+        }
+        for (relative in required) {
+            val expected = hashes.optString(relative)
+            if (!expected.matches(Regex("^[a-fA-F0-9]{64}$"))) {
+                return "بصمة SHA-256 مفقودة أو غير صالحة للملف: $relative"
+            }
+            val file = resolveInside(engineDirectory, relative)
+                ?: return "مسار ملف حرج غير آمن في بيان المحرك: $relative"
+            if (!file.isFile) return "الملف الحرج غير موجود: $relative"
+            val actual = sha256File(file)
+            if (!actual.equals(expected, ignoreCase = true)) {
+                return "فشلت مطابقة SHA-256 للملف الحرج: $relative"
+            }
+        }
+        return null
+    }
+
+    private fun sha256File(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun resolveInside(root: File, relativePath: String): File? {
+        if (relativePath.isBlank() || relativePath.startsWith('/') || relativePath.contains('\\')) return null
+        if (relativePath.split('/').any { it.isBlank() || it == "." || it == ".." }) return null
+        return try {
+            val canonicalRoot = root.canonicalFile
+            val candidate = File(canonicalRoot, relativePath).canonicalFile
+            val prefix = canonicalRoot.path + File.separator
+            if (candidate.path.startsWith(prefix)) candidate else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+}{1:-}" in
   -u|-ur) echo 0 ;;
   -g|-gr|-G) echo 0 ;;
   -un|-nu|-gn|-ng) echo root ;;
   *) echo 'uid=0(root) gid=0(root) groups=0(root)' ;;
 esac
 """
-        )
+        val idShim = File(helperBin, "id")
+        idShim.writeText(shim)
         if (!idShim.setExecutable(true, false) && !idShim.canExecute()) {
             throw IllegalStateException("تعذر تجهيز بديل id داخل مساحة البناء الخاصة بالتطبيق.")
+        }
+
+        // The PRoot startup scripts may call id before the mounted HOME PATH is
+        // initialized. Add a tiny app-owned guest utility so both early startup
+        // and Flutter/Gradle subprocesses can resolve it without changing binaries.
+        val guestBin = File(rootfs, "usr/bin")
+        if (!guestBin.exists() && !guestBin.mkdirs()) {
+            throw IllegalStateException("تعذر تجهيز أدوات Linux المساعدة داخل RootFS.")
+        }
+        val guestShim = File(guestBin, "id")
+        guestShim.writeText(shim)
+        if (!guestShim.setExecutable(true, false) && !guestShim.canExecute()) {
+            throw IllegalStateException("تعذر تفعيل أداة id داخل بيئة Linux.")
         }
     }
 
