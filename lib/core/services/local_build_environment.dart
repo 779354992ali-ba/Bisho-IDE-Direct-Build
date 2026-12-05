@@ -100,7 +100,9 @@ class LocalBuildEnvironment {
       // Release verification must not be required to enable the first build.
       canBuildLocally: map['canBuildLocally'] == true &&
           engineInstalled &&
+          alpineRootfsInstalled &&
           deviceSupported &&
+          runtimeVerified &&
           debugBuildVerified,
       message: map['message']?.toString() ?? 'تعذر تحديد حالة بيئة البناء.',
     );
