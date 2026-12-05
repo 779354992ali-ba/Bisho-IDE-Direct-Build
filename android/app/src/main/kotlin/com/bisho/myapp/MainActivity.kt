@@ -2428,6 +2428,11 @@ class MainActivity : FlutterActivity() {
             export PATH='/bisho-home/bin:${flutterBin}:${javaBin}:${sdkGuest}/cmdline-tools/latest/bin:${sdkGuest}/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
             test -x '${flutterGuest}'
             test -x '${javaGuest}'
+            # Fail early if the RootFS id helper is missing or returns an empty UID.
+            command -v id >/dev/null 2>&1 || { echo 'Required Linux utility id is unavailable in guest PATH.' >&2; exit 69; }
+            GUEST_UID="$(id -u)"
+            case "$GUEST_UID" in ''|*[!0-9]*) echo "Invalid UID from guest id: $GUEST_UID" >&2; exit 69 ;; esac
+            test "$GUEST_UID" = "0" || { echo "PRoot guest UID is not root: $GUEST_UID" >&2; exit 69; }
             test -s '${sdkGuest}/licenses/android-sdk-license'
             test -d '${sdkGuest}/platforms'
             test -d '${sdkGuest}/build-tools'
@@ -2459,7 +2464,31 @@ class MainActivity : FlutterActivity() {
             awk '/^dev_dependencies:/ { skip=1; next } skip && /^[^[:space:]#]/ { skip=0 } !skip { print }' pubspec.yaml > pubspec.yaml.smoke
             mv pubspec.yaml.smoke pubspec.yaml
             '${flutterGuest}' pub get
-            '${flutterGuest}' build apk --debug --target-platform android-arm64
+            # Gradle distributions are downloaded over mobile networks. Retry only
+            # transient transport failures; never hide compilation or configuration errors.
+            BUILD_ATTEMPT=1
+            BUILD_OK=0
+            while [ "$BUILD_ATTEMPT" -le 4 ]; do
+              if '${flutterGuest}' build apk --debug --target-platform android-arm64 > /bisho-home/gradle-build.log 2>&1; then
+                cat /bisho-home/gradle-build.log
+                BUILD_OK=1
+                break
+              fi
+              BUILD_STATUS=$?
+              cat /bisho-home/gradle-build.log
+              if ! grep -Eqi 'Connection reset|SocketException|Read timed out|Connect timed out|UnknownHostException|Could not (GET|HEAD)|timed out waiting for.*(download|connection)|network is unreachable' /bisho-home/gradle-build.log; then
+                exit "$BUILD_STATUS"
+              fi
+              if [ "$BUILD_ATTEMPT" -ge 4 ]; then
+                echo 'Gradle download failed after four attempts; check the network and retry the local test.' >&2
+                exit "$BUILD_STATUS"
+              fi
+              WAIT_SECONDS=$((BUILD_ATTEMPT * 15))
+              echo "Transient Gradle network failure; retrying in $WAIT_SECONDS seconds (attempt $((BUILD_ATTEMPT + 1))/4)." >&2
+              sleep "$WAIT_SECONDS"
+              BUILD_ATTEMPT=$((BUILD_ATTEMPT + 1))
+            done
+            test "$BUILD_OK" = "1"
             APK=build/app/outputs/flutter-apk/app-debug.apk
             test -s "${'$'}APK"
             "${'$'}TOOLS/apksigner" verify --verbose "${'$'}APK"
@@ -3290,7 +3319,6 @@ class MainActivity : FlutterActivity() {
         return GuestNetworkOverlay(resolver, hosts)
     }
 
-    /** Provide the id utility in guest PATH when a minimal RootFS omits it. */
     /** Provide the id utility in guest PATH when a minimal RootFS omits it. */
     private fun ensureGuestIdHelper(rootfs: File, persistentHome: File) {
         val helperBin = File(persistentHome, "bin")
