@@ -235,8 +235,10 @@ jobs:
       - name: Build production Release APK
         run: |
           set -euo pipefail
-          flutter build apk --release --no-pub --target-platform android-arm64
-          APK='build/app/outputs/flutter-apk/app-release.apk'
+          # Build an ABI-specific APK so Flutter/Gradle cannot package the other
+          # engine/runtime ABI directories into a universal APK.
+          flutter build apk --release --no-pub --target-platform android-arm64 --split-per-abi
+          APK='build/app/outputs/flutter-apk/app-arm64-v8a-release.apk'
           test -s "$APK"
           VERSION_LINE="$(grep '^version:' pubspec.yaml | head -n 1 | awk '{print $2}')"
           VERSION_NAME="${VERSION_LINE%%+*}"
