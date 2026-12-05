@@ -211,125 +211,320 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
     final count=installed.values.where((v)=>v).length;
     final colors=Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor:colors.surface,
-      appBar:AppBar(title:const Text('مترجمات ومحركات اللغات'),
+      backgroundColor: const Color(0xFF0A1020),
+      appBar: AppBar(
+        title: const Text('مترجمات ومحركات اللغات',style:TextStyle(fontWeight:FontWeight.w800)),
+        backgroundColor: const Color(0xFF111A2D),
+        foregroundColor: Colors.white,
+        elevation: 0,
         actions:[
           IconButton(tooltip:'تشخيص بيئة المحركات',onPressed:busy?null:runDiagnostics,icon:const Icon(Icons.health_and_safety_rounded)),
-          IconButton(onPressed:busy?null:refresh,icon:const Icon(Icons.refresh_rounded)),
-        ]),
-      body:loading?const Center(child:CircularProgressIndicator()):ListView(
-        padding:const EdgeInsets.all(16),
-        children:[
-          Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(
-            borderRadius:BorderRadius.circular(18),gradient:LinearGradient(colors:[colors.primary.withValues(alpha:.18),colors.surfaceContainerHigh]),
-            border:Border.all(color:colors.primary.withValues(alpha:.35))),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Row(children:[Icon(Icons.memory_rounded,color:colors.primary,size:28),const SizedBox(width:10),
-                Expanded(child:Text('مركز المترجمات وبيئات التشغيل',style:TextStyle(fontSize:17,fontWeight:FontWeight.w800)))]),
-              const SizedBox(height:9),
-              Text('نزّل كل محرك على حدة أو ثبّت جميع المحركات المتاحة. تعمل المحركات محلياً دون إنترنت بعد اكتمال التنزيل.',
-                style:TextStyle(color:colors.onSurfaceVariant,height:1.5,fontSize:12)),
-              const SizedBox(height:8),
-              Text('بيئة اللغات مستقلة عن محرك Linux/PRoot وFlutter المستخدم في بناء التطبيقات.',
-                style:TextStyle(color:colors.primary,fontSize:11,fontWeight:FontWeight.w700)),
-              const SizedBox(height:12),
-              Row(children:[Icon(rootfs?Icons.verified_rounded:Icons.cloud_download_outlined,color:rootfs?Colors.greenAccent:Colors.amber),
-                const SizedBox(width:7),Expanded(child:Text(rootfs?'بيئة ARM64 الأساسية جاهزة':'سيتم تنزيل بيئة ARM64 عند أول تثبيت',style:const TextStyle(fontSize:11))),
-                Text(count.toString()+' / '+LanguageRuntimeCatalog.downloadable.length.toString(),style:TextStyle(color:colors.primary,fontWeight:FontWeight.w800))]),
-            ])),
-          const SizedBox(height:12),
-          SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:installAll,
-            icon:const Icon(Icons.download_for_offline_rounded),label:const Text('تثبيت جميع المحركات المتاحة'))),
-          const SizedBox(height:12),
-          Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:colors.surfaceContainerHigh,
-            borderRadius:BorderRadius.circular(12),border:Border.all(color:colors.outlineVariant)),
-            child:Row(children:[Icon(busy?Icons.sync_rounded:Icons.info_outline_rounded,color:colors.primary,size:19),const SizedBox(width:9),
-              Expanded(child:Semantics(
-                liveRegion:true,
-                label:'حالة عمليات المحركات',
-                child:Text(status,style:TextStyle(fontSize:11,height:1.5,color:colors.onSurfaceVariant)),
-              )),
-              if(busy) TextButton.icon(onPressed:cancelOperation,icon:const Icon(Icons.close_rounded,size:16),
-                label:const Text('إلغاء',style:TextStyle(fontSize:10)),style:TextButton.styleFrom(foregroundColor:Colors.redAccent))])),
-          if(lastReport!=null&&!busy) Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(
-            onPressed:()=>Clipboard.setData(ClipboardData(text:lastReport!)),
-            icon:const Icon(Icons.copy_rounded,size:16),label:const Text('نسخ تقرير الفشل',style:TextStyle(fontSize:11)))),
-          const SizedBox(height:16),
-          TextField(
-            controller:searchController,
-            textInputAction:TextInputAction.search,
-            onChanged:(value)=>setState(()=>searchQuery=value),
-            decoration:InputDecoration(
-              hintText:'ابحث عن لغة أو محرك...',
-              prefixIcon:const Icon(Icons.search_rounded),
-              suffixIcon:searchQuery.isEmpty?null:IconButton(
-                tooltip:'مسح البحث',
-                onPressed:()=>setState((){
-                  searchController.clear();
-                  searchQuery='';
-                }),
-                icon:const Icon(Icons.close_rounded),
-              ),
-            ),
-          ),
-          const SizedBox(height:12),
-          Row(children:[const Expanded(child:Text('قائمة المحركات',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800))),
-            Text(runtimes.length.toString()+' / '+allRuntimes.length.toString()+' لغة',style:TextStyle(color:colors.onSurfaceVariant,fontSize:11))]),
-          const SizedBox(height:8),
-          if(runtimes.isEmpty)
-            Padding(
-              padding:const EdgeInsets.symmetric(vertical:28),
-              child:Column(children:[
-                Icon(Icons.search_off_rounded,size:34,color:colors.onSurfaceVariant),
-                const SizedBox(height:8),
-                Text('لا توجد محركات تطابق البحث',style:TextStyle(color:colors.onSurfaceVariant)),
-              ]),
-            )
-          else
-            for(final runtime in runtimes) runtimeCard(runtime),
-          const SizedBox(height:12),
-          Container(
-            padding:const EdgeInsets.all(14),
-            decoration:BoxDecoration(
-              borderRadius:BorderRadius.circular(16),
-              gradient:LinearGradient(
-                begin:Alignment.topRight,
-                end:Alignment.bottomLeft,
-                colors:[colors.primary.withValues(alpha:.16),colors.surfaceContainerHigh],
-              ),
-              border:Border.all(color:colors.primary.withValues(alpha:.28)),
-            ),
-            child:Row(children:[
-              Container(
-                width:42,height:42,
-                decoration:BoxDecoration(
-                  color:colors.primary.withValues(alpha:.12),
-                  borderRadius:BorderRadius.circular(12),
-                ),
-                child:Icon(Icons.tune_rounded,color:colors.primary),
-              ),
-              const SizedBox(width:11),
-              Expanded(child:Column(
-                crossAxisAlignment:CrossAxisAlignment.start,
-                children:[
-                  const Text('إدارة المحركات',style:TextStyle(fontWeight:FontWeight.w800)),
-                  const SizedBox(height:3),
-                  Text('تشخيص بيئة التشغيل ومراجعة حالة اللغات المثبتة',
-                    style:TextStyle(fontSize:10,color:colors.onSurfaceVariant)),
-                ],
-              )),
-              FilledButton.tonalIcon(
-                onPressed:busy?null:runDiagnostics,
-                icon:const Icon(Icons.health_and_safety_rounded,size:17),
-                label:const Text('تشخيص',style:TextStyle(fontSize:10)),
-              ),
-            ]),
-          ),
-          const SizedBox(height:12),
-          Text('تتحقق Alpine من توقيع المستودعات الرسمية وبصمات الحزم وتبعياتها قبل التثبيت. المحركات غير المتوافقة مع ARM64 تبقى معطلة.',
-            style:TextStyle(fontSize:10,height:1.5,color:colors.onSurfaceVariant)),
+          IconButton(tooltip:'تحديث الحالة',onPressed:busy?null:refresh,icon:const Icon(Icons.refresh_rounded)),
         ],
       ),
+      body:loading?const Center(child:CircularProgressIndicator()):Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,end: Alignment.bottomCenter,
+            colors:[Color(0xFF111B31),Color(0xFF090E1B)],
+          ),
+        ),
+        child:ListView(
+          padding:const EdgeInsets.fromLTRB(16,14,16,28),
+          children:[
+            _runtimeHero(count:count,total:LanguageRuntimeCatalog.downloadable.length,ready:rootfs),
+            const SizedBox(height:15),
+            Row(children:[
+              Expanded(child:_summaryTile(
+                icon:Icons.verified_rounded,label:'المثبتة',value:count.toString(),
+                accent:const Color(0xFF34D399))),
+              const SizedBox(width:9),
+              Expanded(child:_summaryTile(
+                icon:Icons.download_done_rounded,label:'المتاحة',value:LanguageRuntimeCatalog.downloadable.length.toString(),
+                accent:const Color(0xFF38BDF8))),
+              const SizedBox(width:9),
+              Expanded(child:_summaryTile(
+                icon:Icons.hourglass_top_rounded,label:'قيد التجهيز',
+                value:(allRuntimes.length-LanguageRuntimeCatalog.downloadable.length).toString(),
+                accent:const Color(0xFFA78BFA))),
+            ]),
+            const SizedBox(height:14),
+            _buildAllInstallButton(),
+            const SizedBox(height:13),
+            _statusPanel(colors),
+            if(lastReport!=null&&!busy) Align(
+              alignment:AlignmentDirectional.centerStart,
+              child:TextButton.icon(
+                onPressed:()=>Clipboard.setData(ClipboardData(text:lastReport!)),
+                icon:const Icon(Icons.copy_rounded,size:16),
+                label:const Text('نسخ تقرير الفشل',style:TextStyle(fontSize:11)),
+              ),
+            ),
+            const SizedBox(height:12),
+            Container(
+              padding:const EdgeInsets.symmetric(horizontal:13,vertical:4),
+              decoration:BoxDecoration(
+                color:const Color(0xFF17243B),
+                borderRadius:BorderRadius.circular(17),
+                border:Border.all(color:const Color(0x4438BDF8)),
+                boxShadow:const [BoxShadow(
+                  color:Color(0x44000000),blurRadius:12,offset:Offset(0,5))],
+              ),
+              child:TextField(
+                controller:searchController,
+                textInputAction:TextInputAction.search,
+                onChanged:(value)=>setState(()=>searchQuery=value),
+                style:const TextStyle(color:Colors.white,fontSize:13),
+                decoration:InputDecoration(
+                  hintText:'ابحث عن لغة أو مترجم...',
+                  hintStyle:const TextStyle(color:Color(0xFF8796B0),fontSize:12),
+                  prefixIcon:const Icon(Icons.search_rounded,color:Color(0xFF7DD3FC)),
+                  border:InputBorder.none,
+                  suffixIcon:searchQuery.isEmpty?null:IconButton(
+                    tooltip:'مسح البحث',
+                    onPressed:()=>setState((){
+                      searchController.clear();
+                      searchQuery='';
+                    }),
+                    icon:const Icon(Icons.close_rounded,color:Colors.white70),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height:17),
+            Row(children:[
+              const Expanded(child:Text('مكتبة اللغات',style:TextStyle(
+                color:Colors.white,fontSize:17,fontWeight:FontWeight.w900))),
+              Container(
+                padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
+                decoration:BoxDecoration(
+                  color:const Color(0x2238BDF8),borderRadius:BorderRadius.circular(20),
+                  border:Border.all(color:const Color(0x5538BDF8))),
+                child:Text('${runtimes.length} / ${allRuntimes.length} لغة',
+                  style:const TextStyle(color:Color(0xFF7DD3FC),fontSize:10,fontWeight:FontWeight.w800)),
+              ),
+            ]),
+            const SizedBox(height:5),
+            const Text('اختر اللغة لإدارة بيئة التشغيل والمترجم الخاص بها.',
+              style:TextStyle(color:Color(0xFF9AAAC4),fontSize:11)),
+            const SizedBox(height:11),
+            if(runtimes.isEmpty)
+              Padding(
+                padding:const EdgeInsets.symmetric(vertical:28),
+                child:Column(children:[
+                  const Icon(Icons.search_off_rounded,size:36,color:Color(0xFF8796B0)),
+                  const SizedBox(height:8),
+                  const Text('لا توجد محركات تطابق البحث',style:TextStyle(color:Color(0xFFB8C5D9))),
+                ]),
+              )
+            else
+              for(final runtime in runtimes) runtimeCard(runtime),
+            const SizedBox(height:8),
+            _managementFooter(colors),
+            const SizedBox(height:12),
+            const Text(
+              'تتحقق Alpine من توقيع المستودعات الرسمية وبصمات الحزم وتبعياتها قبل التثبيت. '
+              'المحركات غير المتوافقة مع ARM64 تبقى معطلة. هذه البيئة مستقلة عن محرك Linux/PRoot المستخدم في بناء Flutter.',
+              style:TextStyle(fontSize:10,height:1.6,color:Color(0xFF8493AC)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _runtimeHero({required int count,required int total,required bool ready}) {
+    return Container(
+      padding:const EdgeInsets.all(17),
+      decoration:BoxDecoration(
+        gradient:const LinearGradient(
+          begin:Alignment.topLeft,end:Alignment.bottomRight,
+          colors:[Color(0xFF28456D),Color(0xFF182B49),Color(0xFF111A2D)],
+          stops:[0,.48,1],
+        ),
+        borderRadius:BorderRadius.circular(25),
+        border:Border.all(color:const Color(0x7738BDF8),width:1.1),
+        boxShadow:const [
+          BoxShadow(color:Color(0x3338BDF8),blurRadius:26,offset:Offset(0,10)),
+          BoxShadow(color:Color(0x99040812),blurRadius:13,offset:Offset(0,7)),
+          BoxShadow(color:Color(0x22FFFFFF),blurRadius:1,offset:Offset(0,-1)),
+        ],
+      ),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[
+          Container(
+            width:57,height:57,
+            decoration:BoxDecoration(
+              gradient:const LinearGradient(
+                begin:Alignment.topLeft,end:Alignment.bottomRight,
+                colors:[Color(0xFF67E8F9),Color(0xFF0284C7),Color(0xFF1D4ED8)]),
+              borderRadius:BorderRadius.circular(19),
+              border:Border.all(color:const Color(0x99BAE6FD)),
+              boxShadow:const [
+                BoxShadow(color:Color(0x6638BDF8),blurRadius:18,offset:Offset(0,7)),
+                BoxShadow(color:Color(0x88050B18),blurRadius:7,offset:Offset(0,5)),
+              ],
+            ),
+            child:const Icon(Icons.hub_rounded,color:Colors.white,size:31),
+          ),
+          const SizedBox(width:13),
+          const Expanded(child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,
+            children:[
+              Text('مركز المحركات والمترجمات',style:TextStyle(
+                color:Colors.white,fontSize:16,fontWeight:FontWeight.w900)),
+              SizedBox(height:4),
+              Text('LANGUAGE RUNTIME STUDIO',style:TextStyle(
+                color:Color(0xFF7DD3FC),fontSize:8,letterSpacing:1.4,fontWeight:FontWeight.w900)),
+            ],
+          )),
+          Container(
+            padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),
+            decoration:BoxDecoration(
+              color:const Color(0x2234D399),borderRadius:BorderRadius.circular(12),
+              border:Border.all(color:const Color(0x6634D399))),
+            child:Row(mainAxisSize:MainAxisSize.min,children:[
+              Icon(ready?Icons.check_circle_rounded:Icons.cloud_download_rounded,
+                color:ready?const Color(0xFF6EE7B7):const Color(0xFF7DD3FC),size:13),
+              const SizedBox(width:4),
+              Text(ready?'ARM64 READY':'ARM64',style:TextStyle(
+                color:ready?const Color(0xFF6EE7B7):const Color(0xFFBAE6FD),
+                fontSize:8,fontWeight:FontWeight.w900)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height:15),
+        const Text(
+          'بيئات تطوير مستقلة لكل لغة، بتثبيت محلي وإدارة واضحة لحالة كل مترجم.',
+          style:TextStyle(color:Color(0xFFD3DDF0),fontSize:11,height:1.55)),
+        const SizedBox(height:14),
+        ClipRRect(
+          borderRadius:BorderRadius.circular(20),
+          child:LinearProgressIndicator(
+            value:total==0?0:(count/total).clamp(0.0,1.0),
+            minHeight:7,
+            backgroundColor:const Color(0xFF0A1426),
+            valueColor:const AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
+          ),
+        ),
+        const SizedBox(height:9),
+        Row(children:[
+          const Text('تقدم تثبيت المحركات',style:TextStyle(color:Color(0xFFAFC0D9),fontSize:10)),
+          const Spacer(),
+          Text('$count / $total',style:const TextStyle(
+            color:Color(0xFFBAE6FD),fontSize:11,fontWeight:FontWeight.w900)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _summaryTile({required IconData icon,required String label,
+      required String value,required Color accent}) {
+    return Container(
+      padding:const EdgeInsets.symmetric(vertical:12,horizontal:8),
+      decoration:BoxDecoration(
+        gradient:const LinearGradient(
+          begin:Alignment.topLeft,end:Alignment.bottomRight,
+          colors:[Color(0xFF202F4A),Color(0xFF121C30)]),
+        borderRadius:BorderRadius.circular(17),
+        border:Border.all(color:accent.withValues(alpha:.35)),
+        boxShadow:[BoxShadow(color:accent.withValues(alpha:.10),
+          blurRadius:14,offset:const Offset(0,5)),
+          const BoxShadow(color:Color(0x77050912),blurRadius:7,offset:Offset(0,4))],
+      ),
+      child:Column(children:[
+        Icon(icon,color:accent,size:19),
+        const SizedBox(height:5),
+        Text(value,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
+        const SizedBox(height:2),
+        Text(label,maxLines:1,overflow:TextOverflow.ellipsis,
+          style:const TextStyle(color:Color(0xFFAAB9D0),fontSize:9)),
+      ]),
+    );
+  }
+
+  Widget _buildAllInstallButton() {
+    return Container(
+      decoration:BoxDecoration(
+        gradient:const LinearGradient(
+          begin:Alignment.topLeft,end:Alignment.bottomRight,
+          colors:[Color(0xFF38BDF8),Color(0xFF2563EB),Color(0xFF4F46E5)]),
+        borderRadius:BorderRadius.circular(17),
+        border:Border.all(color:const Color(0xFFBAE6FD),width:.8),
+        boxShadow:const [
+          BoxShadow(color:Color(0x5538BDF8),blurRadius:18,offset:Offset(0,7)),
+          BoxShadow(color:Color(0x77040914),blurRadius:8,offset:Offset(0,5)),
+        ],
+      ),
+      child:FilledButton.icon(
+        style:FilledButton.styleFrom(
+          backgroundColor:Colors.transparent,foregroundColor:Colors.white,
+          shadowColor:Colors.transparent,minimumSize:const Size.fromHeight(52),
+          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17))),
+        onPressed:busy?null:installAll,
+        icon:const Icon(Icons.downloading_rounded,size:21),
+        label:const Text('تثبيت جميع المحركات المتاحة',
+          style:TextStyle(fontSize:12,fontWeight:FontWeight.w900)),
+      ),
+    );
+  }
+
+  Widget _statusPanel(ColorScheme colors) {
+    return Container(
+      padding:const EdgeInsets.all(12),
+      decoration:BoxDecoration(
+        color:const Color(0xFF17243A),
+        borderRadius:BorderRadius.circular(15),
+        border:Border.all(color:(busy?const Color(0xFF38BDF8):const Color(0xFF64748B)).withValues(alpha:.4)),
+        boxShadow:const [BoxShadow(color:Color(0x55040710),blurRadius:9,offset:Offset(0,4))],
+      ),
+      child:Row(children:[
+        Icon(busy?Icons.sync_rounded:Icons.info_outline_rounded,
+          color:busy?const Color(0xFF7DD3FC):const Color(0xFF9AAAC4),size:19),
+        const SizedBox(width:9),
+        Expanded(child:Semantics(
+          liveRegion:true,label:'حالة عمليات المحركات',
+          child:Text(status,style:const TextStyle(
+            fontSize:10.5,height:1.5,color:Color(0xFFD0D9E8))),
+        )),
+        if(busy) TextButton.icon(
+          onPressed:cancelOperation,
+          icon:const Icon(Icons.close_rounded,size:15),
+          label:const Text('إلغاء',style:TextStyle(fontSize:10)),
+          style:TextButton.styleFrom(foregroundColor:const Color(0xFFFDA4AF))),
+      ]),
+    );
+  }
+
+  Widget _managementFooter(ColorScheme colors) {
+    return Container(
+      padding:const EdgeInsets.all(14),
+      decoration:BoxDecoration(
+        gradient:const LinearGradient(
+          begin:Alignment.topRight,end:Alignment.bottomLeft,
+          colors:[Color(0xFF202E49),Color(0xFF121B2E)]),
+        borderRadius:BorderRadius.circular(19),
+        border:Border.all(color:const Color(0x4438BDF8)),
+        boxShadow:const [BoxShadow(color:Color(0x66040710),blurRadius:10,offset:Offset(0,5))],
+      ),
+      child:Row(children:[
+        const RuntimeBrandMark(runtimeId:'bash',size:45),
+        const SizedBox(width:11),
+        const Expanded(child:Column(
+          crossAxisAlignment:CrossAxisAlignment.start,
+          children:[
+            Text('إدارة المحركات',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+            SizedBox(height:4),
+            Text('تشخيص بيئة التشغيل ومراجعة حالة اللغات المثبتة',
+              style:TextStyle(fontSize:10,color:Color(0xFF9AAAC4))),
+          ],
+        )),
+        FilledButton.tonalIcon(
+          onPressed:busy?null:runDiagnostics,
+          icon:const Icon(Icons.health_and_safety_rounded,size:17),
+          label:const Text('تشخيص',style:TextStyle(fontSize:10)),
+        ),
+      ]),
     );
   }
 
