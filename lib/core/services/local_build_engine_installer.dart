@@ -221,7 +221,7 @@ class LocalBuildEngineInstaller {
         sink.add(chunk);
         if (DateTime.now().difference(lastReport).inMilliseconds >= 350) {
           _report(EngineInstallProgress('جارٍ تنزيل حزمة المحرك...', received: received, total: total,
-              progressPercent: (received * 30 / total).floor().clamp(0, 30), stage: 'download'));
+              progressPercent: (received * 30 / total).floor().clamp(0, 30).toInt(), stage: 'download'));
           lastReport = DateTime.now();
         }
       }
