@@ -90,7 +90,7 @@ class LocalBuildEngineInstaller {
       if (currentUri.scheme.toLowerCase() != 'https' ||
           currentUri.host.isEmpty || currentUri.userInfo.isNotEmpty ||
           currentUri.hasFragment) {
-        throw SecurityException('رفض رابط تحويل غير آمن أثناء تنزيل حزمة المحرك.');
+        throw HttpException('رفض رابط تحويل غير آمن أثناء تنزيل حزمة المحرك.');
       }
       final request = await _client!.getUrl(currentUri);
       request.followRedirects = false;
