@@ -806,7 +806,7 @@ class RuntimeBrandMark extends StatelessWidget {
               child:Text(mark,maxLines:1,
                 style:TextStyle(
                   color:Colors.white,
-                  fontSize:size*(mark.length>3?.22:mark.length>2?.28:.39),
+                  fontSize:size * (mark.length > 3 ? 0.22 : mark.length > 2 ? 0.28 : 0.39),
                   fontWeight:FontWeight.w900,
                   letterSpacing:-.8,
                   shadows:const [
