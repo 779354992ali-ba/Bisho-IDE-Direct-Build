@@ -78,31 +78,41 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Configure Flutter included-build plugin repositories
+      - name: Configure resilient Maven repositories
         shell: bash
         run: |
           set -euo pipefail
-          FLUTTER_GRADLE_SETTINGS="$FLUTTER_ROOT/packages/flutter_tools/gradle/settings.gradle.kts"
-          test -s "$FLUTTER_GRADLE_SETTINGS"
-          if ! grep -q '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"; then
-            TEMP_SETTINGS="$(mktemp)"
-            cat > "$TEMP_SETTINGS" <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  // Google-hosted Maven Central mirror avoids transient Maven Central HTTP 429 limits.
-                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-
-          EOF
-            cat "$FLUTTER_GRADLE_SETTINGS" >> "$TEMP_SETTINGS"
-            cat "$TEMP_SETTINGS" > "$FLUTTER_GRADLE_SETTINGS"
-            rm -f "$TEMP_SETTINGS"
-          fi
-          grep -A5 '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"
+          # Put Google's Maven Central mirror before Maven Central in both the app
+          # and Flutter's included Gradle build. The previous conditional skipped
+          # this when Flutter already had a pluginManagement block.
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("android")
+          flutter_gradle = Path("$FLUTTER_ROOT/packages/flutter_tools/gradle")
+          mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+          files = list(root.rglob("*.gradle")) + list(root.rglob("*.gradle.kts"))
+          files += list(flutter_gradle.rglob("*.gradle")) + list(flutter_gradle.rglob("*.gradle.kts"))
+          changed = 0
+          for path in files:
+              try:
+                  source = path.read_text()
+              except (OSError, UnicodeError):
+                  continue
+              if mirror in source:
+                  continue
+              if "mavenCentral()" not in source:
+                  continue
+              if path.suffix == ".kts":
+                  entry = f'maven {{ url = uri("{mirror}") }}\\n'
+              else:
+                  entry = f'maven {{ url "{mirror}" }}\\n'
+              updated = source.replace("mavenCentral()", entry + "mavenCentral()")
+              if updated != source:
+                  path.write_text(updated)
+                  changed += 1
+          print(f"Configured Google Maven Central mirror in {changed} Gradle scripts.")
+          PY
+          grep -R -n -B1 'mavenCentral()' android "$FLUTTER_ROOT/packages/flutter_tools/gradle" --include='*.gradle' --include='*.gradle.kts' | head -80
 
       - name: Resolve dependencies
         run: flutter pub get
@@ -179,31 +189,41 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Configure Flutter included-build plugin repositories
+      - name: Configure resilient Maven repositories
         shell: bash
         run: |
           set -euo pipefail
-          FLUTTER_GRADLE_SETTINGS="$FLUTTER_ROOT/packages/flutter_tools/gradle/settings.gradle.kts"
-          test -s "$FLUTTER_GRADLE_SETTINGS"
-          if ! grep -q '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"; then
-            TEMP_SETTINGS="$(mktemp)"
-            cat > "$TEMP_SETTINGS" <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  // Google-hosted Maven Central mirror avoids transient Maven Central HTTP 429 limits.
-                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-
-          EOF
-            cat "$FLUTTER_GRADLE_SETTINGS" >> "$TEMP_SETTINGS"
-            cat "$TEMP_SETTINGS" > "$FLUTTER_GRADLE_SETTINGS"
-            rm -f "$TEMP_SETTINGS"
-          fi
-          grep -A5 '^pluginManagement {' "$FLUTTER_GRADLE_SETTINGS"
+          # Put Google's Maven Central mirror before Maven Central in both the app
+          # and Flutter's included Gradle build. The previous conditional skipped
+          # this when Flutter already had a pluginManagement block.
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("android")
+          flutter_gradle = Path("$FLUTTER_ROOT/packages/flutter_tools/gradle")
+          mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+          files = list(root.rglob("*.gradle")) + list(root.rglob("*.gradle.kts"))
+          files += list(flutter_gradle.rglob("*.gradle")) + list(flutter_gradle.rglob("*.gradle.kts"))
+          changed = 0
+          for path in files:
+              try:
+                  source = path.read_text()
+              except (OSError, UnicodeError):
+                  continue
+              if mirror in source:
+                  continue
+              if "mavenCentral()" not in source:
+                  continue
+              if path.suffix == ".kts":
+                  entry = f'maven {{ url = uri("{mirror}") }}\\n'
+              else:
+                  entry = f'maven {{ url "{mirror}" }}\\n'
+              updated = source.replace("mavenCentral()", entry + "mavenCentral()")
+              if updated != source:
+                  path.write_text(updated)
+                  changed += 1
+          print(f"Configured Google Maven Central mirror in {changed} Gradle scripts.")
+          PY
+          grep -R -n -B1 'mavenCentral()' android "$FLUTTER_ROOT/packages/flutter_tools/gradle" --include='*.gradle' --include='*.gradle.kts' | head -80
 
       - name: Resolve dependencies
         run: flutter pub get
