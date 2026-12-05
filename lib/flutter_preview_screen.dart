@@ -509,7 +509,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           (event.fraction == null ? null : (event.fraction! * 100).round());
       setState(() {
         if (nextPercent != null) {
-          _engineProgressPercent = nextPercent.clamp(0, 100);
+          _engineProgressPercent = nextPercent.clamp(0, 100).toInt();
         }
         _engineProgressMessage = event.message;
         _localBuildLog = '${event.message}${nextPercent == null ? '' : ' ${nextPercent.clamp(0, 100)}%'}';
