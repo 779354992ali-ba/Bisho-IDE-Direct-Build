@@ -6,9 +6,17 @@ import 'package:flutter/services.dart';
 import 'saf_file_service.dart';
 
 class LocalBuildProgress {
-  const LocalBuildProgress(this.message, {this.isError = false});
+  const LocalBuildProgress(this.message, {
+    this.isError = false,
+    this.progressPercent,
+    this.stage = '',
+    this.engineInstallProgress = false,
+  });
   final String message;
   final bool isError;
+  final int? progressPercent;
+  final String stage;
+  final bool engineInstallProgress;
 }
 
 /// Stages a SAF project into app-private storage and delegates execution to
@@ -18,12 +26,22 @@ class LocalBuildRunner {
   static const _events = 'com.bisho.ide/local_build/events';
   LocalBuildRunner();
 
-  Stream<LocalBuildProgress> get progress =>
+  // One shared EventChannel subscription source prevents competing native
+  // EventSinks when build logs and engine-install progress are observed together.
+  static final Stream<LocalBuildProgress> _sharedProgress =
       const EventChannel(_events).receiveBroadcastStream().map((event) {
-        final map = Map<Object?, Object?>.from(event as Map);
-        return LocalBuildProgress(map['message']?.toString() ?? '',
-            isError: map['isError'] == true);
-      });
+    final map = Map<Object?, Object?>.from(event as Map);
+    final rawPercent = map['progressPercent'];
+    return LocalBuildProgress(
+      map['message']?.toString() ?? '',
+      isError: map['isError'] == true,
+      progressPercent: rawPercent is num ? rawPercent.toInt() : null,
+      stage: map['stage']?.toString() ?? '',
+      engineInstallProgress: map['engineInstallProgress'] == true,
+    );
+  });
+
+  Stream<LocalBuildProgress> get progress => _sharedProgress;
 
   Future<String> stageProject(String projectUri, String projectName) async {
     final result = await const MethodChannel(_channel)
