@@ -547,144 +547,244 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
   }
 
   Widget runtimeCard(LanguageRuntimeDescriptor runtime) {
-    final colors = Theme.of(context).colorScheme;
-    final isInstalled = installed[runtime.id] == true;
-    final active = busy && (busyId == runtime.id || busyId == 'all');
-    final accent = switch (runtime.id) {
-      'python' => const Color(0xFFFBBF24),
-      'node' => const Color(0xFF4ADE80),
-      'java' => const Color(0xFFF97316),
-      'php' => const Color(0xFF60A5FA),
-      'ruby' => const Color(0xFFFB7185),
-      'go' => const Color(0xFF38BDF8),
-      'rust' => const Color(0xFFFB923C),
-      'clang' => const Color(0xFFA78BFA),
-      'dotnet' => const Color(0xFF818CF8),
-      'lua' => const Color(0xFF22D3EE),
-      'perl' => const Color(0xFF93C5FD),
-      'bash' => const Color(0xFF34D399),
-      _ => colors.primary,
-    };
-    final languageIcon = switch (runtime.id) {
-      'python' => Icons.terminal_rounded,
-      'node' => Icons.code_rounded,
-      'java' => Icons.memory_rounded,
-      'php' => Icons.code_rounded,
-      'ruby' => Icons.settings_rounded,
-      'go' => Icons.speed_rounded,
-      'rust' => Icons.settings_rounded,
-      'clang' => Icons.memory_rounded,
-      'dotnet' => Icons.storage_rounded,
-      'lua' => Icons.code_rounded,
-      'perl' => Icons.storage_rounded,
-      'bash' => Icons.keyboard_rounded,
-      _ => Icons.code_rounded,
-    };
-    return Card(
-      color: colors.surfaceContainerHigh,
-      margin: const EdgeInsets.only(bottom: 10),
-      elevation: 7,
-      shadowColor: accent.withValues(alpha: .22),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: isInstalled
-              ? colors.tertiary.withValues(alpha: .55)
-              : accent.withValues(alpha: .25),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Bisho3DIcon(icon: languageIcon, color: accent, size: 52),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(runtime.name,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                      const SizedBox(height: 4),
-                      Text(runtime.description,
-                        style: TextStyle(fontSize: 10, height: 1.4, color: colors.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                if (isInstalled)
-                  stateChip(states[runtime.id] ?? 'installed')
-                else if (!runtime.canDownload)
-                  const Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text('قيد التجهيز', style: TextStyle(fontSize: 9)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.only(top: 10),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: colors.outlineVariant.withValues(alpha: .65))),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.storage_rounded, size: 15, color: colors.onSurfaceVariant),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text('الحجم التقريبي: ${runtime.estimatedSize}',
-                          style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant)),
-                      ),
-                    ],
-                  ),
-                  if (runtime.canDownload && !isInstalled) ...[
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: FilledButton.tonalIcon(
-                        onPressed: busy ? null : () => perform(runtime, 'install'),
-                        icon: active
-                            ? const SizedBox(width: 14, height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.download_rounded, size: 16),
-                        label: const Text('تنزيل وتثبيت', style: TextStyle(fontSize: 10)),
-                      ),
-                    ),
-                  ],
-                  if (runtime.canDownload && isInstalled) ...[
-                    const SizedBox(height: 4),
-                    Wrap(
-                      alignment: WrapAlignment.end,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 4,
-                      children: [
-                        TextButton(
-                          onPressed: busy ? null : () => perform(runtime, 'verify'),
-                          child: const Text('فحص', style: TextStyle(fontSize: 10)),
-                        ),
-                        PopupMenuButton<String>(
-                          tooltip: 'خيارات المحرك',
-                          enabled: !busy,
-                          onSelected: (value) => perform(runtime, value),
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(value: 'update', child: Text('تحديث')),
-                            PopupMenuItem(value: 'remove', child: Text('إزالة')),
-                          ],
-                          icon: const Icon(Icons.more_vert_rounded, size: 19),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
+    final isInstalled=installed[runtime.id]==true;
+    final active=busy&&(busyId==runtime.id||busyId=='all');
+    final accent=RuntimeBrandMark.accentFor(runtime.id);
+    return Container(
+      margin:const EdgeInsets.only(bottom:12),
+      decoration:BoxDecoration(
+        gradient:LinearGradient(
+          begin:Alignment.topLeft,end:Alignment.bottomRight,
+          colors:[
+            Color.lerp(const Color(0xFF26344F),accent.withValues(alpha:.15),.25)!,
+            const Color(0xFF172238),
+            const Color(0xFF10192B),
           ],
         ),
+        borderRadius:BorderRadius.circular(21),
+        border:Border.all(
+          color:isInstalled?const Color(0x8834D399):accent.withValues(alpha:.48),
+          width:1.05,
+        ),
+        boxShadow:[
+          BoxShadow(color:accent.withValues(alpha:.13),blurRadius:18,offset:const Offset(0,7)),
+          const BoxShadow(color:Color(0x99030812),blurRadius:9,offset:Offset(0,6)),
+          const BoxShadow(color:Color(0x1AFFFFFF),blurRadius:1,offset:Offset(0,-1)),
+        ],
+      ),
+      child:Padding(
+        padding:const EdgeInsets.all(14),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            RuntimeBrandMark(runtimeId:runtime.id,size:58),
+            const SizedBox(width:12),
+            Expanded(child:Column(
+              crossAxisAlignment:CrossAxisAlignment.start,
+              children:[
+                Text(runtime.name,style:const TextStyle(
+                  color:Colors.white,fontSize:14,fontWeight:FontWeight.w900)),
+                const SizedBox(height:4),
+                Text(runtime.description,style:const TextStyle(
+                  color:Color(0xFFB3C1D6),fontSize:10,height:1.45)),
+                const SizedBox(height:7),
+                Wrap(spacing:6,runSpacing:5,children:[
+                  _runtimeTag(runtime.estimatedSize,Icons.storage_rounded,accent),
+                  _runtimeTag(runtime.canDownload?'ARM64':'قيد التجهيز',
+                    runtime.canDownload?Icons.memory_rounded:Icons.hourglass_top_rounded,accent),
+                ]),
+              ],
+            )),
+            const SizedBox(width:5),
+            if(isInstalled)
+              stateChip(states[runtime.id]??'installed')
+            else if(!runtime.canDownload)
+              const _RuntimeStatusPill(label:'قيد التجهيز',color:Color(0xFFA78BFA)),
+          ]),
+          const SizedBox(height:12),
+          Container(
+            height:1,
+            decoration:BoxDecoration(
+              gradient:LinearGradient(colors:[
+                accent.withValues(alpha:.0),accent.withValues(alpha:.45),
+                const Color(0x2238BDF8),
+              ]),
+            ),
+          ),
+          const SizedBox(height:9),
+          Row(children:[
+            Icon(isInstalled?Icons.verified_rounded:Icons.inventory_2_outlined,
+              size:15,color:isInstalled?const Color(0xFF6EE7B7):const Color(0xFF91A4C1)),
+            const SizedBox(width:6),
+            Expanded(child:Text(
+              isInstalled?'المحرك موجود داخل مساحة التطبيق':'حزمة مستقلة • لا تعدّل محرك بناء Flutter',
+              style:const TextStyle(color:Color(0xFF9EADC4),fontSize:9.5))),
+            if(runtime.canDownload&&!isInstalled)
+              FilledButton.icon(
+                style:FilledButton.styleFrom(
+                  backgroundColor:accent.withValues(alpha:.18),
+                  foregroundColor:Colors.white,
+                  side:BorderSide(color:accent.withValues(alpha:.7)),
+                  padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),
+                  shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),
+                  elevation:0,
+                ),
+                onPressed:busy?null:()=>perform(runtime,'install'),
+                icon:active
+                  ?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2))
+                  :const Icon(Icons.download_rounded,size:16),
+                label:const Text('تثبيت',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800)),
+              ),
+            if(runtime.canDownload&&isInstalled)
+              Wrap(spacing:1,children:[
+                TextButton(
+                  onPressed:busy?null:()=>perform(runtime,'verify'),
+                  style:TextButton.styleFrom(foregroundColor:const Color(0xFF7DD3FC)),
+                  child:const Text('فحص',style:TextStyle(fontSize:10))),
+                PopupMenuButton<String>(
+                  tooltip:'خيارات المحرك',enabled:!busy,
+                  onSelected:(value)=>perform(runtime,value),
+                  itemBuilder:(_)=>const [
+                    PopupMenuItem(value:'update',child:Text('تحديث')),
+                    PopupMenuItem(value:'remove',child:Text('إزالة')),
+                  ],
+                  icon:const Icon(Icons.more_vert_rounded,color:Color(0xFFB6C5DA),size:19),
+                ),
+              ]),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _runtimeTag(String label,IconData icon,Color accent) {
+    return Container(
+      padding:const EdgeInsets.symmetric(horizontal:7,vertical:4),
+      decoration:BoxDecoration(
+        color:accent.withValues(alpha:.10),
+        borderRadius:BorderRadius.circular(8),
+        border:Border.all(color:accent.withValues(alpha:.27)),
+      ),
+      child:Row(mainAxisSize:MainAxisSize.min,children:[
+        Icon(icon,size:11,color:accent),
+        const SizedBox(width:4),
+        Text(label,style:TextStyle(color:accent,fontSize:8.5,fontWeight:FontWeight.w700)),
+      ]),
+    );
+  }
+}
+
+
+class _RuntimeStatusPill extends StatelessWidget {
+  final String label;
+  final Color color;
+  const _RuntimeStatusPill({required this.label,required this.color});
+  @override
+  Widget build(BuildContext context)=>Container(
+    padding:const EdgeInsets.symmetric(horizontal:7,vertical:5),
+    decoration:BoxDecoration(
+      color:color.withValues(alpha:.12),
+      borderRadius:BorderRadius.circular(9),
+      border:Border.all(color:color.withValues(alpha:.4)),
+    ),
+    child:Text(label,style:TextStyle(color:color,fontSize:8,fontWeight:FontWeight.w800)),
+  );
+}
+
+/// Offline, brand-coloured 3D wordmarks for each runtime. The raised,
+/// beveled treatment keeps every language identifiable without network assets.
+class RuntimeBrandMark extends StatelessWidget {
+  final String runtimeId;
+  final double size;
+  const RuntimeBrandMark({super.key,required this.runtimeId,this.size=52});
+
+  static Color accentFor(String id)=>switch(id){
+    'python'=>const Color(0xFFFFD43B),
+    'node'=>const Color(0xFF68A063),
+    'java'=>const Color(0xFFF89820),
+    'php'=>const Color(0xFF8993BE),
+    'ruby'=>const Color(0xFFCC342D),
+    'go'=>const Color(0xFF00ADD8),
+    'rust'=>const Color(0xFFDEA584),
+    'clang'=>const Color(0xFF8C7BFF),
+    'dotnet'=>const Color(0xFF9B75FF),
+    'lua'=>const Color(0xFF5B8DEF),
+    'perl'=>const Color(0xFF8EA5D8),
+    'bash'=>const Color(0xFF4EAA25),
+    'dart'=>const Color(0xFF0175C2),
+    'kotlin'=>const Color(0xFFB184F8),
+    'swift'=>const Color(0xFFF05138),
+    'powershell'=>const Color(0xFF5391FE),
+    _=>const Color(0xFF38BDF8),
+  };
+
+  static String markFor(String id)=>switch(id){
+    'python'=>'Py',
+    'node'=>'JS',
+    'java'=>'J',
+    'php'=>'php',
+    'ruby'=>'♦',
+    'go'=>'Go',
+    'rust'=>'R',
+    'clang'=>'C++',
+    'dotnet'=>'.NET',
+    'lua'=>'Lua',
+    'perl'=>'Pl',
+    'bash'=>'>_',
+    'dart'=>'D',
+    'kotlin'=>'K',
+    'swift'=>'Sw',
+    'powershell'=>'PS',
+    _=>id.toUpperCase(),
+  };
+
+  @override
+  Widget build(BuildContext context){
+    final accent=accentFor(runtimeId);
+    final mark=markFor(runtimeId);
+    return Container(
+      width:size,height:size,
+      padding:const EdgeInsets.all(3),
+      decoration:BoxDecoration(
+        gradient:LinearGradient(
+          begin:Alignment.topLeft,end:Alignment.bottomRight,
+          colors:[Color.lerp(Colors.white,accent,.55)!,accent,Color.lerp(accent,const Color(0xFF080E1B),.68)!],
+        ),
+        borderRadius:BorderRadius.circular(size*.29),
+        border:Border.all(color:Colors.white.withValues(alpha:.55),width:1),
+        boxShadow:[
+          BoxShadow(color:accent.withValues(alpha:.36),blurRadius:size*.30,offset:Offset(0,size*.10)),
+          BoxShadow(color:const Color(0xCC050A14),blurRadius:size*.12,offset:Offset(0,size*.09)),
+        ],
+      ),
+      child:Container(
+        alignment:Alignment.center,
+        decoration:BoxDecoration(
+          gradient:LinearGradient(
+            begin:Alignment.topLeft,end:Alignment.bottomRight,
+            colors:[Colors.white.withValues(alpha:.24),Colors.black.withValues(alpha:.23)],
+          ),
+          borderRadius:BorderRadius.circular(size*.23),
+          border:Border.all(color:Colors.white.withValues(alpha:.18)),
+        ),
+        child:Stack(alignment:Alignment.center,children:[
+          Positioned(
+            top:size*.06,right:size*.10,
+            child:Container(width:size*.22,height:size*.07,
+              decoration:BoxDecoration(color:Colors.white.withValues(alpha:.26),
+                borderRadius:BorderRadius.circular(10))),
+          ),
+          Text(mark,maxLines:1,overflow:TextOverflow.scaleDown,
+            style:TextStyle(
+              color:Colors.white,
+              fontSize:size*(mark.length>3?.22:mark.length>2?.28:.39),
+              fontWeight:FontWeight.w900,
+              letterSpacing:-.8,
+              shadows:const [
+                Shadow(color:Color(0x88000000),blurRadius:3,offset:Offset(0,2)),
+                Shadow(color:Color(0x55FFFFFF),blurRadius:1,offset:Offset(0,-1)),
+              ],
+            )),
+        ]),
       ),
     );
   }
