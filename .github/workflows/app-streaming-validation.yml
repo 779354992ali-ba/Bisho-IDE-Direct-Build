@@ -86,9 +86,10 @@ jobs:
           # and Flutter's included Gradle build. The previous conditional skipped
           # this when Flutter already had a pluginManagement block.
           python3 - <<'PY'
+          import os
           from pathlib import Path
           root = Path("android")
-          flutter_gradle = Path("$FLUTTER_ROOT/packages/flutter_tools/gradle")
+          flutter_gradle = Path(os.environ["FLUTTER_ROOT"]) / "packages/flutter_tools/gradle"
           mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
           files = list(root.rglob("*.gradle")) + list(root.rglob("*.gradle.kts"))
           files += list(flutter_gradle.rglob("*.gradle")) + list(flutter_gradle.rglob("*.gradle.kts"))
