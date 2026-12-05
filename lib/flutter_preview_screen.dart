@@ -1561,6 +1561,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                 ),
               ]),
               Text(hasProject ? _projectName : 'لم يتم اختيار مشروع بعد',
+                  maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontSize: 14,
                       fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
@@ -1570,26 +1571,65 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             ]),
           ),
           const SizedBox(height: 14),
-          Row(children: [
-            const Expanded(child: Text('صيغة ملف APK', style: TextStyle(
-                color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800))),
-            SizedBox(width: 178, child: DropdownButtonFormField<String>(
-              value: _localBuildMode, isExpanded: true,
-              decoration: InputDecoration(
-                isDense: true, filled: true, fillColor: const Color(0xFF0B1020),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0x3338BDF8))),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'debug', child: Text('Debug • اختبار')),
-                DropdownMenuItem(value: 'release', child: Text('Release • إصدار')),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0B1020).withValues(alpha: .62),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: const Color(0x3338BDF8)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('صيغة ملف APK', style: TextStyle(
+                    color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: _localBuildMode,
+                  isExpanded: true,
+                  icon: const Icon(Icons.expand_more_rounded, color: _cyan),
+                  style: const TextStyle(color: Colors.white, fontSize: 13,
+                      fontWeight: FontWeight.w700),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: true,
+                    fillColor: const Color(0xFF151D33),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(13),
+                      borderSide: const BorderSide(color: Color(0x5538BDF8)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(13),
+                      borderSide: const BorderSide(color: _cyan, width: 1.4),
+                    ),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'debug',
+                      child: Text('Debug — للاختبار', maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                    DropdownMenuItem(
+                      value: 'release',
+                      child: Text('Release — للإصدار', maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                  onChanged: _localBuildRunning ? null : (value) {
+                    if (value != null) _setLocalBuildMode(value);
+                  },
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _localBuildMode == 'debug'
+                      ? 'نسخة اختبار وتشخيص، وليست تحديثًا للتطبيق المثبّت.'
+                      : 'نسخة إصدار؛ تتطلب اكتمال أدوات AOT والتوقيع قبل التثبيت.',
+                  style: const TextStyle(color: _muted, fontSize: 10, height: 1.4),
+                ),
               ],
-              onChanged: _localBuildRunning ? null : (value) {
-                if (value != null) _setLocalBuildMode(value);
-              },
-            )),
-          ]),
+            ),
+          ),
           const SizedBox(height: 13),
           const Text('متطلبات البناء', style: TextStyle(
               color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
@@ -1598,14 +1638,26 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             const Text('جارٍ قراءة حالة الجهاز والمحرك...',
                 style: TextStyle(color: _muted, fontSize: 11))
           else
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              _buildReadinessTile('الجهاز', env.deviceAbi, env.deviceSupported),
-              _buildReadinessTile('محرك Flutter',
-                  engineReady ? 'مثبّت' : 'غير مثبت', engineReady),
-              _buildReadinessTile('اختبار Debug',
-                  debugVerified ? 'تم التحقق' : 'لم يُختبر', debugVerified),
-              _buildReadinessTile('التخزين', env.availableStorageLabel, storageReady),
-            ]),
+            LayoutBuilder(builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 520 ? 3 : 2;
+              final tileWidth = (constraints.maxWidth - (columns - 1) * 8) / columns;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SizedBox(width: tileWidth,
+                    child: _buildReadinessTile('الجهاز', env.deviceAbi, env.deviceSupported)),
+                  SizedBox(width: tileWidth,
+                    child: _buildReadinessTile('محرك Flutter',
+                        engineReady ? 'مثبّت' : 'غير مثبت', engineReady)),
+                  SizedBox(width: tileWidth,
+                    child: _buildReadinessTile('اختبار Debug',
+                        debugVerified ? 'تم التحقق' : 'لم يُختبر', debugVerified)),
+                  SizedBox(width: tileWidth,
+                    child: _buildReadinessTile('التخزين', env.availableStorageLabel, storageReady)),
+                ],
+              );
+            }),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(11),
@@ -1760,7 +1812,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   Widget _buildReadinessTile(String title, String detail, bool passed) {
     final color = passed ? const Color(0xFF34D399) : const Color(0xFFFBBF24);
     return Container(
-      constraints: const BoxConstraints(minWidth: 125),
+      constraints: const BoxConstraints(minWidth: 0, maxWidth: double.infinity),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
         color: const Color(0xFF0D1428),
