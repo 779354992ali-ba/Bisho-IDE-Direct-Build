@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'alpine_rootfs_installer.dart';
+import 'local_build_runner.dart';
 
 class EngineInstallProgress {
   const EngineInstallProgress(this.message, {
@@ -34,21 +35,17 @@ class LocalBuildEngineInstaller {
   bool _downloadActive = false;
   bool _nativeInstallStarted = false;
   HttpClient? _client;
-  StreamSubscription<dynamic>? _nativeProgressSubscription;
+  StreamSubscription<LocalBuildProgress>? _nativeProgressSubscription;
 
   Future<void> _listenNativeProgress() async {
     await _nativeProgressSubscription?.cancel();
-    _nativeProgressSubscription = const EventChannel('com.bisho.ide/local_build/events')
-        .receiveBroadcastStream().listen((event) {
-      if (event is! Map) return;
-      final map = Map<Object?, Object?>.from(event);
-      if (map['engineInstallProgress'] != true) return;
-      final rawPercent = map['progressPercent'];
+    _nativeProgressSubscription = LocalBuildRunner().progress.listen((event) {
+      if (!event.engineInstallProgress) return;
       _report(EngineInstallProgress(
-        map['message']?.toString() ?? 'جارٍ تجهيز المحرك...',
-        progressPercent: rawPercent is num ? rawPercent.toInt() : null,
-        stage: map['stage']?.toString() ?? 'install',
-        isError: map['isError'] == true,
+        event.message.isEmpty ? 'جارٍ تجهيز المحرك...' : event.message,
+        progressPercent: event.progressPercent,
+        stage: event.stage.isEmpty ? 'install' : event.stage,
+        isError: event.isError,
       ));
     }, onError: (Object error) {
       _report(EngineInstallProgress('تعذر استقبال تفاصيل تقدم تثبيت المحرك: $error'));
