@@ -94,6 +94,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   Future<void> _remoteSettingsWrite = Future<void>.value();
   String _localBuildLog = '';
   final StringBuffer _fullBuildLog = StringBuffer();
+  final StringBuffer _engineCheckLog = StringBuffer();
   BuildHistoryStore? _buildHistoryStore;
 
   Future<BuildHistoryStore?> _ensureBuildHistoryStore() async {
@@ -124,11 +125,15 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   }
 
   Future<void> _openBuildAnalysis() async {
+    if (_fullBuildLog.isEmpty) {
+      _showMessage('لا يوجد سجل لمحاولة بناء مشروع محلي لتحليله بعد.');
+      return;
+    }
     final store = await _ensureBuildHistoryStore();
     if (!mounted) return;
     await showBuildAnalysisSheet(
       context,
-      log: _fullBuildLog.isEmpty ? _localBuildLog : _fullBuildLog.toString(),
+      log: _fullBuildLog.toString(),
       store: store,
     );
   }
@@ -335,6 +340,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       return;
     }
     _fullBuildLog.clear();
+    _fullBuildLog.writeln('بدء بناء Flutter محلي للمشروع: $_projectName');
     setState(() {
       _localBuildRunning = true;
       _resetBuildProgress('جارٍ تجهيز ملفات المشروع');
@@ -359,6 +365,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     try {
       staged = await _localBuildRunner.stageProject(projectUri, _projectName);
       if (!mounted) return;
+      _fullBuildLog.writeln('اكتمل تجهيز المشروع. جارٍ تشغيل Flutter محليًا...');
       setState(() => _localBuildLog = 'اكتمل تجهيز المشروع. جارٍ تشغيل Flutter محليًا...');
       final buildMode = _localBuildMode;
       final apkPath = await _localBuildRunner.build(staged, mode: buildMode);
@@ -588,13 +595,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     if (_probingLocalEngine || _engineInstalling || _localBuildRunning) return;
     setState(() {
       _probingLocalEngine = true;
-      _fullBuildLog.clear();
+      _engineCheckLog.clear();
       _resetBuildProgress('جارٍ إنشاء مشروع Flutter تجريبي');
       _localBuildLog = 'جارٍ إنشاء مشروع Flutter تجريبي وبناء APK Debug حقيقي داخل المحرك؛ قد تستغرق العملية وقتًا...';
     });
     await _localBuildSubscription?.cancel();
     _localBuildSubscription = _localBuildRunner.progress.listen((event) {
-      if (_fullBuildLog.length < 400000) _fullBuildLog.writeln(event.message);
+      if (_engineCheckLog.length < 400000) _engineCheckLog.writeln(event.message);
       _applyBuildProgressMessage(event.message);
       if (!mounted) return;
       setState(() {
@@ -610,6 +617,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       final result = await _localBuildService.probeEngine();
       final message = result['message']?.toString() ?? 'انتهى اختبار المحرك.';
       final log = result['log']?.toString() ?? '';
+      _engineCheckLog.writeln(message);
+      if (log.isNotEmpty) _engineCheckLog.writeln(log);
       if (mounted) {
         setState(() => _localBuildLog = log.isEmpty ? message : '$message\n$log');
         _finishBuildProgress(success: result['success'] == true, message: message);
@@ -617,6 +626,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       }
     } catch (error) {
       if (mounted) {
+        _engineCheckLog.writeln('فشل اختبار المحرك: $error');
         setState(() => _localBuildLog = 'فشل اختبار المحرك: $error');
         _finishBuildProgress(success: false, message: 'فشل اختبار المحرك: $error');
         _showMessage('فشل اختبار المحرك: $error');
@@ -1307,9 +1317,24 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  Future<void> _copyLog() async {
-    await Clipboard.setData(ClipboardData(text: _log));
-    _show('تم نسخ سجل البناء');
+  Future<void> _copyGitHubBuildLog() async {
+    final log = _log.trim();
+    if (log.isEmpty) {
+      _show('لا يوجد سجل GitHub لنسخه بعد.');
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: log));
+    _show('تم نسخ سجل بناء GitHub Actions فقط.');
+  }
+
+  Future<void> _copyLocalBuildLog() async {
+    final log = _fullBuildLog.toString().trim();
+    if (log.isEmpty) {
+      _showMessage('لا يوجد سجل بناء مشروع محلي لنسخه بعد؛ سجلات فحص المحرك وGitHub لا تُضمّن هنا.');
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: log));
+    _showMessage('تم نسخ سجل بناء Flutter المحلي الكامل فقط.');
   }
 
   void _show(String message) {
@@ -2014,11 +2039,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                 if (_localBuildLog.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Row(children: [
-                    const Expanded(child: Text('سجل البناء', style: TextStyle(
+                    const Expanded(child: Text('سجل البناء المحلي لمشروع Flutter', style: TextStyle(
                         color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
-                    IconButton(onPressed: _openBuildAnalysis,
+                    IconButton(onPressed: _fullBuildLog.isEmpty ? null : _openBuildAnalysis,
+                        tooltip: 'تحليل سجل البناء المحلي',
                         icon: const Icon(Icons.analytics_outlined, size: 18)),
-                    IconButton(onPressed: _copyLog,
+                    IconButton(onPressed: _fullBuildLog.isEmpty ? null : _copyLocalBuildLog,
+                        tooltip: 'نسخ سجل Flutter المحلي الكامل فقط',
                         icon: const Icon(Icons.copy_rounded, size: 18)),
                   ]),
                   Container(
@@ -2207,8 +2234,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           title: const Text('بناء ومعاينة Flutter',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           actions: [
-            IconButton(onPressed: _copyLog, icon: const Icon(Icons.copy_rounded),
-              tooltip: 'نسخ سجل البناء'),
+            if (_selectedBuildTab == 1)
+              IconButton(onPressed: _copyGitHubBuildLog,
+                icon: const Icon(Icons.copy_rounded),
+                tooltip: 'نسخ سجل GitHub Actions فقط'),
           ],
         ),
         body: LayoutBuilder(
