@@ -3063,13 +3063,24 @@ class MainActivity : FlutterActivity() {
         }
         if (!launchLatch.await(15, TimeUnit.SECONDS)) throw IllegalStateException("انتهت مهلة تشغيل تطبيق الاختبار.")
         launchError.get()?.let { throw IllegalStateException(it) }
-        Thread.sleep(3000)
-        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val running = activityManager.runningAppProcesses?.any { it.processName == expectedPackageName } == true
-        if (!running) {
-            throw IllegalStateException("تم تثبيت التطبيق وطلب تشغيله، لكن لم يُرصد process الخاص به؛ لم يتم اعتماد المحرك.")
+        // Android 5+ restricts visibility of other apps' processes. On Android 11,
+        // runningAppProcesses may omit a foreground smoke-test app even while its
+        // Activity is visibly running. Verify installation and launchability through
+        // PackageManager, then treat a successful explicit startActivity handoff as
+        // the launch check instead of requiring cross-app process visibility.
+        val installedApplication = try {
+            packageManager.getApplicationInfo(expectedPackageName, 0)
+        } catch (_: Exception) {
+            throw IllegalStateException("أكد Android تثبيت APK، لكن تعذر العثور على حزمة تطبيق الاختبار.")
         }
-        emitBuildEvent("تم تثبيت تطبيق اختبار PRoot وتشغيله بنجاح: $expectedPackageName")
+        if (!installedApplication.enabled) {
+            throw IllegalStateException("تم تثبيت تطبيق الاختبار لكنه معطّل في Android.")
+        }
+        val resolvedLaunch = packageManager.resolveActivity(launchIntent, 0)
+        if (resolvedLaunch?.activityInfo?.packageName != expectedPackageName) {
+            throw IllegalStateException("تم تثبيت تطبيق الاختبار، لكن Android لم يعد يتعرف على نشاط التشغيل.")
+        }
+        emitBuildEvent("أكد Android تثبيت تطبيق الاختبار وقَبِل طلب تشغيله: $expectedPackageName")
     }
 
     /** Resolve the immutable PRoot executable extracted by Android from the signed APK.
