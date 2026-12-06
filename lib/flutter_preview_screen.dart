@@ -82,6 +82,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   int _buildProgressStageIndex = 0;
   int _buildProgressPercent = 0;
   String _buildProgressMessage = 'بانتظار بدء العملية';
+  String _buildCurrentActivity = 'بانتظار بدء البناء';
+  String _buildLatestOutput = '';
   bool _buildProgressFinished = false;
   bool _buildProgressSucceeded = false;
   static const List<String> _buildProgressStages = [
@@ -236,8 +238,47 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _buildProgressStageIndex = 0;
     _buildProgressPercent = 0;
     _buildProgressMessage = message;
+    _buildCurrentActivity = message;
+    _buildLatestOutput = '';
     _buildProgressFinished = false;
     _buildProgressSucceeded = false;
+  }
+
+  String _describeBuildActivity(String message) {
+    final value = message.toLowerCase();
+    if (value.contains('downloading from') ||
+        (value.contains('gradle-') && value.contains('.zip'))) {
+      return 'تنزيل Gradle من الإنترنت؛ قد يستغرق حسب سرعة الشبكة.';
+    }
+    if (value.contains('read timed out') || value.contains('sockettimeoutexception') ||
+        value.contains('connection timed out')) {
+      return 'انتهت مهلة الاتصال أثناء تنزيل Gradle؛ أعد المحاولة بعد استقرار الشبكة.';
+    }
+    if (value.contains('running gradle task') || value.contains('gradle task')) {
+      return 'Gradle ينفذ مهام تجميع تطبيق Android.';
+    }
+    if (value.contains('resolving dependencies') || value.contains('downloading packages')) {
+      return 'Flutter يحل اعتمادات المشروع ويتحقق من الحزم المطلوبة.';
+    }
+    if (value.contains('got dependencies') ||
+        (value.contains('changed ') && value.contains('dependencies'))) {
+      return 'اكتمل تجهيز اعتمادات المشروع.';
+    }
+    if (value.contains('kotlin') || value.contains('compile') || value.contains('compiling')) {
+      return 'ترجمة كود Android وKotlin وتجهيز الموارد.';
+    }
+    if (value.contains('aapt2') || value.contains('resource')) {
+      return 'معالجة موارد Android والصور والواجهات.';
+    }
+    if (value.contains('flutter precache')) return 'تجهيز ملفات Flutter الخاصة بمنصة Android.';
+    if (value.contains('flutter build apk')) return 'Flutter بدأ بناء APK ويجهز Gradle للتجميع.';
+    if (value.contains('apksigner') || value.contains('zipalign')) {
+      return 'فحص توقيع APK ومحاذاة ZIP وسلامة الملف الناتج.';
+    }
+    if (value.contains('bisho_stage_failure:')) {
+      return 'توقفت العملية عند: ' + message.substringAfter('BISHO_STAGE_FAILURE:').trim();
+    }
+    return '';
   }
 
   void _applyBuildProgressMessage(String message) {
@@ -358,6 +399,9 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       if (!mounted) return;
       _applyBuildProgressMessage(event.message);
       setState(() {
+        final activity = _describeBuildActivity(event.message);
+        if (activity.isNotEmpty) _buildCurrentActivity = activity;
+        if (event.message.trim().isNotEmpty) _buildLatestOutput = event.message.trim();
         final lines = <String>[..._localBuildLog.split('\n'), event.message];
         _localBuildLog = lines.length > 120
             ? lines.sublist(lines.length - 120).join('\n')
@@ -674,6 +718,9 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       _applyBuildProgressMessage(event.message);
       if (!mounted) return;
       setState(() {
+        final activity = _describeBuildActivity(event.message);
+        if (activity.isNotEmpty) _buildCurrentActivity = activity;
+        if (event.message.trim().isNotEmpty) _buildLatestOutput = event.message.trim();
         final lines = <String>[..._localBuildLog.split('\n'), event.message];
         _localBuildLog = lines.length > 120
             ? lines.sublist(lines.length - 120).join('\n')
@@ -2260,6 +2307,37 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
         const SizedBox(height: 8),
         Text(_buildProgressMessage,
             style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
+        if (active || _buildProgressFinished) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF111D31),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: accent.withValues(alpha: .22)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(Icons.memory_rounded, color: accent, size: 15),
+                const SizedBox(width: 6),
+                const Text('ما الذي يحدث الآن؟',
+                    style: TextStyle(color: Colors.white, fontSize: 10,
+                        fontWeight: FontWeight.w800)),
+              ]),
+              const SizedBox(height: 5),
+              Text(_buildCurrentActivity,
+                  style: TextStyle(color: accent, fontSize: 11,
+                      fontWeight: FontWeight.w700, height: 1.35)),
+              if (_buildLatestOutput.isNotEmpty) ...[
+                const SizedBox(height: 5),
+                Text(_buildLatestOutput, maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _muted, fontSize: 9,
+                        height: 1.3, fontFamily: 'monospace')),
+              ],
+            ]),
+          ),
+        ],
         const SizedBox(height: 8),
         ...List.generate(_buildProgressStages.length, (index) {
           final complete = ( _buildProgressFinished && success) || index < _buildProgressStageIndex;
