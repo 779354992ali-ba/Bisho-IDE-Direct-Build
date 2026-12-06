@@ -1984,8 +1984,20 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun emitBuildEvent(message: String, isError: Boolean = false) {
+        val activity = when {
+            message.contains("Downloading from", true) ||
+                (message.contains("gradle-") && message.contains(".zip", true)) -> "تنزيل توزيعة Gradle"
+            message.contains("Running Gradle task", true) || message.contains("Gradle task", true) -> "تشغيل مهام Gradle"
+            message.contains("Resolving dependencies", true) || message.contains("Downloading packages", true) -> "حل وتنزيل اعتمادات Flutter"
+            message.contains("Compiling", true) || message.contains("Kotlin", true) -> "ترجمة ملفات Android وKotlin"
+            message.contains("assembleDebug", true) || message.contains("assembleRelease", true) -> "تجميع نسخة Android"
+            message.contains("BISHO_STAGE:", true) -> message.substringAfter("BISHO_STAGE:").trim()
+            else -> ""
+        }
         runOnUiThread {
-            buildEventSink?.success(mapOf("message" to message, "isError" to isError))
+            buildEventSink?.success(mapOf(
+                "message" to message, "isError" to isError, "activity" to activity
+            ))
         }
     }
 
@@ -2275,10 +2287,20 @@ class MainActivity : FlutterActivity() {
             !wrapperProperties.isFile || wrapperProperties.length() <= 0L || wrapperProperties.length() > 64L * 1024L) {
             throw IllegalStateException("ملف gradle-wrapper.properties مفقود أو غير صالح.")
         }
-        val properties = wrapperProperties.readText()
+        var properties = wrapperProperties.readText()
         val distribution = Regex("(?m)^\\s*distributionUrl\\s*=\\s*([^\\s]+)\\s*$")
             .find(properties)?.groupValues?.get(1)?.replace("\\:", ":")
             ?: throw IllegalStateException("ملف Gradle Wrapper لا يحتوي distributionUrl صالحًا.")
+        // Gradle Wrapper defaults to a 10-second download timeout; staged
+        // projects get a safer two-minute timeout for mobile connections.
+        val timeoutPattern = Regex("(?m)^\\s*networkTimeout\\s*=\\s*\\d+\\s*$")
+        properties = if (timeoutPattern.containsMatchIn(properties)) {
+            timeoutPattern.replace(properties, "networkTimeout=120000")
+        } else {
+            properties.trimEnd() + "\\nnetworkTimeout=120000\\n"
+        }
+        wrapperProperties.writeText(properties)
+        emitBuildEvent("تم ضبط مهلة تنزيل Gradle إلى 120 ثانية لتناسب الشبكات البطيئة.")
         if (!(distribution.startsWith("https://", ignoreCase = true) ||
                 distribution.startsWith("file:/", ignoreCase = true))) {
             throw SecurityException("رابط تنزيل Gradle يجب أن يستخدم HTTPS أو ملفًا محليًا داخل بيئة البناء.")
