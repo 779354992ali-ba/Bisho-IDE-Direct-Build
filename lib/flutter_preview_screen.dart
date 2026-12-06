@@ -1692,7 +1692,9 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                 : !engineReady
                     ? 'ثبّت حزمة محرك البناء الموثوقة أولاً.'
                     : !debugVerified
-                        ? 'اختبر المحرك ببناء Debug تجريبي على هذا الهاتف أولاً.'
+                        ? (env.debugVerificationFailure.isNotEmpty
+                            ? 'لم يُعتمد اختبار Debug: ${env.debugVerificationFailure}'
+                            : 'اختبر المحرك ببناء Debug تجريبي على هذا الهاتف أولاً.')
                         : !storageReady
                             ? 'المساحة الحرة غير كافية لبدء البناء.'
                             : 'البيئة جاهزة للبناء المحلي.';
