@@ -80,7 +80,8 @@ class BuildHistoryStore {
       if (await temp.exists()) {
         try {
           final bytes = await temp.length();
-          if (await temp.delete()) freedBytes += bytes;
+          await temp.delete();
+          freedBytes += bytes;
         } catch (_) {}
       }
       return freedBytes;
