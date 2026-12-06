@@ -94,6 +94,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   Future<void> _remoteSettingsWrite = Future<void>.value();
   String _localBuildLog = '';
   final StringBuffer _fullBuildLog = StringBuffer();
+  final ValueNotifier<String> _localBuildLogNotifier = ValueNotifier<String>('');
   final StringBuffer _engineCheckLog = StringBuffer();
   BuildHistoryStore? _buildHistoryStore;
 
@@ -319,6 +320,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _tokenController.dispose();
     _githubService.close();
     _localBuildSubscription?.cancel();
+    _localBuildLogNotifier.dispose();
     _engineInstallSubscription?.cancel();
     _engineInstaller.dispose();
     unawaited(_alpineInstaller.cancel());
@@ -341,6 +343,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     }
     _fullBuildLog.clear();
     _fullBuildLog.writeln('بدء بناء Flutter محلي للمشروع: $_projectName');
+    _localBuildLogNotifier.value = _fullBuildLog.toString();
     setState(() {
       _localBuildRunning = true;
       _resetBuildProgress('جارٍ تجهيز ملفات المشروع');
@@ -349,6 +352,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _localBuildSubscription?.cancel();
     _localBuildSubscription = _localBuildRunner.progress.listen((event) {
       if (_fullBuildLog.length < 400000) _fullBuildLog.writeln(event.message);
+      _localBuildLogNotifier.value = _fullBuildLog.toString();
       if (!mounted) return;
       _applyBuildProgressMessage(event.message);
       setState(() {
@@ -366,6 +370,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       staged = await _localBuildRunner.stageProject(projectUri, _projectName);
       if (!mounted) return;
       _fullBuildLog.writeln('اكتمل تجهيز المشروع. جارٍ تشغيل Flutter محليًا...');
+      _localBuildLogNotifier.value = _fullBuildLog.toString();
       setState(() => _localBuildLog = 'اكتمل تجهيز المشروع. جارٍ تشغيل Flutter محليًا...');
       final buildMode = _localBuildMode;
       final apkPath = await _localBuildRunner.build(staged, mode: buildMode);
@@ -378,11 +383,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       buildSucceeded = true;
       if (!mounted) return;
       _fullBuildLog.writeln('نجح البناء المحلي وحُفظ $apkName');
+      _localBuildLogNotifier.value = _fullBuildLog.toString();
       setState(() => _localBuildLog = 'نجح البناء المحلي وحُفظ $apkName داخل مجلد المشروع.');
       _finishBuildProgress(success: true, message: 'اكتمل البناء المحلي وحُفظ $apkName.');
       _showMessage('اكتمل البناء المحلي وحُفظ $apkName.');
     } catch (error) {
       _fullBuildLog.writeln('فشل البناء المحلي: $error');
+      _localBuildLogNotifier.value = _fullBuildLog.toString();
       if (!mounted) return;
       setState(() {
         final previous = _localBuildLog.trim();
@@ -1327,6 +1334,17 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _show('تم نسخ سجل بناء GitHub Actions فقط.');
   }
 
+  Future<void> _openLocalBuildLogScreen() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => LocalBuildLogScreen(
+        projectName: _projectName,
+        log: _localBuildLogNotifier,
+        isRunning: _localBuildRunning,
+        onCopy: _copyLocalBuildLog,
+      ),
+    ));
+  }
+
   Future<void> _copyLocalBuildLog() async {
     final log = _fullBuildLog.toString().trim();
     if (log.isEmpty) {
@@ -2036,27 +2054,25 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                     );
                   }),
                 ],
-                if (_localBuildLog.isNotEmpty) ...[
+                if (_fullBuildLog.isNotEmpty) ...[
                   const SizedBox(height: 10),
+                  SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                    onPressed: _openLocalBuildLogScreen,
+                    icon: const Icon(Icons.article_outlined),
+                    label: const Text('فتح سجل البناء المحلي في شاشة منفصلة'),
+                  )),
                   Row(children: [
-                    const Expanded(child: Text('سجل البناء المحلي لمشروع Flutter', style: TextStyle(
-                        color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
-                    IconButton(onPressed: _fullBuildLog.isEmpty ? null : _openBuildAnalysis,
+                    Expanded(child: Text(
+                      _localBuildRunning ? 'سجل البناء المحلي — مباشر' : 'سجل البناء المحلي',
+                      style: const TextStyle(color: Colors.white, fontSize: 11,
+                          fontWeight: FontWeight.w800))),
+                    IconButton(onPressed: _openBuildAnalysis,
                         tooltip: 'تحليل سجل البناء المحلي',
                         icon: const Icon(Icons.analytics_outlined, size: 18)),
-                    IconButton(onPressed: _fullBuildLog.isEmpty ? null : _copyLocalBuildLog,
+                    IconButton(onPressed: _copyLocalBuildLog,
                         tooltip: 'نسخ سجل Flutter المحلي الكامل فقط',
                         icon: const Icon(Icons.copy_rounded, size: 18)),
                   ]),
-                  Container(
-                    constraints: const BoxConstraints(maxHeight: 170),
-                    width: double.infinity, padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: Colors.black26,
-                        borderRadius: BorderRadius.circular(11)),
-                    child: SingleChildScrollView(child: SelectableText(_localBuildLog,
-                        style: const TextStyle(fontFamily: 'monospace',
-                            fontSize: 10, color: Colors.white70))),
-                  ),
                 ],
               ],
             ),
@@ -2588,6 +2604,106 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+
+class LocalBuildLogScreen extends StatelessWidget {
+  const LocalBuildLogScreen({
+    super.key,
+    required this.projectName,
+    required this.log,
+    required this.isRunning,
+    required this.onCopy,
+  });
+
+  final String projectName;
+  final ValueListenable<String> log;
+  final bool isRunning;
+  final Future<void> Function() onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    const background = Color(0xFF070812);
+    const cyan = Color(0xFF38BDF8);
+    return Scaffold(
+      backgroundColor: background,
+      appBar: AppBar(
+        title: const Text('سجل البناء المحلي'),
+        backgroundColor: background,
+        actions: [
+          IconButton(
+            tooltip: 'نسخ سجل البناء المحلي فقط',
+            onPressed: onCopy,
+            icon: const Icon(Icons.copy_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                const Icon(Icons.memory_rounded, color: cyan, size: 18),
+                const SizedBox(width: 8),
+                Expanded(child: Text(projectName,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white,
+                        fontWeight: FontWeight.w800, fontSize: 13))),
+                if (isRunning)
+                  const Row(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(width: 13, height: 13,
+                        child: CircularProgressIndicator(strokeWidth: 2)),
+                    SizedBox(width: 6),
+                    Text('مباشر', style: TextStyle(color: cyan, fontSize: 10)),
+                  ]),
+              ]),
+              const SizedBox(height: 10),
+              const Text(
+                'هذا السجل خاص ببناء Flutter المحلي على الهاتف، ولا يحتوي سجلات GitHub Actions أو فحوصات المحرك.',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11,
+                    height: 1.45),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0B1020),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0x3338BDF8)),
+                  ),
+                  child: ValueListenableBuilder<String>(
+                    valueListenable: log,
+                    builder: (context, value, _) => SingleChildScrollView(
+                      reverse: true,
+                      child: SelectableText(
+                        value.isEmpty ? 'لم يبدأ أي بناء محلي بعد.' : value,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          height: 1.5,
+                          color: Color(0xFFE2E8F0),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: onCopy,
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('نسخ سجل البناء المحلي'),
+              ),
+            ],
+          ),
         ),
       ),
     );
