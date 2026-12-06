@@ -2086,7 +2086,7 @@ class MainActivity : FlutterActivity() {
                 "-b", "${project.absolutePath}:/workspace/project",
                 "-b", "${persistentHome.absolutePath}:/bisho-home",
                 "-w", "/workspace/project", "/bin/sh", "-c",
-                "set -eu; CURRENT_STAGE='تهيئة بيئة البناء'; trap 'bisho_rc=$?; if [ \"$bisho_rc\" -ne 0 ]; then printf \"BISHO_STAGE_FAILURE: %s (exit %s)\\n\" \"$CURRENT_STAGE\" \"$bisho_rc\"; fi' EXIT; echo 'BISHO_STAGE: تهيئة بيئة البناء'; export HOME=/bisho-home; export TMPDIR=/tmp; export PUB_CACHE=/bisho-home/.pub-cache; export GRADLE_USER_HOME=/bisho-home/.gradle; " +
+                "set -eu; CURRENT_STAGE='تهيئة بيئة البناء'; trap 'bisho_rc=$?; if [ \"\$bisho_rc\" -ne 0 ]; then printf \"BISHO_STAGE_FAILURE: %s (exit %s)\\n\" \"\$CURRENT_STAGE\" \"\$bisho_rc\"; fi' EXIT; echo 'BISHO_STAGE: تهيئة بيئة البناء'; export HOME=/bisho-home; export TMPDIR=/tmp; export PUB_CACHE=/bisho-home/.pub-cache; export GRADLE_USER_HOME=/bisho-home/.gradle; " +
                     "export JAVA_HOME=${shellQuote(javaHome)}; export ANDROID_HOME=${shellQuote(sdkPath)}; " +
                     "export ANDROID_SDK_ROOT=${shellQuote(sdkPath)}; export PATH=${shellQuote("/bisho-home/bin:$flutterBin:$javaBin:$sdkTools:$sdkPlatformTools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")}; " +
                     "CURRENT_STAGE='فحص ملفات Flutter وJava وAndroid SDK'; echo 'BISHO_STAGE: فحص ملفات Flutter وJava وAndroid SDK'; " +
