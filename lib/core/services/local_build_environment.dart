@@ -39,6 +39,7 @@ class LocalBuildEnvironment {
     required this.deviceSupported,
     required this.runtimeVerified,
     required this.debugBuildVerified,
+    this.debugVerificationFailure = '',
     required this.releaseBuildVerified,
     required this.requiredStorageBytes,
     required this.missingRequirements,
@@ -57,6 +58,8 @@ class LocalBuildEnvironment {
   /// Kept for diagnostics; currently represents the Release verification proof.
   final bool runtimeVerified;
   final bool debugBuildVerified;
+  /// Native reason why the persisted Debug proof is not accepted, if any.
+  final String debugVerificationFailure;
   final bool releaseBuildVerified;
   final int requiredStorageBytes;
   final List<String> missingRequirements;
@@ -96,6 +99,7 @@ class LocalBuildEnvironment {
       deviceSupported: deviceSupported,
       runtimeVerified: runtimeVerified,
       debugBuildVerified: debugBuildVerified,
+      debugVerificationFailure: map['debugVerificationFailure']?.toString() ?? '',
       releaseBuildVerified: releaseBuildVerified,
       requiredStorageBytes: _readInt(map['requiredStorageBytes']),
       missingRequirements: (map['missingRequirements'] is List
@@ -107,6 +111,11 @@ class LocalBuildEnvironment {
       message: map['message']?.toString() ?? 'تعذر تحديد حالة بيئة البناء.',
     );
   }
+
+  /// The engine itself is verified for on-device Debug builds, independent of
+  /// temporary storage capacity and whether a project has been selected.
+  bool get debugEngineVerified =>
+      engineInstalled && deviceSupported && debugBuildVerified;
 
   String get availableStorageLabel => _formatBytes(availableBytes);
 

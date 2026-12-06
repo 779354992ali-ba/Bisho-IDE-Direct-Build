@@ -51,6 +51,43 @@ class BuildHistoryStore {
     await temp.rename(file.path);
   }
 
+  /// Removes failed attempts and abandoned history writes, keeping successful logs.
+  /// Returns the number of bytes reclaimed from the optional history store.
+  Future<int> removeFailedEntries() async {
+    final file = await _file();
+    var freedBytes = 0;
+    final temp = File('${file.path}.tmp');
+    if (await temp.exists()) {
+      final bytes = await temp.length();
+      await temp.delete();
+      freedBytes += bytes;
+    }
+    if (!await file.exists()) return freedBytes;
+    final before = await file.length();
+    if (before > maxHistoryFileBytes) return freedBytes;
+    try {
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! List) return freedBytes;
+      final retained = decoded.where((entry) =>
+          entry is Map && entry['success'] == true).toList();
+      if (retained.length == decoded.length) return freedBytes;
+      await temp.writeAsString(jsonEncode(retained), flush: true);
+      await temp.rename(file.path);
+      final after = await file.length();
+      freedBytes += (before - after).clamp(0, before).toInt();
+      return freedBytes;
+    } catch (_) {
+      if (await temp.exists()) {
+        try {
+          final bytes = await temp.length();
+          await temp.delete();
+          freedBytes += bytes;
+        } catch (_) {}
+      }
+      return freedBytes;
+    }
+  }
+
   Future<List<Map<String, dynamic>>> recent({int limit = 20}) async {
     if (limit <= 0) return const [];
     final boundedLimit = limit.clamp(0, maxEntries);

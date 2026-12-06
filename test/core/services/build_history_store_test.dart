@@ -64,6 +64,29 @@ void main() {
     expect(await store.recent(limit: -1), isEmpty);
   });
 
+  test('removes failed attempts but preserves successful build logs', () async {
+    await store.record(
+      log: 'successful log',
+      success: true,
+      mode: 'debug',
+      projectName: 'Demo',
+    );
+    await store.record(
+      log: 'failed log with verbose output',
+      success: false,
+      mode: 'debug',
+      projectName: 'Demo',
+    );
+
+    final freed = await store.removeFailedEntries();
+    final entries = await store.recent();
+
+    expect(freed, greaterThan(0));
+    expect(entries, hasLength(1));
+    expect(entries.single['success'], isTrue);
+    expect(entries.single['log'], 'successful log');
+  });
+
   test('ignores history files that exceed the storage size limit', () async {
     await directory.create(recursive: true);
     final oversizedFile = File('${directory.path}/build_history.json');

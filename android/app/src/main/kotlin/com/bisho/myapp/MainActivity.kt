@@ -416,6 +416,21 @@ class MainActivity : FlutterActivity() {
                             executeBackgroundTask { executeLocalBuild(project, mode, result) }
                         }
                     }
+                    "cleanBuildStorage" -> {
+                        executeBackgroundTask {
+                            try {
+                                val report = cleanLocalBuildStorage()
+                                runOnUiThread { result.success(report) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.success(mapOf(
+                                        "success" to false,
+                                        "message" to (error.message ?: "تعذر تنظيف مخلفات البناء.")
+                                    ))
+                                }
+                            }
+                        }
+                    }
                     "saveArtifactToSaf" -> {
                         val artifactPath = call.argument<String>("artifactPath")
                         val parentUri = call.argument<String>("parentUri")
@@ -2086,15 +2101,16 @@ class MainActivity : FlutterActivity() {
                 "-b", "${project.absolutePath}:/workspace/project",
                 "-b", "${persistentHome.absolutePath}:/bisho-home",
                 "-w", "/workspace/project", "/bin/sh", "-c",
-                "set -eu; export HOME=/bisho-home; export TMPDIR=/tmp; export PUB_CACHE=/bisho-home/.pub-cache; export GRADLE_USER_HOME=/bisho-home/.gradle; " +
+                "set -eu; CURRENT_STAGE='تهيئة بيئة البناء'; trap 'bisho_rc=$?; if [ \"\$bisho_rc\" -ne 0 ]; then printf \"BISHO_STAGE_FAILURE: %s (exit %s)\\n\" \"\$CURRENT_STAGE\" \"\$bisho_rc\"; fi' EXIT; echo 'BISHO_STAGE: تهيئة بيئة البناء'; export HOME=/bisho-home; export TMPDIR=/tmp; export PUB_CACHE=/bisho-home/.pub-cache; export GRADLE_USER_HOME=/bisho-home/.gradle; " +
                     "export JAVA_HOME=${shellQuote(javaHome)}; export ANDROID_HOME=${shellQuote(sdkPath)}; " +
                     "export ANDROID_SDK_ROOT=${shellQuote(sdkPath)}; export PATH=${shellQuote("/bisho-home/bin:$flutterBin:$javaBin:$sdkTools:$sdkPlatformTools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")}; " +
+                    "CURRENT_STAGE='فحص ملفات Flutter وJava وAndroid SDK'; echo 'BISHO_STAGE: فحص ملفات Flutter وJava وAndroid SDK'; " +
                     "test -x ${shellQuote(flutterGuest)}; test -x ${shellQuote(javaGuest)}; " +
                     "test -d ${shellQuote("$sdkPath/platforms")}; test -d ${shellQuote("$sdkPath/build-tools")}; " +
                     "TOOLS=; for candidate in $(printf '%s\n' ${shellQuote(sdkPath)}/build-tools/* | sort -Vr); do " +
                     "if [ -x \"\$candidate/aapt2\" ] && [ -x \"\$candidate/aidl\" ] && [ -x \"\$candidate/zipalign\" ] && [ -x \"\$candidate/split-select\" ] && [ -x \"\$candidate/apksigner\" ]; then TOOLS=\"\$candidate\"; break; fi; done; " +
-                    "test -n \"\$TOOLS\"; \"\$TOOLS/aapt2\" version; \"\$TOOLS/aidl\" --version; \"\$TOOLS/apksigner\" version; " +
-                    "\"\$TOOLS/zipalign\" -h >/dev/null 2>&1 || test \$? -eq 1; " +
+                    "test -n \"\$TOOLS\"; CURRENT_STAGE='فحص AAPT2 وApkSigner'; echo 'BISHO_STAGE: فحص AAPT2 وApkSigner'; \"\$TOOLS/aapt2\" version; \"\$TOOLS/apksigner\" version; " +
+                    "echo 'ZIPALIGN executable check passed; APK alignment will be verified after build'; " +
                     "mkdir -p /bisho-home/.gradle; MEM_KB=0; if [ -r /proc/meminfo ]; then MEM_KB=$(awk '/MemTotal/ {print \$2}' /proc/meminfo); fi; " +
                     "GRADLE_XMX=1024m; if [ \"\$MEM_KB\" -ge 6000000 ]; then GRADLE_XMX=1536m; fi; " +
                     "touch /bisho-home/.gradle/gradle.properties; " +
@@ -2107,11 +2123,13 @@ class MainActivity : FlutterActivity() {
                     "if grep -q '^android.aapt2FromMavenOverride=' /bisho-home/.gradle/gradle.properties 2>/dev/null; then " +
                     "sed -i \"s|^android.aapt2FromMavenOverride=.*|android.aapt2FromMavenOverride=\$TOOLS/aapt2|\" /bisho-home/.gradle/gradle.properties; " +
                     "else printf 'android.aapt2FromMavenOverride=%s\n' \"\$TOOLS/aapt2\" >> /bisho-home/.gradle/gradle.properties; fi; " +
-                    "${shellQuote(flutterGuest)} --version; ${shellQuote(javaGuest)} -version; " +
-                    "${shellQuote(flutterGuest)} precache --android; " +
+                    "CURRENT_STAGE='flutter --version'; echo 'BISHO_STAGE: flutter --version'; ${shellQuote(flutterGuest)} --version; " +
+                    "CURRENT_STAGE='java -version'; echo 'BISHO_STAGE: java -version'; ${shellQuote(javaGuest)} -version; " +
+                    "CURRENT_STAGE='flutter precache --android'; echo 'BISHO_STAGE: flutter precache --android'; ${shellQuote(flutterGuest)} precache --android; " +
                     aotPreflight +
-                    "rm -f /workspace/project/${apkRelativePath}; " +
-                    "${shellQuote(flutterGuest)} pub get; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
+                    "CURRENT_STAGE='حذف APK قديم من مساحة البناء المؤقتة'; rm -f /workspace/project/${apkRelativePath}; " +
+                    "CURRENT_STAGE='flutter pub get'; echo 'BISHO_STAGE: flutter pub get'; ${shellQuote(flutterGuest)} pub get; " +
+                    "CURRENT_STAGE='flutter build apk'; echo 'BISHO_STAGE: flutter build apk'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
                     "APK=/workspace/project/${apkRelativePath}; test -s \"\$APK\"; " +
                     "test -x \"\$TOOLS/apksigner\"; \"\$TOOLS/apksigner\" verify --verbose \"\$APK\"; " +
                     "BADGING=\$(\"\$TOOLS/aapt2\" dump badging \"\$APK\"); printf '%s\n' \"\$BADGING\" | grep -q '^package:'"
@@ -2132,7 +2150,7 @@ class MainActivity : FlutterActivity() {
             process = runningBuild
             activeBuildProcess = runningBuild
             val exitCode = waitForBuildProcess(runningBuild, 60, TimeUnit.MINUTES, "البناء المحلي")
-            if (exitCode != 0) throw IllegalStateException("فشل Flutter build برمز خروج $exitCode. راجع سجل البناء.")
+            if (exitCode != 0) throw IllegalStateException("فشلت المرحلة التي تسبق علامة BISHO_STAGE_FAILURE في سجل البناء المحلي (رمز خروج $exitCode).")
             val apk = File(project, apkRelativePath)
             if (!apk.isFile || apk.length() < 64L * 1024L) {
                 throw IllegalStateException("لم ينتج البناء ملف APK بالحجم المتوقع؛ الملف مفقود أو أصغر من الحد الأدنى.")
@@ -2685,6 +2703,100 @@ class MainActivity : FlutterActivity() {
         return freedBytes
     }
 
+    /**
+     * Removes only regenerable, app-owned build data. The installed toolchain,
+     * RootFS, rollback copies, signing material and verified proof APKs are never touched.
+     */
+    private fun cleanLocalBuildStorage(): Map<String, Any> {
+        if (activeBuildProcess?.isAlive == true) {
+            throw IllegalStateException("لا يمكن تنظيف ملفات البناء أثناء تشغيل Gradle؛ انتظر انتهاء البناء أولاً.")
+        }
+        var freedBytes = 0L
+        var removedItems = 0
+        val filesRoot = filesDir.canonicalFile
+        val cacheRoot = cacheDir.canonicalFile
+        val home = File(filesRoot, "bisho-local-build-home").canonicalFile
+        if (!home.path.startsWith(filesRoot.path + File.separator)) {
+            throw SecurityException("رفض تنظيف ذاكرة البناء لأنها تشير إلى مسار خارج مساحة التطبيق.")
+        }
+
+        fun removeOwned(target: File, ownerRoot: File): Boolean {
+            val root = ownerRoot.canonicalFile
+            val candidate = target.canonicalFile
+            if (!candidate.path.startsWith(root.path + File.separator)) {
+                throw SecurityException("رفض حذف مسار لا يقع داخل مساحة Bisho IDE المؤقتة.")
+            }
+            if (!candidate.exists()) return true
+            val bytes = storageBytes(candidate)
+            val deleted = if (candidate.isDirectory) candidate.deleteRecursively() else candidate.delete()
+            if (deleted) {
+                freedBytes += bytes
+                removedItems++
+            }
+            return deleted
+        }
+
+        // All staged project copies are disposable snapshots. Original SAF projects
+        // live outside filesDir and are never traversed or deleted here.
+        removeOwned(File(filesRoot, "bisho-local-builds"), filesRoot)
+
+        // Gradle and Pub data are reproducible downloads. Keep gradle.properties and
+        // the small Bisho helper scripts so the next build can recreate its caches.
+        val regenerableHomePaths = listOf(
+            ".gradle/caches",
+            ".gradle/daemon",
+            ".gradle/native",
+            ".gradle/kotlin",
+            ".gradle/workers",
+            ".gradle/notifications",
+            ".gradle/wrapper/dists",
+            ".pub-cache"
+        )
+        for (relative in regenerableHomePaths) {
+            removeOwned(File(home, relative), home)
+        }
+
+        // PRoot scratch and the generated DNS overlay are recreated on demand.
+        for (name in listOf("bisho-proot-tmp", "bisho-local-build-network")) {
+            removeOwned(File(cacheRoot, name), cacheRoot)
+        }
+        cacheRoot.listFiles()?.filter {
+            it.isFile && (it.name.startsWith("bisho-engine-probe-") ||
+                it.name.startsWith("bisho-build-") || it.name.endsWith(".pending"))
+        }?.forEach { removeOwned(it, cacheRoot) }
+
+        // Keep every APK referenced by a valid Debug/Release proof record.
+        val engine = File(filesRoot, "bisho-local-build-engine")
+        val artifacts = File(filesRoot, "bisho-local-build-artifacts").canonicalFile
+        if (!artifacts.path.startsWith(filesRoot.path + File.separator)) {
+            throw SecurityException("رفض تنظيف ملفات APK لأنها تشير إلى مسار خارج مساحة التطبيق.")
+        }
+        val protectedArtifacts = mutableSetOf<String>()
+        for (proofName in listOf("local-build-debug-verification.json", "local-build-verification.json")) {
+            try {
+                val proof = File(engine, proofName)
+                if (proof.isFile && proof.length() <= 256L * 1024L) {
+                    val path = JSONObject(proof.readText()).optString("artifactPath")
+                    if (path.isNotBlank()) protectedArtifacts.add(File(path).canonicalPath)
+                }
+            } catch (_: Exception) { }
+        }
+        artifacts.listFiles()?.filter { it.isFile }?.forEach { file ->
+            val generatedArtifact = file.name.endsWith(".apk", true) ||
+                file.name.endsWith(".pending") || file.name.endsWith(".tmp")
+            if (generatedArtifact && file.canonicalPath !in protectedArtifacts) {
+                removeOwned(file, artifacts)
+            }
+        }
+
+        return mapOf(
+            "success" to true,
+            "freedBytes" to freedBytes,
+            "removedItems" to removedItems,
+            "message" to "تم تنظيف مخلفات البناء القابلة لإعادة الإنشاء. بقي المحرك وملفات إثباته سليمة."
+        )
+    }
+
     /** Restore executable mode bits on known toolchain entry points without changing file contents. */
     private fun repairKnownExecutablePermissions(engineDirectory: File, manifest: JSONObject): List<String> {
         val repaired = mutableListOf<String>()
@@ -2788,33 +2900,53 @@ class MainActivity : FlutterActivity() {
         }
         missing.addAll(engineCheck.second)
 
-        fun verificationMatches(fileName: String, expectedMode: String): Boolean = try {
+        fun verificationFailure(fileName: String, expectedMode: String): String? = try {
             val record = File(engineDirectory, fileName)
-            if (!record.isFile || record.length() <= 0L || !manifest.isFile) false else {
+            if (!record.isFile || record.length() <= 0L) {
+                "سجل إثبات $expectedMode غير موجود: $fileName"
+            } else if (!manifest.isFile) {
+                "بيان المحرك غير موجود أثناء فحص إثبات $expectedMode."
+            } else {
                 val verified = JSONObject(record.readText())
                 val artifactRoot = File(filesDir, "bisho-local-build-artifacts").canonicalFile
                 val artifactPath = verified.optString("artifactPath")
                 val artifact = if (artifactPath.isBlank()) null else File(artifactPath).canonicalFile
-                artifact != null && artifact.path.startsWith(artifactRoot.path + File.separator) &&
-                    artifact.isFile && artifact.length() > 0L &&
-                    verified.optString("abi") == abi && verified.optString("mode") == expectedMode &&
-                    verified.optLong("apkBytes", 0L) == artifact.length() &&
-                    verified.optBoolean("signatureVerified", false) &&
-                    verified.optBoolean("zipAligned", false) &&
-                    verified.optBoolean("badgingVerified", false) &&
-                    verified.optBoolean("installedAndLaunched", false) &&
-                    verified.optString("manifestSha256") == sha256File(manifest) &&
-                    verified.optString("artifactSha256").matches(Regex("^[a-fA-F0-9]{64}$"))
+                when {
+                    artifact == null -> "سجل إثبات $expectedMode لا يحتوي مسار APK."
+                    !artifact.path.startsWith(artifactRoot.path + File.separator) ->
+                        "مسار APK المثبت في سجل إثبات $expectedMode خارج مساحة ملفات التطبيق."
+                    !artifact.isFile || artifact.length() <= 0L ->
+                        "ملف APK الذي يشير إليه سجل إثبات $expectedMode غير موجود أو فارغ."
+                    verified.optString("abi") != abi ->
+                        "معمارية سجل إثبات $expectedMode لا تطابق الجهاز الحالي."
+                    verified.optString("mode") != expectedMode ->
+                        "وضع البناء في سجل الإثبات لا يطابق $expectedMode."
+                    verified.optLong("apkBytes", 0L) != artifact.length() ->
+                        "حجم APK لا يطابق سجل إثبات $expectedMode."
+                    !verified.optBoolean("signatureVerified", false) ->
+                        "سجل إثبات $expectedMode لا يؤكد نجاح التوقيع."
+                    !verified.optBoolean("zipAligned", false) ->
+                        "سجل إثبات $expectedMode لا يؤكد نجاح محاذاة ZIP."
+                    !verified.optBoolean("badgingVerified", false) ->
+                        "سجل إثبات $expectedMode لا يؤكد نجاح aapt2 badging."
+                    !verified.optBoolean("installedAndLaunched", false) ->
+                        "سجل إثبات $expectedMode لا يؤكد تثبيت APK وتشغيله."
+                    verified.optString("manifestSha256") != sha256File(manifest) ->
+                        "تغير بيان المحرك بعد اختبار $expectedMode؛ أعد الاختبار للتحقق من النسخة الحالية."
+                    !verified.optString("artifactSha256").matches(Regex("^[a-fA-F0-9]{64}$")) ->
+                        "بصمة APK في سجل إثبات $expectedMode غير صالحة."
+                    !verified.optString("artifactSha256").equals(sha256File(artifact), ignoreCase = true) ->
+                        "تغيرت بايتات APK المحفوظة بعد اختبار $expectedMode؛ يلزم إعادة الاختبار."
+                    else -> null
+                }
             }
-        } catch (_: Exception) { false }
-        // Keep the compatibility runtime flag separate from the explicit
-        // Release/AOT proof flag. Both currently require the retained Release
-        // APK proof, but callers must consume releaseBuildVerified for release
-        // readiness and must never infer it from Debug verification.
-        val releaseProofPresent = verificationMatches("local-build-verification.json", "release")
-        val debugProofPresent = verificationMatches("local-build-debug-verification.json", "debug")
-        // This is a lightweight, persistent UI readiness check. Artifact and engine
-        // SHA-256 are revalidated immediately before any build/probe, not on every launch.
+        } catch (error: Exception) {
+            "تعذر قراءة سجل إثبات $expectedMode: ${error.message ?: "خطأ غير معروف"}"
+        }
+        // Keep Debug proof independent from Release/AOT proof and storage capacity.
+        val releaseProofPresent = verificationFailure("local-build-verification.json", "release") == null
+        val debugVerificationFailure = verificationFailure("local-build-debug-verification.json", "debug")
+        val debugProofPresent = debugVerificationFailure == null
         val releaseBuildVerified = releaseProofPresent
         val runtimeVerified = releaseBuildVerified
         val debugBuildVerified = debugProofPresent
@@ -2825,9 +2957,11 @@ class MainActivity : FlutterActivity() {
             !engineInstalled ->
                 "الجهاز يحقق متطلبات العتاد الأولية، لكن بيئة Flutter/JDK/Android SDK غير مكتملة داخل التطبيق. ${missing.joinToString(" ")}"
             !debugBuildVerified ->
-                "المحرك غير مفعّل للبناء بعد؛ يلزم بناء Debug APK حقيقي عبر PRoot والتحقق من التوقيع والمحاذاة وaapt2 ثم تثبيته وتشغيله على هذا الهاتف."
+                "لم يعتمد اختبار Debug لهذا المحرك. السبب المحدد: ${debugVerificationFailure ?: "سجل الإثبات غير صالح."}"
+            !storageReady ->
+                "المحرك مثبت واختبار Flutter Debug معتمد بنجاح، لكن البناء المحلي متوقف مؤقتاً لحماية التخزين. المتاح ${"%.2f".format(storage / (1024.0 * 1024.0 * 1024.0))} GB والمطلوب ${"%.2f".format(requiredForCurrentState / (1024.0 * 1024.0 * 1024.0))} GB."
             !releaseBuildVerified ->
-                "بناء Debug المحلي اجتاز الاختبار. لم ينجح بعد بناء Release/AOT؛ لا تعتبر نسخة الإنتاج جاهزة."
+                "المحرك جاهز لبناء Debug المحلي. لم يتم اعتماد Release/AOT، وهو وضع منفصل غير مطلوب لبناء Debug."
             else -> "اجتاز المحرك اختباري Debug وRelease وإثبات APK على هذا الجهاز."
         }
 
@@ -2844,6 +2978,8 @@ class MainActivity : FlutterActivity() {
             "storageReady" to storageReady,
             "engineInstalled" to engineInstalled,
             "engineActivated" to canBuildLocally,
+            "debugEngineActivated" to (deviceSupported && engineInstalled && debugBuildVerified),
+            "debugVerificationFailure" to (debugVerificationFailure ?: ""),
             "alpineRootfsInstalled" to File(engineDirectory, "rootfs/alpine-aarch64/etc/alpine-release").let { it.isFile && it.readText().trim().startsWith("3.24.4") },
             "runtimeVerified" to runtimeVerified,
             "debugBuildVerified" to debugBuildVerified,

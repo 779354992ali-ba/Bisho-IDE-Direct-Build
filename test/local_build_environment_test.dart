@@ -96,6 +96,22 @@ void main() {
       expect(environment.canBuildLocally, isTrue);
     });
 
+    test('surfaces native Debug proof rejection details', () {
+      final environment = LocalBuildEnvironment.fromMap({
+        'deviceAbi': 'arm64-v8a',
+        'engineInstalled': true,
+        'deviceSupported': true,
+        'debugBuildVerified': false,
+        'debugVerificationFailure': 'تغيرت بايتات APK المحفوظة بعد الاختبار.',
+        'canBuildLocally': false,
+      });
+
+      expect(environment.debugBuildVerified, isFalse);
+      expect(environment.debugVerificationFailure,
+          'تغيرت بايتات APK المحفوظة بعد الاختبار.');
+      expect(environment.canBuildLocally, isFalse);
+    });
+
     test('exposes missing requirements from native diagnostics', () {
       final environment = LocalBuildEnvironment.fromMap({
         'deviceAbi': 'armeabi-v7a',
@@ -171,6 +187,39 @@ void main() {
 
       expect(missingRuntime.canBuildLocally, isTrue);
       expect(missingAlpine.canBuildLocally, isTrue);
+    });
+
+    test('reports verified Debug engine independently of project and temporary storage', () {
+      final environment = LocalBuildEnvironment.fromMap({
+        'deviceAbi': 'arm64-v8a',
+        'androidVersion': 30,
+        'availableBytes': 1,
+        'requiredStorageBytes': 2,
+        'engineInstalled': true,
+        'deviceSupported': true,
+        'debugBuildVerified': true,
+        'canBuildLocally': false,
+      });
+
+      expect(environment.debugEngineVerified, isTrue);
+      expect(environment.hasSufficientStorage, isFalse);
+      expect(environment.canBuildLocally, isFalse);
+    });
+
+    test('does not report a verified Debug engine without all proof conditions', () {
+      final missingProof = LocalBuildEnvironment.fromMap({
+        'engineInstalled': true,
+        'deviceSupported': true,
+        'debugBuildVerified': false,
+      });
+      final unsupported = LocalBuildEnvironment.fromMap({
+        'engineInstalled': true,
+        'deviceSupported': false,
+        'debugBuildVerified': true,
+      });
+
+      expect(missingProof.debugEngineVerified, isFalse);
+      expect(unsupported.debugEngineVerified, isFalse);
     });
 
     test('exposes storage sufficiency without treating unknown values as sufficient', () {

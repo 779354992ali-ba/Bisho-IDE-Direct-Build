@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io' show Directory;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -77,6 +78,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   bool _probingLocalEngine = false;
   StreamSubscription<LocalBuildProgress>? _localBuildSubscription;
   bool _localBuildRunning = false;
+  bool _cleaningBuildStorage = false;
   int _buildProgressStageIndex = 0;
   int _buildProgressPercent = 0;
   String _buildProgressMessage = 'بانتظار بدء العملية';
@@ -94,6 +96,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   Future<void> _remoteSettingsWrite = Future<void>.value();
   String _localBuildLog = '';
   final StringBuffer _fullBuildLog = StringBuffer();
+  final ValueNotifier<String> _localBuildLogNotifier = ValueNotifier<String>('');
+  final StringBuffer _engineCheckLog = StringBuffer();
   BuildHistoryStore? _buildHistoryStore;
 
   Future<BuildHistoryStore?> _ensureBuildHistoryStore() async {
@@ -124,11 +128,15 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   }
 
   Future<void> _openBuildAnalysis() async {
+    if (_fullBuildLog.isEmpty) {
+      _showMessage('لا يوجد سجل لمحاولة بناء مشروع محلي لتحليله بعد.');
+      return;
+    }
     final store = await _ensureBuildHistoryStore();
     if (!mounted) return;
     await showBuildAnalysisSheet(
       context,
-      log: _fullBuildLog.isEmpty ? _localBuildLog : _fullBuildLog.toString(),
+      log: _fullBuildLog.toString(),
       store: store,
     );
   }
@@ -314,6 +322,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _tokenController.dispose();
     _githubService.close();
     _localBuildSubscription?.cancel();
+    _localBuildLogNotifier.dispose();
     _engineInstallSubscription?.cancel();
     _engineInstaller.dispose();
     unawaited(_alpineInstaller.cancel());
@@ -335,6 +344,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       return;
     }
     _fullBuildLog.clear();
+    _fullBuildLog.writeln('بدء بناء Flutter محلي للمشروع: $_projectName');
+    _localBuildLogNotifier.value = _fullBuildLog.toString();
     setState(() {
       _localBuildRunning = true;
       _resetBuildProgress('جارٍ تجهيز ملفات المشروع');
@@ -343,6 +354,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _localBuildSubscription?.cancel();
     _localBuildSubscription = _localBuildRunner.progress.listen((event) {
       if (_fullBuildLog.length < 400000) _fullBuildLog.writeln(event.message);
+      _localBuildLogNotifier.value = _fullBuildLog.toString();
       if (!mounted) return;
       _applyBuildProgressMessage(event.message);
       setState(() {
@@ -359,6 +371,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     try {
       staged = await _localBuildRunner.stageProject(projectUri, _projectName);
       if (!mounted) return;
+      _fullBuildLog.writeln('اكتمل تجهيز المشروع. جارٍ تشغيل Flutter محليًا...');
+      _localBuildLogNotifier.value = _fullBuildLog.toString();
       setState(() => _localBuildLog = 'اكتمل تجهيز المشروع. جارٍ تشغيل Flutter محليًا...');
       final buildMode = _localBuildMode;
       final apkPath = await _localBuildRunner.build(staged, mode: buildMode);
@@ -371,11 +385,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       buildSucceeded = true;
       if (!mounted) return;
       _fullBuildLog.writeln('نجح البناء المحلي وحُفظ $apkName');
+      _localBuildLogNotifier.value = _fullBuildLog.toString();
       setState(() => _localBuildLog = 'نجح البناء المحلي وحُفظ $apkName داخل مجلد المشروع.');
       _finishBuildProgress(success: true, message: 'اكتمل البناء المحلي وحُفظ $apkName.');
       _showMessage('اكتمل البناء المحلي وحُفظ $apkName.');
     } catch (error) {
       _fullBuildLog.writeln('فشل البناء المحلي: $error');
+      _localBuildLogNotifier.value = _fullBuildLog.toString();
       if (!mounted) return;
       setState(() {
         final previous = _localBuildLog.trim();
@@ -392,6 +408,66 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       await _recordBuildHistory(success: buildSucceeded);
       if (mounted) setState(() => _localBuildRunning = false);
       await _inspectLocalBuildEnvironment();
+    }
+  }
+
+  String _formatCleanedBytes(int bytes) {
+    if (bytes >= 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+    }
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    return '$bytes بايت';
+  }
+
+  Future<void> _cleanLocalBuildStorage() async {
+    if (_localBuildRunning || _cleaningBuildStorage || _engineInstalling ||
+        _alpineInstalling || _probingLocalEngine) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تنظيف مخلفات البناء'),
+        content: const Text(
+          'سيحذف التطبيق نسخ المشاريع المرحلية القديمة، وملفات البناء الفاشل، '
+          'وذاكرة Gradle وPub وملفات PRoot المؤقتة. قد يعيد تنزيل بعض الاعتمادات '
+          'في البناء القادم. سيحتفظ بمشاريعك الأصلية، والمحرك وRootFS، وملفات '
+          'إثبات المحرك، ومفتاح التوقيع وملفات APK المحفوظة في مجلد المشروع.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.cleaning_services_rounded),
+            label: const Text('تنظيف الآن'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _cleaningBuildStorage = true);
+    try {
+      final report = await _localBuildRunner.cleanStorage();
+      final rawBytes = report['freedBytes'];
+      var freedBytes = rawBytes is num ? rawBytes.toInt() : 0;
+      final rawItems = report['removedItems'];
+      final removedItems = rawItems is num ? rawItems.toInt() : 0;
+      final history = await _ensureBuildHistoryStore();
+      if (history != null) freedBytes += await history.removeFailedEntries();
+      await _inspectLocalBuildEnvironment();
+      if (!mounted) return;
+      _showMessage(
+        'اكتمل التنظيف: تم تحرير ${_formatCleanedBytes(freedBytes)} '
+        'من ${removedItems} عنصرًا مؤقتًا. المحرك وRootFS محفوظان.',
+      );
+    } catch (error) {
+      if (mounted) _showMessage('تعذر تنظيف مخلفات البناء: $error');
+    } finally {
+      if (mounted) setState(() => _cleaningBuildStorage = false);
     }
   }
 
@@ -588,13 +664,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     if (_probingLocalEngine || _engineInstalling || _localBuildRunning) return;
     setState(() {
       _probingLocalEngine = true;
-      _fullBuildLog.clear();
+      _engineCheckLog.clear();
       _resetBuildProgress('جارٍ إنشاء مشروع Flutter تجريبي');
       _localBuildLog = 'جارٍ إنشاء مشروع Flutter تجريبي وبناء APK Debug حقيقي داخل المحرك؛ قد تستغرق العملية وقتًا...';
     });
     await _localBuildSubscription?.cancel();
     _localBuildSubscription = _localBuildRunner.progress.listen((event) {
-      if (_fullBuildLog.length < 400000) _fullBuildLog.writeln(event.message);
+      if (_engineCheckLog.length < 400000) _engineCheckLog.writeln(event.message);
       _applyBuildProgressMessage(event.message);
       if (!mounted) return;
       setState(() {
@@ -610,6 +686,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       final result = await _localBuildService.probeEngine();
       final message = result['message']?.toString() ?? 'انتهى اختبار المحرك.';
       final log = result['log']?.toString() ?? '';
+      _engineCheckLog.writeln(message);
+      if (log.isNotEmpty) _engineCheckLog.writeln(log);
       if (mounted) {
         setState(() => _localBuildLog = log.isEmpty ? message : '$message\n$log');
         _finishBuildProgress(success: result['success'] == true, message: message);
@@ -617,6 +695,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       }
     } catch (error) {
       if (mounted) {
+        _engineCheckLog.writeln('فشل اختبار المحرك: $error');
         setState(() => _localBuildLog = 'فشل اختبار المحرك: $error');
         _finishBuildProgress(success: false, message: 'فشل اختبار المحرك: $error');
         _showMessage('فشل اختبار المحرك: $error');
@@ -1307,9 +1386,34 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  Future<void> _copyLog() async {
-    await Clipboard.setData(ClipboardData(text: _log));
-    _show('تم نسخ سجل البناء');
+  Future<void> _copyGitHubBuildLog() async {
+    final log = _log.trim();
+    if (log.isEmpty) {
+      _show('لا يوجد سجل GitHub لنسخه بعد.');
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: log));
+    _show('تم نسخ سجل بناء GitHub Actions فقط.');
+  }
+
+  Future<void> _openLocalBuildLogScreen() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => LocalBuildLogScreen(
+        projectName: _projectName,
+        log: _localBuildLogNotifier,
+        onCopy: _copyLocalBuildLog,
+      ),
+    ));
+  }
+
+  Future<void> _copyLocalBuildLog() async {
+    final log = _fullBuildLog.toString().trim();
+    if (log.isEmpty) {
+      _showMessage('لا يوجد سجل بناء مشروع محلي لنسخه بعد؛ سجلات فحص المحرك وGitHub لا تُضمّن هنا.');
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: log));
+    _showMessage('تم نسخ سجل بناء Flutter المحلي الكامل فقط.');
   }
 
   void _show(String message) {
@@ -1677,25 +1781,28 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   Widget _buildLocalBuildPanel() {
     final env = _localBuildEnvironment;
     final hasProject = _isFlutterProject && (_projectUri?.isNotEmpty ?? false);
-    final engineReady = env?.engineInstalled == true;
+    final engineInstalled = env?.engineInstalled == true;
     final debugVerified = env?.debugBuildVerified == true;
+    final engineReady = env?.debugEngineVerified == true;
     final storageReady = env?.hasSufficientStorage == true;
-    final ready = env?.canBuildLocally == true && hasProject;
+    final canStartBuild = env?.canBuildLocally == true && hasProject;
     final busy = _engineInstalling || _alpineInstalling || _localBuildRunning ||
-        _probingLocalEngine || _checkingLocalBuild;
-    final reason = !hasProject
-        ? 'اختر مجلد مشروع Flutter أولاً.'
-        : env == null || _checkingLocalBuild
-            ? 'جارٍ فحص بيئة البناء المحلية.'
-            : !env.deviceSupported
-                ? 'الجهاز لا يحقق متطلبات البناء المحلي.'
-                : !engineReady
-                    ? 'ثبّت حزمة محرك البناء الموثوقة أولاً.'
-                    : !debugVerified
-                        ? 'اختبر المحرك ببناء Debug تجريبي على هذا الهاتف أولاً.'
+        _cleaningBuildStorage || _probingLocalEngine || _checkingLocalBuild;
+    final reason = env == null || _checkingLocalBuild
+        ? 'جارٍ فحص بيئة البناء المحلية.'
+        : !env.deviceSupported
+            ? 'الجهاز لا يحقق متطلبات البناء المحلي.'
+            : !engineInstalled
+                ? 'ثبّت حزمة محرك البناء الموثوقة أولاً.'
+                : !debugVerified
+                    ? (env.debugVerificationFailure.isNotEmpty
+                        ? 'لم يُعتمد اختبار Debug: ${env.debugVerificationFailure}'
+                        : 'اختبر المحرك ببناء Debug تجريبي على هذا الهاتف أولاً.')
+                    : !hasProject
+                        ? 'المحرك موثّق وجاهز؛ اختر مشروع Flutter لبدء البناء.'
                         : !storageReady
-                            ? 'المساحة الحرة غير كافية لبدء البناء.'
-                            : 'البيئة جاهزة للبناء المحلي.';
+                            ? 'المحرك موثّق وجاهز؛ المساحة الحرة غير كافية لبدء البناء حالياً.'
+                            : 'المحرك موثّق، والبيئة جاهزة للبناء المحلي.';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1746,21 +1853,21 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .22),
-                    (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .06),
+                    (engineReady ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .22),
+                    (engineReady ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .06),
                   ],
                 ),
                 borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: (ready
+                border: Border.all(color: (engineReady
                     ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .65)),
                 boxShadow: [BoxShadow(
-                  color: (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24))
+                  color: (engineReady ? const Color(0xFF34D399) : const Color(0xFFFBBF24))
                       .withValues(alpha: .12),
                   blurRadius: 12, offset: const Offset(0, 4),
                 )],
               ),
-              child: Text(ready ? 'جاهز' : 'غير جاهز', style: TextStyle(
-                  color: ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
+              child: Text(engineReady ? 'المحرك جاهز' : 'المحرك غير جاهز', style: TextStyle(
+                  color: engineReady ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
                   fontSize: 10, fontWeight: FontWeight.w800)),
             ),
           ]),
@@ -1873,7 +1980,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                     child: _buildReadinessTile('الجهاز', env.deviceAbi, env.deviceSupported)),
                   SizedBox(width: tileWidth,
                     child: _buildReadinessTile('محرك Flutter',
-                        engineReady ? 'مثبّت' : 'غير مثبت', engineReady)),
+                        engineReady ? 'موثّق وجاهز' : (engineInstalled ? 'مثبّت' : 'غير مثبت'), engineReady)),
                   SizedBox(width: tileWidth,
                     child: _buildReadinessTile('اختبار Debug',
                         debugVerified ? 'تم التحقق' : 'لم يُختبر', debugVerified)),
@@ -1886,14 +1993,14 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           Container(
             padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
-              color: ready ? const Color(0xFF0B3028) : const Color(0xFF302719),
+              color: canStartBuild ? const Color(0xFF0B3028) : const Color(0xFF302719),
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: ready
+              border: Border.all(color: canStartBuild
                   ? const Color(0x5534D399) : const Color(0x55FBBF24)),
             ),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(ready ? Icons.verified_rounded : Icons.info_outline_rounded,
-                  color: ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
+              Icon(canStartBuild ? Icons.verified_rounded : Icons.info_outline_rounded,
+                  color: canStartBuild ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
                   size: 18),
               const SizedBox(width: 8),
               Expanded(child: Text(reason, style: const TextStyle(
@@ -1923,7 +2030,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           ],
           const SizedBox(height: 14),
           SizedBox(height: 52, child: FilledButton.icon(
-            onPressed: !busy && ready ? _startLocalBuild : null,
+            onPressed: !busy && canStartBuild ? _startLocalBuild : null,
             style: FilledButton.styleFrom(
               backgroundColor: _cyan, foregroundColor: const Color(0xFF06111E),
               disabledBackgroundColor: const Color(0xFF30384D),
@@ -1937,7 +2044,31 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             label: Text(_localBuildRunning ? 'جارٍ إنشاء APK...' : 'ابدأ البناء المحلي',
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
           )),
-          if (!debugVerified && engineReady) ...[
+          const SizedBox(height: 9),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : _cleanLocalBuildStorage,
+              icon: _cleaningBuildStorage
+                  ? const SizedBox(
+                      width: 17, height: 17,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.cleaning_services_rounded),
+              label: Text(_cleaningBuildStorage
+                  ? 'جارٍ تنظيف مخلفات البناء...'
+                  : 'تنظيف مخلفات البناء وتحرير المساحة'),
+            ),
+          ),
+          if (_fullBuildLog.isNotEmpty) ...[
+            const SizedBox(height: 9),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+              onPressed: _openLocalBuildLogScreen,
+              icon: const Icon(Icons.article_outlined),
+              label: const Text('فتح سجل البناء المحلي في شاشة منفصلة'),
+            )),
+          ],
+          if (!debugVerified && engineInstalled) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: busy ? null : _probeLocalBuildEngine,
@@ -1945,7 +2076,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               label: const Text('اختبار المحرك وبناء APK تجريبي'),
             ),
           ],
-          if (!engineReady && env?.deviceSupported == true) ...[
+          if (!engineInstalled && env?.deviceSupported == true) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: busy ? null : _installLocalBuildEngine,
@@ -2008,25 +2139,20 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                     );
                   }),
                 ],
-                if (_localBuildLog.isNotEmpty) ...[
+                if (_fullBuildLog.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Row(children: [
-                    const Expanded(child: Text('سجل البناء', style: TextStyle(
-                        color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
+                    Expanded(child: Text(
+                      _localBuildRunning ? 'سجل البناء المحلي — مباشر' : 'سجل البناء المحلي',
+                      style: const TextStyle(color: Colors.white, fontSize: 11,
+                          fontWeight: FontWeight.w800))),
                     IconButton(onPressed: _openBuildAnalysis,
+                        tooltip: 'تحليل سجل البناء المحلي',
                         icon: const Icon(Icons.analytics_outlined, size: 18)),
-                    IconButton(onPressed: _copyLog,
+                    IconButton(onPressed: _copyLocalBuildLog,
+                        tooltip: 'نسخ سجل Flutter المحلي الكامل فقط',
                         icon: const Icon(Icons.copy_rounded, size: 18)),
                   ]),
-                  Container(
-                    constraints: const BoxConstraints(maxHeight: 170),
-                    width: double.infinity, padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: Colors.black26,
-                        borderRadius: BorderRadius.circular(11)),
-                    child: SingleChildScrollView(child: SelectableText(_localBuildLog,
-                        style: const TextStyle(fontFamily: 'monospace',
-                            fontSize: 10, color: Colors.white70))),
-                  ),
                 ],
               ],
             ),
@@ -2204,8 +2330,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           title: const Text('بناء ومعاينة Flutter',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           actions: [
-            IconButton(onPressed: _copyLog, icon: const Icon(Icons.copy_rounded),
-              tooltip: 'نسخ سجل البناء'),
+            if (_selectedBuildTab == 1)
+              IconButton(onPressed: _copyGitHubBuildLog,
+                icon: const Icon(Icons.copy_rounded),
+                tooltip: 'نسخ سجل GitHub Actions فقط'),
           ],
         ),
         body: LayoutBuilder(
@@ -2556,6 +2684,98 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+
+class LocalBuildLogScreen extends StatelessWidget {
+  const LocalBuildLogScreen({
+    super.key,
+    required this.projectName,
+    required this.log,
+    required this.onCopy,
+  });
+
+  final String projectName;
+  final ValueListenable<String> log;
+  final Future<void> Function() onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    const background = Color(0xFF070812);
+    const cyan = Color(0xFF38BDF8);
+    return Scaffold(
+      backgroundColor: background,
+      appBar: AppBar(
+        title: const Text('سجل البناء المحلي'),
+        backgroundColor: background,
+        actions: [
+          IconButton(
+            tooltip: 'نسخ سجل البناء المحلي فقط',
+            onPressed: onCopy,
+            icon: const Icon(Icons.copy_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                const Icon(Icons.memory_rounded, color: cyan, size: 18),
+                const SizedBox(width: 8),
+                Expanded(child: Text(projectName,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white,
+                        fontWeight: FontWeight.w800, fontSize: 13))),
+                const Text('تحديث تلقائي', style: TextStyle(color: cyan, fontSize: 10)),
+              ]),
+              const SizedBox(height: 10),
+              const Text(
+                'هذا السجل خاص ببناء Flutter المحلي على الهاتف، ولا يحتوي سجلات GitHub Actions أو فحوصات المحرك.',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11,
+                    height: 1.45),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0B1020),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0x3338BDF8)),
+                  ),
+                  child: ValueListenableBuilder<String>(
+                    valueListenable: log,
+                    builder: (context, value, _) => SingleChildScrollView(
+                      reverse: true,
+                      child: SelectableText(
+                        value.isEmpty ? 'لم يبدأ أي بناء محلي بعد.' : value,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          height: 1.5,
+                          color: Color(0xFFE2E8F0),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: onCopy,
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('نسخ سجل البناء المحلي'),
+              ),
+            ],
+          ),
         ),
       ),
     );
