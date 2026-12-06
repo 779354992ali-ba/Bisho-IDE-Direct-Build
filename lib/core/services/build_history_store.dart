@@ -59,7 +59,8 @@ class BuildHistoryStore {
     final temp = File('${file.path}.tmp');
     if (await temp.exists()) {
       final bytes = await temp.length();
-      if (await temp.delete()) freedBytes += bytes;
+      await temp.delete();
+      freedBytes += bytes;
     }
     if (!await file.exists()) return freedBytes;
     final before = await file.length();
