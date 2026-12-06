@@ -1750,14 +1750,14 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                 gradient: LinearGradient(
                   colors: [
                     (engineReady ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .22),
-                    (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .06),
+                    (engineReady ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .06),
                   ],
                 ),
                 borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: (ready
+                border: Border.all(color: (engineReady
                     ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .65)),
                 boxShadow: [BoxShadow(
-                  color: (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24))
+                  color: (engineReady ? const Color(0xFF34D399) : const Color(0xFFFBBF24))
                       .withValues(alpha: .12),
                   blurRadius: 12, offset: const Offset(0, 4),
                 )],
@@ -1891,12 +1891,12 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             decoration: BoxDecoration(
               color: canStartBuild ? const Color(0xFF0B3028) : const Color(0xFF302719),
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: ready
+              border: Border.all(color: canStartBuild
                   ? const Color(0x5534D399) : const Color(0x55FBBF24)),
             ),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(ready ? Icons.verified_rounded : Icons.info_outline_rounded,
-                  color: ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
+              Icon(canStartBuild ? Icons.verified_rounded : Icons.info_outline_rounded,
+                  color: canStartBuild ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
                   size: 18),
               const SizedBox(width: 8),
               Expanded(child: Text(reason, style: const TextStyle(
@@ -1940,7 +1940,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             label: Text(_localBuildRunning ? 'جارٍ إنشاء APK...' : 'ابدأ البناء المحلي',
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
           )),
-          if (!debugVerified && engineReady) ...[
+          if (!debugVerified && engineInstalled) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: busy ? null : _probeLocalBuildEngine,
@@ -1948,7 +1948,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               label: const Text('اختبار المحرك وبناء APK تجريبي'),
             ),
           ],
-          if (!engineReady && env?.deviceSupported == true) ...[
+          if (!engineInstalled && env?.deviceSupported == true) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: busy ? null : _installLocalBuildEngine,
