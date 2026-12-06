@@ -78,6 +78,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   bool _probingLocalEngine = false;
   StreamSubscription<LocalBuildProgress>? _localBuildSubscription;
   bool _localBuildRunning = false;
+  bool _cleaningBuildStorage = false;
   int _buildProgressStageIndex = 0;
   int _buildProgressPercent = 0;
   String _buildProgressMessage = 'بانتظار بدء العملية';
@@ -407,6 +408,66 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       await _recordBuildHistory(success: buildSucceeded);
       if (mounted) setState(() => _localBuildRunning = false);
       await _inspectLocalBuildEnvironment();
+    }
+  }
+
+  String _formatCleanedBytes(int bytes) {
+    if (bytes >= 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+    }
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    return '$bytes بايت';
+  }
+
+  Future<void> _cleanLocalBuildStorage() async {
+    if (_localBuildRunning || _cleaningBuildStorage || _engineInstalling ||
+        _alpineInstalling || _probingLocalEngine) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تنظيف مخلفات البناء'),
+        content: const Text(
+          'سيحذف التطبيق نسخ المشاريع المرحلية القديمة، وملفات البناء الفاشل، '
+          'وذاكرة Gradle وPub وملفات PRoot المؤقتة. قد يعيد تنزيل بعض الاعتمادات '
+          'في البناء القادم. سيحتفظ بمشاريعك الأصلية، والمحرك وRootFS، وملفات '
+          'إثبات المحرك، ومفتاح التوقيع وملفات APK المحفوظة في مجلد المشروع.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.cleaning_services_rounded),
+            label: const Text('تنظيف الآن'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _cleaningBuildStorage = true);
+    try {
+      final report = await _localBuildRunner.cleanStorage();
+      final rawBytes = report['freedBytes'];
+      var freedBytes = rawBytes is num ? rawBytes.toInt() : 0;
+      final rawItems = report['removedItems'];
+      final removedItems = rawItems is num ? rawItems.toInt() : 0;
+      final history = await _ensureBuildHistoryStore();
+      if (history != null) freedBytes += await history.removeFailedEntries();
+      await _inspectLocalBuildEnvironment();
+      if (!mounted) return;
+      _showMessage(
+        'اكتمل التنظيف: تم تحرير ${_formatCleanedBytes(freedBytes)} '
+        'من ${removedItems} عنصرًا مؤقتًا. المحرك وRootFS محفوظان.',
+      );
+    } catch (error) {
+      if (mounted) _showMessage('تعذر تنظيف مخلفات البناء: $error');
+    } finally {
+      if (mounted) setState(() => _cleaningBuildStorage = false);
     }
   }
 
@@ -1726,7 +1787,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     final storageReady = env?.hasSufficientStorage == true;
     final canStartBuild = env?.canBuildLocally == true && hasProject;
     final busy = _engineInstalling || _alpineInstalling || _localBuildRunning ||
-        _probingLocalEngine || _checkingLocalBuild;
+        _cleaningBuildStorage || _probingLocalEngine || _checkingLocalBuild;
     final reason = env == null || _checkingLocalBuild
         ? 'جارٍ فحص بيئة البناء المحلية.'
         : !env.deviceSupported
@@ -1983,6 +2044,22 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             label: Text(_localBuildRunning ? 'جارٍ إنشاء APK...' : 'ابدأ البناء المحلي',
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
           )),
+          const SizedBox(height: 9),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : _cleanLocalBuildStorage,
+              icon: _cleaningBuildStorage
+                  ? const SizedBox(
+                      width: 17, height: 17,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.cleaning_services_rounded),
+              label: Text(_cleaningBuildStorage
+                  ? 'جارٍ تنظيف مخلفات البناء...'
+                  : 'تنظيف مخلفات البناء وتحرير المساحة'),
+            ),
+          ),
           if (_fullBuildLog.isNotEmpty) ...[
             const SizedBox(height: 9),
             SizedBox(width: double.infinity, child: OutlinedButton.icon(
