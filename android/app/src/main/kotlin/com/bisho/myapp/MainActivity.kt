@@ -2085,7 +2085,7 @@ class MainActivity : FlutterActivity() {
                 "-b", "${networkOverlay.hosts.absolutePath}:/etc/hosts",
                 "-b", "${project.absolutePath}:/workspace/project",
                 "-b", "${persistentHome.absolutePath}:/bisho-home",
-                "-w", "/workspace/project", "/bin/sh", "-lc",
+                "-w", "/workspace/project", "/bin/sh", "-c",
                 "set -eu; export HOME=/bisho-home; export TMPDIR=/tmp; export PUB_CACHE=/bisho-home/.pub-cache; export GRADLE_USER_HOME=/bisho-home/.gradle; " +
                     "export JAVA_HOME=${shellQuote(javaHome)}; export ANDROID_HOME=${shellQuote(sdkPath)}; " +
                     "export ANDROID_SDK_ROOT=${shellQuote(sdkPath)}; export PATH=${shellQuote("/bisho-home/bin:$flutterBin:$javaBin:$sdkTools:$sdkPlatformTools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")}; " +
@@ -2151,7 +2151,7 @@ class MainActivity : FlutterActivity() {
                 "-b", "${networkOverlay.hosts.absolutePath}:/etc/hosts",
                 "-b", "${persistentHome.absolutePath}:/bisho-home",
                 "-b", "${project.absolutePath}:/workspace/project",
-                "/bin/sh", "-lc", verifyScript
+                "/bin/sh", "-c", verifyScript
             )
             for (hostPath in listOf("/dev", "/proc")) {
                 if (File(hostPath).exists()) verifyCommand.addAll(4, listOf("-b", hostPath))
@@ -2507,7 +2507,7 @@ class MainActivity : FlutterActivity() {
             "-b", "${networkOverlay.hosts.absolutePath}:/etc/hosts",
             "-b", "${smokeRoot.absolutePath}:/bisho-engine-smoke",
             "-b", "${persistentHome.absolutePath}:/bisho-home",
-            "/bin/sh", "-lc", script
+            "/bin/sh", "-c", script
         )
         for (hostPath in listOf("/dev", "/proc")) {
             if (File(hostPath).exists()) command.addAll(4, listOf("-b", hostPath))
