@@ -2086,7 +2086,7 @@ class MainActivity : FlutterActivity() {
                 "-b", "${project.absolutePath}:/workspace/project",
                 "-b", "${persistentHome.absolutePath}:/bisho-home",
                 "-w", "/workspace/project", "/bin/sh", "-c",
-                "set -eu; export HOME=/bisho-home; export TMPDIR=/tmp; export PUB_CACHE=/bisho-home/.pub-cache; export GRADLE_USER_HOME=/bisho-home/.gradle; " +
+                "set -eu; CURRENT_STAGE='تهيئة بيئة البناء'; trap 'bisho_rc=$?; if [ \"$bisho_rc\" -ne 0 ]; then printf \"BISHO_STAGE_FAILURE: %s (exit %s)\\n\" \"$CURRENT_STAGE\" \"$bisho_rc\"; fi' EXIT; echo 'BISHO_STAGE: تهيئة بيئة البناء'; export HOME=/bisho-home; export TMPDIR=/tmp; export PUB_CACHE=/bisho-home/.pub-cache; export GRADLE_USER_HOME=/bisho-home/.gradle; " +
                     "export JAVA_HOME=${shellQuote(javaHome)}; export ANDROID_HOME=${shellQuote(sdkPath)}; " +
                     "export ANDROID_SDK_ROOT=${shellQuote(sdkPath)}; export PATH=${shellQuote("/bisho-home/bin:$flutterBin:$javaBin:$sdkTools:$sdkPlatformTools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")}; " +
                     "CURRENT_STAGE='فحص ملفات Flutter وJava وAndroid SDK'; echo 'BISHO_STAGE: فحص ملفات Flutter وJava وAndroid SDK'; " +
@@ -2108,11 +2108,13 @@ class MainActivity : FlutterActivity() {
                     "if grep -q '^android.aapt2FromMavenOverride=' /bisho-home/.gradle/gradle.properties 2>/dev/null; then " +
                     "sed -i \"s|^android.aapt2FromMavenOverride=.*|android.aapt2FromMavenOverride=\$TOOLS/aapt2|\" /bisho-home/.gradle/gradle.properties; " +
                     "else printf 'android.aapt2FromMavenOverride=%s\n' \"\$TOOLS/aapt2\" >> /bisho-home/.gradle/gradle.properties; fi; " +
-                    "${shellQuote(flutterGuest)} --version; ${shellQuote(javaGuest)} -version; " +
-                    "${shellQuote(flutterGuest)} precache --android; " +
+                    "CURRENT_STAGE='flutter --version'; echo 'BISHO_STAGE: flutter --version'; ${shellQuote(flutterGuest)} --version; " +
+                    "CURRENT_STAGE='java -version'; echo 'BISHO_STAGE: java -version'; ${shellQuote(javaGuest)} -version; " +
+                    "CURRENT_STAGE='flutter precache --android'; echo 'BISHO_STAGE: flutter precache --android'; ${shellQuote(flutterGuest)} precache --android; " +
                     aotPreflight +
-                    "rm -f /workspace/project/${apkRelativePath}; " +
-                    "${shellQuote(flutterGuest)} pub get; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
+                    "CURRENT_STAGE='حذف APK قديم من مساحة البناء المؤقتة'; rm -f /workspace/project/${apkRelativePath}; " +
+                    "CURRENT_STAGE='flutter pub get'; echo 'BISHO_STAGE: flutter pub get'; ${shellQuote(flutterGuest)} pub get; " +
+                    "CURRENT_STAGE='flutter build apk'; echo 'BISHO_STAGE: flutter build apk'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
                     "APK=/workspace/project/${apkRelativePath}; test -s \"\$APK\"; " +
                     "test -x \"\$TOOLS/apksigner\"; \"\$TOOLS/apksigner\" verify --verbose \"\$APK\"; " +
                     "BADGING=\$(\"\$TOOLS/aapt2\" dump badging \"\$APK\"); printf '%s\n' \"\$BADGING\" | grep -q '^package:'"
@@ -2133,7 +2135,7 @@ class MainActivity : FlutterActivity() {
             process = runningBuild
             activeBuildProcess = runningBuild
             val exitCode = waitForBuildProcess(runningBuild, 60, TimeUnit.MINUTES, "البناء المحلي")
-            if (exitCode != 0) throw IllegalStateException("فشل Flutter build برمز خروج $exitCode. راجع سجل البناء.")
+            if (exitCode != 0) throw IllegalStateException("فشلت المرحلة التي تسبق علامة BISHO_STAGE_FAILURE في سجل البناء المحلي (رمز خروج $exitCode).")
             val apk = File(project, apkRelativePath)
             if (!apk.isFile || apk.length() < 64L * 1024L) {
                 throw IllegalStateException("لم ينتج البناء ملف APK بالحجم المتوقع؛ الملف مفقود أو أصغر من الحد الأدنى.")
