@@ -22,11 +22,12 @@ class StorageUsage {
   }
 }
 
-/// Device and toolchain diagnostics for the on-device build feature.
+/// Device and toolchain diagnostics for the on-device Flutter build feature.
 ///
-/// A local build is reported as available only after the native layer confirms
-/// an executable, compatible toolchain. A manifest or downloaded files alone
-/// are never sufficient proof.
+/// A local Debug build is ready after the Flutter toolchain is installed,
+/// supported on this device, and has passed the real device-side Debug APK
+/// probe. The separate Alpine language-runtime environment and Release/AOT
+/// proof are optional capabilities and must not block Debug builds.
 class LocalBuildEnvironment {
   const LocalBuildEnvironment({
     required this.deviceAbi,
@@ -50,8 +51,10 @@ class LocalBuildEnvironment {
   final int availableBytes;
   final List<StorageUsage> storageBreakdown;
   final bool engineInstalled;
+  /// Status of the separate Alpine language-runtime environment only.
   final bool alpineRootfsInstalled;
   final bool deviceSupported;
+  /// Kept for diagnostics; currently represents the Release verification proof.
   final bool runtimeVerified;
   final bool debugBuildVerified;
   final bool releaseBuildVerified;
@@ -72,6 +75,13 @@ class LocalBuildEnvironment {
     final runtimeVerified = map['runtimeVerified'] == true;
     final debugBuildVerified = map['debugBuildVerified'] == true;
     final releaseBuildVerified = map['releaseBuildVerified'] == true;
+    // Match native Debug readiness. Alpine belongs to the independent language
+    // runtime installer, while runtimeVerified is the separate Release proof.
+    // Neither is a prerequisite for a verified local Flutter Debug build.
+    final canBuildLocally = map['canBuildLocally'] == true &&
+        engineInstalled &&
+        deviceSupported &&
+        debugBuildVerified;
     return LocalBuildEnvironment(
       deviceAbi: map['deviceAbi']?.toString() ?? 'غير معروف',
       androidVersion: _readInt(map['androidVersion']),
@@ -93,17 +103,7 @@ class LocalBuildEnvironment {
               : const <Object?>[])
           .map((item) => item.toString())
           .toList(growable: false),
-      // This flag is deliberately fail-closed. A manifest is not an
-      // end-to-end build test and cannot enable the build button.
-      // Match the native preflight exactly: Alpine is part of the engine
-      // bundle, and a successful Debug device build is the required proof.
-      // Release verification must not be required to enable the first build.
-      canBuildLocally: map['canBuildLocally'] == true &&
-          engineInstalled &&
-          alpineRootfsInstalled &&
-          deviceSupported &&
-          runtimeVerified &&
-          debugBuildVerified,
+      canBuildLocally: canBuildLocally,
       message: map['message']?.toString() ?? 'تعذر تحديد حالة بيئة البناء.',
     );
   }

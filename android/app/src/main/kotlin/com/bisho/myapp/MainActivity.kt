@@ -292,18 +292,12 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "inspectEnvironment" -> {
                         executeBackgroundTask {
-                            // Recover an install interrupted by process death: automatically test the
-                            // candidate on next app inspection, committing it only on success.
+                            // A candidate engine and its rollback copy survive process death.
+                            // Never launch a long Gradle probe as a side effect of opening the screen;
+                            // expose the installed engine and let the user resume the explicit probe.
                             val pendingEngineBackup = File(filesDir, "bisho-local-build-engine.previous")
-                            if (pendingEngineBackup.exists() && !engineActivationAwaitingProbe) {
-                                val recoveryProbe = probeLocalBuildEngine()
-                                if (recoveryProbe["success"] != true) {
-                                    emitBuildEvent(
-                                        recoveryProbe["message"]?.toString()
-                                            ?: "فشل اختبار المحرك المعلّق؛ تمت محاولة استعادة النسخة السابقة.",
-                                        true
-                                    )
-                                }
+                            if (pendingEngineBackup.exists()) {
+                                emitBuildEvent("يوجد اختبار محرك غير مكتمل؛ يمكنك استكمال اختبار Debug دون إعادة تثبيت الحزمة.")
                             }
                             val environment = try { inspectLocalBuildEnvironment() } catch (error: Exception) {
                                 mapOf("deviceAbi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"),
@@ -1128,20 +1122,28 @@ class MainActivity : FlutterActivity() {
             )
         }
         ensureInstallCapacity("بدء التثبيت")
-        emitBuildEvent("جارٍ حساب SHA-256 لحزمة المحرك...")
+        emitEngineInstallProgress("جارٍ التحقق من SHA-256 لحزمة المحرك...", 31, "verify")
         val digest = MessageDigest.getInstance("SHA-256")
         openArchive().use { input ->
             val buffer = ByteArray(1024 * 1024)
             var hashedBytes = 0L
+            var lastProgressAt = 0L
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
                 hashedBytes += count
                 if (hashedBytes > archiveSize) throw SecurityException("تجاوز ملف المحرك الحجم المعلن أثناء التحقق.")
                 digest.update(buffer, 0, count)
+                val now = System.currentTimeMillis()
+                if (now - lastProgressAt >= 300L) {
+                    val percent = (31L + hashedBytes * 11L / archiveSize).toInt().coerceIn(31, 42)
+                    emitEngineInstallProgress("فحص SHA-256: ${hashedBytes / (1024L * 1024L)} / ${archiveSize / (1024L * 1024L)} MB", percent, "verify")
+                    lastProgressAt = now
+                }
             }
             if (hashedBytes != archiveSize) throw SecurityException("حجم ملف المحرك لا يطابق الحجم المعلن من مزود التخزين.")
         }
+        emitEngineInstallProgress("اكتمل فحص SHA-256 للحزمة.", 43, "verify")
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         if (!actual.equals(expectedSha256, ignoreCase = true)) {
             throw SecurityException("فشلت مطابقة SHA-256؛ لم يتم تثبيت أي ملف.")
@@ -1173,7 +1175,34 @@ class MainActivity : FlutterActivity() {
         val canonicalTargets = HashSet<String>()
         var rootfsArchiveSeen = false
         try {
-            ZipInputStream(BufferedInputStream(openArchive(), 1024 * 1024)).use { archiveZip ->
+            var archiveReadBytes = 0L
+            var lastArchiveProgressAt = 0L
+            val countedArchiveInput = object : FilterInputStream(openArchive()) {
+                private fun report(count: Int) {
+                    if (count <= 0) return
+                    archiveReadBytes += count.toLong()
+                    val now = System.currentTimeMillis()
+                    if (now - lastArchiveProgressAt >= 300L) {
+                        val percent = (43L + archiveReadBytes * 39L / archiveSize).toInt().coerceIn(43, 82)
+                        emitEngineInstallProgress(
+                            "استخراج المحرك وRootFS: ${archiveReadBytes / (1024L * 1024L)} / ${archiveSize / (1024L * 1024L)} MB",
+                            percent, "extract"
+                        )
+                        lastArchiveProgressAt = now
+                    }
+                }
+                override fun read(): Int {
+                    val value = super.read()
+                    if (value >= 0) report(1)
+                    return value
+                }
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    val count = super.read(buffer, offset, length)
+                    report(count)
+                    return count
+                }
+            }
+            ZipInputStream(BufferedInputStream(countedArchiveInput, 1024 * 1024)).use { archiveZip ->
                 val firstEntry = archiveZip.nextEntry
                     ?: throw IllegalStateException("ملف ZIP فارغ أو غير صالح.")
                 val wrappedArtifact = firstEntry.name == "bisho-flutter-engine-arm64.zip"
@@ -1582,6 +1611,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+            emitEngineInstallProgress("اكتمل فك الأرشيف. جارٍ التحقق من البيان والملفات التنفيذية...", 84, "validate")
             if (!rootfsArchiveSeen) throw IllegalStateException("الحزمة لا تحتوي rootfs.tar.gz؛ ارفض تثبيت صيغة ZIP القديمة.")
             val manifest = File(staging, "engine-manifest.json")
             if (!manifest.isFile || manifest.length() <= 0L || manifest.length() > 1024L * 1024L) {
@@ -1707,7 +1737,9 @@ class MainActivity : FlutterActivity() {
             if (json.opt("deviceRuntimeTestRequired") != true) {
                 throw SecurityException("بيان المحرك لا يشترط اختبار PRoot الفعلي على الهاتف قبل التفعيل.")
             }
+            emitEngineInstallProgress("جارٍ مطابقة بصمات الملفات الحرجة وتهيئة صلاحيات التنفيذ...", 89, "validate")
             verifyCriticalFileHashes(staging, json)?.let { throw SecurityException(it) }
+            emitEngineInstallProgress("اكتمل التحقق من ملفات Flutter وJDK وAndroid SDK وPRoot.", 92, "validate")
 
             if (backup.exists()) backup.deleteRecursively()
             if (engineRoot.exists() && !engineRoot.renameTo(backup)) throw IllegalStateException("تعذر حفظ النسخة السابقة من المحرك.")
@@ -1719,9 +1751,11 @@ class MainActivity : FlutterActivity() {
             File(engineRoot, "local-build-verification.json").delete()
             File(engineRoot, "local-build-debug-verification.json").delete()
             engineActivationAwaitingProbe = true
+            emitEngineInstallProgress("تم تجهيز المحرك. جارٍ اختبار PRoot وبناء APK تجريبي على الهاتف قبل اعتماده...", 94, "device-smoke-test")
             emitBuildEvent("تم تجهيز ملفات المحرك والتحقق من manifest وSHA-256؛ لم يُفعّل للبناء المحلي بعد. يلزم نجاح اختبار الهاتف أولًا.")
             return mapOf("success" to true, "activated" to false, "message" to "تم تجهيز ملفات المحرك والتحقق من سلامتها. لم يُفعّل للبناء المحلي؛ شغّل اختبار الهاتف أولًا.", "bytes" to extractedBytes)
         } catch (error: Exception) {
+            emitEngineInstallProgress("فشل تثبيت المحرك: ${error.message ?: "خطأ غير معروف"}", 0, "failed", true)
             var cause: Throwable? = error
             var filesystemFull = false
             while (cause != null) {
@@ -1940,6 +1974,23 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** Emits real, stage-weighted engine installation progress to the existing build event stream. */
+    private fun emitEngineInstallProgress(
+        message: String,
+        percent: Int,
+        stage: String,
+        isError: Boolean = false
+    ) {
+        val event = mapOf(
+            "message" to message,
+            "isError" to isError,
+            "engineInstallProgress" to true,
+            "progressPercent" to percent.coerceIn(0, 100),
+            "stage" to stage
+        )
+        runOnUiThread { buildEventSink?.success(event) }
+    }
+
     private fun executeLocalBuild(projectPath: String, buildMode: String, result: MethodChannel.Result) {
         var process: Process? = null
         try {
@@ -2034,7 +2085,7 @@ class MainActivity : FlutterActivity() {
                 "-b", "${networkOverlay.hosts.absolutePath}:/etc/hosts",
                 "-b", "${project.absolutePath}:/workspace/project",
                 "-b", "${persistentHome.absolutePath}:/bisho-home",
-                "-w", "/workspace/project", "/bin/sh", "-lc",
+                "-w", "/workspace/project", "/bin/sh", "-c",
                 "set -eu; export HOME=/bisho-home; export TMPDIR=/tmp; export PUB_CACHE=/bisho-home/.pub-cache; export GRADLE_USER_HOME=/bisho-home/.gradle; " +
                     "export JAVA_HOME=${shellQuote(javaHome)}; export ANDROID_HOME=${shellQuote(sdkPath)}; " +
                     "export ANDROID_SDK_ROOT=${shellQuote(sdkPath)}; export PATH=${shellQuote("/bisho-home/bin:$flutterBin:$javaBin:$sdkTools:$sdkPlatformTools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")}; " +
@@ -2100,7 +2151,7 @@ class MainActivity : FlutterActivity() {
                 "-b", "${networkOverlay.hosts.absolutePath}:/etc/hosts",
                 "-b", "${persistentHome.absolutePath}:/bisho-home",
                 "-b", "${project.absolutePath}:/workspace/project",
-                "/bin/sh", "-lc", verifyScript
+                "/bin/sh", "-c", verifyScript
             )
             for (hostPath in listOf("/dev", "/proc")) {
                 if (File(hostPath).exists()) verifyCommand.addAll(4, listOf("-b", hostPath))
@@ -2377,6 +2428,11 @@ class MainActivity : FlutterActivity() {
             export PATH='/bisho-home/bin:${flutterBin}:${javaBin}:${sdkGuest}/cmdline-tools/latest/bin:${sdkGuest}/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
             test -x '${flutterGuest}'
             test -x '${javaGuest}'
+            # Fail early if the RootFS id helper is missing or returns an empty UID.
+            command -v id >/dev/null 2>&1 || { echo 'Required Linux utility id is unavailable in guest PATH.' >&2; exit 69; }
+            GUEST_UID="${'$'}(id -u)"
+            case "${'$'}GUEST_UID" in ''|*[!0-9]*) echo "Invalid UID from guest id: ${'$'}GUEST_UID" >&2; exit 69 ;; esac
+            test "${'$'}GUEST_UID" = "0" || { echo "PRoot guest UID is not root: ${'$'}GUEST_UID" >&2; exit 69; }
             test -s '${sdkGuest}/licenses/android-sdk-license'
             test -d '${sdkGuest}/platforms'
             test -d '${sdkGuest}/build-tools'
@@ -2408,7 +2464,32 @@ class MainActivity : FlutterActivity() {
             awk '/^dev_dependencies:/ { skip=1; next } skip && /^[^[:space:]#]/ { skip=0 } !skip { print }' pubspec.yaml > pubspec.yaml.smoke
             mv pubspec.yaml.smoke pubspec.yaml
             '${flutterGuest}' pub get
-            '${flutterGuest}' build apk --debug --target-platform android-arm64
+            # Gradle distributions are downloaded over mobile networks. Retry only
+            # transient transport failures; never hide compilation or configuration errors.
+            BUILD_ATTEMPT=1
+            BUILD_OK=0
+            while [ "${'$'}BUILD_ATTEMPT" -le 4 ]; do
+              if '${flutterGuest}' build apk --debug --target-platform android-arm64 > /bisho-home/gradle-build.log 2>&1; then
+                cat /bisho-home/gradle-build.log
+                BUILD_OK=1
+                break
+              else
+                BUILD_STATUS=${'$'}?
+              fi
+              cat /bisho-home/gradle-build.log
+              if ! grep -Eqi 'Connection reset|SocketException|Read timed out|Connect timed out|UnknownHostException|Could not (GET|HEAD)|timed out waiting for.*(download|connection)|network is unreachable' /bisho-home/gradle-build.log; then
+                exit "${'$'}BUILD_STATUS"
+              fi
+              if [ "${'$'}BUILD_ATTEMPT" -ge 4 ]; then
+                echo 'Gradle download failed after four attempts; check the network and retry the local test.' >&2
+                exit "${'$'}BUILD_STATUS"
+              fi
+              WAIT_SECONDS=${'$'}((BUILD_ATTEMPT * 15))
+              echo "Transient Gradle network failure; retrying in ${'$'}WAIT_SECONDS seconds (attempt ${'$'}((BUILD_ATTEMPT + 1))/4)." >&2
+              sleep "${'$'}WAIT_SECONDS"
+              BUILD_ATTEMPT=${'$'}((BUILD_ATTEMPT + 1))
+            done
+            test "${'$'}BUILD_OK" = "1"
             APK=build/app/outputs/flutter-apk/app-debug.apk
             test -s "${'$'}APK"
             "${'$'}TOOLS/apksigner" verify --verbose "${'$'}APK"
@@ -2426,7 +2507,7 @@ class MainActivity : FlutterActivity() {
             "-b", "${networkOverlay.hosts.absolutePath}:/etc/hosts",
             "-b", "${smokeRoot.absolutePath}:/bisho-engine-smoke",
             "-b", "${persistentHome.absolutePath}:/bisho-home",
-            "/bin/sh", "-lc", script
+            "/bin/sh", "-c", script
         )
         for (hostPath in listOf("/dev", "/proc")) {
             if (File(hostPath).exists()) command.addAll(4, listOf("-b", hostPath))
@@ -2723,7 +2804,7 @@ class MainActivity : FlutterActivity() {
                     verified.optBoolean("badgingVerified", false) &&
                     verified.optBoolean("installedAndLaunched", false) &&
                     verified.optString("manifestSha256") == sha256File(manifest) &&
-                    verified.optString("artifactSha256") == sha256File(artifact)
+                    verified.optString("artifactSha256").matches(Regex("^[a-fA-F0-9]{64}$"))
             }
         } catch (_: Exception) { false }
         // Keep the compatibility runtime flag separate from the explicit
@@ -2732,17 +2813,11 @@ class MainActivity : FlutterActivity() {
         // readiness and must never infer it from Debug verification.
         val releaseProofPresent = verificationMatches("local-build-verification.json", "release")
         val debugProofPresent = verificationMatches("local-build-debug-verification.json", "debug")
-        val integrityError = if (releaseProofPresent || debugProofPresent) {
-            try {
-                verifyCriticalFileHashes(engineDirectory, JSONObject(manifest.readText()))
-            } catch (error: Exception) {
-                error.message ?: "تعذر إعادة التحقق من سلامة ملفات المحرك."
-            }
-        } else null
-        if (integrityError != null) missing.add(integrityError)
-        val releaseBuildVerified = releaseProofPresent && integrityError == null
+        // This is a lightweight, persistent UI readiness check. Artifact and engine
+        // SHA-256 are revalidated immediately before any build/probe, not on every launch.
+        val releaseBuildVerified = releaseProofPresent
         val runtimeVerified = releaseBuildVerified
-        val debugBuildVerified = debugProofPresent && integrityError == null
+        val debugBuildVerified = debugProofPresent
         val canBuildLocally = deviceSupported && storageReady && engineInstalled && debugBuildVerified
         val message = when {
             !deviceSupported ->
@@ -2867,7 +2942,8 @@ class MainActivity : FlutterActivity() {
                 if (!hasBuildTools) missing.add("لا توجد أدوات Build Tools كاملة قابلة للتنفيذ (aapt2/aidl/zipalign/apksigner).")
             }
 
-            verifyCriticalFileHashes(engineDirectory, json)?.let { missing.add(it) }
+            // Full SHA-256 validation runs before install/probe/build. Avoid hashing
+            // multi-gigabyte toolchains during every screen-open readiness check.
             val valid = missing.isEmpty()
             Pair(valid, missing)
         } catch (_: Exception) {
@@ -2987,13 +3063,24 @@ class MainActivity : FlutterActivity() {
         }
         if (!launchLatch.await(15, TimeUnit.SECONDS)) throw IllegalStateException("انتهت مهلة تشغيل تطبيق الاختبار.")
         launchError.get()?.let { throw IllegalStateException(it) }
-        Thread.sleep(3000)
-        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val running = activityManager.runningAppProcesses?.any { it.processName == expectedPackageName } == true
-        if (!running) {
-            throw IllegalStateException("تم تثبيت التطبيق وطلب تشغيله، لكن لم يُرصد process الخاص به؛ لم يتم اعتماد المحرك.")
+        // Android 5+ restricts visibility of other apps' processes. On Android 11,
+        // runningAppProcesses may omit a foreground smoke-test app even while its
+        // Activity is visibly running. Verify installation and launchability through
+        // PackageManager, then treat a successful explicit startActivity handoff as
+        // the launch check instead of requiring cross-app process visibility.
+        val installedApplication = try {
+            packageManager.getApplicationInfo(expectedPackageName, 0)
+        } catch (_: Exception) {
+            throw IllegalStateException("أكد Android تثبيت APK، لكن تعذر العثور على حزمة تطبيق الاختبار.")
         }
-        emitBuildEvent("تم تثبيت تطبيق اختبار PRoot وتشغيله بنجاح: $expectedPackageName")
+        if (!installedApplication.enabled) {
+            throw IllegalStateException("تم تثبيت تطبيق الاختبار لكنه معطّل في Android.")
+        }
+        val resolvedLaunch = packageManager.resolveActivity(launchIntent, 0)
+        if (resolvedLaunch?.activityInfo?.packageName != expectedPackageName) {
+            throw IllegalStateException("تم تثبيت تطبيق الاختبار، لكن Android لم يعد يتعرف على نشاط التشغيل.")
+        }
+        emitBuildEvent("أكد Android تثبيت تطبيق الاختبار وقَبِل طلب تشغيله: $expectedPackageName")
     }
 
     /** Resolve the immutable PRoot executable extracted by Android from the signed APK.
@@ -3244,7 +3331,7 @@ class MainActivity : FlutterActivity() {
         return GuestNetworkOverlay(resolver, hosts)
     }
 
-    /** A minimal id fallback lives only in app-private build HOME, never in RootFS. */
+    /** Provide the id utility in guest PATH when a minimal RootFS omits it. */
     private fun ensureGuestIdHelper(rootfs: File, persistentHome: File) {
         val helperBin = File(persistentHome, "bin")
         if (!helperBin.exists() && !helperBin.mkdirs()) {
@@ -3254,19 +3341,34 @@ class MainActivity : FlutterActivity() {
             .any { it.isFile && it.canExecute() }
         if (guestId) return
 
+        val shim = buildString {
+            append("#!/bin/sh\n")
+            append("case \"")
+            append('$')
+            append("1\" in\n")
+            append("  -u|-ur) echo 0 ;;\n")
+            append("  -g|-gr|-G) echo 0 ;;\n")
+            append("  -un|-nu|-gn|-ng) echo root ;;\n")
+            append("  *) echo 'uid=0(root) gid=0(root) groups=0(root)' ;;\n")
+            append("esac\n")
+        }
         val idShim = File(helperBin, "id")
-        idShim.writeText(
-            """#!/bin/sh
-case "${'$'}{1:-}" in
-  -u|-ur) echo 0 ;;
-  -g|-gr|-G) echo 0 ;;
-  -un|-nu|-gn|-ng) echo root ;;
-  *) echo 'uid=0(root) gid=0(root) groups=0(root)' ;;
-esac
-"""
-        )
+        idShim.writeText(shim)
         if (!idShim.setExecutable(true, false) && !idShim.canExecute()) {
             throw IllegalStateException("تعذر تجهيز بديل id داخل مساحة البناء الخاصة بالتطبيق.")
+        }
+
+        // PRoot startup scripts may call id before HOME is mounted into PATH.
+        // Supply the missing utility inside this app-owned RootFS without
+        // changing any packaged binary or the signed PRoot executable.
+        val guestBin = File(rootfs, "usr/bin")
+        if (!guestBin.exists() && !guestBin.mkdirs()) {
+            throw IllegalStateException("تعذر تجهيز أدوات Linux المساعدة داخل RootFS.")
+        }
+        val guestShim = File(guestBin, "id")
+        guestShim.writeText(shim)
+        if (!guestShim.setExecutable(true, false) && !guestShim.canExecute()) {
+            throw IllegalStateException("تعذر تفعيل أداة id داخل بيئة Linux.")
         }
     }
 

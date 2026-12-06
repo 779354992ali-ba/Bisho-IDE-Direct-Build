@@ -3,13 +3,25 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'alpine_rootfs_installer.dart';
+import 'local_build_runner.dart';
 
 class EngineInstallProgress {
-  const EngineInstallProgress(this.message, {this.received = 0, this.total = 0});
+  const EngineInstallProgress(this.message, {
+    this.received = 0,
+    this.total = 0,
+    this.progressPercent,
+    this.stage = '',
+    this.isError = false,
+  });
   final String message;
   final int received;
   final int total;
-  double? get fraction => total > 0 ? (received / total).clamp(0, 1).toDouble() : null;
+  final int? progressPercent;
+  final String stage;
+  final bool isError;
+  double? get fraction => progressPercent != null
+      ? (progressPercent!.clamp(0, 100) / 100).toDouble()
+      : total > 0 ? (received / total).clamp(0, 1).toDouble() : null;
 }
 
 /// Streams a user-supplied HTTPS archive to disk; Android verifies its SHA-256
@@ -23,6 +35,27 @@ class LocalBuildEngineInstaller {
   bool _downloadActive = false;
   bool _nativeInstallStarted = false;
   HttpClient? _client;
+  StreamSubscription<LocalBuildProgress>? _nativeProgressSubscription;
+
+  Future<void> _listenNativeProgress() async {
+    await _nativeProgressSubscription?.cancel();
+    _nativeProgressSubscription = LocalBuildRunner().progress.listen((event) {
+      if (!event.engineInstallProgress) return;
+      _report(EngineInstallProgress(
+        event.message.isEmpty ? 'جارٍ تجهيز المحرك...' : event.message,
+        progressPercent: event.progressPercent,
+        stage: event.stage.isEmpty ? 'install' : event.stage,
+        isError: event.isError,
+      ));
+    }, onError: (Object error) {
+      _report(EngineInstallProgress('تعذر استقبال تفاصيل تقدم تثبيت المحرك: $error'));
+    });
+  }
+
+  Future<void> _stopNativeProgress() async {
+    await _nativeProgressSubscription?.cancel();
+    _nativeProgressSubscription = null;
+  }
 
   void _report(EngineInstallProgress event) {
     if (!_controller.isClosed) _controller.add(event);
@@ -41,15 +74,48 @@ class LocalBuildEngineInstaller {
 
   Future<void> dispose() async {
     if (canCancel) await cancel();
+    await _stopNativeProgress();
     await _controller.close();
   }
 
   String _formatBytes(int value) => '${(value / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
 
+  /// Follow GitHub release-asset redirects without allowing an HTTPS downgrade.
+  Future<HttpClientResponse> _openHttpsResponse(Uri initialUri) async {
+    var currentUri = initialUri;
+    for (var attempt = 0; attempt <= 5; attempt++) {
+      if (currentUri.scheme.toLowerCase() != 'https' ||
+          currentUri.host.isEmpty || currentUri.userInfo.isNotEmpty ||
+          currentUri.hasFragment) {
+        throw HttpException('رفض رابط تحويل غير آمن أثناء تنزيل حزمة المحرك.');
+      }
+      final request = await _client!.getUrl(currentUri);
+      request.followRedirects = false;
+      request.headers.set(
+        HttpHeaders.acceptHeader,
+        'application/zip, application/octet-stream',
+      );
+      final response = await request.close();
+      const redirectCodes = <int>{301, 302, 303, 307, 308};
+      if (!redirectCodes.contains(response.statusCode)) return response;
+      final location = response.headers.value(HttpHeaders.locationHeader);
+      await response.drain<void>();
+      if (location == null || location.trim().isEmpty || attempt == 5) {
+        throw HttpException('تعذر إكمال تحويل رابط حزمة GitHub.');
+      }
+      currentUri = currentUri.resolve(location.trim());
+    }
+    throw HttpException('تجاوز رابط حزمة GitHub الحد الآمن للتحويلات.');
+  }
+
   /// Automatically run the full on-device PRoot + Flutter APK smoke test.
   /// Native code keeps the previous engine until this test passes and rolls
   /// back automatically on any failure.
   Future<void> _verifyInstalledEngine() async {
+    _report(const EngineInstallProgress(
+      'اكتمل استخراج الحزمة. جارٍ التحقق من مكونات المحرك وتجهيز اختبار الهاتف...',
+      progressPercent: 95, stage: 'validate',
+    ));
     // Alpine is a separate optional rootfs. Provision it automatically when
     // network and storage allow, but do not block Flutter's own bundled rootfs
     // smoke test if the optional Alpine mirror is unavailable.
@@ -58,7 +124,9 @@ class LocalBuildEngineInstaller {
       if (environment?['alpineRootfsInstalled'] != true) {
         final alpine = AlpineRootfsInstaller();
         await alpine.install(onProgress: (message, received, total) {
-          _report(EngineInstallProgress(message, received: received, total: total));
+          final fraction = total > 0 ? (received / total).clamp(0, 1) : 0.0;
+          _report(EngineInstallProgress(message, received: received, total: total,
+              progressPercent: 95 + (fraction * 2).round(), stage: 'optional-rootfs'));
         });
         _report(const EngineInstallProgress('تم تثبيت Alpine ARM64 والتحقق منه تلقائياً.'));
       }
@@ -70,6 +138,7 @@ class LocalBuildEngineInstaller {
 
     _report(const EngineInstallProgress(
       'اكتمل فحص المكونات. جارٍ اختبار PRoot وبناء APK تجريبي على هذا الهاتف قبل اعتماد المحرك...',
+      progressPercent: 98, stage: 'device-smoke-test',
     ));
     final result = await _channel.invokeMapMethod<Object?, Object?>('probeEngine');
     if (result?['success'] != true || result?['activated'] != true) {
@@ -80,6 +149,7 @@ class LocalBuildEngineInstaller {
     }
     _report(const EngineInstallProgress(
       'نجح اختبار PRoot وبناء APK وتثبيته وتشغيله؛ تم اعتماد المحرك تلقائياً.',
+      progressPercent: 100, stage: 'complete',
     ));
   }
 
@@ -116,12 +186,9 @@ class LocalBuildEngineInstaller {
     IOSink? sink;
     try {
       _downloadActive = true;
-      _report(const EngineInstallProgress('جارٍ الاتصال بمصدر حزمة المحرك...'));
+      _report(const EngineInstallProgress('جارٍ الاتصال بمصدر حزمة المحرك...', progressPercent: 0, stage: 'download'));
       _client = HttpClient()..connectionTimeout = const Duration(seconds: 30);
-      final request = await _client!.getUrl(uri);
-      request.followRedirects = false;
-      request.headers.set(HttpHeaders.acceptHeader, 'application/zip, application/octet-stream');
-      final response = await request.close();
+      final response = await _openHttpsResponse(uri);
       if (response.statusCode != HttpStatus.ok) {
         throw HttpException('استجاب الخادم برمز HTTP ${response.statusCode}.');
       }
@@ -150,7 +217,8 @@ class LocalBuildEngineInstaller {
         }
         sink.add(chunk);
         if (DateTime.now().difference(lastReport).inMilliseconds >= 350) {
-          _report(EngineInstallProgress('جارٍ تنزيل حزمة المحرك...', received: received, total: total));
+          _report(EngineInstallProgress('جارٍ تنزيل حزمة المحرك...', received: received, total: total,
+              progressPercent: (received * 30 / total).floor().clamp(0, 30).toInt(), stage: 'download'));
           lastReport = DateTime.now();
         }
       }
@@ -161,7 +229,8 @@ class LocalBuildEngineInstaller {
       if (_cancelled) throw StateError('أُلغي تثبيت محرك البناء.');
       _downloadActive = false;
       _nativeInstallStarted = true;
-      _report(const EngineInstallProgress('تم التنزيل. جارٍ التحقق من SHA-256 وفك الحزمة بأمان؛ لا يمكن إلغاء هذه المرحلة...'));
+      _report(const EngineInstallProgress('اكتمل تنزيل الحزمة. جارٍ التحقق من SHA-256 وفك الحزمة بأمان...', progressPercent: 30, stage: 'verify-extract'));
+      await _listenNativeProgress();
       final result = await _channel.invokeMapMethod<Object?, Object?>(
         'installEngine', {'archivePath': archive.path, 'sha256': digest},
       );
@@ -177,6 +246,7 @@ class LocalBuildEngineInstaller {
       _client?.close(force: true);
       _client = null;
       if (await archive.exists()) await archive.delete();
+      await _stopNativeProgress();
     }
   }
 
@@ -202,7 +272,8 @@ class LocalBuildEngineInstaller {
     _cancelled = false;
     _nativeInstallStarted = true;
     try {
-      _report(const EngineInstallProgress('تم اختيار الملف المحلي. جارٍ التحقق من SHA-256 واستخراج المحرك مباشرة دون نسخة مؤقتة...'));
+      _report(const EngineInstallProgress('تم اختيار الملف المحلي. جارٍ فحص الحزمة واستخراج المحرك مباشرة دون نسخة مؤقتة...', progressPercent: 1, stage: 'verify-extract'));
+      await _listenNativeProgress();
       final result = await _channel.invokeMapMethod<Object?, Object?>(
         'installEngineFromUri',
         {'archiveUri': uri.toString(), 'sha256': digest},
@@ -214,6 +285,7 @@ class LocalBuildEngineInstaller {
     } finally {
       _installing = false;
       _nativeInstallStarted = false;
+      await _stopNativeProgress();
     }
   }
 

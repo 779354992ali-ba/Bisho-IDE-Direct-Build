@@ -16,25 +16,29 @@ class EngineHealthCheck {
 
 /// Read-only health summary. It never repairs, deletes, moves, or replaces
 /// engine files; all results come from the native environment inspection.
+/// Debug build readiness is independent from optional Alpine and Release checks.
 class EngineHealthReport {
   const EngineHealthReport({
     required this.checks,
     required this.passed,
     required this.warnings,
     required this.failed,
+    required this.buildReady,
   });
 
   final List<EngineHealthCheck> checks;
   final int passed;
   final int warnings;
   final int failed;
+  final bool buildReady;
 
-  bool get isReady => failed == 0 && warnings == 0;
+  bool get isReady => buildReady && failed == 0;
 
   String get headline {
-    if (failed > 0) return 'يوجد ${failed} خللًا يحتاج إلى معالجة';
-    if (warnings > 0) return 'المحرك موجود، لكن بعض الاختبارات لم تكتمل';
-    return 'اجتازت جميع الفحوص المسجلة';
+    if (failed > 0) return 'يوجد ${failed} خللًا يمنع البناء المحلي';
+    if (!buildReady) return 'اختبار بناء Debug المحلي لم يكتمل بعد';
+    if (warnings > 0) return 'البناء المحلي جاهز؛ توجد فحوص اختيارية لم تكتمل';
+    return 'البناء المحلي جاهز واجتاز جميع الفحوص المطلوبة';
   }
 
   factory EngineHealthReport.fromEnvironment(LocalBuildEnvironment value) {
@@ -52,32 +56,29 @@ class EngineHealthReport {
         state: value.deviceSupported ? EngineCheckState.passed : EngineCheckState.failed,
       ),
       EngineHealthCheck(
-        title: 'نظام Alpine ARM64',
+        title: 'Alpine لمترجمات اللغات',
         detail: value.alpineRootfsInstalled
-            ? 'بيئة Alpine الموجودة تم تأكيدها من طبقة Android'
-            : 'لم يتم تأكيد وجود Alpine؛ لن يُعلن عن جاهزية البناء المحلي',
+            ? 'بيئة اللغات المنفصلة موجودة'
+            : 'غير مثبتة؛ لا تمنع بناء Flutter المحلي',
         state: value.alpineRootfsInstalled
             ? EngineCheckState.passed
-            : EngineCheckState.failed,
+            : EngineCheckState.warning,
       ),
       EngineHealthCheck(
-        title: 'ملفات المحرك',
+        title: 'ملفات محرك Flutter',
         detail: value.engineInstalled ? 'تم العثور على ملفات المحرك' : 'لم يتم تأكيد وجود ملفات المحرك',
         state: value.engineInstalled ? EngineCheckState.passed : EngineCheckState.failed,
       ),
       EngineHealthCheck(
-        title: 'اختبار runtime',
-        detail: value.runtimeVerified ? 'تم التحقق من تشغيل بيئة المحرك' : 'لم يتم إثبات تشغيل بيئة المحرك بعد',
-        state: value.runtimeVerified ? EngineCheckState.passed : EngineCheckState.warning,
-      ),
-      EngineHealthCheck(
-        title: 'بناء Debug',
-        detail: value.debugBuildVerified ? 'تم بناء APK والتحقق منه' : 'لم ينجح اختبار بناء Debug بعد',
+        title: 'اختبار بناء Debug',
+        detail: value.debugBuildVerified ? 'تم بناء APK والتحقق منه على الجهاز' : 'لم ينجح اختبار بناء Debug بعد',
         state: value.debugBuildVerified ? EngineCheckState.passed : EngineCheckState.warning,
       ),
       EngineHealthCheck(
-        title: 'بناء Release/AOT',
-        detail: value.releaseBuildVerified ? 'تم التحقق من بناء Release' : 'غير معتمد؛ نجاح Debug لا يثبت جاهزية Release',
+        title: 'إثبات Release/AOT',
+        detail: value.releaseBuildVerified
+            ? 'تم التحقق من بناء Release'
+            : 'غير معتمد بعد؛ لا يمنع البناء المحلي بوضع Debug',
         state: value.releaseBuildVerified ? EngineCheckState.passed : EngineCheckState.warning,
       ),
       EngineHealthCheck(
@@ -98,6 +99,7 @@ class EngineHealthReport {
       passed: passed,
       warnings: warnings,
       failed: failed,
+      buildReady: value.canBuildLocally,
     );
   }
 }

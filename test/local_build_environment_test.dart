@@ -76,7 +76,7 @@ void main() {
       expect(environment.canBuildLocally, isTrue);
     });
 
-    test('does not enable local builds without runtime verification', () {
+    test('allows verified Debug builds without Release runtime verification', () {
       final environment = LocalBuildEnvironment.fromMap({
         'deviceAbi': 'arm64-v8a',
         'androidVersion': 35,
@@ -93,7 +93,7 @@ void main() {
 
       expect(environment.debugBuildVerified, isTrue);
       expect(environment.releaseBuildVerified, isFalse);
-      expect(environment.canBuildLocally, isFalse);
+      expect(environment.canBuildLocally, isTrue);
     });
 
     test('exposes missing requirements from native diagnostics', () {
@@ -146,10 +146,10 @@ void main() {
       expect(environment.availableBytes, 2147483648);
       expect(environment.requiredStorageBytes, 0);
       expect(environment.missingRequirements, isEmpty);
-      expect(environment.canBuildLocally, isFalse);
+      expect(environment.canBuildLocally, isTrue);
     });
 
-    test('requires verified runtime and Alpine before enabling local builds', () {
+    test('requires a verified Debug build but not Alpine or Release proof', () {
       final missingRuntime = LocalBuildEnvironment.fromMap({
         'deviceAbi': 'arm64-v8a',
         'engineInstalled': true,
@@ -169,8 +169,8 @@ void main() {
         'canBuildLocally': true,
       });
 
-      expect(missingRuntime.canBuildLocally, isFalse);
-      expect(missingAlpine.canBuildLocally, isFalse);
+      expect(missingRuntime.canBuildLocally, isTrue);
+      expect(missingAlpine.canBuildLocally, isTrue);
     });
 
     test('exposes storage sufficiency without treating unknown values as sufficient', () {
