@@ -416,6 +416,21 @@ class MainActivity : FlutterActivity() {
                             executeBackgroundTask { executeLocalBuild(project, mode, result) }
                         }
                     }
+                    "cleanBuildStorage" -> {
+                        executeBackgroundTask {
+                            try {
+                                val report = cleanLocalBuildStorage()
+                                runOnUiThread { result.success(report) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.success(mapOf(
+                                        "success" to false,
+                                        "message" to (error.message ?: "تعذر تنظيف مخلفات البناء.")
+                                    ))
+                                }
+                            }
+                        }
+                    }
                     "saveArtifactToSaf" -> {
                         val artifactPath = call.argument<String>("artifactPath")
                         val parentUri = call.argument<String>("parentUri")
@@ -2686,6 +2701,94 @@ class MainActivity : FlutterActivity() {
             }
         }
         return freedBytes
+    }
+
+    /**
+     * Removes only regenerable, app-owned build data. The installed toolchain,
+     * RootFS, rollback copies, signing material and verified proof APKs are never touched.
+     */
+    private fun cleanLocalBuildStorage(): Map<String, Any> {
+        if (activeBuildProcess?.isAlive == true) {
+            throw IllegalStateException("لا يمكن تنظيف ملفات البناء أثناء تشغيل Gradle؛ انتظر انتهاء البناء أولاً.")
+        }
+        var freedBytes = 0L
+        var removedItems = 0
+        val filesRoot = filesDir.canonicalFile
+        val cacheRoot = cacheDir.canonicalFile
+        val home = File(filesRoot, "bisho-local-build-home").canonicalFile
+
+        fun removeOwned(target: File, ownerRoot: File): Boolean {
+            val root = ownerRoot.canonicalFile
+            val candidate = target.canonicalFile
+            if (!candidate.path.startsWith(root.path + File.separator)) {
+                throw SecurityException("رفض حذف مسار لا يقع داخل مساحة Bisho IDE المؤقتة.")
+            }
+            if (!candidate.exists()) return true
+            val bytes = storageBytes(candidate)
+            val deleted = if (candidate.isDirectory) candidate.deleteRecursively() else candidate.delete()
+            if (deleted) {
+                freedBytes += bytes
+                removedItems++
+            }
+            return deleted
+        }
+
+        // All staged project copies are disposable snapshots. Original SAF projects
+        // live outside filesDir and are never traversed or deleted here.
+        removeOwned(File(filesRoot, "bisho-local-builds"), filesRoot)
+
+        // Gradle and Pub data are reproducible downloads. Keep gradle.properties and
+        // the small Bisho helper scripts so the next build can recreate its caches.
+        val regenerableHomePaths = listOf(
+            ".gradle/caches",
+            ".gradle/daemon",
+            ".gradle/native",
+            ".gradle/kotlin",
+            ".gradle/workers",
+            ".gradle/notifications",
+            ".gradle/wrapper/dists",
+            ".pub-cache"
+        )
+        for (relative in regenerableHomePaths) {
+            removeOwned(File(home, relative), home)
+        }
+
+        // PRoot scratch and the generated DNS overlay are recreated on demand.
+        for (name in listOf("bisho-proot-tmp", "bisho-local-build-network")) {
+            removeOwned(File(cacheRoot, name), cacheRoot)
+        }
+        cacheRoot.listFiles()?.filter {
+            it.isFile && (it.name.startsWith("bisho-engine-probe-") ||
+                it.name.startsWith("bisho-build-") || it.name.endsWith(".pending"))
+        }?.forEach { removeOwned(it, cacheRoot) }
+
+        // Keep every APK referenced by a valid Debug/Release proof record.
+        val engine = File(filesRoot, "bisho-local-build-engine")
+        val artifacts = File(filesRoot, "bisho-local-build-artifacts").canonicalFile
+        val protectedArtifacts = mutableSetOf<String>()
+        for (proofName in listOf("local-build-debug-verification.json", "local-build-verification.json")) {
+            try {
+                val proof = File(engine, proofName)
+                if (proof.isFile && proof.length() <= 256L * 1024L) {
+                    val path = JSONObject(proof.readText()).optString("artifactPath")
+                    if (path.isNotBlank()) protectedArtifacts.add(File(path).canonicalPath)
+                }
+            } catch (_: Exception) { }
+        }
+        artifacts.listFiles()?.filter { it.isFile }?.forEach { file ->
+            val generatedArtifact = file.name.endsWith(".apk", true) ||
+                file.name.endsWith(".pending") || file.name.endsWith(".tmp")
+            if (generatedArtifact && file.canonicalPath !in protectedArtifacts) {
+                removeOwned(file, artifacts)
+            }
+        }
+
+        return mapOf(
+            "success" to true,
+            "freedBytes" to freedBytes,
+            "removedItems" to removedItems,
+            "message" to "تم تنظيف مخلفات البناء القابلة لإعادة الإنشاء. بقي المحرك وملفات إثباته سليمة."
+        )
     }
 
     /** Restore executable mode bits on known toolchain entry points without changing file contents. */
