@@ -276,7 +276,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       return 'فحص توقيع APK ومحاذاة ZIP وسلامة الملف الناتج.';
     }
     if (value.contains('bisho_stage_failure:')) {
-      return 'توقفت العملية عند: ' + message.substringAfter('BISHO_STAGE_FAILURE:').trim();
+      return 'توقفت العملية عند: ${message.trim()}';
     }
     return '';
   }
