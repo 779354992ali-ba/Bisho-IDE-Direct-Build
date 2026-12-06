@@ -73,7 +73,7 @@ class BuildHistoryStore {
       await temp.writeAsString(jsonEncode(retained), flush: true);
       await temp.rename(file.path);
       final after = await file.length();
-      freedBytes += (before - after).clamp(0, before);
+      freedBytes += (before - after).clamp(0, before).toInt();
       return freedBytes;
     } catch (_) {
       if (await temp.exists()) {
