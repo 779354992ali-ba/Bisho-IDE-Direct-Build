@@ -108,5 +108,16 @@ class LocalBuildRunner {
     }
   }
 
+  Future<Map<Object?, Object?>> cleanStorage() async {
+    final result = await const MethodChannel(_channel)
+        .invokeMapMethod<Object?, Object?>('cleanBuildStorage');
+    if (result == null || result['success'] != true) {
+      throw StateError(
+        result?['message']?.toString() ?? 'تعذر تنظيف مخلفات البناء.',
+      );
+    }
+    return result;
+  }
+
   Future<void> cancel() => const MethodChannel(_channel).invokeMethod<void>('cancelBuild');
 }
