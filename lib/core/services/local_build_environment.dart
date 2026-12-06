@@ -112,7 +112,7 @@ class LocalBuildEnvironment {
     );
   }
 
-  String get availableStorageLabel => _formatBytes(availableBytes);
+  /// The engine itself is verified for on-device Debug builds, independent of\n  /// temporary storage capacity and whether a project has been selected.\n  bool get debugEngineVerified =>\n      engineInstalled && deviceSupported && debugBuildVerified;\n\n  String get availableStorageLabel => _formatBytes(availableBytes);
 
   String get requiredStorageLabel => _formatBytes(requiredStorageBytes);
 
