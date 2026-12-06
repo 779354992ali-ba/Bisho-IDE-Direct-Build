@@ -2788,33 +2788,53 @@ class MainActivity : FlutterActivity() {
         }
         missing.addAll(engineCheck.second)
 
-        fun verificationMatches(fileName: String, expectedMode: String): Boolean = try {
+        fun verificationFailure(fileName: String, expectedMode: String): String? = try {
             val record = File(engineDirectory, fileName)
-            if (!record.isFile || record.length() <= 0L || !manifest.isFile) false else {
+            if (!record.isFile || record.length() <= 0L) {
+                "سجل إثبات $expectedMode غير موجود: $fileName"
+            } else if (!manifest.isFile) {
+                "بيان المحرك غير موجود أثناء فحص إثبات $expectedMode."
+            } else {
                 val verified = JSONObject(record.readText())
                 val artifactRoot = File(filesDir, "bisho-local-build-artifacts").canonicalFile
                 val artifactPath = verified.optString("artifactPath")
                 val artifact = if (artifactPath.isBlank()) null else File(artifactPath).canonicalFile
-                artifact != null && artifact.path.startsWith(artifactRoot.path + File.separator) &&
-                    artifact.isFile && artifact.length() > 0L &&
-                    verified.optString("abi") == abi && verified.optString("mode") == expectedMode &&
-                    verified.optLong("apkBytes", 0L) == artifact.length() &&
-                    verified.optBoolean("signatureVerified", false) &&
-                    verified.optBoolean("zipAligned", false) &&
-                    verified.optBoolean("badgingVerified", false) &&
-                    verified.optBoolean("installedAndLaunched", false) &&
-                    verified.optString("manifestSha256") == sha256File(manifest) &&
-                    verified.optString("artifactSha256").matches(Regex("^[a-fA-F0-9]{64}$"))
+                when {
+                    artifact == null -> "سجل إثبات $expectedMode لا يحتوي مسار APK."
+                    !artifact.path.startsWith(artifactRoot.path + File.separator) ->
+                        "مسار APK المثبت في سجل إثبات $expectedMode خارج مساحة ملفات التطبيق."
+                    !artifact.isFile || artifact.length() <= 0L ->
+                        "ملف APK الذي يشير إليه سجل إثبات $expectedMode غير موجود أو فارغ."
+                    verified.optString("abi") != abi ->
+                        "معمارية سجل إثبات $expectedMode لا تطابق الجهاز الحالي."
+                    verified.optString("mode") != expectedMode ->
+                        "وضع البناء في سجل الإثبات لا يطابق $expectedMode."
+                    verified.optLong("apkBytes", 0L) != artifact.length() ->
+                        "حجم APK لا يطابق سجل إثبات $expectedMode."
+                    !verified.optBoolean("signatureVerified", false) ->
+                        "سجل إثبات $expectedMode لا يؤكد نجاح التوقيع."
+                    !verified.optBoolean("zipAligned", false) ->
+                        "سجل إثبات $expectedMode لا يؤكد نجاح محاذاة ZIP."
+                    !verified.optBoolean("badgingVerified", false) ->
+                        "سجل إثبات $expectedMode لا يؤكد نجاح aapt2 badging."
+                    !verified.optBoolean("installedAndLaunched", false) ->
+                        "سجل إثبات $expectedMode لا يؤكد تثبيت APK وتشغيله."
+                    verified.optString("manifestSha256") != sha256File(manifest) ->
+                        "تغير بيان المحرك بعد اختبار $expectedMode؛ أعد الاختبار للتحقق من النسخة الحالية."
+                    !verified.optString("artifactSha256").matches(Regex("^[a-fA-F0-9]{64}$")) ->
+                        "بصمة APK في سجل إثبات $expectedMode غير صالحة."
+                    !verified.optString("artifactSha256").equals(sha256File(artifact), ignoreCase = true) ->
+                        "تغيرت بايتات APK المحفوظة بعد اختبار $expectedMode؛ يلزم إعادة الاختبار."
+                    else -> null
+                }
             }
-        } catch (_: Exception) { false }
-        // Keep the compatibility runtime flag separate from the explicit
-        // Release/AOT proof flag. Both currently require the retained Release
-        // APK proof, but callers must consume releaseBuildVerified for release
-        // readiness and must never infer it from Debug verification.
-        val releaseProofPresent = verificationMatches("local-build-verification.json", "release")
-        val debugProofPresent = verificationMatches("local-build-debug-verification.json", "debug")
-        // This is a lightweight, persistent UI readiness check. Artifact and engine
-        // SHA-256 are revalidated immediately before any build/probe, not on every launch.
+        } catch (error: Exception) {
+            "تعذر قراءة سجل إثبات $expectedMode: ${error.message ?: "خطأ غير معروف"}"
+        }
+        // Keep Debug proof independent from Release/AOT proof and storage capacity.
+        val releaseProofPresent = verificationFailure("local-build-verification.json", "release") == null
+        val debugVerificationFailure = verificationFailure("local-build-debug-verification.json", "debug")
+        val debugProofPresent = debugVerificationFailure == null
         val releaseBuildVerified = releaseProofPresent
         val runtimeVerified = releaseBuildVerified
         val debugBuildVerified = debugProofPresent
@@ -2825,9 +2845,11 @@ class MainActivity : FlutterActivity() {
             !engineInstalled ->
                 "الجهاز يحقق متطلبات العتاد الأولية، لكن بيئة Flutter/JDK/Android SDK غير مكتملة داخل التطبيق. ${missing.joinToString(" ")}"
             !debugBuildVerified ->
-                "المحرك غير مفعّل للبناء بعد؛ يلزم بناء Debug APK حقيقي عبر PRoot والتحقق من التوقيع والمحاذاة وaapt2 ثم تثبيته وتشغيله على هذا الهاتف."
+                "لم يعتمد اختبار Debug لهذا المحرك. السبب المحدد: ${debugVerificationFailure ?: "سجل الإثبات غير صالح."}"
+            !storageReady ->
+                "المحرك مثبت واختبار Flutter Debug معتمد بنجاح، لكن البناء المحلي متوقف مؤقتاً لحماية التخزين. المتاح ${"%.2f".format(storage / (1024.0 * 1024.0 * 1024.0))} GB والمطلوب ${"%.2f".format(requiredForCurrentState / (1024.0 * 1024.0 * 1024.0))} GB."
             !releaseBuildVerified ->
-                "بناء Debug المحلي اجتاز الاختبار. لم ينجح بعد بناء Release/AOT؛ لا تعتبر نسخة الإنتاج جاهزة."
+                "المحرك جاهز لبناء Debug المحلي. لم يتم اعتماد Release/AOT، وهو وضع منفصل غير مطلوب لبناء Debug."
             else -> "اجتاز المحرك اختباري Debug وRelease وإثبات APK على هذا الجهاز."
         }
 
@@ -2844,6 +2866,8 @@ class MainActivity : FlutterActivity() {
             "storageReady" to storageReady,
             "engineInstalled" to engineInstalled,
             "engineActivated" to canBuildLocally,
+            "debugEngineActivated" to (deviceSupported && engineInstalled && debugBuildVerified),
+            "debugVerificationFailure" to (debugVerificationFailure ?: ""),
             "alpineRootfsInstalled" to File(engineDirectory, "rootfs/alpine-aarch64/etc/alpine-release").let { it.isFile && it.readText().trim().startsWith("3.24.4") },
             "runtimeVerified" to runtimeVerified,
             "debugBuildVerified" to debugBuildVerified,
