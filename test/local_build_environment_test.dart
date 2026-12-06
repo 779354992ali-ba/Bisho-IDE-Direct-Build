@@ -96,6 +96,22 @@ void main() {
       expect(environment.canBuildLocally, isTrue);
     });
 
+    test('surfaces native Debug proof rejection details', () {
+      final environment = LocalBuildEnvironment.fromMap({
+        'deviceAbi': 'arm64-v8a',
+        'engineInstalled': true,
+        'deviceSupported': true,
+        'debugBuildVerified': false,
+        'debugVerificationFailure': 'تغيرت بايتات APK المحفوظة بعد الاختبار.',
+        'canBuildLocally': false,
+      });
+
+      expect(environment.debugBuildVerified, isFalse);
+      expect(environment.debugVerificationFailure,
+          'تغيرت بايتات APK المحفوظة بعد الاختبار.');
+      expect(environment.canBuildLocally, isFalse);
+    });
+
     test('exposes missing requirements from native diagnostics', () {
       final environment = LocalBuildEnvironment.fromMap({
         'deviceAbi': 'armeabi-v7a',
