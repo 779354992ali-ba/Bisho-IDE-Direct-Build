@@ -1677,27 +1677,28 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   Widget _buildLocalBuildPanel() {
     final env = _localBuildEnvironment;
     final hasProject = _isFlutterProject && (_projectUri?.isNotEmpty ?? false);
-    final engineReady = env?.engineInstalled == true;
+    final engineInstalled = env?.engineInstalled == true;
     final debugVerified = env?.debugBuildVerified == true;
+    final engineReady = env?.debugEngineVerified == true;
     final storageReady = env?.hasSufficientStorage == true;
-    final ready = env?.canBuildLocally == true && hasProject;
+    final canStartBuild = env?.canBuildLocally == true && hasProject;
     final busy = _engineInstalling || _alpineInstalling || _localBuildRunning ||
         _probingLocalEngine || _checkingLocalBuild;
-    final reason = !hasProject
-        ? 'اختر مجلد مشروع Flutter أولاً.'
-        : env == null || _checkingLocalBuild
-            ? 'جارٍ فحص بيئة البناء المحلية.'
-            : !env.deviceSupported
-                ? 'الجهاز لا يحقق متطلبات البناء المحلي.'
-                : !engineReady
-                    ? 'ثبّت حزمة محرك البناء الموثوقة أولاً.'
-                    : !debugVerified
-                        ? (env.debugVerificationFailure.isNotEmpty
-                            ? 'لم يُعتمد اختبار Debug: ${env.debugVerificationFailure}'
-                            : 'اختبر المحرك ببناء Debug تجريبي على هذا الهاتف أولاً.')
+    final reason = env == null || _checkingLocalBuild
+        ? 'جارٍ فحص بيئة البناء المحلية.'
+        : !env.deviceSupported
+            ? 'الجهاز لا يحقق متطلبات البناء المحلي.'
+            : !engineInstalled
+                ? 'ثبّت حزمة محرك البناء الموثوقة أولاً.'
+                : !debugVerified
+                    ? (env.debugVerificationFailure.isNotEmpty
+                        ? 'لم يُعتمد اختبار Debug: ${env.debugVerificationFailure}'
+                        : 'اختبر المحرك ببناء Debug تجريبي على هذا الهاتف أولاً.')
+                    : !hasProject
+                        ? 'المحرك موثّق وجاهز؛ اختر مشروع Flutter لبدء البناء.'
                         : !storageReady
-                            ? 'المساحة الحرة غير كافية لبدء البناء.'
-                            : 'البيئة جاهزة للبناء المحلي.';
+                            ? 'المحرك موثّق وجاهز؛ المساحة الحرة غير كافية لبدء البناء حالياً.'
+                            : 'المحرك موثّق، والبيئة جاهزة للبناء المحلي.';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1748,7 +1749,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .22),
+                    (engineReady ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .22),
                     (ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24)).withValues(alpha: .06),
                   ],
                 ),
@@ -1761,8 +1762,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                   blurRadius: 12, offset: const Offset(0, 4),
                 )],
               ),
-              child: Text(ready ? 'جاهز' : 'غير جاهز', style: TextStyle(
-                  color: ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
+              child: Text(engineReady ? 'المحرك جاهز' : 'المحرك غير جاهز', style: TextStyle(
+                  color: engineReady ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
                   fontSize: 10, fontWeight: FontWeight.w800)),
             ),
           ]),
@@ -1875,7 +1876,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                     child: _buildReadinessTile('الجهاز', env.deviceAbi, env.deviceSupported)),
                   SizedBox(width: tileWidth,
                     child: _buildReadinessTile('محرك Flutter',
-                        engineReady ? 'مثبّت' : 'غير مثبت', engineReady)),
+                        engineReady ? 'موثّق وجاهز' : (engineInstalled ? 'مثبّت' : 'غير مثبت'), engineReady)),
                   SizedBox(width: tileWidth,
                     child: _buildReadinessTile('اختبار Debug',
                         debugVerified ? 'تم التحقق' : 'لم يُختبر', debugVerified)),
@@ -1888,7 +1889,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           Container(
             padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
-              color: ready ? const Color(0xFF0B3028) : const Color(0xFF302719),
+              color: canStartBuild ? const Color(0xFF0B3028) : const Color(0xFF302719),
               borderRadius: BorderRadius.circular(13),
               border: Border.all(color: ready
                   ? const Color(0x5534D399) : const Color(0x55FBBF24)),
@@ -1925,7 +1926,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           ],
           const SizedBox(height: 14),
           SizedBox(height: 52, child: FilledButton.icon(
-            onPressed: !busy && ready ? _startLocalBuild : null,
+            onPressed: !busy && canStartBuild ? _startLocalBuild : null,
             style: FilledButton.styleFrom(
               backgroundColor: _cyan, foregroundColor: const Color(0xFF06111E),
               disabledBackgroundColor: const Color(0xFF30384D),
