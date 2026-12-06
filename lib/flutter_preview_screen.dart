@@ -1339,7 +1339,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       builder: (_) => LocalBuildLogScreen(
         projectName: _projectName,
         log: _localBuildLogNotifier,
-        isRunning: _localBuildRunning,
         onCopy: _copyLocalBuildLog,
       ),
     ));
@@ -1983,6 +1982,14 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             label: Text(_localBuildRunning ? 'جارٍ إنشاء APK...' : 'ابدأ البناء المحلي',
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
           )),
+          if (_fullBuildLog.isNotEmpty) ...[
+            const SizedBox(height: 9),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+              onPressed: _openLocalBuildLogScreen,
+              icon: const Icon(Icons.article_outlined),
+              label: const Text('فتح سجل البناء المحلي في شاشة منفصلة'),
+            )),
+          ],
           if (!debugVerified && engineInstalled) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
@@ -2056,11 +2063,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                 ],
                 if (_fullBuildLog.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                    onPressed: _openLocalBuildLogScreen,
-                    icon: const Icon(Icons.article_outlined),
-                    label: const Text('فتح سجل البناء المحلي في شاشة منفصلة'),
-                  )),
                   Row(children: [
                     Expanded(child: Text(
                       _localBuildRunning ? 'سجل البناء المحلي — مباشر' : 'سجل البناء المحلي',
@@ -2616,13 +2618,11 @@ class LocalBuildLogScreen extends StatelessWidget {
     super.key,
     required this.projectName,
     required this.log,
-    required this.isRunning,
     required this.onCopy,
   });
 
   final String projectName;
   final ValueListenable<String> log;
-  final bool isRunning;
   final Future<void> Function() onCopy;
 
   @override
@@ -2655,13 +2655,7 @@ class LocalBuildLogScreen extends StatelessWidget {
                     maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white,
                         fontWeight: FontWeight.w800, fontSize: 13))),
-                if (isRunning)
-                  const Row(mainAxisSize: MainAxisSize.min, children: [
-                    SizedBox(width: 13, height: 13,
-                        child: CircularProgressIndicator(strokeWidth: 2)),
-                    SizedBox(width: 6),
-                    Text('مباشر', style: TextStyle(color: cyan, fontSize: 10)),
-                  ]),
+                const Text('تحديث تلقائي', style: TextStyle(color: cyan, fontSize: 10)),
               ]),
               const SizedBox(height: 10),
               const Text(
