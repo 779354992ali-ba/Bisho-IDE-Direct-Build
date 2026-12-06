@@ -2716,6 +2716,9 @@ class MainActivity : FlutterActivity() {
         val filesRoot = filesDir.canonicalFile
         val cacheRoot = cacheDir.canonicalFile
         val home = File(filesRoot, "bisho-local-build-home").canonicalFile
+        if (!home.path.startsWith(filesRoot.path + File.separator)) {
+            throw SecurityException("رفض تنظيف ذاكرة البناء لأنها تشير إلى مسار خارج مساحة التطبيق.")
+        }
 
         fun removeOwned(target: File, ownerRoot: File): Boolean {
             val root = ownerRoot.canonicalFile
@@ -2765,6 +2768,9 @@ class MainActivity : FlutterActivity() {
         // Keep every APK referenced by a valid Debug/Release proof record.
         val engine = File(filesRoot, "bisho-local-build-engine")
         val artifacts = File(filesRoot, "bisho-local-build-artifacts").canonicalFile
+        if (!artifacts.path.startsWith(filesRoot.path + File.separator)) {
+            throw SecurityException("رفض تنظيف ملفات APK لأنها تشير إلى مسار خارج مساحة التطبيق.")
+        }
         val protectedArtifacts = mutableSetOf<String>()
         for (proofName in listOf("local-build-debug-verification.json", "local-build-verification.json")) {
             try {
