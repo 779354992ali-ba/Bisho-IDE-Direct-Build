@@ -2297,7 +2297,7 @@ class MainActivity : FlutterActivity() {
         properties = if (timeoutPattern.containsMatchIn(properties)) {
             timeoutPattern.replace(properties, "networkTimeout=120000")
         } else {
-            properties.trimEnd() + "\\nnetworkTimeout=120000\\n"
+            properties.trimEnd() + "\nnetworkTimeout=120000\n"
         }
         wrapperProperties.writeText(properties)
         emitBuildEvent("تم ضبط مهلة تنزيل Gradle إلى 120 ثانية لتناسب الشبكات البطيئة.")
