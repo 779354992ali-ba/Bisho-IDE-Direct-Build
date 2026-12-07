@@ -6001,6 +6001,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     };
     if (projectUri != null &&
         projectUri!.isNotEmpty &&
+        tab.fileUri != null &&
         projectRunExtensions.contains(extension)) {
       await _runProject(preferActiveFile: true);
       return;
