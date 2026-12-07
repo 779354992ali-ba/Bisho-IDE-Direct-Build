@@ -202,6 +202,35 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "startPythonProjectWebApp" -> {
+                        val rawFiles = call.argument<Map<*, *>>("files")
+                        val entryFile = call.argument<String>("entryFile")
+                        executeBackgroundTask {
+                            try {
+                                if (rawFiles == null || entryFile.isNullOrBlank()) {
+                                    throw IllegalArgumentException("بيانات مشروع Python غير مكتملة.")
+                                }
+                                val files = linkedMapOf<String, String>()
+                                for ((rawPath, rawContent) in rawFiles) {
+                                    val path = rawPath as? String
+                                        ?: throw IllegalArgumentException("اسم ملف مشروع Python غير صالح.")
+                                    val content = rawContent as? String
+                                        ?: throw IllegalArgumentException("محتوى ملف مشروع Python غير صالح.")
+                                    files[path] = content
+                                }
+                                val preview = languageRuntimeHost.startPythonProjectWebApp(files, entryFile)
+                                runOnUiThread { result.success(preview) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.success(mapOf(
+                                        "success" to false,
+                                        "output" to (error.message ?: "تعذرت معاينة مشروع Python."),
+                                        "runtime" to "python"
+                                    ))
+                                }
+                            }
+                        }
+                    }
                     "executePythonProject" -> {
                         val rawFiles = call.argument<Map<*, *>>("files")
                         val entryFile = call.argument<String>("entryFile")
