@@ -52,6 +52,7 @@ class ProjectRunTargetResolver {
     required Iterable<ProjectRunFile> files,
     String? activeFileUri,
     String? pubspecContent,
+    bool preferActiveFile = false,
   }) {
     final all = files.toList(growable: false);
     final rootFiles = all.where((file) => file.parentUri == rootUri).toList();
@@ -69,14 +70,44 @@ class ProjectRunTargetResolver {
       );
     }
 
-    // A root HTML entry is authoritative: it preserves relative CSS, JS,
-    // image and nested asset paths in the existing project preview server.
+    final active = _findByUri(all, activeFileUri);
+    if (preferActiveFile && active != null) {
+      if (_extension(active.name) == 'html') {
+        return ProjectRunTarget(kind: ProjectRunTargetKind.web, entry: active);
+      }
+      if (_isJavaScript(active.name)) {
+        return ProjectRunTarget(
+          kind: ProjectRunTargetKind.webCode,
+          entry: active,
+          message: 'سيتم تشغيل JavaScript في مشغل WebView المدمج.',
+        );
+      }
+      if (_isPython(active.name)) {
+        return ProjectRunTarget(
+          kind: ProjectRunTargetKind.python,
+          entry: active,
+          runtimeId: 'python',
+          message: 'تم اختيار ملف Python المفتوح مع ملفات المشروع المرتبطة به.',
+        );
+      }
+      final activeRuntime = runtimeIdForFile(active.name);
+      if (activeRuntime != null) {
+        return ProjectRunTarget(
+          kind: ProjectRunTargetKind.language,
+          entry: active,
+          runtimeId: activeRuntime,
+          message: 'تم اختيار الملف المفتوح لأنه يملك مسار تشغيل معروفًا.',
+        );
+      }
+    }
+
+    // A root HTML entry is authoritative for project-wide Run Project.
+    // It preserves relative CSS, JS, image and nested asset paths.
     final htmlEntry = byRootName['index.html'] ?? byRootName['index.htm'];
     if (htmlEntry != null) {
       return ProjectRunTarget(kind: ProjectRunTargetKind.web, entry: htmlEntry);
     }
 
-    final active = _findByUri(all, activeFileUri);
     if (active != null && _extension(active.name) == 'html') {
       return ProjectRunTarget(kind: ProjectRunTargetKind.web, entry: active);
     }
