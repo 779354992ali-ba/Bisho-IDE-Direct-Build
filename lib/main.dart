@@ -5871,6 +5871,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         return;
       }
 
+      if (target.kind == ProjectRunTargetKind.webCode) {
+        await Navigator.of(context).push(_DarkPageRoute<void>(
+          builder: (_) => WebCodeRunnerScreen(
+            code: source,
+            fileName: selectedEntry.name,
+            mode: 'javascript',
+          ),
+        ));
+        return;
+      }
+
       final runtimeId = LanguageEngineManager.runtimeIdForFile(
         selectedEntry.name,
       );
