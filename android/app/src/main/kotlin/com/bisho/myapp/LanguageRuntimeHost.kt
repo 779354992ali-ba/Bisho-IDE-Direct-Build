@@ -527,7 +527,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
 
             val guestRoot = "/tmp/" + projectDir.name
             val guestEntry = "$guestRoot/$safeEntry"
-            val command = "export PYTHONPATH=" + quote(guestRoot) + ":\\$PYTHONPATH; cd " + quote(guestRoot) + " && python3 " + quote(guestEntry)
+            val command = "export PYTHONPATH=" + quote(guestRoot) + ":\$PYTHONPATH; cd " + quote(guestRoot) + " && python3 " + quote(guestEntry)
             val result = run(
                 pythonPackCommand(command),
                 2,
