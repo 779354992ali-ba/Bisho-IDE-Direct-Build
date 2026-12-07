@@ -37,6 +37,23 @@ void main() {
     expect(result['output'], '42\n');
   });
 
+
+  test('Python execution preserves the selected project filename', () async {
+    MethodCall? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      received = call;
+      return <String, Object?>{'success': true, 'exitCode': 0, 'output': 'ok'};
+    });
+
+    await LanguageRuntimeService().executePython(
+      'print("ok")',
+      fileName: 'worker.py',
+    );
+
+    expect((received?.arguments as Map)['fileName'], 'worker.py');
+  });
+
   test('other languages are routed through the canonical Python native method', () async {
     MethodCall? received;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
