@@ -2599,7 +2599,17 @@ class MainActivity : FlutterActivity() {
             if (!completed) {
                 mapOf("success" to false, "message" to "انتهت مهلة اختبار بناء Debug التجريبي بعد 60 دقيقة. راجع السجل.", "log" to readProbeLog(log))
             } else if (process.exitValue() != 0) {
-                mapOf("success" to false, "message" to ("فشل بناء Flutter Debug التجريبي داخل PRoot (رمز ${process.exitValue()}). لم يتم اعتماد المحرك." + rootfsExecutionDiagnostics(rootfs, prootTmpDirectory)), "log" to (readProbeLog(log) + rootfsExecutionDiagnostics(rootfs, prootTmpDirectory)))
+                val probeOutput = readProbeLog(log)
+                val failedStage = Regex("(?m)^BISHO_STAGE_FAILURE: (.+)$")
+                    .find(probeOutput)?.groupValues?.get(1)?.trim()
+                val failureSummary = if (!failedStage.isNullOrBlank()) {
+                    "فشل اختبار PRoot في المرحلة: $failedStage."
+                } else {
+                    "فشل بناء Flutter Debug التجريبي داخل PRoot (رمز ${process.exitValue()})."
+                }
+                val diagnostics = rootfsExecutionDiagnostics(rootfs, prootTmpDirectory)
+                mapOf("success" to false, "message" to ("$failureSummary لم يتم اعتماد المحرك." + diagnostics),
+                    "log" to (probeOutput + diagnostics))
             } else {
                 val apk = File(projectHost, "build/app/outputs/flutter-apk/app-debug.apk")
                 if (!apk.isFile || apk.length() < 64L * 1024L) {
