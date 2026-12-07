@@ -97,6 +97,27 @@ void main() {
       expect(result.entry?.uri, rootMain.uri);
     });
 
+    test('routes the active JavaScript file to the WebView runner, not Node', () {
+      final active = file('worker.js');
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [file('main.go'), active],
+        activeFileUri: active.uri,
+      );
+      expect(result.kind, ProjectRunTargetKind.webCode);
+      expect(result.entry?.uri, active.uri);
+    });
+
+    test('uses a conventional root JavaScript entrypoint when no file is active', () {
+      final entry = file('main.js');
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [file('README.md'), entry],
+      );
+      expect(result.kind, ProjectRunTargetKind.webCode);
+      expect(result.entry?.uri, entry.uri);
+    });
+
     test('uses the active supported language file before fallback discovery', () {
       final active = file('worker.go');
       final result = ProjectRunTargetResolver.resolve(
