@@ -62,8 +62,8 @@ class ProjectRunTargetResolver {
 
     const pythonEntrypoints = ['main.py', 'app.py', 'run.py'];
     final pythonEntry = _firstNamed(rootFiles, pythonEntrypoints) ??
-        _firstNamed(all, pythonEntrypoints) ??
         (active != null && _isPython(active.name) ? active : null) ??
+        _firstNamed(all, pythonEntrypoints) ??
         rootFiles.cast<ProjectRunFile?>().firstWhere(
           (file) => file != null && _isPython(file.name),
           orElse: () => null,
