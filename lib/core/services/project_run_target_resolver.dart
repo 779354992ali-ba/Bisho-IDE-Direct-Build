@@ -125,9 +125,8 @@ class ProjectRunTargetResolver {
       );
     }
 
-    // Prefer a conventional root entry, then the active file, then a
-    // conventional nested entry. This avoids selecting examples over the
-    // user's open file while keeping root entry points deterministic.
+    // Prefer a conventional root entry, then the active file, then another
+    // root source before considering conventional or arbitrary nested files.
     final pythonEntry = _firstNamed(rootFiles, _pythonEntryNames) ??
         (active != null && _isPython(active.name) ? active : null) ??
         _firstMatching(rootFiles, (file) => _isPython(file.name)) ??
