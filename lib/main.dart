@@ -5799,6 +5799,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           name: item.name,
           uri: item.uri,
           parentUri: item.parentUri,
+          relativePath: item.relativePath,
         )),
         activeFileUri: activeTab.fileUri,
         pubspecContent: pubspecContent,
