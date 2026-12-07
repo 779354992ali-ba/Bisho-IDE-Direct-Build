@@ -752,7 +752,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             )
             if (installFlask.first != 0) {
                 throw IllegalStateException(
-                    "تعذر تجهيز Flask لمعاينة المشروع.\\n" + installFlask.second.takeLast(5000)
+                    "تعذر تجهيز Flask لمعاينة المشروع.\n" + installFlask.second.takeLast(5000)
                 )
             }
         }
@@ -801,7 +801,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 if (File(host).exists()) command.addAll(4, listOf("-b", host))
             }
             val shellCommand = "export PYTHONPATH=" + quote(guestRoot) +
-                ":\\$PYTHONPATH; cd " + quote(guestRoot) +
+                ":\$PYTHONPATH; cd " + quote(guestRoot) +
                 " && python3 " + quote(guestEntry)
             command.addAll(listOf("/bin/sh", "-lc", pythonPackCommand(shellCommand)))
 
@@ -828,7 +828,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                                 if (webServerOutput.length > 24000) {
                                     webServerOutput.delete(0, webServerOutput.length - 12000)
                                 }
-                                webServerOutput.append(line.take(1500)).append('\\n')
+                                webServerOutput.append(line.take(1500)).append('\n')
                             }
                         }
                     }
@@ -840,7 +840,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 if (!process.isAlive) {
                     val detail = synchronized(webServerOutput) { webServerOutput.toString() }
                     stopPythonWebApp()
-                    throw IllegalStateException("توقف تطبيق Python قبل فتح المعاينة.\\n" + detail.takeLast(6000))
+                    throw IllegalStateException("توقف تطبيق Python قبل فتح المعاينة.\n" + detail.takeLast(6000))
                 }
                 try {
                     java.net.Socket().use { socket ->
@@ -864,7 +864,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             val detail = synchronized(webServerOutput) { webServerOutput.toString() }
             stopPythonWebApp()
             throw IllegalStateException(
-                "لم يبدأ خادم الويب على المنفذ 5000 خلال 15 ثانية. استخدم app.run(host='127.0.0.1', port=5000).\\n" +
+                "لم يبدأ خادم الويب على المنفذ 5000 خلال 15 ثانية. استخدم app.run(host='127.0.0.1', port=5000).\n" +
                     detail.takeLast(6000)
             )
         } catch (error: Exception) {
