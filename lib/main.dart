@@ -5822,7 +5822,33 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       );
 
       if (target.kind == ProjectRunTargetKind.flutter) {
-        openFlutterPreview();
+        // Flutter is an Android application project, not an embeddable HTML
+        // document. Building an APK is currently a separate, explicit step;
+        // never silently redirect a Preview request into the build workspace.
+        final continueToBuild = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('معاينة مشروع Flutter'),
+            content: const Text(
+              'تم اكتشاف مشروع Flutter بنجاح. لا يمكن عرض واجهة Flutter داخل معاينة HTML مباشرة؛ '
+              'يجب تجهيز تطبيق Android أولاً. هل تريد فتح أدوات بناء Flutter الآن؟',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('ليس الآن'),
+              ),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                icon: const Icon(Icons.build_rounded),
+                label: const Text('فتح أدوات البناء'),
+              ),
+            ],
+          ),
+        );
+        if (continueToBuild == true && mounted) {
+          openFlutterPreview();
+        }
         return;
       }
 
