@@ -115,6 +115,28 @@ void main() {
       expect(result.entry?.uri, rootMain.uri);
     });
 
+
+    test('prefers a root Python source over a nested example entry', () {
+      final rootHelper = file('helper.py');
+      final nestedMain = file('main.py', parent: '$root/examples');
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [nestedMain, rootHelper],
+      );
+      expect(result.entry?.uri, rootHelper.uri);
+    });
+
+    test('prefers a root native source over a nested conventional example', () {
+      final rootWorker = file('worker.go');
+      final nestedMain = file('Main.java', parent: '$root/examples');
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [nestedMain, rootWorker],
+      );
+      expect(result.entry?.uri, rootWorker.uri);
+      expect(result.runtimeId, 'go');
+    });
+
     test('prefers active Python file to a nested example entry', () {
       final active = file('worker.py');
       final nested = file('main.py', parent: '$root/examples');
