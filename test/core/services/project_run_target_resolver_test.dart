@@ -110,6 +110,17 @@ void main() {
       expect(result.entry?.uri, active.uri);
     });
 
+
+    test('uses a root JavaScript file even when it has no conventional name', () {
+      final entry = file('client.mjs');
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [entry],
+      );
+      expect(result.kind, ProjectRunTargetKind.webCode);
+      expect(result.entry?.uri, entry.uri);
+    });
+
     test('uses active supported language before fallback discovery', () {
       final active = file('worker.go');
       final result = ProjectRunTargetResolver.resolve(
