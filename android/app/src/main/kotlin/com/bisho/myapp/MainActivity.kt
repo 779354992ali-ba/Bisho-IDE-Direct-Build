@@ -4844,7 +4844,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 }
-}bisho_rc" -ne 0 ]; then printf "BISHO_STAGE_FAILURE: %s (exit %s)\\n" "${'
+}bisho_rc" -ne 0 ]; then printf "BISHO_STAGE_FAILURE: %s (exit %s)\n" "${'
             export TMPDIR=/tmp
             export PUB_CACHE=/bisho-home/.pub-cache
             export GRADLE_USER_HOME=/bisho-home/.gradle
@@ -7212,7 +7212,7 @@ class MainActivity : FlutterActivity() {
             test -x /usr/bin/sh
             CURRENT_STAGE='فحص الكتابة في مجلد PRoot المؤقت'
             echo 'BISHO_STAGE: فحص الكتابة في مجلد PRoot المؤقت'
-            printf 'bisho-proot-ok\\n' > /tmp/.bisho-proot-write-test
+            printf 'bisho-proot-ok\n' > /tmp/.bisho-proot-write-test
             test -s /tmp/.bisho-proot-write-test
             rm -f /tmp/.bisho-proot-write-test
             CURRENT_STAGE='تهيئة بيئة Flutter وAndroid'
