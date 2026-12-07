@@ -209,4 +209,5 @@ class ProjectRunTargetResolver {
       const {'js', 'mjs', 'cjs'}.contains(_extension(name));
 
   static String? runtimeIdForFile(String name) =>
-      LanguageEngineManager.runtimeIdForFile(name);}
+      LanguageEngineManager.runtimeIdForFile(name);
+}
