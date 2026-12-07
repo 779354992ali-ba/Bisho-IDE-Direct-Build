@@ -507,6 +507,94 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "installArtifact" -> {
+                        val artifactPath = call.argument<String>("artifactPath")
+                        val apkUri = call.argument<String>("apkUri")
+                        if (artifactPath.isNullOrBlank() || apkUri.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "بيانات APK غير مكتملة."))
+                        } else {
+                            executeBackgroundTask {
+                                try {
+                                    val artifact = File(artifactPath).canonicalFile
+                                    val artifactRoot = File(filesDir, "bisho-local-build-artifacts").canonicalFile
+                                    if (!artifact.path.startsWith(artifactRoot.path + File.separator) ||
+                                        !artifact.isFile || artifact.length() < 64L * 1024L ||
+                                        !artifact.name.endsWith(".apk", true)) {
+                                        throw SecurityException("ملف APK ليس ناتج بناء موثوقًا داخل مساحة التطبيق.")
+                                    }
+                                    val archiveInfo = if (Build.VERSION.SDK_INT >= 33) {
+                                        packageManager.getPackageArchiveInfo(
+                                            artifact.absolutePath,
+                                            android.content.pm.PackageManager.PackageInfoFlags.of(
+                                                android.content.pm.PackageManager.GET_ACTIVITIES.toLong()
+                                            )
+                                        )
+                                    } else {
+                                        @Suppress("DEPRECATION")
+                                        packageManager.getPackageArchiveInfo(
+                                            artifact.absolutePath,
+                                            android.content.pm.PackageManager.GET_ACTIVITIES
+                                        )
+                                    } ?: throw IllegalArgumentException("تعذر قراءة معلومات الحزمة من APK.")
+                                    val targetPackage = archiveInfo.packageName
+                                    if (targetPackage.isNullOrBlank()) {
+                                        throw IllegalArgumentException("ملف APK لا يحتوي على اسم حزمة صالح.")
+                                    }
+                                    if (targetPackage == packageName) {
+                                        throw SecurityException(
+                                            "تم رفض تثبيت APK لأنه يحمل معرّف Bisho IDE نفسه؛ حمايةً للتطبيق المثبّت."
+                                        )
+                                    }
+                                    val uri = Uri.parse(apkUri)
+                                    if (uri.scheme != "content") {
+                                        throw SecurityException("يجب فتح APK من رابط تخزين Android الآمن.")
+                                    }
+                                    runOnUiThread {
+                                        try {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                                                !packageManager.canRequestPackageInstalls()) {
+                                                startActivity(
+                                                    Intent(
+                                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                        Uri.parse("package:$packageName")
+                                                    )
+                                                )
+                                                result.success(mapOf(
+                                                    "success" to false,
+                                                    "permissionRequired" to true,
+                                                    "message" to "اسمح لـBisho IDE بطلب تثبيت التطبيقات، ثم اضغط تثبيت APK مرة أخرى."
+                                                ))
+                                            } else {
+                                                val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                                                    setDataAndType(uri, "application/vnd.android.package-archive")
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    putExtra(Intent.EXTRA_RETURN_RESULT, true)
+                                                }
+                                                startActivity(installIntent)
+                                                result.success(mapOf(
+                                                    "success" to true,
+                                                    "packageName" to targetPackage,
+                                                    "installerOpened" to true
+                                                ))
+                                            }
+                                        } catch (error: Exception) {
+                                            result.success(mapOf(
+                                                "success" to false,
+                                                "message" to (error.message ?: "تعذر فتح مثبت حزم Android.")
+                                            ))
+                                        }
+                                    }
+                                } catch (error: Exception) {
+                                    runOnUiThread {
+                                        result.success(mapOf(
+                                            "success" to false,
+                                            "message" to (error.message ?: "تعذر تجهيز تثبيت APK.")
+                                        ))
+                                    }
+                                }
+                            }
+                        }
+                    }
                     "cancelBuild" -> {
                         stagingCancelled = true
                         val running = activeBuildProcess
