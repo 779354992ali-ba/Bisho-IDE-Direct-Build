@@ -18,6 +18,20 @@ void main() {
     expect(message, contains('No such file'));
   });
 
+  test('explains insufficient storage with a recovery action', () {
+    final message = RunErrorAdvisor.describe(
+      Exception('No space left on device'),
+    );
+    expect(message, contains('مساحة التخزين غير كافية'));
+  });
+
+  test('explains unsupported execution paths', () {
+    final message = RunErrorAdvisor.describe(
+      UnsupportedError('not supported'),
+    );
+    expect(message, contains('لا يوجد مسار تشغيل معتمد'));
+  });
+
   test('preserves unknown diagnostics in an actionable message', () {
     final message = RunErrorAdvisor.describe(
       Exception('unexpected provider error'),
