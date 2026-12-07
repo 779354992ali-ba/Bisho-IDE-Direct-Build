@@ -2460,13 +2460,14 @@ class MainActivity : FlutterActivity() {
             echo 'BISHO_STAGE: بدء PRoot وتشغيل shell'
             test -x /bin/sh
             test -x /usr/bin/sh
-            CURRENT_STAGE='فحص الكتابة في مجلد PRoot المؤقت'
-            echo 'BISHO_STAGE: فحص الكتابة في مجلد PRoot المؤقت'
-            # printf and test are shell built-ins in the required /bin/sh.
-            # Do not depend on an external rm utility in a minimal RootFS; the
-            # fixed probe file is safely overwritten on every run.
-            printf 'bisho-proot-ok\n' > /tmp/.bisho-proot-write-test
-            test -s /tmp/.bisho-proot-write-test
+            CURRENT_STAGE='فحص الكتابة داخل /tmp الضيف عبر PRoot'
+            echo 'BISHO_STAGE: فحص الكتابة داخل /tmp الضيف عبر PRoot'
+            # Use shell built-ins only; no external rm utility is assumed.
+            probe="/tmp/.bisho-proot-write-test-$$"
+            printf 'bisho-proot-ok\\n' > "$probe"
+            test -s "$probe"
+            IFS= read -r probe_value < "$probe"
+            test "$probe_value" = 'bisho-proot-ok'
             CURRENT_STAGE='تهيئة بيئة Flutter وAndroid'
             export HOME=/bisho-home
             export TMPDIR=/tmp
@@ -3458,6 +3459,25 @@ class MainActivity : FlutterActivity() {
         }
         if (!directory.isDirectory || !directory.canWrite()) {
             throw IllegalStateException("مجلد الملفات المؤقتة الخاص بـPRoot غير قابل للكتابة.")
+        }
+        // Verify the host bind-mount source independently before launching PRoot.
+        val probe = File.createTempFile(".bisho-proot-host-write-", ".probe", directory)
+        try {
+            val expected = "bisho-proot-host-ok"
+            FileOutputStream(probe, false).use { output ->
+                output.write(expected.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            if (probe.readText(Charsets.UTF_8) != expected) {
+                throw IllegalStateException("فشل التحقق من قراءة بيانات اختبار مجلد PRoot المؤقت على Android.")
+            }
+        } catch (error: Exception) {
+            throw IllegalStateException(
+                "فشل اختبار الكتابة والقراءة في مجلد PRoot المؤقت على Android: ${error.message ?: error.javaClass.simpleName}",
+                error
+            )
+        } finally {
+            if (probe.exists() && !probe.delete()) probe.deleteOnExit()
         }
         return directory
     }
