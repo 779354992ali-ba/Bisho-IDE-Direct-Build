@@ -5881,7 +5881,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         final pythonProjectFiles = <String, String>{};
         var totalProjectBytes = 0;
         for (final item in projectFiles) {
-          final relativePath = item.relativePath.replaceAll('\\\\', '/');
+          final relativePath = item.relativePath.replaceAll('\\', '/');
           if (relativePath.isEmpty ||
               relativePath.split('/').any(ignoredDirectories.contains)) {
             continue;
@@ -5915,7 +5915,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           }
         }
 
-        final entryPath = selectedEntry.relativePath.replaceAll('\\\\', '/');
+        final entryPath = selectedEntry.relativePath.replaceAll('\\', '/');
         if (!pythonProjectFiles.containsKey(entryPath)) {
           throw StateError(
             'تعذر تجهيز ملف البداية ضمن ملفات مشروع Python: $entryPath',
