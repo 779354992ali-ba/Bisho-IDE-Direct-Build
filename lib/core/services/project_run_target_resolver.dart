@@ -11,11 +11,13 @@ class ProjectRunFile {
     required this.name,
     required this.uri,
     required this.parentUri,
+    this.relativePath = '',
   });
 
   final String name;
   final String uri;
   final String? parentUri;
+  final String relativePath;
 }
 
 class ProjectRunTarget {
