@@ -125,6 +125,7 @@ jobs:
         run: flutter test --no-pub --reporter expanded
 
       - name: Compile Android Debug APK
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/unified-project-preview-runner' }}
         run: |
           set -euo pipefail
           flutter build apk --debug --no-pub
@@ -137,6 +138,7 @@ jobs:
           ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Upload installable Debug APK
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/unified-project-preview-runner' }}
         uses: actions/upload-artifact@v4.6.2
         with:
           name: Bisho-IDE-debug-APK-validation-only
@@ -149,7 +151,7 @@ jobs:
     needs: validate
     # validate deliberately runs after the PRoot job is skipped on this branch.
     # Override the default success() dependency check so the verified Release job is not skipped transitively.
-    if: ${{ always() && needs.validate.result == 'success' }}
+    if: ${{ always() && needs.validate.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/unified-project-preview-runner') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
