@@ -24,7 +24,7 @@ void main() {
         rootUri: root,
         files: [file('pubspec.yaml'), file('main.dart')],
         pubspecContent:
-            'dependencies:\\n  flutter: # Flutter SDK dependency\\n    sdk: flutter # use the installed SDK\\n',
+            'dependencies:\n  flutter: # Flutter SDK dependency\n    sdk: flutter # use the installed SDK\n',
       );
       expect(result.kind, ProjectRunTargetKind.flutter);
     });
