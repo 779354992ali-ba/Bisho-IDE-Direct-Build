@@ -53,6 +53,18 @@ void main() {
       expect(result.entry?.uri, active.uri);
     });
 
+    test('keeps the active Python file ahead of nested conventional examples', () {
+      final active = file('worker.py');
+      final nestedExample = file('main.py', parent: '$root/examples');
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [nestedExample, active],
+        activeFileUri: active.uri,
+      );
+      expect(result.kind, ProjectRunTargetKind.python);
+      expect(result.entry?.uri, active.uri);
+    });
+
     test('prefers conventional Python entrypoint over unrelated source files', () {
       final main = file('main.py', parent: '$root/src');
       final result = ProjectRunTargetResolver.resolve(
