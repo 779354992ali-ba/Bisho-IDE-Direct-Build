@@ -19,6 +19,16 @@ void main() {
       expect(result.kind, ProjectRunTargetKind.flutter);
     });
 
+    test('detects Flutter dependencies with valid inline YAML comments', () {
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [file('pubspec.yaml'), file('main.dart')],
+        pubspecContent:
+            'dependencies:\\n  flutter: # Flutter SDK dependency\\n    sdk: flutter # use the installed SDK\\n',
+      );
+      expect(result.kind, ProjectRunTargetKind.flutter);
+    });
+
     test('does not classify a plain Dart package as Flutter', () {
       final result = ProjectRunTargetResolver.resolve(
         rootUri: root,
