@@ -2462,9 +2462,11 @@ class MainActivity : FlutterActivity() {
             test -x /usr/bin/sh
             CURRENT_STAGE='فحص الكتابة في مجلد PRoot المؤقت'
             echo 'BISHO_STAGE: فحص الكتابة في مجلد PRoot المؤقت'
+            # printf and test are shell built-ins in the required /bin/sh.
+            # Do not depend on an external rm utility in a minimal RootFS; the
+            # fixed probe file is safely overwritten on every run.
             printf 'bisho-proot-ok\n' > /tmp/.bisho-proot-write-test
             test -s /tmp/.bisho-proot-write-test
-            rm -f /tmp/.bisho-proot-write-test
             CURRENT_STAGE='تهيئة بيئة Flutter وAndroid'
             export HOME=/bisho-home
             export TMPDIR=/tmp
