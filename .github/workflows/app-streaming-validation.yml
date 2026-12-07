@@ -124,18 +124,18 @@ jobs:
       - name: Run Flutter tests
         run: flutter test --no-pub --reporter expanded
 
+      - name: Run Bisho app JVM unit tests
+        run: |
+          set -euo pipefail
+          cd android
+          ./gradlew :app:testDebugUnitTest --no-daemon
+
       - name: Compile Android Debug APK
         if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/unified-project-preview-runner' }}
         run: |
           set -euo pipefail
           flutter build apk --debug --no-pub
           test -s build/app/outputs/flutter-apk/app-debug.apk
-
-      - name: Run Bisho app JVM unit tests
-        run: |
-          set -euo pipefail
-          cd android
-          ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Upload installable Debug APK
         if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/unified-project-preview-runner' }}

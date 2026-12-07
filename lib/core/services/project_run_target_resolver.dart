@@ -121,70 +121,7 @@ class ProjectRunTargetResolver {
   }
 
   static bool _isFlutterManifest(String source) =>
-      RegExp(r'^\s+sdk\s*:\s*flutter\s*
-
-  static ProjectRunFile? _findByUri(List<ProjectRunFile> files, String? uri) {
-    if (uri == null || uri.isEmpty) return null;
-    for (final file in files) {
-      if (file.uri == uri) return file;
-    }
-    return null;
-  }
-
-  static ProjectRunFile? _firstNamed(
-    List<ProjectRunFile> files,
-    List<String> names,
-  ) {
-    for (final name in names) {
-      for (final file in files) {
-        if (file.name.toLowerCase() == name.toLowerCase()) return file;
-      }
-    }
-    return null;
-  }
-
-  static String _extension(String name) {
-    final dot = name.lastIndexOf('.');
-    return dot <= 0 || dot == name.length - 1
-        ? ''
-        : name.substring(dot + 1).toLowerCase();
-  }
-
-  static bool _isPython(String name) =>
-      const {'py', 'pyw'}.contains(_extension(name));
-
-  static String? _runtimeId(String name) {
-    switch (_extension(name)) {
-      case 'js':
-      case 'mjs':
-      case 'cjs': return 'node';
-      case 'java': return 'java';
-      case 'c':
-      case 'h':
-      case 'cc':
-      case 'cpp':
-      case 'cxx':
-      case 'hh':
-      case 'hpp':
-      case 'hxx': return 'clang';
-      case 'go': return 'go';
-      case 'rs': return 'rust';
-      case 'php':
-      case 'phtml': return 'php';
-      case 'rb':
-      case 'rake':
-      case 'gemspec': return 'ruby';
-      case 'lua': return 'lua';
-      case 'pl':
-      case 'pm': return 'perl';
-      case 'sh':
-      case 'bash':
-      case 'zsh': return 'bash';
-      default: return null;
-    }
-  }
-}
-, multiLine: true)
+      RegExp(r'^\\s+sdk\\s*:\\s*flutter\\s*$', multiLine: true)
           .hasMatch(source);
 
   static ProjectRunFile? _findByUri(List<ProjectRunFile> files, String? uri) {
