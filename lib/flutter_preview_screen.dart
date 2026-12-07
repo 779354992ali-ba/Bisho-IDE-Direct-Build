@@ -78,6 +78,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   bool _probingLocalEngine = false;
   StreamSubscription<LocalBuildProgress>? _localBuildSubscription;
   bool _localBuildRunning = false;
+  String? _lastBuiltApkPath;
+  String? _lastBuiltApkUri;
   bool _cleaningBuildStorage = false;
   int _buildProgressStageIndex = 0;
   int _buildProgressPercent = 0;
@@ -389,6 +391,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _localBuildLogNotifier.value = _fullBuildLog.toString();
     setState(() {
       _localBuildRunning = true;
+      _lastBuiltApkPath = null;
+      _lastBuiltApkUri = null;
       _resetBuildProgress('جارٍ تجهيز ملفات المشروع');
       _localBuildLog = 'جارٍ نسخ ملفات المشروع إلى مساحة البناء الخاصة بالتطبيق...';
     });
@@ -421,11 +425,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       final buildMode = _localBuildMode;
       final apkPath = await _localBuildRunner.build(staged, mode: buildMode);
       final apkName = 'app-$buildMode.apk';
-      await _localBuildRunner.saveArtifactToSaf(
+      final savedApkUri = await _localBuildRunner.saveArtifactToSaf(
         artifactPath: apkPath,
         parentUri: projectUri,
         fileName: apkName,
       );
+      _lastBuiltApkPath = apkPath;
+      _lastBuiltApkUri = savedApkUri;
       buildSucceeded = true;
       if (!mounted) return;
       _fullBuildLog.writeln('نجح البناء المحلي وحُفظ $apkName');
@@ -452,6 +458,35 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       await _recordBuildHistory(success: buildSucceeded);
       if (mounted) setState(() => _localBuildRunning = false);
       await _inspectLocalBuildEnvironment();
+    }
+  }
+
+  Future<void> _installLastBuiltApk() async {
+    final artifactPath = _lastBuiltApkPath;
+    final apkUri = _lastBuiltApkUri;
+    if (artifactPath == null || apkUri == null) {
+      _showMessage('أنشئ APK محليًا أولاً ثم أعد المحاولة.');
+      return;
+    }
+    try {
+      final result = await _localBuildRunner.installArtifact(
+        artifactPath: artifactPath,
+        apkUri: apkUri,
+      );
+      if (result['permissionRequired'] == true) {
+        _showMessage(
+          'افتح إعداد Android واسمح لـBisho IDE بتثبيت التطبيقات. '
+          'بعد الرجوع إلى التطبيق اضغط «تثبيت APK» مرة أخرى.',
+        );
+        return;
+      }
+      final targetPackage = result['packageName']?.toString() ?? '';
+      _showMessage(
+        'فتح Android مثبت التطبيق للحزمة $targetPackage. '
+        'راجع اسم التطبيق ثم وافق على التثبيت؛ لن يتم التثبيت بصمت.',
+      );
+    } catch (error) {
+      _showMessage('تعذر فتح مثبت APK: $error');
     }
   }
 
@@ -2074,6 +2109,25 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           if (_probingLocalEngine || _localBuildRunning || _buildProgressFinished) ...[
             const SizedBox(height: 14),
             _buildProgressPanel(),
+          ],
+          if (_lastBuiltApkPath != null && _lastBuiltApkUri != null &&
+              !_localBuildRunning) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: _installLastBuiltApk,
+                icon: const Icon(Icons.install_mobile_rounded),
+                label: const Text('تثبيت APK التجريبي على الهاتف'),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 5),
+              child: Text(
+                'سيعرض Android شاشة التثبيت للموافقة. يُرفض تلقائيًا أي APK يحمل معرّف Bisho IDE نفسه.',
+                style: TextStyle(color: _muted, fontSize: 10, height: 1.4),
+              ),
+            ),
           ],
           const SizedBox(height: 14),
           SizedBox(height: 52, child: FilledButton.icon(
