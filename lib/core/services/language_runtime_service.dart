@@ -196,8 +196,14 @@ class LanguageRuntimeService {
 
   /// Python's proven native execution path is the canonical path for every
   /// language. Runtime-specific differences are limited to command and suffix.
-  Future<Map<Object?, Object?>> executePython(String source) =>
-      executeLanguage(source: source, runtimeId: 'python', fileName: 'main.py');
+  Future<Map<Object?, Object?>> executePython(
+    String source, {
+    String fileName = 'main.py',
+  }) => executeLanguage(
+        source: source,
+        runtimeId: 'python',
+        fileName: fileName,
+      );
 
   Future<Map<Object?, Object?>> executeRuntime({
     required String runtimeId,

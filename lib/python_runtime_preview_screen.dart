@@ -42,7 +42,7 @@ class _PythonRuntimePreviewScreenState
       _exitCode = null;
     });
     try {
-      final result = await _runtime.executePython(widget.source);
+      final result = await _runtime.executePython(widget.source, fileName: widget.fileName);
       if (!mounted) return;
       setState(() {
         _output = result['output']?.toString() ?? '';
