@@ -466,7 +466,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
 
         fun safeRelativePath(value: String): String {
             if (value.isBlank() || value.startsWith("/") || value.contains('\\') ||
-                value.indexOf('\\u0000') >= 0 || value.length > 240 ||
+                value.contains(0.toChar()) || value.length > 240 ||
                 Regex("^[A-Za-z]:").containsMatchIn(value)) {
                 throw SecurityException("مسار ملف مشروع Python غير صالح.")
             }
