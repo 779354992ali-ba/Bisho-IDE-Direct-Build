@@ -2405,7 +2405,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           elevation: 0,
           scrolledUnderElevation: 0,
           shape: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
-          title: const Text('بناء ومعاينة Flutter',
+          title: const Text('أدوات بناء Flutter',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           actions: [
             if (_selectedBuildTab == 1)
