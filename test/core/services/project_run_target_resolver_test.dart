@@ -63,6 +63,28 @@ void main() {
       expect(result.entry?.uri, main.uri);
     });
 
+    test('prefers a root Python entrypoint over a nested one', () {
+      final nested = file('main.py', parent: '$root/src');
+      final rootMain = file('app.py');
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [nested, rootMain],
+      );
+      expect(result.kind, ProjectRunTargetKind.python);
+      expect(result.entry?.uri, rootMain.uri);
+    });
+
+    test('prefers a root language entrypoint over nested examples', () {
+      final nested = file('main.js', parent: '$root/examples');
+      final rootMain = file('server.js');
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [nested, rootMain],
+      );
+      expect(result.kind, ProjectRunTargetKind.language);
+      expect(result.entry?.uri, rootMain.uri);
+    });
+
     test('uses the active supported language file before fallback discovery', () {
       final active = file('worker.go');
       final result = ProjectRunTargetResolver.resolve(
