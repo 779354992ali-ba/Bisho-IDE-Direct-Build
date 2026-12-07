@@ -91,8 +91,8 @@ class ProjectRunTargetResolver {
     // user's open file while keeping root entry points deterministic.
     final pythonEntry = _firstNamed(rootFiles, _pythonEntryNames) ??
         (active != null && _isPython(active.name) ? active : null) ??
-        _firstNamed(all, _pythonEntryNames) ??
         _firstMatching(rootFiles, _isPython) ??
+        _firstNamed(all, _pythonEntryNames) ??
         _firstMatching(all, _isPython);
     if (pythonEntry != null) {
       return ProjectRunTarget(
@@ -126,8 +126,8 @@ class ProjectRunTargetResolver {
     }
 
     final languageEntry = _firstNamed(rootFiles, _languageEntryNames) ??
-        _firstNamed(all, _languageEntryNames) ??
         _firstMatching(rootFiles, (file) => runtimeIdForFile(file.name) != null) ??
+        _firstNamed(all, _languageEntryNames) ??
         _firstMatching(all, (file) => runtimeIdForFile(file.name) != null);
     if (languageEntry != null) {
       return ProjectRunTarget(
