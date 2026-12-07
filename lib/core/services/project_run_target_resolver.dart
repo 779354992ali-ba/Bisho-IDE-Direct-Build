@@ -61,8 +61,13 @@ class ProjectRunTargetResolver {
     }
 
     const pythonEntrypoints = ['main.py', 'app.py', 'run.py'];
-    final pythonEntry = _firstNamed(all, pythonEntrypoints) ??
+    final pythonEntry = _firstNamed(rootFiles, pythonEntrypoints) ??
+        _firstNamed(all, pythonEntrypoints) ??
         (active != null && _isPython(active.name) ? active : null) ??
+        rootFiles.cast<ProjectRunFile?>().firstWhere(
+          (file) => file != null && _isPython(file.name),
+          orElse: () => null,
+        ) ??
         all.cast<ProjectRunFile?>().firstWhere(
           (file) => file != null && _isPython(file.name),
           orElse: () => null,
@@ -92,7 +97,12 @@ class ProjectRunTargetResolver {
       'index.php', 'main.php', 'main.rb', 'main.lua', 'main.pl',
       'main.sh', 'main.bash',
     ];
-    final languageEntry = _firstNamed(all, languageEntrypoints) ??
+    final languageEntry = _firstNamed(rootFiles, languageEntrypoints) ??
+        _firstNamed(all, languageEntrypoints) ??
+        rootFiles.cast<ProjectRunFile?>().firstWhere(
+          (file) => file != null && _runtimeId(file.name) != null,
+          orElse: () => null,
+        ) ??
         all.cast<ProjectRunFile?>().firstWhere(
           (file) => file != null && _runtimeId(file.name) != null,
           orElse: () => null,
