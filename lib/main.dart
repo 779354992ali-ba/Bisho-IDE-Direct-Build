@@ -5837,11 +5837,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           showMessage('تعذر تحديد ملف HTML لبدء معاينة المشروع.');
           return;
         }
-        final htmlBytes = await safFiles.readFile(selected.uri);
+        final selectedTabIndex = tabs.indexWhere(
+          (tab) => tab.fileUri == selected.uri,
+        );
+        final htmlCode = selectedTabIndex >= 0
+            ? tabs[selectedTabIndex].controller.text
+            : utf8.decode(
+                await safFiles.readFile(selected.uri),
+                allowMalformed: true,
+              );
         if (!mounted) return;
         await Navigator.of(context).push(_DarkPageRoute<void>(
           builder: (_) => HtmlPreviewScreen(
-            htmlCode: utf8.decode(htmlBytes, allowMalformed: true),
+            htmlCode: htmlCode,
             projectUri: projectUri,
             htmlFileUri: selected.uri,
           ),
