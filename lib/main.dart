@@ -5840,15 +5840,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         return;
       }
 
-      final source = utf8.decode(
-        await safFiles.readFile(selectedEntry.uri),
-        allowMalformed: true,
-      );
-      if (!mounted) return;
-
       final existingIndex = tabs.indexWhere(
         (tab) => tab.fileUri == selectedEntry.uri,
       );
+      final source = existingIndex >= 0
+          ? tabs[existingIndex].controller.text
+          : utf8.decode(
+              await safFiles.readFile(selectedEntry.uri),
+              allowMalformed: true,
+            );
+      if (!mounted) return;
+
       if (existingIndex >= 0) {
         setState(() => activeIndex = existingIndex);
       } else {
