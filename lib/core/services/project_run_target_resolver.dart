@@ -58,8 +58,7 @@ class ProjectRunTargetResolver {
 
     if (hasRootManifest &&
         pubspecContent != null &&
-        _isFlutterManifest(pubspecContent) &&
-        byRootName.containsKey('lib')) {
+        _isFlutterManifest(pubspecContent)) {
       return const ProjectRunTarget(
         kind: ProjectRunTargetKind.flutter,
         message: 'تم التعرف على مشروع Flutter من ملف pubspec.yaml في الجذر.',
