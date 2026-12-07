@@ -202,6 +202,36 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "executePythonProject" -> {
+                        val rawFiles = call.argument<Map<*, *>>("files")
+                        val entryFile = call.argument<String>("entryFile")
+                        executeBackgroundTask {
+                            try {
+                                if (rawFiles == null || entryFile.isNullOrBlank()) {
+                                    throw IllegalArgumentException("بيانات مشروع Python غير مكتملة.")
+                                }
+                                val files = linkedMapOf<String, String>()
+                                for ((rawPath, rawContent) in rawFiles) {
+                                    val path = rawPath as? String
+                                        ?: throw IllegalArgumentException("اسم ملف مشروع Python غير صالح.")
+                                    val content = rawContent as? String
+                                        ?: throw IllegalArgumentException("محتوى ملف مشروع Python غير صالح.")
+                                    files[path] = content
+                                }
+                                val execution = languageRuntimeHost.executePythonProject(files, entryFile)
+                                runOnUiThread { result.success(execution) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.success(mapOf(
+                                        "success" to false,
+                                        "exitCode" to -1,
+                                        "output" to (error.message ?: "تعذر تشغيل مشروع Python."),
+                                        "runtime" to "python"
+                                    ))
+                                }
+                            }
+                        }
+                    }
                     "executePython" -> {
                         val source = call.argument<String>("source")
                         val runtimeId = call.argument<String>("runtimeId") ?: "python"
