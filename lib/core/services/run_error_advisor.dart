@@ -10,11 +10,11 @@ class RunErrorAdvisor {
     if (normalized.contains('no space left') ||
         normalized.contains('enospc') ||
         normalized.contains('insufficient storage')) {
-      return 'مساحة التخزين غير كافية لتجهيز ملفات المشروع المؤقتة. حرّر مساحة ثم أعد التشغيل.\\nالتفاصيل: $detail';
+      return 'مساحة التخزين غير كافية لتجهيز ملفات المشروع المؤقتة. حرّر مساحة ثم أعد التشغيل.\nالتفاصيل: $detail';
     }
     if (normalized.contains('unsupported') ||
         normalized.contains('not supported')) {
-      return 'نوع الملف معروف للمحرر لكن لا يوجد مسار تشغيل معتمد له في هذه المرحلة.\\nالتفاصيل: $detail';
+      return 'نوع الملف معروف للمحرر لكن لا يوجد مسار تشغيل معتمد له في هذه المرحلة.\nالتفاصيل: $detail';
     }
     if (normalized.contains('permission') ||
         normalized.contains('securityexception') ||
