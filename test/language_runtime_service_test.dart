@@ -69,7 +69,7 @@ void main() {
 
     await LanguageRuntimeService().executePythonProject(
       files: {
-        'main.py': 'from helper import value\\nprint(value)',
+        'main.py': 'from helper import value\nprint(value)',
         'helper.py': 'value = 42',
       },
       entryFile: 'main.py',
@@ -78,7 +78,7 @@ void main() {
     expect(received?.method, 'executePythonProject');
     expect((received?.arguments as Map)['entryFile'], 'main.py');
     expect((received?.arguments as Map)['files'], {
-      'main.py': 'from helper import value\\nprint(value)',
+      'main.py': 'from helper import value\nprint(value)',
       'helper.py': 'value = 42',
     });
   });
