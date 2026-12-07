@@ -23,7 +23,7 @@ void main() {
       final result = ProjectRunTargetResolver.resolve(
         rootUri: root,
         files: [file('pubspec.yaml'), file('main.dart')],
-        pubspecContent: 'name: sample\\nflutter:\\n  uses-material-design: true\\n',
+        pubspecContent: 'name: sample\nflutter:\n  uses-material-design: true\n',
       );
       expect(result.kind, ProjectRunTargetKind.unsupported);
     });
