@@ -65,7 +65,7 @@ void main() {
         rootUri: root,
         files: [file('pubspec.yaml'), file('worker.py')],
         activeFileUri: file('worker.py').uri,
-        pubspecContent: 'dependencies:\\n  flutter:\\n    sdk: flutter\\n',
+        pubspecContent: 'dependencies:\n  flutter:\n    sdk: flutter\n',
         preferActiveFile: true,
       );
       expect(result.kind, ProjectRunTargetKind.flutter);
