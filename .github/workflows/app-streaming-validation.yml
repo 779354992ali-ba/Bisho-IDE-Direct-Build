@@ -90,7 +90,11 @@ jobs:
           from pathlib import Path
           root = Path("android")
           flutter_gradle = Path(os.environ["FLUTTER_ROOT"]) / "packages/flutter_tools/gradle"
-          mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+          mirrors = [
+              "https://maven-central.storage-download.googleapis.com/maven2/",
+              "https://maven.aliyun.com/repository/central/",
+              "https://maven.aliyun.com/repository/gradle-plugin/",
+          ]
           files = list(root.rglob("*.gradle")) + list(root.rglob("*.gradle.kts"))
           files += list(flutter_gradle.rglob("*.gradle")) + list(flutter_gradle.rglob("*.gradle.kts"))
           changed = 0
@@ -99,19 +103,20 @@ jobs:
                   source = path.read_text()
               except (OSError, UnicodeError):
                   continue
-              if mirror in source:
-                  continue
               if "mavenCentral()" not in source:
                   continue
+              missing = [mirror for mirror in mirrors if mirror not in source]
+              if not missing:
+                  continue
               if path.suffix == ".kts":
-                  entry = f'maven {{ url = uri("{mirror}") }}\n'
+                  entries = "".join(f'maven {{ url = uri("{mirror}") }}\\n' for mirror in missing)
               else:
-                  entry = f'maven {{ url "{mirror}" }}\n'
-              updated = source.replace("mavenCentral()", entry + "mavenCentral()")
+                  entries = "".join(f'maven {{ url "{mirror}" }}\\n' for mirror in missing)
+              updated = source.replace("mavenCentral()", entries + "mavenCentral()")
               if updated != source:
                   path.write_text(updated)
                   changed += 1
-          print(f"Configured Google Maven Central mirror in {changed} Gradle scripts.")
+          print(f"Configured independent Maven Central mirrors in {changed} Gradle scripts.")
           PY
           grep -R -n -B1 'mavenCentral()' android "$FLUTTER_ROOT/packages/flutter_tools/gradle" --include='*.gradle' --include='*.gradle.kts' | head -80
 
@@ -128,7 +133,20 @@ jobs:
         run: |
           set -euo pipefail
           cd android
-          ./gradlew :app:testDebugUnitTest --no-daemon
+          # Maven Central can temporarily rate-limit GitHub-hosted runners.
+          # Retry the JVM-only task with backoff; never fall through to APK builds.
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle dependency resolution failed; retrying in ${delay}s (attempt $((attempt + 1))/3)."
+              sleep "$delay"
+            fi
+          done
+          echo "Android JVM unit tests failed after 3 attempts."
+          exit 1
 
       - name: Compile Android Debug APK
         if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/unified-project-preview-runner' }}
@@ -203,7 +221,11 @@ jobs:
           from pathlib import Path
           root = Path("android")
           flutter_gradle = Path("$FLUTTER_ROOT/packages/flutter_tools/gradle")
-          mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+          mirrors = [
+              "https://maven-central.storage-download.googleapis.com/maven2/",
+              "https://maven.aliyun.com/repository/central/",
+              "https://maven.aliyun.com/repository/gradle-plugin/",
+          ]
           files = list(root.rglob("*.gradle")) + list(root.rglob("*.gradle.kts"))
           files += list(flutter_gradle.rglob("*.gradle")) + list(flutter_gradle.rglob("*.gradle.kts"))
           changed = 0
@@ -212,19 +234,20 @@ jobs:
                   source = path.read_text()
               except (OSError, UnicodeError):
                   continue
-              if mirror in source:
-                  continue
               if "mavenCentral()" not in source:
                   continue
+              missing = [mirror for mirror in mirrors if mirror not in source]
+              if not missing:
+                  continue
               if path.suffix == ".kts":
-                  entry = f'maven {{ url = uri("{mirror}") }}\n'
+                  entries = "".join(f'maven {{ url = uri("{mirror}") }}\\n' for mirror in missing)
               else:
-                  entry = f'maven {{ url "{mirror}" }}\n'
-              updated = source.replace("mavenCentral()", entry + "mavenCentral()")
+                  entries = "".join(f'maven {{ url "{mirror}" }}\\n' for mirror in missing)
+              updated = source.replace("mavenCentral()", entries + "mavenCentral()")
               if updated != source:
                   path.write_text(updated)
                   changed += 1
-          print(f"Configured Google Maven Central mirror in {changed} Gradle scripts.")
+          print(f"Configured independent Maven Central mirrors in {changed} Gradle scripts.")
           PY
           grep -R -n -B1 'mavenCentral()' android "$FLUTTER_ROOT/packages/flutter_tools/gradle" --include='*.gradle' --include='*.gradle.kts' | head -80
 
