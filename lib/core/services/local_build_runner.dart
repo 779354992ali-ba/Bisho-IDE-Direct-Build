@@ -91,7 +91,7 @@ class LocalBuildRunner {
     return artifact;
   }
 
-  Future<void> saveArtifactToSaf({
+  Future<String> saveArtifactToSaf({
     required String artifactPath,
     required String parentUri,
     String fileName = 'app-release.apk',
@@ -106,6 +106,26 @@ class LocalBuildRunner {
     if (result?['success'] != true) {
       throw StateError(result?['message']?.toString() ?? 'تعذر حفظ APK في مجلد المشروع.');
     }
+    final uri = result?['uri']?.toString() ?? '';
+    if (!uri.startsWith('content://')) {
+      throw StateError('تم حفظ APK لكن Android لم يُرجع رابط الملف الآمن.');
+    }
+    return uri;
+  }
+
+  Future<Map<Object?, Object?>> installArtifact({
+    required String artifactPath,
+    required String apkUri,
+  }) async {
+    final result = await const MethodChannel(_channel).invokeMapMethod<Object?, Object?>(
+      'installArtifact',
+      {'artifactPath': artifactPath, 'apkUri': apkUri},
+    );
+    if (result == null || result['success'] != true) {
+      if (result?['permissionRequired'] == true) return result!;
+      throw StateError(result?['message']?.toString() ?? 'تعذر فتح مثبت APK في Android.');
+    }
+    return result;
   }
 
   Future<Map<Object?, Object?>> cleanStorage() async {
