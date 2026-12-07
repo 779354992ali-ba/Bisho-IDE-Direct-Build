@@ -25,6 +25,20 @@ void main() {
     expect(message, contains('مساحة التخزين غير كافية'));
   });
 
+  test('formats storage and unsupported diagnostics on a new line', () {
+    final storage = RunErrorAdvisor.describe(
+      Exception('No space left on device'),
+    );
+    final unsupported = RunErrorAdvisor.describe(
+      UnsupportedError('not supported'),
+    );
+
+    expect(storage, contains('\nالتفاصيل:'));
+    expect(storage, isNot(contains(r'\nالتفاصيل:')));
+    expect(unsupported, contains('\nالتفاصيل:'));
+    expect(unsupported, isNot(contains(r'\nالتفاصيل:')));
+  });
+
   test('explains unsupported execution paths', () {
     final message = RunErrorAdvisor.describe(
       UnsupportedError('not supported'),
