@@ -93,6 +93,30 @@ void main() {
     );
   });
 
+
+  test('Python project execution rejects projects over the file-count limit', () async {
+    final files = <String, String>{
+      for (var i = 0; i < 65; i++) 'file_$i.py': 'value = $i',
+    };
+    await expectLater(
+      LanguageRuntimeService().executePythonProject(
+        files: files,
+        entryFile: 'file_0.py',
+      ),
+      throwsA(isA<LanguageRuntimeException>()),
+    );
+  });
+
+  test('Python project execution rejects projects over the size limit', () async {
+    await expectLater(
+      LanguageRuntimeService().executePythonProject(
+        files: {'main.py': 'x' * (2 * 1024 * 1024 + 1)},
+        entryFile: 'main.py',
+      ),
+      throwsA(isA<LanguageRuntimeException>()),
+    );
+  });
+
   test('other languages are routed through the canonical Python native method', () async {
     MethodCall? received;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
