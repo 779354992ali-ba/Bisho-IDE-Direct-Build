@@ -70,6 +70,7 @@ import 'web_code_runner_screen.dart';
 import 'python_runtime_preview_screen.dart';
 import 'language_runtime_preview_screen.dart';
 import 'core/services/language_engine_manager.dart';
+import 'core/services/project_run_target_resolver.dart';
 import 'features/runtimes/language_runtimes_screen.dart';
 import 'core/services/editor_editing_assist.dart';
 import 'core/services/editor_line_actions.dart';
@@ -5776,94 +5777,71 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         showMessage('تعذر الوصول إلى مجلد المشروع؛ اختره مرة أخرى');
         return;
       }
+
       final entries = await collectSubtree(root);
       final files = entries.where((entry) => !entry.isDir).toList();
-      _SafTreeEntry? byName(String name) {
-        for (final entry in files) {
-          if (entry.name.toLowerCase() == name.toLowerCase()) return entry;
-        }
-        return null;
-      }
-
-      // Flutter projects go through the existing real build workflow.
-      final pubspec = byName('pubspec.yaml');
-      if (pubspec != null) {
-        final pubspecFile = await safFiles.getItem(pubspec.uri);
-        if (pubspecFile != null) {
-          final text = utf8.decode(await safFiles.readFile(pubspec.uri), allowMalformed: true);
-          if (text.contains('flutter:')) {
-            openFlutterPreview();
-            return;
-          }
+      String? pubspecContent;
+      for (final item in files) {
+        if (item.parentUri == root.uri &&
+            item.name.toLowerCase() == 'pubspec.yaml') {
+          pubspecContent = utf8.decode(
+            await safFiles.readFile(item.uri),
+            allowMalformed: true,
+          );
+          break;
         }
       }
 
-      // Web projects are previewed from their real project root so CSS, scripts,
-      // images and relative resources remain available.
-      final html = byName('index.html') ?? byName('index.htm');
-      if (html != null) {
-        final htmlBytes = await safFiles.readFile(html.uri);
+      final target = ProjectRunTargetResolver.resolve(
+        rootUri: root.uri,
+        files: files.map((item) => ProjectRunFile(
+          name: item.name,
+          uri: item.uri,
+          parentUri: item.parentUri,
+        )),
+        activeFileUri: activeTab.fileUri,
+        pubspecContent: pubspecContent,
+      );
+
+      if (target.kind == ProjectRunTargetKind.flutter) {
+        openFlutterPreview();
+        return;
+      }
+
+      if (target.kind == ProjectRunTargetKind.web) {
+        final selected = target.entry;
+        if (selected == null) {
+          showMessage('تعذر تحديد ملف HTML لبدء معاينة المشروع.');
+          return;
+        }
+        final htmlBytes = await safFiles.readFile(selected.uri);
         if (!mounted) return;
         await Navigator.of(context).push(_DarkPageRoute<void>(
           builder: (_) => HtmlPreviewScreen(
             htmlCode: utf8.decode(htmlBytes, allowMalformed: true),
             projectUri: projectUri,
-            htmlFileUri: html.uri,
+            htmlFileUri: selected.uri,
           ),
         ));
         return;
       }
 
-      // Choose conventional Python entrypoints first, then another executable
-      // source file whose runtime is available in the language runtime catalog.
-      // Prefer the file currently open in the editor when it is part of
-      // this project and has a real execution route. This avoids selecting
-      // an unrelated source file from a multi-language workspace.
-      _SafTreeEntry? entry;
-      final activeFileUri = activeTab.fileUri;
-      if (activeFileUri != null) {
-        for (final item in files) {
-          if (item.uri == activeFileUri &&
-              (LanguageEngineManager.extensionOf(item.name) == 'py' ||
-                  LanguageEngineManager.runtimeIdForFile(item.name) != null)) {
-            entry = item;
-            break;
-          }
-        }
-      }
-
-      entry ??= byName('main.py') ?? byName('app.py') ?? byName('run.py');
-      const preferredEntrypoints = <String>[
-        'main.js', 'index.js', 'app.js', 'server.js',
-        'Main.java', 'main.c', 'main.cpp', 'main.go', 'main.rs',
-        'index.php', 'main.php', 'main.rb', 'main.lua', 'main.pl',
-        'main.sh', 'main.bash',
-      ];
-      if (entry == null) {
-        for (final name in preferredEntrypoints) {
-          entry = byName(name);
-          if (entry != null) break;
-        }
-      }
-      if (entry == null) {
-        for (final item in files) {
-          if (LanguageEngineManager.extensionOf(item.name) == 'py' ||
-              LanguageEngineManager.runtimeIdForFile(item.name) != null) {
-            entry = item;
-            break;
-          }
-        }
-      }
-
-      final selectedEntry = entry;
+      final selectedEntry = target.entry;
       if (selectedEntry == null) {
-        showMessage('لم أجد نقطة تشغيل معروفة. افتح ملف البداية من مستكشف المشروع ثم شغّله.');
+        showMessage(target.message.isEmpty
+            ? 'لم أجد نقطة تشغيل معروفة. افتح ملف البداية من مستكشف المشروع ثم شغّله.'
+            : target.message);
         return;
       }
 
-      final source = utf8.decode(await safFiles.readFile(selectedEntry.uri), allowMalformed: true);
+      final source = utf8.decode(
+        await safFiles.readFile(selectedEntry.uri),
+        allowMalformed: true,
+      );
       if (!mounted) return;
-      final existingIndex = tabs.indexWhere((tab) => tab.fileUri == selectedEntry.uri);
+      final existingIndex = tabs.indexWhere(
+        (tab) => tab.fileUri == selectedEntry.uri,
+      );
       if (existingIndex >= 0) {
         setState(() => activeIndex = existingIndex);
       } else {
@@ -5882,8 +5860,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       await saveTabStateSilently();
       if (!mounted) return;
-      final runtimeId = LanguageEngineManager.runtimeIdForFile(selectedEntry.name);
-      if (runtimeId != null) {
+
+      if (target.kind == ProjectRunTargetKind.python) {
+        await Navigator.of(context).push(_DarkPageRoute<void>(
+          builder: (_) => PythonRuntimePreviewScreen(
+            fileName: selectedEntry.name,
+            source: source,
+          ),
+        ));
+        return;
+      }
+
+      final runtimeId = LanguageEngineManager.runtimeIdForFile(
+        selectedEntry.name,
+      );
+      if (target.kind == ProjectRunTargetKind.language && runtimeId != null) {
         await Navigator.of(context).push(_DarkPageRoute<void>(
           builder: (_) => LanguageRuntimePreviewScreen(
             runtimeId: runtimeId,
@@ -5891,9 +5882,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             source: source,
           ),
         ));
-      } else {
-        await openLanguagePreview();
+        return;
       }
+
+      showMessage(target.message.isEmpty
+          ? 'لا يوجد مشغل فعلي لهذا النوع من المشاريع حتى الآن.'
+          : target.message);
     } catch (error) {
       showMessage('تعذر تشغيل المشروع: $error');
     }
