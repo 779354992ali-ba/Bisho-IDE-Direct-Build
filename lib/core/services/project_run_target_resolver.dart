@@ -151,13 +151,13 @@ class ProjectRunTargetResolver {
     // identify a Flutter package. A top-level "flutter:" configuration block
     // alone is not sufficient.
     final sections = RegExp(
-      r'^(?:dependencies|dev_dependencies)[ \\t]*:[ \\t]*(?:#[^\\r\\n]*)?\\r?\\n((?:[ \\t]+[^\\r\\n]*\\r?\\n?)*)',
+      r'^(?:dependencies|dev_dependencies)[ \t]*:[ \t]*(?:#[^\r\n]*)?\r?\n((?:[ \t]+[^\r\n]*\r?\n?)*)',
       multiLine: true,
     ).allMatches(source);
     for (final section in sections) {
       final body = section.group(1) ?? '';
       if (RegExp(
-        r'^[ \\t]{2,}flutter[ \\t]*:[ \\t]*(?:#[^\\r\\n]*)?\\r?\\n[ \\t]{4,}sdk[ \\t]*:[ \\t]*flutter[ \\t]*$',
+        r'^[ \t]{2,}flutter[ \t]*:[ \t]*(?:#[^\r\n]*)?\r?\n[ \t]{4,}sdk[ \t]*:[ \t]*flutter[ \t]*$',
         multiLine: true,
       ).hasMatch(body)) {
         return true;
