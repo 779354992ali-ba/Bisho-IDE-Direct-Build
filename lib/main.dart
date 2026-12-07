@@ -5793,7 +5793,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       final target = ProjectRunTargetResolver.resolve(
-        rootUri: root.uri,
+        rootUri: root.uri ?? projectUri!,
         files: files.map((item) => ProjectRunFile(
           name: item.name,
           uri: item.uri,
