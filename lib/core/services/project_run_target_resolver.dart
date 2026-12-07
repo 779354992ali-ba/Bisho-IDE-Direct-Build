@@ -11,7 +11,7 @@ class ProjectRunFile {
 
   final String name;
   final String uri;
-  final String parentUri;
+  final String? parentUri;
 }
 
 class ProjectRunTarget {
