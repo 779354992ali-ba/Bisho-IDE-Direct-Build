@@ -2479,7 +2479,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Future<List<_SafTreeEntry>> collectSubtree(
     SafDocumentFile root, {
     Set<String> ignoredDirectories = const <String>{},
-    int maxEntries = 20000,
+    int maxEntries = 1 << 30,
   }) async {
     final result = <_SafTreeEntry>[];
     final visited = <String>{};
