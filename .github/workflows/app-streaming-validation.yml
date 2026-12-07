@@ -109,9 +109,9 @@ jobs:
               if not missing:
                   continue
               if path.suffix == ".kts":
-                  entries = "".join(f'maven {{ url = uri("{mirror}") }}\\n' for mirror in missing)
+                  entries = "".join(f'maven {{ url = uri("{mirror}") }}\n' for mirror in missing)
               else:
-                  entries = "".join(f'maven {{ url "{mirror}" }}\\n' for mirror in missing)
+                  entries = "".join(f'maven {{ url "{mirror}" }}\n' for mirror in missing)
               updated = source.replace("mavenCentral()", entries + "mavenCentral()")
               if updated != source:
                   path.write_text(updated)
@@ -218,9 +218,10 @@ jobs:
           # and Flutter's included Gradle build. The previous conditional skipped
           # this when Flutter already had a pluginManagement block.
           python3 - <<'PY'
+          import os
           from pathlib import Path
           root = Path("android")
-          flutter_gradle = Path("$FLUTTER_ROOT/packages/flutter_tools/gradle")
+          flutter_gradle = Path(os.environ["FLUTTER_ROOT"]) / "packages/flutter_tools/gradle"
           mirrors = [
               "https://maven-central.storage-download.googleapis.com/maven2/",
               "https://maven.aliyun.com/repository/central/",
@@ -240,9 +241,9 @@ jobs:
               if not missing:
                   continue
               if path.suffix == ".kts":
-                  entries = "".join(f'maven {{ url = uri("{mirror}") }}\\n' for mirror in missing)
+                  entries = "".join(f'maven {{ url = uri("{mirror}") }}\n' for mirror in missing)
               else:
-                  entries = "".join(f'maven {{ url "{mirror}" }}\\n' for mirror in missing)
+                  entries = "".join(f'maven {{ url "{mirror}" }}\n' for mirror in missing)
               updated = source.replace("mavenCentral()", entries + "mavenCentral()")
               if updated != source:
                   path.write_text(updated)
