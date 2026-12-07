@@ -2463,11 +2463,11 @@ class MainActivity : FlutterActivity() {
             CURRENT_STAGE='فحص الكتابة داخل /tmp الضيف عبر PRoot'
             echo 'BISHO_STAGE: فحص الكتابة داخل /tmp الضيف عبر PRoot'
             # Use shell built-ins only; no external rm utility is assumed.
-            probe="/tmp/.bisho-proot-write-test-${'
-            printf 'bisho-proot-ok\\n' > "${'
-            test -s "${'
-            IFS= read -r probe_value < "${'
-            test "${'
+            probe="/tmp/.bisho-proot-write-test-${'$'}${'$'}"
+            printf 'bisho-proot-ok\\n' > "${'$'}probe"
+            test -s "${'$'}probe"
+            IFS= read -r probe_value < "${'$'}probe"
+            test "${'$'}probe_value" = 'bisho-proot-ok'
             CURRENT_STAGE='تهيئة بيئة Flutter وAndroid'
             export HOME=/bisho-home
             export TMPDIR=/tmp
