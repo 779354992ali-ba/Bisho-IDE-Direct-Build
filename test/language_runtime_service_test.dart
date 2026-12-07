@@ -83,6 +83,34 @@ void main() {
     });
   });
 
+
+  test('Python project web preview forwards the complete file map', () async {
+    MethodCall? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      received = call;
+      return <String, Object?>{
+        'success': true,
+        'url': 'http://127.0.0.1:5000/',
+      };
+    });
+
+    await LanguageRuntimeService().startPythonProjectWebApp(
+      files: {
+        'app.py': 'from flask import Flask\\napp = Flask(__name__)',
+        'templates/index.html': '<h1>ok</h1>',
+      },
+      entryFile: 'app.py',
+    );
+
+    expect(received?.method, 'startPythonProjectWebApp');
+    expect((received?.arguments as Map)['entryFile'], 'app.py');
+    expect((received?.arguments as Map)['files'], {
+      'app.py': 'from flask import Flask\\napp = Flask(__name__)',
+      'templates/index.html': '<h1>ok</h1>',
+    });
+  });
+
   test('Python project execution rejects traversal paths before native calls', () async {
     await expectLater(
       LanguageRuntimeService().executePythonProject(
