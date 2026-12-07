@@ -1,3 +1,5 @@
+import 'language_engine_manager.dart';
+
 /// Deterministic project detection and entry-point selection for SAF workspaces.
 ///
 /// The resolver only selects files that belong to the selected project tree.
@@ -206,34 +208,5 @@ class ProjectRunTargetResolver {
   static bool _isJavaScript(String name) =>
       const {'js', 'mjs', 'cjs'}.contains(_extension(name));
 
-  static String? runtimeIdForFile(String name) {
-    switch (_extension(name)) {
-      case 'java': return 'java';
-      case 'c':
-      case 'h':
-      case 'cc':
-      case 'cpp':
-      case 'cxx':
-      case 'hh':
-      case 'hpp':
-      case 'hxx': return 'clang';
-      case 'go': return 'go';
-      case 'rs': return 'rust';
-      case 'php':
-      case 'phtml': return 'php';
-      case 'rb':
-      case 'rake':
-      case 'gemspec': return 'ruby';
-      case 'lua': return 'lua';
-      case 'pl':
-      case 'pm': return 'perl';
-      case 'sh':
-      case 'bash':
-      case 'zsh': return 'bash';
-      case 'cs': return 'dotnet';
-      case 'kt':
-      case 'kts': return 'kotlin';
-      default: return null;
-    }
-  }
-}
+  static String? runtimeIdForFile(String name) =>
+      LanguageEngineManager.runtimeIdForFile(name);}
