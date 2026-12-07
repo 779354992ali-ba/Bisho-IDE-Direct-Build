@@ -5774,7 +5774,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
     try {
       final root = await safFiles.getItem(projectUri!);
-      if (root == null || !root.isDir || root.uri == null) {
+      if (root == null || !root.isDir) {
         showMessage('تعذر الوصول إلى مجلد المشروع؛ اختره مرة أخرى');
         return;
       }
@@ -5794,7 +5794,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       final target = ProjectRunTargetResolver.resolve(
-        rootUri: root.uri!,
+        rootUri: root.uri,
         files: projectFiles.map((item) => ProjectRunFile(
           name: item.name,
           uri: item.uri,
