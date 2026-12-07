@@ -5869,10 +5869,67 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (!mounted) return;
 
       if (target.kind == ProjectRunTargetKind.python) {
+        const supportedTextExtensions = <String>{
+          'py', 'pyw', 'json', 'txt', 'csv', 'tsv', 'toml', 'ini',
+          'yaml', 'yml', 'xml', 'html', 'css', 'js', 'sql', 'md',
+          'cfg', 'conf',
+        };
+        const ignoredDirectories = <String>{
+          '.git', '.venv', 'venv', '__pycache__', 'node_modules',
+          'build', '.dart_tool',
+        };
+        final pythonProjectFiles = <String, String>{};
+        var totalProjectBytes = 0;
+        for (final item in projectFiles) {
+          final relativePath = item.relativePath.replaceAll('\\\\', '/');
+          if (relativePath.isEmpty ||
+              relativePath.split('/').any(ignoredDirectories.contains)) {
+            continue;
+          }
+          final dot = relativePath.lastIndexOf('.');
+          final extension = dot < 0
+              ? ''
+              : relativePath.substring(dot + 1).toLowerCase();
+          if (!supportedTextExtensions.contains(extension)) continue;
+
+          final openTabIndex = tabs.indexWhere(
+            (tab) => tab.fileUri == item.uri,
+          );
+          final bytes = openTabIndex >= 0
+              ? utf8.encode(tabs[openTabIndex].controller.text)
+              : await safFiles.readFile(item.uri);
+          totalProjectBytes += bytes.length;
+          if (totalProjectBytes > 2 * 1024 * 1024) {
+            throw StateError(
+              'تتجاوز ملفات المشروع النصية حد التشغيل الآمن البالغ 2 MB.',
+            );
+          }
+          pythonProjectFiles[relativePath] = utf8.decode(
+            bytes,
+            allowMalformed: true,
+          );
+          if (pythonProjectFiles.length > 64) {
+            throw StateError(
+              'يحتوي مشروع Python على أكثر من 64 ملفاً نصياً مدعوماً للتشغيل.',
+            );
+          }
+        }
+
+        final entryPath = selectedEntry.relativePath.replaceAll('\\\\', '/');
+        if (!pythonProjectFiles.containsKey(entryPath)) {
+          throw StateError(
+            'تعذر تجهيز ملف البداية ضمن ملفات مشروع Python: $entryPath',
+          );
+        }
+        // The selected entry source has already been read for the preview;
+        // keep this exact buffer as the execution entry point.
+        pythonProjectFiles[entryPath] = source;
+
         await Navigator.of(context).push(_DarkPageRoute<void>(
           builder: (_) => PythonRuntimePreviewScreen(
-            fileName: selectedEntry.name,
+            fileName: entryPath,
             source: source,
+            projectFiles: pythonProjectFiles,
           ),
         ));
         return;
