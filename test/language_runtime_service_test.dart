@@ -110,7 +110,7 @@ void main() {
   test('Python project execution rejects projects over the size limit', () async {
     await expectLater(
       LanguageRuntimeService().executePythonProject(
-        files: {'main.py': 'x' * (2 * 1024 * 1024 + 1)},
+        files: {'main.py': List<String>.filled(2 * 1024 * 1024 + 1, 'x').join()},
         entryFile: 'main.py',
       ),
       throwsA(isA<LanguageRuntimeException>()),
