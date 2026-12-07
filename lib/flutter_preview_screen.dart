@@ -483,7 +483,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       final targetPackage = result['packageName']?.toString() ?? '';
       _showMessage(
         'فتح Android مثبت التطبيق للحزمة $targetPackage. '
-        'راجع اسم التطبيق ثم وافق على التثبيت؛ لن يتم التثبيت بصمت.',
+        'راجع اسم التطبيق ووافق على التثبيت؛ بعد نجاح التثبيت سيحاول Bisho IDE تشغيل التطبيق تلقائيًا. '
+        'لن يتم التثبيت بصمت.',
       );
     } catch (error) {
       _showMessage('تعذر فتح مثبت APK: $error');
