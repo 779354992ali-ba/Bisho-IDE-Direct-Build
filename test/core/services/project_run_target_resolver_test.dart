@@ -3,8 +3,6 @@ import 'package:bisho_ide/core/services/project_run_target_resolver.dart';
 
 void main() {
   const root = 'saf://project';
-  const resolver = ProjectRunTargetResolver;
-
   ProjectRunFile file(String name, {String? parent}) => ProjectRunFile(
     name: name,
     uri: '$root/$name',
