@@ -72,7 +72,12 @@ class _PythonRuntimePreviewScreenState
   Future<void> _openWebPreview() async {
     if (_running) return;
     try {
-      final result = await _runtime.startPythonWebApp(widget.source);
+      final result = widget.projectFiles == null
+          ? await _runtime.startPythonWebApp(widget.source)
+          : await _runtime.startPythonProjectWebApp(
+              files: widget.projectFiles!,
+              entryFile: widget.fileName,
+            );
       if (!mounted) {
         await _runtime.stopPythonWebApp();
         return;
@@ -119,10 +124,8 @@ class _PythonRuntimePreviewScreenState
           IconButton(
             tooltip: widget.projectFiles == null
                 ? 'معاينة واجهة Python عبر Flask'
-                : 'معاينة تطبيقات Python متعددة الملفات غير متاحة بعد',
-            onPressed: _running || widget.projectFiles != null
-                ? null
-                : _openWebPreview,
+                : 'معاينة مشروع Python متعدد الملفات عبر Flask',
+            onPressed: _running ? null : _openWebPreview,
             icon: const Icon(Icons.web_rounded, color: Color(0xFF38BDF8)),
           ),
           IconButton(
