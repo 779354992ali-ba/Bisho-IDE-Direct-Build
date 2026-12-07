@@ -46,6 +46,31 @@ void main() {
       expect(result.kind, ProjectRunTargetKind.unsupported);
     });
 
+
+    test('prefers the active Python file over a root web entry when requested', () {
+      final index = file('index.html');
+      final active = file('worker.py');
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [index, active],
+        activeFileUri: active.uri,
+        preferActiveFile: true,
+      );
+      expect(result.kind, ProjectRunTargetKind.python);
+      expect(result.entry?.uri, active.uri);
+    });
+
+    test('keeps Flutter project routing ahead of active-file preference', () {
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [file('pubspec.yaml'), file('worker.py')],
+        activeFileUri: file('worker.py').uri,
+        pubspecContent: 'dependencies:\\n  flutter:\\n    sdk: flutter\\n',
+        preferActiveFile: true,
+      );
+      expect(result.kind, ProjectRunTargetKind.flutter);
+    });
+
     test('uses active HTML only when it belongs to the project', () {
       final active = file('page.html', parent: '$root/pages');
       final result = ProjectRunTargetResolver.resolve(
