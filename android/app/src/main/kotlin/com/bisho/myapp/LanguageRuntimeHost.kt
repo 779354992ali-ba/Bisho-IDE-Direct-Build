@@ -448,6 +448,104 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
      * app-private temporary source file, mode 0600, /tmp bind mount, and the
      * existing isolated PRoot/Alpine run() host. Only the guest command varies.
      */
+    /**
+     * Execute a bounded text-only project tree with the existing installed
+     * Python runtime. The project is staged under the app-private temporary
+     * directory and exposed only through the existing /tmp PRoot bind mount.
+     */
+    fun executePythonProject(
+        files: Map<String, String>,
+        entryFile: String
+    ): Map<String, Any> {
+        if (files.isEmpty() || files.size > 64) {
+            throw IllegalArgumentException("مشروع Python يجب أن يحتوي من 1 إلى 64 ملفاً نصياً.")
+        }
+        if (!rootfsInstalled() || !pythonRuntimeAvailable()) {
+            throw IllegalStateException("محرك Python غير جاهز. ثبّت Python ثم أعد فحصه.")
+        }
+
+        fun safeRelativePath(value: String): String {
+            if (value.isBlank() || value.startsWith("/") || value.contains('\\') ||
+                value.indexOf('\\u0000') >= 0 || value.length > 240 ||
+                Regex("^[A-Za-z]:").containsMatchIn(value)) {
+                throw SecurityException("مسار ملف مشروع Python غير صالح.")
+            }
+            val parts = value.split("/")
+            if (parts.any { it.isBlank() || it == "." || it == ".." || it.length > 100 }) {
+                throw SecurityException("مسار ملف مشروع Python يحتوي على مجلد غير آمن.")
+            }
+            return parts.joinToString("/")
+        }
+
+        val safeFiles = linkedMapOf<String, String>()
+        var totalBytes = 0L
+        for ((rawPath, content) in files) {
+            val path = safeRelativePath(rawPath)
+            if (safeFiles.containsKey(path)) {
+                throw IllegalArgumentException("يوجد مساران مكرران في مشروع Python: $path")
+            }
+            totalBytes += content.toByteArray(Charsets.UTF_8).size
+            if (totalBytes > 2L * 1024L * 1024L) {
+                throw IllegalArgumentException("ملفات مشروع Python النصية تتجاوز الحد الآمن البالغ 2 MB.")
+            }
+            safeFiles[path] = content
+        }
+        val safeEntry = safeRelativePath(entryFile)
+        if (!safeFiles.containsKey(safeEntry)) {
+            throw IllegalArgumentException("ملف البداية غير موجود ضمن ملفات مشروع Python: $safeEntry")
+        }
+
+        if (!temp.exists() && !temp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة مؤقتة لمشروع Python.")
+        }
+        val tempRoot = temp.canonicalFile
+        val projectDir = File(
+            tempRoot,
+            "python-project-" + java.util.UUID.randomUUID().toString().replace("-", "")
+        ).canonicalFile
+        if (!projectDir.path.startsWith(tempRoot.path + File.separator)) {
+            throw SecurityException("مسار مجلد مشروع Python المؤقت غير آمن.")
+        }
+        if (!projectDir.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مجلد مشروع Python المؤقت.")
+        }
+
+        try {
+            for ((relativePath, content) in safeFiles) {
+                val target = File(projectDir, relativePath).canonicalFile
+                if (!target.path.startsWith(projectDir.path + File.separator)) {
+                    throw SecurityException("تم رفض مسار ملف خارج مجلد مشروع Python.")
+                }
+                val parent = target.parentFile
+                    ?: throw IllegalStateException("تعذر تحديد مجلد ملف مشروع Python.")
+                if (!parent.exists() && !parent.mkdirs()) {
+                    throw IllegalStateException("تعذر إنشاء مجلد فرعي داخل مشروع Python.")
+                }
+                target.writeBytes(content.toByteArray(Charsets.UTF_8))
+                Os.chmod(target.absolutePath, 0x180) // 0600
+            }
+
+            val guestRoot = "/tmp/" + projectDir.name
+            val guestEntry = "$guestRoot/$safeEntry"
+            val command = "cd " + quote(guestRoot) + " && python3 " + quote(guestEntry)
+            val result = run(
+                pythonPackCommand(command),
+                2,
+                ensureApkState = false
+            )
+            return mapOf(
+                "success" to (result.first == 0),
+                "exitCode" to result.first,
+                "output" to result.second,
+                "runtime" to "python",
+                "entryFile" to safeEntry,
+                "projectFileCount" to safeFiles.size
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
     fun executePython(
         source: String,
         runtimeId: String = "python",
