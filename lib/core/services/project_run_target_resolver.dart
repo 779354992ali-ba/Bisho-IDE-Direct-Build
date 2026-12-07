@@ -71,6 +71,12 @@ class ProjectRunTargetResolver {
     }
 
     final active = _findByUri(all, activeFileUri);
+    if (preferActiveFile && activeFileUri != null && active == null) {
+      return const ProjectRunTarget(
+        kind: ProjectRunTargetKind.unsupported,
+        message: 'الملف المفتوح ليس داخل مجلد المشروع المحدد. افتح مجلده الصحيح أولاً.',
+      );
+    }
     if (preferActiveFile && active != null) {
       if (_extension(active.name) == 'html') {
         return ProjectRunTarget(kind: ProjectRunTargetKind.web, entry: active);
