@@ -5771,7 +5771,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
-  Future<void> _runProject() async {
+  Future<void> _runProject({bool preferActiveFile = false}) async {
     if (projectUri == null || projectUri!.isEmpty) {
       showMessage('اختر مجلد المشروع أولاً لتشغيل المشروع كاملاً');
       await openProjectFolder();
@@ -5818,6 +5818,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         )),
         activeFileUri: activeTab.fileUri,
         pubspecContent: pubspecContent,
+        preferActiveFile: preferActiveFile,
       );
 
       if (target.kind == ProjectRunTargetKind.flutter) {
@@ -5983,33 +5984,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<void> openLanguagePreview() async {
     final tab = activeTab;
-
-    // Route Dart files in Flutter projects to the existing Flutter workspace.
-    if (LanguageEngineManager.extensionOf(tab.fileName) == 'dart' &&
-        projectUri != null && projectUri!.isNotEmpty) {
-      try {
-        final root = await safFiles.getItem(projectUri!);
-        if (root != null && root.isDir) {
-          final pubspec = await safFiles.findChild(
-            parentUri: root.uri,
-            name: 'pubspec.yaml',
-          );
-          if (pubspec != null && !pubspec.isDir) {
-            final manifest = utf8.decode(
-              await safFiles.readFile(pubspec.uri),
-              allowMalformed: true,
-            );
-            if (RegExp(r'^\\s*flutter\\s*:', multiLine: true)
-                .hasMatch(manifest)) {
-              openFlutterPreview();
-              return;
-            }
-          }
-        }
-      } catch (error) {
-        showMessage('تعذر التحقق من مشروع Flutter: $error');
-        return;
-      }
+    final extension = LanguageEngineManager.extensionOf(tab.fileName);
+    const projectRunExtensions = <String>{
+      'dart', 'html', 'htm', 'js', 'mjs', 'cjs', 'py', 'pyw',
+      'java', 'c', 'h', 'cc', 'cpp', 'cxx', 'hh', 'hpp', 'hxx',
+      'go', 'rs', 'php', 'phtml', 'rb', 'rake', 'gemspec',
+      'lua', 'pl', 'pm', 'sh', 'bash', 'zsh',
+    };
+    if (projectUri != null &&
+        projectUri!.isNotEmpty &&
+        projectRunExtensions.contains(extension)) {
+      await _runProject(preferActiveFile: true);
+      return;
     }
 
     final engine = LanguageEngineManager.engineForFile(tab.fileName);
