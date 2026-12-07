@@ -125,8 +125,7 @@ void main() {
     test('maps supported language extensions to runtime ids', () {
       expect(ProjectRunTargetResolver.runtimeIdForFile('Main.java'), 'java');
       expect(ProjectRunTargetResolver.runtimeIdForFile('main.cpp'), 'clang');
-      expect(ProjectRunTargetResolver.runtimeIdForFile('main.kt'), 'kotlin');
-      expect(ProjectRunTargetResolver.runtimeIdForFile('Program.cs'), 'dotnet');
+      expect(ProjectRunTargetResolver.runtimeIdForFile('main.go'), 'go');
     });
 
     test('ignores active files outside the selected project tree', () {
