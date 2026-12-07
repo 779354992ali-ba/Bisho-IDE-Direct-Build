@@ -1,6 +1,6 @@
 /// Selects a real project entry point without confusing editor support
 /// with an executable runtime. Paths are SAF document identities, not OS paths.
-enum ProjectRunTargetKind { flutter, web, python, language, unsupported }
+enum ProjectRunTargetKind { flutter, web, webCode, python, language, unsupported }
 
 class ProjectRunFile {
   const ProjectRunFile({
@@ -60,6 +60,16 @@ class ProjectRunTargetResolver {
       return ProjectRunTarget(kind: ProjectRunTargetKind.web, entry: active);
     }
 
+    // Standalone JavaScript uses the documented WebView execution path,
+    // not the Node runtime pack. Full web projects are handled above by index.html.
+    if (active != null && _isJavaScript(active.name)) {
+      return ProjectRunTarget(
+        kind: ProjectRunTargetKind.webCode,
+        entry: active,
+        message: 'سيتم تشغيل JavaScript داخل WebView.',
+      );
+    }
+
     const pythonEntrypoints = ['main.py', 'app.py', 'run.py'];
     final pythonEntry = _firstNamed(rootFiles, pythonEntrypoints) ??
         (active != null && _isPython(active.name) ? active : null) ??
@@ -91,8 +101,18 @@ class ProjectRunTargetResolver {
       );
     }
 
+    const javascriptEntrypoints = ['main.js', 'index.js', 'app.js', 'server.js'];
+    final javascriptEntry = _firstNamed(rootFiles, javascriptEntrypoints) ??
+        _firstNamed(all, javascriptEntrypoints);
+    if (javascriptEntry != null) {
+      return ProjectRunTarget(
+        kind: ProjectRunTargetKind.webCode,
+        entry: javascriptEntry,
+        message: 'سيتم تشغيل JavaScript داخل WebView.',
+      );
+    }
+
     const languageEntrypoints = [
-      'main.js', 'index.js', 'app.js', 'server.js',
       'Main.java', 'main.c', 'main.cpp', 'main.go', 'main.rs',
       'index.php', 'main.php', 'main.rb', 'main.lua', 'main.pl',
       'main.sh', 'main.bash',
@@ -153,6 +173,9 @@ class ProjectRunTargetResolver {
 
   static bool _isPython(String name) =>
       const {'py', 'pyw'}.contains(_extension(name));
+
+  static bool _isJavaScript(String name) =>
+      const {'js', 'mjs', 'cjs'}.contains(_extension(name));
 
   static String? _runtimeId(String name) {
     switch (_extension(name)) {
