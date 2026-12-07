@@ -697,6 +697,182 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private val webServerScript = AtomicReference<File?>(null)
     private val webServerOutput = StringBuilder()
 
+    /**
+     * Start a Flask app from a bounded multi-file Python project. The staged
+     * project remains app-private and mounted at /tmp until stopPythonWebApp().
+     */
+    fun startPythonProjectWebApp(
+        files: Map<String, String>,
+        entryFile: String
+    ): Map<String, Any> {
+        if (files.isEmpty() || files.size > 64) {
+            throw IllegalArgumentException("مشروع Python يجب أن يحتوي من 1 إلى 64 ملفاً نصياً.")
+        }
+        if (!rootfsInstalled() || !pythonRuntimeAvailable()) {
+            throw IllegalStateException("محرك Python غير جاهز. ثبّت Python ثم أعد فحصه.")
+        }
+
+        fun safeRelativePath(value: String): String {
+            if (value.isBlank() || value.startsWith("/") || value.contains('\\') ||
+                value.contains(0.toChar()) || value.length > 240 ||
+                Regex("^[A-Za-z]:").containsMatchIn(value)) {
+                throw SecurityException("مسار ملف مشروع Python غير صالح.")
+            }
+            val parts = value.split("/")
+            if (parts.any { it.isBlank() || it == "." || it == ".." || it.length > 100 }) {
+                throw SecurityException("مسار ملف مشروع Python يحتوي على مجلد غير آمن.")
+            }
+            return parts.joinToString("/")
+        }
+
+        val safeFiles = linkedMapOf<String, String>()
+        var totalBytes = 0L
+        for ((rawPath, content) in files) {
+            val path = safeRelativePath(rawPath)
+            if (safeFiles.containsKey(path)) {
+                throw IllegalArgumentException("يوجد مساران مكرران في مشروع Python: $path")
+            }
+            totalBytes += content.toByteArray(Charsets.UTF_8).size
+            if (totalBytes > 2L * 1024L * 1024L) {
+                throw IllegalArgumentException("ملفات مشروع Python النصية تتجاوز الحد الآمن البالغ 2 MB.")
+            }
+            safeFiles[path] = content
+        }
+        val safeEntry = safeRelativePath(entryFile)
+        if (!safeFiles.containsKey(safeEntry)) {
+            throw IllegalArgumentException("ملف بداية تطبيق Python غير موجود: $safeEntry")
+        }
+
+        if (run(pythonPackCommand("python3 -c 'import flask'"), 2, ensureApkState = false).first != 0) {
+            prepareNetwork()
+            val installFlask = run(
+                pythonPackCommand("python3 -m pip install flask"),
+                8,
+                ensureApkState = false
+            )
+            if (installFlask.first != 0) {
+                throw IllegalStateException(
+                    "تعذر تجهيز Flask لمعاينة المشروع.\\n" + installFlask.second.takeLast(5000)
+                )
+            }
+        }
+
+        stopPythonWebApp()
+        if (!temp.exists() && !temp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة تشغيل تطبيق Python.")
+        }
+        val tempRoot = temp.canonicalFile
+        val projectDir = File(
+            tempRoot,
+            "python-web-project-" + java.util.UUID.randomUUID().toString().replace("-", "")
+        ).canonicalFile
+        if (!projectDir.path.startsWith(tempRoot.path + File.separator) || !projectDir.mkdirs()) {
+            throw SecurityException("تعذر إنشاء مجلد مشروع Python آمن للمعاينة.")
+        }
+
+        var serverStarted = false
+        try {
+            for ((relativePath, content) in safeFiles) {
+                val target = File(projectDir, relativePath).canonicalFile
+                if (!target.path.startsWith(projectDir.path + File.separator)) {
+                    throw SecurityException("تم رفض مسار ملف خارج مجلد مشروع Python.")
+                }
+                val parent = target.parentFile
+                    ?: throw IllegalStateException("تعذر تحديد مجلد ملف مشروع Python.")
+                if (!parent.exists() && !parent.mkdirs()) {
+                    throw IllegalStateException("تعذر إنشاء مجلد فرعي داخل مشروع Python.")
+                }
+                target.writeBytes(content.toByteArray(Charsets.UTF_8))
+                Os.chmod(target.absolutePath, 0x180) // 0600
+            }
+
+            val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
+            val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
+            if (!launcher.path.startsWith(nativeDir.path + File.separator) ||
+                !launcher.isFile || !Os.access(launcher.absolutePath, OsConstants.X_OK)) {
+                throw IllegalStateException("ملف PRoot المضمّن غير متاح لمعاينة مشروع Python.")
+            }
+
+            val guestRoot = "/tmp/" + projectDir.name
+            val guestEntry = "$guestRoot/$safeEntry"
+            val command = mutableListOf(launcher.absolutePath)
+            command.addAll(listOf("-0", "-r", root.absolutePath, "-b", temp.absolutePath + ":/tmp"))
+            for (host in listOf("/dev", "/proc")) {
+                if (File(host).exists()) command.addAll(4, listOf("-b", host))
+            }
+            val shellCommand = "export PYTHONPATH=" + quote(guestRoot) +
+                ":\\$PYTHONPATH; cd " + quote(guestRoot) +
+                " && python3 " + quote(guestEntry)
+            command.addAll(listOf("/bin/sh", "-lc", pythonPackCommand(shellCommand)))
+
+            val process = ProcessBuilder(command).redirectErrorStream(true).apply {
+                environment()["HOME"] = "/root"
+                environment()["TMPDIR"] = "/tmp"
+                environment()["PROOT_TMP_DIR"] = temp.absolutePath
+                environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
+                environment()["PORT"] = "5000"
+            }.start()
+
+            if (!webServerProcess.compareAndSet(null, process)) {
+                process.destroyForcibly()
+                throw IllegalStateException("يوجد تطبيق Python آخر قيد المعاينة.")
+            }
+            webServerScript.set(projectDir)
+            serverStarted = true
+            synchronized(webServerOutput) { webServerOutput.setLength(0) }
+            Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(webServerOutput) {
+                                if (webServerOutput.length > 24000) {
+                                    webServerOutput.delete(0, webServerOutput.length - 12000)
+                                }
+                                webServerOutput.append(line.take(1500)).append('\\n')
+                            }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+
+            val deadline = System.currentTimeMillis() + 15000L
+            while (System.currentTimeMillis() < deadline) {
+                if (!process.isAlive) {
+                    val detail = synchronized(webServerOutput) { webServerOutput.toString() }
+                    stopPythonWebApp()
+                    throw IllegalStateException("توقف تطبيق Python قبل فتح المعاينة.\\n" + detail.takeLast(6000))
+                }
+                try {
+                    java.net.Socket().use { socket ->
+                        socket.connect(java.net.InetSocketAddress("127.0.0.1", 5000), 300)
+                    }
+                    return mapOf(
+                        "success" to true,
+                        "url" to "http://127.0.0.1:5000/",
+                        "port" to 5000,
+                        "projectFileCount" to safeFiles.size,
+                        "output" to synchronized(webServerOutput) { webServerOutput.toString().takeLast(6000) }
+                    )
+                } catch (_: Exception) {
+                    try { Thread.sleep(250L) } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        stopPythonWebApp()
+                        throw IllegalStateException("أُلغيت معاينة مشروع Python.")
+                    }
+                }
+            }
+            val detail = synchronized(webServerOutput) { webServerOutput.toString() }
+            stopPythonWebApp()
+            throw IllegalStateException(
+                "لم يبدأ خادم الويب على المنفذ 5000 خلال 15 ثانية. استخدم app.run(host='127.0.0.1', port=5000).\\n" +
+                    detail.takeLast(6000)
+            )
+        } catch (error: Exception) {
+            if (serverStarted) stopPythonWebApp() else projectDir.deleteRecursively()
+            throw error
+        }
+    }
+
     /** Start a single-file Python web app (Flask default port 5000) for the embedded preview. */
     fun startPythonWebApp(source: String): Map<String, Any> {
         if (source.toByteArray(Charsets.UTF_8).size > 512 * 1024) {
@@ -820,7 +996,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 process.destroyForcibly()
             }
         }
-        webServerScript.getAndSet(null)?.delete()
+        webServerScript.getAndSet(null)?.let { staged ->
+            if (staged.isDirectory) staged.deleteRecursively() else staged.delete()
+        }
         return true
     }
 
