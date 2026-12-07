@@ -71,6 +71,18 @@ void main() {
       expect(result.kind, ProjectRunTargetKind.flutter);
     });
 
+
+    test('rejects active-file routing when the file is outside the project', () {
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [file('index.html')],
+        activeFileUri: 'saf://outside/worker.py',
+        preferActiveFile: true,
+      );
+      expect(result.kind, ProjectRunTargetKind.unsupported);
+      expect(result.message, contains('ليس داخل مجلد المشروع'));
+    });
+
     test('uses active HTML only when it belongs to the project', () {
       final active = file('page.html', parent: '$root/pages');
       final result = ProjectRunTargetResolver.resolve(
