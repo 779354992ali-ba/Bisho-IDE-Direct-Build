@@ -205,6 +205,50 @@ class LanguageRuntimeService {
         fileName: fileName,
       );
 
+  /// Execute a bounded multi-file Python workspace using the existing
+  /// app-private PRoot host. Only UTF-8 text files are accepted.
+  Future<Map<Object?, Object?>> executePythonProject({
+    required Map<String, String> files,
+    required String entryFile,
+  }) async {
+    if (files.isEmpty || files.length > 64) {
+      throw const LanguageRuntimeException(
+        'مشروع Python يجب أن يحتوي من 1 إلى 64 ملفاً نصياً.',
+      );
+    }
+    var totalBytes = 0;
+    for (final entry in files.entries) {
+      final path = entry.key;
+      if (path.isEmpty ||
+          path.startsWith('/') ||
+          path.contains('\\') ||
+          path.split('/').any((part) => part.isEmpty || part == '.' || part == '..')) {
+        throw const LanguageRuntimeException('مسار ملف مشروع Python غير صالح.');
+      }
+      totalBytes += utf8.encode(entry.value).length;
+      if (totalBytes > 2 * 1024 * 1024) {
+        throw const LanguageRuntimeException(
+          'ملفات مشروع Python النصية تتجاوز الحد الآمن البالغ 2 MB.',
+        );
+      }
+    }
+    if (!files.containsKey(entryFile)) {
+      throw const LanguageRuntimeException(
+        'ملف البداية غير موجود ضمن ملفات المشروع.',
+      );
+    }
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'executePythonProject',
+      {'files': files, 'entryFile': entryFile},
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException(
+        'لم يصل رد من محرك تشغيل مشروع Python.',
+      );
+    }
+    return result;
+  }
+
   Future<Map<Object?, Object?>> executeRuntime({
     required String runtimeId,
     required String source,
