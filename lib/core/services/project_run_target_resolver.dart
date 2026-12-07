@@ -195,7 +195,7 @@ class ProjectRunTargetResolver {
     for (final section in sections) {
       final body = section.group(1) ?? '';
       if (RegExp(
-        r'^[ \t]{2,}flutter[ \t]*:[ \t]*(?:#[^\r\n]*)?\r?\n[ \t]{4,}sdk[ \t]*:[ \t]*flutter[ \t]*$',
+        r'^[ \t]{2,}flutter[ \t]*:[ \t]*(?:#[^\r\n]*)?\r?\n[ \t]{4,}sdk[ \t]*:[ \t]*flutter(?:[ \t]+#[^\r\n]*)?[ \t]*$',
         multiLine: true,
       ).hasMatch(body)) {
         return true;
