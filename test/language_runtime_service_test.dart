@@ -97,7 +97,7 @@ void main() {
 
     await LanguageRuntimeService().startPythonProjectWebApp(
       files: {
-        'app.py': 'from flask import Flask\\napp = Flask(__name__)',
+        'app.py': 'from flask import Flask\napp = Flask(__name__)',
         'templates/index.html': '<h1>ok</h1>',
       },
       entryFile: 'app.py',
@@ -106,7 +106,7 @@ void main() {
     expect(received?.method, 'startPythonProjectWebApp');
     expect((received?.arguments as Map)['entryFile'], 'app.py');
     expect((received?.arguments as Map)['files'], {
-      'app.py': 'from flask import Flask\\napp = Flask(__name__)',
+      'app.py': 'from flask import Flask\napp = Flask(__name__)',
       'templates/index.html': '<h1>ok</h1>',
     });
   });
