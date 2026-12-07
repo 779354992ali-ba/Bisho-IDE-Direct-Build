@@ -2477,8 +2477,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   Future<List<_SafTreeEntry>> collectSubtree(
-    SafDocumentFile root,
-  ) async {
+    SafDocumentFile root, {
+    Set<String> ignoredDirectories = const <String>{},
+    int maxEntries = 20000,
+  }) async {
     final result = <_SafTreeEntry>[];
     final visited = <String>{};
 
@@ -2492,6 +2494,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         throw StateError('تجاوز عمق المشروع الحد المسموح أثناء فحص الملفات.');
       }
       if (!visited.add(item.uri)) return;
+      if (item.isDir && ignoredDirectories.contains(item.name.toLowerCase())) return;
+      if (result.length >= maxEntries) {
+        throw StateError('تجاوز عدد ملفات المشروع الحد الآمن أثناء الفحص.');
+      }
 
       result.add(
         _SafTreeEntry(
@@ -5779,7 +5785,16 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         return;
       }
 
-      final entries = await collectSubtree(root);
+      const ignoredDirectories = <String>{
+        '.git', '.venv', 'venv', '__pycache__', 'node_modules',
+        'build', '.dart_tool', '.gradle', '.idea', '.vscode',
+        'dist', 'target', 'coverage',
+      };
+      final entries = await collectSubtree(
+        root,
+        ignoredDirectories: ignoredDirectories,
+        maxEntries: 10000,
+      );
       final projectFiles = entries.where((entry) => !entry.isDir).toList();
       String? pubspecContent;
       for (final item in projectFiles) {
@@ -5876,10 +5891,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           'py', 'pyw', 'json', 'txt', 'csv', 'tsv', 'toml', 'ini',
           'yaml', 'yml', 'xml', 'html', 'css', 'js', 'sql', 'md',
           'cfg', 'conf',
-        };
-        const ignoredDirectories = <String>{
-          '.git', '.venv', 'venv', '__pycache__', 'node_modules',
-          'build', '.dart_tool',
         };
         final pythonProjectFiles = <String, String>{};
         var totalProjectBytes = 0;
