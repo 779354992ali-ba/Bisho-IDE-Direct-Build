@@ -54,6 +54,45 @@ void main() {
     expect((received?.arguments as Map)['fileName'], 'worker.py');
   });
 
+
+  test('Python project execution forwards the complete file map', () async {
+    MethodCall? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      received = call;
+      return <String, Object?>{
+        'success': true,
+        'exitCode': 0,
+        'output': 'multi-file ok',
+      };
+    });
+
+    await LanguageRuntimeService().executePythonProject(
+      files: {
+        'main.py': 'from helper import value\\nprint(value)',
+        'helper.py': 'value = 42',
+      },
+      entryFile: 'main.py',
+    );
+
+    expect(received?.method, 'executePythonProject');
+    expect((received?.arguments as Map)['entryFile'], 'main.py');
+    expect((received?.arguments as Map)['files'], {
+      'main.py': 'from helper import value\\nprint(value)',
+      'helper.py': 'value = 42',
+    });
+  });
+
+  test('Python project execution rejects traversal paths before native calls', () async {
+    await expectLater(
+      LanguageRuntimeService().executePythonProject(
+        files: {'../outside.py': 'print(1)'},
+        entryFile: '../outside.py',
+      ),
+      throwsA(isA<LanguageRuntimeException>()),
+    );
+  });
+
   test('other languages are routed through the canonical Python native method', () async {
     MethodCall? received;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
