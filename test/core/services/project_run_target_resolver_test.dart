@@ -19,6 +19,15 @@ void main() {
       expect(result.kind, ProjectRunTargetKind.flutter);
     });
 
+    test('does not classify a plain Dart package as Flutter from its flutter section', () {
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [file('pubspec.yaml'), file('main.dart')],
+        pubspecContent: 'name: sample\\nflutter:\\n  uses-material-design: true\\n',
+      );
+      expect(result.kind, ProjectRunTargetKind.unsupported);
+    });
+
     test('prefers the root web index over nested documentation HTML', () {
       final index = file('index.html');
       final result = ProjectRunTargetResolver.resolve(
