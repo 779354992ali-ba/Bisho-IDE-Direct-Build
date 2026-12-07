@@ -74,6 +74,20 @@ void main() {
       expect(result.entry?.uri, active.uri);
     });
 
+    test('does not treat a file with unknown parent as a root entry', () {
+      final result = ProjectRunTargetResolver.resolve(
+        rootUri: root,
+        files: [
+          const ProjectRunFile(
+            name: 'index.html',
+            uri: 'saf://orphan/index.html',
+            parentUri: null,
+          ),
+        ],
+      );
+      expect(result.kind, ProjectRunTargetKind.unsupported);
+    });
+
     test('does not mistake nested pubspec or unsupported files for a project', () {
       final result = ProjectRunTargetResolver.resolve(
         rootUri: root,
