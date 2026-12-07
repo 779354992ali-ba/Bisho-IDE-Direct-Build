@@ -121,7 +121,7 @@ class ProjectRunTargetResolver {
   }
 
   static bool _isFlutterManifest(String source) =>
-      RegExp(r'^\s+sdk\s*:\s*flutter\s*, multiLine: true)
+      RegExp(r'^\s+sdk\s*:\s*flutter\s*$', multiLine: true)
           .hasMatch(source);
 
   static ProjectRunFile? _findByUri(List<ProjectRunFile> files, String? uri) {
