@@ -105,6 +105,8 @@ class MainActivity : FlutterActivity() {
     @Volatile private var keepAliveWhileBackgrounded = false
     private var pendingEngineArchivePicker: MethodChannel.Result? = null
     private val engineArchivePickerRequestCode = 48127
+    private val apkInstallRequestCode = 48128
+    private var pendingInstalledApkPackage: String? = null
     private val languageRuntimeHost by lazy {
         LanguageRuntimeHost(this) { message, isError -> emitBuildEvent(message, isError) }
     }
@@ -570,12 +572,22 @@ class MainActivity : FlutterActivity() {
                                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                     putExtra(Intent.EXTRA_RETURN_RESULT, true)
                                                 }
-                                                startActivity(installIntent)
-                                                result.success(mapOf(
-                                                    "success" to true,
-                                                    "packageName" to targetPackage,
-                                                    "installerOpened" to true
-                                                ))
+                                                if (pendingInstalledApkPackage != null) {
+                                                    throw IllegalStateException("توجد عملية تثبيت APK أخرى قيد الانتظار.")
+                                                }
+                                                pendingInstalledApkPackage = targetPackage
+                                                try {
+                                                    startActivityForResult(installIntent, apkInstallRequestCode)
+                                                    result.success(mapOf(
+                                                        "success" to true,
+                                                        "packageName" to targetPackage,
+                                                        "installerOpened" to true,
+                                                        "launchAfterInstall" to true
+                                                    ))
+                                                } catch (error: Exception) {
+                                                    pendingInstalledApkPackage = null
+                                                    throw error
+                                                }
                                             }
                                         } catch (error: Exception) {
                                             result.success(mapOf(
@@ -683,6 +695,28 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Android API; retained for ACTION_OPEN_DOCUMENT compatibility.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == apkInstallRequestCode) {
+            val installedPackage = pendingInstalledApkPackage
+            pendingInstalledApkPackage = null
+            if (installedPackage.isNullOrBlank()) return
+            if (resultCode == RESULT_OK) {
+                val launchIntent = packageManager.getLaunchIntentForPackage(installedPackage)
+                if (launchIntent == null) {
+                    emitBuildEvent("اكتمل تثبيت $installedPackage، لكن Android لم يُرجع نشاط تشغيل ظاهرًا.")
+                } else {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try {
+                        startActivity(launchIntent)
+                        emitBuildEvent("تم تثبيت تطبيق الاختبار وتشغيله: $installedPackage")
+                    } catch (error: Exception) {
+                        emitBuildEvent("تم تثبيت التطبيق، لكن تعذر تشغيله: ${error.message}", true)
+                    }
+                }
+            } else {
+                emitBuildEvent("لم تكتمل عملية تثبيت تطبيق الاختبار؛ لم يتم تشغيل أي تطبيق.")
+            }
+            return
+        }
         if (requestCode != engineArchivePickerRequestCode) return
         val callback = pendingEngineArchivePicker
         pendingEngineArchivePicker = null
