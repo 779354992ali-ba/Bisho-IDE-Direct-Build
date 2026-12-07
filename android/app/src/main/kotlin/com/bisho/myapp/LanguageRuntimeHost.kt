@@ -444,11 +444,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         ).first == 0
 
     /**
-     * Canonical language execution path, based on the proven Python runner:
-     * app-private temporary source file, mode 0600, /tmp bind mount, and the
-     * existing isolated PRoot/Alpine run() host. Only the guest command varies.
-     */
-    /**
      * Execute a bounded text-only project tree with the existing installed
      * Python runtime. The project is staged under the app-private temporary
      * directory and exposed only through the existing /tmp PRoot bind mount.
@@ -546,6 +541,11 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
     }
 
+    /**
+     * Canonical language execution path, based on the proven Python runner:
+     * app-private temporary source file, mode 0600, /tmp bind mount, and the
+     * existing isolated PRoot/Alpine run() host. Only the guest command varies.
+     */
     fun executePython(
         source: String,
         runtimeId: String = "python",
