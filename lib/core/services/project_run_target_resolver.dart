@@ -116,7 +116,9 @@ class ProjectRunTargetResolver {
     }
 
     final javascriptEntry = _firstNamed(rootFiles, _javascriptEntryNames) ??
-        _firstNamed(all, _javascriptEntryNames);
+        _firstMatching(rootFiles, (file) => _isJavaScript(file.name)) ??
+        _firstNamed(all, _javascriptEntryNames) ??
+        _firstMatching(all, (file) => _isJavaScript(file.name));
     if (javascriptEntry != null) {
       return ProjectRunTarget(
         kind: ProjectRunTargetKind.webCode,
