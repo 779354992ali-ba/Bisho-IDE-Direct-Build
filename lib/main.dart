@@ -1608,48 +1608,32 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<void> openFile() async {
     try {
-      final file = await saf.pickFile(
-        persistablePermission: true,
-      );
-
+      final file = await saf.pickFile(persistablePermission: true);
       if (file == null) return;
-
+      if (file.name.toLowerCase().endsWith('.zip')) {
+        await _importProjectArchiveSource(archiveUri: file.uri, archiveName: file.name);
+        return;
+      }
       final bytes = await safFiles.readFile(file.uri);
       if (!mounted) return;
       final content = utf8.decode(bytes, allowMalformed: true);
-
-      final extension =
-          file.name.contains('.') ? file.name.split('.').last : '';
-
+      final extension = file.name.contains('.') ? file.name.split('.').last : '';
       final language = detectLanguage(extension);
-
-      final existingIndex = tabs.indexWhere(
-        (tab) => tab.fileUri == file.uri,
-      );
-
+      final existingIndex = tabs.indexWhere((tab) => tab.fileUri == file.uri);
       if (existingIndex != -1) {
         selectTab(existingIndex);
         if (Navigator.of(context).canPop()) Navigator.of(context).pop();
         _openEditorAfterFileSelection();
         return;
       }
-
       setState(() {
-        tabs.add(
-          createTab(
-            fileName: file.name,
-            language: language,
-            code: content,
-            fileUri: file.uri,
-            parentUri: null,
-            isSaved: true,
-          ),
-        );
-
+        tabs.add(createTab(
+          fileName: file.name, language: language, code: content,
+          fileUri: file.uri, parentUri: null, isSaved: true,
+        ));
         activeIndex = tabs.length - 1;
         status = 'تم فتح الملف';
       });
-
       await _snapshotTabVersion(tabs.last, label: 'عند الفتح');
       await saveTabStateSilently();
       _openEditorAfterFileSelection();
@@ -1658,6 +1642,62 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
   }
 
+  Future<void> _importProjectArchiveSource({
+    String? archivePath,
+    String? archiveUri,
+    required String archiveName,
+  }) async {
+    try {
+      if ((archivePath == null || archivePath.isEmpty) &&
+          (archiveUri == null || archiveUri.isEmpty)) {
+        throw StateError('لم يتم تحديد ملف ZIP صالح.');
+      }
+      final parent = await safFiles.pickProjectFolder();
+      if (parent == null) return;
+      var folderName = archiveName.replaceAll(RegExp(r'\\.zip$', caseSensitive: false), '').trim();
+      folderName = folderName.replaceAll(RegExp(r'[^a-zA-Z0-9_ .-]'), '_').trim();
+      if (folderName.isEmpty || folderName == '.' || folderName == '..') {
+        folderName = 'Imported_Project';
+      }
+      final result = await const MethodChannel('com.bisho.ide/local_build')
+          .invokeMapMethod<Object?, Object?>('extractProjectArchiveToSaf', {
+        'archivePath': archivePath ?? '',
+        'archiveUri': archiveUri ?? '',
+        'parentUri': parent.uri,
+        'folderName': folderName,
+      });
+      if (result == null || result['success'] != true) {
+        throw StateError(result?['message']?.toString() ?? 'تعذر فك ضغط المشروع المضغوط.');
+      }
+      final rootUri = result['projectUri']?.toString() ?? '';
+      final importedName = result['projectName']?.toString() ?? folderName;
+      final importedCount = (result['fileCount'] as num?)?.toInt() ?? 0;
+      final directoryCount = (result['directoryCount'] as num?)?.toInt() ?? 0;
+      if (!rootUri.startsWith('content://') || importedCount == 0) {
+        throw StateError('اكتمل فك الأرشيف دون إنشاء مشروع صالح.');
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('bisho_project_uri', rootUri);
+      await prefs.setString('bisho_project_name', importedName);
+      await prefs.remove(_savedDirectoryUriKey);
+      await prefs.remove(_savedDirectoryNameKey);
+      if (!mounted) return;
+      setState(() {
+        projectUri = rootUri;
+        projectName = importedName;
+        selectedDirectoryUri = null;
+        selectedDirectoryName = '';
+        explorerVisible = true;
+        _explorerRevision++;
+        status = 'تم فك ضغط المشروع واستيراد محتوياته';
+      });
+      await _rememberProject(rootUri, importedName);
+      await saveTabStateSilently();
+      showMessage('تم فك الضغط واستيراد $importedCount ملفًا و$directoryCount مجلدًا. محتويات المشروع جاهزة للفتح.');
+    } catch (e) {
+      showMessage('تعذر فتح المشروع المضغوط أو فك ضغطه: $e');
+    }
+  }
   /// استيراد مشروع موجود من مساحة تخزين Android عبر SAF.
   ///
   /// لا ينسخ ملفات المستخدم ولا ينقلها؛ بل يمنح التطبيق صلاحية مستمرة
@@ -3547,7 +3587,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<void> importProjectArchive() async {
     try {
-      // Keep the ZIP on disk; do not load the complete archive into Dart memory.
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['zip'],
@@ -3556,51 +3595,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       );
       if (picked == null || picked.files.isEmpty) return;
       final input = picked.files.single;
-      final archivePath = input.path;
-      if (archivePath == null || archivePath.isEmpty) {
-        throw StateError('لم يُرجع منتقي الملفات مسار ملف ZIP؛ أعد الاختيار من مدير الملفات.');
-      }
-      final parent = await safFiles.pickProjectFolder();
-      if (parent == null) return;
-      var folderName = input.name.replaceAll(RegExp(r'\.zip$', caseSensitive: false), '').trim();
-      folderName = folderName.replaceAll(RegExp(r'[^a-zA-Z0-9_ .-]'), '_').trim();
-      if (folderName.isEmpty || folderName == '.' || folderName == '..') folderName = 'Imported_Project';
-      final result = await const MethodChannel('com.bisho.ide/local_build')
-          .invokeMapMethod<Object?, Object?>('extractProjectArchiveToSaf', {
-        'archivePath': archivePath,
-        'parentUri': parent.uri,
-        'folderName': folderName,
-      });
-      if (result == null || result['success'] != true) {
-        throw StateError(result?['message']?.toString() ?? 'تعذر فك ضغط المشروع المضغوط.');
-      }
-      final rootUri = result['projectUri']?.toString() ?? '';
-      final importedName = result['projectName']?.toString() ?? folderName;
-      final importedCount = (result['fileCount'] as num?)?.toInt() ?? 0;
-      final directoryCount = (result['directoryCount'] as num?)?.toInt() ?? 0;
-      if (!rootUri.startsWith('content://') || importedCount == 0) {
-        throw StateError('اكتمل فك الأرشيف دون إنشاء مشروع صالح.');
-      }
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('bisho_project_uri', rootUri);
-      await prefs.setString('bisho_project_name', importedName);
-      await prefs.remove(_savedDirectoryUriKey);
-      await prefs.remove(_savedDirectoryNameKey);
-      if (!mounted) return;
-      setState(() {
-        projectUri = rootUri;
-        projectName = importedName;
-        selectedDirectoryUri = null;
-        selectedDirectoryName = '';
-        explorerVisible = true;
-        _explorerRevision++;
-        status = 'تم فك ضغط المشروع واستيراد محتوياته';
-      });
-      await _rememberProject(rootUri, importedName);
-      await saveTabStateSilently();
-      showMessage('تم فك الضغط واستيراد $importedCount ملفًا و$directoryCount مجلدًا. محتويات المشروع جاهزة للفتح.');
+      await _importProjectArchiveSource(
+        archivePath: input.path,
+        archiveUri: input.path == null ? input.identifier : null,
+        archiveName: input.name,
+      );
     } catch (e) {
-      showMessage('تعذر فتح المشروع المضغوط أو فك ضغطه: $e');
+      showMessage('تعذر اختيار المشروع المضغوط: $e');
     }
   }
   void changeLanguage(String? language) {
