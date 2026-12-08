@@ -2042,6 +2042,36 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<void> openProjectFolder() async {
     try {
+      // Let the user open either a normal project folder or a ZIP archive.
+      final source = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('فتح مشروع'),
+          content: const Text('اختر مصدر المشروع:'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+              child: const Text('إلغاء'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pop(dialogContext, 'zip'),
+              icon: const Icon(Icons.archive_outlined),
+              label: const Text('مشروع مضغوط ZIP'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(dialogContext, 'folder'),
+              icon: const Icon(Icons.folder_open_rounded),
+              label: const Text('مجلد مشروع'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || source == null || source == 'cancel') return;
+      if (source == 'zip') {
+        await importProjectArchive();
+        return;
+      }
+
       final directory = await safFiles.pickProjectFolder();
 
       if (directory == null || !mounted) return;
@@ -10491,11 +10521,8 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
           elevation: 0,
           scrolledUnderElevation: 0,
           shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
-          leading: IconButton(
-            tooltip: _explorerVisible ? 'إخفاء مستكشف الملفات' : 'إظهار مستكشف الملفات',
-            icon: const Icon(Icons.menu_rounded, size: 27),
-            onPressed: _toggleExplorer,
-          ),
+          automaticallyImplyLeading: false,
+          leadingWidth: 0,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
