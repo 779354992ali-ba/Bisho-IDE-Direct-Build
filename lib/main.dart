@@ -573,6 +573,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int _explorerRevision = 0;
   static const int _explorerPageSize = 120;
   final Map<String, int> _explorerVisibleCounts = {};
+  final Map<String, Future<List<SafDocumentFile>>> _explorerDirectoryLoads = {};
   final Set<String> _expandedExplorerDirectories = {};
   int _dashboardToolTab = 0;
   int _bottomNavigationIndex = 0;
@@ -1011,11 +1012,25 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
   }
 
+  Future<List<SafDocumentFile>> _loadExplorerDirectory(String directoryUri) {
+    // Keep a stable Future across ordinary widget rebuilds. Filesystem changes
+    // explicitly invalidate this cache through _invalidateExplorerListings.
+    return _explorerDirectoryLoads.putIfAbsent(
+      directoryUri,
+      () => safFiles.listDirectory(directoryUri),
+    );
+  }
+
+  void _invalidateExplorerListings() {
+    _explorerDirectoryLoads.clear();
+    _explorerRevision++;
+  }
+
   void refreshExplorer() {
     if (!mounted) return;
 
     setState(() {
-      _explorerRevision++;
+      _invalidateExplorerListings();
       status = 'تم تحديث المستكشف';
     });
   }
@@ -1691,7 +1706,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         selectedDirectoryUri = null;
         selectedDirectoryName = '';
         explorerVisible = true;
-        _explorerRevision++;
+        _invalidateExplorerListings();
         status = 'تم فك ضغط المشروع واستيراد محتوياته';
       });
       await _rememberProject(rootUri, importedName);
@@ -1878,7 +1893,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         selectedDirectoryUri = null;
         selectedDirectoryName = '';
         explorerVisible = true;
-        _explorerRevision++;
+        _invalidateExplorerListings();
         status = 'تم فتح المشروع من المدير الذكي';
       });
       await _rememberProject(uri, projectName);
@@ -2144,7 +2159,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         selectedDirectoryName = '';
 
         explorerVisible = true;
-        _explorerRevision++;
+        _invalidateExplorerListings();
         status = 'تم فتح المشروع عبر SAF';
       });
 
@@ -2248,7 +2263,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             selectedDirectoryName = '';
 
             explorerVisible = true;
-            _explorerRevision++;
+            _invalidateExplorerListings();
 
             status = 'تم إنشاء المشروع ${project.name}';
           });
@@ -2442,7 +2457,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         );
 
         activeIndex = tabs.length - 1;
-        _explorerRevision++;
+        _invalidateExplorerListings();
         status = 'تم إنشاء الملف داخل $targetName';
       });
 
@@ -2486,7 +2501,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (!mounted) return;
 
       setState(() {
-        _explorerRevision++;
+        _invalidateExplorerListings();
         status = 'تم إنشاء المجلد داخل $targetName';
       });
 
@@ -2673,7 +2688,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (!move) {
         if (!mounted) return;
         setState(() {
-          _explorerRevision++;
+          _invalidateExplorerListings();
           status = 'تم نسخ ${entity.name}';
         });
         showMessage('تم نسخ ${entity.name} إلى ${destination.name}');
@@ -2721,7 +2736,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       if (!mounted) return;
       setState(() {
-        _explorerRevision++;
+        _invalidateExplorerListings();
         status = 'تم نقل ${entity.name}';
       });
       await _saveSelectedDirectoryState();
@@ -2823,7 +2838,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (!mounted) return;
 
       setState(() {
-        _explorerRevision++;
+        _invalidateExplorerListings();
         status = 'تم تغيير الاسم';
       });
 
@@ -2928,7 +2943,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (!mounted) return;
 
       setState(() {
-        _explorerRevision++;
+        _invalidateExplorerListings();
         status = selectedDirectoryWasDeleted
             ? 'تم الحذف والعودة إلى جذر المشروع'
             : 'تم حذف العنصر';
@@ -3454,7 +3469,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       setState(() {
         projectUri = root.uri; projectName = folderName;
         selectedDirectoryUri = null; selectedDirectoryName = '';
-        explorerVisible = true; _explorerRevision++;
+        explorerVisible = true; _invalidateExplorerListings();
         status = 'تمت استعادة نقطة النسخة الاحتياطية';
       });
       await saveTabStateSilently();
@@ -3554,7 +3569,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         selectedDirectoryUri = null;
         selectedDirectoryName = '';
         explorerVisible = true;
-        _explorerRevision++;
+        _invalidateExplorerListings();
         status = 'تمت استعادة النسخة الاحتياطية';
       });
       await saveTabStateSilently();
@@ -6218,7 +6233,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Widget buildExplorerNode(String directoryUri, int depth) {
     return FutureBuilder<List<SafDocumentFile>>(
       key: ValueKey('$_explorerRevision-$directoryUri'),
-      future: safFiles.listDirectory(directoryUri),
+      future: _loadExplorerDirectory(directoryUri),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
