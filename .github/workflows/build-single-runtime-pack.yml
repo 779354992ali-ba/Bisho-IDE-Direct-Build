@@ -28,7 +28,7 @@ permissions:
   contents: write
   actions: read
 concurrency:
-  group: bisho-runtime-single-${{ github.ref }}-${{ inputs.runtime_id || 'auto' }}
+  group: bisho-runtime-catalog-${{ github.repository }}
   cancel-in-progress: false
 jobs:
   build:
@@ -38,6 +38,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Resolve changed runtime profile
         id: resolve
         env:
