@@ -80,6 +80,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   StreamSubscription<LocalBuildProgress>? _localBuildSubscription;
   bool _localBuildRunning = false;
   bool _webPreviewStarting = false;
+  bool _webPreviewRestoring = true;
   String? _webPreviewUrl;
   String? _webPreviewProjectPath;
   String? _webPreviewSourceUri;
@@ -645,11 +646,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           _webPreviewLog = '$error\n$_webPreviewLog';
         });
       }
+    } finally {
+      if (mounted) setState(() => _webPreviewRestoring = false);
     }
   }
 
   Future<void> _startFlutterWebPreview() async {
-    if (_webPreviewStarting || _webPreviewUrl != null) return;
+    if (_webPreviewStarting || _webPreviewRestoring || _webPreviewUrl != null) return;
     final sourceUri = _projectUri;
     if (sourceUri == null || sourceUri.isEmpty || !_isFlutterProject) {
       _showMessage('اختر جذر مشروع Flutter صالحًا أولاً.');
@@ -808,15 +811,18 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           SizedBox(
             height: 46,
             child: FilledButton.icon(
-              onPressed: !engineReady || _webPreviewStarting || !_isFlutterProject
+              onPressed: !engineReady || _webPreviewStarting ||
+                      _webPreviewRestoring || !_isFlutterProject
                   ? null : _startFlutterWebPreview,
-              icon: _webPreviewStarting
+              icon: _webPreviewStarting || _webPreviewRestoring
                   ? const SizedBox(width: 17, height: 17,
                       child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.play_arrow_rounded),
-              label: Text(_webPreviewStarting
-                  ? 'جارٍ تجهيز المعاينة...'
-                  : 'تشغيل معاينة Flutter Web'),
+              label: Text(_webPreviewRestoring
+                  ? 'جارٍ استعادة المعاينة...'
+                  : _webPreviewStarting
+                      ? 'جارٍ تجهيز المعاينة...'
+                      : 'تشغيل معاينة Flutter Web'),
             ),
           ),
         const Padding(
@@ -2165,7 +2171,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     final canStartBuild = env?.canBuildLocally == true && hasProject;
     final busy = _engineInstalling || _alpineInstalling || _localBuildRunning ||
         _cleaningBuildStorage || _probingLocalEngine || _checkingLocalBuild ||
-        _webPreviewStarting || _webPreviewUrl != null;
+        _webPreviewStarting || _webPreviewRestoring || _webPreviewUrl != null;
     final reason = env == null || _checkingLocalBuild
         ? 'جارٍ فحص بيئة البناء المحلية.'
         : !env.deviceSupported
