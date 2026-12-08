@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:saf/saf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import 'core/services/flutter_pubspec_validator.dart';
 
 import 'core/services/saf_file_service.dart';
@@ -78,6 +79,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   bool _probingLocalEngine = false;
   StreamSubscription<LocalBuildProgress>? _localBuildSubscription;
   bool _localBuildRunning = false;
+  bool _webPreviewStarting = false;
+  String? _webPreviewUrl;
+  String? _webPreviewProjectPath;
+  WebViewController? _webPreviewController;
+  String _webPreviewStatus = 'المعاينة متوقفة';
+  String _webPreviewLog = '';
+  StreamSubscription<LocalBuildProgress>? _webPreviewSubscription;
   String? _lastBuiltApkPath;
   String? _lastBuiltApkUri;
   bool _cleaningBuildStorage = false;
@@ -365,6 +373,12 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _tokenController.dispose();
     _githubService.close();
     _localBuildSubscription?.cancel();
+    _webPreviewSubscription?.cancel();
+    final previewPath = _webPreviewProjectPath;
+    if (previewPath != null) {
+      unawaited(_localBuildRunner.stopWebPreview());
+      unawaited(_localBuildRunner.removeStagedProject(previewPath));
+    }
     _localBuildLogNotifier.dispose();
     _engineInstallSubscription?.cancel();
     _engineInstaller.dispose();
@@ -550,6 +564,199 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     } finally {
       if (mounted) setState(() => _cleaningBuildStorage = false);
     }
+  }
+
+  Future<void> _startFlutterWebPreview() async {
+    if (_webPreviewStarting || _webPreviewUrl != null) return;
+    final sourceUri = _projectUri;
+    if (sourceUri == null || sourceUri.isEmpty || !_isFlutterProject) {
+      _showMessage('اختر جذر مشروع Flutter صالحًا أولاً.');
+      return;
+    }
+    if (_localBuildEnvironment?.debugEngineVerified != true) {
+      _showMessage('يلزم تثبيت محرك Flutter واجتياز اختبار Debug على هذا الهاتف أولاً.');
+      return;
+    }
+    setState(() {
+      _webPreviewStarting = true;
+      _webPreviewStatus = 'جارٍ تجهيز نسخة معاينة مستقلة...';
+      _webPreviewLog = '';
+    });
+    String? stagedPath;
+    await _webPreviewSubscription?.cancel();
+    _webPreviewSubscription = _localBuildRunner.progress.listen((event) {
+      if (!mounted) return;
+      setState(() {
+        _webPreviewLog = (event.message + '\\n' + _webPreviewLog).trim();
+        if (_webPreviewLog.length > 12000) {
+          _webPreviewLog = _webPreviewLog.substring(0, 12000);
+        }
+      });
+    });
+    try {
+      stagedPath = await _localBuildRunner.stageProject(sourceUri, _projectName);
+      if (!mounted) {
+        await _localBuildRunner.removeStagedProject(stagedPath);
+        return;
+      }
+      setState(() => _webPreviewStatus = 'جارٍ تهيئة Flutter Web وتشغيل الخادم...');
+      final url = await _localBuildRunner.startWebPreview(stagedPath);
+      final controller = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(const Color(0xFF070812))
+        ..setNavigationDelegate(NavigationDelegate(
+          onPageStarted: (_) {
+            if (mounted) setState(() => _webPreviewStatus = 'جارٍ تحميل المعاينة...');
+          },
+          onPageFinished: (_) {
+            if (mounted) setState(() => _webPreviewStatus = 'المعاينة تعمل');
+          },
+          onWebResourceError: (error) {
+            if (mounted && error.isForMainFrame == true) {
+              setState(() => _webPreviewStatus = 'تعذر تحميل صفحة المعاينة: ${error.description}');
+            }
+          },
+        ));
+      await controller.loadRequest(Uri.parse(url));
+      if (!mounted) {
+        await _localBuildRunner.stopWebPreview();
+        await _localBuildRunner.removeStagedProject(stagedPath);
+        return;
+      }
+      setState(() {
+        _webPreviewProjectPath = stagedPath;
+        _webPreviewUrl = url;
+        _webPreviewController = controller;
+        _webPreviewStatus = 'تم تشغيل خادم Flutter Web';
+      });
+    } catch (error) {
+      if (stagedPath != null) {
+        try {
+          await _localBuildRunner.removeStagedProject(stagedPath);
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() {
+          _webPreviewStatus = 'فشل تشغيل المعاينة';
+          _webPreviewLog = '$error\\n$_webPreviewLog';
+        });
+        _showMessage('تعذر تشغيل معاينة Flutter Web: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _webPreviewStarting = false);
+    }
+  }
+
+  Future<void> _hotReloadFlutterWebPreview() async {
+    try {
+      await _localBuildRunner.hotReloadWebPreview();
+      if (mounted) setState(() => _webPreviewStatus = 'أُرسل طلب Hot Reload؛ انتظر تحديث الصفحة.');
+    } catch (error) {
+      if (mounted) _showMessage('تعذر تنفيذ Hot Reload: $error');
+    }
+  }
+
+  Future<void> _stopFlutterWebPreview() async {
+    final stagedPath = _webPreviewProjectPath;
+    try {
+      await _localBuildRunner.stopWebPreview();
+      if (stagedPath != null) {
+        await _localBuildRunner.removeStagedProject(stagedPath);
+      }
+      if (mounted) {
+        setState(() {
+          _webPreviewProjectPath = null;
+          _webPreviewUrl = null;
+          _webPreviewController = null;
+          _webPreviewStatus = 'المعاينة متوقفة';
+        });
+      }
+      await _webPreviewSubscription?.cancel();
+      _webPreviewSubscription = null;
+    } catch (error) {
+      if (mounted) _showMessage('تعذر إيقاف المعاينة: $error');
+    }
+  }
+
+  Widget _buildFlutterWebPreviewPanel() {
+    final engineReady = _localBuildEnvironment?.debugEngineVerified == true;
+    final active = _webPreviewUrl != null && _webPreviewController != null;
+    return _panel(child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          const Icon(Icons.web_rounded, color: _cyan, size: 25),
+          const SizedBox(width: 9),
+          const Expanded(child: Text('معاينة Flutter المباشرة',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+          Icon(active ? Icons.circle : Icons.circle_outlined,
+            color: active ? Colors.greenAccent : _muted, size: 10),
+        ]),
+        const SizedBox(height: 6),
+        Text(_webPreviewStatus,
+          style: const TextStyle(color: _muted, fontSize: 11)),
+        const SizedBox(height: 10),
+        if (active) ...[
+          SizedBox(
+            height: 430,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: WebViewWidget(controller: _webPreviewController!),
+            ),
+          ),
+          const SizedBox(height: 9),
+          Row(children: [
+            Expanded(child: OutlinedButton.icon(
+              onPressed: _hotReloadFlutterWebPreview,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Hot Reload'),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(
+              onPressed: _stopFlutterWebPreview,
+              icon: const Icon(Icons.stop_circle_outlined),
+              label: const Text('إيقاف المعاينة'),
+            )),
+          ]),
+        ] else
+          SizedBox(
+            height: 46,
+            child: FilledButton.icon(
+              onPressed: !engineReady || _webPreviewStarting || !_isFlutterProject
+                  ? null : _startFlutterWebPreview,
+              icon: _webPreviewStarting
+                  ? const SizedBox(width: 17, height: 17,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.play_arrow_rounded),
+              label: Text(_webPreviewStarting
+                  ? 'جارٍ تجهيز المعاينة...'
+                  : 'تشغيل معاينة Flutter Web'),
+            ),
+          ),
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text(
+            'هذه معاينة Flutter Web داخل التطبيق، وليست تشغيلًا أصليًا لواجهة Android. تحتاج دعم Web في المشروع وإضافاته. يظل بناء APK متاحًا للمشاريع التي تستخدم إضافات Android الأصلية.',
+            style: TextStyle(color: _muted, fontSize: 10, height: 1.45),
+          ),
+        ),
+        if (_webPreviewLog.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Container(
+            constraints: const BoxConstraints(maxHeight: 130),
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: const Color(0xFF080D18),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: SingleChildScrollView(
+              child: SelectableText(_webPreviewLog,
+                style: const TextStyle(fontSize: 10, height: 1.4, color: _muted)),
+            ),
+          ),
+        ],
+      ],
+    ));
   }
 
   Future<void> _cancelLocalBuild() async {
@@ -2590,6 +2797,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
               ],
             )),
             const SizedBox(height: 12),
+            if (_selectedBuildTab == 0) ...[
+              _buildFlutterWebPreviewPanel(),
+              const SizedBox(height: 12),
+            ],
             _buildModeTabs(),
             const SizedBox(height: 12),
             if (_selectedBuildTab == 0) _buildLocalBuildPanel(),
