@@ -22,6 +22,7 @@ class LanguageRuntimePackService {
     'bash',
     'dotnet',
     'kotlin',
+    'sql',
   };
 
   static const _catalogUrl =
