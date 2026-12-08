@@ -497,7 +497,7 @@ class MainActivity : FlutterActivity() {
                             if (running == null || !running.isAlive) {
                                 throw IllegalStateException("لا توجد معاينة Flutter نشطة لإعادة تحميلها.")
                             }
-                            running.outputStream.write("r\\n".toByteArray(Charsets.UTF_8))
+                            running.outputStream.write("r\n".toByteArray(Charsets.UTF_8))
                             running.outputStream.flush()
                             result.success(mapOf("success" to true, "message" to "أُرسل طلب Hot Reload إلى Flutter."))
                         } catch (error: Exception) {
