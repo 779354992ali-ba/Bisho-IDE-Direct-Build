@@ -587,7 +587,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _webPreviewSubscription = _localBuildRunner.progress.listen((event) {
       if (!mounted) return;
       setState(() {
-        _webPreviewLog = (event.message + '\\n' + _webPreviewLog).trim();
+        _webPreviewLog = (event.message + '\n' + _webPreviewLog).trim();
         if (_webPreviewLog.length > 12000) {
           _webPreviewLog = _webPreviewLog.substring(0, 12000);
         }
@@ -638,7 +638,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       if (mounted) {
         setState(() {
           _webPreviewStatus = 'فشل تشغيل المعاينة';
-          _webPreviewLog = '$error\\n$_webPreviewLog';
+          _webPreviewLog = '$error\n$_webPreviewLog';
         });
         _showMessage('تعذر تشغيل معاينة Flutter Web: $error');
       }
@@ -1129,10 +1129,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
         message.writeln(report.conflicts.join('\n'));
       }
       if (report.created.isNotEmpty) {
-        message.writeln('\\nالعناصر المضافة:\\n${report.created.join('\n')}');
+        message.writeln('\nالعناصر المضافة:\n${report.created.join('\n')}');
       }
       if (report.conflicts.isNotEmpty) {
-        message.writeln('\\nلم يتم استبدال أي عنصر متعارض أو موجود مسبقًا.');
+        message.writeln('\nلم يتم استبدال أي عنصر متعارض أو موجود مسبقًا.');
       }
       if (mounted) {
         await showDialog<void>(
