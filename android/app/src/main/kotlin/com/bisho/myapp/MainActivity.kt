@@ -2122,7 +2122,6 @@ class MainActivity : FlutterActivity() {
         }
         val prootTmpDirectory = ensureProotTmpDirectory()
         val networkOverlay = refreshGuestResolver()
-        ensureRootfsShellExecutable(rootfs)
         fun quote(value: String) = "'" + value.replace("'", "'\\''") + "'"
         val script = "set -eu; " +
             "export HOME=/bisho-home TMPDIR=/tmp PUB_CACHE=/bisho-home/.pub-cache GRADLE_USER_HOME=/bisho-home/.gradle; " +
@@ -2219,7 +2218,12 @@ class MainActivity : FlutterActivity() {
             !root.isDirectory || !File(root, "pubspec.yaml").isFile) {
             throw SecurityException("مجلد المعاينة غير مطابق للمشروع النشط.")
         }
-        val skipped = setOf(".git", ".dart_tool", "build", ".idea", ".bisho-preview-generated-web")
+        val generatedWebPlatform = File(root, ".bisho-preview-generated-web").isFile
+        val skipped = if (generatedWebPlatform) {
+            setOf(".git", ".dart_tool", "build", ".idea", "web", ".bisho-preview-generated-web")
+        } else {
+            setOf(".git", ".dart_tool", "build", ".idea", ".bisho-preview-generated-web")
+        }
         val seen = mutableSetOf<String>()
         var copiedFiles = 0
         var totalBytes = 0L
