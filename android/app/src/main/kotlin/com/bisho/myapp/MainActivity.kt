@@ -2588,9 +2588,10 @@ class MainActivity : FlutterActivity() {
             }
             return existing
         }
-        return DocumentsContract.createDocument(
+        val created = DocumentsContract.createDocument(
             contentResolver, parent, DocumentsContract.Document.MIME_TYPE_DIR, name
         ) ?: throw IllegalStateException("تعذر إنشاء مجلد المشروع: " + name)
+        return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getDocumentId(created))
     }
 
     private fun deleteProjectZipTree(tree: Uri, directory: Uri) {
