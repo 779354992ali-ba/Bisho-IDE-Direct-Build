@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Reuse the repository's previously verified PRoot artifact; never build a new PRoot here.
+  # Reuse the previously verified PRoot artifact; do not build or replace the engine.
   build-proot:
     if: false
     name: Build verified Android ARM64 PRoot
