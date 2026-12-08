@@ -9,9 +9,9 @@ class WorkspaceRestoreDecoder {
 
   static const int isolateThresholdBytes = 64 * 1024;
 
-  static Future<List<dynamic>> decode(String source) {
+  static Future<List<dynamic>> decode(String source) async {
     if (source.length < isolateThresholdBytes) {
-      return Future<List<dynamic>>.value(_decodeWorkspaceRecords(source));
+      return _decodeWorkspaceRecords(source);
     }
     return compute(_decodeWorkspaceRecords, source);
   }
