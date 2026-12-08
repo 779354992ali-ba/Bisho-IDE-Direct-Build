@@ -38,6 +38,31 @@ void main() {
       );
     });
 
+    test('detects and removes a single enclosing project directory', () {
+      expect(
+        ProjectArchiveValidator.singleTopLevelDirectory(
+          filePaths: ['sample_app/pubspec.yaml', 'sample_app/lib/main.dart'],
+          directoryPaths: ['sample_app/', 'sample_app/lib/'],
+        ),
+        'sample_app',
+      );
+    });
+
+    test('does not strip multiple roots or root-level project files', () {
+      expect(
+        ProjectArchiveValidator.singleTopLevelDirectory(
+          filePaths: ['app/pubspec.yaml', 'docs/readme.md'],
+        ),
+        isNull,
+      );
+      expect(
+        ProjectArchiveValidator.singleTopLevelDirectory(
+          filePaths: ['pubspec.yaml', 'app/lib/main.dart'],
+        ),
+        isNull,
+      );
+    });
+
     test('rejects duplicate file paths', () {
       expect(
         () => ProjectArchiveValidator.validateFilePaths(
