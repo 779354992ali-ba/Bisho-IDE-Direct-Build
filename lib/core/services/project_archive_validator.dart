@@ -37,6 +37,30 @@ class ProjectArchiveValidator {
     return meaningful.join('/');
   }
 
+  /// Detects the single enclosing folder commonly added when a project
+  /// directory is compressed. Returns null when entries already live at the
+  /// archive root or when the archive contains multiple top-level folders.
+  static String? singleTopLevelDirectory({
+    required Iterable<String> filePaths,
+    Iterable<String> directoryPaths = const [],
+  }) {
+    final topLevels = <String>{};
+    var hasRootFile = false;
+
+    for (final rawPath in filePaths) {
+      final segments = normalizePath(rawPath).split('/');
+      topLevels.add(segments.first);
+      if (segments.length == 1) hasRootFile = true;
+    }
+    for (final rawPath in directoryPaths) {
+      final segments = normalizePath(rawPath).split('/');
+      topLevels.add(segments.first);
+    }
+
+    if (hasRootFile || topLevels.length != 1) return null;
+    return topLevels.single;
+  }
+
   static void validateArchive({
     required int entryCount,
     required Iterable<MapEntry<String, int>> files,
