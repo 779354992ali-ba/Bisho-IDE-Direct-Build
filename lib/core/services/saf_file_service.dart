@@ -3,6 +3,36 @@ import 'dart:typed_data';
 
 import 'package:saf/saf.dart';
 
+
+/// Memoizes in-flight and completed SAF directory reads so ordinary widget
+/// rebuilds do not issue duplicate provider queries.
+class SafDirectoryListingCache {
+  final Map<String, Future<List<SafDocumentFile>>> _loads = {};
+
+  Future<List<SafDocumentFile>> load(
+    String directoryUri,
+    Future<List<SafDocumentFile>> Function() loader,
+  ) {
+    final cached = _loads[directoryUri];
+    if (cached != null) return cached;
+
+    late final Future<List<SafDocumentFile>> pending;
+    pending = Future<List<SafDocumentFile>>.sync(loader).catchError(
+      (Object error, StackTrace stackTrace) {
+        // Do not retain a failed Future: a later rebuild can retry the read.
+        if (identical(_loads[directoryUri], pending)) {
+          _loads.remove(directoryUri);
+        }
+        Error.throwWithStackTrace(error, stackTrace);
+      },
+    );
+    _loads[directoryUri] = pending;
+    return pending;
+  }
+
+  void clear() => _loads.clear();
+}
+
 class SafFileService {
   final Saf _saf = Saf();
 
