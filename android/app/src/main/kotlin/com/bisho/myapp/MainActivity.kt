@@ -509,15 +509,14 @@ class MainActivity : FlutterActivity() {
                                     }
                                     val appId = previewAppId
                                         ?: throw IllegalStateException("لم يعلن Flutter عن جلسة التطبيق بعد؛ انتظر اكتمال التشغيل.")
-                                    val request = org.json.JSONArray().put(
-                                        JSONObject()
-                                            .put("id", previewCommandId.getAndIncrement())
-                                            .put("method", "app.restart")
-                                            .put("params", JSONObject()
-                                                .put("appId", appId)
-                                                .put("fullRestart", false)
-                                                .put("debounce", true))
-                                    ).toString() + "\n"
+                                    val request = JSONObject()
+                                        .put("id", previewCommandId.getAndIncrement())
+                                        .put("method", "app.restart")
+                                        .put("params", JSONObject()
+                                            .put("appId", appId)
+                                            .put("fullRestart", false)
+                                            .put("debounce", true))
+                                        .toString() + "\n"
                                     running.outputStream.write(request.toByteArray(Charsets.UTF_8))
                                     running.outputStream.flush()
                                     runOnUiThread {
@@ -2216,6 +2215,7 @@ class MainActivity : FlutterActivity() {
                     previewProcess = null
                     previewProjectDirectory = null
                     previewUrl = null
+                    previewAppId = null
                     if (previewSessionHeld) {
                         previewSessionHeld = false
                         endBackgroundWork(keepCpuAwake = true)
@@ -2261,11 +2261,7 @@ class MainActivity : FlutterActivity() {
             throw SecurityException("مجلد المعاينة غير مطابق للمشروع النشط.")
         }
         val generatedWebPlatform = File(root, ".bisho-preview-generated-web").isFile
-        val skipped = if (generatedWebPlatform) {
-            setOf(".git", ".dart_tool", "build", ".idea", "web", ".bisho-preview-generated-web")
-        } else {
-            setOf(".git", ".dart_tool", "build", ".idea", ".bisho-preview-generated-web")
-        }
+        val skipped = setOf(".git", ".dart_tool", "build", ".idea", ".bisho-preview-generated-web")
         val seen = mutableSetOf<String>()
         var copiedFiles = 0
         var totalBytes = 0L
@@ -2368,7 +2364,8 @@ class MainActivity : FlutterActivity() {
         fun removeStale(directory: File) {
             directory.listFiles()?.forEach { child ->
                 if (skipped.contains(child.name)) return@forEach
-                if (child.name == "web" && File(root, ".bisho-preview-generated-web").isFile) return@forEach
+                if (child.name == "web" && generatedWebPlatform &&
+                    !seen.contains(child.canonicalPath)) return@forEach
                 if (!seen.contains(child.canonicalPath)) {
                     if (!child.deleteRecursively()) {
                         throw IllegalStateException("تعذر إزالة عنصر حُذف من المشروع الأصلي: ${child.name}")
