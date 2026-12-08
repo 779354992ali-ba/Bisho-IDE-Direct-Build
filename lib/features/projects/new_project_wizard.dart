@@ -1536,13 +1536,13 @@ class DashboardApp extends StatelessWidget {
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
   @override Widget build(BuildContext context) {
-    final items = const [('Visitors', '12,480', Icons.people_alt_outlined), ('Revenue', r'$8,240', Icons.payments_outlined), ('Orders', '384', Icons.shopping_bag_outlined), ('Growth', '+18.6%', Icons.trending_up)];
+    final items = const [('Visitors', '12,480', Icons.people_alt_outlined), ('Revenue', r'\$8,240', Icons.payments_outlined), ('Orders', '384', Icons.shopping_bag_outlined), ('Growth', '+18.6%', Icons.trending_up)];
     return Scaffold(appBar: AppBar(title: const Text('$_projectName Dashboard')),
       body: LayoutBuilder(builder: (context, constraints) => GridView.count(
         padding: const EdgeInsets.all(24),
         crossAxisCount: constraints.maxWidth > 900 ? 4 : constraints.maxWidth > 560 ? 2 : 1,
         childAspectRatio: 1.8, crossAxisSpacing: 16, mainAxisSpacing: 16,
-        children: [for (final item in items) Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Icon(item.$3, size: 28), Text(item.$1), Text(item.$2, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold))])))],
+        children: [for (final item in items) Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Icon(item.\$3, size: 28), Text(item.\$1), Text(item.\$2, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold))])))],
       )));
   }
 }
@@ -1591,7 +1591,7 @@ class StorePage extends StatelessWidget {
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('$_projectName'), actions: const [Icon(Icons.search), SizedBox(width: 18), Icon(Icons.shopping_cart_outlined), SizedBox(width: 20)]),
     body: GridView.extent(maxCrossAxisExtent: 260, padding: const EdgeInsets.all(22), mainAxisSpacing: 18, crossAxisSpacing: 18, childAspectRatio: .78,
-      children: [for (var i = 1; i <= 8; i++) Card(clipBehavior: Clip.antiAlias, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: Container(color: Colors.teal.withValues(alpha: .09), child: const Icon(Icons.shopping_bag_outlined, size: 48))), Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Product 0\$i', style: Theme.of(context).textTheme.titleMedium), const SizedBox(height: 5), const Text(r'$29.00'), const SizedBox(height: 8), const FilledButton(onPressed: null, child: Text('Add to cart'))]))]))],
+      children: [for (var i = 1; i <= 8; i++) Card(clipBehavior: Clip.antiAlias, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: Container(color: Colors.teal.withValues(alpha: .09), child: const Icon(Icons.shopping_bag_outlined, size: 48))), Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Product 0\$i', style: Theme.of(context).textTheme.titleMedium), const SizedBox(height: 5), const Text(r'\$29.00'), const SizedBox(height: 8), const FilledButton(onPressed: null, child: Text('Add to cart'))]))]))],
     )),
   );
 }
