@@ -517,7 +517,7 @@ class MainActivity : FlutterActivity() {
                                                 .put("appId", appId)
                                                 .put("fullRestart", false)
                                                 .put("debounce", true))
-                                    ).toString() + "\\n"
+                                    ).toString() + "\n"
                                     running.outputStream.write(request.toByteArray(Charsets.UTF_8))
                                     running.outputStream.flush()
                                     runOnUiThread {
