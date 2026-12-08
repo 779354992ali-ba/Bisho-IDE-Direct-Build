@@ -42,6 +42,8 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -2227,12 +2229,18 @@ class MainActivity : FlutterActivity() {
         previewIdleHandler.removeCallbacks(previewIdleStop)
         beginBackgroundWork(keepCpuAwake = true)
         previewSessionHeld = true
-        val ready = CountDownLatch(1)
         val outputThread = Thread {
             try {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line ->
                         emitBuildEvent("[Flutter Preview] $line")
+                        // The web-server device may announce its URL as plain text,
+                        // a JSON event, or a JSON-encoded daemon message. Do not make
+                        // readiness depend exclusively on the app.started event.
+                        if (line.contains("http://127.0.0.1:$previewPort", true) ||
+                            line.contains("http://localhost:$previewPort", true)) {
+                            previewUrl = "http://127.0.0.1:$previewPort"
+                        }
                         try {
                             val messages = if (line.trimStart().startsWith("[")) {
                                 org.json.JSONArray(line)
@@ -2244,25 +2252,18 @@ class MainActivity : FlutterActivity() {
                                 if (message.optString("event") == "app.started") {
                                     val params = message.optJSONObject("params")
                                     val appId = params?.optString("appId").orEmpty()
-                                    if (appId.isNotBlank()) {
-                                        previewAppId = appId
-                                        previewUrl = "http://127.0.0.1:$previewPort"
-                                        ready.countDown()
-                                    }
+                                    if (appId.isNotBlank()) previewAppId = appId
+                                    previewUrl = "http://127.0.0.1:$previewPort"
                                 }
                             }
                         } catch (_: Exception) {
-                            if (line.contains("http://127.0.0.1:$previewPort", true) ||
-                                line.contains("http://localhost:$previewPort", true)) {
-                                previewUrl = "http://127.0.0.1:$previewPort"
-                            }
+                            // Plain-text output is intentionally handled above.
                         }
                     }
                 }
             } catch (error: Exception) {
                 emitBuildEvent("تعذر قراءة سجل معاينة Flutter: ${error.message}", true)
             } finally {
-                ready.countDown()
                 if (!process.isAlive && previewProcess === process) {
                     val staleProject = previewProjectDirectory
                     previewProcess = null
@@ -2281,17 +2282,47 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }.apply { name = "BishoFlutterPreviewLog"; isDaemon = true; start() }
-        val available = ready.await(5, TimeUnit.MINUTES)
-        if (!available || previewUrl.isNullOrBlank() || !process.isAlive) {
-            val detail = if (process.isAlive) {
-                "لم يبدأ خادم Flutter Web خلال خمس دقائق. راجع سجل المعاينة؛ قد لا يدعم المشروع أو المحرك الويب."
+
+        // Flutter's machine protocol does not guarantee app.started for every
+        // web-server backend/version. Probe the actual loopback HTTP endpoint
+        // instead of treating a daemon event as proof that the preview is ready.
+        fun previewHttpStatus(): Int? {
+            val socket = Socket()
+            return try {
+                socket.connect(InetSocketAddress("127.0.0.1", previewPort), 750)
+                socket.soTimeout = 1500
+                val request = "GET / HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n"
+                socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
+                socket.getOutputStream().flush()
+                val statusLine = socket.getInputStream().bufferedReader(Charsets.US_ASCII).readLine().orEmpty()
+                val match = Regex("^HTTP/1\\.[01] ([0-9]{3})(?: .*)?$").matchEntire(statusLine)
+                match?.groupValues?.get(1)?.toIntOrNull()
+            } catch (_: Exception) {
+                null
+            } finally {
+                try { socket.close() } catch (_: Exception) {}
+            }
+        }
+
+        val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(5)
+        var httpStatus: Int? = null
+        while (System.nanoTime() < deadline && process.isAlive) {
+            httpStatus = previewHttpStatus()
+            if (httpStatus != null && httpStatus in 200..399) break
+            Thread.sleep(350)
+        }
+        if (httpStatus == null || httpStatus !in 200..399 || !process.isAlive) {
+            val detail = if (!process.isAlive) {
+                "توقف Flutter قبل أن يعيد خادم الويب استجابة HTTP. راجع رسائل Flutter السابقة لمعرفة السبب."
             } else {
-                "توقف Flutter قبل جاهزية خادم الويب. راجع سجل المعاينة للتفاصيل."
+                "لم يستجب خادم Flutter Web عبر HTTP على 127.0.0.1:$previewPort خلال خمس دقائق. راجع رسائل Flutter السابقة؛ لم يُثبت أن الخادم أصبح جاهزًا."
             }
             stopFlutterWebPreview()
             throw IllegalStateException(detail)
         }
-        emitBuildEvent("خادم Flutter Web جاهز على $previewUrl. يمكن إرسال Hot Reload من شاشة المعاينة.")
+        previewUrl = "http://127.0.0.1:$previewPort"
+        emitBuildEvent("نجح فحص HTTP ($httpStatus)؛ خادم Flutter Web جاهز على $previewUrl. يمكن إرسال Hot Reload من شاشة المعاينة.")
+
         return mapOf("success" to true, "url" to (previewUrl ?: "http://127.0.0.1:$previewPort"))
     }
 
