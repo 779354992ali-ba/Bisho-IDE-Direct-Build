@@ -32,6 +32,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    outputs:
+      runtime_id: ${{ steps.resolve.outputs.runtime_id }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
@@ -99,7 +101,7 @@ jobs:
           path: dist/runtime-packs
       - name: Validate exactly one runtime manifest
         env:
-          RUNTIME_ID: ${{ steps.resolve.outputs.runtime_id }}
+          RUNTIME_ID: ${{ needs.build.outputs.runtime_id }}
         run: |
           test -f "dist/runtime-packs/runtime-manifest-$RUNTIME_ID.json"
           python3 tools/runtime_packs/validate_manifest.py \
