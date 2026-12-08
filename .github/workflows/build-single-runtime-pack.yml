@@ -137,6 +137,10 @@ jobs:
           catalog.setdefault("platform",{"os":"android-linux","architecture":"aarch64"})
           catalog.setdefault("libc","musl")
           runtimes=catalog.setdefault("runtimes",{})
+          previous_tag=catalog.get("release_tag")
+          for existing in runtimes.values():
+              if isinstance(existing,dict):
+                  existing.setdefault("release_tag",previous_tag)
           runtimes[rid]={"manifest_url":base+"/"+mp.name,"version":m["version"],"archive_sha256":m["archive"]["sha256"],"release_tag":tag}
           catalog["release_tag"]=tag
           cp.write_text(json.dumps(catalog,indent=2)+"\n")
