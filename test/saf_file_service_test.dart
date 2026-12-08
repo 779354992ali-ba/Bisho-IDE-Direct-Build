@@ -32,6 +32,24 @@ void main() {
       expect(calls, 2);
     });
 
+    test('evicts the least recently used directory listing', () async {
+      final cache = SafDirectoryListingCache(maxEntries: 2);
+      final calls = <String, int>{};
+
+      Future<List<SafDocumentFile>> load(String key) async {
+        calls[key] = (calls[key] ?? 0) + 1;
+        return <SafDocumentFile>[];
+      }
+
+      await cache.load('a', () => load('a'));
+      await cache.load('b', () => load('b'));
+      await cache.load('a', () => load('a')); // Make a the most recently used.
+      await cache.load('c', () => load('c')); // Evicts b.
+      await cache.load('b', () => load('b'));
+
+      expect(calls, {'a': 1, 'b': 2, 'c': 1});
+    });
+
     test('does not keep failed directory reads cached', () async {
       final cache = SafDirectoryListingCache();
       var calls = 0;
