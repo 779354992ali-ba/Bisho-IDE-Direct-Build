@@ -9,10 +9,11 @@ void main() {
         'dart','kotlin','swift','powershell','typescript','sql','r','elixir','haskell','julia'
       ]));
       expect(LanguageRuntimeCatalog.downloadable.map((item)=>item.id),containsAll([
-        'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash','kotlin'
+        'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash','kotlin','sql'
       ]));
       expect(LanguageRuntimeCatalog.byId('python')!.canDownload,isTrue);
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('python'));
+      expect(LanguageRuntimePackService.supportedRuntimeIds,contains('sql'));
       for(final id in ['dart','swift','powershell']) {
         expect(LanguageRuntimeCatalog.byId(id)!.canDownload,isFalse);
       }
