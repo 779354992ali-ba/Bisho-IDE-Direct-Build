@@ -620,11 +620,26 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             if (mounted) setState(() => _webPreviewStatus = 'المعاينة تعمل');
           },
           onWebResourceError: (error) {
-            if (mounted && error.isForMainFrame == true) {
-              setState(() => _webPreviewStatus = 'تعذر تحميل صفحة المعاينة: ${error.description}');
-            }
+            if (!mounted) return;
+            final diagnostic = 'WebResourceError(${error.errorCode}): ${error.description} [${error.url}]';
+            setState(() {
+              _webPreviewLog = _appendPreviewDiagnostic(_webPreviewLog, diagnostic);
+              if (error.isForMainFrame == true) {
+                _webPreviewStatus = 'تعذر تحميل صفحة المعاينة: ${error.description}';
+              }
+            });
           },
         ));
+      await controller.setOnConsoleMessage((message) {
+        if (!mounted) return;
+        final diagnostic = 'JavaScript ${message.level.name}: ${message.message}';
+        setState(() {
+          _webPreviewLog = _appendPreviewDiagnostic(_webPreviewLog, diagnostic);
+          if (message.level == JavaScriptLogLevel.error) {
+            _webPreviewStatus = 'خطأ JavaScript داخل صفحة المعاينة؛ راجع سجل التشخيص.';
+          }
+        });
+      });
       await controller.loadRequest(Uri.parse(url));
       if (!mounted) {
         await _localBuildRunner.pauseWebPreview();
@@ -691,11 +706,26 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             if (mounted) setState(() => _webPreviewStatus = 'المعاينة تعمل');
           },
           onWebResourceError: (error) {
-            if (mounted && error.isForMainFrame == true) {
-              setState(() => _webPreviewStatus = 'تعذر تحميل صفحة المعاينة: ${error.description}');
-            }
+            if (!mounted) return;
+            final diagnostic = 'WebResourceError(${error.errorCode}): ${error.description} [${error.url}]';
+            setState(() {
+              _webPreviewLog = _appendPreviewDiagnostic(_webPreviewLog, diagnostic);
+              if (error.isForMainFrame == true) {
+                _webPreviewStatus = 'تعذر تحميل صفحة المعاينة: ${error.description}';
+              }
+            });
           },
         ));
+      await controller.setOnConsoleMessage((message) {
+        if (!mounted) return;
+        final diagnostic = 'JavaScript ${message.level.name}: ${message.message}';
+        setState(() {
+          _webPreviewLog = _appendPreviewDiagnostic(_webPreviewLog, diagnostic);
+          if (message.level == JavaScriptLogLevel.error) {
+            _webPreviewStatus = 'خطأ JavaScript داخل صفحة المعاينة؛ راجع سجل التشخيص.';
+          }
+        });
+      });
       await controller.loadRequest(Uri.parse(url));
       if (!mounted) {
         await _localBuildRunner.stopWebPreview();
@@ -725,6 +755,11 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     } finally {
       if (mounted) setState(() => _webPreviewStarting = false);
     }
+  }
+
+  String _appendPreviewDiagnostic(String current, String line) {
+    final next = current.isEmpty ? line : '$current\n$line';
+    return next.length > 12000 ? next.substring(next.length - 12000) : next;
   }
 
   Future<void> _hotReloadFlutterWebPreview() async {
