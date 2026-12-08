@@ -1452,14 +1452,6 @@ void main() {
 
   /// Adds a real Flutter Web entry document and a ready-to-run Dart UI.
   /// These remain ordinary Flutter projects with lib/main.dart as entry point.
-  void _appendFlutterWebTemplateFiles(Map<String, String> files) {
-    files.addAll(FlutterWebProjectTemplates.generate(
-      templateId: _selectedTemplate,
-      projectName: _projectName,
-      descriptionInput: _descriptionController.text.trim(),
-    ));
-  }
-
   void _appendTemplateFiles(Map<String, String> files, {required String entry, required String version}) {
     switch (_selectedLanguage) {
       case 'Flutter':
@@ -1486,7 +1478,11 @@ void main() {
         } else if (const {
           'web_landing', 'web_dashboard', 'web_portfolio', 'web_store', 'web_blog',
         }.contains(_selectedTemplate)) {
-          _appendFlutterWebTemplateFiles(files);
+          files.addAll(FlutterWebProjectTemplates.generate(
+            templateId: _selectedTemplate,
+            projectName: _projectName,
+            descriptionInput: _descriptionController.text,
+          ));
         }
         break;
       case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
