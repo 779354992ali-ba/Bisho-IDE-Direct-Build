@@ -785,6 +785,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       previousText: previousText,
       currentText: controller.text,
       cursorOffset: controller.selection.extentOffset,
+      previousCursorOffset: previousCursorOffset,
+      previousSelectionCollapsed: previousSelectionCollapsed,
     );
     if (result == null) return;
 
@@ -810,6 +812,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       previousText: previousText,
       currentText: controller.text,
       cursorOffset: controller.selection.extentOffset,
+      previousCursorOffset: previousCursorOffset,
+      previousSelectionCollapsed: previousSelectionCollapsed,
     );
     if (result == null) return;
 
@@ -835,6 +839,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       previousText: previousText,
       currentText: controller.text,
       cursorOffset: controller.selection.extentOffset,
+      previousCursorOffset: previousCursorOffset,
+      previousSelectionCollapsed: previousSelectionCollapsed,
     );
     if (result == null) return;
 
@@ -862,6 +868,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       previousText: previousText,
       currentText: controller.text,
       cursorOffset: selection.extentOffset,
+      previousCursorOffset: previousCursorOffset,
+      previousSelectionCollapsed: previousSelectionCollapsed,
       language: tab.language,
     );
     if (result == null) return;
@@ -877,7 +885,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
   }
 
-  void _tryInsertClosingPair(EditorTab tab, String previousText) {
+  void _tryInsertClosingPair(
+    EditorTab tab,
+    String previousText, {
+    int? previousCursorOffset,
+    bool previousSelectionCollapsed = true,
+  }) {
     final controller = tab.controller;
     final currentText = controller.text;
     if (currentText.length != previousText.length + 1) return;
