@@ -39,6 +39,8 @@ jobs:
         with:
           name: bisho-proot-android-arm64-termux-v5.1.107.80
           path: build/proot-artifact
+          run-id: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/expand-language-runtime-catalog' && '47381772700' || github.run_id }}
+          github-token: ${{ github.token }}
           run-id: ${{ ((github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'ui/3d-premium-refresh' || github.event.pull_request.head.ref == 'feature/local-cloud-build-tabs' || github.event.pull_request.head.ref == 'feature/local-build-progress-indicators' || github.event.pull_request.head.ref == 'feature/expand-language-runtime-catalog')) || (github.event_name == 'push' && (github.ref == 'refs/heads/feature/local-cloud-build-tabs' || github.ref == 'refs/heads/feature/local-build-progress-indicators'))) && '47381772700' || github.run_id }}
           github-token: ${{ github.token }}
 
