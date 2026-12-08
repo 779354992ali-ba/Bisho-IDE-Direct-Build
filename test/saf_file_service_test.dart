@@ -1,8 +1,51 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/core/services/saf_file_service.dart';
 
 void main() {
   group('SafFileService', () {
+    test('reuses an in-flight directory read until the cache is cleared', () async {
+      final cache = SafDirectoryListingCache();
+      final completer = Completer<List<SafDocumentFile>>();
+      var calls = 0;
+
+      Future<List<SafDocumentFile>> load() {
+        calls++;
+        return completer.future;
+      }
+
+      final first = cache.load('content://project', load);
+      final second = cache.load('content://project', load);
+      expect(identical(first, second), isTrue);
+      expect(calls, 1);
+
+      completer.complete(<SafDocumentFile>[]);
+      await Future.wait([first, second]);
+
+      cache.clear();
+      await cache.load('content://project', () async {
+        calls++;
+        return <SafDocumentFile>[];
+      });
+      expect(calls, 2);
+    });
+
+    test('does not keep failed directory reads cached', () async {
+      final cache = SafDirectoryListingCache();
+      var calls = 0;
+
+      Future<List<SafDocumentFile>> load() async {
+        calls++;
+        if (calls == 1) throw StateError('temporary provider failure');
+        return <SafDocumentFile>[];
+      }
+
+      await expectLater(cache.load('content://project', load), throwsStateError);
+      await expectLater(cache.load('content://project', load), completion(isEmpty));
+      expect(calls, 2);
+    });
+
     test('preserves valid names and rejects leading or trailing spaces', () {
       expect(SafFileService.validateChildName('main.dart'), 'main.dart');
       expect(SafFileService.validateChildName('my project'), 'my project');
