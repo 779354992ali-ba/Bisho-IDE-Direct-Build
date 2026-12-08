@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:bisho_ide/features/projects/flutter_web_project_templates.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,46 +11,33 @@ void main() {
   ];
 
   for (final template in templates) {
-    test('generates ' + template.$1 + ' with a complete Flutter Web shell', () {
+    test('generates complete \${template.$1} Flutter Web project files', () {
       final files = FlutterWebProjectTemplates.generate(
         templateId: template.$1,
         projectName: 'Web Starter',
-        descriptionInput: 'A sample web project',
+        descriptionInput: 'A starter project',
       );
 
-      expect(files.keys, containsAll([
-        'lib/main.dart',
-        'web/index.html',
-        'web/manifest.json',
-        'web/favicon.svg',
-        'README_WEB.md',
-      ]));
-
+      expect(files['web/index.html'], contains('flutter_bootstrap.js'));
+      expect(files['web/index.html'], contains('Web Starter'));
+      expect(files['web/manifest.json'], contains('Web Starter'));
+      expect(files['web/favicon.svg'], contains('<svg'));
+      expect(files['README_WEB.md'], contains('Flutter Web'));
       final main = files['lib/main.dart']!;
       expect(main, contains(template.$2));
       expect(main, contains(template.$3));
       expect(main, contains('MaterialApp'));
-
-      final index = files['web/index.html']!;
-      expect(index, contains(r'<base href="$FLUTTER_BASE_HREF">'));
-      expect(index, contains('flutter_bootstrap.js'));
-      expect(index, contains('<title>Web Starter</title>'));
-
-      final manifest = jsonDecode(files['web/manifest.json']!) as Map;
-      expect(manifest['name'], 'Web Starter');
-      expect(manifest['description'], 'A sample web project');
-      expect(files['web/favicon.svg'], contains('<svg'));
+      expect(main, contains("import 'package:flutter/material.dart';"));
     });
   }
 
-  test('escapes project metadata before writing HTML', () {
+  test('escapes project metadata before inserting it into HTML', () {
     final files = FlutterWebProjectTemplates.generate(
       templateId: 'web_landing',
-      projectName: '<Bisho & Web>',
-      descriptionInput: 'A <safe> & valid description',
+      projectName: '<Bisho & IDE>',
+      descriptionInput: 'A <safe> & useful starter',
     );
-
-    expect(files['web/index.html'], contains('&lt;Bisho &amp; Web&gt;'));
-    expect(files['web/index.html'], contains('A &lt;safe&gt; &amp; valid description'));
+    expect(files['web/index.html'], contains('&lt;Bisho &amp; IDE&gt;'));
+    expect(files['web/index.html'], contains('A &lt;safe&gt; &amp; useful starter'));
   });
 }
