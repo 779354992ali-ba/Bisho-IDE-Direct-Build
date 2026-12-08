@@ -2273,6 +2273,10 @@ Thumbs.db
             }
           }),
         ),
+        if (_selectedLanguage == 'Flutter' && _selectedTemplate.startsWith('web_')) ...[
+          const SizedBox(height: 10),
+          _infoCard('قالب Flutter Web: سيتم إنشاء ملفات الويب الأساسية وواجهة جاهزة للمعاينة، مع بقاء المشروع Flutter عاديًا وملف البداية lib/main.dart.'),
+        ],
         const SizedBox(height: 20),
         Row(children: [
           Icon(Icons.folder_open_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
