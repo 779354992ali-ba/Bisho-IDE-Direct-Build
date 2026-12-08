@@ -2205,6 +2205,15 @@ class MainActivity : FlutterActivity() {
         }
         val prootTmpDirectory = ensureProotTmpDirectory()
         val networkOverlay = refreshGuestResolver()
+        val previewAvailableBytes = StatFs(filesDir.absolutePath).availableBytes
+        val previewAvailableMiB = previewAvailableBytes / (1024L * 1024L)
+        emitBuildEvent("المساحة الداخلية المتاحة لمعاينة Flutter Web: ${previewAvailableMiB} MB.")
+        if (previewAvailableBytes < 512L * 1024L * 1024L) {
+            throw IllegalStateException(
+                "المساحة الداخلية غير كافية لتجهيز Flutter Web. المتاح حاليًا: ${previewAvailableMiB} MB؛ " +
+                    "يلزم توفير 512 MB على الأقل ثم إعادة المحاولة. لم يتم تعديل المحرك المثبت."
+            )
+        }
         val webCacheRoot = File(filesDir, "bisho-flutter-web-cache")
         val webSdkOverlay = File(webCacheRoot, "flutter_web_sdk")
         val engineWebOverlay = File(webCacheRoot, "engine_web")
@@ -2223,12 +2232,23 @@ class MainActivity : FlutterActivity() {
             "test -x ${quote(flutterGuest)}; test -x ${quote(javaGuest)}; " +
             "echo 'BISHO_PREVIEW: فحص ملفات Flutter Web دون تعديل حزمة المحرك'; " +
             "${quote(flutterGuest)} config --enable-web; " +
-            "if [ ! -s ${quote("$flutterRoot/bin/cache/flutter_web_sdk.stamp")} ] || [ ! -s ${quote("$flutterRoot/bin/cache/artifacts/engine/web.stamp")} ]; then " +
-            "echo 'BISHO_PREVIEW: تجهيز Flutter Web في ذاكرة التطبيق المنفصلة؛ لن يتم تعديل ملفات المحرك المثبت'; ${quote(flutterGuest)} precache --web; fi; " +
-            "test -d ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} && test -d ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} || { echo 'تعذر تجهيز ملفات Flutter Web في ذاكرة التطبيق المنفصلة.' >&2; exit 78; }; " +
+            "if [ ! -s ${quote("$flutterRoot/bin/cache/flutter_web_sdk.stamp")} ] || " +
+            "[ ! -s ${quote("$flutterRoot/bin/cache/artifacts/engine/web.stamp")} ] || " +
+            "[ -z \"$(find ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} -type f -print -quit 2>/dev/null)\" ] || " +
+            "[ -z \"$(find ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} -type f -print -quit 2>/dev/null)\" ]; then " +
+            "echo 'BISHO_PREVIEW: تنزيل واستخراج Flutter Web في ذاكرة التطبيق المنفصلة؛ لن يتم تعديل المحرك المثبت'; " +
+            "${quote(flutterGuest)} precache --web --verbose; " +
+            "echo 'BISHO_PREVIEW: اكتمل أمر تجهيز Flutter Web'; fi; " +
+            "test -s ${quote("$flutterRoot/bin/cache/flutter_web_sdk.stamp")} && " +
+            "test -s ${quote("$flutterRoot/bin/cache/artifacts/engine/web.stamp")} && " +
+            "[ -n \"$(find ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} -type f -print -quit 2>/dev/null)\" ] && " +
+            "[ -n \"$(find ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} -type f -print -quit 2>/dev/null)\" ] || " +
+            "{ echo 'تعذر التحقق من اكتمال ملفات Flutter Web في الذاكرة المنفصلة؛ ستبقى حزمة المحرك دون تعديل.' >&2; exit 78; }; " +
+            "echo 'BISHO_PREVIEW: تم التحقق من ملفات Flutter Web ومؤشراتها'; " +
             "cd /workspace/project; " +
             "if [ ! -f web/index.html ]; then echo 'BISHO_PREVIEW: إنشاء ملفات منصة Web داخل النسخة المرحلية فقط'; ${quote(flutterGuest)} create --platforms=web --no-pub .; touch .bisho-preview-generated-web; fi; " +
-            "echo 'BISHO_PREVIEW: حل اعتمادات المشروع'; ${quote(flutterGuest)} pub get; " +
+            "echo 'BISHO_PREVIEW: بدء حل اعتمادات المشروع'; ${quote(flutterGuest)} pub get; " +
+            "echo 'BISHO_PREVIEW: اكتمل حل اعتمادات المشروع'; " +
             "echo 'BISHO_PREVIEW: تشغيل خادم المعاينة المحلي'; " +
             "exec ${quote(flutterGuest)} run --machine --no-pub -d web-server --web-hostname=127.0.0.1 --web-port=$previewPort"
         val command = mutableListOf(
@@ -2301,7 +2321,9 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             } catch (error: Exception) {
-                emitBuildEvent("تعذر قراءة سجل معاينة Flutter: ${error.message}", true)
+                if (process.isAlive) {
+                    emitBuildEvent("تعذر قراءة سجل معاينة Flutter أثناء استمرار العملية: ${error.message}", true)
+                }
             } finally {
                 if (!process.isAlive && previewProcess === process) {
                     val staleProject = previewProjectDirectory
@@ -2343,7 +2365,7 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(5)
+        val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(8)
         var httpStatus: Int? = null
         while (System.nanoTime() < deadline && process.isAlive) {
             httpStatus = previewHttpStatus()
@@ -2362,7 +2384,7 @@ class MainActivity : FlutterActivity() {
                 "توقف Flutter قبل أن يعيد خادم الويب استجابة HTTP (رمز الخروج: ${exitCode ?: "غير متاح"})." +
                     if (outputTail.isNotBlank()) "\nآخر رسائل Flutter:\n" + outputTail else " لم يرسل Flutter تفاصيل إضافية."
             } else {
-                "لم يستجب خادم Flutter Web عبر HTTP على 127.0.0.1:$previewPort خلال خمس دقائق. آخر رسائل Flutter:\n" + outputTail
+                "لم يستجب خادم Flutter Web عبر HTTP على 127.0.0.1:$previewPort خلال ثماني دقائق. آخر رسائل Flutter:\n" + outputTail
             }
             stopFlutterWebPreview()
             throw IllegalStateException(detail)
