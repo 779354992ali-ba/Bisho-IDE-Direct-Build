@@ -98,6 +98,11 @@ class MainActivity : FlutterActivity() {
     }
     private val buildExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var activeBuildProcess: Process? = null
+    @Volatile private var previewProcess: Process? = null
+    @Volatile private var previewProjectDirectory: String? = null
+    @Volatile private var previewUrl: String? = null
+    @Volatile private var previewSessionHeld: Boolean = false
+    private val previewPort = 41739
     @Volatile private var stagingCancelled: Boolean = false
     @Volatile private var engineActivationAwaitingProbe: Boolean = false
     @Volatile private var buildEventSink: EventChannel.EventSink? = null
@@ -464,6 +469,47 @@ class MainActivity : FlutterActivity() {
                                     runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "تعذر تجهيز المشروع للبناء."))) }
                                 }
                             }
+                        }
+                    }
+                    "startFlutterWebPreview" -> {
+                        val project = call.argument<String>("projectDirectory")
+                        if (project.isNullOrBlank()) {
+                            result.error("INVALID_PROJECT", "مسار مشروع Flutter غير صالح للمعاينة.", null)
+                        } else {
+                            executeBackgroundTask {
+                                try {
+                                    val started = startFlutterWebPreview(project)
+                                    runOnUiThread { result.success(started) }
+                                } catch (error: Exception) {
+                                    runOnUiThread {
+                                        result.success(mapOf(
+                                            "success" to false,
+                                            "message" to (error.message ?: "تعذر تشغيل معاينة Flutter Web.")
+                                        ))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    "reloadFlutterWebPreview" -> {
+                        try {
+                            val running = previewProcess
+                            if (running == null || !running.isAlive) {
+                                throw IllegalStateException("لا توجد معاينة Flutter نشطة لإعادة تحميلها.")
+                            }
+                            running.outputStream.write("r\\n".toByteArray(Charsets.UTF_8))
+                            running.outputStream.flush()
+                            result.success(mapOf("success" to true, "message" to "أُرسل طلب Hot Reload إلى Flutter."))
+                        } catch (error: Exception) {
+                            result.success(mapOf("success" to false, "message" to (error.message ?: "تعذر تنفيذ Hot Reload.")))
+                        }
+                    }
+                    "stopFlutterWebPreview" -> {
+                        try {
+                            stopFlutterWebPreview()
+                            result.success(mapOf("success" to true))
+                        } catch (error: Exception) {
+                            result.success(mapOf("success" to false, "message" to (error.message ?: "تعذر إيقاف المعاينة.")))
                         }
                     }
                     "runBuild" -> {
@@ -1990,6 +2036,165 @@ class MainActivity : FlutterActivity() {
      * Streams a SAF project tree directly into app-private storage. This avoids
      * reading every source file into a Dart Uint8List before writing it again.
      */
+
+    /**
+     * Starts a Flutter Web development server inside the already-installed PRoot
+     * toolchain. This is a separate preview session: it never builds or replaces
+     * the Android APK and never modifies the installed Linux engine.
+     */
+    private fun startFlutterWebPreview(projectPath: String): Map<String, Any> {
+        val requestedProject = File(projectPath).canonicalFile
+        val projectRoot = File(filesDir, "bisho-local-builds").canonicalFile
+        if (!requestedProject.path.startsWith(projectRoot.path + File.separator) ||
+            !requestedProject.isDirectory || !File(requestedProject, "pubspec.yaml").isFile) {
+            throw SecurityException("مجلد المعاينة ليس مشروعًا مرحليًا موثوقًا داخل مساحة Bisho IDE.")
+        }
+        val existing = previewProcess
+        if (existing != null && existing.isAlive) {
+            if (previewProjectDirectory != requestedProject.path) {
+                throw IllegalStateException("أوقف المعاينة الحالية قبل تشغيل مشروع آخر.")
+            }
+            return mapOf("success" to true, "url" to (previewUrl ?: "http://127.0.0.1:$previewPort"))
+        }
+        val engineDirectory = File(filesDir, "bisho-local-build-engine").canonicalFile
+        val manifest = File(engineDirectory, "engine-manifest.json")
+        if (!manifest.isFile || manifest.length() <= 0L || manifest.length() > 1024L * 1024L) {
+            throw IllegalStateException("محرك Flutter المحلي غير مثبت أو بيان المحرك غير صالح.")
+        }
+        val json = JSONObject(manifest.readText())
+        if (json.optInt("schemaVersion", -1) != 1 ||
+            json.optString("abi") != (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown")) {
+            throw IllegalStateException("محرك Flutter لا يطابق معمارية هذا الهاتف.")
+        }
+        verifyCriticalFileHashes(engineDirectory, json)?.let { throw SecurityException(it) }
+        if (!hasDeviceVerification(engineDirectory, manifest, "debug")) {
+            throw IllegalStateException("يجب أن يجتاز محرك Flutter اختبار Debug المحلي قبل تشغيل المعاينة.")
+        }
+        val launcher = resolveProotLauncher(engineDirectory, json)
+            ?: throw IllegalStateException("مشغل PRoot غير موجود داخل المحرك.")
+        val rootfs = resolveInside(engineDirectory, json.optString("rootfsDirectory"))
+            ?: throw IllegalStateException("RootFS الخاص بمحرك Flutter غير موجود.")
+        if (!launcher.isFile || !launcher.canExecute() || !rootfs.isDirectory) {
+            throw IllegalStateException("ملفات تشغيل PRoot أو RootFS غير مكتملة.")
+        }
+        fun guestPath(key: String): String {
+            val relative = json.optString(key).replace('\\', '/')
+            val rootRelative = json.optString("rootfsDirectory").trimEnd('/')
+            if (relative.isBlank() || relative.startsWith('/') ||
+                relative.split('/').any { it.isBlank() || it == "." || it == ".." } ||
+                (relative != rootRelative && !relative.startsWith("$rootRelative/"))) {
+                throw IllegalStateException("مسار $key خارج RootFS أو غير آمن.")
+            }
+            val guest = "/" + relative.removePrefix(rootRelative).trimStart('/')
+            if (!guest.matches(Regex("/[A-Za-z0-9_./+-]+"))) {
+                throw IllegalStateException("مسار $key يحتوي محارف غير مدعومة.")
+            }
+            return guest
+        }
+        val flutterGuest = guestPath("flutterExecutable")
+        val javaGuest = guestPath("javaExecutable")
+        val sdkGuest = guestPath("androidSdkDirectory")
+        val javaBin = javaGuest.substringBeforeLast('/')
+        val javaHome = javaBin.substringBeforeLast('/')
+        val flutterBin = flutterGuest.substringBeforeLast('/')
+        val persistentHome = File(filesDir, "bisho-local-build-home").canonicalFile
+        if (!persistentHome.exists() && !persistentHome.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء ذاكرة Flutter الدائمة للمعاينة.")
+        }
+        val prootTmpDirectory = ensureProotTmpDirectory()
+        val networkOverlay = refreshGuestResolver()
+        prepareProotLauncher(launcher)
+        ensureRootfsShellExecutable(rootfs)
+        ensureGuestTmpDirectory(rootfs)
+        ensureGuestIdHelper(rootfs, persistentHome)
+        fun quote(value: String) = "'" + value.replace("'", "'\\''") + "'"
+        val script = "set -eu; " +
+            "export HOME=/bisho-home TMPDIR=/tmp PUB_CACHE=/bisho-home/.pub-cache GRADLE_USER_HOME=/bisho-home/.gradle; " +
+            "export JAVA_HOME=${quote(javaHome)} ANDROID_HOME=${quote(sdkGuest)} ANDROID_SDK_ROOT=${quote(sdkGuest)}; " +
+            "export FLUTTER_SUPPRESS_ANALYTICS=true CI=true JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2'; " +
+            "export PATH=${quote("/bisho-home/bin:$flutterBin:$javaBin:$sdkGuest/cmdline-tools/latest/bin:$sdkGuest/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")}; " +
+            "test -x ${quote(flutterGuest)}; test -x ${quote(javaGuest)}; " +
+            "echo 'BISHO_PREVIEW: تفعيل دعم Flutter Web لأول مرة إن لزم'; " +
+            "${quote(flutterGuest)} config --enable-web; " +
+            "${quote(flutterGuest)} precache --web; " +
+            "cd /workspace/project; " +
+            "echo 'BISHO_PREVIEW: حل اعتمادات المشروع'; ${quote(flutterGuest)} pub get; " +
+            "echo 'BISHO_PREVIEW: تشغيل خادم المعاينة المحلي'; " +
+            "exec ${quote(flutterGuest)} run --no-pub -d web-server --web-hostname=127.0.0.1 --web-port=$previewPort"
+        val command = mutableListOf(
+            launcher.absolutePath, "-0", "-r", rootfs.absolutePath,
+            "-b", "${prootTmpDirectory.absolutePath}:/tmp",
+            "-b", "${networkOverlay.resolver.absolutePath}:/etc/resolv.conf",
+            "-b", "${networkOverlay.hosts.absolutePath}:/etc/hosts",
+            "-b", "${requestedProject.absolutePath}:/workspace/project",
+            "-b", "${persistentHome.absolutePath}:/bisho-home",
+            "-w", "/workspace/project", "/bin/sh", "-c", script
+        )
+        for (hostPath in listOf("/dev", "/proc")) {
+            if (File(hostPath).exists()) command.addAll(4, listOf("-b", hostPath))
+        }
+        emitBuildEvent("بدأ تجهيز معاينة Flutter Web. قد يستغرق تجهيز ملفات الويب أول مرة بعض الوقت...")
+        val process = ProcessBuilder(command).redirectErrorStream(true).apply {
+            environment()["HOME"] = persistentHome.absolutePath
+            environment()["PROOT_TMP_DIR"] = prootTmpDirectory.absolutePath
+            environment()["BISHO_PROOT_TMPDIR"] = prootTmpDirectory.absolutePath
+            environment()["TMPDIR"] = prootTmpDirectory.absolutePath
+        }.start()
+        previewProcess = process
+        previewProjectDirectory = requestedProject.path
+        previewUrl = null
+        beginBackgroundWork(keepCpuAwake = true)
+        previewSessionHeld = true
+        val ready = CountDownLatch(1)
+        val outputThread = Thread {
+            try {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        emitBuildEvent("[Flutter Preview] $line")
+                        if (line.contains("is being served at", true) ||
+                            line.contains("http://127.0.0.1:$previewPort", true) ||
+                            line.contains("http://localhost:$previewPort", true)) {
+                            previewUrl = "http://127.0.0.1:$previewPort"
+                            ready.countDown()
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                emitBuildEvent("تعذر قراءة سجل معاينة Flutter: ${error.message}", true)
+            } finally {
+                ready.countDown()
+            }
+        }.apply { name = "BishoFlutterPreviewLog"; isDaemon = true; start() }
+        val available = ready.await(5, TimeUnit.MINUTES)
+        if (!available || previewUrl.isNullOrBlank() || !process.isAlive) {
+            val detail = if (process.isAlive) {
+                "لم يبدأ خادم Flutter Web خلال خمس دقائق. راجع سجل المعاينة؛ قد لا يدعم المشروع أو المحرك الويب."
+            } else {
+                "توقف Flutter قبل جاهزية خادم الويب. راجع سجل المعاينة للتفاصيل."
+            }
+            stopFlutterWebPreview()
+            throw IllegalStateException(detail)
+        }
+        emitBuildEvent("خادم Flutter Web جاهز على $previewUrl. يمكن إرسال Hot Reload من شاشة المعاينة.")
+        return mapOf("success" to true, "url" to (previewUrl ?: "http://127.0.0.1:$previewPort"))
+    }
+
+    private fun stopFlutterWebPreview() {
+        val running = previewProcess
+        previewProcess = null
+        previewProjectDirectory = null
+        previewUrl = null
+        if (running != null) {
+            try {
+                if (Build.VERSION.SDK_INT >= 26) running.destroyForcibly() else running.destroy()
+            } catch (_: Exception) { }
+        }
+        if (previewSessionHeld) {
+            previewSessionHeld = false
+            endBackgroundWork(keepCpuAwake = true)
+        }
+    }
+
     private fun stageProjectFromSaf(projectUri: String, projectName: String): File {
         val tree = Uri.parse(projectUri)
         if (!DocumentsContract.isTreeUri(tree)) {
