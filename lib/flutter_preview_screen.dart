@@ -374,7 +374,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     super.dispose();
   }
 
-  Future<void> _startLocalBuild() async {
+  Future<void> _startLocalBuild({bool installAfterBuild = false}) async {
     final projectUri = _projectUri;
     final environment = _localBuildEnvironment;
     if (projectUri == null || projectUri.isEmpty || !_isFlutterProject) {
@@ -439,6 +439,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       setState(() => _localBuildLog = 'نجح البناء المحلي وحُفظ $apkName داخل مجلد المشروع.');
       _finishBuildProgress(success: true, message: 'اكتمل البناء المحلي وحُفظ $apkName.');
       _showMessage('اكتمل البناء المحلي وحُفظ $apkName.');
+      if (installAfterBuild) await _installLastBuiltApk();
     } catch (error) {
       _fullBuildLog.writeln('فشل البناء المحلي: $error');
       _localBuildLogNotifier.value = _fullBuildLog.toString();
@@ -2146,6 +2147,25 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             label: Text(_localBuildRunning ? 'جارٍ إنشاء APK...' : 'ابدأ البناء المحلي',
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
           )),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 48,
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: !busy && canStartBuild
+                  ? () => _startLocalBuild(installAfterBuild: true)
+                  : null,
+              icon: const Icon(Icons.install_mobile_rounded),
+              label: const Text('بناء وتثبيت وتشغيل تطبيق Flutter'),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 5),
+            child: Text(
+              'سيُبنى المشروع أولاً، ثم يفتح Android شاشة التثبيت لموافقتك. لا يوجد تثبيت صامت.',
+              style: TextStyle(color: _muted, fontSize: 10, height: 1.4),
+            ),
+          ),
           const SizedBox(height: 9),
           SizedBox(
             width: double.infinity,
