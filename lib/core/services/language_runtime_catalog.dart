@@ -36,6 +36,12 @@ class LanguageRuntimeCatalog {
     LanguageRuntimeDescriptor(id:'kotlin',name:'Kotlin 2.5',description:'مترجم Kotlin/JVM 2.5.0 مع JDK 17 معزول.',estimatedSize:'180–300 MB',state:RuntimeReleaseState.available,packageNames:['kotlin-compiler-2.5.0'],license:'Apache-2.0'),
     LanguageRuntimeDescriptor(id:'swift',name:'Swift',description:'حزمة Swift الرسمية لا تتوافق مباشرة مع بيئة Alpine الحالية.',estimatedSize:'150–300 MB',state:RuntimeReleaseState.preparing),
     LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell',description:'نسخة ARM64 المتاحة تعتمد glibc ولا تتوافق حالياً مع Alpine musl.',estimatedSize:'70–150 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'typescript',name:'TypeScript',description:'مترجم TypeScript وأدوات فحص الأنواع؛ يعتمد على Node.js ويتطلب حزمة ARM64 مستقلة.',estimatedSize:'15–35 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'sql',name:'SQLite / SQL',description:'أدوات SQLite لتجربة SQL محلياً وإدارة قواعد البيانات؛ نجهز حزمة ARM64.',estimatedSize:'8–20 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'r',name:'R',description:'بيئة R للتحليل الإحصائي والرسوم البيانية؛ نتحقق من توافق مكتبات ARM64 مع Alpine musl.',estimatedSize:'80–180 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'elixir',name:'Elixir',description:'لغة Elixir مع Erlang/OTP لتطبيقات التزامن والخدمات؛ قيد تجهيز حزمة musl.',estimatedSize:'90–180 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'haskell',name:'Haskell (GHC)',description:'مترجم GHC وأدوات Cabal؛ يتطلب حزمة ARM64 متوافقة مع Alpine.',estimatedSize:'250–500 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'julia',name:'Julia',description:'بيئة Julia للحوسبة العلمية؛ يجري التحقق من توافق مكتبات ARM64.',estimatedSize:'150–300 MB',state:RuntimeReleaseState.preparing),
   ];
   static LanguageRuntimeDescriptor? byId(String id) {
     for (final runtime in runtimes) { if (runtime.id == id) return runtime; }
