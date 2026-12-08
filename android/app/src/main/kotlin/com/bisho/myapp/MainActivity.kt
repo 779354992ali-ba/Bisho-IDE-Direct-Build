@@ -2135,6 +2135,7 @@ class MainActivity : FlutterActivity() {
             "test -d ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} || { echo 'ملفات Web engine غير موجودة في المحرك المثبت. لم يتم تنزيلها أو تعديل المحرك.' >&2; exit 78; }; " +
             "${quote(flutterGuest)} config --enable-web; " +
             "cd /workspace/project; " +
+            "if [ ! -f web/index.html ]; then echo 'BISHO_PREVIEW: إنشاء ملفات منصة Web داخل النسخة المرحلية فقط'; ${quote(flutterGuest)} create --platforms=web --no-pub .; touch .bisho-preview-generated-web; fi; " +
             "echo 'BISHO_PREVIEW: حل اعتمادات المشروع'; ${quote(flutterGuest)} pub get; " +
             "echo 'BISHO_PREVIEW: تشغيل خادم المعاينة المحلي'; " +
             "exec ${quote(flutterGuest)} run --no-pub -d web-server --web-hostname=127.0.0.1 --web-port=$previewPort"
@@ -2218,7 +2219,7 @@ class MainActivity : FlutterActivity() {
             !root.isDirectory || !File(root, "pubspec.yaml").isFile) {
             throw SecurityException("مجلد المعاينة غير مطابق للمشروع النشط.")
         }
-        val skipped = setOf(".git", ".dart_tool", "build", ".idea")
+        val skipped = setOf(".git", ".dart_tool", "build", ".idea", ".bisho-preview-generated-web")
         val seen = mutableSetOf<String>()
         var copiedFiles = 0
         var totalBytes = 0L
@@ -2321,6 +2322,7 @@ class MainActivity : FlutterActivity() {
         fun removeStale(directory: File) {
             directory.listFiles()?.forEach { child ->
                 if (skipped.contains(child.name)) return@forEach
+                if (child.name == "web" && File(root, ".bisho-preview-generated-web").isFile) return@forEach
                 if (!seen.contains(child.canonicalPath)) {
                     if (!child.deleteRecursively()) {
                         throw IllegalStateException("تعذر إزالة عنصر حُذف من المشروع الأصلي: ${child.name}")
