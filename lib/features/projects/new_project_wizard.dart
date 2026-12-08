@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
+import 'flutter_web_project_templates.dart';
 
 import '../../core/services/project_input_validator.dart';
 import '../../core/services/project_file_plan_validator.dart';
@@ -150,7 +151,9 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
 
   List<String> get _availableTemplates {
     switch (_selectedLanguage) {
-      case 'Flutter': return const ['basic', 'multi_page', 'login', 'firebase', 'multilingual'];
+      case 'Flutter':
+        return const ['basic', 'multi_page', 'login', 'firebase', 'multilingual',
+          'web_landing', 'web_dashboard', 'web_portfolio', 'web_store', 'web_blog'];
       case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
         return const ['basic', 'multi_page', 'dashboard'];
       case 'Python': return const ['basic', 'cli', 'flask', 'fastapi'];
@@ -165,6 +168,12 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
       'firebase': 'Firebase', 'multilingual': 'متعدد اللغات',
       'dashboard': 'لوحة تحكم', 'cli': 'سطر أوامر', 'flask': 'Flask',
       'fastapi': 'FastAPI', 'multi_file': 'متعدد الملفات', 'android': 'Android',
+      'web_landing': 'Flutter Web · صفحة هبوط',
+      'web_dashboard': 'Flutter Web · لوحة تحكم',
+      'web_portfolio': 'Flutter Web · معرض أعمال',
+      'web_store': 'Flutter Web · متجر إلكتروني',
+      'web_blog': 'Flutter Web · مدونة',
+
     };
     return labels[value] ?? value;
   }
@@ -1440,6 +1449,9 @@ void main() {
     }
   }
 
+
+  /// Adds a real Flutter Web entry document and a ready-to-run Dart UI.
+  /// These remain ordinary Flutter projects with lib/main.dart as entry point.
   void _appendTemplateFiles(Map<String, String> files, {required String entry, required String version}) {
     switch (_selectedLanguage) {
       case 'Flutter':
@@ -1463,6 +1475,14 @@ void main() {
           files['lib/l10n/app_en.arb'] = jsonEncode({'@@locale': 'en', 'appTitle': _projectName});
           files['lib/l10n/app_ar.arb'] = jsonEncode({'@@locale': 'ar', 'appTitle': _projectName});
           files['l10n.yaml'] = 'arb-dir: lib/l10n\ntemplate-arb-file: app_en.arb\noutput-localization-file: app_localizations.dart\n';
+        } else if (const {
+          'web_landing', 'web_dashboard', 'web_portfolio', 'web_store', 'web_blog',
+        }.contains(_selectedTemplate)) {
+          files.addAll(FlutterWebProjectTemplates.generate(
+            templateId: _selectedTemplate,
+            projectName: _projectName,
+            descriptionInput: _descriptionController.text,
+          ));
         }
         break;
       case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
@@ -2083,6 +2103,10 @@ Thumbs.db
             }
           }),
         ),
+        if (_selectedLanguage == 'Flutter' && _selectedTemplate.startsWith('web_')) ...[
+          const SizedBox(height: 10),
+          _infoCard('قالب Flutter Web: سيتم إنشاء ملفات الويب الأساسية وواجهة جاهزة للمعاينة، مع بقاء المشروع Flutter عاديًا وملف البداية lib/main.dart.'),
+        ],
         const SizedBox(height: 20),
         Row(children: [
           Icon(Icons.folder_open_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
