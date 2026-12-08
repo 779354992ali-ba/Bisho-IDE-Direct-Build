@@ -113,7 +113,7 @@ class LanguageRuntimePackService {
       // Older catalogs remain compatible through the catalog-level fallback.
       final releaseTag =
           runtime['release_tag']?.toString() ?? catalogReleaseTag;
-      if (!RegExp(r'^runtime-packs-alpine-3\\.23-[a-f0-9]{40}$')
+      if (!RegExp(r'^runtime-packs-alpine-3\.23-[a-f0-9]{40}$')
           .hasMatch(releaseTag)) {
         throw const FormatException('وسم إصدار حزم المحركات غير صالح.');
       }
