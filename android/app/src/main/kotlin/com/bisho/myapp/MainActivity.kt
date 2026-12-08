@@ -2216,13 +2216,9 @@ class MainActivity : FlutterActivity() {
         }
         val webCacheRoot = File(filesDir, "bisho-flutter-web-cache")
         val webSdkOverlay = File(webCacheRoot, "flutter_web_sdk")
-        val engineWebOverlay = File(webCacheRoot, "engine_web")
         val webSdkStampOverlay = File(webCacheRoot, "flutter_web_sdk.stamp")
-        val engineWebStampOverlay = File(webCacheRoot, "engine_web.stamp")
         if (!webSdkOverlay.exists() && !webSdkOverlay.mkdirs()) throw IllegalStateException("تعذر إنشاء ذاكرة Flutter Web المنفصلة.")
-        if (!engineWebOverlay.exists() && !engineWebOverlay.mkdirs()) throw IllegalStateException("تعذر إنشاء ذاكرة Web Engine المنفصلة.")
         if (!webSdkStampOverlay.exists() && !webSdkStampOverlay.createNewFile()) throw IllegalStateException("تعذر إنشاء مؤشر Flutter Web المنفصل.")
-        if (!engineWebStampOverlay.exists() && !engineWebStampOverlay.createNewFile()) throw IllegalStateException("تعذر إنشاء مؤشر Web Engine المنفصل.")
         fun quote(value: String) = "'" + value.replace("'", "'\\''") + "'"
         val script = "set -eu; " +
             "export HOME=/bisho-home TMPDIR=/tmp PUB_CACHE=/bisho-home/.pub-cache GRADLE_USER_HOME=/bisho-home/.gradle; " +
@@ -2233,16 +2229,12 @@ class MainActivity : FlutterActivity() {
             "echo 'BISHO_PREVIEW: فحص ملفات Flutter Web دون تعديل حزمة المحرك'; " +
             "${quote(flutterGuest)} config --enable-web; " +
             "if [ ! -s ${quote("$flutterRoot/bin/cache/flutter_web_sdk.stamp")} ] || " +
-            "[ ! -s ${quote("$flutterRoot/bin/cache/artifacts/engine/web.stamp")} ] || " +
-            "[ -z \"$(find ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} -type f -print -quit 2>/dev/null)\" ] || " +
-            "[ -z \"$(find ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} -type f -print -quit 2>/dev/null)\" ]; then " +
+            "[ -z \"$(find ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} -type f -print -quit 2>/dev/null)\" ]; then " +
             "echo 'BISHO_PREVIEW: تنزيل واستخراج Flutter Web في ذاكرة التطبيق المنفصلة؛ لن يتم تعديل المحرك المثبت'; " +
             "${quote(flutterGuest)} precache --web --verbose; " +
             "echo 'BISHO_PREVIEW: اكتمل أمر تجهيز Flutter Web'; fi; " +
             "test -s ${quote("$flutterRoot/bin/cache/flutter_web_sdk.stamp")} && " +
-            "test -s ${quote("$flutterRoot/bin/cache/artifacts/engine/web.stamp")} && " +
-            "[ -n \"$(find ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} -type f -print -quit 2>/dev/null)\" ] && " +
-            "[ -n \"$(find ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} -type f -print -quit 2>/dev/null)\" ] || " +
+            "[ -n \"$(find ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} -type f -print -quit 2>/dev/null)\" ] || " +
             "{ echo 'تعذر التحقق من اكتمال ملفات Flutter Web في الذاكرة المنفصلة؛ ستبقى حزمة المحرك دون تعديل.' >&2; exit 78; }; " +
             "echo 'BISHO_PREVIEW: تم التحقق من ملفات Flutter Web ومؤشراتها'; " +
             "cd /workspace/project; " +
@@ -2260,11 +2252,9 @@ class MainActivity : FlutterActivity() {
             "-b", "${persistentHome.absolutePath}:/bisho-home",
             "-w", "/workspace/project", "/bin/sh", "-c", script
         )
-        // These bind mounts keep Web SDK downloads and cache stamps outside the installed engine.
+        // These bind mounts keep the Flutter Web SDK and its stamp outside the installed engine.
         command.addAll(4, listOf("-b", "${webSdkOverlay.absolutePath}:$flutterRoot/bin/cache/flutter_web_sdk"))
-        command.addAll(4, listOf("-b", "${engineWebOverlay.absolutePath}:$flutterRoot/bin/cache/artifacts/engine/web"))
         command.addAll(4, listOf("-b", "${webSdkStampOverlay.absolutePath}:$flutterRoot/bin/cache/flutter_web_sdk.stamp"))
-        command.addAll(4, listOf("-b", "${engineWebStampOverlay.absolutePath}:$flutterRoot/bin/cache/artifacts/engine/web.stamp"))
         for (hostPath in listOf("/dev", "/proc")) {
             if (File(hostPath).exists()) command.addAll(4, listOf("-b", hostPath))
         }
