@@ -1,6 +1,8 @@
 package com.bisho.myapp
 
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.app.ActivityManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -102,7 +104,10 @@ class MainActivity : FlutterActivity() {
     @Volatile private var previewProjectDirectory: String? = null
     @Volatile private var previewUrl: String? = null
     @Volatile private var previewAppId: String? = null
+    @Volatile private var previewSourceUri: String? = null
     @Volatile private var previewSessionHeld: Boolean = false
+    private val previewIdleHandler = Handler(Looper.getMainLooper())
+    private val previewIdleStop = Runnable { stopFlutterWebPreview() }
     private val previewCommandId = AtomicInteger(1)
     private val previewPort = 41739
     @Volatile private var stagingCancelled: Boolean = false
@@ -480,7 +485,9 @@ class MainActivity : FlutterActivity() {
                         } else {
                             executeBackgroundTask {
                                 try {
-                                    val started = startFlutterWebPreview(project)
+                                    val projectUri = call.argument<String>("projectUri")
+                                        ?: throw IllegalArgumentException("رابط مجلد المشروع غير متاح للمعاينة.")
+                                    val started = startFlutterWebPreview(project, projectUri)
                                     runOnUiThread { result.success(started) }
                                 } catch (error: Exception) {
                                     runOnUiThread {
@@ -533,6 +540,35 @@ class MainActivity : FlutterActivity() {
                                 }
                             }
                         }
+                    }
+                    "getFlutterWebPreviewState" -> {
+                        val running = previewProcess?.isAlive == true && !previewUrl.isNullOrBlank()
+                        if (running) {
+                            previewIdleHandler.removeCallbacks(previewIdleStop)
+                            if (!previewSessionHeld) {
+                                beginBackgroundWork(keepCpuAwake = true)
+                                previewSessionHeld = true
+                            }
+                        }
+                        result.success(mapOf(
+                            "success" to true,
+                            "running" to running,
+                            "url" to (previewUrl ?: ""),
+                            "projectUri" to (previewSourceUri ?: ""),
+                            "projectDirectory" to (previewProjectDirectory ?: "")
+                        ))
+                    }
+                    "pauseFlutterWebPreview" -> {
+                        val running = previewProcess?.isAlive == true
+                        if (running) {
+                            previewIdleHandler.removeCallbacks(previewIdleStop)
+                            previewIdleHandler.postDelayed(previewIdleStop, 10 * 60 * 1000L)
+                            if (previewSessionHeld) {
+                                previewSessionHeld = false
+                                endBackgroundWork(keepCpuAwake = true)
+                            }
+                        }
+                        result.success(mapOf("success" to true, "running" to running))
                     }
                     "stopFlutterWebPreview" -> {
                         try {
@@ -2071,7 +2107,10 @@ class MainActivity : FlutterActivity() {
      * toolchain. This is a separate preview session: it never builds or replaces
      * the Android APK and never modifies the installed Linux engine.
      */
-    private fun startFlutterWebPreview(projectPath: String): Map<String, Any> {
+    private fun startFlutterWebPreview(projectPath: String, projectUri: String): Map<String, Any> {
+        if (!DocumentsContract.isTreeUri(Uri.parse(projectUri))) {
+            throw IllegalArgumentException("رابط مشروع المعاينة لا يحمل صلاحية مجلد SAF.")
+        }
         val requestedProject = File(projectPath).canonicalFile
         val projectRoot = File(filesDir, "bisho-local-builds").canonicalFile
         if (!requestedProject.path.startsWith(projectRoot.path + File.separator) ||
@@ -2080,8 +2119,13 @@ class MainActivity : FlutterActivity() {
         }
         val existing = previewProcess
         if (existing != null && existing.isAlive) {
-            if (previewProjectDirectory != requestedProject.path) {
+            if (previewProjectDirectory != requestedProject.path || previewSourceUri != projectUri) {
                 throw IllegalStateException("أوقف المعاينة الحالية قبل تشغيل مشروع آخر.")
+            }
+            previewIdleHandler.removeCallbacks(previewIdleStop)
+            if (!previewSessionHeld) {
+                beginBackgroundWork(keepCpuAwake = true)
+                previewSessionHeld = true
             }
             return mapOf("success" to true, "url" to (previewUrl ?: "http://127.0.0.1:$previewPort"))
         }
@@ -2171,8 +2215,10 @@ class MainActivity : FlutterActivity() {
         }.start()
         previewProcess = process
         previewProjectDirectory = requestedProject.path
+        previewSourceUri = projectUri
         previewUrl = null
         previewAppId = null
+        previewIdleHandler.removeCallbacks(previewIdleStop)
         beginBackgroundWork(keepCpuAwake = true)
         previewSessionHeld = true
         val ready = CountDownLatch(1)
@@ -2214,6 +2260,7 @@ class MainActivity : FlutterActivity() {
                 if (!process.isAlive && previewProcess === process) {
                     previewProcess = null
                     previewProjectDirectory = null
+                    previewSourceUri = null
                     previewUrl = null
                     previewAppId = null
                     if (previewSessionHeld) {
@@ -2382,8 +2429,10 @@ class MainActivity : FlutterActivity() {
 
     private fun stopFlutterWebPreview() {
         val running = previewProcess
+        previewIdleHandler.removeCallbacks(previewIdleStop)
         previewProcess = null
         previewProjectDirectory = null
+        previewSourceUri = null
         previewUrl = null
         previewAppId = null
         if (running != null) {
