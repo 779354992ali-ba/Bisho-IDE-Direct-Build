@@ -828,7 +828,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
         const Padding(
           padding: EdgeInsets.only(top: 8),
           child: Text(
-            'هذه معاينة Flutter Web داخل التطبيق، وليست تشغيلًا أصليًا لواجهة Android. تحتاج دعم Web في المشروع وإضافاته. يظل بناء APK متاحًا للمشاريع التي تستخدم إضافات Android الأصلية.',
+            'هذه معاينة Flutter Web داخل التطبيق، وليست تشغيلًا أصليًا لواجهة Android. تحتاج دعم Web في المشروع وإضافاته. يمكنك الرجوع للمحرر ثم فتح المعاينة مجددًا؛ تبقى الجلسة محفوظة مؤقتًا لعشر دقائق لتطبيق Hot Reload على الملفات المحفوظة. يظل بناء APK متاحًا للمشاريع التي تستخدم إضافات Android الأصلية.',
             style: TextStyle(color: _muted, fontSize: 10, height: 1.45),
           ),
         ),
