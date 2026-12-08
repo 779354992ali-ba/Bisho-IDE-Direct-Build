@@ -107,7 +107,13 @@ class MainActivity : FlutterActivity() {
     @Volatile private var previewSourceUri: String? = null
     @Volatile private var previewSessionHeld: Boolean = false
     private val previewIdleHandler = Handler(Looper.getMainLooper())
-    private val previewIdleStop = Runnable { stopFlutterWebPreview() }
+    private val previewIdleStop = Runnable {
+        val stagedProject = previewProjectDirectory
+        stopFlutterWebPreview()
+        if (!stagedProject.isNullOrBlank()) {
+            File(stagedProject).deleteRecursively()
+        }
+    }
     private val previewCommandId = AtomicInteger(1)
     private val previewPort = 41739
     @Volatile private var stagingCancelled: Boolean = false
