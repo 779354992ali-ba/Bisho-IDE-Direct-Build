@@ -70,6 +70,71 @@ class LocalBuildRunner {
     if (await directory.exists()) await directory.delete(recursive: true);
   }
 
+  /// Starts a persistent Flutter Web dev server for an already staged project.
+  /// This is a Web preview, not an Android APK or a native Android embedding.
+  Future<String> startWebPreview(
+    String projectDirectory, {
+    required String projectUri,
+  }) async {
+    final result = await const MethodChannel(_channel).invokeMapMethod<Object?, Object?>(
+      'startFlutterWebPreview',
+      {'projectDirectory': projectDirectory, 'projectUri': projectUri},
+    );
+    if (result == null || result['success'] != true) {
+      throw StateError(
+        result?['message']?.toString() ?? 'تعذر تشغيل خادم معاينة Flutter Web.',
+      );
+    }
+    final url = result['url']?.toString() ?? '';
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'http' || uri.host != '127.0.0.1') {
+      throw StateError('لم يُرجع خادم المعاينة رابط localhost آمنًا ومتوقعًا.');
+    }
+    return url;
+  }
+
+  Future<Map<Object?, Object?>> webPreviewState() async {
+    final result = await const MethodChannel(_channel)
+        .invokeMapMethod<Object?, Object?>('getFlutterWebPreviewState');
+    return result ?? <Object?, Object?>{'success': false, 'running': false};
+  }
+
+  Future<void> pauseWebPreview() async {
+    final result = await const MethodChannel(_channel)
+        .invokeMapMethod<Object?, Object?>('pauseFlutterWebPreview');
+    if (result != null && result['success'] != true) {
+      throw StateError(
+        result['message']?.toString() ?? 'تعذر تعليق جلسة المعاينة مؤقتًا.',
+      );
+    }
+  }
+
+  Future<void> hotReloadWebPreview({
+    required String projectUri,
+    required String projectDirectory,
+  }) async {
+    final result = await const MethodChannel(_channel)
+        .invokeMapMethod<Object?, Object?>(
+      'reloadFlutterWebPreview',
+      {'projectUri': projectUri, 'projectDirectory': projectDirectory},
+    );
+    if (result == null || result['success'] != true) {
+      throw StateError(
+        result?['message']?.toString() ?? 'تعذر إرسال Hot Reload إلى Flutter.',
+      );
+    }
+  }
+
+  Future<void> stopWebPreview() async {
+    final result = await const MethodChannel(_channel)
+        .invokeMapMethod<Object?, Object?>('stopFlutterWebPreview');
+    if (result != null && result['success'] != true) {
+      throw StateError(
+        result['message']?.toString() ?? 'تعذر إيقاف خادم المعاينة.',
+      );
+    }
+  }
+
   Future<String> build(String projectDirectory, {String mode = 'debug'}) async {
     if (mode != 'debug' && mode != 'release') {
       throw ArgumentError.value(mode, 'mode', 'وضع البناء يجب أن يكون debug أو release.');
@@ -91,7 +156,7 @@ class LocalBuildRunner {
     return artifact;
   }
 
-  Future<void> saveArtifactToSaf({
+  Future<String> saveArtifactToSaf({
     required String artifactPath,
     required String parentUri,
     String fileName = 'app-release.apk',
@@ -106,6 +171,26 @@ class LocalBuildRunner {
     if (result?['success'] != true) {
       throw StateError(result?['message']?.toString() ?? 'تعذر حفظ APK في مجلد المشروع.');
     }
+    final uri = result?['uri']?.toString() ?? '';
+    if (!uri.startsWith('content://')) {
+      throw StateError('تم حفظ APK لكن Android لم يُرجع رابط الملف الآمن.');
+    }
+    return uri;
+  }
+
+  Future<Map<Object?, Object?>> installArtifact({
+    required String artifactPath,
+    required String apkUri,
+  }) async {
+    final result = await const MethodChannel(_channel).invokeMapMethod<Object?, Object?>(
+      'installArtifact',
+      {'artifactPath': artifactPath, 'apkUri': apkUri},
+    );
+    if (result == null || result['success'] != true) {
+      if (result?['permissionRequired'] == true) return result!;
+      throw StateError(result?['message']?.toString() ?? 'تعذر فتح مثبت APK في Android.');
+    }
+    return result;
   }
 
   Future<Map<Object?, Object?>> cleanStorage() async {

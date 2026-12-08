@@ -196,8 +196,93 @@ class LanguageRuntimeService {
 
   /// Python's proven native execution path is the canonical path for every
   /// language. Runtime-specific differences are limited to command and suffix.
-  Future<Map<Object?, Object?>> executePython(String source) =>
-      executeLanguage(source: source, runtimeId: 'python', fileName: 'main.py');
+  Future<Map<Object?, Object?>> executePython(
+    String source, {
+    String fileName = 'main.py',
+  }) => executeLanguage(
+        source: source,
+        runtimeId: 'python',
+        fileName: fileName,
+      );
+
+  void _validatePythonProjectFiles(
+    Map<String, String> files,
+    String entryFile,
+  ) {
+    if (files.isEmpty || files.length > 64) {
+      throw const LanguageRuntimeException(
+        'مشروع Python يجب أن يحتوي من 1 إلى 64 ملفاً نصياً.',
+      );
+    }
+    var totalBytes = 0;
+    for (final entry in files.entries) {
+      final path = entry.key;
+      if (path.isEmpty ||
+          path.startsWith('/') ||
+          path.contains('\\') ||
+          path.contains(String.fromCharCode(0)) ||
+          path.length > 240 ||
+          RegExp(r'^[A-Za-z]:').hasMatch(path) ||
+          path.split('/').any(
+            (part) => part.isEmpty || part == '.' || part == '..' || part.length > 100,
+          )) {
+        throw const LanguageRuntimeException('مسار ملف مشروع Python غير صالح.');
+      }
+      totalBytes += utf8.encode(entry.value).length;
+      if (totalBytes > 2 * 1024 * 1024) {
+        throw const LanguageRuntimeException(
+          'ملفات مشروع Python النصية تتجاوز الحد الآمن البالغ 2 MB.',
+        );
+      }
+    }
+    if (!files.containsKey(entryFile)) {
+      throw const LanguageRuntimeException(
+        'ملف البداية غير موجود ضمن ملفات المشروع.',
+      );
+    }
+  }
+
+  /// Execute a bounded multi-file Python workspace using the existing
+  /// app-private PRoot host. Only UTF-8 text files are accepted.
+  Future<Map<Object?, Object?>> executePythonProject({
+    required Map<String, String> files,
+    required String entryFile,
+  }) async {
+    _validatePythonProjectFiles(files, entryFile);
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'executePythonProject',
+      {'files': files, 'entryFile': entryFile},
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException(
+        'لم يصل رد من محرك تشغيل مشروع Python.',
+      );
+    }
+    return result;
+  }
+
+  /// Start a multi-file Flask project using the same staged project tree.
+  Future<Map<Object?, Object?>> startPythonProjectWebApp({
+    required Map<String, String> files,
+    required String entryFile,
+  }) async {
+    _validatePythonProjectFiles(files, entryFile);
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'startPythonProjectWebApp',
+      {'files': files, 'entryFile': entryFile},
+    );
+    if (result == null) {
+      throw const LanguageRuntimeException(
+        'لم يصل رد من خادم معاينة مشروع Python.',
+      );
+    }
+    if (result['success'] != true) {
+      throw LanguageRuntimeException(
+        result['output']?.toString() ?? 'تعذرت معاينة مشروع Python.',
+      );
+    }
+    return result;
+  }
 
   Future<Map<Object?, Object?>> executeRuntime({
     required String runtimeId,

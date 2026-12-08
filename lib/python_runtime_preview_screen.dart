@@ -11,10 +11,12 @@ class PythonRuntimePreviewScreen extends StatefulWidget {
     super.key,
     required this.fileName,
     required this.source,
+    this.projectFiles,
   });
 
   final String fileName;
   final String source;
+  final Map<String, String>? projectFiles;
 
   @override
   State<PythonRuntimePreviewScreen> createState() =>
@@ -42,7 +44,15 @@ class _PythonRuntimePreviewScreenState
       _exitCode = null;
     });
     try {
-      final result = await _runtime.executePython(widget.source);
+      final result = widget.projectFiles == null
+          ? await _runtime.executePython(
+              widget.source,
+              fileName: widget.fileName,
+            )
+          : await _runtime.executePythonProject(
+              files: widget.projectFiles!,
+              entryFile: widget.fileName,
+            );
       if (!mounted) return;
       setState(() {
         _output = result['output']?.toString() ?? '';
@@ -62,7 +72,12 @@ class _PythonRuntimePreviewScreenState
   Future<void> _openWebPreview() async {
     if (_running) return;
     try {
-      final result = await _runtime.startPythonWebApp(widget.source);
+      final result = widget.projectFiles == null
+          ? await _runtime.startPythonWebApp(widget.source)
+          : await _runtime.startPythonProjectWebApp(
+              files: widget.projectFiles!,
+              entryFile: widget.fileName,
+            );
       if (!mounted) {
         await _runtime.stopPythonWebApp();
         return;
@@ -107,7 +122,9 @@ class _PythonRuntimePreviewScreenState
         title: Text(widget.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
-            tooltip: 'معاينة واجهة Python عبر Flask',
+            tooltip: widget.projectFiles == null
+                ? 'معاينة واجهة Python عبر Flask'
+                : 'معاينة مشروع Python متعدد الملفات عبر Flask',
             onPressed: _running ? null : _openWebPreview,
             icon: const Icon(Icons.web_rounded, color: Color(0xFF38BDF8)),
           ),
