@@ -649,7 +649,15 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
 
   Future<void> _hotReloadFlutterWebPreview() async {
     try {
-      await _localBuildRunner.hotReloadWebPreview();
+      final sourceUri = _projectUri;
+      final stagedPath = _webPreviewProjectPath;
+      if (sourceUri == null || stagedPath == null) {
+        throw StateError('بيانات مشروع المعاينة غير متاحة.');
+      }
+      await _localBuildRunner.hotReloadWebPreview(
+        projectUri: sourceUri,
+        projectDirectory: stagedPath,
+      );
       if (mounted) setState(() => _webPreviewStatus = 'أُرسل طلب Hot Reload؛ انتظر تحديث الصفحة.');
     } catch (error) {
       if (mounted) _showMessage('تعذر تنفيذ Hot Reload: $error');
