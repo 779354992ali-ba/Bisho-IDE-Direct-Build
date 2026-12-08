@@ -8,6 +8,7 @@ on:
       - feature/unified-language-preview
       - feature/runtime-packs-architecture
       - feature/python-runtime-pack
+      - fix/zip-import-and-flutter-web-preview-372
       - ui/3d-premium-refresh
     paths:
       - '**'
