@@ -102,11 +102,13 @@ import 'core/services/file_version_history.dart';
 const MethodChannel _appLifecycleChannel =
     MethodChannel('com.bisho.ide/app_lifecycle');
 
-Future<void> main() async {
+late final Future<void> _themeLoadFuture;
+
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // Paint the first frame immediately; restore the optional theme in parallel.
+  // Start preference loading without delaying runApp's first frame.
+  _themeLoadFuture = BishoThemeController.load();
   runApp(const BishoIDE());
-  unawaited(BishoThemeController.load());
 }
 
 class BishoIDE extends StatelessWidget {
@@ -202,7 +204,10 @@ class _BishoSplashGateState extends State<_BishoSplashGate>
     )..forward();
     _scale = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
-    Future<void>.delayed(const Duration(milliseconds: 350), () {
+    Future.wait<void>([
+      _themeLoadFuture,
+      Future<void>.delayed(const Duration(milliseconds: 350)),
+    ]).then((_) {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         PageRouteBuilder<void>(
