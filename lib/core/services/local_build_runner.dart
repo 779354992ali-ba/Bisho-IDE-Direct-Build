@@ -72,10 +72,13 @@ class LocalBuildRunner {
 
   /// Starts a persistent Flutter Web dev server for an already staged project.
   /// This is a Web preview, not an Android APK or a native Android embedding.
-  Future<String> startWebPreview(String projectDirectory) async {
+  Future<String> startWebPreview(
+    String projectDirectory, {
+    required String projectUri,
+  }) async {
     final result = await const MethodChannel(_channel).invokeMapMethod<Object?, Object?>(
       'startFlutterWebPreview',
-      {'projectDirectory': projectDirectory},
+      {'projectDirectory': projectDirectory, 'projectUri': projectUri},
     );
     if (result == null || result['success'] != true) {
       throw StateError(
@@ -88,6 +91,22 @@ class LocalBuildRunner {
       throw StateError('لم يُرجع خادم المعاينة رابط localhost آمنًا ومتوقعًا.');
     }
     return url;
+  }
+
+  Future<Map<Object?, Object?>> webPreviewState() async {
+    final result = await const MethodChannel(_channel)
+        .invokeMapMethod<Object?, Object?>('getFlutterWebPreviewState');
+    return result ?? <Object?, Object?>{'success': false, 'running': false};
+  }
+
+  Future<void> pauseWebPreview() async {
+    final result = await const MethodChannel(_channel)
+        .invokeMapMethod<Object?, Object?>('pauseFlutterWebPreview');
+    if (result != null && result['success'] != true) {
+      throw StateError(
+        result['message']?.toString() ?? 'تعذر تعليق جلسة المعاينة مؤقتًا.',
+      );
+    }
   }
 
   Future<void> hotReloadWebPreview({
