@@ -571,6 +571,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int activeIndex = 0;
   int nextTabId = 1;
   int _explorerRevision = 0;
+  static const int _explorerPageSize = 120;
+  final Map<String, int> _explorerVisibleCounts = {};
+  final Set<String> _expandedExplorerDirectories = {};
   int _dashboardToolTab = 0;
   int _bottomNavigationIndex = 0;
   bool _showEditorWorkspace = false;
@@ -6258,6 +6261,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               );
         });
 
+        final visibleCount = _explorerVisibleCounts[directoryUri] ?? _explorerPageSize;
+        final visibleItems = items.take(visibleCount).toList(growable: false);
+
         if (items.isEmpty) {
           return Padding(
             padding: const EdgeInsets.all(8),
@@ -6270,7 +6276,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: items.map((entity) {
+          children: [
+            ...visibleItems.map((entity) {
             if (entity.isDir) {
               final isSelectedDirectory =
                   selectedDirectoryUri == entity.uri;
@@ -6304,6 +6311,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           : FontWeight.normal,
                     ),
                   ),
+                  onExpansionChanged: (expanded) {
+                    setState(() {
+                      if (expanded) {
+                        _expandedExplorerDirectories.add(entity.uri);
+                      } else {
+                        _expandedExplorerDirectories.remove(entity.uri);
+                      }
+                    });
+                  },
                   trailing: PopupMenuButton<String>(
                     icon: const Icon(Icons.more_vert, size: 18),
                     onSelected: (value) {
@@ -6355,9 +6371,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       ),
                     ],
                   ),
-                  children: [
-                    buildExplorerNode(entity.uri, depth + 1),
-                  ],
+                  children: _expandedExplorerDirectories.contains(entity.uri)
+                      ? [buildExplorerNode(entity.uri, depth + 1)]
+                      : const [],
                 ),
               );
             }
@@ -6432,7 +6448,26 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ),
               ),
             );
-          }).toList(),
+            }),
+            if (items.length > visibleItems.length)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                child: Center(
+                  child: TextButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _explorerVisibleCounts[directoryUri] =
+                            visibleItems.length + _explorerPageSize;
+                      });
+                    },
+                    icon: const Icon(Icons.expand_more_rounded, size: 18),
+                    label: Text(
+                      'عرض المزيد (${items.length - visibleItems.length} متبقٍ)',
+                    ),
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );
