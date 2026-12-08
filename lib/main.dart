@@ -1755,7 +1755,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           showMessage('تعذر التحقق من مجلد المشروع المستورد');
           return;
         }
-        final children = await safFiles.listDirectory(projectUri!);
+        final children = await _loadExplorerDirectory(projectUri!);
         showMessage(
           'تم استيراد "$projectName" بنجاح • ${children.length} عنصر في المجلد الرئيسي',
         );
