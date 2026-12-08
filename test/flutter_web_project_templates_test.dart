@@ -60,7 +60,7 @@ void main() {
     ('Flutter Web · متجر إلكتروني', 'Add to cart', 'StorePage'),
     ('Flutter Web · مدونة', 'Stories & ideas', 'BlogPage'),
   ]) {
-    testWidgets('creates a complete Flutter Web starter',
+    testWidgets('creates Flutter Web starter: ${template.$1}',
         (tester) async {
       final files = await createFlutterWebProject(tester, template.$1);
       expect(files.keys.any((path) => path.endsWith('/web/index.html')), isTrue);
