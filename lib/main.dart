@@ -571,7 +571,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int activeIndex = 0;
   int nextTabId = 1;
   int _explorerRevision = 0;
-  static const int _explorerPageSize = 120;
+  static const int _explorerPageSize = 40;
   final Map<String, int> _explorerVisibleCounts = {};
   final SafDirectoryListingCache _explorerDirectoryLoads = SafDirectoryListingCache();
   final Set<String> _expandedExplorerDirectories = {};
@@ -582,6 +582,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   String _explorerFilter = '';
   String _explorerTypeFilter = 'all';
   final TextEditingController _explorerFilterController = TextEditingController();
+  Timer? _explorerSearchDebounce;
 
   String status = 'جاهز';
 
@@ -6416,16 +6417,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   height: 36,
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF334B70), Color(0xFF17263D), Color(0xFF101827)],
-                    ),
-                    border: Border.all(color: const Color(0x5538BDF8)),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x4438BDF8), blurRadius: 8, offset: Offset(0, 3)),
-                    ],
+                    color: const Color(0xFF17263D),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0x3338BDF8)),
                   ),
                   child: Center(
                     child: LanguageBrandBadge(
@@ -6596,7 +6590,16 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           height: 38,
                           child: TextField(
                             controller: _explorerFilterController,
-                            onChanged: (value) => setState(() => _explorerFilter = value),
+                            onChanged: (value) {
+                              _explorerSearchDebounce?.cancel();
+                              _explorerSearchDebounce = Timer(
+                                const Duration(milliseconds: 180),
+                                () {
+                                  if (!mounted || value == _explorerFilter) return;
+                                  setState(() => _explorerFilter = value);
+                                },
+                              );
+                            },
                             style: const TextStyle(color: Color(0xFFE5EDF7), fontSize: 12),
                             decoration: InputDecoration(
                               isDense: true,
@@ -6612,6 +6615,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                                       padding: EdgeInsets.zero,
                                       icon: const Icon(Icons.close, size: 16),
                                       onPressed: () {
+                                        _explorerSearchDebounce?.cancel();
                                         _explorerFilterController.clear();
                                         setState(() => _explorerFilter = '');
                                       },
@@ -6921,6 +6925,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _explorerSearchDebounce?.cancel();
     _explorerFilterController.dispose();
     _githubService.close();
     _packageCatalog.close();
