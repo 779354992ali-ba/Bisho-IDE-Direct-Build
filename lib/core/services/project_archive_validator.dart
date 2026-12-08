@@ -47,13 +47,14 @@ class ProjectArchiveValidator {
     final topLevels = <String>{};
     var hasRootFile = false;
 
-    for (final rawPath in [...filePaths, ...directoryPaths]) {
-      final path = normalizePath(rawPath);
-      final segments = path.split('/');
+    for (final rawPath in filePaths) {
+      final segments = normalizePath(rawPath).split('/');
       topLevels.add(segments.first);
-      if (filePaths.contains(rawPath) && segments.length == 1) {
-        hasRootFile = true;
-      }
+      if (segments.length == 1) hasRootFile = true;
+    }
+    for (final rawPath in directoryPaths) {
+      final segments = normalizePath(rawPath).split('/');
+      topLevels.add(segments.first);
     }
 
     if (hasRootFile || topLevels.length != 1) return null;
