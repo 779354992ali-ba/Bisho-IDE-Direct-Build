@@ -7,14 +7,22 @@ import 'package:saf/saf.dart';
 /// Memoizes in-flight and completed SAF directory reads so ordinary widget
 /// rebuilds do not issue duplicate provider queries.
 class SafDirectoryListingCache {
+  SafDirectoryListingCache({this.maxEntries = 64})
+      : assert(maxEntries > 0, 'maxEntries must be positive');
+
+  final int maxEntries;
   final Map<String, Future<List<SafDocumentFile>>> _loads = {};
 
   Future<List<SafDocumentFile>> load(
     String directoryUri,
     Future<List<SafDocumentFile>> Function() loader,
   ) {
-    final cached = _loads[directoryUri];
-    if (cached != null) return cached;
+    final cached = _loads.remove(directoryUri);
+    if (cached != null) {
+      // Touch the entry so the least recently used directory is evicted first.
+      _loads[directoryUri] = cached;
+      return cached;
+    }
 
     late final Future<List<SafDocumentFile>> pending;
     pending = Future<List<SafDocumentFile>>.sync(loader).catchError(
@@ -27,6 +35,9 @@ class SafDirectoryListingCache {
       },
     );
     _loads[directoryUri] = pending;
+    while (_loads.length > maxEntries) {
+      _loads.remove(_loads.keys.first);
+    }
     return pending;
   }
 
