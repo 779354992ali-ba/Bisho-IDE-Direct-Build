@@ -10539,8 +10539,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             ],
           ),
           actions: [
-            if (widget.hasProject)
-              IconButton(
+            IconButton(
                 tooltip: _explorerVisible ? 'إخفاء ملفات المشروع' : 'إظهار ملفات المشروع',
                 onPressed: _toggleExplorer,
                 icon: Icon(
