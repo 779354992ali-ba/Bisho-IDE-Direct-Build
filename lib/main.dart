@@ -60,6 +60,7 @@ import 'core/theme/bisho_theme.dart';
 import 'core/ui/bisho_3d_components.dart';
 import 'core/ui/bisho_responsive_layout.dart';
 import 'core/services/saf_file_service.dart';
+import 'core/services/workspace_restore_decoder.dart';
 import 'core/languages/language_identity.dart';
 import 'core/services/project_archive_validator.dart';
 import 'features/projects/new_project_wizard.dart';
@@ -1149,6 +1150,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           .toDouble();
 
       final savedTabs = prefs.getString('bisho_tabs');
+      // Decode large recovery snapshots away from the UI isolate while SAF
+      // permissions and saved-project metadata are being restored.
+      final savedTabRecordsFuture = savedTabs == null
+          ? null
+          : WorkspaceRestoreDecoder.decode(savedTabs);
       final savedIndex = prefs.getInt('bisho_active_index') ?? 0;
 
       final savedProjectUri =
@@ -1216,7 +1222,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       if (savedTabs != null) {
-        final List<dynamic> data = jsonDecode(savedTabs);
+        final List<dynamic> data = await savedTabRecordsFuture!;
+        var restoredTabCount = 0;
 
         for (final item in data) {
           final language =
@@ -1248,6 +1255,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       : 0),
             ),
           );
+          restoredTabCount++;
+          // Yield periodically so splash/route animations and input remain
+          // responsive while many saved tabs are being reconstructed.
+          if (restoredTabCount % 3 == 0) {
+            await Future<void>.delayed(Duration.zero);
+          }
         }
       } else {
         final oldCode = prefs.getString('bisho_code');
