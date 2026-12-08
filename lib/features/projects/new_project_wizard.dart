@@ -155,8 +155,6 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
           'web_landing', 'web_dashboard', 'web_portfolio', 'web_store', 'web_blog'];
       case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
         return const ['basic', 'multi_page', 'dashboard'];
-      case 'JavaScript': case 'TypeScript': case 'CSS':
-        return const ['basic', 'multi_page', 'dashboard'];
       case 'Python': return const ['basic', 'cli', 'flask', 'fastapi'];
       case 'Java': case 'Kotlin': return const ['basic', 'multi_file', 'android'];
       default: return const ['basic', 'multi_file'];
@@ -1483,7 +1481,7 @@ void main() {
 <path d="M18 18h8v28h-8zm20 0h8v28h-8zM26 28h12v8H26z" fill="#fff"/>
 </svg>
 ''';
-    files['README_WEB.md'] = 'Flutter Web starter. Use the Flutter Web preview/build target in Bisho IDE.\\n';
+    files['README_WEB.md'] = 'Flutter Web starter. Use the Flutter Web preview/build target in Bisho IDE.\n';
     final appTitle = jsonEncode(_projectName);
     switch (_selectedTemplate) {
       case 'web_landing':
