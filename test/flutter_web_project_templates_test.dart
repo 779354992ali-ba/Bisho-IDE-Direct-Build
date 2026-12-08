@@ -11,7 +11,7 @@ void main() {
   ];
 
   for (final template in templates) {
-    test('generates complete \${template.$1} Flutter Web project files', () {
+    test('generates complete ${template.$1} Flutter Web project files', () {
       final files = FlutterWebProjectTemplates.generate(
         templateId: template.$1,
         projectName: 'Web Starter',
