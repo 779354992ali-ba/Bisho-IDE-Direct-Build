@@ -364,6 +364,19 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     }
   }
 
+  Future<void> _stopPreviewDuringDispose(String stagedPath) async {
+    try {
+      await _localBuildRunner.stopWebPreview();
+    } catch (_) {
+      // The Activity may already be shutting down; still attempt staged cleanup.
+    }
+    try {
+      await _localBuildRunner.removeStagedProject(stagedPath);
+    } catch (_) {
+      // App-private staging is temporary; failed cleanup is left for storage cleanup.
+    }
+  }
+
   @override
   void dispose() {
     _repoController.dispose();
@@ -376,8 +389,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _webPreviewSubscription?.cancel();
     final previewPath = _webPreviewProjectPath;
     if (previewPath != null) {
-      unawaited(_localBuildRunner.stopWebPreview());
-      unawaited(_localBuildRunner.removeStagedProject(previewPath));
+      unawaited(_stopPreviewDuringDispose(previewPath));
     }
     _localBuildLogNotifier.dispose();
     _engineInstallSubscription?.cancel();
