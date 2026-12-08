@@ -102,7 +102,7 @@ import 'core/services/file_version_history.dart';
 const MethodChannel _appLifecycleChannel =
     MethodChannel('com.bisho.ide/app_lifecycle');
 
-late final Future<void> _themeLoadFuture;
+Future<void> _themeLoadFuture = Future<void>.value();
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
