@@ -472,15 +472,16 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "extractProjectArchiveToSaf" -> {
-                        val archivePath = call.argument<String>("archivePath")
+                        val archivePath = call.argument<String>("archivePath") ?: ""
+                        val archiveUri = call.argument<String>("archiveUri") ?: ""
                         val parentUri = call.argument<String>("parentUri")
                         val folderName = call.argument<String>("folderName") ?: "Imported_Project"
-                        if (archivePath.isNullOrBlank() || parentUri.isNullOrBlank()) {
+                        if ((archivePath.isBlank() && archiveUri.isBlank()) || parentUri.isNullOrBlank()) {
                             result.success(mapOf("success" to false, "message" to "بيانات ملف ZIP أو مجلد الوجهة غير مكتملة."))
                         } else {
                             executeBackgroundTask {
                                 try {
-                                    val imported = extractProjectArchiveToSaf(archivePath, parentUri, folderName)
+                                    val imported = extractProjectArchiveToSaf(archivePath, archiveUri, parentUri, folderName)
                                     runOnUiThread { result.success(imported) }
                                 } catch (error: Exception) {
                                     runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشل فك ضغط المشروع."))) }
@@ -2616,14 +2617,44 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun extractProjectArchiveToSaf(
-        archivePath: String, parentTreeUri: String, requestedFolderName: String
+        archivePath: String, archiveUri: String, parentTreeUri: String, requestedFolderName: String
     ): Map<String, Any> {
-        val archiveFile = File(archivePath).canonicalFile
-        val cacheRoot = cacheDir.canonicalFile
-        if (!archiveFile.isFile ||
-            !archiveFile.path.startsWith(cacheRoot.path + File.separator) ||
-            archiveFile.length() <= 0L || archiveFile.length() > 512L * 1024L * 1024L) {
-            throw SecurityException("ملف ZIP غير صالح أو يتجاوز 512 MB ضمن مساحة اختيار الملفات.")
+        var temporaryArchive: File? = null
+        val archiveFile = if (archivePath.isNotBlank()) {
+            File(archivePath).canonicalFile.also { candidate ->
+                val cacheRoot = cacheDir.canonicalFile
+                if (!candidate.isFile ||
+                    !candidate.path.startsWith(cacheRoot.path + File.separator) ||
+                    candidate.length() <= 0L || candidate.length() > 512L * 1024L * 1024L) {
+                    throw SecurityException("ملف ZIP غير صالح أو يتجاوز 512 MB ضمن مساحة اختيار الملفات.")
+                }
+            }
+        } else {
+            val sourceUri = Uri.parse(archiveUri)
+            if (sourceUri.scheme != "content") throw SecurityException("رابط ملف ZIP غير صالح.")
+            val copied = File(cacheDir, "bisho-project-import-" + System.currentTimeMillis() + ".zip")
+            var copiedBytes = 0L
+            contentResolver.openInputStream(sourceUri)?.use { input ->
+                FileOutputStream(copied).use { output ->
+                    val copyBuffer = ByteArray(128 * 1024)
+                    while (true) {
+                        val count = input.read(copyBuffer)
+                        if (count < 0) break
+                        copiedBytes += count
+                        if (copiedBytes > 512L * 1024L * 1024L) {
+                            throw IllegalArgumentException("ملف ZIP يتجاوز الحد المضغوط البالغ 512 MB.")
+                        }
+                        output.write(copyBuffer, 0, count)
+                    }
+                    output.fd.sync()
+                }
+            } ?: throw IllegalStateException("تعذرت قراءة ملف ZIP من مدير الملفات.")
+            if (copiedBytes <= 0L) {
+                copied.delete()
+                throw IllegalArgumentException("ملف ZIP فارغ.")
+            }
+            temporaryArchive = copied
+            copied
         }
         val tree = Uri.parse(parentTreeUri)
         if (!DocumentsContract.isTreeUri(tree)) throw IllegalArgumentException("اختر مجلد وجهة صالحًا.")
@@ -2782,6 +2813,7 @@ class MainActivity : FlutterActivity() {
             throw error
         } finally {
             zip.close()
+            temporaryArchive?.delete()
         }
     }
 
