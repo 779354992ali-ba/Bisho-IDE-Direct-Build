@@ -2078,7 +2078,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     final storageReady = env?.hasSufficientStorage == true;
     final canStartBuild = env?.canBuildLocally == true && hasProject;
     final busy = _engineInstalling || _alpineInstalling || _localBuildRunning ||
-        _cleaningBuildStorage || _probingLocalEngine || _checkingLocalBuild;
+        _cleaningBuildStorage || _probingLocalEngine || _checkingLocalBuild ||
+        _webPreviewStarting || _webPreviewUrl != null;
     final reason = env == null || _checkingLocalBuild
         ? 'جارٍ فحص بيئة البناء المحلية.'
         : !env.deviceSupported
@@ -2756,7 +2757,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                 ],
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
-                  onPressed: _busy ? null : () async {
+                  onPressed: (_busy || _webPreviewStarting || _webPreviewUrl != null)
+                      ? null : () async {
                     await widget.onPickProject();
                     _projectUri = widget.projectUriProvider();
                     _projectName = widget.projectNameProvider();
