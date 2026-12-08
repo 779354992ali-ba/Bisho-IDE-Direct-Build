@@ -2223,7 +2223,7 @@ class MainActivity : FlutterActivity() {
             "test -x ${quote(flutterGuest)}; test -x ${quote(javaGuest)}; " +
             "echo 'BISHO_PREVIEW: فحص ملفات Flutter Web دون تعديل حزمة المحرك'; " +
             "${quote(flutterGuest)} config --enable-web; " +
-            "if [ ! -d ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} ] || [ -z \"$(ls -A ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} 2>/dev/null)\" ] || [ ! -d ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} ] || [ -z \"$(ls -A ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} 2>/dev/null)\" ]; then " +
+            "if [ ! -s ${quote("$flutterRoot/bin/cache/flutter_web_sdk.stamp")} ] || [ ! -s ${quote("$flutterRoot/bin/cache/artifacts/engine/web.stamp")} ]; then " +
             "echo 'BISHO_PREVIEW: تجهيز Flutter Web في ذاكرة التطبيق المنفصلة؛ لن يتم تعديل ملفات المحرك المثبت'; ${quote(flutterGuest)} precache --web; fi; " +
             "test -d ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} && test -d ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} || { echo 'تعذر تجهيز ملفات Flutter Web في ذاكرة التطبيق المنفصلة.' >&2; exit 78; }; " +
             "cd /workspace/project; " +
