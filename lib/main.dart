@@ -573,7 +573,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int _explorerRevision = 0;
   static const int _explorerPageSize = 120;
   final Map<String, int> _explorerVisibleCounts = {};
-  final Map<String, Future<List<SafDocumentFile>>> _explorerDirectoryLoads = {};
+  final SafDirectoryListingCache _explorerDirectoryLoads = SafDirectoryListingCache();
   final Set<String> _expandedExplorerDirectories = {};
   int _dashboardToolTab = 0;
   int _bottomNavigationIndex = 0;
@@ -1015,7 +1015,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Future<List<SafDocumentFile>> _loadExplorerDirectory(String directoryUri) {
     // Keep a stable Future across ordinary widget rebuilds. Filesystem changes
     // explicitly invalidate this cache through _invalidateExplorerListings.
-    return _explorerDirectoryLoads.putIfAbsent(
+    return _explorerDirectoryLoads.load(
       directoryUri,
       () => safFiles.listDirectory(directoryUri),
     );
