@@ -2264,6 +2264,7 @@ class MainActivity : FlutterActivity() {
             } finally {
                 ready.countDown()
                 if (!process.isAlive && previewProcess === process) {
+                    val staleProject = previewProjectDirectory
                     previewProcess = null
                     previewProjectDirectory = null
                     previewSourceUri = null
@@ -2272,6 +2273,9 @@ class MainActivity : FlutterActivity() {
                     if (previewSessionHeld) {
                         previewSessionHeld = false
                         endBackgroundWork(keepCpuAwake = true)
+                    }
+                    if (!staleProject.isNullOrBlank()) {
+                        File(staleProject).deleteRecursively()
                     }
                     emitBuildEvent("توقف خادم معاينة Flutter. راجع السجل ثم أعد تشغيل المعاينة.", true)
                 }
