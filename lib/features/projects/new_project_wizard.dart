@@ -153,8 +153,8 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
       case 'Flutter':
         return const ['basic', 'multi_page', 'login', 'firebase', 'multilingual',
           'web_landing', 'web_dashboard', 'web_portfolio', 'web_store', 'web_blog'];
-      case 'HTML':
-        return const ['basic', 'multi_page', 'dashboard', 'landing', 'portfolio', 'ecommerce', 'blog'];
+      case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
+        return const ['basic', 'multi_page', 'dashboard'];
       case 'JavaScript': case 'TypeScript': case 'CSS':
         return const ['basic', 'multi_page', 'dashboard'];
       case 'Python': return const ['basic', 'cli', 'flask', 'fastapi'];
@@ -174,8 +174,7 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
       'web_portfolio': 'Flutter Web · معرض أعمال',
       'web_store': 'Flutter Web · متجر إلكتروني',
       'web_blog': 'Flutter Web · مدونة',
-      'landing': 'صفحة هبوط', 'portfolio': 'معرض أعمال',
-      'ecommerce': 'متجر إلكتروني', 'blog': 'مدونة',
+
     };
     return labels[value] ?? value;
   }
