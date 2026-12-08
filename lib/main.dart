@@ -60,6 +60,7 @@ import 'core/theme/bisho_theme.dart';
 import 'core/ui/bisho_3d_components.dart';
 import 'core/ui/bisho_responsive_layout.dart';
 import 'core/services/saf_file_service.dart';
+import 'core/services/workspace_restore_decoder.dart';
 import 'core/languages/language_identity.dart';
 import 'core/services/project_archive_validator.dart';
 import 'features/projects/new_project_wizard.dart';
@@ -101,9 +102,12 @@ import 'core/services/file_version_history.dart';
 const MethodChannel _appLifecycleChannel =
     MethodChannel('com.bisho.ide/app_lifecycle');
 
-Future<void> main() async {
+Future<void> _themeLoadFuture = Future<void>.value();
+
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await BishoThemeController.load();
+  // Start preference loading without delaying runApp's first frame.
+  _themeLoadFuture = BishoThemeController.load();
   runApp(const BishoIDE());
 }
 
@@ -200,11 +204,14 @@ class _BishoSplashGateState extends State<_BishoSplashGate>
     )..forward();
     _scale = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
-    Future<void>.delayed(const Duration(milliseconds: 1450), () {
+    Future.wait<void>([
+      _themeLoadFuture,
+      Future<void>.delayed(const Duration(milliseconds: 350)),
+    ]).then((_) {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         PageRouteBuilder<void>(
-          transitionDuration: const Duration(milliseconds: 850),
+          transitionDuration: const Duration(milliseconds: 220),
           pageBuilder: (_, __, ___) => const EditorScreen(),
           transitionsBuilder: (_, animation, __, child) => FadeTransition(
             opacity: animation,
@@ -602,6 +609,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   bool _splitEditorWordWrap = true;
   double _bottomPanelHeight = 154;
   final Map<String, List<String>> _undoHistory = {};
+  final Map<String, int> _undoHistoryCharacters = {};
   final Map<String, List<String>> _redoHistory = {};
   final Set<String> _historyApplying = {};
   final Set<String> _autoPairApplying = {};
@@ -681,28 +689,56 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
 
     _undoHistory[tab.id] = <String>[controller.text];
+    _undoHistoryCharacters[tab.id] = controller.text.length;
     _redoHistory[tab.id] = <String>[];
 
     controller.addListener(() {
       if (_historyApplying.contains(tab.id)) return;
 
-      // Auto-close a single newly typed opening delimiter. Multi-character
-      // edits, paste operations, undo and redo are left untouched.
+      final previousCursorOffset = tab.selectionExtentOffset;
+      final previousSelectionCollapsed =
+          tab.selectionBaseOffset == tab.selectionExtentOffset;
+
+      // Pass the previous caret state so one-character edits can be recognized
+      // from local positions rather than comparing whole-file substrings.
       if (!_autoPairApplying.contains(tab.id)) {
         final historyBeforeEdit =
             _undoHistory.putIfAbsent(tab.id, () => <String>[]);
         final previousText = historyBeforeEdit.isEmpty
             ? controller.text
             : historyBeforeEdit.last;
-        _tryDeletePairedOpeningDelimiter(tab, previousText);
-        _trySkipExistingClosingDelimiter(tab, previousText);
-        _tryInsertClosingPair(tab, previousText);
-        _tryAlignClosingDelimiter(tab, previousText);
-        _tryAutoIndentNewline(tab, previousText);
+        _tryDeletePairedOpeningDelimiter(
+          tab, previousText,
+          previousCursorOffset: previousCursorOffset,
+          previousSelectionCollapsed: previousSelectionCollapsed,
+        );
+        _trySkipExistingClosingDelimiter(
+          tab, previousText,
+          previousCursorOffset: previousCursorOffset,
+          previousSelectionCollapsed: previousSelectionCollapsed,
+        );
+        _tryInsertClosingPair(
+          tab, previousText,
+          previousCursorOffset: previousCursorOffset,
+          previousSelectionCollapsed: previousSelectionCollapsed,
+        );
+        _tryAlignClosingDelimiter(
+          tab, previousText,
+          previousCursorOffset: previousCursorOffset,
+          previousSelectionCollapsed: previousSelectionCollapsed,
+        );
+        _tryAutoIndentNewline(
+          tab, previousText,
+          previousCursorOffset: previousCursorOffset,
+          previousSelectionCollapsed: previousSelectionCollapsed,
+        );
       }
 
       final history = _undoHistory.putIfAbsent(tab.id, () => <String>[]);
-      final textChanged = history.isEmpty || history.last != controller.text;
+      final currentText = controller.text;
+      final previousHistoryText = history.isEmpty ? null : history.last;
+      final textChanged = previousHistoryText == null ||
+          !identical(previousHistoryText, currentText);
       final selection = controller.selection;
       final safeBaseOffset = selection.isValid
           ? selection.baseOffset.clamp(0, controller.text.length).toInt()
@@ -717,29 +753,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       tab.selectionExtentOffset = safeExtentOffset;
 
       if (textChanged) {
-        history.add(controller.text);
-        // Bound undo memory by entry count and total characters so large
-        // files do not keep ~100 full copies of themselves alive.
-        var historyChars = 0;
-        for (final entry in history) {
-          historyChars += entry.length;
-        }
+        history.add(currentText);
+        // Track retained undo text incrementally; do not rescan every snapshot
+        // on every keystroke in large source files.
+        var historyChars = (_undoHistoryCharacters[tab.id] ??
+                (previousHistoryText?.length ?? 0)) +
+            currentText.length - (previousHistoryText?.length ?? 0);
         while (history.length > 101 ||
             (history.length > 2 && historyChars > 4000000)) {
           historyChars -= history.removeAt(0).length;
         }
+        _undoHistoryCharacters[tab.id] = historyChars;
         _redoHistory.putIfAbsent(tab.id, () => <String>[]).clear();
       }
       if (!mounted || isRestoring) return;
 
-      // Selection changes also notify the controller. Refresh the cursor
-      // indicator without incorrectly marking an unchanged file as dirty.
-      setState(() {
-        if (textChanged) {
-          tab.isSaved = false;
-          status = 'تعديلات جديدة';
-        }
-      });
+      // The controller already notifies the cursor/status widgets. Avoid
+      // rebuilding the complete IDE screen for every caret movement or key.
+      if (textChanged) {
+        tab.isSaved = false;
+        status = 'تعديلات جديدة';
+      }
       if (textChanged || selectionChanged) _scheduleTabStateSave();
     });
 
@@ -748,13 +782,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void _trySkipExistingClosingDelimiter(
     EditorTab tab,
-    String previousText,
-  ) {
+    String previousText, {
+    int? previousCursorOffset,
+    bool previousSelectionCollapsed = true,
+  }) {
     final controller = tab.controller;
     final result = EditorEditingAssist.skipExistingClosingDelimiter(
       previousText: previousText,
       currentText: controller.text,
       cursorOffset: controller.selection.extentOffset,
+      previousCursorOffset: previousCursorOffset,
+      previousSelectionCollapsed: previousSelectionCollapsed,
     );
     if (result == null) return;
 
@@ -771,13 +809,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void _tryDeletePairedOpeningDelimiter(
     EditorTab tab,
-    String previousText,
-  ) {
+    String previousText, {
+    int? previousCursorOffset,
+    bool previousSelectionCollapsed = true,
+  }) {
     final controller = tab.controller;
     final result = EditorEditingAssist.deletePairedOpeningDelimiter(
       previousText: previousText,
       currentText: controller.text,
       cursorOffset: controller.selection.extentOffset,
+      previousCursorOffset: previousCursorOffset,
+      previousSelectionCollapsed: previousSelectionCollapsed,
     );
     if (result == null) return;
 
@@ -792,12 +834,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
   }
 
-  void _tryAutoIndentNewline(EditorTab tab, String previousText) {
+  void _tryAutoIndentNewline(
+    EditorTab tab,
+    String previousText, {
+    int? previousCursorOffset,
+    bool previousSelectionCollapsed = true,
+  }) {
     final controller = tab.controller;
     final result = EditorEditingAssist.autoIndentNewline(
       previousText: previousText,
       currentText: controller.text,
       cursorOffset: controller.selection.extentOffset,
+      previousCursorOffset: previousCursorOffset,
+      previousSelectionCollapsed: previousSelectionCollapsed,
     );
     if (result == null) return;
 
@@ -812,7 +861,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
   }
 
-  void _tryAlignClosingDelimiter(EditorTab tab, String previousText) {
+  void _tryAlignClosingDelimiter(
+    EditorTab tab,
+    String previousText, {
+    int? previousCursorOffset,
+    bool previousSelectionCollapsed = true,
+  }) {
     final controller = tab.controller;
     final selection = controller.selection;
     if (!selection.isValid || !selection.isCollapsed) return;
@@ -820,6 +874,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       previousText: previousText,
       currentText: controller.text,
       cursorOffset: selection.extentOffset,
+      previousCursorOffset: previousCursorOffset,
+      previousSelectionCollapsed: previousSelectionCollapsed,
       language: tab.language,
     );
     if (result == null) return;
@@ -835,21 +891,33 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
   }
 
-  void _tryInsertClosingPair(EditorTab tab, String previousText) {
+  void _tryInsertClosingPair(
+    EditorTab tab,
+    String previousText, {
+    int? previousCursorOffset,
+    bool previousSelectionCollapsed = true,
+  }) {
     final controller = tab.controller;
     final currentText = controller.text;
     if (currentText.length != previousText.length + 1) return;
 
     final cursor = controller.selection.extentOffset;
     if (cursor <= 0 || cursor > currentText.length) return;
+    if (previousCursorOffset != null) {
+      if (!previousSelectionCollapsed || cursor != previousCursorOffset + 1) {
+        return;
+      }
+    } else {
+      final insertionOffset = cursor - 1;
+      if (currentText.substring(0, insertionOffset) !=
+              previousText.substring(0, insertionOffset) ||
+          currentText.substring(cursor) !=
+              previousText.substring(insertionOffset)) {
+        return;
+      }
+    }
 
     final insertionOffset = cursor - 1;
-    if (currentText.substring(0, insertionOffset) !=
-            previousText.substring(0, insertionOffset) ||
-        currentText.substring(cursor) !=
-            previousText.substring(insertionOffset)) {
-      return;
-    }
 
     final opening = currentText[insertionOffset];
     const closingPairs = <String, String>{
@@ -950,20 +1018,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       final root = await safFiles.getItem(projectUri!);
 
-      if (root == null || !root.isDir) {
-        showMessage('تعذر الوصول إلى جذر المشروع');
-        return;
-      }
-
-      final tree = await collectSubtree(root);
-
-      final isInsideProject = tree.any(
-        (entry) =>
-            entry.uri == directoryUri &&
-            entry.isDir,
-      );
-
-      if (!isInsideProject) {
+      if (root == null || !root.isDir ||
+          !SafFileService.isDocumentWithinTree(projectUri!, directoryUri)) {
         showMessage('المجلد ليس داخل المشروع المفتوح');
         return;
       }
@@ -1056,42 +1112,26 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       final savedUri = prefs.getString(_savedDirectoryUriKey);
+      if (savedUri == null || savedUri.isEmpty) return;
 
-      if (savedUri == null || savedUri.isEmpty) {
+      // Validate only the saved document URI. Never recursively enumerate the
+      // whole project during app startup just to restore the selected folder.
+      if (!SafFileService.isDocumentWithinTree(projectUri!, savedUri)) {
+        await _clearSavedDirectoryState();
         return;
       }
-
-      final root = await safFiles.getItem(projectUri!);
-
-      if (root == null || !root.isDir) {
+      final savedDirectory = await safFiles.getItem(savedUri);
+      if (savedDirectory == null || !savedDirectory.isDir) {
         await _clearSavedDirectoryState();
         return;
       }
 
-      final tree = await collectSubtree(root);
-
-      _SafTreeEntry? matchingDirectory;
-
-      for (final entry in tree) {
-        if (entry.uri == savedUri && entry.isDir) {
-          matchingDirectory = entry;
-          break;
-        }
-      }
-
-      if (matchingDirectory == null) {
-        await _clearSavedDirectoryState();
-        return;
-      }
-
-      selectedDirectoryUri = matchingDirectory.uri;
-      selectedDirectoryName = matchingDirectory.name;
-
+      selectedDirectoryUri = savedDirectory.uri;
+      selectedDirectoryName = savedDirectory.name;
       await _saveSelectedDirectoryState();
     } catch (_) {
       selectedDirectoryUri = null;
       selectedDirectoryName = '';
-
       try {
         await _clearSavedDirectoryState();
       } catch (_) {}
@@ -1115,6 +1155,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           .toDouble();
 
       final savedTabs = prefs.getString('bisho_tabs');
+      // Decode large recovery snapshots away from the UI isolate while SAF
+      // permissions and saved-project metadata are being restored.
+      final savedTabRecordsFuture = savedTabs == null
+          ? null
+          : WorkspaceRestoreDecoder.decode(savedTabs);
       final savedIndex = prefs.getInt('bisho_active_index') ?? 0;
 
       final savedProjectUri =
@@ -1182,7 +1227,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       if (savedTabs != null) {
-        final List<dynamic> data = jsonDecode(savedTabs);
+        final List<dynamic> data = await savedTabRecordsFuture!;
+        var restoredTabCount = 0;
 
         for (final item in data) {
           final language =
@@ -1214,6 +1260,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       : 0),
             ),
           );
+          restoredTabCount++;
+          // Yield periodically so splash/route animations and input remain
+          // responsive while many saved tabs are being reconstructed.
+          if (restoredTabCount % 3 == 0) {
+            await Future<void>.delayed(Duration.zero);
+          }
         }
       } else {
         final oldCode = prefs.getString('bisho_code');
@@ -5122,6 +5174,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       return;
     }
     final current = history.removeLast();
+    _undoHistoryCharacters[tab.id] =
+        (_undoHistoryCharacters[tab.id] ?? current.length) - current.length;
     _redoHistory.putIfAbsent(tab.id, () => <String>[]).add(current);
     _applyHistoryText(tab, history.last);
   }
@@ -5135,6 +5189,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
     final next = redo.removeLast();
     _undoHistory.putIfAbsent(tab.id, () => <String>[]).add(next);
+    _undoHistoryCharacters[tab.id] =
+        (_undoHistoryCharacters[tab.id] ?? 0) + next.length;
     _applyHistoryText(tab, next);
   }
 
@@ -5493,7 +5549,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                               _panelInfo('اللغة', tab.language),
                               _panelInfo('الأسطر', '$lines'),
                               _panelInfo('الأحرف', '$characters'),
-                              _panelInfo('الحالة', tab.isSaved ? 'محفوظ' : 'معدّل'),
+                              ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: tab.controller,
+                                builder: (context, value, _) => _panelInfo(
+                                  'الحالة',
+                                  tab.isSaved ? 'محفوظ' : 'معدّل',
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -6832,15 +6894,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                             ),
                           ),
                         ),
-                        if (!tab.isSaved)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 4),
-                            child: Icon(
-                              Icons.circle,
-                              size: 7,
-                              color: Colors.amber,
-                            ),
-                          ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: tab.controller,
+                          builder: (context, value, _) => tab.isSaved
+                              ? const SizedBox.shrink()
+                              : const Padding(
+                                  padding: EdgeInsets.only(right: 4),
+                                  child: Icon(
+                                    Icons.circle,
+                                    size: 7,
+                                    color: Colors.amber,
+                                  ),
+                                ),
+                        ),
                         GestureDetector(
                           onTap: () => closeTab(index),
                           child: const Padding(
@@ -7031,13 +7097,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
 
     final tab = activeTab;
-    final selection = tab.controller.selection;
-    final cursorOffset = selection.isValid
-        ? selection.extentOffset.clamp(0, tab.controller.text.length).toInt()
-        : tab.controller.text.length;
-    final cursorPosition = _cursorLineColumn(tab.controller.text, cursorOffset);
-    final cursorLine = cursorPosition.$1;
-    final cursorColumn = cursorPosition.$2;
 
     return PopScope<Object?>(
       canPop: false,
@@ -7347,44 +7406,54 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 color: Color(0xFF101B2D),
                 border: Border(top: BorderSide(color: Color(0xFF26374E))),
               ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.circle,
-                    color: tab.isSaved ? Colors.green : Colors.amber,
-                    size: 9,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      status,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10),
-                    ),
-                  ),
-                  Text(
-                    'Ln $cursorLine, Col $cursorColumn',
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 10,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    tab.language,
-                    style: const TextStyle(
-                      color: Color(0xFF38BDF8),
-                      fontSize: 10,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    tab.isSaved ? 'محفوظ' : 'غير محفوظ',
-                    style: const TextStyle(fontSize: 10),
-                  ),
-                ],
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: tab.controller,
+                builder: (context, value, _) {
+                  final selection = value.selection;
+                  final cursorOffset = selection.isValid
+                      ? selection.extentOffset.clamp(0, value.text.length).toInt()
+                      : value.text.length;
+                  final cursorPosition = _cursorLineColumn(value.text, cursorOffset);
+                  return Row(
+                    children: [
+                      Icon(
+                        Icons.circle,
+                        color: tab.isSaved ? Colors.green : Colors.amber,
+                        size: 9,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          status,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 10),
+                        ),
+                      ),
+                      Text(
+                        'Ln ${cursorPosition.$1}, Col ${cursorPosition.$2}',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 10,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        tab.language,
+                        style: const TextStyle(
+                          color: Color(0xFF38BDF8),
+                          fontSize: 10,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        tab.isSaved ? 'محفوظ' : 'غير محفوظ',
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
