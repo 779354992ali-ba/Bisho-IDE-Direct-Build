@@ -2097,6 +2097,7 @@ class MainActivity : FlutterActivity() {
         val javaBin = javaGuest.substringBeforeLast('/')
         val javaHome = javaBin.substringBeforeLast('/')
         val flutterBin = flutterGuest.substringBeforeLast('/')
+        val flutterRoot = flutterGuest.substringBeforeLast("/bin/")
         val persistentHome = File(filesDir, "bisho-local-build-home").canonicalFile
         if (!persistentHome.exists() && !persistentHome.mkdirs()) {
             throw IllegalStateException("تعذر إنشاء ذاكرة Flutter الدائمة للمعاينة.")
@@ -2114,9 +2115,10 @@ class MainActivity : FlutterActivity() {
             "export FLUTTER_SUPPRESS_ANALYTICS=true CI=true JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2'; " +
             "export PATH=${quote("/bisho-home/bin:$flutterBin:$javaBin:$sdkGuest/cmdline-tools/latest/bin:$sdkGuest/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")}; " +
             "test -x ${quote(flutterGuest)}; test -x ${quote(javaGuest)}; " +
-            "echo 'BISHO_PREVIEW: تفعيل دعم Flutter Web لأول مرة إن لزم'; " +
+            "echo 'BISHO_PREVIEW: فحص ملفات Flutter Web دون تعديل حزمة المحرك'; " +
+            "test -d ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} || { echo 'ملفات Flutter Web غير موجودة في المحرك المثبت. لم يتم تنزيلها أو تعديل المحرك.' >&2; exit 78; }; " +
+            "test -d ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} || { echo 'ملفات Web engine غير موجودة في المحرك المثبت. لم يتم تنزيلها أو تعديل المحرك.' >&2; exit 78; }; " +
             "${quote(flutterGuest)} config --enable-web; " +
-            "${quote(flutterGuest)} precache --web; " +
             "cd /workspace/project; " +
             "echo 'BISHO_PREVIEW: حل اعتمادات المشروع'; ${quote(flutterGuest)} pub get; " +
             "echo 'BISHO_PREVIEW: تشغيل خادم المعاينة المحلي'; " +
