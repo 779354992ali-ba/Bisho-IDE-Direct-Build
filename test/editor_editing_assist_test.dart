@@ -80,6 +80,40 @@ void main() {
       expect(result, isNull);
     });
 
+    test('uses the previous caret to skip a closer without scanning the full source', () {
+      final prefix = List<String>.filled(20000, 'x').join();
+      final result = EditorEditingAssist.skipExistingClosingDelimiter(
+        previousText: '${prefix}()',
+        currentText: '${prefix}())',
+        cursorOffset: prefix.length + 2,
+        previousCursorOffset: prefix.length + 1,
+      );
+      expect(result, isNotNull);
+      expect(result!.text, '${prefix}()');
+    });
+
+    test('uses the previous caret to remove an automatically paired closer', () {
+      final result = EditorEditingAssist.deletePairedOpeningDelimiter(
+        previousText: '()',
+        currentText: ')',
+        cursorOffset: 0,
+        previousCursorOffset: 1,
+      );
+      expect(result, isNotNull);
+      expect(result!.text, isEmpty);
+    });
+
+    test('uses the previous caret to indent a typed newline', () {
+      final result = EditorEditingAssist.autoIndentNewline(
+        previousText: '  {',
+        currentText: '  {\n',
+        cursorOffset: 4,
+        previousCursorOffset: 3,
+      );
+      expect(result, isNotNull);
+      expect(result!.text, '  {\n    ');
+    });
+
     test('does not alter a multi-character paste', () {
       final result = EditorEditingAssist.autoIndentNewline(
         previousText: 'abc',
