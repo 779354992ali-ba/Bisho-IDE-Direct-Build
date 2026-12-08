@@ -5531,7 +5531,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                               _panelInfo('اللغة', tab.language),
                               _panelInfo('الأسطر', '$lines'),
                               _panelInfo('الأحرف', '$characters'),
-                              _panelInfo('الحالة', tab.isSaved ? 'محفوظ' : 'معدّل'),
+                              ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: tab.controller,
+                                builder: (context, value, _) => _panelInfo(
+                                  'الحالة',
+                                  tab.isSaved ? 'محفوظ' : 'معدّل',
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -6870,15 +6876,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                             ),
                           ),
                         ),
-                        if (!tab.isSaved)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 4),
-                            child: Icon(
-                              Icons.circle,
-                              size: 7,
-                              color: Colors.amber,
-                            ),
-                          ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: tab.controller,
+                          builder: (context, value, _) => tab.isSaved
+                              ? const SizedBox.shrink()
+                              : const Padding(
+                                  padding: EdgeInsets.only(right: 4),
+                                  child: Icon(
+                                    Icons.circle,
+                                    size: 7,
+                                    color: Colors.amber,
+                                  ),
+                                ),
+                        ),
                         GestureDetector(
                           onTap: () => closeTab(index),
                           child: const Padding(
