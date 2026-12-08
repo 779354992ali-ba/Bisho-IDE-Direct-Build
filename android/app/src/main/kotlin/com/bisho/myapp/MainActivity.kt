@@ -492,16 +492,34 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "reloadFlutterWebPreview" -> {
-                        try {
-                            val running = previewProcess
-                            if (running == null || !running.isAlive) {
-                                throw IllegalStateException("لا توجد معاينة Flutter نشطة لإعادة تحميلها.")
+                        val projectUri = call.argument<String>("projectUri")
+                        val projectDirectory = call.argument<String>("projectDirectory")
+                        if (projectUri.isNullOrBlank() || projectDirectory.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "بيانات مزامنة المشروع غير مكتملة."))
+                        } else {
+                            executeBackgroundTask {
+                                try {
+                                    val synced = syncFlutterWebPreview(projectUri, projectDirectory)
+                                    val running = previewProcess
+                                        ?: throw IllegalStateException("لا توجد معاينة Flutter نشطة لإعادة تحميلها.")
+                                    if (!running.isAlive) {
+                                        throw IllegalStateException("توقف خادم Flutter؛ أعد تشغيل المعاينة.")
+                                    }
+                                    running.outputStream.write("r\\n".toByteArray(Charsets.UTF_8))
+                                    running.outputStream.flush()
+                                    runOnUiThread {
+                                        result.success(mapOf(
+                                            "success" to true,
+                                            "message" to "تمت مزامنة $synced ملفًا وإرسال طلب Hot Reload."
+                                        ))
+                                    }
+                                } catch (error: Exception) {
+                                    runOnUiThread {
+                                        result.success(mapOf("success" to false,
+                                            "message" to (error.message ?: "تعذر تنفيذ Hot Reload.")))
+                                    }
+                                }
                             }
-                            running.outputStream.write("r\n".toByteArray(Charsets.UTF_8))
-                            running.outputStream.flush()
-                            result.success(mapOf("success" to true, "message" to "أُرسل طلب Hot Reload إلى Flutter."))
-                        } catch (error: Exception) {
-                            result.success(mapOf("success" to false, "message" to (error.message ?: "تعذر تنفيذ Hot Reload.")))
                         }
                     }
                     "stopFlutterWebPreview" -> {
@@ -2179,6 +2197,145 @@ class MainActivity : FlutterActivity() {
         }
         emitBuildEvent("خادم Flutter Web جاهز على $previewUrl. يمكن إرسال Hot Reload من شاشة المعاينة.")
         return mapOf("success" to true, "url" to (previewUrl ?: "http://127.0.0.1:$previewPort"))
+    }
+
+
+    /**
+     * Mirrors current SAF project contents into the isolated preview copy before
+     * Hot Reload. This lets edits saved by Bisho IDE reach the running Flutter
+     * watcher without rebuilding an Android APK.
+     */
+    private fun syncFlutterWebPreview(projectUri: String, projectDirectory: String): Int {
+        val running = previewProcess
+        if (running == null || !running.isAlive) {
+            throw IllegalStateException("لا توجد معاينة Flutter نشطة للمزامنة.")
+        }
+        val tree = Uri.parse(projectUri)
+        if (!DocumentsContract.isTreeUri(tree)) {
+            throw IllegalArgumentException("رابط المشروع لا يحمل صلاحية مجلد SAF.")
+        }
+        val root = File(projectDirectory).canonicalFile
+        val allowedRoot = File(filesDir, "bisho-local-builds").canonicalFile
+        if (previewProjectDirectory != root.path ||
+            !root.path.startsWith(allowedRoot.path + File.separator) ||
+            !root.isDirectory || !File(root, "pubspec.yaml").isFile) {
+            throw SecurityException("مجلد المعاينة غير مطابق للمشروع النشط.")
+        }
+        val skipped = setOf(".git", ".dart_tool", "build", ".idea")
+        val seen = mutableSetOf<String>()
+        var copiedFiles = 0
+        var totalBytes = 0L
+        val buffer = ByteArray(128 * 1024)
+        fun hashFile(file: File): ByteArray {
+            val digest = MessageDigest.getInstance("SHA-256")
+            FileInputStream(file).use { input ->
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest()
+        }
+        fun syncDirectory(parentId: String, targetDirectory: File, depth: Int) {
+            if (depth > 64) throw IllegalStateException("تجاوز عمق مجلدات المشروع حد المزامنة.")
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ),
+                null, null, null
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                if (idColumn < 0 || nameColumn < 0 || mimeColumn < 0) {
+                    throw IllegalStateException("مزود التخزين لا يعيد بيانات المزامنة المطلوبة.")
+                }
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameColumn)?.trim().orEmpty()
+                    if (name.isBlank() || name == "." || name == ".." ||
+                        name.contains('/') || name.contains('\\') || name.contains('\u0000') ||
+                        name.any { it.code < 32 || it.code == 127 }) {
+                        throw SecurityException("اسم عنصر غير آمن أثناء مزامنة المعاينة.")
+                    }
+                    if (skipped.contains(name)) continue
+                    val documentId = cursor.getString(idColumn)
+                    val target = File(targetDirectory, name).canonicalFile
+                    if (!target.path.startsWith(root.path + File.separator)) {
+                        throw SecurityException("اكتُشف مسار خارج مجلد المعاينة أثناء المزامنة.")
+                    }
+                    seen.add(target.path)
+                    val mime = cursor.getString(mimeColumn)
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        if (target.exists() && !target.isDirectory) {
+                            throw IllegalStateException("تعارض ملف/مجلد أثناء مزامنة $name.")
+                        }
+                        if (!target.exists() && !target.mkdirs()) {
+                            throw IllegalStateException("تعذر إنشاء مجلد المعاينة: $name")
+                        }
+                        syncDirectory(documentId, target, depth + 1)
+                    } else {
+                        copiedFiles++
+                        if (copiedFiles > 20000) throw IllegalStateException("تجاوز المشروع حد 20,000 ملف.")
+                        val temp = File(target.parentFile, ".${target.name}.bisho-preview-sync")
+                        try {
+                            val digest = MessageDigest.getInstance("SHA-256")
+                            contentResolver.openInputStream(
+                                DocumentsContract.buildDocumentUriUsingTree(tree, documentId)
+                            )?.use { input ->
+                                FileOutputStream(temp).use { output ->
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        totalBytes += count
+                                        if (totalBytes > 1024L * 1024L * 1024L) {
+                                            throw IllegalStateException("تجاوزت مزامنة المعاينة حد 1 GB.")
+                                        }
+                                        digest.update(buffer, 0, count)
+                                        output.write(buffer, 0, count)
+                                    }
+                                    output.fd.sync()
+                                }
+                            } ?: throw IllegalStateException("تعذرت قراءة الملف أثناء المزامنة: $name")
+                            val same = target.isFile && target.length() == temp.length() &&
+                                MessageDigest.isEqual(hashFile(target), digest.digest())
+                            if (same) {
+                                temp.delete()
+                            } else {
+                                if (target.exists() && !target.delete()) {
+                                    throw IllegalStateException("تعذر استبدال الملف المعدل: $name")
+                                }
+                                if (!temp.renameTo(target)) {
+                                    throw IllegalStateException("تعذر حفظ الملف المتزامن: $name")
+                                }
+                            }
+                        } finally {
+                            if (temp.exists()) temp.delete()
+                        }
+                    }
+                }
+            } ?: throw IllegalStateException("تعذر قراءة مجلد المشروع لمزامنة المعاينة.")
+        }
+        syncDirectory(DocumentsContract.getTreeDocumentId(tree), root, 0)
+        fun removeStale(directory: File) {
+            directory.listFiles()?.forEach { child ->
+                if (skipped.contains(child.name)) return@forEach
+                if (!seen.contains(child.canonicalPath)) {
+                    if (!child.deleteRecursively()) {
+                        throw IllegalStateException("تعذر إزالة عنصر حُذف من المشروع الأصلي: ${child.name}")
+                    }
+                } else if (child.isDirectory) {
+                    removeStale(child)
+                }
+            }
+        }
+        removeStale(root)
+        emitBuildEvent("اكتملت مزامنة المعاينة: $copiedFiles ملفًا تمت مراجعتها قبل Hot Reload.")
+        return copiedFiles
     }
 
     private fun stopFlutterWebPreview() {
