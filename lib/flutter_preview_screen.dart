@@ -3062,9 +3062,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             ],
             const SizedBox(height: 12),
             _panel(child: const Text(
-              'مهم: مركز البناء ينشئ APK محليًا أو عبر GitHub بحسب التبويب المحدد، '
-              'لكنه لا يشغّل APK الناتج داخل المعاينة. لمعاينة التطبيق على الجهاز، '
-              'ثبّت ملف APK الناتج أو اربط جهازًا/محاكيًا ببيئة Flutter.',
+              'المعاينة المباشرة تشغّل نسخة Flutter Web داخل التطبيق، وتزامن الملفات المحفوظة عند الضغط على Hot Reload. '
+              'المشاريع التي تعتمد على إضافات Android أصلية أو لا تدعم Web تحتاج إلى بناء APK وتثبيته لمعاينتها.',
               style: TextStyle(color: _muted, fontSize: 12, height: 1.6),
             )),
           ],
