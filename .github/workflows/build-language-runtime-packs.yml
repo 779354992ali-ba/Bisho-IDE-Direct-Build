@@ -6,6 +6,7 @@ on:
     branches:
       - feature/unified-language-preview
       - feature/runtime-packs-architecture
+      - fix/remove-editor-hamburger-and-open-zip-project
       - redesign/seven-core-ide-workspace
     paths:
       - "tools/runtime_packs/**"
@@ -52,7 +53,7 @@ jobs:
             alpine:3.23 \
             sh -ec '
               apk add --no-cache python3 tar curl unzip
-              for runtime in python node java php ruby go rust clang perl bash dotnet; do
+              for runtime in python node java php ruby go rust clang perl bash dotnet sql; do
                 echo "===== Building runtime: $runtime ====="
                 sh tools/runtime_packs/build_apk_runtime_pack.sh "$runtime"
               done
