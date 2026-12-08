@@ -82,6 +82,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   bool _webPreviewStarting = false;
   String? _webPreviewUrl;
   String? _webPreviewProjectPath;
+  String? _webPreviewSourceUri;
   WebViewController? _webPreviewController;
   String _webPreviewStatus = 'المعاينة متوقفة';
   String _webPreviewLog = '';
@@ -189,6 +190,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _repoController.text = _projectName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
     _checkProject();
     _inspectLocalBuildEnvironment();
+    _restoreFlutterWebPreview();
     _loadGitHubSession();
     _restoreLocalBuildMode();
     _restoreRemoteBuildSettings();
@@ -364,16 +366,11 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     }
   }
 
-  Future<void> _stopPreviewDuringDispose(String stagedPath) async {
+  Future<void> _pausePreviewDuringDispose() async {
     try {
-      await _localBuildRunner.stopWebPreview();
+      await _localBuildRunner.pauseWebPreview();
     } catch (_) {
-      // The Activity may already be shutting down; still attempt staged cleanup.
-    }
-    try {
-      await _localBuildRunner.removeStagedProject(stagedPath);
-    } catch (_) {
-      // App-private staging is temporary; failed cleanup is left for storage cleanup.
+      // The Activity may already be shutting down.
     }
   }
 
@@ -387,9 +384,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _githubService.close();
     _localBuildSubscription?.cancel();
     _webPreviewSubscription?.cancel();
-    final previewPath = _webPreviewProjectPath;
-    if (previewPath != null) {
-      unawaited(_stopPreviewDuringDispose(previewPath));
+    if (_webPreviewProjectPath != null) {
+      unawaited(_pausePreviewDuringDispose());
     }
     _localBuildLogNotifier.dispose();
     _engineInstallSubscription?.cancel();
@@ -578,6 +574,80 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     }
   }
 
+
+  void _listenToWebPreviewEvents() {
+    _webPreviewSubscription?.cancel();
+    _webPreviewSubscription = _localBuildRunner.progress.listen((event) {
+      if (!mounted) return;
+      setState(() {
+        _webPreviewLog = (event.message + '\n' + _webPreviewLog).trim();
+        if (_webPreviewLog.length > 12000) {
+          _webPreviewLog = _webPreviewLog.substring(0, 12000);
+        }
+      });
+    });
+  }
+
+  Future<void> _restoreFlutterWebPreview() async {
+    try {
+      final state = await _localBuildRunner.webPreviewState();
+      final stagedPath = state['projectDirectory']?.toString() ?? '';
+      if (state['running'] != true) {
+        if (stagedPath.isNotEmpty) {
+          await _localBuildRunner.removeStagedProject(stagedPath);
+        }
+        return;
+      }
+      final sourceUri = state['projectUri']?.toString() ?? '';
+      final url = state['url']?.toString() ?? '';
+      if (stagedPath.isEmpty || sourceUri.isEmpty || url.isEmpty) {
+        await _localBuildRunner.stopWebPreview();
+        if (stagedPath.isNotEmpty) {
+          await _localBuildRunner.removeStagedProject(stagedPath);
+        }
+        return;
+      }
+      _listenToWebPreviewEvents();
+      final controller = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(const Color(0xFF070812))
+        ..setNavigationDelegate(NavigationDelegate(
+          onPageStarted: (_) {
+            if (mounted) setState(() => _webPreviewStatus = 'جارٍ استعادة المعاينة...');
+          },
+          onPageFinished: (_) {
+            if (mounted) setState(() => _webPreviewStatus = 'المعاينة تعمل');
+          },
+          onWebResourceError: (error) {
+            if (mounted && error.isForMainFrame == true) {
+              setState(() => _webPreviewStatus = 'تعذر تحميل صفحة المعاينة: ${error.description}');
+            }
+          },
+        ));
+      await controller.loadRequest(Uri.parse(url));
+      if (!mounted) {
+        await _localBuildRunner.pauseWebPreview();
+        return;
+      }
+      setState(() {
+        _webPreviewProjectPath = stagedPath;
+        _webPreviewSourceUri = sourceUri;
+        _webPreviewUrl = url;
+        _webPreviewController = controller;
+        _webPreviewStatus = sourceUri == _projectUri
+            ? 'تمت استعادة جلسة المعاينة السابقة'
+            : 'معاينة مشروع آخر نشطة؛ أوقفها قبل تشغيل مشروع مختلف';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _webPreviewStatus = 'تعذر استعادة جلسة المعاينة';
+          _webPreviewLog = '$error\n$_webPreviewLog';
+        });
+      }
+    }
+  }
+
   Future<void> _startFlutterWebPreview() async {
     if (_webPreviewStarting || _webPreviewUrl != null) return;
     final sourceUri = _projectUri;
@@ -595,16 +665,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       _webPreviewLog = '';
     });
     String? stagedPath;
-    await _webPreviewSubscription?.cancel();
-    _webPreviewSubscription = _localBuildRunner.progress.listen((event) {
-      if (!mounted) return;
-      setState(() {
-        _webPreviewLog = (event.message + '\n' + _webPreviewLog).trim();
-        if (_webPreviewLog.length > 12000) {
-          _webPreviewLog = _webPreviewLog.substring(0, 12000);
-        }
-      });
-    });
+    _listenToWebPreviewEvents();
     try {
       stagedPath = await _localBuildRunner.stageProject(sourceUri, _projectName);
       if (!mounted) {
@@ -612,7 +673,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
         return;
       }
       setState(() => _webPreviewStatus = 'جارٍ تهيئة Flutter Web وتشغيل الخادم...');
-      final url = await _localBuildRunner.startWebPreview(stagedPath);
+      final url = await _localBuildRunner.startWebPreview(
+        stagedPath,
+        projectUri: sourceUri,
+      );
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(const Color(0xFF070812))
@@ -637,6 +701,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       }
       setState(() {
         _webPreviewProjectPath = stagedPath;
+        _webPreviewSourceUri = sourceUri;
         _webPreviewUrl = url;
         _webPreviewController = controller;
         _webPreviewStatus = 'تم تشغيل خادم Flutter Web';
@@ -661,7 +726,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
 
   Future<void> _hotReloadFlutterWebPreview() async {
     try {
-      final sourceUri = _projectUri;
+      final sourceUri = _webPreviewSourceUri;
       final stagedPath = _webPreviewProjectPath;
       if (sourceUri == null || stagedPath == null) {
         throw StateError('بيانات مشروع المعاينة غير متاحة.');
@@ -686,6 +751,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       if (mounted) {
         setState(() {
           _webPreviewProjectPath = null;
+          _webPreviewSourceUri = null;
           _webPreviewUrl = null;
           _webPreviewController = null;
           _webPreviewStatus = 'المعاينة متوقفة';
