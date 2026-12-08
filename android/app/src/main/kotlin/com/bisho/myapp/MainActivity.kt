@@ -2212,6 +2212,16 @@ class MainActivity : FlutterActivity() {
                 emitBuildEvent("تعذر قراءة سجل معاينة Flutter: ${error.message}", true)
             } finally {
                 ready.countDown()
+                if (!process.isAlive && previewProcess === process) {
+                    previewProcess = null
+                    previewProjectDirectory = null
+                    previewUrl = null
+                    if (previewSessionHeld) {
+                        previewSessionHeld = false
+                        endBackgroundWork(keepCpuAwake = true)
+                    }
+                    emitBuildEvent("توقف خادم معاينة Flutter. راجع السجل ثم أعد تشغيل المعاينة.", true)
+                }
             }
         }.apply { name = "BishoFlutterPreviewLog"; isDaemon = true; start() }
         val available = ready.await(5, TimeUnit.MINUTES)
