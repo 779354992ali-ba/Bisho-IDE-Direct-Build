@@ -1946,8 +1946,7 @@ class MainActivity : FlutterActivity() {
                 throw IllegalStateException("أنواع الملفات في بيان المحرك غير مطابقة؛ تحقق من المشغل وRootFS وFlutter وJDK وSDK.")
             }
             val rootfs = resolved.getValue("rootfsDirectory").canonicalFile
-            ensureRootfsShellExecutable(rootfs)
-            val rootfsPrefix = rootfs.path + File.separator
+                val rootfsPrefix = rootfs.path + File.separator
             for (key in listOf("flutterExecutable", "javaExecutable", "androidSdkDirectory")) {
                 val candidate = resolved.getValue(key).canonicalFile
                 if (!candidate.path.startsWith(rootfsPrefix)) {
@@ -2092,8 +2091,9 @@ class MainActivity : FlutterActivity() {
             ?: throw IllegalStateException("مشغل PRoot غير موجود داخل المحرك.")
         val rootfs = resolveInside(engineDirectory, json.optString("rootfsDirectory"))
             ?: throw IllegalStateException("RootFS الخاص بمحرك Flutter غير موجود.")
-        if (!launcher.isFile || !launcher.canExecute() || !rootfs.isDirectory) {
-            throw IllegalStateException("ملفات تشغيل PRoot أو RootFS غير مكتملة.")
+        if (!launcher.isFile || !launcher.canExecute() || !rootfs.isDirectory ||
+            !File(rootfs, "bin/sh").canExecute()) {
+            throw IllegalStateException("ملفات تشغيل PRoot أو RootFS غير مكتملة أو غير قابلة للتنفيذ.")
         }
         fun guestPath(key: String): String {
             val relative = json.optString(key).replace('\\', '/')
@@ -2122,10 +2122,7 @@ class MainActivity : FlutterActivity() {
         }
         val prootTmpDirectory = ensureProotTmpDirectory()
         val networkOverlay = refreshGuestResolver()
-        prepareProotLauncher(launcher)
         ensureRootfsShellExecutable(rootfs)
-        ensureGuestTmpDirectory(rootfs)
-        ensureGuestIdHelper(rootfs, persistentHome)
         fun quote(value: String) = "'" + value.replace("'", "'\\''") + "'"
         val script = "set -eu; " +
             "export HOME=/bisho-home TMPDIR=/tmp PUB_CACHE=/bisho-home/.pub-cache GRADLE_USER_HOME=/bisho-home/.gradle; " +
