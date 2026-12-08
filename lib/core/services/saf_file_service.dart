@@ -67,8 +67,9 @@ class SafFileService {
       final rootTree = segmentValue(root, 'tree');
       final candidateTree = segmentValue(candidate, 'tree');
       if (rootTree != candidateTree) return false;
-      final rootDocument = segmentValue(root, 'document');
-      final candidateDocument = segmentValue(candidate, 'document');
+      final rootDocument = segmentValue(root, 'document') ?? rootTree;
+      final candidateDocument =
+          segmentValue(candidate, 'document') ?? candidateTree;
       if (rootDocument == null || candidateDocument == null) return false;
       return candidateDocument == rootDocument ||
           candidateDocument.startsWith('$rootDocument/');
