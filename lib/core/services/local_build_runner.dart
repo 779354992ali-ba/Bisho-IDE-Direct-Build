@@ -90,9 +90,15 @@ class LocalBuildRunner {
     return url;
   }
 
-  Future<void> hotReloadWebPreview() async {
+  Future<void> hotReloadWebPreview({
+    required String projectUri,
+    required String projectDirectory,
+  }) async {
     final result = await const MethodChannel(_channel)
-        .invokeMapMethod<Object?, Object?>('reloadFlutterWebPreview');
+        .invokeMapMethod<Object?, Object?>(
+      'reloadFlutterWebPreview',
+      {'projectUri': projectUri, 'projectDirectory': projectDirectory},
+    );
     if (result == null || result['success'] != true) {
       throw StateError(
         result?['message']?.toString() ?? 'تعذر إرسال Hot Reload إلى Flutter.',
