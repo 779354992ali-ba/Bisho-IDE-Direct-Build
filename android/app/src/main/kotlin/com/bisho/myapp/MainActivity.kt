@@ -101,7 +101,9 @@ class MainActivity : FlutterActivity() {
     @Volatile private var previewProcess: Process? = null
     @Volatile private var previewProjectDirectory: String? = null
     @Volatile private var previewUrl: String? = null
+    @Volatile private var previewAppId: String? = null
     @Volatile private var previewSessionHeld: Boolean = false
+    private val previewCommandId = AtomicInteger(1)
     private val previewPort = 41739
     @Volatile private var stagingCancelled: Boolean = false
     @Volatile private var engineActivationAwaitingProbe: Boolean = false
@@ -505,12 +507,23 @@ class MainActivity : FlutterActivity() {
                                     if (!running.isAlive) {
                                         throw IllegalStateException("توقف خادم Flutter؛ أعد تشغيل المعاينة.")
                                     }
-                                    running.outputStream.write("r\\n".toByteArray(Charsets.UTF_8))
+                                    val appId = previewAppId
+                                        ?: throw IllegalStateException("لم يعلن Flutter عن جلسة التطبيق بعد؛ انتظر اكتمال التشغيل.")
+                                    val request = org.json.JSONArray().put(
+                                        JSONObject()
+                                            .put("id", previewCommandId.getAndIncrement())
+                                            .put("method", "app.restart")
+                                            .put("params", JSONObject()
+                                                .put("appId", appId)
+                                                .put("fullRestart", false)
+                                                .put("debounce", true))
+                                    ).toString() + "\\n"
+                                    running.outputStream.write(request.toByteArray(Charsets.UTF_8))
                                     running.outputStream.flush()
                                     runOnUiThread {
                                         result.success(mapOf(
                                             "success" to true,
-                                            "message" to "تمت مزامنة $synced ملفًا وإرسال طلب Hot Reload."
+                                            "message" to "تمت مزامنة $synced ملفًا وإرسال أمر Hot Reload عبر Flutter daemon."
                                         ))
                                     }
                                 } catch (error: Exception) {
@@ -2137,7 +2150,7 @@ class MainActivity : FlutterActivity() {
             "if [ ! -f web/index.html ]; then echo 'BISHO_PREVIEW: إنشاء ملفات منصة Web داخل النسخة المرحلية فقط'; ${quote(flutterGuest)} create --platforms=web --no-pub .; touch .bisho-preview-generated-web; fi; " +
             "echo 'BISHO_PREVIEW: حل اعتمادات المشروع'; ${quote(flutterGuest)} pub get; " +
             "echo 'BISHO_PREVIEW: تشغيل خادم المعاينة المحلي'; " +
-            "exec ${quote(flutterGuest)} run --no-pub -d web-server --web-hostname=127.0.0.1 --web-port=$previewPort"
+            "exec ${quote(flutterGuest)} run --machine --no-pub -d web-server --web-hostname=127.0.0.1 --web-port=$previewPort"
         val command = mutableListOf(
             launcher.absolutePath, "-0", "-r", rootfs.absolutePath,
             "-b", "${prootTmpDirectory.absolutePath}:/tmp",
@@ -2160,6 +2173,7 @@ class MainActivity : FlutterActivity() {
         previewProcess = process
         previewProjectDirectory = requestedProject.path
         previewUrl = null
+        previewAppId = null
         beginBackgroundWork(keepCpuAwake = true)
         previewSessionHeld = true
         val ready = CountDownLatch(1)
@@ -2168,11 +2182,29 @@ class MainActivity : FlutterActivity() {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line ->
                         emitBuildEvent("[Flutter Preview] $line")
-                        if (line.contains("is being served at", true) ||
-                            line.contains("http://127.0.0.1:$previewPort", true) ||
-                            line.contains("http://localhost:$previewPort", true)) {
-                            previewUrl = "http://127.0.0.1:$previewPort"
-                            ready.countDown()
+                        try {
+                            val messages = if (line.trimStart().startsWith("[")) {
+                                org.json.JSONArray(line)
+                            } else {
+                                org.json.JSONArray().put(JSONObject(line))
+                            }
+                            for (index in 0 until messages.length()) {
+                                val message = messages.optJSONObject(index) ?: continue
+                                if (message.optString("event") == "app.started") {
+                                    val params = message.optJSONObject("params")
+                                    val appId = params?.optString("appId").orEmpty()
+                                    if (appId.isNotBlank()) {
+                                        previewAppId = appId
+                                        previewUrl = "http://127.0.0.1:$previewPort"
+                                        ready.countDown()
+                                    }
+                                }
+                            }
+                        } catch (_: Exception) {
+                            if (line.contains("http://127.0.0.1:$previewPort", true) ||
+                                line.contains("http://localhost:$previewPort", true)) {
+                                previewUrl = "http://127.0.0.1:$previewPort"
+                            }
                         }
                     }
                 }
@@ -2346,6 +2378,7 @@ class MainActivity : FlutterActivity() {
         previewProcess = null
         previewProjectDirectory = null
         previewUrl = null
+        previewAppId = null
         if (running != null) {
             try {
                 if (Build.VERSION.SDK_INT >= 26) running.destroyForcibly() else running.destroy()
