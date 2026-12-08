@@ -1017,7 +1017,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     // explicitly invalidate this cache through _invalidateExplorerListings.
     return _explorerDirectoryLoads.load(
       directoryUri,
-      () => safFiles.listDirectory(directoryUri),
+      () async {
+        final items = await safFiles.listDirectory(directoryUri);
+        items.sort((a, b) {
+          if (a.isDir && !b.isDir) return -1;
+          if (!a.isDir && b.isDir) return 1;
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+        return items;
+      },
     );
   }
 
@@ -6249,8 +6257,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           );
         }
 
-        final items =
-            List<SafDocumentFile>.from(snapshot.data ?? []);
+        final allItems = snapshot.data ?? const <SafDocumentFile>[];
 
         final filter = _explorerFilter.trim().toLowerCase();
         const explorerTypeExtensions = <String, Set<String>>{
@@ -6259,24 +6266,25 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           'web': {'html', 'htm', 'css', 'scss', 'sass', 'md', 'markdown'},
           'media': {'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'mp3', 'wav', 'mp4', 'webm'},
         };
-        items.removeWhere((item) {
-          if (item.isDir) return false;
-          if (filter.isNotEmpty && !item.name.toLowerCase().contains(filter)) return true;
-          final allowed = explorerTypeExtensions[_explorerTypeFilter];
-          if (allowed == null) return false;
-          final dot = item.name.lastIndexOf('.');
-          final extension = dot < 0 ? '' : item.name.substring(dot + 1).toLowerCase();
-          return !allowed.contains(extension);
-        });
-
-        items.sort((a, b) {
-          if (a.isDir && !b.isDir) return -1;
-          if (!a.isDir && b.isDir) return 1;
-
-          return a.name.toLowerCase().compareTo(
-                b.name.toLowerCase(),
-              );
-        });
+        final allowed = explorerTypeExtensions[_explorerTypeFilter];
+        final List<SafDocumentFile> items;
+        if (filter.isEmpty && allowed == null) {
+          // Reuse the already sorted cached list; avoid copying it on rebuild.
+          items = allItems;
+        } else {
+          items = allItems.where((item) {
+            if (item.isDir) return true;
+            if (filter.isNotEmpty &&
+                !item.name.toLowerCase().contains(filter)) {
+              return false;
+            }
+            if (allowed == null) return true;
+            final dot = item.name.lastIndexOf('.');
+            final extension =
+                dot < 0 ? '' : item.name.substring(dot + 1).toLowerCase();
+            return allowed.contains(extension);
+          }).toList(growable: false);
+        }
 
         final visibleCount = _explorerVisibleCounts[directoryUri] ?? _explorerPageSize;
         final visibleItems = items.take(visibleCount).toList(growable: false);
