@@ -222,6 +222,23 @@
         "DOTNET_CLI_HOME": "/tmp/dotnet-home",
         "HOME": "/tmp/dotnet-home"
       }
+    },
+    {
+      "id": "sql",
+      "display_name": "SQLite / SQL",
+      "version": "3.53",
+      "packages": [
+        "busybox",
+        "sqlite"
+      ],
+      "command": "/usr/bin/sqlite3",
+      "extensions": [
+        ".sql"
+      ],
+      "args": [
+        "--version"
+      ],
+      "env": {}
     }
   ]
 }

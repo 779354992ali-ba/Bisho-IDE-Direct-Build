@@ -1,0 +1,151 @@
+name: Build One Bisho Runtime Pack
+on:
+  push:
+    paths:
+      - 'tools/runtime_packs/runtime-profiles.json'
+  workflow_dispatch:
+    inputs:
+      runtime_id:
+        description: Runtime to build (only this runtime is rebuilt; push events detect the changed profile)
+        required: false
+        type: choice
+        options:
+          - python
+          - node
+          - java
+          - php
+          - ruby
+          - go
+          - rust
+          - clang
+          - perl
+          - bash
+          - dotnet
+          - sql
+          - kotlin
+          - lua
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: bisho-runtime-catalog-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  build:
+    outputs:
+      runtime_id: ${{ steps.resolve.outputs.runtime_id }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve changed runtime profile
+        id: resolve
+        env:
+          INPUT_RUNTIME: ${{ inputs.runtime_id }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RID="$INPUT_RUNTIME"
+          else
+            git diff "$BEFORE_SHA" "$GITHUB_SHA" -- tools/runtime_packs/runtime-profiles.json > /tmp/profile.diff
+            RID=$(python3 - "$BEFORE_SHA" "$GITHUB_SHA" <<'PY'
+          import json,subprocess,sys
+          before,after=sys.argv[1:]
+          def load(ref):
+            try: return {x['id']:x for x in json.loads(subprocess.check_output(['git','show',f'{ref}:tools/runtime_packs/runtime-profiles.json'],text=True))['runtimes']}
+            except Exception: return {}
+          old,new=load(before),load(after)
+          changed=sorted(k for k in set(old)|set(new) if old.get(k)!=new.get(k))
+          if len(changed)!=1: raise SystemExit('Expected exactly one changed runtime profile; use Run workflow and select one runtime. Changed: '+', '.join(changed))
+          print(changed[0])
+          PY
+          )
+          fi
+          test -n "$RID"
+          echo "runtime_id=$RID" >> "$GITHUB_OUTPUT"
+      - name: Build selected runtime only
+        env:
+          RUNTIME_ID: ${{ steps.resolve.outputs.runtime_id }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          docker run --rm --privileged \
+            -e GITHUB_SHA="$GITHUB_SHA" -e RUNTIME_ID="$RUNTIME_ID" \
+            -v "$GITHUB_WORKSPACE:/work" -w /work alpine:3.23 sh -ec '
+              apk add --no-cache python3 tar curl unzip
+              case "$RUNTIME_ID" in
+                kotlin) sh tools/runtime_packs/build_kotlin_pack.sh ;;
+                lua) sh tools/runtime_packs/build_lua_pack.sh ;;
+                *) sh tools/runtime_packs/build_apk_runtime_pack.sh "$RUNTIME_ID" ;;
+              esac
+            '
+      - name: Upload only selected runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: bisho-runtime-${{ steps.resolve.outputs.runtime_id }}-${{ github.sha }}
+          path: |
+            dist/runtime-packs/*.tar.gz
+            dist/runtime-packs/runtime-manifest-${{ steps.resolve.outputs.runtime_id }}.json
+            dist/runtime-packs/${{ steps.resolve.outputs.runtime_id }}-apk-packages.txt
+          if-no-files-found: error
+          retention-days: 30
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bisho-runtime-${{ needs.build.outputs.runtime_id }}-${{ github.sha }}
+          path: dist/runtime-packs
+      - name: Validate exactly one runtime manifest
+        env:
+          RUNTIME_ID: ${{ needs.build.outputs.runtime_id }}
+        run: |
+          test -f "dist/runtime-packs/runtime-manifest-$RUNTIME_ID.json"
+          python3 tools/runtime_packs/validate_manifest.py \
+            "dist/runtime-packs/runtime-manifest-$RUNTIME_ID.json" \
+            "dist/runtime-packs/$(python3 -c 'import json,sys,os; d=json.load(open(sys.argv[1])); print(os.path.basename(d["archive"]["url"]))' "dist/runtime-packs/runtime-manifest-$RUNTIME_ID.json")"
+      - name: Publish immutable per-runtime release and merge catalog
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUNTIME_ID: ${{ needs.build.outputs.runtime_id }}
+        run: |
+          set -euo pipefail
+          TAG="runtime-packs-alpine-3.23-$SHA"
+          gh release create "$TAG" --repo "$REPOSITORY" --title "Bisho Runtime $RUNTIME_ID $SHA" --notes "Immutable incremental runtime pack: $RUNTIME_ID." --prerelease --target "$SHA" 2>/dev/null || true
+          gh release upload "$TAG" dist/runtime-packs/* --repo "$REPOSITORY" --clobber
+          mkdir -p catalog
+          curl --fail --location --retry 3 \
+            "https://github.com/$REPOSITORY/releases/download/runtime-packs-latest/runtime-catalog.json" \
+            -o catalog/runtime-catalog.json || printf '{"schema_version":1,"release_tag":"%s","platform":{"os":"android-linux","architecture":"aarch64"},"libc":"musl","runtimes":{}}\n' "$TAG" > catalog/runtime-catalog.json
+          python3 - "$RUNTIME_ID" "$TAG" "$REPOSITORY" <<'PY'
+          import json,pathlib,sys
+          rid,tag,repo=sys.argv[1:]
+          root=pathlib.Path("dist/runtime-packs")
+          mp=root/f"runtime-manifest-{rid}.json"
+          m=json.loads(mp.read_text())
+          base=f"https://github.com/{repo}/releases/download/{tag}"
+          m["archive"]["url"]=base+"/"+pathlib.Path(m["archive"]["url"]).name
+          mp.write_text(json.dumps(m,indent=2)+"\n")
+          cp=pathlib.Path("catalog/runtime-catalog.json")
+          catalog=json.loads(cp.read_text())
+          catalog.setdefault("schema_version",1)
+          catalog.setdefault("platform",{"os":"android-linux","architecture":"aarch64"})
+          catalog.setdefault("libc","musl")
+          runtimes=catalog.setdefault("runtimes",{})
+          previous_tag=catalog.get("release_tag")
+          for existing in runtimes.values():
+              if isinstance(existing,dict):
+                  existing.setdefault("release_tag",previous_tag)
+          runtimes[rid]={"manifest_url":base+"/"+mp.name,"version":m["version"],"archive_sha256":m["archive"]["sha256"],"release_tag":tag}
+          catalog["release_tag"]=tag
+          cp.write_text(json.dumps(catalog,indent=2)+"\n")
+          PY
+          gh release create runtime-packs-latest --repo "$REPOSITORY" --title "Bisho Runtime Catalog" --notes "Stable pointer to immutable per-runtime packs." --prerelease --target "$SHA" 2>/dev/null || true
+          gh release upload runtime-packs-latest catalog/runtime-catalog.json --repo "$REPOSITORY" --clobber

@@ -6,13 +6,14 @@ void main() {
     test('lists ARM64 engines and enables only packaged runtimes', () {
       expect(LanguageRuntimeCatalog.runtimes.map((item)=>item.id),containsAll([
         'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash',
-        'dart','kotlin','swift','powershell'
+        'dart','kotlin','swift','powershell','typescript','sql','r','elixir','haskell','julia'
       ]));
       expect(LanguageRuntimeCatalog.downloadable.map((item)=>item.id),containsAll([
-        'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash','kotlin'
+        'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash','kotlin','sql'
       ]));
       expect(LanguageRuntimeCatalog.byId('python')!.canDownload,isTrue);
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('python'));
+      expect(LanguageRuntimePackService.supportedRuntimeIds,contains('sql'));
       for(final id in ['dart','swift','powershell']) {
         expect(LanguageRuntimeCatalog.byId(id)!.canDownload,isFalse);
       }

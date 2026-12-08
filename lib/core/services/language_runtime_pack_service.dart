@@ -22,6 +22,7 @@ class LanguageRuntimePackService {
     'bash',
     'dotnet',
     'kotlin',
+    'sql',
   };
 
   static const _catalogUrl =
@@ -102,16 +103,19 @@ class LanguageRuntimePackService {
         throw const FormatException('فهرس حزم المحركات غير صالح أو غير متوافق.');
       }
 
-      final releaseTag = catalog['release_tag']?.toString() ?? '';
-      if (!RegExp(r'^runtime-packs-alpine-3\.23-[a-f0-9]{40}$')
-          .hasMatch(releaseTag)) {
-        throw const FormatException('وسم إصدار حزم المحركات غير صالح.');
-      }
-
+      final catalogReleaseTag = catalog['release_tag']?.toString() ?? '';
       final runtime = runtimes[runtimeId];
       if (runtime is! Map<String, dynamic> ||
           runtime['manifest_url'] is! String) {
         throw StateError('لا توجد حزمة منشورة للمحرك $runtimeId.');
+      }
+      // Incremental publishing gives each runtime an immutable release tag.
+      // Older catalogs remain compatible through the catalog-level fallback.
+      final releaseTag =
+          runtime['release_tag']?.toString() ?? catalogReleaseTag;
+      if (!RegExp(r'^runtime-packs-alpine-3\.23-[a-f0-9]{40}$')
+          .hasMatch(releaseTag)) {
+        throw const FormatException('وسم إصدار حزم المحركات غير صالح.');
       }
 
       final manifestUrl = Uri.parse(runtime['manifest_url'] as String);
