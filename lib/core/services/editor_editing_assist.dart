@@ -26,6 +26,8 @@ class EditorEditingAssist {
     required String currentText,
     required int cursorOffset,
     required String language,
+    int? previousCursorOffset,
+    bool previousSelectionCollapsed = true,
   }) {
     if (currentText.length != previousText.length + 1) return null;
     if (cursorOffset < 1 || cursorOffset > currentText.length) return null;
@@ -33,7 +35,12 @@ class EditorEditingAssist {
     final delimiterOffset = cursorOffset - 1;
     final delimiter = currentText[delimiterOffset];
     if (!')]}'.contains(delimiter)) return null;
-    if (currentText.substring(0, delimiterOffset) !=
+    if (previousCursorOffset != null) {
+      if (!previousSelectionCollapsed ||
+          cursorOffset != previousCursorOffset + 1) {
+        return null;
+      }
+    } else if (currentText.substring(0, delimiterOffset) !=
             previousText.substring(0, delimiterOffset) ||
         currentText.substring(cursorOffset) !=
             previousText.substring(delimiterOffset)) {
@@ -73,18 +80,27 @@ class EditorEditingAssist {
     required String previousText,
     required String currentText,
     required int cursorOffset,
+    int? previousCursorOffset,
+    bool previousSelectionCollapsed = true,
   }) {
     if (currentText.length != previousText.length + 1) return null;
     if (cursorOffset < 1 || cursorOffset > currentText.length) return null;
 
     final insertionOffset = cursorOffset - 1;
-    if (currentText.substring(0, insertionOffset) !=
-        previousText.substring(0, insertionOffset)) {
-      return null;
-    }
-    if (currentText.substring(cursorOffset) !=
-        previousText.substring(insertionOffset)) {
-      return null;
+    if (previousCursorOffset != null) {
+      if (!previousSelectionCollapsed ||
+          cursorOffset != previousCursorOffset + 1) {
+        return null;
+      }
+    } else {
+      if (currentText.substring(0, insertionOffset) !=
+          previousText.substring(0, insertionOffset)) {
+        return null;
+      }
+      if (currentText.substring(cursorOffset) !=
+          previousText.substring(insertionOffset)) {
+        return null;
+      }
     }
 
     const closers = <String>{')', ']', '}', '\'', '\"', '`'};
@@ -107,13 +123,20 @@ class EditorEditingAssist {
     required String previousText,
     required String currentText,
     required int cursorOffset,
+    int? previousCursorOffset,
+    bool previousSelectionCollapsed = true,
   }) {
     if (currentText.length != previousText.length - 1) return null;
     if (cursorOffset < 0 || cursorOffset > currentText.length) return null;
 
     final deletedOffset = cursorOffset;
-    if (currentText.substring(0, deletedOffset) !=
-        previousText.substring(0, deletedOffset) ||
+    if (previousCursorOffset != null) {
+      if (!previousSelectionCollapsed ||
+          previousCursorOffset != cursorOffset + 1) {
+        return null;
+      }
+    } else if (currentText.substring(0, deletedOffset) !=
+            previousText.substring(0, deletedOffset) ||
         currentText.substring(deletedOffset) !=
             previousText.substring(deletedOffset + 1)) {
       return null;
@@ -148,6 +171,8 @@ class EditorEditingAssist {
     required String currentText,
     required int cursorOffset,
     String indentUnit = '  ',
+    int? previousCursorOffset,
+    bool previousSelectionCollapsed = true,
   }) {
     if (currentText.length != previousText.length + 1) return null;
     if (cursorOffset < 1 || cursorOffset > currentText.length) return null;
@@ -155,13 +180,20 @@ class EditorEditingAssist {
     final newlineOffset = cursorOffset - 1;
     if (currentText[newlineOffset] != '\n') return null;
 
-    if (currentText.substring(0, newlineOffset) !=
-        previousText.substring(0, newlineOffset)) {
-      return null;
-    }
-    if (currentText.substring(cursorOffset) !=
-        previousText.substring(newlineOffset)) {
-      return null;
+    if (previousCursorOffset != null) {
+      if (!previousSelectionCollapsed ||
+          cursorOffset != previousCursorOffset + 1) {
+        return null;
+      }
+    } else {
+      if (currentText.substring(0, newlineOffset) !=
+          previousText.substring(0, newlineOffset)) {
+        return null;
+      }
+      if (currentText.substring(cursorOffset) !=
+          previousText.substring(newlineOffset)) {
+        return null;
+      }
     }
 
     final lineStart = currentText.lastIndexOf('\n', newlineOffset - 1) + 1;
