@@ -2291,7 +2291,7 @@ class MainActivity : FlutterActivity() {
             return try {
                 socket.connect(InetSocketAddress("127.0.0.1", previewPort), 750)
                 socket.soTimeout = 1500
-                val request = "GET / HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n"
+                val request = "GET / HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
                 socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
                 socket.getOutputStream().flush()
                 val statusLine = socket.getInputStream().bufferedReader(Charsets.US_ASCII).readLine().orEmpty()
