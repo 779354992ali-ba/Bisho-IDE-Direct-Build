@@ -5755,7 +5755,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         : 'تم نسخ الكود كاملاً');
   }
 
-  void openFlutterPreview() {
+  Future<void> openFlutterPreview() async {
+    try {
+      // Hot Reload mirrors the SAF project tree. Persist open editor buffers first
+      // so the preview receives the latest saved source, not stale disk contents.
+      for (final tab in tabs.where(
+        (tab) => tab.parentUri != null && tab.parentUri!.isNotEmpty && !tab.isSaved,
+      )) {
+        await saveTabToSAF(tab);
+      }
+      await saveTabStateSilently();
+    } catch (error) {
+      showMessage('تعذر حفظ تعديلات الملفات قبل فتح معاينة Flutter: $error');
+      return;
+    }
+    if (!mounted) return;
     Navigator.push(
       context,
       _DarkPageRoute(
