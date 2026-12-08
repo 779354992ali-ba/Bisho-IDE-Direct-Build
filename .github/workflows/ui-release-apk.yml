@@ -8,6 +8,7 @@ on:
       - feature/unified-language-preview
       - feature/runtime-packs-architecture
       - feature/python-runtime-pack
+      - fix/zip-import-and-flutter-web-preview-372
       - ui/3d-premium-refresh
     paths:
       - '**'
@@ -33,6 +34,25 @@ jobs:
         with:
           ref: ${{ github.ref }}
 
+      - name: Read release version from pubspec.yaml
+        id: release-version
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import re
+          from pathlib import Path
+
+          text = Path("pubspec.yaml").read_text(encoding="utf-8")
+          match = re.search(r"(?m)^version:\s*['\"]?([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)['\"]?\s*$", text)
+          if not match:
+              raise SystemExit("pubspec.yaml must contain version: MAJOR.MINOR.PATCH+BUILD")
+          version_name, version_code = match.groups()
+          if int(version_code) <= 1000351:
+              raise SystemExit(f"Refusing non-upgrade release versionCode {version_code}; must exceed 1000351")
+          print(f"version_name={version_name}")
+          print(f"version_code={version_code}")
+          PY
       - name: Download previously verified PRoot artifact (no rebuild)
         uses: actions/download-artifact@v4
         with:
@@ -108,7 +128,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build one production release APK
-        run: flutter build apk --release --build-number 1000351 --build-name 1.0.351 --no-pub
+        run: flutter build apk --release --build-number "${{ steps.release-version.outputs.version_code }}" --build-name "${{ steps.release-version.outputs.version_name }}" --no-pub
 
       - name: Verify package, upgrade version, signature, alignment, and ARM64 payload
         shell: bash
@@ -121,7 +141,7 @@ jobs:
           ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)"
           test -x "$AAPT" && test -x "$APKSIGNER" && test -x "$ZIPALIGN"
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='1000351' versionName='1.0.351'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='${{ steps.release-version.outputs.version_code }}' versionName='${{ steps.release-version.outputs.version_name }}'"
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libproot.so'
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libflutter.so'
           unzip -p "$APK" lib/arm64-v8a/libproot.so > build/apk-libproot.so
@@ -151,8 +171,8 @@ jobs:
             echo "commit=${GITHUB_SHA}"
             echo "ref=${GITHUB_REF}"
             echo "package=com.bisho.myapp"
-            echo "version_name=1.0.351"
-            echo "version_code=1000351"
+            echo "version_name=${{ steps.release-version.outputs.version_name }}"
+            echo "version_code=${{ steps.release-version.outputs.version_code }}"
             echo "proot_source_run=47381772700 (latest verified existing artifact; not rebuilt)"
           } > BUILD_INFO.txt
           ls -lh app-release.apk SHA256SUMS.txt BUILD_INFO.txt
@@ -160,7 +180,7 @@ jobs:
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bisho-IDE-Release-APK-1.0.351
+          name: Bisho-IDE-Release-APK-${{ steps.release-version.outputs.version_name }}
           path: |
             build/release-artifact/app-release.apk
             build/release-artifact/SHA256SUMS.txt

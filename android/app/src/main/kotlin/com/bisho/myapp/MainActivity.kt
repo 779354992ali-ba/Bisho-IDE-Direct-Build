@@ -35,6 +35,7 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
@@ -42,6 +43,8 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -465,6 +468,24 @@ class MainActivity : FlutterActivity() {
                                 runOnUiThread { result.success(installed) }
                             } catch (error: Exception) {
                                 runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشل تثبيت المحرك."))) }
+                            }
+                        }
+                    }
+                    "extractProjectArchiveToSaf" -> {
+                        val archivePath = call.argument<String>("archivePath") ?: ""
+                        val archiveUri = call.argument<String>("archiveUri") ?: ""
+                        val parentUri = call.argument<String>("parentUri")
+                        val folderName = call.argument<String>("folderName") ?: "Imported_Project"
+                        if ((archivePath.isBlank() && archiveUri.isBlank()) || parentUri.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "بيانات ملف ZIP أو مجلد الوجهة غير مكتملة."))
+                        } else {
+                            executeBackgroundTask {
+                                try {
+                                    val imported = extractProjectArchiveToSaf(archivePath, archiveUri, parentUri, folderName)
+                                    runOnUiThread { result.success(imported) }
+                                } catch (error: Exception) {
+                                    runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشل فك ضغط المشروع."))) }
+                                }
                             }
                         }
                     }
@@ -2184,6 +2205,20 @@ class MainActivity : FlutterActivity() {
         }
         val prootTmpDirectory = ensureProotTmpDirectory()
         val networkOverlay = refreshGuestResolver()
+        val previewAvailableBytes = StatFs(filesDir.absolutePath).availableBytes
+        val previewAvailableMiB = previewAvailableBytes / (1024L * 1024L)
+        emitBuildEvent("المساحة الداخلية المتاحة لمعاينة Flutter Web: ${previewAvailableMiB} MB.")
+        if (previewAvailableBytes < 512L * 1024L * 1024L) {
+            throw IllegalStateException(
+                "المساحة الداخلية غير كافية لتجهيز Flutter Web. المتاح حاليًا: ${previewAvailableMiB} MB؛ " +
+                    "يلزم توفير 512 MB على الأقل ثم إعادة المحاولة. لم يتم تعديل المحرك المثبت."
+            )
+        }
+        val webCacheRoot = File(filesDir, "bisho-flutter-web-cache")
+        val webSdkOverlay = File(webCacheRoot, "flutter_web_sdk")
+        val webSdkStampOverlay = File(webCacheRoot, "flutter_web_sdk.stamp")
+        if (!webSdkOverlay.exists() && !webSdkOverlay.mkdirs()) throw IllegalStateException("تعذر إنشاء ذاكرة Flutter Web المنفصلة.")
+        if (!webSdkStampOverlay.exists() && !webSdkStampOverlay.createNewFile()) throw IllegalStateException("تعذر إنشاء مؤشر Flutter Web المنفصل.")
         fun quote(value: String) = "'" + value.replace("'", "'\\''") + "'"
         val script = "set -eu; " +
             "export HOME=/bisho-home TMPDIR=/tmp PUB_CACHE=/bisho-home/.pub-cache GRADLE_USER_HOME=/bisho-home/.gradle; " +
@@ -2192,12 +2227,20 @@ class MainActivity : FlutterActivity() {
             "export PATH=${quote("/bisho-home/bin:$flutterBin:$javaBin:$sdkGuest/cmdline-tools/latest/bin:$sdkGuest/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")}; " +
             "test -x ${quote(flutterGuest)}; test -x ${quote(javaGuest)}; " +
             "echo 'BISHO_PREVIEW: فحص ملفات Flutter Web دون تعديل حزمة المحرك'; " +
-            "test -d ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} || { echo 'ملفات Flutter Web غير موجودة في المحرك المثبت. لم يتم تنزيلها أو تعديل المحرك.' >&2; exit 78; }; " +
-            "test -d ${quote("$flutterRoot/bin/cache/artifacts/engine/web")} || { echo 'ملفات Web engine غير موجودة في المحرك المثبت. لم يتم تنزيلها أو تعديل المحرك.' >&2; exit 78; }; " +
             "${quote(flutterGuest)} config --enable-web; " +
+            "if [ ! -s ${quote("$flutterRoot/bin/cache/flutter_web_sdk.stamp")} ] || " +
+            "[ -z \"$(find ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} -type f -print -quit 2>/dev/null)\" ]; then " +
+            "echo 'BISHO_PREVIEW: تنزيل واستخراج Flutter Web في ذاكرة التطبيق المنفصلة؛ لن يتم تعديل المحرك المثبت'; " +
+            "${quote(flutterGuest)} precache --web --verbose; " +
+            "echo 'BISHO_PREVIEW: اكتمل أمر تجهيز Flutter Web'; fi; " +
+            "test -s ${quote("$flutterRoot/bin/cache/flutter_web_sdk.stamp")} && " +
+            "[ -n \"$(find ${quote("$flutterRoot/bin/cache/flutter_web_sdk")} -type f -print -quit 2>/dev/null)\" ] || " +
+            "{ echo 'تعذر التحقق من اكتمال ملفات Flutter Web في الذاكرة المنفصلة؛ ستبقى حزمة المحرك دون تعديل.' >&2; exit 78; }; " +
+            "echo 'BISHO_PREVIEW: تم التحقق من ملفات Flutter Web ومؤشراتها'; " +
             "cd /workspace/project; " +
             "if [ ! -f web/index.html ]; then echo 'BISHO_PREVIEW: إنشاء ملفات منصة Web داخل النسخة المرحلية فقط'; ${quote(flutterGuest)} create --platforms=web --no-pub .; touch .bisho-preview-generated-web; fi; " +
-            "echo 'BISHO_PREVIEW: حل اعتمادات المشروع'; ${quote(flutterGuest)} pub get; " +
+            "echo 'BISHO_PREVIEW: بدء حل اعتمادات المشروع'; ${quote(flutterGuest)} pub get; " +
+            "echo 'BISHO_PREVIEW: اكتمل حل اعتمادات المشروع'; " +
             "echo 'BISHO_PREVIEW: تشغيل خادم المعاينة المحلي'; " +
             "exec ${quote(flutterGuest)} run --machine --no-pub -d web-server --web-hostname=127.0.0.1 --web-port=$previewPort"
         val command = mutableListOf(
@@ -2209,6 +2252,9 @@ class MainActivity : FlutterActivity() {
             "-b", "${persistentHome.absolutePath}:/bisho-home",
             "-w", "/workspace/project", "/bin/sh", "-c", script
         )
+        // These bind mounts keep the Flutter Web SDK and its stamp outside the installed engine.
+        command.addAll(4, listOf("-b", "${webSdkOverlay.absolutePath}:$flutterRoot/bin/cache/flutter_web_sdk"))
+        command.addAll(4, listOf("-b", "${webSdkStampOverlay.absolutePath}:$flutterRoot/bin/cache/flutter_web_sdk.stamp"))
         for (hostPath in listOf("/dev", "/proc")) {
             if (File(hostPath).exists()) command.addAll(4, listOf("-b", hostPath))
         }
@@ -2227,12 +2273,23 @@ class MainActivity : FlutterActivity() {
         previewIdleHandler.removeCallbacks(previewIdleStop)
         beginBackgroundWork(keepCpuAwake = true)
         previewSessionHeld = true
-        val ready = CountDownLatch(1)
+        val recentPreviewOutput = java.util.ArrayDeque<String>()
         val outputThread = Thread {
             try {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line ->
+                        synchronized(recentPreviewOutput) {
+                            if (recentPreviewOutput.size >= 50) recentPreviewOutput.removeFirst()
+                            recentPreviewOutput.addLast(line.take(1200))
+                        }
                         emitBuildEvent("[Flutter Preview] $line")
+                        // The web-server device may announce its URL as plain text,
+                        // a JSON event, or a JSON-encoded daemon message. Do not make
+                        // readiness depend exclusively on the app.started event.
+                        if (line.contains("http://127.0.0.1:$previewPort", true) ||
+                            line.contains("http://localhost:$previewPort", true)) {
+                            previewUrl = "http://127.0.0.1:$previewPort"
+                        }
                         try {
                             val messages = if (line.trimStart().startsWith("[")) {
                                 org.json.JSONArray(line)
@@ -2244,25 +2301,20 @@ class MainActivity : FlutterActivity() {
                                 if (message.optString("event") == "app.started") {
                                     val params = message.optJSONObject("params")
                                     val appId = params?.optString("appId").orEmpty()
-                                    if (appId.isNotBlank()) {
-                                        previewAppId = appId
-                                        previewUrl = "http://127.0.0.1:$previewPort"
-                                        ready.countDown()
-                                    }
+                                    if (appId.isNotBlank()) previewAppId = appId
+                                    previewUrl = "http://127.0.0.1:$previewPort"
                                 }
                             }
                         } catch (_: Exception) {
-                            if (line.contains("http://127.0.0.1:$previewPort", true) ||
-                                line.contains("http://localhost:$previewPort", true)) {
-                                previewUrl = "http://127.0.0.1:$previewPort"
-                            }
+                            // Plain-text output is intentionally handled above.
                         }
                     }
                 }
             } catch (error: Exception) {
-                emitBuildEvent("تعذر قراءة سجل معاينة Flutter: ${error.message}", true)
+                if (process.isAlive) {
+                    emitBuildEvent("تعذر قراءة سجل معاينة Flutter أثناء استمرار العملية: ${error.message}", true)
+                }
             } finally {
-                ready.countDown()
                 if (!process.isAlive && previewProcess === process) {
                     val staleProject = previewProjectDirectory
                     previewProcess = null
@@ -2281,17 +2333,55 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }.apply { name = "BishoFlutterPreviewLog"; isDaemon = true; start() }
-        val available = ready.await(5, TimeUnit.MINUTES)
-        if (!available || previewUrl.isNullOrBlank() || !process.isAlive) {
-            val detail = if (process.isAlive) {
-                "لم يبدأ خادم Flutter Web خلال خمس دقائق. راجع سجل المعاينة؛ قد لا يدعم المشروع أو المحرك الويب."
+
+        // Flutter's machine protocol does not guarantee app.started for every
+        // web-server backend/version. Probe the actual loopback HTTP endpoint
+        // instead of treating a daemon event as proof that the preview is ready.
+        fun previewHttpStatus(): Int? {
+            val socket = Socket()
+            return try {
+                socket.connect(InetSocketAddress("127.0.0.1", previewPort), 750)
+                socket.soTimeout = 1500
+                val request = "GET / HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+                socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
+                socket.getOutputStream().flush()
+                val statusLine = socket.getInputStream().bufferedReader(Charsets.US_ASCII).readLine().orEmpty()
+                val match = Regex("^HTTP/1\\.[01] ([0-9]{3})(?: .*)?$").matchEntire(statusLine)
+                match?.groupValues?.get(1)?.toIntOrNull()
+            } catch (_: Exception) {
+                null
+            } finally {
+                try { socket.close() } catch (_: Exception) {}
+            }
+        }
+
+        val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(8)
+        var httpStatus: Int? = null
+        while (System.nanoTime() < deadline && process.isAlive) {
+            httpStatus = previewHttpStatus()
+            if (httpStatus != null && httpStatus in 200..399) break
+            Thread.sleep(350)
+        }
+        if (httpStatus == null || httpStatus !in 200..399 || !process.isAlive) {
+            if (!process.isAlive) {
+                try { outputThread.join(1200) } catch (_: InterruptedException) {}
+            }
+            val exitCode = if (!process.isAlive) try { process.exitValue() } catch (_: Exception) { null } else null
+            val outputTail = synchronized(recentPreviewOutput) {
+                recentPreviewOutput.joinToString("\n")
+            }.takeLast(6000)
+            val detail = if (!process.isAlive) {
+                "توقف Flutter قبل أن يعيد خادم الويب استجابة HTTP (رمز الخروج: ${exitCode ?: "غير متاح"})." +
+                    if (outputTail.isNotBlank()) "\nآخر رسائل Flutter:\n" + outputTail else " لم يرسل Flutter تفاصيل إضافية."
             } else {
-                "توقف Flutter قبل جاهزية خادم الويب. راجع سجل المعاينة للتفاصيل."
+                "لم يستجب خادم Flutter Web عبر HTTP على 127.0.0.1:$previewPort خلال ثماني دقائق. آخر رسائل Flutter:\n" + outputTail
             }
             stopFlutterWebPreview()
             throw IllegalStateException(detail)
         }
-        emitBuildEvent("خادم Flutter Web جاهز على $previewUrl. يمكن إرسال Hot Reload من شاشة المعاينة.")
+        previewUrl = "http://127.0.0.1:$previewPort"
+        emitBuildEvent("نجح فحص HTTP ($httpStatus)؛ خادم Flutter Web جاهز على $previewUrl. يمكن إرسال Hot Reload من شاشة المعاينة.")
+
         return mapOf("success" to true, "url" to (previewUrl ?: "http://127.0.0.1:$previewPort"))
     }
 
@@ -2453,6 +2543,290 @@ class MainActivity : FlutterActivity() {
         if (previewSessionHeld) {
             previewSessionHeld = false
             endBackgroundWork(keepCpuAwake = true)
+        }
+    }
+
+    private fun normalizeProjectZipPath(rawPath: String): String {
+        var path = rawPath.replace('\\', '/').trimEnd('/')
+        while (path.startsWith("./")) path = path.substring(2)
+        if (path.isBlank() || path == "." || path.startsWith('/') ||
+            path.matches(Regex("^[A-Za-z]:.*")) || path.contains('\u0000')) {
+            throw SecurityException("مسار ZIP فارغ أو مطلق أو غير آمن.")
+        }
+        val parts = path.split('/')
+        if (parts.any { it.isBlank() || it == "." || it == ".." }) {
+            throw SecurityException("ملف ZIP يحتوي مسارًا يتجاوز مجلد المشروع.")
+        }
+        for (part in parts) {
+            if (part.any { it.code < 32 || it.code == 127 } ||
+                part.any { it in "<>:\"|?*" } || part.endsWith('.') || part.endsWith(' ')) {
+                throw SecurityException("اسم عنصر غير آمن داخل ZIP: " + part)
+            }
+            val device = part.substringBefore('.').trimEnd().uppercase()
+            if (device.matches(Regex("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$"))) {
+                throw SecurityException("اسم جهاز محجوز داخل ZIP: " + part)
+            }
+        }
+        return parts.joinToString("/")
+    }
+
+    private fun findProjectZipChild(tree: Uri, parent: Uri, name: String): Uri? {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+            tree, DocumentsContract.getDocumentId(parent))
+        contentResolver.query(children,
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            null, null, null)?.use { cursor ->
+            val idColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            if (idColumn < 0 || nameColumn < 0) throw IllegalStateException("مزود التخزين لا يعيد بيانات العناصر.")
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameColumn) == name) {
+                    return DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(idColumn))
+                }
+            }
+        } ?: throw IllegalStateException("تعذر قراءة مجلد الوجهة المختار.")
+        return null
+    }
+
+    private fun createProjectZipDirectory(tree: Uri, parent: Uri, name: String): Uri {
+        val existing = findProjectZipChild(tree, parent, name)
+        if (existing != null) {
+            val mime = contentResolver.query(existing,
+                arrayOf(DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            if (mime != DocumentsContract.Document.MIME_TYPE_DIR) {
+                throw IllegalStateException("يوجد ملف يتعارض مع المجلد " + name)
+            }
+            return existing
+        }
+        val created = DocumentsContract.createDocument(
+            contentResolver, parent, DocumentsContract.Document.MIME_TYPE_DIR, name
+        ) ?: throw IllegalStateException("تعذر إنشاء مجلد المشروع: " + name)
+        return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getDocumentId(created))
+    }
+
+    private fun deleteProjectZipTree(tree: Uri, directory: Uri) {
+        try {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+                tree, DocumentsContract.getDocumentId(directory))
+            val entries = mutableListOf<Pair<Uri, Boolean>>()
+            contentResolver.query(children,
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE),
+                null, null, null)?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    entries.add(Pair(
+                        DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0)),
+                        cursor.getString(1) == DocumentsContract.Document.MIME_TYPE_DIR))
+                }
+            }
+            for ((child, isDirectory) in entries) {
+                if (isDirectory) deleteProjectZipTree(tree, child)
+                else try { DocumentsContract.deleteDocument(contentResolver, child) } catch (_: Exception) {}
+            }
+            DocumentsContract.deleteDocument(contentResolver, directory)
+        } catch (_: Exception) {}
+    }
+
+    private fun extractProjectArchiveToSaf(
+        archivePath: String, archiveUri: String, parentTreeUri: String, requestedFolderName: String
+    ): Map<String, Any> {
+        var temporaryArchive: File? = null
+        val archiveFile = if (archivePath.isNotBlank()) {
+            File(archivePath).canonicalFile.also { candidate ->
+                val cacheRoot = cacheDir.canonicalFile
+                if (!candidate.isFile ||
+                    !candidate.path.startsWith(cacheRoot.path + File.separator) ||
+                    candidate.length() <= 0L || candidate.length() > 512L * 1024L * 1024L) {
+                    throw SecurityException("ملف ZIP غير صالح أو يتجاوز 512 MB ضمن مساحة اختيار الملفات.")
+                }
+            }
+        } else {
+            val sourceUri = Uri.parse(archiveUri)
+            if (sourceUri.scheme != "content") throw SecurityException("رابط ملف ZIP غير صالح.")
+            val copied = File(cacheDir, "bisho-project-import-" + System.currentTimeMillis() + ".zip")
+            var copiedBytes = 0L
+            contentResolver.openInputStream(sourceUri)?.use { input ->
+                FileOutputStream(copied).use { output ->
+                    val copyBuffer = ByteArray(128 * 1024)
+                    while (true) {
+                        val count = input.read(copyBuffer)
+                        if (count < 0) break
+                        copiedBytes += count
+                        if (copiedBytes > 512L * 1024L * 1024L) {
+                            throw IllegalArgumentException("ملف ZIP يتجاوز الحد المضغوط البالغ 512 MB.")
+                        }
+                        output.write(copyBuffer, 0, count)
+                    }
+                    output.fd.sync()
+                }
+            } ?: throw IllegalStateException("تعذرت قراءة ملف ZIP من مدير الملفات.")
+            if (copiedBytes <= 0L) {
+                copied.delete()
+                throw IllegalArgumentException("ملف ZIP فارغ.")
+            }
+            temporaryArchive = copied
+            copied
+        }
+        val tree = Uri.parse(parentTreeUri)
+        if (!DocumentsContract.isTreeUri(tree)) throw IllegalArgumentException("اختر مجلد وجهة صالحًا.")
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val zip = ZipFile(archiveFile)
+        var createdRoot: Uri? = null
+        try {
+            data class Item(val entry: ZipEntry, val path: String, val directory: Boolean)
+            val items = mutableListOf<Item>()
+            val files = mutableListOf<String>()
+            val directories = mutableListOf<String>()
+            val enumeration = zip.entries()
+            var declaredBytes = 0L
+            while (enumeration.hasMoreElements()) {
+                val entry = enumeration.nextElement()
+                if (entry.name == "./" || entry.name == "." || entry.name.isBlank()) continue
+                if (items.size >= 10000) throw IllegalArgumentException("ملف ZIP يحتوي أكثر من 10,000 عنصر.")
+                val isDirectory = entry.isDirectory || entry.name.endsWith("/")
+                val path = normalizeProjectZipPath(entry.name)
+                if (isDirectory) directories.add(path) else {
+                    if (entry.size < 0L || entry.size > 64L * 1024L * 1024L) {
+                        throw IllegalArgumentException("حجم الملف غير معروف أو يتجاوز 64 MB: " + path)
+                    }
+                    declaredBytes += entry.size
+                    if (declaredBytes > 256L * 1024L * 1024L) {
+                        throw IllegalArgumentException("الحجم بعد فك الضغط يتجاوز 256 MB.")
+                    }
+                    files.add(path)
+                }
+                items.add(Item(entry, path, isDirectory))
+            }
+            if (files.isEmpty()) throw IllegalArgumentException("الأرشيف لا يحتوي ملفات مشروع.")
+            val fileKeys = mutableMapOf<String, String>()
+            for (path in files) {
+                val previous = fileKeys.put(path.lowercase(), path)
+                if (previous != null) throw SecurityException("مسار ملف مكرر أو متعارض داخل ZIP: " + path)
+            }
+            val directoryKeys = mutableMapOf<String, String>()
+            for (path in directories) {
+                val key = path.lowercase()
+                if (fileKeys.containsKey(key)) throw SecurityException("تعارض ملف ومجلد داخل ZIP: " + path)
+                if (directoryKeys.put(key, path) != null) throw SecurityException("مجلد مكرر داخل ZIP: " + path)
+            }
+            val spellings = mutableMapOf<String, String>()
+            fun registerDirectory(path: String) {
+                val key = path.lowercase()
+                val previous = spellings.put(key, path)
+                if (previous != null && previous != path) {
+                    throw SecurityException("تعارض حالة الأحرف في مسارات ZIP: " + previous + " و " + path)
+                }
+                if (fileKeys.containsKey(key)) throw SecurityException("تعارض ملف ومجلد داخل ZIP: " + path)
+            }
+            for (path in files) {
+                val parts = path.split('/')
+                for (index in 1 until parts.size) registerDirectory(parts.take(index).joinToString("/"))
+            }
+            for (path in directories) {
+                val parts = path.split('/')
+                for (index in 1..parts.size) registerDirectory(parts.take(index).joinToString("/"))
+            }
+            for (path in files) {
+                val parts = path.split('/')
+                for (index in 1 until parts.size) {
+                    if (fileKeys.containsKey(parts.take(index).joinToString("/").lowercase())) {
+                        throw SecurityException("ملف ZIP يحوي ملفًا أبًا لمسار آخر: " + path)
+                    }
+                }
+            }
+
+            val topSegments = (files + directories).map { it.substringBefore('/') }.distinct()
+            val wrapper = topSegments.singleOrNull()?.takeIf { root ->
+                files.any { it.startsWith(root + "/") } &&
+                    (files + directories).all { it == root || it.startsWith(root + "/") }
+            }
+            val baseName = requestedFolderName.replace(Regex("[^A-Za-z0-9_. -]"), "_")
+                .trim().trimEnd('.', ' ').take(80).ifBlank { "Imported_Project" }
+            var folderName = baseName
+            var suffix = 1
+            while (findProjectZipChild(tree, parent, folderName) != null) {
+                folderName = baseName + "_" + suffix
+                suffix++
+                if (suffix > 1000) throw IllegalStateException("تعذر اختيار اسم مجلد فريد.")
+            }
+            val root = createProjectZipDirectory(tree, parent, folderName)
+            createdRoot = root
+            val directoryUris = mutableMapOf<String, Uri>("" to root)
+            fun ensureDirectory(relative: String): Uri {
+                if (relative.isEmpty()) return root
+                directoryUris[relative]?.let { return it }
+                var currentPath = ""
+                var currentUri = root
+                for (part in relative.split('/')) {
+                    currentPath = if (currentPath.isEmpty()) part else currentPath + "/" + part
+                    currentUri = directoryUris[currentPath] ?: createProjectZipDirectory(tree, currentUri, part)
+                    directoryUris[currentPath] = currentUri
+                }
+                return currentUri
+            }
+            for (item in items.filter { it.directory }) {
+                val relative = if (wrapper != null) item.path.removePrefix(wrapper + "/") else item.path
+                if (relative.isNotEmpty() && relative != wrapper) ensureDirectory(relative)
+            }
+            var importedFiles = 0
+            var extractedBytes = 0L
+            val buffer = ByteArray(64 * 1024)
+            for (item in items.filter { !it.directory }) {
+                val relative = if (wrapper != null) item.path.removePrefix(wrapper + "/") else item.path
+                val segments = relative.split('/')
+                val parentPath = if (segments.size == 1) "" else segments.dropLast(1).joinToString("/")
+                val targetParent = ensureDirectory(parentPath)
+                if (findProjectZipChild(tree, targetParent, segments.last()) != null) {
+                    throw SecurityException("مسار مكرر أثناء فك الضغط: " + relative)
+                }
+                val target = DocumentsContract.createDocument(
+                    contentResolver, targetParent, "application/octet-stream", segments.last()
+                ) ?: throw IllegalStateException("تعذر إنشاء الملف: " + relative)
+                var fileBytes = 0L
+                try {
+                    zip.getInputStream(item.entry).use { input ->
+                        contentResolver.openOutputStream(target, "w")?.use { output ->
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                fileBytes += count
+                                extractedBytes += count
+                                if (fileBytes > 64L * 1024L * 1024L ||
+                                    extractedBytes > 256L * 1024L * 1024L) {
+                                    throw IllegalArgumentException("تجاوز فك الضغط الحد الآمن لحجم الملفات.")
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.flush()
+                        } ?: throw IllegalStateException("تعذر كتابة الملف: " + relative)
+                    }
+                    if (fileBytes != item.entry.size) {
+                        throw IllegalStateException("حجم الملف بعد فك الضغط لا يطابق بيان ZIP: " + relative)
+                    }
+                } catch (error: Exception) {
+                    try { DocumentsContract.deleteDocument(contentResolver, target) } catch (_: Exception) {}
+                    throw error
+                }
+                importedFiles++
+                if (importedFiles % 50 == 0) {
+                    emitBuildEvent("جارٍ فك ضغط المشروع: " + importedFiles + " ملفًا، " +
+                        (extractedBytes / (1024 * 1024)) + " MB...")
+                }
+            }
+            val importedDirectories = (directoryUris.size - 1).coerceAtLeast(0)
+            emitBuildEvent("اكتمل فك ضغط المشروع: " + importedFiles + " ملفًا و" +
+                importedDirectories + " مجلدًا، " + (extractedBytes / (1024 * 1024)) + " MB.")
+            return mapOf("success" to true, "projectUri" to root.toString(),
+                "projectName" to folderName, "fileCount" to importedFiles,
+                "directoryCount" to importedDirectories, "bytes" to extractedBytes)
+        } catch (error: Exception) {
+            createdRoot?.let { deleteProjectZipTree(tree, it) }
+            throw error
+        } finally {
+            zip.close()
+            temporaryArchive?.delete()
         }
     }
 
