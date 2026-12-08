@@ -47,6 +47,36 @@ class SafDirectoryListingCache {
 class SafFileService {
   final Saf _saf = Saf();
 
+  /// Checks SAF ancestry using the tree and document IDs without traversing
+  /// the directory contents. This keeps startup and folder selection bounded.
+  static bool isDocumentWithinTree(String rootUri, String candidateUri) {
+    try {
+      final root = Uri.parse(rootUri);
+      final candidate = Uri.parse(candidateUri);
+      if (root.scheme != candidate.scheme || root.authority != candidate.authority) {
+        return false;
+      }
+
+      String? segmentValue(Uri uri, String marker) {
+        final segments = uri.pathSegments;
+        final index = segments.indexOf(marker);
+        if (index < 0 || index + 1 >= segments.length) return null;
+        return segments[index + 1];
+      }
+
+      final rootTree = segmentValue(root, 'tree');
+      final candidateTree = segmentValue(candidate, 'tree');
+      if (rootTree != candidateTree) return false;
+      final rootDocument = segmentValue(root, 'document');
+      final candidateDocument = segmentValue(candidate, 'document');
+      if (rootDocument == null || candidateDocument == null) return false;
+      return candidateDocument == rootDocument ||
+          candidateDocument.startsWith('$rootDocument/');
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Validates a single Storage Access Framework child name.
   ///
   /// SAF accepts provider-specific names, but a path separator or a dot
