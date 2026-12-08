@@ -2,32 +2,6 @@ name: Build Bisho Language Runtime Packs
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches:
-      - feature/unified-language-preview
-      - feature/runtime-packs-architecture
-      - fix/remove-editor-hamburger-and-open-zip-project
-      - redesign/seven-core-ide-workspace
-    paths:
-      - "tools/runtime_packs/**"
-      - ".github/workflows/build-language-runtime-packs.yml"
-      - "lib/core/services/language_runtime_service.dart"
-      - "lib/core/services/language_runtime_catalog.dart"
-      - "lib/features/runtimes/**"
-      - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
-      - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
-  push:
-    branches:
-      - feature/runtime-packs-architecture
-      - feature/python-runtime-pack
-    paths:
-      - "tools/runtime_packs/**"
-      - ".github/workflows/build-language-runtime-packs.yml"
-      - "lib/core/services/language_runtime_service.dart"
-      - "lib/core/services/language_runtime_catalog.dart"
-      - "lib/features/runtimes/**"
-      - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
-      - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
 
 concurrency:
   group: bisho-runtime-pack-matrix-${{ github.ref }}
