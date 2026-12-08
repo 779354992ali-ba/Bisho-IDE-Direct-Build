@@ -2135,6 +2135,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (!mounted) return;
 
       setState(() {
+        _expandedExplorerDirectories.clear();
+        _explorerVisibleCounts.clear();
         projectUri = directory.uri;
         projectName = directory.name;
 
