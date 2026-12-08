@@ -65,6 +65,18 @@ void main() {
       expect(calls, 2);
     });
 
+    test('checks SAF document ancestry without scanning the directory tree', () {
+      const root = 'content://com.android.externalstorage.documents/tree/primary%3AProjects%2FDemo/document/primary%3AProjects%2FDemo';
+      const child = 'content://com.android.externalstorage.documents/tree/primary%3AProjects%2FDemo/document/primary%3AProjects%2FDemo%2Flib';
+      const sibling = 'content://com.android.externalstorage.documents/tree/primary%3AProjects%2FDemo/document/primary%3AProjects%2FOther';
+      const otherTree = 'content://com.android.externalstorage.documents/tree/primary%3AOther/document/primary%3AOther%2Flib';
+      expect(SafFileService.isDocumentWithinTree(root, root), isTrue);
+      expect(SafFileService.isDocumentWithinTree(root, child), isTrue);
+      expect(SafFileService.isDocumentWithinTree(root, sibling), isFalse);
+      expect(SafFileService.isDocumentWithinTree(root, otherTree), isFalse);
+      expect(SafFileService.isDocumentWithinTree(root, 'not a uri'), isFalse);
+    });
+
     test('preserves valid names and rejects leading or trailing spaces', () {
       expect(SafFileService.validateChildName('main.dart'), 'main.dart');
       expect(SafFileService.validateChildName('my project'), 'my project');
