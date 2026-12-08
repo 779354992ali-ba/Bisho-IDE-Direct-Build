@@ -6,7 +6,7 @@ void main() {
     test('lists ARM64 engines and enables only packaged runtimes', () {
       expect(LanguageRuntimeCatalog.runtimes.map((item)=>item.id),containsAll([
         'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash',
-        'dart','kotlin','swift','powershell'
+        'dart','kotlin','swift','powershell','typescript','sql','r','elixir','haskell','julia'
       ]));
       expect(LanguageRuntimeCatalog.downloadable.map((item)=>item.id),containsAll([
         'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash','kotlin'
