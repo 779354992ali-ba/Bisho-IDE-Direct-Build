@@ -127,7 +127,23 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             saveRuntimeState(id, "failed", "run", result.second.takeLast(3000))
             throw IllegalStateException("فشل اختبار تشغيل $id (رمز ${result.first}).\n${result.second.takeLast(5000)}")
         }
-        saveRuntimeState(id, "works", "run", "اجتاز اختبار تشغيل حزمة ARM64 المعزولة.")
+        if (id == "r" && !result.second.contains("42")) {
+            throw IllegalStateException("لم يُرجع اختبار R النتيجة الحسابية المتوقعة 42.")
+        }
+        if (id == "typescript") {
+            val outputDir = "/tmp/bisho-typescript-verify"
+            val probe = "mkdir -p " + quote(outputDir) +
+                " && printf 'const answer: number = 6 * 7; console.log(answer);\\n' > " + quote("$outputDir/main.ts") +
+                " && " + quote("$prefix/bin/tsc") + " " + quote("$outputDir/main.ts") +
+                " --target ES2020 --module commonjs --outDir " + quote("$outputDir/out") +
+                " && " + quote("$prefix/usr/bin/node") + " " + quote("$outputDir/out/main.js") + " | grep -qx 42"
+            val compile = run(probe, 2, ensureApkState = false)
+            if (compile.first != 0) {
+                saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
+                throw IllegalStateException("فشل اختبار ترجمة وتشغيل TypeScript على الجهاز.\\n${compile.second.takeLast(5000)}")
+            }
+        }
+        saveRuntimeState(id, "works", "run", "اجتاز المحرك اختبار تشغيل ARM64 المعزول.")
         return mapOf("success" to true, "runtimeId" to id, "state" to "works",
             "detail" to "اجتاز اختبار تشغيل حزمة ARM64 المعزولة.", "output" to result.second.takeLast(5000))
     }
