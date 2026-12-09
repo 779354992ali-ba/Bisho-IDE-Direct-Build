@@ -239,6 +239,46 @@
         "--version"
       ],
       "env": {}
+    },
+    {
+      "id": "r",
+      "display_name": "R 4.5.2",
+      "version": "4.5.2",
+      "packages": [
+        "busybox",
+        "R"
+      ],
+      "command": "/usr/bin/Rscript",
+      "extensions": [
+        ".r",
+        ".R"
+      ],
+      "args": [
+        "-e",
+        "cat(6*7)"
+      ],
+      "env": {
+        "R_HOME": "/opt/bisho/runtimes/r/4.5.2/usr/lib/R"
+      }
+    },
+    {
+      "id": "typescript",
+      "display_name": "TypeScript 5.9.3",
+      "version": "5.9.3",
+      "packages": [
+        "busybox",
+        "nodejs",
+        "npm"
+      ],
+      "command": "/bin/tsc",
+      "extensions": [
+        ".ts",
+        ".tsx"
+      ],
+      "args": [
+        "--version"
+      ],
+      "env": {}
     }
   ]
 }
