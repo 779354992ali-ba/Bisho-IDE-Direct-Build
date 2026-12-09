@@ -25,6 +25,7 @@ class LanguageRuntimePackService {
     'sql',
     'r',
     'typescript',
+    'powershell',
   };
 
   static const _catalogUrl =
