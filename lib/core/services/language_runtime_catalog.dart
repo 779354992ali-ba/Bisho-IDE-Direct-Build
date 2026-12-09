@@ -40,7 +40,7 @@ class LanguageRuntimeCatalog {
     LanguageRuntimeDescriptor(id:'sql',name:'SQLite / SQL',description:'أدوات SQLite لتشغيل أوامر SQL محلياً داخل قاعدة بيانات مؤقتة.',estimatedSize:'8–20 MB',state:RuntimeReleaseState.available,packageNames:['sqlite'],license:'blessing'),
 
 
-    LanguageRuntimeDescriptor(id:'haskell',name:'Haskell (GHC)',description:'مترجم GHC وأدوات Cabal؛ يتطلب حزمة ARM64 متوافقة مع Alpine.',estimatedSize:'250–500 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'haskell',name:'Haskell GHC 9.8.2 + Cabal',description:'مترجم GHC وأدوات Cabal لحزمة ARM64/musl؛ الحجم بعد التثبيت يقارب 1.1GB، لذلك سيظل التنزيل اختيارياً ويتطلب فحص المساحة.',estimatedSize:'185–300 MB تنزيل؛ نحو 1.1GB تثبيت',state:RuntimeReleaseState.preparing,packageNames:['ghc','cabal','llvm15','gcc'],license:'BSD-3-Clause'),
     LanguageRuntimeDescriptor(id:'julia',name:'Julia',description:'بيئة Julia للحوسبة العلمية؛ يجري التحقق من توافق مكتبات ARM64.',estimatedSize:'150–300 MB',state:RuntimeReleaseState.preparing),
     LanguageRuntimeDescriptor(id:'r',name:'R 4.5.2',description:'بيئة R ARM64 لتحليل البيانات والإحصاء؛ الحزمة قيد اختبار التثبيت والتشغيل على الهاتف.',estimatedSize:'60–120 MB',state:RuntimeReleaseState.preparing,packageNames:['R'],license:'GPL-2.0-only OR GPL-3.0-only'),
     LanguageRuntimeDescriptor(id:'typescript',name:'TypeScript 5.9.3',description:'مترجم TypeScript مع Node.js داخل حزمة ARM64 مستقلة؛ قيد اختبار التثبيت والتشغيل.',estimatedSize:'55–100 MB',state:RuntimeReleaseState.preparing,packageNames:['nodejs','npm','typescript'],license:'Apache-2.0'),
