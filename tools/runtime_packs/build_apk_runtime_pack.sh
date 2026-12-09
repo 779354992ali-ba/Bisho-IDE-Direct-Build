@@ -120,15 +120,14 @@ if profile["id"] == "powershell":
     env.update({"DOTNET_ROOT": "/usr/lib/dotnet", "DOTNET_CLI_HOME": "/tmp/dotnet-home", "HOME": "/tmp/dotnet-home"})
     pathlib = __import__("pathlib").Path
     (pathlib(root) / "tmp/dotnet-home").mkdir(parents=True, exist_ok=True)
-env_args = [f"{key}={value}" for key, value in env.items()]
-# Enter the staged root before chroot; otherwise the inherited GitHub runner workspace cwd is outside the chroot and PowerShell fails during startup with ENOENT.
 # Start from a clean environment: GitHub runner SHELL/PATH values refer to the host,
-# not to executables inside this isolated Alpine root. PowerShell requires a valid
-# in-root SHELL when initializing its Unix host.
+# not to executables inside this isolated Alpine root.
 env.setdefault("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
 if profile["id"] == "powershell":
     env.setdefault("SHELL", "/bin/sh")
     env.setdefault("TERM", "dumb")
+env_args = [f"{key}={value}" for key, value in env.items()]
+# Enter the staged root before chroot so all relative paths resolve inside it.
 result = subprocess.run(["chroot", root, "/usr/bin/env", "-i", *env_args, command, *profile["args"]], cwd=root)
 print("BISHO_SMOKE_EXIT", result.returncode)
 raise SystemExit(0)
