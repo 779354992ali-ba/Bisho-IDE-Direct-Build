@@ -6210,14 +6210,22 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _explorerDirectoryCache.remove(_explorerDirectoryCache.keys.first);
     }
 
-    return _explorerDirectoryCache.putIfAbsent(directoryUri, () async {
+    final cached = _explorerDirectoryCache[directoryUri];
+    if (cached != null) return cached;
+
+    late final Future<List<SafDocumentFile>> future;
+    future = () async {
       try {
         return await safFiles.listDirectory(directoryUri);
       } catch (_) {
-        _explorerDirectoryCache.remove(directoryUri);
+        if (identical(_explorerDirectoryCache[directoryUri], future)) {
+          _explorerDirectoryCache.remove(directoryUri);
+        }
         rethrow;
       }
-    });
+    }();
+    _explorerDirectoryCache[directoryUri] = future;
+    return future;
   }
 
   Widget buildExplorerNode(String directoryUri, int depth) {
