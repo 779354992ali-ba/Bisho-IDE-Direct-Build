@@ -99,7 +99,12 @@ python3 - "$ROOT" "$COMMAND" "$PROFILE_JSON" <<'PYSMOKE' > "$WORK/smoke.log" 2>&
 import json, subprocess, sys
 root, command, raw = sys.argv[1:]
 profile = json.loads(raw)
-env_args = [f"{key}={value}" for key, value in profile.get("env", {}).items()]
+env = dict(profile.get("env", {}))
+if profile["id"] == "powershell":
+    env.update({"DOTNET_ROOT": "/usr/lib/dotnet", "DOTNET_CLI_HOME": "/tmp/dotnet-home", "HOME": "/tmp/dotnet-home"})
+    pathlib = __import__("pathlib").Path
+    (pathlib(root) / "tmp/dotnet-home").mkdir(parents=True, exist_ok=True)
+env_args = [f"{key}={value}" for key, value in env.items()]
 result = subprocess.run(["chroot", root, "/usr/bin/env", *env_args, command, *profile["args"]])
 print("BISHO_SMOKE_EXIT", result.returncode)
 raise SystemExit(0)
