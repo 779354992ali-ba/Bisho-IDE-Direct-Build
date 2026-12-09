@@ -1631,6 +1631,7 @@ class _TodoScreenState extends State<TodoScreen> {
 <path d="M18 20l-10 12 10 12m28-24l10 12-10 12M37 14L27 50" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 ''';
+        }
         break;
       case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
         if (_selectedTemplate == 'multi_page') {
