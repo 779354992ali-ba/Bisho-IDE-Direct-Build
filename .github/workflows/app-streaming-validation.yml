@@ -7,6 +7,7 @@ on:
       - feature/python-editor-execution
       - feature/local-cloud-build-tabs
       - feature/local-build-progress-indicators
+      - fix/flutter-preview-service-worker-380
   pull_request:
 
 permissions:
