@@ -667,7 +667,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             Os.chmod(sourceFile.absolutePath, 0x180)
             val guestSource = "/tmp/" + sourceFile.name
             val guestExecutable = "/tmp/" + executable.name
-            val command = when (runtimeId) {
+            val runtimePrefix = packSpecs[runtimeId]?.let { "/opt/bisho/runtimes/$runtimeId/${it.version}" }
+        val command = when (runtimeId) {
                 "python" -> "python3 " + quote(guestSource)
                 "node" -> "node " + quote(guestSource)
                 "java" -> {
@@ -704,7 +705,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 }
                 else -> throw IllegalArgumentException("محرك التشغيل غير مدعوم.")
             }
-            val runtimePrefix = packSpecs[runtimeId]?.let { "/opt/bisho/runtimes/$runtimeId/${it.version}" }
             val runtimeCommand = if (runtimePrefix == null) command else {
                 val environment = StringBuilder()
                 environment.append("export PATH=").append(quote("$runtimePrefix/usr/bin:$runtimePrefix/bin:$runtimePrefix/kotlinc/bin:$runtimePrefix/usr/lib/jvm/java-17-openjdk/bin:$runtimePrefix/usr/lib/go/bin")).append(":\$PATH; ")
