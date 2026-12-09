@@ -315,7 +315,8 @@
         "DOTNET_ROOT": "/usr/lib/dotnet",
         "SHELL": "/bin/sh",
         "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        "TERM": "dumb"
+        "TERM": "dumb",
+        "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT": "1"
       }
     },
     {
