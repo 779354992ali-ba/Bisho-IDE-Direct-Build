@@ -35,10 +35,10 @@ apk --root "$ROOT" --initdb --keys-dir /etc/apk/keys --no-cache --repositories-f
 # TypeScript is architecture-independent npm code; install it into the isolated
 # runtime prefix while using the ARM64 Node.js package from this same pack.
 if [ "$ID" = "typescript" ]; then
-  chroot "$ROOT" /usr/bin/npm install --global --prefix "$PREFIX" --no-audit --no-fund --ignore-scripts typescript@5.9.3
+  chroot "$ROOT" /usr/bin/npm install --global --prefix / --no-audit --no-fund --ignore-scripts typescript@5.9.3
 fi
 if [ "$ID" = "r" ]; then
-  chroot "$ROOT" /usr/bin/env R_HOME="$PREFIX/usr/lib/R" /usr/bin/Rscript -e 'stopifnot(6*7 == 42); cat("R runtime OK\\n")'
+  chroot "$ROOT" /usr/bin/env R_HOME=/usr/lib/R /usr/bin/Rscript -e 'stopifnot(6*7 == 42); cat("R runtime OK\\n")'
 fi
 
 # Capture the exact resolved package versions before removing build-time APK state.
@@ -84,10 +84,10 @@ PYSMOKE
 cat "$WORK/smoke.log"
 grep -F "BISHO_SMOKE_EXIT 0" "$WORK/smoke.log" >/dev/null || { echo "Runtime smoke test failed"; exit 1; }
 if [ "$ID" = "typescript" ]; then
-  chroot "$ROOT" /bin/sh -ec 'mkdir -p /tmp/bisho-ts-smoke; printf "const answer: number = 6 * 7; console.log(answer);\\n" > /tmp/bisho-ts-smoke/main.ts; /opt/bisho/runtimes/typescript/5.9.3/bin/tsc /tmp/bisho-ts-smoke/main.ts --target ES2020 --outDir /tmp/bisho-ts-smoke/out; node /tmp/bisho-ts-smoke/out/main.js | grep -qx 42'
+  chroot "$ROOT" /bin/sh -ec 'mkdir -p /tmp/bisho-ts-smoke; printf "const answer: number = 6 * 7; console.log(answer);\\n" > /tmp/bisho-ts-smoke/main.ts; /bin/tsc /tmp/bisho-ts-smoke/main.ts --target ES2020 --outDir /tmp/bisho-ts-smoke/out; /usr/bin/node /tmp/bisho-ts-smoke/out/main.js | grep -qx 42'
 fi
 if [ "$ID" = "r" ]; then
-  chroot "$ROOT" /usr/bin/env R_HOME="$PREFIX/usr/lib/R" /bin/sh -ec 'Rscript -e "cat(6*7)" | grep -qx 42'
+  chroot "$ROOT" /usr/bin/env R_HOME=/usr/lib/R /bin/sh -ec 'Rscript -e "cat(6*7)" | grep -qx 42'
 fi
 umount "$ROOT/dev"
 umount "$ROOT/proc"
@@ -103,6 +103,8 @@ p=json.loads(sys.argv[1]); prefix=sys.argv[2]; archive=pathlib.Path(sys.argv[3])
 raw=archive.read_bytes()
 env=dict(p.get("env",{}))
 env["LD_LIBRARY_PATH"]=prefix+"/usr/lib"
+if p["id"] == "r":
+ env["R_HOME"]=prefix+"/usr/lib/R"
 if p["id"] == "python":
  env["PYTHONHOME"]=prefix+"/usr"
  env["PYTHONNOUSERSITE"]="1"
