@@ -284,6 +284,7 @@
       "display_name": "PowerShell 7.5.5",
       "version": "7.5.5",
       "packages": [
+        "alpine-baselayout-data",
         "busybox",
         "powershell",
         "ca-certificates",
