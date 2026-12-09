@@ -300,6 +300,25 @@
       "env": {
         "DOTNET_ROOT": "/usr/lib/dotnet"
       }
+    },
+    {
+      "id": "elixir",
+      "display_name": "Elixir 1.20.4 / Erlang OTP 27",
+      "version": "1.20.4",
+      "packages": [
+        "busybox",
+        "erlang27"
+      ],
+      "command": "/usr/lib/elixir/bin/elixir",
+      "extensions": [
+        ".ex",
+        ".exs"
+      ],
+      "args": [
+        "-e",
+        "IO.puts(6*7)"
+      ],
+      "env": {}
     }
   ]
 }
