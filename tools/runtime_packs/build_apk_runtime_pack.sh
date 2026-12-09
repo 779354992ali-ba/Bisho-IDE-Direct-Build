@@ -32,6 +32,16 @@ mkdir -p "$ROOT" "$OUT"
 set -- $(python3 -c 'import json,sys;print(" ".join(json.loads(sys.argv[1])["packages"]))' "$PROFILE_JSON")
 apk --root "$ROOT" --initdb --keys-dir /etc/apk/keys --no-cache --repositories-file /etc/apk/repositories add "$@"
 
+# Elixir ships an official OTP-specific, architecture-independent BEAM bundle.
+# Pair it with Alpine's native ARM64/musl Erlang 27 runtime in this same pack.
+if [ "$ID" = "elixir" ]; then
+  curl --fail --location --retry 4 --retry-all-errors \
+    "https://builds.hex.pm/builds/elixir/v1.20.4-otp-27.zip" -o "$WORK/elixir-1.20.4-otp-27.zip"
+  mkdir -p "$ROOT/usr/lib/elixir"
+  unzip -q "$WORK/elixir-1.20.4-otp-27.zip" -d "$ROOT/usr/lib/elixir"
+  test -x "$ROOT/usr/lib/elixir/bin/elixir"
+fi
+
 # TypeScript is architecture-independent npm code; install it into the isolated
 # runtime prefix while using the ARM64 Node.js package from this same pack.
 if [ "$ID" = "typescript" ]; then
