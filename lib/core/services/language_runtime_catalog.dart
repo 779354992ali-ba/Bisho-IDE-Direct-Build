@@ -45,6 +45,7 @@ class LanguageRuntimeCatalog {
     LanguageRuntimeDescriptor(id:'r',name:'R 4.5.2',description:'بيئة R ARM64 لتحليل البيانات والإحصاء؛ الحزمة قيد اختبار التثبيت والتشغيل على الهاتف.',estimatedSize:'60–120 MB',state:RuntimeReleaseState.preparing,packageNames:['R'],license:'GPL-2.0-only OR GPL-3.0-only'),
     LanguageRuntimeDescriptor(id:'typescript',name:'TypeScript 5.9.3',description:'مترجم TypeScript مع Node.js داخل حزمة ARM64 مستقلة؛ قيد اختبار التثبيت والتشغيل.',estimatedSize:'55–100 MB',state:RuntimeReleaseState.preparing,packageNames:['nodejs','npm','typescript'],license:'Apache-2.0'),
     LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell 7.5.5',description:'مفسر PowerShell ARM64 مبني لحزمة Alpine/musl؛ قيد اختبار تثبيته وتشغيله على الجهاز.',estimatedSize:'70–130 MB',state:RuntimeReleaseState.preparing,packageNames:['powershell','dotnet9-runtime'],license:'MIT'),
+    LanguageRuntimeDescriptor(id:'elixir',name:'Elixir 1.20.4 + Erlang OTP 27',description:'حزمة Elixir الرسمية المتوافقة مع Erlang 27 فوق بيئة Alpine ARM64/musl؛ قيد اختبار التشغيل.',estimatedSize:'45–90 MB',state:RuntimeReleaseState.preparing,packageNames:['erlang27','elixir'],license:'Apache-2.0'),
   ];
   static LanguageRuntimeDescriptor? byId(String id) {
     for (final runtime in runtimes) { if (runtime.id == id) return runtime; }
