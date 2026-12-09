@@ -11,6 +11,7 @@ pluginManagement {
 
     repositories {
         google()
+        maven { url "https://repo.huaweicloud.com/repository/maven/" }
         // Use independent Maven Central mirrors before the rate-limited default.
         maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
         maven { url "https://maven.aliyun.com/repository/central/" }
