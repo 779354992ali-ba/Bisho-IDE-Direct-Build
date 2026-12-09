@@ -1490,7 +1490,7 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('$_projectName')),
+    appBar: AppBar(title: Text(${jsonEncode(_projectName)})),
     body: GridView.count(
       padding: const EdgeInsets.all(16),
       crossAxisCount: 2,
@@ -1561,7 +1561,7 @@ class _TodoScreenState extends State<TodoScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('$_projectName · Tasks')),
+    appBar: AppBar(title: Text(${jsonEncode('$_projectName · Tasks')})),
     body: Column(
       children: [
         Padding(
@@ -1603,11 +1603,11 @@ class _TodoScreenState extends State<TodoScreen> {
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="$_projectName">
+  <meta name="description" content="${_htmlEscape(_projectName)}">
   <meta name="theme-color" content="#6750A4">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <title>$_projectName</title>
+  <title>${_htmlEscape(_projectName)}</title>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>
@@ -1636,7 +1636,7 @@ class _TodoScreenState extends State<TodoScreen> {
       case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
         if (_selectedTemplate == 'multi_page') {
           if (_selectedLanguage == 'HTML') {
-            files[entry] = '''<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>$_projectName</title><link rel="stylesheet" href="style.css"></head><body><nav><a href="index.html">Home</a> <a href="pages/about.html">About</a> <a href="pages/contact.html">Contact</a></nav><main><h1>$_projectName</h1><p>Multi-page starter project.</p></main><script src="script.js"></script></body></html>\n''';
+            files[entry] = '''<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${_htmlEscape(_projectName)}</title><link rel="stylesheet" href="style.css"></head><body><nav><a href="index.html">Home</a> <a href="pages/about.html">About</a> <a href="pages/contact.html">Contact</a></nav><main><h1>$_projectName</h1><p>Multi-page starter project.</p></main><script src="script.js"></script></body></html>\n''';
           }
           files['pages/about.html'] = '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>About</title><body><main><h1>About</h1><p>About this project.</p></main></body></html>\n';
           files['pages/contact.html'] = '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>Contact</title><body><main><h1>Contact</h1><p>Contact information.</p></main></body></html>\n';
@@ -1655,12 +1655,12 @@ class _TodoScreenState extends State<TodoScreen> {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>$_projectName</title>
+  <title>${_htmlEscape(_projectName)}</title>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body>
-  <header class="site-header"><a class="brand" href="#">$_projectName</a><a href="#features">Features</a></header>
+  <header class="site-header"><a class="brand" href="#">${_htmlEscape(_projectName)}</a><a href="#features">Features</a></header>
   <main class="hero">
     <p class="eyebrow">A fresh start</p>
     <h1>Build something meaningful.</h1>
@@ -1683,7 +1683,7 @@ h1 { font-size: clamp(2.4rem, 7vw, 5rem); margin: 12px 0; }
 .features { max-width: 760px; margin: auto; padding: 28px; background: white; border-radius: 20px; }
 ''';
           files['script.js'] = '''document.querySelector('.button')?.addEventListener('click', () => {
-  console.log('Welcome to $_projectName');
+  console.log('Welcome to ${_jsString(_projectName)}');
 });
 ''';
         } else if (_selectedTemplate == 'portfolio') {
@@ -1692,12 +1692,12 @@ h1 { font-size: clamp(2.4rem, 7vw, 5rem); margin: 12px 0; }
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>$_projectName · Portfolio</title>
+  <title>${_htmlEscape(_projectName)} · Portfolio</title>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body>
-  <header><a class="brand" href="#">$_projectName</a><nav><a href="#work">Work</a><a href="#about">About</a><a href="mailto:hello@example.com">Contact</a></nav></header>
+  <header><a class="brand" href="#">${_htmlEscape(_projectName)}</a><nav><a href="#work">Work</a><a href="#about">About</a><a href="mailto:hello@example.com">Contact</a></nav></header>
   <main>
     <section class="intro"><p>Designer · Developer · Creator</p><h1>Turning ideas into useful digital experiences.</h1><a href="#work">View selected work</a></section>
     <section id="work" class="work"><article><span>01 / Web</span><h2>Product website</h2><p>A clear, responsive web experience.</p></article><article><span>02 / App</span><h2>Mobile workspace</h2><p>A focused interface for everyday work.</p></article><article><span>03 / Brand</span><h2>Visual identity</h2><p>A consistent system across platforms.</p></article></section>
@@ -1719,7 +1719,7 @@ h1 { font-size: clamp(2.5rem, 7vw, 5.5rem); line-height: 1.05; }
 article { padding: 24px; background: #1c293b; border: 1px solid #34445c; border-radius: 16px; }
 #about { margin-top: 56px; color: #cbd5e1; }
 ''';
-          files['script.js'] = "document.title = '$_projectName · Portfolio';\n";
+          files['script.js'] = "document.title = ${jsonEncode('$_projectName · Portfolio')};\n";
         }
         break;
       case 'Python':
@@ -1739,7 +1739,7 @@ article { padding: 24px; background: #1c293b; border: 1px solid #34445c; border-
           files[entry] = '''from src.tasks import create_report
 
 def main():
-    report = create_report("$_projectName")
+    report = create_report(${jsonEncode(_projectName)})
     print(report)
 
 if __name__ == "__main__":
@@ -1754,7 +1754,7 @@ def create_report(project_name: str) -> str:
           files['tests/test_tasks.py'] = '''from src.tasks import create_report
 
 def test_create_report_contains_project_name():
-    assert '$_projectName' in create_report('$_projectName')
+    assert ${jsonEncode(_projectName)} in create_report(${jsonEncode(_projectName)})
 ''';
         } else if (_selectedTemplate == 'data_science') {
           files[entry] = '''import csv
