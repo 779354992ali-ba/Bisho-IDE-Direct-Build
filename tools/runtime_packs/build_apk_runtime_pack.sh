@@ -43,6 +43,9 @@ if [ "$ID" = "elixir" ]; then
 fi
 
 if [ "$ID" = "haskell" ]; then
+  # GHC smoke tests write a temporary source file inside the minimal chroot.
+  mkdir -p "$ROOT/tmp"
+  chmod 1777 "$ROOT/tmp"
   chroot "$ROOT" /bin/sh -ec 'printf "main = print (6*7)\\n" > /tmp/bisho-haskell-smoke.hs; runghc /tmp/bisho-haskell-smoke.hs | grep -qx 42'
 fi
 
