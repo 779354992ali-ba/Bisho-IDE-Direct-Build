@@ -156,7 +156,7 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
           'dashboard', 'todo', 'web_app', 'task_manager', 'calculator',
         ];
       case 'HTML':
-        return const ['basic', 'multi_page', 'dashboard', 'landing', 'portfolio'];
+        return const ['basic', 'multi_page', 'dashboard', 'landing', 'portfolio', 'task_manager', 'calculator'];
       case 'JavaScript':
       case 'TypeScript':
       case 'CSS':
@@ -1407,6 +1407,27 @@ version: ${jsonEncode(version)}
 description: ${jsonEncode(description)}
 ''';
         break;
+      case 'PowerShell':
+        files[entry] = "Write-Output 'Hello from your PowerShell project.'\\n";
+        break;
+      case 'Haskell':
+        files[entry] = 'module Main where\\nmain :: IO ()\\nmain = putStrLn "Hello from Haskell"\\n';
+        break;
+      case 'Julia':
+        files[entry] = 'println("Hello from Julia")\\n';
+        break;
+      case 'R':
+        files[entry] = 'cat("Hello from R\\\\n")\\n';
+        break;
+      case 'Elixir':
+        files[entry] = 'IO.puts("Hello from Elixir")\\n';
+        break;
+      case 'Perl':
+        files[entry] = "use strict;\\nuse warnings;\\nprint \\\"Hello from Perl\\\\n\\\";\\n";
+        break;
+      case 'Lua':
+        files[entry] = 'print("Hello from Lua")\\n';
+        break;
     }
 
     _appendTemplateFiles(files, entry: entry, version: version);
@@ -1948,7 +1969,9 @@ if __name__ == "__main__":
         break;
       case 'JavaScript':
       case 'TypeScript':
-        files['package.json'] = '{"name":"starter-app","version":"1.0.0","private":true,"scripts":{"start":"node ' + entry.split('/').last + '"}}\n';
+        files['package.json'] = _selectedLanguage == 'TypeScript'
+          ? '{"name":"starter-app","version":"1.0.0","private":true,"scripts":{"build":"tsc","start":"node dist/index.js"},"devDependencies":{"typescript":"^5.0.0"}}\n'
+          : '{"name":"starter-app","version":"1.0.0","private":true,"scripts":{"start":"node ' + entry + '"}}\n';
         files[entry] = isTasks ? '''const tasks = [
   { title: "Plan the project", done: false },
   { title: "Build the first feature", done: true },
@@ -1970,7 +1993,7 @@ console.log("12 / 4 =", calculate(12, 4, "/"));
 ''';
         if (_selectedLanguage == 'TypeScript') {
           files[entry] = files[entry]!.replaceAll('function addTask(title)', 'function addTask(title: string): void').replaceAll('function completeTask(index)', 'function completeTask(index: number): void').replaceAll('function calculate(a, b, operator)', 'function calculate(a: number, b: number, operator: string): number');
-          files['tsconfig.json'] = '{"compilerOptions":{"target":"ES2022","module":"CommonJS","strict":true,"outDir":"dist"},"include":["src/**/*.ts"]}\n';
+          files['tsconfig.json'] = '{"compilerOptions":{"target":"ES2022","module":"CommonJS","strict":true,"rootDir":"src","outDir":"dist"},"include":["src/**/*.ts"]}\n';
         }
         break;
       case 'Java':
@@ -1998,6 +2021,7 @@ public class Main {
   public static void main(String[] args) { System.out.println(calculate(12, 8, '+')); System.out.println(calculate(12, 4, '/')); }
 }
 ''';
+        files[entry] = 'package ' + _packageController.text.trim() + ';\\n\\n' + files[entry]!;
         break;
       case 'Kotlin':
         files[entry] = isTasks ? '''data class Task(val title: String, var done: Boolean = false)
