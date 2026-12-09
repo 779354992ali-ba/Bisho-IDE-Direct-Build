@@ -99,13 +99,13 @@ if [ "$ID" = "powershell" ]; then
   echo "===== PowerShell runtime layout ====="
   chroot "$ROOT" /bin/sh -c '
     echo "--- launcher ---"; ls -la /usr/bin/pwsh /usr/lib/powershell /usr/lib/dotnet /usr/lib/dotnet/dotnet 2>&1 || true
-    echo "--- shell paths ---"; ls -l /bin/sh /bin/busybox /usr/bin/env /usr/bin/pwsh /usr/lib/powershell/pwsh 2>&1 || true
+    echo "--- shell and identity paths ---"; ls -l /bin/sh /bin/busybox /usr/bin/env /usr/bin/pwsh /usr/lib/powershell/pwsh /etc/passwd /etc/group /etc/os-release /usr/lib/libicuuc.so.76 /usr/lib/libicudata.so.76 /usr/lib/libicui18n.so.76 2>&1 || true
     echo "--- shell link ---"; readlink /bin/sh 2>&1 || true
     echo "--- dotnet host tree ---"; find /usr/lib/dotnet -maxdepth 10 -print 2>&1 || true
     echo "--- matching files ---"; find /usr -maxdepth 10 \( -name pwsh -o -name dotnet -o -name "libhostfxr.so" -o -name "libhostpolicy.so" \) -print 2>&1 || true
     echo "--- PowerShell runtime config ---"; cat /usr/lib/powershell/pwsh.runtimeconfig.json 2>&1 || true
     echo "--- dynamic dependencies ---"; ldd /usr/lib/powershell/pwsh 2>&1 || true
-    echo "--- isolated native launcher probe ---"; /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin SHELL=/bin/sh TERM=dumb HOME=/tmp/dotnet-home DOTNET_ROOT=/usr/lib/dotnet /usr/bin/pwsh -NoLogo -NoProfile -Command "Write-Output (6*7)" 2>&1 || true
+    echo "--- isolated native launcher probe ---"; /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin SHELL=/bin/sh TERM=dumb HOME=/tmp/dotnet-home DOTNET_ROOT=/usr/lib/dotnet DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 /usr/bin/pwsh -NoLogo -NoProfile -Command "Write-Output (6*7)" 2>&1 || true
   '
   echo "===== PowerShell file-system trace ====="
   strace -f -qq -s 256 -e trace=%file -o "$WORK/pwsh-files.trace" \
