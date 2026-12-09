@@ -53,6 +53,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "dotnet" to PackSpec("3.23", "usr/bin/dotnet"),
         "kotlin" to PackSpec("2.5.0", "kotlinc/bin/kotlinc"),
         "sql" to PackSpec("3.53", "usr/bin/sqlite3"),
+        "r" to PackSpec("4.5.2", "usr/bin/Rscript"),
+        "typescript" to PackSpec("5.9.3", "bin/tsc"),
+        "sql" to PackSpec("3.53", "usr/bin/sqlite3"),
     )
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
@@ -68,7 +71,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "sql" to Spec(listOf("sqlite"), "sqlite3 --version", "blessing"),
         "lua" to Spec(listOf("lua5.4"), "lua -v", "MIT"),
         "perl" to Spec(listOf("perl"), "perl -v", "Artistic-1.0 OR GPL-1.0-or-later"),
-        "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later")
+        "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later"),
+        "r" to Spec(emptyList(), "Rscript --version", "GPL-2.0-only OR GPL-3.0-only"),
+        "typescript" to Spec(emptyList(), "tsc --version", "Apache-2.0")
     )
 
     fun isRuntimePackInstalled(runtimeId: String): Boolean {
@@ -597,6 +602,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "dotnet" -> "cs"
             "kotlin" -> "kt"
             "sql" -> "sql"
+            "r" -> "r"
+            "typescript" -> "ts"
             else -> throw IllegalArgumentException("لا يوجد مشغل ملف معتمد لهذا المحرك.")
         }
         val javaType = if (runtimeId == "java") {
@@ -642,6 +649,12 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 "bash" -> "bash " + quote(guestSource)
                 "kotlin" -> "kotlinc " + quote(guestSource) + " -include-runtime -d " + quote(guestExecutable + ".jar") + " && java -jar " + quote(guestExecutable + ".jar")
                 "sql" -> "sqlite3 :memory: < " + quote(guestSource)
+                "r" -> "Rscript " + quote(guestSource)
+                "typescript" -> {
+                    val outputDir = guestExecutable + "-ts"
+                    val outputFile = outputDir + "/" + fileName.substringBeforeLast(".") + ".js"
+                    "mkdir -p " + quote(outputDir) + " && tsc " + quote(guestSource) + " --target ES2020 --module commonjs --outDir " + quote(outputDir) + " && node " + quote(outputFile)
+                }
                 "dotnet" -> {
                     val project = "/tmp/bisho-dotnet-" + java.util.UUID.randomUUID().toString().replace("-", "")
                     "mkdir -p " + quote(project) + " && cp " + quote(guestSource) + " " + quote(project + "/Program.cs") +
@@ -672,6 +685,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                         environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
                         environment.append("export KOTLIN_HOME=").append(quote("$runtimePrefix/kotlinc")).append("; ")
                     }
+                    "r" -> environment.append("export R_HOME=").append(quote("$runtimePrefix/usr/lib/R")).append("; ")
+                    "typescript" -> environment.append("export NODE_PATH=").append(quote("$runtimePrefix/lib/node_modules")).append("; ")
                     "lua" -> environment.append("export LUA_PATH=").append(quote("$runtimePrefix/share/lua/5.4/?.lua;$runtimePrefix/share/lua/5.4/?/init.lua;;")).append("; export LUA_CPATH=").append(quote("$runtimePrefix/lib/lua/5.4/?.so;;")).append("; ")
                 }
                 environment.append(command).toString()
