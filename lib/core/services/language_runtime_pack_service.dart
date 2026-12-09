@@ -26,6 +26,7 @@ class LanguageRuntimePackService {
     'r',
     'typescript',
     'powershell',
+    'elixir',
   };
 
   static const _catalogUrl =
