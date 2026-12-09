@@ -94,6 +94,18 @@ mount --bind /proc "$ROOT/proc"
 mount --bind /dev "$ROOT/dev"
 trap 'umount "$ROOT/dev" 2>/dev/null || true; umount "$ROOT/proc" 2>/dev/null || true' EXIT
 
+# Diagnose the Alpine PowerShell launcher and .NET host before smoke execution.
+if [ "$ID" = "powershell" ]; then
+  echo "===== PowerShell runtime layout ====="
+  chroot "$ROOT" /bin/sh -c '
+    echo "--- launcher ---"; ls -la /usr/bin/pwsh /usr/lib/powershell /usr/lib/dotnet /usr/lib/dotnet/dotnet 2>&1 || true
+    echo "--- matching files ---"; find /usr -maxdepth 5 \( -name pwsh -o -name dotnet -o -name "libhostfxr.so" -o -name "libhostpolicy.so" \) -print 2>&1 || true
+    echo "--- dynamic dependencies ---"; ldd /usr/bin/pwsh 2>&1 || true
+    echo "--- dotnet info ---"; DOTNET_ROOT=/usr/lib/dotnet dotnet --info 2>&1 || true
+  '
+  echo "===== End PowerShell runtime layout ====="
+fi
+
 # Smoke-test in the isolated root, preserving arguments exactly.
 python3 - "$ROOT" "$COMMAND" "$PROFILE_JSON" <<'PYSMOKE' > "$WORK/smoke.log" 2>&1
 import json, subprocess, sys
