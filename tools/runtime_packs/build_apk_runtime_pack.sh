@@ -111,6 +111,8 @@ env=dict(p.get("env",{}))
 env["LD_LIBRARY_PATH"]=prefix+"/usr/lib"
 if p["id"] == "r":
  env["R_HOME"]=prefix+"/usr/lib/R"
+if p["id"] == "powershell":
+ env["DOTNET_ROOT"]=prefix+"/usr/lib/dotnet"
 if p["id"] == "python":
  env["PYTHONHOME"]=prefix+"/usr"
  env["PYTHONNOUSERSITE"]="1"
