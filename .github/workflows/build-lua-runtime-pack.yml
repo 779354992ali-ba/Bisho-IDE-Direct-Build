@@ -7,6 +7,7 @@ on:
       - feature/unified-language-preview
       - feature/runtime-packs-architecture
       - redesign/seven-core-ide-workspace
+      - feature/complete-arm64-language-runtimes
     paths:
       - "tools/runtime_packs/**"
       - ".github/workflows/build-language-runtime-packs.yml"
