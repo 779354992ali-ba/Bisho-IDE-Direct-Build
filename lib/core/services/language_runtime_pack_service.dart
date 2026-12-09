@@ -23,6 +23,11 @@ class LanguageRuntimePackService {
     'dotnet',
     'kotlin',
     'sql',
+    'r',
+    'typescript',
+    'powershell',
+    'elixir',
+    'haskell',
   };
 
   static const _catalogUrl =

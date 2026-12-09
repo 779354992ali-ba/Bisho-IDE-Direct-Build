@@ -14,7 +14,12 @@ void main() {
       expect(LanguageRuntimeCatalog.byId('python')!.canDownload,isTrue);
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('python'));
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('sql'));
-      for(final id in ['dart','swift','powershell']) {
+      expect(LanguageRuntimePackService.supportedRuntimeIds,contains('r'));
+      expect(LanguageRuntimePackService.supportedRuntimeIds,contains('typescript'));
+      expect(LanguageRuntimePackService.supportedRuntimeIds,contains('powershell'));
+      expect(LanguageRuntimePackService.supportedRuntimeIds,contains('elixir'));
+      expect(LanguageRuntimePackService.supportedRuntimeIds,contains('haskell'));
+      for(final id in ['dart','swift','powershell','typescript','r','elixir','haskell','julia']) {
         expect(LanguageRuntimeCatalog.byId(id)!.canDownload,isFalse);
       }
     });

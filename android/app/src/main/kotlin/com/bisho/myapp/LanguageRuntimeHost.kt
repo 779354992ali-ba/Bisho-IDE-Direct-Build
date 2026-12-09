@@ -53,6 +53,11 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "dotnet" to PackSpec("3.23", "usr/bin/dotnet"),
         "kotlin" to PackSpec("2.5.0", "kotlinc/bin/kotlinc"),
         "sql" to PackSpec("3.53", "usr/bin/sqlite3"),
+        "r" to PackSpec("4.5.2", "usr/bin/Rscript"),
+        "typescript" to PackSpec("5.9.3", "bin/tsc"),
+        "powershell" to PackSpec("7.5.5", "usr/bin/pwsh"),
+        "elixir" to PackSpec("1.20.4", "usr/lib/elixir/bin/elixir"),
+        "haskell" to PackSpec("9.8.2", "usr/bin/runghc"),
     )
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
@@ -68,7 +73,12 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "sql" to Spec(listOf("sqlite"), "sqlite3 --version", "blessing"),
         "lua" to Spec(listOf("lua5.4"), "lua -v", "MIT"),
         "perl" to Spec(listOf("perl"), "perl -v", "Artistic-1.0 OR GPL-1.0-or-later"),
-        "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later")
+        "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later"),
+        "r" to Spec(emptyList(), "Rscript --version", "GPL-2.0-only OR GPL-3.0-only"),
+        "typescript" to Spec(emptyList(), "tsc --version", "Apache-2.0"),
+        "powershell" to Spec(emptyList(), "pwsh --version", "MIT"),
+        "elixir" to Spec(emptyList(), "elixir --version", "Apache-2.0"),
+        "haskell" to Spec(emptyList(), "ghc --version", "BSD-3-Clause")
     )
 
     fun isRuntimePackInstalled(runtimeId: String): Boolean {
@@ -122,7 +132,37 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             saveRuntimeState(id, "failed", "run", result.second.takeLast(3000))
             throw IllegalStateException("فشل اختبار تشغيل $id (رمز ${result.first}).\n${result.second.takeLast(5000)}")
         }
-        saveRuntimeState(id, "works", "run", "اجتاز اختبار تشغيل حزمة ARM64 المعزولة.")
+        if (id == "haskell") {
+            val probe = "printf 'main = print (6*7)\\n' > /tmp/bisho-haskell-verify.hs && runghc /tmp/bisho-haskell-verify.hs | grep -qx 42"
+            val compile = run(probe, 2, ensureApkState = false)
+            if (compile.first != 0) {
+                saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
+                throw IllegalStateException("فشل اختبار ترجمة وتشغيل Haskell على الجهاز.\\n${compile.second.takeLast(5000)}")
+            }
+        }
+        if (id == "elixir" && !result.second.contains("42")) {
+            throw IllegalStateException("لم يُرجع اختبار Elixir النتيجة المتوقعة 42.")
+        }
+        if (id == "powershell" && !result.second.contains("42")) {
+            throw IllegalStateException("لم يُرجع اختبار PowerShell النتيجة المتوقعة 42.")
+        }
+        if (id == "r" && !result.second.contains("42")) {
+            throw IllegalStateException("لم يُرجع اختبار R النتيجة الحسابية المتوقعة 42.")
+        }
+        if (id == "typescript") {
+            val outputDir = "/tmp/bisho-typescript-verify"
+            val probe = "mkdir -p " + quote(outputDir) +
+                " && printf 'const answer: number = 6 * 7; console.log(answer);\\n' > " + quote("$outputDir/main.ts") +
+                " && " + quote("$prefix/bin/tsc") + " " + quote("$outputDir/main.ts") +
+                " --target ES2020 --module commonjs --outDir " + quote("$outputDir/out") +
+                " && " + quote("$prefix/usr/bin/node") + " " + quote("$outputDir/out/main.js") + " | grep -qx 42"
+            val compile = run(probe, 2, ensureApkState = false)
+            if (compile.first != 0) {
+                saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
+                throw IllegalStateException("فشل اختبار ترجمة وتشغيل TypeScript على الجهاز.\\n${compile.second.takeLast(5000)}")
+            }
+        }
+        saveRuntimeState(id, "works", "run", "اجتاز المحرك اختبار تشغيل ARM64 المعزول.")
         return mapOf("success" to true, "runtimeId" to id, "state" to "works",
             "detail" to "اجتاز اختبار تشغيل حزمة ARM64 المعزولة.", "output" to result.second.takeLast(5000))
     }
@@ -597,6 +637,11 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "dotnet" -> "cs"
             "kotlin" -> "kt"
             "sql" -> "sql"
+            "r" -> "r"
+            "typescript" -> "ts"
+            "powershell" -> "ps1"
+            "elixir" -> "exs"
+            "haskell" -> "hs"
             else -> throw IllegalArgumentException("لا يوجد مشغل ملف معتمد لهذا المحرك.")
         }
         val javaType = if (runtimeId == "java") {
@@ -622,7 +667,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             Os.chmod(sourceFile.absolutePath, 0x180)
             val guestSource = "/tmp/" + sourceFile.name
             val guestExecutable = "/tmp/" + executable.name
-            val command = when (runtimeId) {
+            val runtimePrefix = packSpecs[runtimeId]?.let { "/opt/bisho/runtimes/$runtimeId/${it.version}" }
+        val command = when (runtimeId) {
                 "python" -> "python3 " + quote(guestSource)
                 "node" -> "node " + quote(guestSource)
                 "java" -> {
@@ -642,6 +688,15 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 "bash" -> "bash " + quote(guestSource)
                 "kotlin" -> "kotlinc " + quote(guestSource) + " -include-runtime -d " + quote(guestExecutable + ".jar") + " && java -jar " + quote(guestExecutable + ".jar")
                 "sql" -> "sqlite3 :memory: < " + quote(guestSource)
+                "r" -> "Rscript " + quote(guestSource)
+                "typescript" -> {
+                    val outputDir = guestExecutable + "-ts"
+                    val outputFile = outputDir + "/" + fileName.substringBeforeLast(".") + ".js"
+                    "mkdir -p " + quote(outputDir) + " && tsc " + quote(guestSource) + " --target ES2020 --module commonjs --outDir " + quote(outputDir) + " && node " + quote(outputFile)
+                }
+                "powershell" -> "pwsh -NoLogo -NoProfile -File " + quote(guestSource)
+                "elixir" -> quote("$runtimePrefix/usr/lib/elixir/bin/elixir") + " " + quote(guestSource)
+                "haskell" -> "runghc " + quote(guestSource)
                 "dotnet" -> {
                     val project = "/tmp/bisho-dotnet-" + java.util.UUID.randomUUID().toString().replace("-", "")
                     "mkdir -p " + quote(project) + " && cp " + quote(guestSource) + " " + quote(project + "/Program.cs") +
@@ -650,7 +705,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 }
                 else -> throw IllegalArgumentException("محرك التشغيل غير مدعوم.")
             }
-            val runtimePrefix = packSpecs[runtimeId]?.let { "/opt/bisho/runtimes/$runtimeId/${it.version}" }
             val runtimeCommand = if (runtimePrefix == null) command else {
                 val environment = StringBuilder()
                 environment.append("export PATH=").append(quote("$runtimePrefix/usr/bin:$runtimePrefix/bin:$runtimePrefix/kotlinc/bin:$runtimePrefix/usr/lib/jvm/java-17-openjdk/bin:$runtimePrefix/usr/lib/go/bin")).append(":\$PATH; ")
@@ -671,6 +725,13 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                     "kotlin" -> {
                         environment.append("export JAVA_HOME=").append(quote("$runtimePrefix/usr/lib/jvm/java-17-openjdk")).append("; ")
                         environment.append("export KOTLIN_HOME=").append(quote("$runtimePrefix/kotlinc")).append("; ")
+                    }
+                    "r" -> environment.append("export R_HOME=").append(quote("$runtimePrefix/usr/lib/R")).append("; ")
+                    "typescript" -> environment.append("export NODE_PATH=").append(quote("$runtimePrefix/lib/node_modules")).append("; ")
+                    "powershell" -> environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
+                    "haskell" -> {
+                        environment.append("export BISHO_GHC_LIBDIR=").append(quote("$runtimePrefix/usr/lib/ghc-9.8.2/lib")).append("; ")
+                        environment.append("export GHC_PACKAGE_PATH=").append(quote("$runtimePrefix/usr/lib/ghc-9.8.2/lib/package.conf.d")).append("; ")
                     }
                     "lua" -> environment.append("export LUA_PATH=").append(quote("$runtimePrefix/share/lua/5.4/?.lua;$runtimePrefix/share/lua/5.4/?/init.lua;;")).append("; export LUA_CPATH=").append(quote("$runtimePrefix/lib/lua/5.4/?.so;;")).append("; ")
                 }

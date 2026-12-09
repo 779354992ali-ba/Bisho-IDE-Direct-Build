@@ -19,6 +19,12 @@ internal object RuntimePackPolicy {
         "bash" to "bin/bash",
         "dotnet" to "usr/bin/dotnet",
         "kotlin" to "kotlinc/bin/kotlinc",
+        "sql" to "usr/bin/sqlite3",
+        "r" to "usr/bin/Rscript",
+        "typescript" to "bin/tsc",
+        "powershell" to "usr/bin/pwsh",
+        "elixir" to "usr/lib/elixir/bin/elixir",
+        "haskell" to "usr/bin/runghc",
     )
 
     fun isApproved(runtimeId: String): Boolean = runtimeId in approvedCommands

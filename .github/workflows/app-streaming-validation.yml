@@ -7,6 +7,7 @@ on:
       - feature/python-editor-execution
       - feature/local-cloud-build-tabs
       - feature/local-build-progress-indicators
+      - feature/complete-arm64-language-runtimes
   pull_request:
 
 permissions:
@@ -91,15 +92,16 @@ jobs:
                   source = path.read_text()
               except (OSError, UnicodeError):
                   continue
-              if mirror in source:
-                  continue
-              if "mavenCentral()" not in source:
-                  continue
               if path.suffix == ".kts":
                   entry = f'maven {{ url = uri("{mirror}") }}\n'
               else:
                   entry = f'maven {{ url "{mirror}" }}\n'
-              updated = source.replace("mavenCentral()", entry + "mavenCentral()")
+              updated = source
+              for repository in ("gradlePluginPortal()", "mavenCentral()"):
+                  if repository in updated:
+                      before = updated.split(repository, 1)[0]
+                      if mirror not in before:
+                          updated = updated.replace(repository, entry + repository, 1)
               if updated != source:
                   path.write_text(updated)
                   changed += 1
@@ -192,9 +194,10 @@ jobs:
           # and Flutter's included Gradle build. The previous conditional skipped
           # this when Flutter already had a pluginManagement block.
           python3 - <<'PY'
+          import os
           from pathlib import Path
           root = Path("android")
-          flutter_gradle = Path("$FLUTTER_ROOT/packages/flutter_tools/gradle")
+          flutter_gradle = Path(os.environ["FLUTTER_ROOT"]) / "packages/flutter_tools/gradle"
           mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
           files = list(root.rglob("*.gradle")) + list(root.rglob("*.gradle.kts"))
           files += list(flutter_gradle.rglob("*.gradle")) + list(flutter_gradle.rglob("*.gradle.kts"))
@@ -204,15 +207,16 @@ jobs:
                   source = path.read_text()
               except (OSError, UnicodeError):
                   continue
-              if mirror in source:
-                  continue
-              if "mavenCentral()" not in source:
-                  continue
               if path.suffix == ".kts":
                   entry = f'maven {{ url = uri("{mirror}") }}\n'
               else:
                   entry = f'maven {{ url "{mirror}" }}\n'
-              updated = source.replace("mavenCentral()", entry + "mavenCentral()")
+              updated = source
+              for repository in ("gradlePluginPortal()", "mavenCentral()"):
+                  if repository in updated:
+                      before = updated.split(repository, 1)[0]
+                      if mirror not in before:
+                          updated = updated.replace(repository, entry + repository, 1)
               if updated != source:
                   path.write_text(updated)
                   changed += 1
@@ -255,6 +259,12 @@ jobs:
           VERSION_NAME="${VERSION_LINE%%+*}"
           VERSION_CODE="${VERSION_LINE##*+}"
           test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
+          # The installed user build is 379 (versionCode 1000379). Never publish
+          # a signed APK that would be rejected as a downgrade; release only 380+.
+          if (( VERSION_CODE <= 1000379 )); then
+            echo "Refusing release downgrade: source versionCode=$VERSION_CODE; installed baseline=1000379 (version 379). Bump pubspec.yaml to 1.0.380+1000380 after validation passes."
+            exit 1
+          fi
           echo "Expected release identity: com.bisho.myapp $VERSION_NAME ($VERSION_CODE)"
           # Pin the Android Gradle application identity directly from pubspec.yaml.
           export BISHO_VERSION_NAME="$VERSION_NAME"
