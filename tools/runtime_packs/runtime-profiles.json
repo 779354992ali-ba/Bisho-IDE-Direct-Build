@@ -355,7 +355,9 @@
       "args": [
         "--version"
       ],
-      "env": {}
+      "env": {
+        "LD_LIBRARY_PATH": "/usr/lib/ghc-9.8.2/lib/aarch64-linux-ghc-9.8.2"
+      }
     }
   ]
 }
