@@ -26,6 +26,7 @@ on:
           - typescript
           - powershell
           - elixir
+          - haskell
           - kotlin
           - lua
 permissions:
