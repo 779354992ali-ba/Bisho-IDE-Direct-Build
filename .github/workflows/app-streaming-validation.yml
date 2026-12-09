@@ -259,6 +259,12 @@ jobs:
           VERSION_NAME="${VERSION_LINE%%+*}"
           VERSION_CODE="${VERSION_LINE##*+}"
           test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
+          # The installed user build is 379 (versionCode 1000379). Never publish
+          # a signed APK that would be rejected as a downgrade; release only 380+.
+          if (( VERSION_CODE <= 1000379 )); then
+            echo "Refusing release downgrade: source versionCode=$VERSION_CODE; installed baseline=1000379 (version 379). Bump pubspec.yaml to 1.0.380+1000380 after validation passes."
+            exit 1
+          fi
           echo "Expected release identity: com.bisho.myapp $VERSION_NAME ($VERSION_CODE)"
           # Pin the Android Gradle application identity directly from pubspec.yaml.
           export BISHO_VERSION_NAME="$VERSION_NAME"
