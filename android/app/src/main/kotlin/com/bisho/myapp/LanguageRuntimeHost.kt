@@ -57,6 +57,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "typescript" to PackSpec("5.9.3", "bin/tsc"),
         "powershell" to PackSpec("7.5.5", "usr/bin/pwsh"),
         "elixir" to PackSpec("1.20.4", "usr/lib/elixir/bin/elixir"),
+        "haskell" to PackSpec("9.8.2", "usr/bin/runghc"),
     )
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
@@ -76,7 +77,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "r" to Spec(emptyList(), "Rscript --version", "GPL-2.0-only OR GPL-3.0-only"),
         "typescript" to Spec(emptyList(), "tsc --version", "Apache-2.0"),
         "powershell" to Spec(emptyList(), "pwsh --version", "MIT"),
-        "elixir" to Spec(emptyList(), "elixir --version", "Apache-2.0")
+        "elixir" to Spec(emptyList(), "elixir --version", "Apache-2.0"),
+        "haskell" to Spec(emptyList(), "ghc --version", "BSD-3-Clause")
     )
 
     fun isRuntimePackInstalled(runtimeId: String): Boolean {
@@ -129,6 +131,14 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         if (result.first != expected) {
             saveRuntimeState(id, "failed", "run", result.second.takeLast(3000))
             throw IllegalStateException("فشل اختبار تشغيل $id (رمز ${result.first}).\n${result.second.takeLast(5000)}")
+        }
+        if (id == "haskell") {
+            val probe = "printf 'main = print (6*7)\\n' > /tmp/bisho-haskell-verify.hs && runghc /tmp/bisho-haskell-verify.hs | grep -qx 42"
+            val compile = run(probe, 2, ensureApkState = false)
+            if (compile.first != 0) {
+                saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
+                throw IllegalStateException("فشل اختبار ترجمة وتشغيل Haskell على الجهاز.\\n${compile.second.takeLast(5000)}")
+            }
         }
         if (id == "elixir" && !result.second.contains("42")) {
             throw IllegalStateException("لم يُرجع اختبار Elixir النتيجة المتوقعة 42.")
@@ -631,6 +641,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "typescript" -> "ts"
             "powershell" -> "ps1"
             "elixir" -> "exs"
+            "haskell" -> "hs"
             else -> throw IllegalArgumentException("لا يوجد مشغل ملف معتمد لهذا المحرك.")
         }
         val javaType = if (runtimeId == "java") {
@@ -684,6 +695,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 }
                 "powershell" -> "pwsh -NoLogo -NoProfile -File " + quote(guestSource)
                 "elixir" -> quote("$runtimePrefix/usr/lib/elixir/bin/elixir") + " " + quote(guestSource)
+                "haskell" -> "runghc " + quote(guestSource)
                 "dotnet" -> {
                     val project = "/tmp/bisho-dotnet-" + java.util.UUID.randomUUID().toString().replace("-", "")
                     "mkdir -p " + quote(project) + " && cp " + quote(guestSource) + " " + quote(project + "/Program.cs") +
@@ -717,6 +729,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                     "r" -> environment.append("export R_HOME=").append(quote("$runtimePrefix/usr/lib/R")).append("; ")
                     "typescript" -> environment.append("export NODE_PATH=").append(quote("$runtimePrefix/lib/node_modules")).append("; ")
                     "powershell" -> environment.append("export DOTNET_ROOT=").append(quote("$runtimePrefix/usr/lib/dotnet")).append("; ")
+                    "haskell" -> {
+                        environment.append("export BISHO_GHC_LIBDIR=").append(quote("$runtimePrefix/usr/lib/ghc-9.8.2/lib")).append("; ")
+                        environment.append("export GHC_PACKAGE_PATH=").append(quote("$runtimePrefix/usr/lib/ghc-9.8.2/lib/package.conf.d")).append("; ")
+                    }
                     "lua" -> environment.append("export LUA_PATH=").append(quote("$runtimePrefix/share/lua/5.4/?.lua;$runtimePrefix/share/lua/5.4/?/init.lua;;")).append("; export LUA_CPATH=").append(quote("$runtimePrefix/lib/lua/5.4/?.so;;")).append("; ")
                 }
                 environment.append(command).toString()
