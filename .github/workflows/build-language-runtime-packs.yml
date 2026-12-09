@@ -1,4 +1,5 @@
 name: Build Bisho Language Runtime Packs
+# Keep Lua and the language matrix on the same pushed commit for atomic publication.
 
 on:
   workflow_dispatch:
