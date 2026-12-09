@@ -55,7 +55,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "sql" to PackSpec("3.53", "usr/bin/sqlite3"),
         "r" to PackSpec("4.5.2", "usr/bin/Rscript"),
         "typescript" to PackSpec("5.9.3", "bin/tsc"),
-        "sql" to PackSpec("3.53", "usr/bin/sqlite3"),
     )
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
