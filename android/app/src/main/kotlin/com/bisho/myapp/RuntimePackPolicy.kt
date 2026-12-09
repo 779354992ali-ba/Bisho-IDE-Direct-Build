@@ -23,6 +23,7 @@ internal object RuntimePackPolicy {
         "r" to "usr/bin/Rscript",
         "typescript" to "bin/tsc",
         "powershell" to "usr/bin/pwsh",
+        "elixir" to "usr/lib/elixir/bin/elixir",
     )
 
     fun isApproved(runtimeId: String): Boolean = runtimeId in approvedCommands
