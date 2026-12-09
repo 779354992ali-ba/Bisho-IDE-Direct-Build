@@ -24,7 +24,8 @@ on:
       - 'android/app/src/main/kotlin/com/bisho/myapp/**'
 
 concurrency:
-  group: bisho-runtime-pack-matrix-${{ github.ref }}
+  # Push and PR events for the same head branch share one concurrency lane.
+  group: bisho-runtime-pack-matrix-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
