@@ -27,6 +27,7 @@ SQLite/SQL is added as an ARM64/musl pack candidate. It remains unavailable in t
 - **TypeScript 5.9.3**: Alpine ARM64 `nodejs` + `npm`, with the architecture-independent TypeScript compiler installed into the isolated pack prefix. CI compiles and runs a typed sample; Android verification repeats the compile-and-run probe.
 - **PowerShell 7.5.5**: Alpine 3.23 `aarch64` package, with its `dotnet9-runtime` dependency and relocated `DOTNET_ROOT`; CI and Android verification execute a real PowerShell expression.
 - **Elixir 1.20.4 / Erlang OTP 27**: official OTP27 precompiled Elixir bundle paired with Alpine's native ARM64/musl `erlang27` package; CI and Android verification run a real Elixir expression.
-- Other entries (Dart, Swift, Haskell, Julia) remain gated. They need independently verified ARM64/musl packages or a reproducible source build; do not promote them based only on a catalog entry or a glibc/x86_64 package.
+- **Haskell GHC 9.8.2 + Cabal**: Alpine 3.23 aarch64 packages; the GHC package expands to about 1.1 GiB, so installation remains optional and is guarded by the app's live free-space preflight. CI and Android verification compile and run a Haskell sample.
+- Other entries (Dart, Swift, Julia) remain gated. They need independently verified ARM64/musl packages or a reproducible source build; do not promote them based only on a catalog entry or a glibc/x86_64 package.
 
 Neither pack changes the existing Linux/PRoot engine or the Flutter build engine.
