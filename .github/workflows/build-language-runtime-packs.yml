@@ -68,6 +68,10 @@ jobs:
             sh -ec '
               apk add --no-cache python3 tar curl unzip strace
               for runtime in $RUNTIMES; do
+                # Kotlin uses its dedicated SDK packager, not the Alpine APK profile builder.
+                if [ "$runtime" = "kotlin" ]; then
+                  continue
+                fi
                 echo "===== Building runtime: $runtime ====="
                 sh tools/runtime_packs/build_apk_runtime_pack.sh "$runtime"
               done
