@@ -683,7 +683,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                     "mkdir -p " + quote(outputDir) + " && tsc " + quote(guestSource) + " --target ES2020 --module commonjs --outDir " + quote(outputDir) + " && node " + quote(outputFile)
                 }
                 "powershell" -> "pwsh -NoLogo -NoProfile -File " + quote(guestSource)
-                "elixir" -> "elixir " + quote(guestSource)
+                "elixir" -> quote("$runtimePrefix/usr/lib/elixir/bin/elixir") + " " + quote(guestSource)
                 "dotnet" -> {
                     val project = "/tmp/bisho-dotnet-" + java.util.UUID.randomUUID().toString().replace("-", "")
                     "mkdir -p " + quote(project) + " && cp " + quote(guestSource) + " " + quote(project + "/Program.cs") +
