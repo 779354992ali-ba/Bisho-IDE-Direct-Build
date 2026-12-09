@@ -298,7 +298,9 @@
         "userspace-rcu",
         "zlib",
         "icu-libs",
-        "musl-utils"
+        "musl-utils",
+        "dotnet9-host",
+        "dotnet9-runtime"
       ],
       "command": "/usr/bin/pwsh",
       "extensions": [
