@@ -58,7 +58,10 @@ if [ "$ID" = "typescript" ]; then
   rm -rf "$ROOT/tmp/bisho-npm-home" "$ROOT/tmp/bisho-npm-cache"
 fi
 if [ "$ID" = "r" ]; then
-  chroot "$ROOT" /usr/bin/env R_HOME=/usr/lib/R /usr/bin/Rscript -e 'stopifnot(6*7 == 42); cat("R runtime OK\\n")'
+  # R needs a writable sticky temporary directory even in a minimal chroot.
+  mkdir -p "$ROOT/tmp"
+  chmod 1777 "$ROOT/tmp"
+  chroot "$ROOT" /usr/bin/env R_HOME=/usr/lib/R TMPDIR=/tmp /usr/bin/Rscript -e 'stopifnot(6*7 == 42); cat("R runtime OK\\n")'
 fi
 
 # Capture the exact resolved package versions before removing build-time APK state.
