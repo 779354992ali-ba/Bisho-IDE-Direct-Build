@@ -107,7 +107,15 @@ if [ "$ID" = "powershell" ]; then
     echo "--- dynamic dependencies ---"; ldd /usr/lib/powershell/pwsh 2>&1 || true
     echo "--- isolated native launcher probe ---"; /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin SHELL=/bin/sh TERM=dumb HOME=/tmp/dotnet-home DOTNET_ROOT=/usr/lib/dotnet /usr/bin/pwsh -NoLogo -NoProfile -Command "Write-Output (6*7)" 2>&1 || true
   '
-  echo "===== End PowerShell runtime layout ====="
+  echo "===== PowerShell file-system trace ====="
+  strace -f -qq -s 256 -e trace=%file -o "$WORK/pwsh-files.trace" \
+    chroot "$ROOT" /usr/bin/env -i \
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+      SHELL=/bin/sh TERM=dumb HOME=/tmp/dotnet-home DOTNET_ROOT=/usr/lib/dotnet \
+      /usr/bin/pwsh -NoLogo -NoProfile -Command "Write-Output (6*7)" || true
+  echo "--- PowerShell missing/denied file probes ---"
+  grep -E 'ENOENT|EACCES|EPERM' "$WORK/pwsh-files.trace" | tail -n 120 || true
+  echo "===== End PowerShell file-system trace ====="
 fi
 
 # Smoke-test in the isolated root, preserving arguments exactly.
