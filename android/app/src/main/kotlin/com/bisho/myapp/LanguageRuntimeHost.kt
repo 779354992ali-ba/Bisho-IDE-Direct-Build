@@ -56,6 +56,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "r" to PackSpec("4.5.2", "usr/bin/Rscript"),
         "typescript" to PackSpec("5.9.3", "bin/tsc"),
         "powershell" to PackSpec("7.5.5", "usr/bin/pwsh"),
+        "elixir" to PackSpec("1.20.4", "usr/lib/elixir/bin/elixir"),
     )
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
@@ -74,7 +75,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         "bash" to Spec(listOf("bash"), "bash --version", "GPL-3.0-or-later"),
         "r" to Spec(emptyList(), "Rscript --version", "GPL-2.0-only OR GPL-3.0-only"),
         "typescript" to Spec(emptyList(), "tsc --version", "Apache-2.0"),
-        "powershell" to Spec(emptyList(), "pwsh --version", "MIT")
+        "powershell" to Spec(emptyList(), "pwsh --version", "MIT"),
+        "elixir" to Spec(emptyList(), "elixir --version", "Apache-2.0")
     )
 
     fun isRuntimePackInstalled(runtimeId: String): Boolean {
@@ -127,6 +129,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         if (result.first != expected) {
             saveRuntimeState(id, "failed", "run", result.second.takeLast(3000))
             throw IllegalStateException("فشل اختبار تشغيل $id (رمز ${result.first}).\n${result.second.takeLast(5000)}")
+        }
+        if (id == "elixir" && !result.second.contains("42")) {
+            throw IllegalStateException("لم يُرجع اختبار Elixir النتيجة المتوقعة 42.")
         }
         if (id == "powershell" && !result.second.contains("42")) {
             throw IllegalStateException("لم يُرجع اختبار PowerShell النتيجة المتوقعة 42.")
@@ -625,6 +630,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "r" -> "r"
             "typescript" -> "ts"
             "powershell" -> "ps1"
+            "elixir" -> "exs"
             else -> throw IllegalArgumentException("لا يوجد مشغل ملف معتمد لهذا المحرك.")
         }
         val javaType = if (runtimeId == "java") {
@@ -677,6 +683,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                     "mkdir -p " + quote(outputDir) + " && tsc " + quote(guestSource) + " --target ES2020 --module commonjs --outDir " + quote(outputDir) + " && node " + quote(outputFile)
                 }
                 "powershell" -> "pwsh -NoLogo -NoProfile -File " + quote(guestSource)
+                "elixir" -> "elixir " + quote(guestSource)
                 "dotnet" -> {
                     val project = "/tmp/bisho-dotnet-" + java.util.UUID.randomUUID().toString().replace("-", "")
                     "mkdir -p " + quote(project) + " && cp " + quote(guestSource) + " " + quote(project + "/Program.cs") +
