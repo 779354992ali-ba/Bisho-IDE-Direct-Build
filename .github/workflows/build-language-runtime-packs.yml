@@ -33,31 +33,53 @@ permissions:
 
 jobs:
   build-all-runtimes:
+    name: Build runtime group ${{ matrix.group }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 120
+    timeout-minutes: ${{ matrix.group == 'haskell' && 360 || 90 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: core-a
+            runtimes: "python node java php ruby"
+          - group: core-b
+            runtimes: "go rust clang perl bash"
+          - group: core-c
+            runtimes: "dotnet sql r typescript"
+          - group: extended
+            runtimes: "powershell elixir"
+          - group: haskell
+            runtimes: "haskell"
+          - group: kotlin
+            runtimes: "kotlin"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Build all isolated ARM64 runtime packs
+      - name: Build isolated ARM64 runtime packs
+        env:
+          RUNTIMES: ${{ matrix.runtimes }}
         run: |
-          docker run --rm --privileged \
-            -e GITHUB_SHA="$GITHUB_SHA" \
-            -v "$GITHUB_WORKSPACE:/work" \
-            -w /work \
-            alpine:3.23 \
+          docker run --rm --privileged \\
+            -e GITHUB_SHA="$GITHUB_SHA" \\
+            -e RUNTIMES="$RUNTIMES" \\
+            -v "$GITHUB_WORKSPACE:/work" \\
+            -w /work \\
+            alpine:3.23 \\
             sh -ec '
               apk add --no-cache python3 tar curl unzip strace
-              for runtime in python node java php ruby go rust clang perl bash dotnet sql r typescript powershell elixir haskell; do
+              for runtime in $RUNTIMES; do
                 echo "===== Building runtime: $runtime ====="
                 sh tools/runtime_packs/build_apk_runtime_pack.sh "$runtime"
               done
-              echo "===== Building Kotlin 2.5.0 ====="
-              sh tools/runtime_packs/build_kotlin_pack.sh
+              if [ "$RUNTIMES" = "kotlin" ]; then
+                echo "===== Building Kotlin 2.5.0 ====="
+                sh tools/runtime_packs/build_kotlin_pack.sh
+              fi
             '
-      - name: Upload all validated language runtime packs
+      - name: Upload validated runtime group
         uses: actions/upload-artifact@v4
         with:
-          name: bisho-runtime-all-android-arm64-musl
+          name: bisho-runtime-${{ matrix.group }}-android-arm64-musl
           path: |
             dist/runtime-packs/*.tar.gz
             dist/runtime-packs/runtime-manifest-*.json
@@ -100,7 +122,7 @@ jobs:
       - name: Download language runtime artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: bisho-runtime-all-android-arm64-musl
+          pattern: bisho-runtime-*-android-arm64-musl
           path: dist/runtime-packs
           merge-multiple: true
           run-id: ${{ github.run_id }}
