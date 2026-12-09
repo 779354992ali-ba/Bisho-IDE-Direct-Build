@@ -278,6 +278,28 @@
         "--version"
       ],
       "env": {}
+    },
+    {
+      "id": "powershell",
+      "display_name": "PowerShell 7.5.5",
+      "version": "7.5.5",
+      "packages": [
+        "busybox",
+        "powershell"
+      ],
+      "command": "/usr/bin/pwsh",
+      "extensions": [
+        ".ps1"
+      ],
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-Command",
+        "Write-Output (6*7)"
+      ],
+      "env": {
+        "DOTNET_ROOT": "/usr/lib/dotnet"
+      }
     }
   ]
 }
