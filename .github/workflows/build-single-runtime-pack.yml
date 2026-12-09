@@ -80,7 +80,7 @@ jobs:
           docker run --rm --privileged \
             -e GITHUB_SHA="$GITHUB_SHA" -e RUNTIME_ID="$RUNTIME_ID" \
             -v "$GITHUB_WORKSPACE:/work" -w /work alpine:3.23 sh -ec '
-              apk add --no-cache python3 tar curl unzip
+              apk add --no-cache python3 tar curl unzip strace
               case "$RUNTIME_ID" in
                 kotlin) sh tools/runtime_packs/build_kotlin_pack.sh ;;
                 lua) sh tools/runtime_packs/build_lua_pack.sh ;;
