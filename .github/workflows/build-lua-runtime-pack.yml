@@ -20,6 +20,7 @@ on:
     branches:
       - feature/runtime-packs-architecture
       - feature/python-runtime-pack
+      - feature/runtime-packs-eight-language-rollout
     paths:
       - "tools/runtime_packs/**"
       - ".github/workflows/build-lua-runtime-pack.yml"
