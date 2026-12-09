@@ -110,6 +110,7 @@ internal object RuntimeSmokeTests {
         "zsh" to Pair("zsh -c 'echo \\$((6*7))' | grep -qx 42", "run"),
         "erlang" to Pair("erl -noshell -eval 'io:format(\"~p~n\",[6*7]),halt().' | grep -qx 42", "run"),
         "elixir" to Pair("elixir -e 'IO.puts(6*7)' | grep -qx 42", "run"),
+        "haskell" to Pair("printf 'main = print (6*7)\\n' > main.hs && runghc main.hs | grep -qx 42", "run"),
         "ocaml" to Pair("printf 'print_int (6*7);;\\n' > t.ml && ocaml t.ml | grep -qx 42", "run"),
         "nim" to Pair("printf 'echo 6*7\\n' > t.nim && nim c -r --hints:off --nimcache:/tmp/bisho-t/nc t.nim | grep -qx 42", "run"),
         "zig" to Pair("printf 'const std = @import(\"std\");\\npub fn main() void { std.debug.print(\"{d}\\\\n\", .{6*7}); }\\n' > t.zig && ZIG_GLOBAL_CACHE_DIR=/tmp/bisho-t/zc ZIG_LOCAL_CACHE_DIR=/tmp/bisho-t/zl zig run t.zig 2>&1 | grep -qx 42", "run"),
