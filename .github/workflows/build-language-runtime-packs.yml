@@ -3,6 +3,15 @@ name: Build Bisho Language Runtime Packs
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - feature/complete-arm64-language-runtimes
+    paths:
+      - 'tools/runtime_packs/**'
+      - '.github/workflows/build-language-runtime-packs.yml'
+      - 'lib/core/services/language_runtime_catalog.dart'
+      - 'lib/core/services/language_runtime_pack_service.dart'
+      - 'android/app/src/main/kotlin/com/bisho/myapp/**'
   push:
     branches:
       - feature/complete-arm64-language-runtimes
@@ -58,7 +67,7 @@ jobs:
 
   publish-runtime-release:
     needs: build-all-runtimes
-    if: (github.event_name == 'push' && (github.ref == 'refs/heads/feature/runtime-packs-architecture' || github.ref == 'refs/heads/feature/python-runtime-pack' || github.ref == 'refs/heads/feature/runtime-packs-eight-language-rollout')) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/python-runtime-pack' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: (github.event_name == 'push' && (github.ref == 'refs/heads/feature/runtime-packs-architecture' || github.ref == 'refs/heads/feature/python-runtime-pack' || github.ref == 'refs/heads/feature/runtime-packs-eight-language-rollout')) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/runtime-packs-eight-language-rollout' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
