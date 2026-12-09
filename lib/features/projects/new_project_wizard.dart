@@ -150,12 +150,26 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
 
   List<String> get _availableTemplates {
     switch (_selectedLanguage) {
-      case 'Flutter': return const ['basic', 'multi_page', 'login', 'firebase', 'multilingual'];
-      case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
+      case 'Flutter':
+        return const [
+          'basic', 'multi_page', 'login', 'firebase', 'multilingual',
+          'dashboard', 'todo',
+        ];
+      case 'HTML':
+        return const ['basic', 'multi_page', 'dashboard', 'landing', 'portfolio'];
+      case 'JavaScript':
+      case 'TypeScript':
+      case 'CSS':
         return const ['basic', 'multi_page', 'dashboard'];
-      case 'Python': return const ['basic', 'cli', 'flask', 'fastapi'];
-      case 'Java': case 'Kotlin': return const ['basic', 'multi_file', 'android'];
-      default: return const ['basic', 'multi_file'];
+      case 'Python':
+        return const [
+          'basic', 'cli', 'flask', 'fastapi', 'automation', 'data_science',
+        ];
+      case 'Java':
+      case 'Kotlin':
+        return const ['basic', 'multi_file', 'android'];
+      default:
+        return const ['basic', 'multi_file'];
     }
   }
 
@@ -165,6 +179,8 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
       'firebase': 'Firebase', 'multilingual': 'متعدد اللغات',
       'dashboard': 'لوحة تحكم', 'cli': 'سطر أوامر', 'flask': 'Flask',
       'fastapi': 'FastAPI', 'multi_file': 'متعدد الملفات', 'android': 'Android',
+      'todo': 'إدارة المهام', 'landing': 'صفحة هبوط', 'portfolio': 'معرض أعمال',
+      'automation': 'أتمتة المهام', 'data_science': 'تحليل البيانات',
     };
     return labels[value] ?? value;
   }
@@ -1463,6 +1479,120 @@ void main() {
           files['lib/l10n/app_en.arb'] = jsonEncode({'@@locale': 'en', 'appTitle': _projectName});
           files['lib/l10n/app_ar.arb'] = jsonEncode({'@@locale': 'ar', 'appTitle': _projectName});
           files['l10n.yaml'] = 'arb-dir: lib/l10n\ntemplate-arb-file: app_en.arb\noutput-localization-file: app_localizations.dart\n';
+        } else if (_selectedTemplate == 'dashboard') {
+          files['lib/main.dart'] = "import 'package:flutter/material.dart';\\nimport 'screens/dashboard_screen.dart';\\nvoid main() => runApp(const MaterialApp(home: DashboardScreen()));\\n";
+          files['lib/screens/dashboard_screen.dart'] = '''import 'package:flutter/material.dart';
+
+class DashboardScreen extends StatelessWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('$_projectName')),
+    body: GridView.count(
+      padding: const EdgeInsets.all(16),
+      crossAxisCount: 2,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      children: const [
+        _MetricCard(label: 'Projects', value: '12', icon: Icons.folder),
+        _MetricCard(label: 'Tasks', value: '28', icon: Icons.task_alt),
+        _MetricCard(label: 'Completed', value: '19', icon: Icons.check_circle),
+        _MetricCard(label: 'Updates', value: '4', icon: Icons.update),
+      ],
+    ),
+  );
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({required this.label, required this.value, required this.icon});
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 10),
+          Text(value, style: Theme.of(context).textTheme.headlineMedium),
+          Text(label),
+        ],
+      ),
+    ),
+  );
+}
+''';
+        } else if (_selectedTemplate == 'todo') {
+          files['lib/main.dart'] = "import 'package:flutter/material.dart';\\nimport 'screens/todo_screen.dart';\\nvoid main() => runApp(const MaterialApp(home: TodoScreen()));\\n";
+          files['lib/screens/todo_screen.dart'] = '''import 'package:flutter/material.dart';
+
+class TodoScreen extends StatefulWidget {
+  const TodoScreen({super.key});
+
+  @override
+  State<TodoScreen> createState() => _TodoScreenState();
+}
+
+class _TodoScreenState extends State<TodoScreen> {
+  final _input = TextEditingController();
+  final List<String> _tasks = ['Plan the project', 'Build the first screen'];
+
+  void _addTask() {
+    final value = _input.text.trim();
+    if (value.isEmpty) return;
+    setState(() {
+      _tasks.add(value);
+      _input.clear();
+    });
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('$_projectName · Tasks')),
+    body: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: _input,
+            onSubmitted: (_) => _addTask(),
+            decoration: InputDecoration(
+              labelText: 'New task',
+              suffixIcon: IconButton(
+                onPressed: _addTask,
+                icon: const Icon(Icons.add),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: _tasks.length,
+            itemBuilder: (context, index) => CheckboxListTile(
+              value: false,
+              title: Text(_tasks[index]),
+              onChanged: (checked) {
+                if (checked == true) setState(() => _tasks.removeAt(index));
+              },
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+''';
         }
         break;
       case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
@@ -1496,6 +1626,44 @@ void main() {
           files[entry] = 'import uvicorn\nfrom app.main import app\n\nif __name__ == "__main__":\n    uvicorn.run(app, host="127.0.0.1", port=8000)\n';
           files['requirements.txt'] = 'fastapi>=0.110,<1.0\nuvicorn[standard]>=0.27,<1.0\n';
           files['app/main.py'] = 'from fastapi import FastAPI\n\napp = FastAPI(title=${jsonEncode(_projectName)})\n\n@app.get("/")\ndef read_root():\n    return {"message": "Hello from $_projectName"}\n';
+        } else if (_selectedTemplate == 'automation') {
+          files[entry] = '''from src.tasks import create_report
+
+def main():
+    report = create_report("$_projectName")
+    print(report)
+
+if __name__ == "__main__":
+    main()
+''';
+          files['src/__init__.py'] = '';
+          files['src/tasks.py'] = '''from datetime import datetime
+
+def create_report(project_name: str) -> str:
+    return f"{project_name}: automation report created at {datetime.now():%Y-%m-%d %H:%M}"
+''';
+          files['tests/test_tasks.py'] = '''from src.tasks import create_report
+
+def test_create_report_contains_project_name():
+    assert '$_projectName' in create_report('$_projectName')
+''';
+        } else if (_selectedTemplate == 'data_science') {
+          files[entry] = '''import csv
+from pathlib import Path
+
+def main():
+    data_path = Path(__file__).parent / "data" / "sample.csv"
+    with data_path.open(newline="", encoding="utf-8") as source:
+        rows = list(csv.DictReader(source))
+    average = sum(float(row["value"]) for row in rows) / len(rows)
+    print(f"Loaded {len(rows)} records; average value: {average:.2f}")
+
+if __name__ == "__main__":
+    main()
+''';
+          files['data/sample.csv'] = 'day,value\nMon,12\nTue,18\nWed,15\nThu,21\nFri,24\n';
+          files['requirements.txt'] = '# This starter uses only the Python standard library.\n# Add pandas, numpy or matplotlib when you need them.\n';
+          files['README_DATA.md'] = 'Sample CSV analysis starter. Run with python main.py.\n';
         }
         break;
       case 'Java': case 'Kotlin':
