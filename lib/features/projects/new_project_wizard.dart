@@ -1480,7 +1480,7 @@ void main() {
           files['lib/l10n/app_ar.arb'] = jsonEncode({'@@locale': 'ar', 'appTitle': _projectName});
           files['l10n.yaml'] = 'arb-dir: lib/l10n\ntemplate-arb-file: app_en.arb\noutput-localization-file: app_localizations.dart\n';
         } else if (_selectedTemplate == 'dashboard') {
-          files['lib/main.dart'] = "import 'package:flutter/material.dart';\\nimport 'screens/dashboard_screen.dart';\\nvoid main() => runApp(const MaterialApp(home: DashboardScreen()));\\n";
+          files['lib/main.dart'] = "import 'package:flutter/material.dart';\nimport 'screens/dashboard_screen.dart';\nvoid main() => runApp(const MaterialApp(home: DashboardScreen()));\n";
           files['lib/screens/dashboard_screen.dart'] = '''import 'package:flutter/material.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -1528,7 +1528,7 @@ class _MetricCard extends StatelessWidget {
 }
 ''';
         } else if (_selectedTemplate == 'todo') {
-          files['lib/main.dart'] = "import 'package:flutter/material.dart';\\nimport 'screens/todo_screen.dart';\\nvoid main() => runApp(const MaterialApp(home: TodoScreen()));\\n";
+          files['lib/main.dart'] = "import 'package:flutter/material.dart';\nimport 'screens/todo_screen.dart';\nvoid main() => runApp(const MaterialApp(home: TodoScreen()));\n";
           files['lib/screens/todo_screen.dart'] = '''import 'package:flutter/material.dart';
 
 class TodoScreen extends StatefulWidget {
