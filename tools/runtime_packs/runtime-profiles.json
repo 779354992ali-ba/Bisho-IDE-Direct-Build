@@ -257,9 +257,7 @@
         "-e",
         "cat(6*7)"
       ],
-      "env": {
-        "R_HOME": "/opt/bisho/runtimes/r/4.5.2/usr/lib/R"
-      }
+      "env": {}
     },
     {
       "id": "typescript",
