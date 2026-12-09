@@ -153,7 +153,7 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
       case 'Flutter':
         return const [
           'basic', 'multi_page', 'login', 'firebase', 'multilingual',
-          'dashboard', 'todo',
+          'dashboard', 'todo', 'web_app',
         ];
       case 'HTML':
         return const ['basic', 'multi_page', 'dashboard', 'landing', 'portfolio'];
@@ -179,7 +179,8 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
       'firebase': 'Firebase', 'multilingual': 'متعدد اللغات',
       'dashboard': 'لوحة تحكم', 'cli': 'سطر أوامر', 'flask': 'Flask',
       'fastapi': 'FastAPI', 'multi_file': 'متعدد الملفات', 'android': 'Android',
-      'todo': 'إدارة المهام', 'landing': 'صفحة هبوط', 'portfolio': 'معرض أعمال',
+      'todo': 'إدارة المهام', 'web_app': 'تطبيق Flutter Web',
+      'landing': 'صفحة هبوط', 'portfolio': 'معرض أعمال',
       'automation': 'أتمتة المهام', 'data_science': 'تحليل البيانات',
     };
     return labels[value] ?? value;
@@ -1594,6 +1595,42 @@ class _TodoScreenState extends State<TodoScreen> {
 }
 ''';
         }
+        } else if (_selectedTemplate == 'web_app') {
+          files['web/index.html'] = '''<!DOCTYPE html>
+<html>
+<head>
+  <base href="\$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="$_projectName">
+  <meta name="theme-color" content="#6750A4">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>$_projectName</title>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
+''';
+          files['web/manifest.json'] = jsonEncode({
+            'name': _projectName,
+            'short_name': _projectName,
+            'start_url': '.',
+            'display': 'standalone',
+            'background_color': '#ffffff',
+            'theme_color': '#6750A4',
+            'description': _descriptionController.text.trim(),
+            'icons': [
+              {'src': 'favicon.svg', 'sizes': 'any', 'type': 'image/svg+xml'}
+            ],
+          });
+          files['web/favicon.svg'] = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="16" fill="#6750A4"/>
+<path d="M18 20l-10 12 10 12m28-24l10 12-10 12M37 14L27 50" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+''';
         break;
       case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
         if (_selectedTemplate == 'multi_page') {
