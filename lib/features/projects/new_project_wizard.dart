@@ -545,6 +545,7 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
     if (lower.endsWith('.js')) return 'application/javascript';
     if (lower.endsWith('.ts')) return 'application/typescript';
     if (lower.endsWith('.html')) return 'text/html';
+    if (lower.endsWith('.svg')) return 'image/svg+xml';
     if (lower.endsWith('.css')) return 'text/css';
     if (lower.endsWith('.json')) return 'application/json';
     if (lower.endsWith('.xml')) return 'application/xml';
