@@ -99,12 +99,13 @@ if [ "$ID" = "powershell" ]; then
   echo "===== PowerShell runtime layout ====="
   chroot "$ROOT" /bin/sh -c '
     echo "--- launcher ---"; ls -la /usr/bin/pwsh /usr/lib/powershell /usr/lib/dotnet /usr/lib/dotnet/dotnet 2>&1 || true
-    echo "--- dotnet host tree ---"; find /usr/lib/dotnet -maxdepth 10 -ls 2>&1 || true
-    echo "--- hostfxr package files ---"; apk info -L dotnet9-hostfxr 2>&1 || true
+    echo "--- shell paths ---"; ls -l /bin/sh /bin/busybox /usr/bin/env /usr/bin/pwsh /usr/lib/powershell/pwsh 2>&1 || true
+    echo "--- shell link ---"; readlink /bin/sh 2>&1 || true
+    echo "--- dotnet host tree ---"; find /usr/lib/dotnet -maxdepth 10 -print 2>&1 || true
     echo "--- matching files ---"; find /usr -maxdepth 10 \( -name pwsh -o -name dotnet -o -name "libhostfxr.so" -o -name "libhostpolicy.so" \) -print 2>&1 || true
-    echo "--- dynamic dependencies ---"; ldd /usr/bin/pwsh 2>&1 || true
-    echo "--- dotnet info ---"; DOTNET_ROOT=/usr/lib/dotnet dotnet --info 2>&1 || true
-    echo "--- pwsh dll direct probe ---"; DOTNET_ROOT=/usr/lib/dotnet dotnet /usr/lib/powershell/pwsh.dll -NoLogo -NoProfile -Command "Write-Output (6*7)" 2>&1 || true
+    echo "--- PowerShell runtime config ---"; cat /usr/lib/powershell/pwsh.runtimeconfig.json 2>&1 || true
+    echo "--- dynamic dependencies ---"; ldd /usr/lib/powershell/pwsh 2>&1 || true
+    echo "--- isolated native launcher probe ---"; /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin SHELL=/bin/sh TERM=dumb HOME=/tmp/dotnet-home DOTNET_ROOT=/usr/lib/dotnet /usr/bin/pwsh -NoLogo -NoProfile -Command "Write-Output (6*7)" 2>&1 || true
   '
   echo "===== End PowerShell runtime layout ====="
 fi
@@ -121,7 +122,14 @@ if profile["id"] == "powershell":
     (pathlib(root) / "tmp/dotnet-home").mkdir(parents=True, exist_ok=True)
 env_args = [f"{key}={value}" for key, value in env.items()]
 # Enter the staged root before chroot; otherwise the inherited GitHub runner workspace cwd is outside the chroot and PowerShell fails during startup with ENOENT.
-result = subprocess.run(["chroot", root, "/usr/bin/env", *env_args, command, *profile["args"]], cwd=root)
+# Start from a clean environment: GitHub runner SHELL/PATH values refer to the host,
+# not to executables inside this isolated Alpine root. PowerShell requires a valid
+# in-root SHELL when initializing its Unix host.
+env.setdefault("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+if profile["id"] == "powershell":
+    env.setdefault("SHELL", "/bin/sh")
+    env.setdefault("TERM", "dumb")
+result = subprocess.run(["chroot", root, "/usr/bin/env", "-i", *env_args, command, *profile["args"]], cwd=root)
 print("BISHO_SMOKE_EXIT", result.returncode)
 raise SystemExit(0)
 PYSMOKE
