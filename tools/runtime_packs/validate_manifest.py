@@ -21,7 +21,7 @@ def validate(data: dict) -> None:
         fail(f"missing fields: {', '.join(sorted(missing))}")
     if data["schema_version"] != 1:
         fail("unsupported schema_version")
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,31}", data["runtime_id"]):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", data["runtime_id"]):
         fail("invalid runtime_id")
     if data["platform"] != {"os": "android-linux", "architecture": "aarch64"}:
         fail("only android-linux/aarch64 packs are accepted in v1")
