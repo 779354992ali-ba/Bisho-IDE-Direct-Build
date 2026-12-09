@@ -99,9 +99,12 @@ if [ "$ID" = "powershell" ]; then
   echo "===== PowerShell runtime layout ====="
   chroot "$ROOT" /bin/sh -c '
     echo "--- launcher ---"; ls -la /usr/bin/pwsh /usr/lib/powershell /usr/lib/dotnet /usr/lib/dotnet/dotnet 2>&1 || true
-    echo "--- matching files ---"; find /usr -maxdepth 5 \( -name pwsh -o -name dotnet -o -name "libhostfxr.so" -o -name "libhostpolicy.so" \) -print 2>&1 || true
+    echo "--- dotnet host tree ---"; find /usr/lib/dotnet -maxdepth 10 -ls 2>&1 || true
+    echo "--- hostfxr package files ---"; apk info -L dotnet9-hostfxr 2>&1 || true
+    echo "--- matching files ---"; find /usr -maxdepth 10 \( -name pwsh -o -name dotnet -o -name "libhostfxr.so" -o -name "libhostpolicy.so" \) -print 2>&1 || true
     echo "--- dynamic dependencies ---"; ldd /usr/bin/pwsh 2>&1 || true
     echo "--- dotnet info ---"; DOTNET_ROOT=/usr/lib/dotnet dotnet --info 2>&1 || true
+    echo "--- pwsh dll direct probe ---"; DOTNET_ROOT=/usr/lib/dotnet dotnet /usr/lib/powershell/pwsh.dll -NoLogo -NoProfile -Command "Write-Output (6*7)" 2>&1 || true
   '
   echo "===== End PowerShell runtime layout ====="
 fi
