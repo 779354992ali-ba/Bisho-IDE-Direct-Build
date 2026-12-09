@@ -117,6 +117,7 @@ internal object RuntimeSmokeTests {
         "prolog" to Pair("swipl -g 'X is 6*7, write(X), nl' -t halt | grep -qx 42", "run"),
         "r" to Pair("Rscript -e 'cat(6*7)' | grep -qx 42", "run"),
         "typescript" to Pair("printf 'const answer: number = 6*7; console.log(answer);\\n' > main.ts && tsc main.ts --target ES2020 --outDir out && node out/main.js | grep -qx 42", "run"),
+        "powershell" to Pair("pwsh -NoLogo -NoProfile -Command 'Write-Output (6*7)' | grep -qx 42", "run"),
         "dlang" to Pair("printf 'import std.stdio;\\nvoid main(){writeln(6*7);}\\n' > t.d && ldc2 -run t.d | grep -qx 42", "run"),
         "quickjs" to Pair("qjs -e 'console.log(6*7)' | grep -qx 42", "run"),
         "bash" to Pair("bash -c 'echo \\$((6*7))' | grep -qx 42", "run")
