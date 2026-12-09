@@ -36,7 +36,7 @@ jobs:
             alpine:3.23 \
             sh -ec '
               apk add --no-cache python3 tar curl unzip
-              for runtime in python node java php ruby go rust clang perl bash dotnet sql r typescript powershell elixir; do
+              for runtime in python node java php ruby go rust clang perl bash dotnet sql r typescript powershell elixir haskell; do
                 echo "===== Building runtime: $runtime ====="
                 sh tools/runtime_packs/build_apk_runtime_pack.sh "$runtime"
               done
@@ -114,8 +114,8 @@ jobs:
           tag = "runtime-packs-alpine-3.23-" + os.environ["HEAD_SHA"]
           base = "https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/" + tag
           manifests = sorted(root.glob("runtime-manifest-*.json"))
-          if len(manifests) != 18:
-              raise SystemExit(f"Expected 18 runtime manifests (Python + 10 language packs + SQL + R + TypeScript + PowerShell + Elixir + Lua + Kotlin), found {len(manifests)}")
+          if len(manifests) != 19:
+              raise SystemExit(f"Expected 19 runtime manifests (Python + 10 language packs + SQL + R + TypeScript + PowerShell + Elixir + Haskell + Lua + Kotlin), found {len(manifests)}")
           runtimes = {}
           for path in manifests:
               data = json.loads(path.read_text())
@@ -129,7 +129,7 @@ jobs:
                   "version": data["version"],
                   "archive_sha256": data["archive"]["sha256"]
               }
-          expected = {"python","lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet","sql","r","typescript","powershell","elixir","kotlin"}
+          expected = {"python","lua","node","java","php","ruby","go","rust","clang","perl","bash","dotnet","sql","r","typescript","powershell","elixir","haskell","kotlin"}
           if set(runtimes) != expected:
               raise SystemExit(f"Runtime catalog mismatch: missing={sorted(expected-set(runtimes))}, extra={sorted(set(runtimes)-expected)}")
           (root / "runtime-catalog.json").write_text(json.dumps({
