@@ -589,6 +589,59 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     });
   }
 
+  /// Clears stale origin-scoped WebView state before opening a new local Flutter
+  /// preview. The preview server reuses 127.0.0.1:41739, so an old service
+  /// worker can otherwise answer a JavaScript request with a cached HTML shell.
+  Future<void> _loadFreshFlutterPreview(
+    WebViewController controller,
+    String url,
+  ) async {
+    final origin = Uri.parse(url);
+    await controller.clearCache();
+    await controller.clearLocalStorage();
+
+    // Use an in-origin document without requesting the preview app itself. This
+    // gives JavaScript access to unregister service workers for this exact
+    // localhost origin before the real app is loaded.
+    await controller.loadHtmlString(
+      '<!doctype html><html><head><meta name="viewport" '
+      'content="width=device-width,initial-scale=1"></head><body></body></html>',
+      baseUrl: origin.toString(),
+    );
+    try {
+      await controller.runJavaScriptReturningResult(r'''
+        (async () => {
+          const registrations = 'serviceWorker' in navigator
+            ? await navigator.serviceWorker.getRegistrations()
+            : [];
+          await Promise.all(registrations.map((item) => item.unregister()));
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((key) => caches.delete(key)));
+          }
+          return 'service workers unregistered; Cache Storage cleared';
+        })()
+      ''');
+    } catch (error) {
+      // Continue: some WebView providers disable service-worker APIs. The
+      // ordinary WebView HTTP cache is still cleared above.
+      if (mounted) {
+        setState(() {
+          _webPreviewLog = _appendPreviewDiagnostic(
+            _webPreviewLog,
+            'تعذر تنظيف Service Worker/Cache Storage: $error',
+          );
+        });
+      }
+    }
+
+    final freshUri = origin.replace(queryParameters: {
+      ...origin.queryParameters,
+      'bisho_preview_session': DateTime.now().microsecondsSinceEpoch.toString(),
+    });
+    await controller.loadRequest(freshUri);
+  }
+
   Future<void> _restoreFlutterWebPreview() async {
     try {
       final state = await _localBuildRunner.webPreviewState();
@@ -640,7 +693,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           }
         });
       });
-      await controller.loadRequest(Uri.parse(url));
+      await _loadFreshFlutterPreview(controller, url);
       if (!mounted) {
         await _localBuildRunner.pauseWebPreview();
         return;
@@ -726,7 +779,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           }
         });
       });
-      await controller.loadRequest(Uri.parse(url));
+      await _loadFreshFlutterPreview(controller, url);
       if (!mounted) {
         await _localBuildRunner.stopWebPreview();
         await _localBuildRunner.removeStagedProject(stagedPath);
