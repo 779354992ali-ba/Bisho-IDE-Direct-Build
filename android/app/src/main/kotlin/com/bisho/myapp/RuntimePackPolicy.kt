@@ -22,6 +22,7 @@ internal object RuntimePackPolicy {
         "sql" to "usr/bin/sqlite3",
         "r" to "usr/bin/Rscript",
         "typescript" to "bin/tsc",
+        "powershell" to "usr/bin/pwsh",
     )
 
     fun isApproved(runtimeId: String): Boolean = runtimeId in approvedCommands
