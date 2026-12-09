@@ -285,7 +285,19 @@
       "version": "7.5.5",
       "packages": [
         "busybox",
-        "powershell"
+        "powershell",
+        "ca-certificates",
+        "less",
+        "ncurses-terminfo-base",
+        "krb5-libs",
+        "libgcc",
+        "libintl",
+        "libssl3",
+        "libstdc++",
+        "tzdata",
+        "userspace-rcu",
+        "zlib",
+        "icu-libs"
       ],
       "command": "/usr/bin/pwsh",
       "extensions": [
