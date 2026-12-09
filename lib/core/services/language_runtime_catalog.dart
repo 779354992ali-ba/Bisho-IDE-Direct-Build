@@ -42,6 +42,8 @@ class LanguageRuntimeCatalog {
     LanguageRuntimeDescriptor(id:'elixir',name:'Elixir',description:'لغة Elixir مع Erlang/OTP لتطبيقات التزامن والخدمات؛ قيد تجهيز حزمة musl.',estimatedSize:'90–180 MB',state:RuntimeReleaseState.preparing),
     LanguageRuntimeDescriptor(id:'haskell',name:'Haskell (GHC)',description:'مترجم GHC وأدوات Cabal؛ يتطلب حزمة ARM64 متوافقة مع Alpine.',estimatedSize:'250–500 MB',state:RuntimeReleaseState.preparing),
     LanguageRuntimeDescriptor(id:'julia',name:'Julia',description:'بيئة Julia للحوسبة العلمية؛ يجري التحقق من توافق مكتبات ARM64.',estimatedSize:'150–300 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'r',name:'R 4.5.2',description:'بيئة R ARM64 لتحليل البيانات والإحصاء؛ الحزمة قيد اختبار التثبيت والتشغيل على الهاتف.',estimatedSize:'60–120 MB',state:RuntimeReleaseState.preparing,packageNames:['R'],license:'GPL-2.0-only OR GPL-3.0-only'),
+    LanguageRuntimeDescriptor(id:'typescript',name:'TypeScript 5.9.3',description:'مترجم TypeScript مع Node.js داخل حزمة ARM64 مستقلة؛ قيد اختبار التثبيت والتشغيل.',estimatedSize:'55–100 MB',state:RuntimeReleaseState.preparing,packageNames:['nodejs','npm','typescript'],license:'Apache-2.0'),
   ];
   static LanguageRuntimeDescriptor? byId(String id) {
     for (final runtime in runtimes) { if (runtime.id == id) return runtime; }
