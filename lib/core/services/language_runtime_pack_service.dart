@@ -23,6 +23,8 @@ class LanguageRuntimePackService {
     'dotnet',
     'kotlin',
     'sql',
+    'r',
+    'typescript',
   };
 
   static const _catalogUrl =
