@@ -153,23 +153,24 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
       case 'Flutter':
         return const [
           'basic', 'multi_page', 'login', 'firebase', 'multilingual',
-          'dashboard', 'todo', 'web_app',
+          'dashboard', 'todo', 'web_app', 'task_manager', 'expense_tracker', 'calculator',
         ];
       case 'HTML':
         return const ['basic', 'multi_page', 'dashboard', 'landing', 'portfolio'];
       case 'JavaScript':
       case 'TypeScript':
       case 'CSS':
-        return const ['basic', 'multi_page', 'dashboard'];
+        return const ['basic', 'multi_page', 'dashboard', 'landing', 'portfolio', 'task_manager', 'expense_tracker', 'calculator'];
       case 'Python':
         return const [
           'basic', 'cli', 'flask', 'fastapi', 'automation', 'data_science',
+          'task_manager', 'expense_tracker', 'calculator',
         ];
       case 'Java':
       case 'Kotlin':
-        return const ['basic', 'multi_file', 'android'];
+        return const ['basic', 'multi_file', 'android', 'task_manager', 'expense_tracker', 'calculator'];
       default:
-        return const ['basic', 'multi_file'];
+        return const ['basic', 'multi_file', 'task_manager', 'expense_tracker', 'calculator'];
     }
   }
 
@@ -182,6 +183,8 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
       'todo': 'إدارة المهام', 'web_app': 'تطبيق Flutter Web',
       'landing': 'صفحة هبوط', 'portfolio': 'معرض أعمال',
       'automation': 'أتمتة المهام', 'data_science': 'تحليل البيانات',
+      'task_manager': 'تطبيق إدارة المهام', 'expense_tracker': 'متتبع المصروفات',
+      'calculator': 'آلة حاسبة متكاملة',
     };
     return labels[value] ?? value;
   }
@@ -209,6 +212,13 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
     'Ruby',
     'XML',
     'YAML',
+    'PowerShell',
+    'Haskell',
+    'Julia',
+    'R',
+    'Elixir',
+    'Perl',
+    'Lua',
   ];
 
   String get _projectName => _nameController.text.trim();
@@ -283,6 +293,20 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
         return 'document.xml';
       case 'YAML':
         return 'config.yaml';
+      case 'PowerShell':
+        return 'main.ps1';
+      case 'Haskell':
+        return 'app/Main.hs';
+      case 'Julia':
+        return 'main.jl';
+      case 'R':
+        return 'main.R';
+      case 'Elixir':
+        return 'main.exs';
+      case 'Perl':
+        return 'main.pl';
+      case 'Lua':
+        return 'main.lua';
       default:
         return 'README.md';
     }
