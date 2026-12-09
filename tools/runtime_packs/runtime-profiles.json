@@ -299,23 +299,23 @@
         "zlib",
         "icu-libs",
         "musl-utils",
-        "dotnet9-runtime",
-        "dotnet-host",
-        "dotnet9-hostfxr"
+        "dotnet9-runtime"
       ],
-      "command": "/usr/lib/dotnet/dotnet",
+      "command": "/usr/bin/pwsh",
       "extensions": [
         ".ps1"
       ],
       "args": [
-        "/usr/lib/powershell/pwsh.dll",
         "-NoLogo",
         "-NoProfile",
         "-Command",
         "Write-Output (6*7)"
       ],
       "env": {
-        "DOTNET_ROOT": "/usr/lib/dotnet"
+        "DOTNET_ROOT": "/usr/lib/dotnet",
+        "SHELL": "/bin/sh",
+        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "TERM": "dumb"
       }
     },
     {
