@@ -101,9 +101,10 @@ import 'core/services/file_version_history.dart';
 const MethodChannel _appLifecycleChannel =
     MethodChannel('com.bisho.ide/app_lifecycle');
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await BishoThemeController.load();
+  // Render the first frame immediately; preferences load while the splash is visible.
+  unawaited(BishoThemeController.load());
   runApp(const BishoIDE());
 }
 
@@ -196,15 +197,15 @@ class _BishoSplashGateState extends State<_BishoSplashGate>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 450),
     )..forward();
     _scale = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
-    Future<void>.delayed(const Duration(milliseconds: 1450), () {
+    Future<void>.delayed(const Duration(milliseconds: 650), () {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         PageRouteBuilder<void>(
-          transitionDuration: const Duration(milliseconds: 850),
+          transitionDuration: const Duration(milliseconds: 300),
           pageBuilder: (_, __, ___) => const EditorScreen(),
           transitionsBuilder: (_, animation, __, child) => FadeTransition(
             opacity: animation,
@@ -1030,42 +1031,26 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       final savedUri = prefs.getString(_savedDirectoryUriKey);
+      if (savedUri == null || savedUri.isEmpty) return;
 
-      if (savedUri == null || savedUri.isEmpty) {
-        return;
-      }
-
-      final root = await safFiles.getItem(projectUri!);
-
-      if (root == null || !root.isDir) {
+      // Avoid recursively scanning a potentially huge project during startup.
+      // This URI is persisted only after selectCreationDirectory verifies it
+      // belongs to the active project; here we only re-check availability.
+      final savedDirectory = await safFiles.getItem(savedUri);
+      if (savedDirectory == null || !savedDirectory.isDir) {
         await _clearSavedDirectoryState();
         return;
       }
 
-      final tree = await collectSubtree(root);
-
-      _SafTreeEntry? matchingDirectory;
-
-      for (final entry in tree) {
-        if (entry.uri == savedUri && entry.isDir) {
-          matchingDirectory = entry;
-          break;
-        }
-      }
-
-      if (matchingDirectory == null) {
-        await _clearSavedDirectoryState();
-        return;
-      }
-
-      selectedDirectoryUri = matchingDirectory.uri;
-      selectedDirectoryName = matchingDirectory.name;
+      selectedDirectoryUri = savedDirectory.uri;
+      selectedDirectoryName = savedDirectory.name.isNotEmpty
+          ? savedDirectory.name
+          : (prefs.getString(_savedDirectoryNameKey) ?? '');
 
       await _saveSelectedDirectoryState();
     } catch (_) {
       selectedDirectoryUri = null;
       selectedDirectoryName = '';
-
       try {
         await _clearSavedDirectoryState();
       } catch (_) {}
