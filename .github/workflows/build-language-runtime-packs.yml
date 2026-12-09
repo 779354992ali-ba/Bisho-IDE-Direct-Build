@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/complete-arm64-language-runtimes
+      - feature/runtime-packs-eight-language-rollout
     paths:
       - 'tools/runtime_packs/**'
       - '.github/workflows/build-language-runtime-packs.yml'
@@ -56,7 +57,7 @@ jobs:
 
   publish-runtime-release:
     needs: build-all-runtimes
-    if: (github.event_name == 'push' && (github.ref == 'refs/heads/feature/runtime-packs-architecture' || github.ref == 'refs/heads/feature/python-runtime-pack')) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/python-runtime-pack' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: (github.event_name == 'push' && (github.ref == 'refs/heads/feature/runtime-packs-architecture' || github.ref == 'refs/heads/feature/python-runtime-pack' || github.ref == 'refs/heads/feature/runtime-packs-eight-language-rollout')) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/python-runtime-pack' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
