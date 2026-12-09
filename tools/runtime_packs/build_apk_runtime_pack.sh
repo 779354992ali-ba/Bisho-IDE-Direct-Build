@@ -46,7 +46,7 @@ if [ "$ID" = "haskell" ]; then
   # GHC smoke tests write a temporary source file inside the minimal chroot.
   mkdir -p "$ROOT/tmp"
   chmod 1777 "$ROOT/tmp"
-  chroot "$ROOT" /bin/sh -ec 'printf "main = print (6*7)\\n" > /tmp/bisho-haskell-smoke.hs; runghc /tmp/bisho-haskell-smoke.hs | grep -qx 42'
+  chroot "$ROOT" /usr/bin/env LD_LIBRARY_PATH=/usr/lib/ghc-9.8.2/lib/aarch64-linux-ghc-9.8.2 /bin/sh -ec 'printf "main = print (6*7)\\n" > /tmp/bisho-haskell-smoke.hs; runghc /tmp/bisho-haskell-smoke.hs | grep -qx 42'
 fi
 
 # TypeScript is architecture-independent npm code; install it into the isolated
