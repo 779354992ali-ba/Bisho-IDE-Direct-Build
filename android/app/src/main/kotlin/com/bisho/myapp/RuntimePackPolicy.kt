@@ -24,6 +24,7 @@ internal object RuntimePackPolicy {
         "typescript" to "bin/tsc",
         "powershell" to "usr/bin/pwsh",
         "elixir" to "usr/lib/elixir/bin/elixir",
+        "haskell" to "usr/bin/runghc",
     )
 
     fun isApproved(runtimeId: String): Boolean = runtimeId in approvedCommands
