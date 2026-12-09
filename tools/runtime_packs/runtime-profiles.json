@@ -297,7 +297,8 @@
         "tzdata",
         "userspace-rcu",
         "zlib",
-        "icu-libs"
+        "icu-libs",
+        "musl-utils"
       ],
       "command": "/usr/bin/pwsh",
       "extensions": [
