@@ -1910,7 +1910,7 @@ class _CalculatorHomeState extends State<CalculatorHome> {
       TextField(controller: b, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Second number')),
       DropdownButton<String>(value: op, items: const ['+', '-', '*', '/'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => op = v ?? '+')),
       FilledButton(onPressed: calculate, child: const Text('Calculate')),
-      Text('Result: $result'),
+      Text('Result: \$result'),
     ])),
   );
 }
@@ -2153,20 +2153,20 @@ fn main() { println!("{:?}", calculate(12.0, 8.0, '+')); println!("{:?}", calcul
         break;
       case 'PHP':
         files[entry] = isTasks ? '''<?php
-$tasks = [
+\$tasks = [
   ["title" => "Plan the project", "done" => false],
   ["title" => "Build the first feature", "done" => true],
 ];
-$tasks[] = ["title" => "Review the result", "done" => false];
-$tasks[0]["done"] = true;
-foreach ($tasks as $task) echo "[" . ($task["done"] ? "x" : " ") . "] " . $task["title"] . PHP_EOL;
+\$tasks[] = ["title" => "Review the result", "done" => false];
+\$tasks[0]["done"] = true;
+foreach (\$tasks as \$task) echo "[" . (\$task["done"] ? "x" : " ") . "] " . \$task["title"] . PHP_EOL;
 ''' : '''<?php
-function calculate(float $a, float $b, string $op): float {
-  switch ($op) {
-    case "+": return $a + $b;
-    case "-": return $a - $b;
-    case "*": return $a * $b;
-    case "/": if ($b == 0) throw new DivisionByZeroError(); return $a / $b;
+function calculate(float \$a, float \$b, string \$op): float {
+  switch (\$op) {
+    case "+": return \$a + \$b;
+    case "-": return \$a - \$b;
+    case "*": return \$a * \$b;
+    case "/": if (\$b == 0) throw new DivisionByZeroError(); return \$a / \$b;
     default: throw new InvalidArgumentException("Unsupported operator");
   }
 }
@@ -2180,7 +2180,7 @@ echo calculate(12, 4, "/") . PHP_EOL;
 };
 tasks.Add(("Review the result", false));
 tasks[0] = (tasks[0].Title, true);
-foreach (var task in tasks) Console.WriteLine($"[{(task.Done ? "x" : " ")}] {task.Title}");
+foreach (var task in tasks) Console.WriteLine(\$"[{(task.Done ? "x" : " ")}] {task.Title}");
 ''' : '''static double Calculate(double a, double b, char op) => op switch {
   '+' => a+b, '-' => a-b, '*' => a*b,
   '/' when b != 0 => a/b,
@@ -2213,22 +2213,22 @@ puts calculate(12, 4, "/")
 ''';
         break;
       case 'PowerShell':
-        files[entry] = isTasks ? '''$tasks = @(
-  [pscustomobject]@{ Title = 'Plan the project'; Done = $false },
-  [pscustomobject]@{ Title = 'Build the first feature'; Done = $true }
+        files[entry] = isTasks ? '''\$tasks = @(
+  [pscustomobject]@{ Title = 'Plan the project'; Done = \$false },
+  [pscustomobject]@{ Title = 'Build the first feature'; Done = \$true }
 )
-$tasks += [pscustomobject]@{ Title = 'Review the result'; Done = $false }
-$tasks[0].Done = $true
-$tasks | ForEach-Object {
-  $mark = if ($_.Done) { 'x' } else { ' ' }
-  Write-Output "[$mark] $($_.Title)"
+\$tasks += [pscustomobject]@{ Title = 'Review the result'; Done = \$false }
+\$tasks[0].Done = \$true
+\$tasks | ForEach-Object {
+  \$mark = if (\$_.Done) { 'x' } else { ' ' }
+  Write-Output "[\$mark] \$(\$_.Title)"
 }
-''' : '''function Calculate([double]$A, [double]$B, [string]$Operator) {
-  switch ($Operator) {
-    '+' { return $A + $B }
-    '-' { return $A - $B }
-    '*' { return $A * $B }
-    '/' { if ($B -eq 0) { throw 'Cannot divide by zero' }; return $A / $B }
+''' : '''function Calculate([double]\$A, [double]\$B, [string]\$Operator) {
+  switch (\$Operator) {
+    '+' { return \$A + \$B }
+    '-' { return \$A - \$B }
+    '*' { return \$A * \$B }
+    '/' { if (\$B -eq 0) { throw 'Cannot divide by zero' }; return \$A / \$B }
     default { throw 'Unsupported operator' }
   }
 }
@@ -2280,7 +2280,7 @@ println(calculate(12, 4, "/"))
       case 'R':
         files[entry] = isTasks ? '''tasks <- data.frame(title=c("Plan the project","Build the first feature"), done=c(FALSE,TRUE))
 tasks <- rbind(tasks, data.frame(title="Review the result", done=FALSE))
-tasks$done[1] <- TRUE
+tasks\$done[1] <- TRUE
 print(tasks)
 ''' : '''calculate <- function(a, b, operator) {
   if (operator == "+") return(a+b)
@@ -2321,18 +2321,18 @@ my @tasks = (
   { title => 'Build the first feature', done => 0 },
   { title => 'Review the result', done => 0 },
 );
-for my $task (@tasks) {
-  print '[', ($task->{done} ? 'x' : ' '), '] ', $task->{title}, "\\n";
+for my \$task (@tasks) {
+  print '[', (\$task->{done} ? 'x' : ' '), '] ', \$task->{title}, "\\n";
 }
 ''' : '''use strict;
 use warnings;
 sub calculate {
-  my ($a, $b, $op) = @_;
-  return $a+$b if $op eq '+';
-  return $a-$b if $op eq '-';
-  return $a*$b if $op eq '*';
-  die "Cannot divide by zero\\n" if $op eq '/' && $b == 0;
-  return $a/$b if $op eq '/';
+  my (\$a, \$b, \$op) = @_;
+  return \$a+\$b if \$op eq '+';
+  return \$a-\$b if \$op eq '-';
+  return \$a*\$b if \$op eq '*';
+  die "Cannot divide by zero\\n" if \$op eq '/' && \$b == 0;
+  return \$a/\$b if \$op eq '/';
   die "Unsupported operator\\n";
 }
 print calculate(12, 8, '+'), "\\n";
@@ -2366,7 +2366,7 @@ printf '[x] Plan the project\\n[ ] Build the first feature\\n[ ] Review the resu
 ''' : '''#!/usr/bin/env bash
 set -euo pipefail
 calculate() {
-  awk -v a="$1" -v op="$2" -v b="$3" 'BEGIN {
+  awk -v a="\$1" -v op="\$2" -v b="\$3" 'BEGIN {
     if (op == "/" && b == 0) exit 1
     if (op == "+") print a+b
     else if (op == "-") print a-b
