@@ -1611,6 +1611,77 @@ class _TodoScreenState extends State<TodoScreen> {
             files['src/dashboard.js'] = 'export function renderDashboard(root) {\n  root.innerHTML = \"<section><h1>Dashboard</h1><p>Welcome to your workspace.</p></section>\";\n}\n';
           }
           files['assets/css/dashboard.css'] = '.dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }\n';
+        } else if (_selectedTemplate == 'landing') {
+          files[entry] = '''<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$_projectName</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <header class="site-header"><a class="brand" href="#">$_projectName</a><a href="#features">Features</a></header>
+  <main class="hero">
+    <p class="eyebrow">A fresh start</p>
+    <h1>Build something meaningful.</h1>
+    <p class="intro">A clean, responsive landing page ready for your next idea.</p>
+    <a class="button" href="#features">Explore the project</a>
+  </main>
+  <section id="features" class="features"><h2>Designed to grow</h2><p>Organize your content, share your work, and keep improving.</p></section>
+</body>
+</html>
+''';
+          files['style.css'] = '''* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; color: #172033; background: #f5f7fb; }
+.site-header { display: flex; justify-content: space-between; padding: 20px 7%; background: white; }
+.brand { font-weight: 800; color: #4f46e5; text-decoration: none; }
+.hero { max-width: 850px; margin: 10vh auto; padding: 32px; text-align: center; }
+.eyebrow { color: #4f46e5; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
+h1 { font-size: clamp(2.4rem, 7vw, 5rem); margin: 12px 0; }
+.intro { color: #64748b; font-size: 1.15rem; }
+.button { display: inline-block; margin-top: 20px; padding: 13px 22px; border-radius: 12px; background: #4f46e5; color: white; text-decoration: none; }
+.features { max-width: 760px; margin: auto; padding: 28px; background: white; border-radius: 20px; }
+''';
+          files['script.js'] = '''document.querySelector('.button')?.addEventListener('click', () => {
+  console.log('Welcome to $_projectName');
+});
+''';
+        } else if (_selectedTemplate == 'portfolio') {
+          files[entry] = '''<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$_projectName · Portfolio</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <header><a class="brand" href="#">$_projectName</a><nav><a href="#work">Work</a><a href="#about">About</a><a href="mailto:hello@example.com">Contact</a></nav></header>
+  <main>
+    <section class="intro"><p>Designer · Developer · Creator</p><h1>Turning ideas into useful digital experiences.</h1><a href="#work">View selected work</a></section>
+    <section id="work" class="work"><article><span>01 / Web</span><h2>Product website</h2><p>A clear, responsive web experience.</p></article><article><span>02 / App</span><h2>Mobile workspace</h2><p>A focused interface for everyday work.</p></article><article><span>03 / Brand</span><h2>Visual identity</h2><p>A consistent system across platforms.</p></article></section>
+    <section id="about"><h2>About</h2><p>Replace this section with your story and experience.</p></section>
+  </main>
+</body>
+</html>
+''';
+          files['style.css'] = '''* { box-sizing: border-box; }
+body { margin: 0; background: #101827; color: #f8fafc; font-family: system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 22px 7%; border-bottom: 1px solid #263449; }
+header a { color: inherit; text-decoration: none; margin-left: 18px; }
+.brand { font-weight: 800; color: #67e8f9; }
+main { max-width: 1100px; margin: auto; padding: 36px 24px 80px; }
+.intro { padding: 9vh 0; max-width: 820px; }
+.intro p, .work span { color: #67e8f9; }
+h1 { font-size: clamp(2.5rem, 7vw, 5.5rem); line-height: 1.05; }
+.work { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+article { padding: 24px; background: #1c293b; border: 1px solid #34445c; border-radius: 16px; }
+#about { margin-top: 56px; color: #cbd5e1; }
+''';
+          files['script.js'] = "document.title = '$_projectName · Portfolio';\n";
         }
         break;
       case 'Python':
