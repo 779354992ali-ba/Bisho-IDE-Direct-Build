@@ -1595,7 +1595,6 @@ class _TodoScreenState extends State<TodoScreen> {
   );
 }
 ''';
-        }
         } else if (_selectedTemplate == 'web_app') {
           files['web/index.html'] = '''<!DOCTYPE html>
 <html>
