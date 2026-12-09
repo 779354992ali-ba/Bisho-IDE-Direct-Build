@@ -265,6 +265,7 @@
       "version": "5.9.3",
       "packages": [
         "busybox",
+        "ca-certificates-bundle",
         "nodejs",
         "npm"
       ],
