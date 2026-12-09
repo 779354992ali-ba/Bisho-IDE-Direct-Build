@@ -572,6 +572,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int activeIndex = 0;
   int nextTabId = 1;
   int _explorerRevision = 0;
+  final Map<String, Future<List<SafDocumentFile>>> _explorerDirectoryCache = {};
+  int _explorerDirectoryCacheRevision = -1;
   int _dashboardToolTab = 0;
   int _bottomNavigationIndex = 0;
   bool _showEditorWorkspace = false;
@@ -6195,10 +6197,33 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  Future<List<SafDocumentFile>> _explorerDirectoryFuture(
+    String directoryUri,
+  ) {
+    if (_explorerDirectoryCacheRevision != _explorerRevision) {
+      _explorerDirectoryCache.clear();
+      _explorerDirectoryCacheRevision = _explorerRevision;
+    }
+
+    if (!_explorerDirectoryCache.containsKey(directoryUri) &&
+        _explorerDirectoryCache.length >= 256) {
+      _explorerDirectoryCache.remove(_explorerDirectoryCache.keys.first);
+    }
+
+    return _explorerDirectoryCache.putIfAbsent(directoryUri, () async {
+      try {
+        return await safFiles.listDirectory(directoryUri);
+      } catch (_) {
+        _explorerDirectoryCache.remove(directoryUri);
+        rethrow;
+      }
+    });
+  }
+
   Widget buildExplorerNode(String directoryUri, int depth) {
     return FutureBuilder<List<SafDocumentFile>>(
       key: ValueKey('$_explorerRevision-$directoryUri'),
-      future: safFiles.listDirectory(directoryUri),
+      future: _explorerDirectoryFuture(directoryUri),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
