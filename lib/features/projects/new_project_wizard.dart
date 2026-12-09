@@ -1408,25 +1408,25 @@ description: ${jsonEncode(description)}
 ''';
         break;
       case 'PowerShell':
-        files[entry] = "Write-Output 'Hello from your PowerShell project.'\\n";
+        files[entry] = "Write-Output 'Hello from your PowerShell project.'\n";
         break;
       case 'Haskell':
-        files[entry] = 'module Main where\\nmain :: IO ()\\nmain = putStrLn "Hello from Haskell"\\n';
+        files[entry] = 'module Main where\nmain :: IO ()\nmain = putStrLn "Hello from Haskell"\n';
         break;
       case 'Julia':
-        files[entry] = 'println("Hello from Julia")\\n';
+        files[entry] = 'println("Hello from Julia")\n';
         break;
       case 'R':
-        files[entry] = 'cat("Hello from R\\\\n")\\n';
+        files[entry] = 'cat("Hello from R\\\n")\n';
         break;
       case 'Elixir':
-        files[entry] = 'IO.puts("Hello from Elixir")\\n';
+        files[entry] = 'IO.puts("Hello from Elixir")\n';
         break;
       case 'Perl':
-        files[entry] = "use strict;\\nuse warnings;\\nprint \\\"Hello from Perl\\\\n\\\";\\n";
+        files[entry] = "use strict;\nuse warnings;\nprint \\\"Hello from Perl\\\n\\\";\n";
         break;
       case 'Lua':
-        files[entry] = 'print("Hello from Lua")\\n';
+        files[entry] = 'print("Hello from Lua")\n';
         break;
     }
 
@@ -2021,7 +2021,7 @@ public class Main {
   public static void main(String[] args) { System.out.println(calculate(12, 8, '+')); System.out.println(calculate(12, 4, '/')); }
 }
 ''';
-        files[entry] = 'package ' + _packageController.text.trim() + ';\\n\\n' + files[entry]!;
+        files[entry] = 'package ' + _packageController.text.trim() + ';\n\n' + files[entry]!;
         break;
       case 'Kotlin':
         files[entry] = isTasks ? '''data class Task(val title: String, var done: Boolean = false)
