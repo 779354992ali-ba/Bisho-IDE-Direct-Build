@@ -59,12 +59,12 @@ jobs:
         env:
           RUNTIMES: ${{ matrix.runtimes }}
         run: |
-          docker run --rm --privileged \\
-            -e GITHUB_SHA="$GITHUB_SHA" \\
-            -e RUNTIMES="$RUNTIMES" \\
-            -v "$GITHUB_WORKSPACE:/work" \\
-            -w /work \\
-            alpine:3.23 \\
+          docker run --rm --privileged \
+            -e GITHUB_SHA="$GITHUB_SHA" \
+            -e RUNTIMES="$RUNTIMES" \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            alpine:3.23 \
             sh -ec '
               apk add --no-cache python3 tar curl unzip strace
               for runtime in $RUNTIMES; do
