@@ -303,11 +303,12 @@
         "dotnet-host",
         "dotnet9-hostfxr"
       ],
-      "command": "/usr/bin/pwsh",
+      "command": "/usr/lib/dotnet/dotnet",
       "extensions": [
         ".ps1"
       ],
       "args": [
+        "/usr/lib/powershell/pwsh.dll",
         "-NoLogo",
         "-NoProfile",
         "-Command",
