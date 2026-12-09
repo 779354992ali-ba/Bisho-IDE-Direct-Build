@@ -42,6 +42,10 @@ if [ "$ID" = "elixir" ]; then
   test -x "$ROOT/usr/lib/elixir/bin/elixir"
 fi
 
+if [ "$ID" = "haskell" ]; then
+  chroot "$ROOT" /bin/sh -ec 'printf "main = print (6*7)\\n" > /tmp/bisho-haskell-smoke.hs; runghc /tmp/bisho-haskell-smoke.hs | grep -qx 42'
+fi
+
 # TypeScript is architecture-independent npm code; install it into the isolated
 # runtime prefix while using the ARM64 Node.js package from this same pack.
 if [ "$ID" = "typescript" ]; then
@@ -105,6 +109,28 @@ fi
 if [ "$ID" = "r" ]; then
   chroot "$ROOT" /usr/bin/env R_HOME=/usr/lib/R /bin/sh -ec 'Rscript -e "cat(6*7)" | grep -qx 42'
 fi
+if [ "$ID" = "haskell" ]; then
+  # Alpine's GHC launcher embeds its default libdir. Make that path relocatable
+  # while retaining the stock path for build-time chroot smoke tests.
+  python3 - "$ROOT" <<'PYGHC'
+import os, pathlib, sys
+root=pathlib.Path(sys.argv[1])
+needle=b"-B/usr/lib/ghc-9.8.2/lib"
+replacement=b"-B${BISHO_GHC_LIBDIR:-/usr/lib/ghc-9.8.2/lib}"
+for base, dirs, files in os.walk(root):
+    for name in files:
+        path=pathlib.Path(base)/name
+        try:
+            target=path.resolve(strict=True) if path.is_symlink() else path
+            if not target.is_file() or target.stat().st_size > 1024*1024: continue
+            data=target.read_bytes()
+            if needle in data:
+                target.write_bytes(data.replace(needle,replacement))
+        except (OSError, RuntimeError):
+            continue
+PYGHC
+fi
+
 umount "$ROOT/dev"
 umount "$ROOT/proc"
 trap - EXIT
@@ -123,6 +149,9 @@ if p["id"] == "r":
  env["R_HOME"]=prefix+"/usr/lib/R"
 if p["id"] == "powershell":
  env["DOTNET_ROOT"]=prefix+"/usr/lib/dotnet"
+if p["id"] == "haskell":
+ env["BISHO_GHC_LIBDIR"]=prefix+"/usr/lib/ghc-9.8.2/lib"
+ env["GHC_PACKAGE_PATH"]=prefix+"/usr/lib/ghc-9.8.2/lib/package.conf.d"
 if p["id"] == "python":
  env["PYTHONHOME"]=prefix+"/usr"
  env["PYTHONNOUSERSITE"]="1"
