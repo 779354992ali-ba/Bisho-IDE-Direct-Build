@@ -42,13 +42,6 @@ if [ "$ID" = "elixir" ]; then
   test -x "$ROOT/usr/lib/elixir/bin/elixir"
 fi
 
-if [ "$ID" = "haskell" ]; then
-  # GHC smoke tests write a temporary source file inside the minimal chroot.
-  mkdir -p "$ROOT/tmp"
-  chmod 1777 "$ROOT/tmp"
-  chroot "$ROOT" /usr/bin/env LD_LIBRARY_PATH=/usr/lib/ghc-9.8.2/lib/aarch64-linux-ghc-9.8.2 /bin/sh -ec 'printf "main = print (6*7)\\n" > /tmp/bisho-haskell-smoke.hs; runghc /tmp/bisho-haskell-smoke.hs | grep -qx 42'
-fi
-
 # TypeScript is architecture-independent npm code; install it into the isolated
 # runtime prefix while using the ARM64 Node.js package from this same pack.
 if [ "$ID" = "typescript" ]; then
@@ -96,6 +89,15 @@ COMMAND=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["command"])'
 mount --bind /proc "$ROOT/proc"
 mount --bind /dev "$ROOT/dev"
 trap 'umount "$ROOT/dev" 2>/dev/null || true; umount "$ROOT/proc" 2>/dev/null || true' EXIT
+
+# GHC/runghc resolves its own executable through /proc/self/exe. Run this
+# only after proc is bind-mounted into the chroot; the previous early probe
+# ran before the mount and failed even though GHC and its libraries were present.
+if [ "$ID" = "haskell" ]; then
+  mkdir -p "$ROOT/tmp"
+  chmod 1777 "$ROOT/tmp"
+  chroot "$ROOT" /usr/bin/env LD_LIBRARY_PATH=/usr/lib/ghc-9.8.2/lib/aarch64-linux-ghc-9.8.2 /bin/sh -ec 'printf "main = print (6*7)\\n" > /tmp/bisho-haskell-smoke.hs; runghc /tmp/bisho-haskell-smoke.hs | grep -qx 42'
+fi
 
 # Diagnose the Alpine PowerShell launcher and .NET host before smoke execution.
 if [ "$ID" = "powershell" ]; then
