@@ -35,7 +35,13 @@ apk --root "$ROOT" --initdb --keys-dir /etc/apk/keys --no-cache --repositories-f
 # TypeScript is architecture-independent npm code; install it into the isolated
 # runtime prefix while using the ARM64 Node.js package from this same pack.
 if [ "$ID" = "typescript" ]; then
-  chroot "$ROOT" /usr/bin/npm install --global --prefix / --no-audit --no-fund --ignore-scripts typescript@5.9.3
+  # npm runs inside the staged Alpine root; provide temporary DNS/TLS access
+  # without shipping host resolver settings or npm caches in the runtime pack.
+  cp /etc/resolv.conf "$ROOT/etc/resolv.conf"
+  chroot "$ROOT" /usr/bin/env HOME=/tmp/bisho-npm-home npm_config_cache=/tmp/bisho-npm-cache \
+    /usr/bin/npm install --global --prefix / --no-audit --no-fund --ignore-scripts typescript@5.9.3
+  rm -f "$ROOT/etc/resolv.conf"
+  rm -rf "$ROOT/tmp/bisho-npm-home" "$ROOT/tmp/bisho-npm-cache"
 fi
 if [ "$ID" = "r" ]; then
   chroot "$ROOT" /usr/bin/env R_HOME=/usr/lib/R /usr/bin/Rscript -e 'stopifnot(6*7 == 42); cat("R runtime OK\\n")'
