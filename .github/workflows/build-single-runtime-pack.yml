@@ -25,6 +25,7 @@ on:
           - r
           - typescript
           - powershell
+          - elixir
           - kotlin
           - lua
 permissions:
