@@ -319,6 +319,24 @@
         "IO.puts(6*7)"
       ],
       "env": {}
+    },
+    {
+      "id": "haskell",
+      "display_name": "GHC 9.8.2 + Cabal 3.10.3",
+      "version": "9.8.2",
+      "packages": [
+        "busybox",
+        "ghc",
+        "cabal"
+      ],
+      "command": "/usr/bin/runghc",
+      "extensions": [
+        ".hs"
+      ],
+      "args": [
+        "--version"
+      ],
+      "env": {}
     }
   ]
 }
