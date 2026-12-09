@@ -27,6 +27,7 @@ class LanguageRuntimePackService {
     'typescript',
     'powershell',
     'elixir',
+    'haskell',
   };
 
   static const _catalogUrl =
