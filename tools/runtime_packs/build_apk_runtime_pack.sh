@@ -124,6 +124,8 @@ for base, dirs, files in os.walk(root):
             target=path.resolve(strict=True) if path.is_symlink() else path
             if not target.is_file() or target.stat().st_size > 1024*1024: continue
             data=target.read_bytes()
+            if b"\\x00" in data[:256]:
+                continue
             if needle in data:
                 target.write_bytes(data.replace(needle,replacement))
         except (OSError, RuntimeError):
