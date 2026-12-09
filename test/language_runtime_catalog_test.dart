@@ -16,6 +16,7 @@ void main() {
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('sql'));
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('r'));
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('typescript'));
+      expect(LanguageRuntimePackService.supportedRuntimeIds,contains('powershell'));
       for(final id in ['dart','swift','powershell','typescript','r','elixir','haskell','julia']) {
         expect(LanguageRuntimeCatalog.byId(id)!.canDownload,isFalse);
       }
