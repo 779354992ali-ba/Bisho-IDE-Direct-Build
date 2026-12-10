@@ -3182,6 +3182,7 @@ class MainActivity : FlutterActivity() {
                     "set_gradle_property org.gradle.internal.http.connectionTimeout 30000; " +
                     "set_gradle_property org.gradle.internal.http.socketTimeout 120000; " +
                     "export FLUTTER_SUPPRESS_ANALYTICS=true; export CI=true; export PUB_ENVIRONMENT=bisho_ide; export JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2'; " +
+                    "bisho_network_available() { if command -v wget >/dev/null 2>&1; then wget -q -T 8 -O /dev/null https://storage.googleapis.com/; elif command -v curl >/dev/null 2>&1; then curl -fsSIL --connect-timeout 5 --max-time 8 https://storage.googleapis.com/ >/dev/null; else return 1; fi; }; " +
                     "if grep -q '^android.aapt2FromMavenOverride=' /bisho-home/.gradle/gradle.properties 2>/dev/null; then " +
                     "sed -i \"s|^android.aapt2FromMavenOverride=.*|android.aapt2FromMavenOverride=\$TOOLS/aapt2|\" /bisho-home/.gradle/gradle.properties; " +
                     "else printf 'android.aapt2FromMavenOverride=%s\n' \"\$TOOLS/aapt2\" >> /bisho-home/.gradle/gradle.properties; fi; " +
@@ -3190,16 +3191,18 @@ class MainActivity : FlutterActivity() {
                     "CURRENT_STAGE='flutter precache --android'; echo 'BISHO_STAGE: flutter precache --android'; ${shellQuote(flutterGuest)} precache --android; " +
                     aotPreflight +
                     "CURRENT_STAGE='حذف APK قديم من مساحة البناء المؤقتة'; rm -f /workspace/project/${apkRelativePath}; " +
-                    "CURRENT_STAGE='flutter pub get'; echo 'BISHO_STAGE: flutter pub get'; ${shellQuote(flutterGuest)} pub get; " +
+                    "CURRENT_STAGE='flutter pub get'; echo 'BISHO_STAGE: flutter pub get'; if ${shellQuote(flutterGuest)} pub get --offline; then echo 'BISHO_PUB_CACHE_HIT: تم حل اعتماديات Dart من الذاكرة المحلية.'; " +
+                    "else echo 'BISHO_PUB_CACHE_MISS: بعض حزم Dart غير موجودة محليًا؛ أفحص الاتصال قبل التنزيل.'; if bisho_network_available; then ${shellQuote(flutterGuest)} pub get; " +
+                    "else echo 'BISHO_PUB_OFFLINE_INCOMPLETE: حزم Dart ناقصة ولا يوجد اتصال؛ أُوقف البناء مبكرًا.' >&2; exit 78; fi; fi; " +
                     "CURRENT_STAGE='flutter build apk'; echo 'BISHO_STAGE: flutter build apk'; " +
                     // Gradle's offline flag is applied by an app-owned init script; no engine files are changed.
                     "mkdir -p /bisho-home/.gradle/init.d; printf '%s\\n' 'gradle.startParameter.offline = true' > /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
                     "if ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; then rm -f /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
                     "else OFFLINE_BUILD_RC=\$?; rm -f /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
                     "echo 'BISHO_OFFLINE_BUILD_MISS: مكتبات Android المطلوبة ليست كلها في ذاكرة Gradle؛ أفحص الاتصال قبل إعادة المحاولة.'; " +
-                    "if (command -v wget >/dev/null 2>&1 && wget -q -T 8 -O /dev/null https://storage.googleapis.com/); then " +
+                    "if bisho_network_available; then " +
                     "echo 'BISHO_NETWORK_READY: إعادة المحاولة عبر الإنترنت لتنزيل العناصر الناقصة فقط.'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
-                    "elif (command -v curl >/dev/null 2>&1 && curl -fsSIL --connect-timeout 5 --max-time 8 https://storage.googleapis.com/ >/dev/null); then " +
+                    "elif bisho_network_available; then " +
                     "echo 'BISHO_NETWORK_READY: إعادة المحاولة عبر الإنترنت لتنزيل العناصر الناقصة فقط.'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
                     "else echo 'BISHO_OFFLINE_INCOMPLETE: لا يوجد اتصال بخادم Google وذاكرة Gradle لا تحتوي كل المكتبات؛ أُوقف البناء دون انتظار مهلة طويلة.' >&2; exit 78; fi; fi; " +
                     "APK=/workspace/project/${apkRelativePath}; test -s \"\$APK\"; " +
