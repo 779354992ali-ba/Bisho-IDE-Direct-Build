@@ -2135,6 +2135,10 @@ class MainActivity : FlutterActivity() {
      * the Android APK and never modifies the installed Linux engine.
      */
     private fun startFlutterWebPreview(projectPath: String, projectUri: String): Map<String, Any> {
+        val runningBuild = activeBuildProcess
+        if (runningBuild != null && runningBuild.isAlive) {
+            throw IllegalStateException("يوجد بناء APK جارٍ الآن؛ انتظر اكتماله قبل تشغيل معاينة Flutter لتجنب تعارض قفل SDK.")
+        }
         if (!DocumentsContract.isTreeUri(Uri.parse(projectUri))) {
             throw IllegalArgumentException("رابط مشروع المعاينة لا يحمل صلاحية مجلد SAF.")
         }
@@ -3042,6 +3046,26 @@ class MainActivity : FlutterActivity() {
     private fun executeLocalBuild(projectPath: String, buildMode: String, result: MethodChannel.Result) {
         var process: Process? = null
         try {
+            // The Web preview and APK build share one Flutter SDK and its startup
+            // lock. Stop the persistent preview before invoking any Flutter CLI
+            // command so "Waiting for another flutter command..." cannot stall
+            // a local build behind our own preview session.
+            val previewToStop = previewProcess
+            if (previewToStop != null) {
+                emitBuildEvent("جارٍ إيقاف جلسة معاينة Flutter لتحرير قفل SDK قبل البناء المحلي...")
+                stopFlutterWebPreview()
+                if (previewToStop.isAlive &&
+                    !previewToStop.waitFor(8, TimeUnit.SECONDS)) {
+                    previewToStop.destroyForcibly()
+                    if (!previewToStop.waitFor(5, TimeUnit.SECONDS)) {
+                        throw IllegalStateException("تعذر إيقاف عملية معاينة Flutter وتحرير قفل SDK؛ أُوقف البناء لحماية ملفات المحرك.")
+                    }
+                }
+                if (previewToStop.isAlive) {
+                    throw IllegalStateException("ما زالت عملية معاينة Flutter تعمل؛ لم يبدأ البناء لتجنب تعارض قفل SDK.")
+                }
+                emitBuildEvent("تم إيقاف معاينة Flutter وتحرير عملية PRoot قبل البناء.")
+            }
             val project = File(projectPath).canonicalFile
             val freedBytes = repairSafeLocalBuildState()
             val freeBeforeBuild = StatFs(filesDir.absolutePath).availableBytes
