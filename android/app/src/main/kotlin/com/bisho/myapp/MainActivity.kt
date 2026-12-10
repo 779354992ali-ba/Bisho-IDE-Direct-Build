@@ -3182,7 +3182,7 @@ class MainActivity : FlutterActivity() {
                     "set_gradle_property org.gradle.internal.http.connectionTimeout 30000; " +
                     "set_gradle_property org.gradle.internal.http.socketTimeout 120000; " +
                     "export FLUTTER_SUPPRESS_ANALYTICS=true; export CI=true; export PUB_ENVIRONMENT=bisho_ide; export JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2'; " +
-                     "bisho_network_available() { ENGINE_REV=\$(${shellQuote(flutterGuest)} --version 2>/dev/null | sed -n 's/^Engine • revision \\([0-9a-fA-F]*\\).*/\\1/p'); [ -n \"\$ENGINE_REV\" ] || return 1; ARTIFACT_URL=\"https://storage.googleapis.com/download.flutter.io/io/flutter/arm64_v8a_debug/1.0.0-\$ENGINE_REV/arm64_v8a_debug-1.0.0-\$ENGINE_REV.jar\"; if command -v curl >/dev/null 2>&1; then curl -fsSL --range 0-0 --connect-timeout 5 --max-time 8 -o /dev/null \"\$ARTIFACT_URL\"; elif command -v wget >/dev/null 2>&1; then wget -q -T 8 --spider \"\$ARTIFACT_URL\"; else return 1; fi; }; " +
+                     
                     "if grep -q '^android.aapt2FromMavenOverride=' /bisho-home/.gradle/gradle.properties 2>/dev/null; then " +
                     "sed -i \"s|^android.aapt2FromMavenOverride=.*|android.aapt2FromMavenOverride=\$TOOLS/aapt2|\" /bisho-home/.gradle/gradle.properties; " +
                     "else printf 'android.aapt2FromMavenOverride=%s\n' \"\$TOOLS/aapt2\" >> /bisho-home/.gradle/gradle.properties; fi; " +
@@ -3199,10 +3199,9 @@ class MainActivity : FlutterActivity() {
                     "mkdir -p /bisho-home/.gradle/init.d; printf '%s\\n' 'gradle.startParameter.offline = true' > /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
                     "if ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; then rm -f /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
                     "else OFFLINE_BUILD_RC=\$?; rm -f /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
-                    "echo 'BISHO_OFFLINE_BUILD_MISS: مكتبات Android المطلوبة ليست كلها في ذاكرة Gradle؛ أفحص الاتصال قبل إعادة المحاولة.'; " +
-                    "if bisho_network_available; then " +
-                    "echo 'BISHO_NETWORK_READY: إعادة المحاولة عبر الإنترنت لتنزيل العناصر الناقصة فقط.'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
-                    "else echo 'BISHO_OFFLINE_INCOMPLETE: لا يوجد اتصال بخادم Google وذاكرة Gradle لا تحتوي كل المكتبات؛ أُوقف البناء دون انتظار مهلة طويلة.' >&2; exit 78; fi; fi; " +
+                    "echo 'BISHO_OFFLINE_BUILD_MISS: مكتبات Android المطلوبة ليست كلها في ذاكرة Gradle؛ أعيد المحاولة عبر Gradle online.'; " +
+                    "echo 'BISHO_NETWORK_RETRY: سيستخدم Gradle مستودعات Maven المعرفة في المشروع لتنزيل العناصر الناقصة فقط؛ لا يعتمد على فحص رابط منفصل.'; " +
+                    "${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; fi; " +
                     "APK=/workspace/project/${apkRelativePath}; test -s \"\$APK\"; " +
                     "test -x \"\$TOOLS/apksigner\"; \"\$TOOLS/apksigner\" verify --verbose \"\$APK\"; " +
                     "BADGING=\$(\"\$TOOLS/aapt2\" dump badging \"\$APK\"); printf '%s\n' \"\$BADGING\" | grep -q '^package:'"
