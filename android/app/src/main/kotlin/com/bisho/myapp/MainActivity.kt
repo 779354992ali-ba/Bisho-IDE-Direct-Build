@@ -3182,7 +3182,7 @@ class MainActivity : FlutterActivity() {
                     "set_gradle_property org.gradle.internal.http.connectionTimeout 30000; " +
                     "set_gradle_property org.gradle.internal.http.socketTimeout 120000; " +
                     "export FLUTTER_SUPPRESS_ANALYTICS=true; export CI=true; export PUB_ENVIRONMENT=bisho_ide; export JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2'; " +
-                    "bisho_network_available() { if command -v wget >/dev/null 2>&1; then wget -q -T 8 -O /dev/null https://storage.googleapis.com/; elif command -v curl >/dev/null 2>&1; then curl -fsSIL --connect-timeout 5 --max-time 8 https://storage.googleapis.com/ >/dev/null; else return 1; fi; }; " +
+                    "bisho_network_available() { ENGINE_REV=\$(${shellQuote(flutterGuest)} --version 2>/dev/null | sed -n 's/^Engine • revision \\([0-9a-fA-F]*\\).*/\\1/p'); [ -n \"\\$ENGINE_REV\" ] || return 1; ARTIFACT_URL=\"https://storage.googleapis.com/download.flutter.io/io/flutter/arm64_v8a_debug/1.0.0-\\$ENGINE_REV/arm64_v8a_debug-1.0.0-\\$ENGINE_REV.jar\"; if command -v curl >/dev/null 2>&1; then curl -fsSL --range 0-0 --connect-timeout 5 --max-time 8 -o /dev/null \"\\$ARTIFACT_URL\"; elif command -v wget >/dev/null 2>&1; then wget -q -T 8 --spider \"\\$ARTIFACT_URL\"; else return 1; fi; }; " +
                     "if grep -q '^android.aapt2FromMavenOverride=' /bisho-home/.gradle/gradle.properties 2>/dev/null; then " +
                     "sed -i \"s|^android.aapt2FromMavenOverride=.*|android.aapt2FromMavenOverride=\$TOOLS/aapt2|\" /bisho-home/.gradle/gradle.properties; " +
                     "else printf 'android.aapt2FromMavenOverride=%s\n' \"\$TOOLS/aapt2\" >> /bisho-home/.gradle/gradle.properties; fi; " +
