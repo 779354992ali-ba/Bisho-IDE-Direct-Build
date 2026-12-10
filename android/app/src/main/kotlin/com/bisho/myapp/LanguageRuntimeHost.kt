@@ -1108,7 +1108,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private fun prepareApkFilesystem() {
         val directories = listOf(
             "tmp",
-            "tmp/apk-cache",
             "var",
             "var/cache",
             "var/cache/apk",
@@ -1139,6 +1138,32 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             } catch (error: Exception) {
                 throw IllegalStateException("صلاحيات مجلد APK غير كافية في /$relative: ${error.message}", error)
             }
+        }
+
+        // PRoot binds the app-private temp directory over guest /tmp. Any
+        // rootfs/tmp children are hidden by that bind, so create apk-cache in
+        // the actual host-backed directory that becomes /tmp inside the guest.
+        val hostTmp = temp.canonicalFile
+        val hostApkCache = File(hostTmp, "apk-cache").canonicalFile
+        if (!hostTmp.isDirectory || !hostApkCache.path.startsWith(hostTmp.path + File.separator)) {
+            throw SecurityException("مسار APK cache خارج مساحة PRoot المؤقتة.")
+        }
+        if (!hostApkCache.exists() && !hostApkCache.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مجلد APK cache في مساحة التطبيق.")
+        }
+        if (!hostApkCache.isDirectory) {
+            throw IllegalStateException("مسار APK cache ليس مجلداً.")
+        }
+        try {
+            Os.chmod(hostApkCache.absolutePath, 0x1ff) // 0777 on the app-owned /tmp backing directory
+            val probe = File(hostApkCache, ".bisho-host-cache-write-test")
+            java.io.FileOutputStream(probe, false).use { output ->
+                output.write(byteArrayOf(0x42, 0x49, 0x53, 0x48, 0x4f))
+                output.fd.sync()
+            }
+            if (!probe.delete()) throw IllegalStateException("تعذر حذف اختبار كتابة APK cache.")
+        } catch (error: Exception) {
+            throw IllegalStateException("مجلد APK cache المضيف غير قابل للكتابة: ${error.message}", error)
         }
     }
 
