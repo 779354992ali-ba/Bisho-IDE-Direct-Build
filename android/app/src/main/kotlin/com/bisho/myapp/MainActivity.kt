@@ -3202,8 +3202,6 @@ class MainActivity : FlutterActivity() {
                     "echo 'BISHO_OFFLINE_BUILD_MISS: مكتبات Android المطلوبة ليست كلها في ذاكرة Gradle؛ أفحص الاتصال قبل إعادة المحاولة.'; " +
                     "if bisho_network_available; then " +
                     "echo 'BISHO_NETWORK_READY: إعادة المحاولة عبر الإنترنت لتنزيل العناصر الناقصة فقط.'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
-                    "elif bisho_network_available; then " +
-                    "echo 'BISHO_NETWORK_READY: إعادة المحاولة عبر الإنترنت لتنزيل العناصر الناقصة فقط.'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
                     "else echo 'BISHO_OFFLINE_INCOMPLETE: لا يوجد اتصال بخادم Google وذاكرة Gradle لا تحتوي كل المكتبات؛ أُوقف البناء دون انتظار مهلة طويلة.' >&2; exit 78; fi; fi; " +
                     "APK=/workspace/project/${apkRelativePath}; test -s \"\$APK\"; " +
                     "test -x \"\$TOOLS/apksigner\"; \"\$TOOLS/apksigner\" verify --verbose \"\$APK\"; " +
