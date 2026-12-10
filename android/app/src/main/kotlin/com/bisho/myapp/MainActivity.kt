@@ -3191,7 +3191,17 @@ class MainActivity : FlutterActivity() {
                     aotPreflight +
                     "CURRENT_STAGE='حذف APK قديم من مساحة البناء المؤقتة'; rm -f /workspace/project/${apkRelativePath}; " +
                     "CURRENT_STAGE='flutter pub get'; echo 'BISHO_STAGE: flutter pub get'; ${shellQuote(flutterGuest)} pub get; " +
-                    "CURRENT_STAGE='flutter build apk'; echo 'BISHO_STAGE: flutter build apk'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
+                    "CURRENT_STAGE='flutter build apk'; echo 'BISHO_STAGE: flutter build apk'; " +
+                    // Gradle's offline flag is applied by an app-owned init script; no engine files are changed.
+                    "mkdir -p /bisho-home/.gradle/init.d; printf '%s\\n' 'gradle.startParameter.offline = true' > /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
+                    "if ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; then rm -f /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
+                    "else OFFLINE_BUILD_RC=\$?; rm -f /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
+                    "echo 'BISHO_OFFLINE_BUILD_MISS: مكتبات Android المطلوبة ليست كلها في ذاكرة Gradle؛ أفحص الاتصال قبل إعادة المحاولة.'; " +
+                    "if (command -v wget >/dev/null 2>&1 && wget -q -T 8 -O /dev/null https://storage.googleapis.com/); then " +
+                    "echo 'BISHO_NETWORK_READY: إعادة المحاولة عبر الإنترنت لتنزيل العناصر الناقصة فقط.'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
+                    "elif (command -v curl >/dev/null 2>&1 && curl -fsSIL --connect-timeout 5 --max-time 8 https://storage.googleapis.com/ >/dev/null); then " +
+                    "echo 'BISHO_NETWORK_READY: إعادة المحاولة عبر الإنترنت لتنزيل العناصر الناقصة فقط.'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
+                    "else echo 'BISHO_OFFLINE_INCOMPLETE: لا يوجد اتصال بخادم Google وذاكرة Gradle لا تحتوي كل المكتبات؛ أُوقف البناء دون انتظار مهلة طويلة.' >&2; exit 78; fi; fi; " +
                     "APK=/workspace/project/${apkRelativePath}; test -s \"\$APK\"; " +
                     "test -x \"\$TOOLS/apksigner\"; \"\$TOOLS/apksigner\" verify --verbose \"\$APK\"; " +
                     "BADGING=\$(\"\$TOOLS/aapt2\" dump badging \"\$APK\"); printf '%s\n' \"\$BADGING\" | grep -q '^package:'"
