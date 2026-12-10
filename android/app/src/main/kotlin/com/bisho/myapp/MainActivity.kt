@@ -3176,6 +3176,11 @@ class MainActivity : FlutterActivity() {
                     "set_gradle_property org.gradle.daemon false; set_gradle_property kotlin.compiler.execution.strategy in-process; " +
                      "set_gradle_property org.gradle.workers.max 2; set_gradle_property org.gradle.parallel false; " +
                     "set_gradle_property org.gradle.caching true; " +
+                    // Bound Maven/Google Maven HTTP waits independently from the
+                    // Gradle Wrapper distribution timeout. Completed artifacts remain
+                    // in the persistent Gradle cache across subsequent build attempts.
+                    "set_gradle_property org.gradle.internal.http.connectionTimeout 30000; " +
+                    "set_gradle_property org.gradle.internal.http.socketTimeout 120000; " +
                     "export FLUTTER_SUPPRESS_ANALYTICS=true; export CI=true; export PUB_ENVIRONMENT=bisho_ide; export JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2'; " +
                     "if grep -q '^android.aapt2FromMavenOverride=' /bisho-home/.gradle/gradle.properties 2>/dev/null; then " +
                     "sed -i \"s|^android.aapt2FromMavenOverride=.*|android.aapt2FromMavenOverride=\$TOOLS/aapt2|\" /bisho-home/.gradle/gradle.properties; " +
@@ -3206,7 +3211,10 @@ class MainActivity : FlutterActivity() {
             }.start()
             process = runningBuild
             activeBuildProcess = runningBuild
-            val exitCode = waitForBuildProcess(runningBuild, 60, TimeUnit.MINUTES, "البناء المحلي")
+            // First-time Android dependency resolution can exceed an hour on
+            // constrained mobile networks. Keep the persistent Gradle cache and
+            // avoid terminating an otherwise active build at the old 60-minute limit.
+            val exitCode = waitForBuildProcess(runningBuild, 90, TimeUnit.MINUTES, "البناء المحلي")
             if (exitCode != 0) throw IllegalStateException("فشلت المرحلة التي تسبق علامة BISHO_STAGE_FAILURE في سجل البناء المحلي (رمز خروج $exitCode).")
             val apk = File(project, apkRelativePath)
             if (!apk.isFile || apk.length() < 64L * 1024L) {
