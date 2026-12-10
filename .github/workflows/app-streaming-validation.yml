@@ -63,6 +63,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2.23.0
@@ -118,11 +119,33 @@ jobs:
       - name: Run Flutter tests
         run: flutter test --no-pub --reporter expanded
 
-      - name: Compile Android Debug APK
+      - name: Compile Android Debug APK (retry transient Maven rate limits)
+        shell: bash
         run: |
-          set -euo pipefail
-          flutter build apk --debug --no-pub
-          test -s build/app/outputs/flutter-apk/app-debug.apk
+          set -uo pipefail
+          LOG="$RUNNER_TEMP/flutter-android-build.log"
+          delays=(20 45 90)
+          attempt=0
+          while true; do
+            attempt=$((attempt + 1))
+            echo "Android debug build attempt $attempt/4"
+            if flutter build apk --debug --no-pub 2>&1 | tee "$LOG"; then
+              test -s build/app/outputs/flutter-apk/app-debug.apk
+              break
+            fi
+            status=${PIPESTATUS[0]}
+            if ! grep -Eq '429|Too Many Requests|Rate Limit' "$LOG"; then
+              echo "Build failed for a non-rate-limit reason; refusing blind retries."
+              exit "$status"
+            fi
+            if (( attempt >= 4 )); then
+              echo "Maven continued returning HTTP 429 after four attempts."
+              exit "$status"
+            fi
+            delay="${delays[$((attempt - 1))]}"
+            echo "Maven rate limit detected; retrying after ${delay}s while preserving Gradle cache."
+            sleep "$delay"
+          done
 
       - name: Run Bisho app JVM unit tests
         run: |
