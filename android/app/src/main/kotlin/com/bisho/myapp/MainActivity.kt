@@ -212,13 +212,17 @@ class MainActivity : FlutterActivity() {
                         val workspace = call.argument<String>("workspacePath")
                         if (workspace.isNullOrBlank()) {
                             result.success(true)
-                        } else {
-                            val root = File(filesDir, "bisho-local-builds").canonicalFile
-                            val target = File(workspace).canonicalFile
-                            if (!target.path.startsWith(root.path + File.separator)) {
-                                result.error("UNSAFE_WORKSPACE", "مساحة Linux خارج المجلد الآمن.", null)
-                            } else {
-                                result.success(!target.exists() || target.deleteRecursively())
+                        } else executeBackgroundTask {
+                            try {
+                                val root = File(filesDir, "bisho-local-builds").canonicalFile
+                                val target = File(workspace).canonicalFile
+                                if (!target.path.startsWith(root.path + File.separator)) {
+                                    throw SecurityException("مساحة Linux خارج المجلد الآمن.")
+                                }
+                                val deleted = !target.exists() || target.deleteRecursively()
+                                runOnUiThread { result.success(deleted) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(false) }
                             }
                         }
                     }
