@@ -49,7 +49,8 @@ jobs:
             -e DART_VERSION="$DART_VERSION" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
-            alpine:3.23 sh -ec '
+            alpine:3.23 sh -e <<'ALPINE_SCRIPT'
+              set -eu
               apk add --no-cache python3 tar gzip
               ROOT="/work/dist/dart-root"
               PREFIX="/opt/bisho/runtimes/dart/$DART_VERSION"
