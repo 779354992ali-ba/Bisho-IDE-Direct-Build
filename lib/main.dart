@@ -755,6 +755,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return tab;
   }
 
+  void _releaseTabEditorState(EditorTab tab) {
+    // Drop per-tab history and editing flags together with its controller.
+    // Keeping these maps after a tab is closed retains large source snapshots.
+    _undoHistory.remove(tab.id);
+    _redoHistory.remove(tab.id);
+    _historyApplying.remove(tab.id);
+    _autoPairApplying.remove(tab.id);
+  }
+
   void _trySkipExistingClosingDelimiter(
     EditorTab tab,
     String previousText,
@@ -1585,6 +1594,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
 
     setState(() {
+      _releaseTabEditorState(tab);
       tab.controller.dispose();
       tabs.removeAt(index);
 
@@ -2900,6 +2910,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       for (final tab in affectedTabs) {
+        _releaseTabEditorState(tab);
         tab.controller.dispose();
       }
 
