@@ -1283,17 +1283,22 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val script = "cd " + q(workingDirectory) + " || exit 125; " +
             commandText + "; __bisho_rc=\$?; " +
             "printf '\\n__BISHO_SHELL_CWD__=%s\\n' \"\$PWD\"; exit \$__bisho_rc"
+        // Keep every PRoot bind option paired with its source path. Inserting
+        // options at a fixed index split the existing "-b" pairs and made PRoot
+        // interpret "-b" itself as a bind source (then fail on /proc).
         val args = mutableListOf(
             launcher.absolutePath, "-r", root.absolutePath,
             "-b", temp.absolutePath + ":/tmp",
             "-b", project.absolutePath + ":/workspace/project",
-            "-b", home.absolutePath + ":/home/bisho",
-            "-w", workingDirectory,
-            "/bin/sh", "-lc", script
+            "-b", home.absolutePath + ":/home/bisho"
         )
         for (hostPath in listOf("/dev", "/proc")) {
-            if (File(hostPath).exists()) args.addAll(4, listOf("-b", hostPath))
+            val source = File(hostPath)
+            if (source.exists() && source.isDirectory) {
+                args.addAll(listOf("-b", hostPath))
+            }
         }
+        args.addAll(listOf("-w", workingDirectory, "/bin/sh", "-lc", script))
         val process = ProcessBuilder(args).redirectErrorStream(true).apply {
             environment()["HOME"] = "/home/bisho"
             environment()["USER"] = "bisho"
