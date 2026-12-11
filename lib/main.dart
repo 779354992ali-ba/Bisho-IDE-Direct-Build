@@ -738,14 +738,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       if (!mounted || isRestoring) return;
 
-      // Selection changes also notify the controller. Refresh the cursor
-      // indicator without incorrectly marking an unchanged file as dirty.
-      setState(() {
-        if (textChanged) {
-          tab.isSaved = false;
-          status = 'تعديلات جديدة';
+      // Cursor/selection notifications are frequent (including every arrow
+      // key). They are already painted by the editor itself, so do not rebuild
+      // the entire IDE shell for selection-only changes.
+      if (textChanged) {
+        tab.isSaved = false;
+        if (mounted && !isRestoring) {
+          setState(() {
+            status = 'تعديلات جديدة';
+          });
         }
-      });
+      }
       if (textChanged || selectionChanged) _scheduleTabStateSave();
     });
 
