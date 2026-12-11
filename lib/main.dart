@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
@@ -100,6 +101,10 @@ import 'core/services/file_version_history.dart';
 
 const MethodChannel _appLifecycleChannel =
     MethodChannel('com.bisho.ide/app_lifecycle');
+
+// Serialize potentially large editor buffers away from the UI isolate.
+String _encodeEditorTabState(List<Map<String, Object?>> data) =>
+    jsonEncode(data);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1328,25 +1333,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _tabStateSaveInProgress = true;
     _tabStateSaveCompleter = Completer<void>();
     // Snapshot synchronously so controller disposal cannot invalidate a pending save.
-    final data = tabs.map((tab) {
-      return {
+    final data = tabs.map<Map<String, Object?>>((tab) {
+      final source = tab.controller.text;
+      return <String, Object?>{
         'fileName': tab.fileName,
         'language': tab.language,
-        'code': tab.controller.text,
+        'code': source,
         'fileUri': tab.fileUri,
         'parentUri': tab.parentUri,
         'selectionBaseOffset': tab.selectionBaseOffset
-            .clamp(0, tab.controller.text.length)
+            .clamp(0, source.length)
             .toInt(),
         'selectionExtentOffset': tab.selectionExtentOffset
-            .clamp(0, tab.controller.text.length)
+            .clamp(0, source.length)
             .toInt(),
       };
     }).toList();
     final savedIndex = activeIndex;
     try {
+      final encodedTabs = await compute(_encodeEditorTabState, data);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('bisho_tabs', jsonEncode(data));
+      await prefs.setString('bisho_tabs', encodedTabs);
       await prefs.setInt('bisho_active_index', savedIndex);
     } catch (_) {
       // Local recovery is best-effort and must never interrupt editing.
