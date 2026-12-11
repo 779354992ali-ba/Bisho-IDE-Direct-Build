@@ -102,9 +102,12 @@ import 'core/services/file_version_history.dart';
 const MethodChannel _appLifecycleChannel =
     MethodChannel('com.bisho.ide/app_lifecycle');
 
-// Serialize potentially large editor buffers away from the UI isolate.
+// Encode/decode potentially large editor recovery snapshots away from the UI isolate.
 String _encodeEditorTabState(List<Map<String, Object?>> data) =>
     jsonEncode(data);
+
+List<dynamic> _decodeEditorTabState(String source) =>
+    jsonDecode(source) as List<dynamic>;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1211,7 +1214,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       if (savedTabs != null) {
-        final List<dynamic> data = jsonDecode(savedTabs);
+        final data = await compute(_decodeEditorTabState, savedTabs);
 
         for (final item in data) {
           final language =
