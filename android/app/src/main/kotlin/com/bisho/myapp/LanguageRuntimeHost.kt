@@ -1307,7 +1307,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                             if (output.length + addition > 200_000) {
                                 output.delete(0, (output.length + addition - 200_000).coerceAtMost(output.length))
                             }
-                            output.append(line).append('\\n')
+                            output.append(line).append('\n')
                         }
                         onOutput(line.take(1500), line.contains("error", true) || line.contains("failed", true))
                     }
