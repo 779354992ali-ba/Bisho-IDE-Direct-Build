@@ -7,6 +7,7 @@ package com.bisho.myapp
 internal object RuntimePackPolicy {
     private val approvedCommands = mapOf(
         "python" to "usr/bin/python3",
+        "dart" to "bin/dart",
         "lua" to "bin/lua",
         "node" to "usr/bin/node",
         "java" to "usr/lib/jvm/java-17-openjdk/bin/java",
