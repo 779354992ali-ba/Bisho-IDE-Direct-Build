@@ -3367,9 +3367,10 @@ class MainActivity : FlutterActivity() {
                     "else echo 'BISHO_PUB_OFFLINE_INCOMPLETE: حزم Dart ناقصة ولا يوجد اتصال؛ أُوقف البناء مبكرًا.' >&2; exit 78; fi; fi; " +
                     "CURRENT_STAGE='flutter build apk'; echo 'BISHO_STAGE: flutter build apk'; " +
                     // Gradle's offline flag is applied by an app-owned init script; no engine files are changed.
+                    // Use if/else so errexit cannot abort before the Gradle exit code is saved.
                     "mkdir -p /bisho-home/.gradle/init.d; printf '%s\\n' 'gradle.startParameter.offline = true' > /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
                     "OFFLINE_LOG=/tmp/bisho-gradle-offline.log; OFFLINE_RC_FILE=/tmp/bisho-gradle-offline.rc; rm -f \"\$OFFLINE_LOG\" \"\$OFFLINE_RC_FILE\"; " +
-                    "( ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs > \"\$OFFLINE_LOG\" 2>&1; echo \$? > \"\$OFFLINE_RC_FILE\" ); " +
+                     "if ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs > \"\$OFFLINE_LOG\" 2>&1; then OFFLINE_BUILD_RC=0; else OFFLINE_BUILD_RC=\$?; fi; printf '%s\\n' \"\$OFFLINE_BUILD_RC\" > \"\$OFFLINE_RC_FILE\"; " +
                     "cat \"\$OFFLINE_LOG\"; OFFLINE_BUILD_RC=\$(cat \"\$OFFLINE_RC_FILE\"); rm -f /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
                     "if [ \"\$OFFLINE_BUILD_RC\" -eq 0 ]; then :; " +
                     "elif grep -Eqi 'No cached version available for offline mode|No cached version of .* available for offline mode|No cached version.*offline mode' \"\$OFFLINE_LOG\"; then " +
