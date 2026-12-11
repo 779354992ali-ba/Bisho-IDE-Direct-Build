@@ -574,6 +574,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int _explorerRevision = 0;
   final Map<String, Future<List<SafDocumentFile>>> _explorerDirectoryCache = {};
   int _explorerDirectoryCacheRevision = -1;
+  // Render project folders in small batches so a directory with thousands of
+  // children does not create thousands of widgets in one frame.
+  final Map<String, int> _explorerVisibleCounts = {};
+  static const int _explorerInitialBatchSize = 80;
+  static const int _explorerBatchSize = 80;
   int _dashboardToolTab = 0;
   int _bottomNavigationIndex = 0;
   bool _showEditorWorkspace = false;
@@ -1016,6 +1021,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
     setState(() {
       _explorerRevision++;
+      _explorerVisibleCounts.clear();
       status = 'تم تحديث المستكشف';
     });
   }
@@ -6276,6 +6282,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               );
         });
 
+        final visibleCount =
+            _explorerVisibleCounts[directoryUri] ?? _explorerInitialBatchSize;
+        final visibleItems = items.take(visibleCount).toList(growable: false);
+
         if (items.isEmpty) {
           return Padding(
             padding: const EdgeInsets.all(8),
@@ -6288,7 +6298,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: items.map((entity) {
+          children: <Widget>[
+            ...visibleItems.map((entity) {
             if (entity.isDir) {
               final isSelectedDirectory =
                   selectedDirectoryUri == entity.uri;
@@ -6450,7 +6461,24 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ),
               ),
             );
-          }).toList(),
+            }).toList(),
+            if (items.length > visibleCount)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                child: Center(
+                  child: TextButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _explorerVisibleCounts[directoryUri] =
+                            (visibleCount + _explorerBatchSize).clamp(0, items.length);
+                      });
+                    },
+                    icon: const Icon(Icons.expand_more_rounded, size: 18),
+                    label: Text('عرض المزيد (\u0024{items.length - visibleCount})'),
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );
