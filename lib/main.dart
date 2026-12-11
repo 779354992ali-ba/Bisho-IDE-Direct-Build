@@ -675,10 +675,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     int selectionBaseOffset = 0,
     int selectionExtentOffset = 0,
   }) {
+    final source = code ??
+        '// Welcome to Bisho IDE\n\nvoid main() {\n  print("Hello World");\n}';
+    // Syntax tokenization can dominate frame time for very large files.
+    // Keep editing responsive by using plain-text mode above the threshold;
+    // the file's detected language remains unchanged for run/build actions.
+    final enableSyntaxHighlighting = source.length < _editorIsolateThreshold;
     final controller = CodeController(
-      text: code ??
-          '// Welcome to Bisho IDE\n\nvoid main() {\n  print("Hello World");\n}',
-      language: languages[language] ?? languages['Dart'],
+      text: source,
+      language: enableSyntaxHighlighting
+          ? (languages[language] ?? languages['Dart'])
+          : null,
     );
     final safeBaseOffset = selectionBaseOffset
         .clamp(0, controller.text.length)
