@@ -109,6 +109,9 @@ String _encodeEditorTabState(List<Map<String, Object?>> data) =>
 List<dynamic> _decodeEditorTabState(String source) =>
     jsonDecode(source) as List<dynamic>;
 
+String _decodeProjectFileBytes(List<int> bytes) =>
+    utf8.decode(bytes, allowMalformed: true);
+
 const int _editorIsolateThreshold = 256 * 1024;
 
 void main() {
@@ -1686,11 +1689,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         await _importProjectArchiveSource(archiveUri: file.uri, archiveName: file.name);
         return;
       }
-      final bytes = await safFiles.readFile(file.uri);
-      if (!mounted) return;
-      final content = utf8.decode(bytes, allowMalformed: true);
-      final extension = file.name.contains('.') ? file.name.split('.').last : '';
-      final language = detectLanguage(extension);
       final existingIndex = tabs.indexWhere((tab) => tab.fileUri == file.uri);
       if (existingIndex != -1) {
         selectTab(existingIndex);
@@ -1698,6 +1696,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         _openEditorAfterFileSelection();
         return;
       }
+      final bytes = await safFiles.readFile(file.uri);
+      if (!mounted) return;
+      final content = bytes.length >= _editorIsolateThreshold
+          ? await compute(_decodeProjectFileBytes, bytes)
+          : utf8.decode(bytes, allowMalformed: true);
+      final extension = file.name.contains('.') ? file.name.split('.').last : '';
+      final language = detectLanguage(extension);
       setState(() {
         tabs.add(createTab(
           fileName: file.name, language: language, code: content,
@@ -2411,19 +2416,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     bool closeOverlay = true,
   }) async {
     try {
-      final bytes = await safFiles.readFile(file.uri);
-      if (!mounted) return;
-      final content = utf8.decode(bytes, allowMalformed: true);
-
-      final extension =
-          file.name.contains('.') ? file.name.split('.').last : '';
-
-      final language = detectLanguage(extension);
-
+      // Re-select an already-open file without reading its bytes again.
       final existingIndex = tabs.indexWhere(
         (tab) => tab.fileUri == file.uri,
       );
-
       if (existingIndex != -1) {
         selectTab(existingIndex);
         if (closeOverlay && Navigator.of(context).canPop()) {
@@ -2432,6 +2428,16 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         _openEditorAfterFileSelection();
         return;
       }
+
+      final bytes = await safFiles.readFile(file.uri);
+      if (!mounted) return;
+      final content = bytes.length >= _editorIsolateThreshold
+          ? await compute(_decodeProjectFileBytes, bytes)
+          : utf8.decode(bytes, allowMalformed: true);
+
+      final extension =
+          file.name.contains('.') ? file.name.split('.').last : '';
+      final language = detectLanguage(extension);
 
       setState(() {
         tabs.add(
