@@ -189,7 +189,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   static const List<String> _commands = [
     'help', 'pwd', 'ls', 'cd', 'tree', 'cat', 'head', 'tail', 'grep',
     'find', 'wc', 'stat', 'mkdir', 'touch', 'echo', 'write', 'append',
-    'cp', 'mv', 'rename', 'rm', 'open', 'history', 'project', 'date',
+    'cp', 'mv', 'rename', 'rm', 'edit', 'open', 'history', 'project', 'date',
     'whoami', 'clear',
   ];
 
@@ -261,7 +261,33 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     for (final rune in input.runes) {
       final char = String.fromCharCode(rune);
       if (escaped) {
-        buffer.write(char);
+        if (quote == '"') {
+          switch (char) {
+            case 'n':
+              buffer.write('\n');
+              break;
+            case 'r':
+              buffer.write('\r');
+              break;
+            case 't':
+              buffer.write('\t');
+              break;
+            case '\\':
+              buffer.write('\\');
+              break;
+            case '"':
+              buffer.write('"');
+              break;
+            default:
+              buffer
+                ..write('\\')
+                ..write(char);
+          }
+        } else {
+          buffer
+            ..write('\\')
+            ..write(char);
+        }
         escaped = false;
         tokenStarted = true;
         continue;
@@ -579,6 +605,56 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     _write('${append ? 'تمت الإضافة إلى' : 'تم الحفظ:'} ${saved.name}', _green);
   }
 
+  Future<void> _editFile(String path) async {
+    final resolved = await _resolveItem(path);
+    if (resolved == null || resolved.item.isDir) {
+      throw FormatException('الملف غير موجود أو أنه مجلد: ${path}');
+    }
+    final bytes = await widget.files.readFile(resolved.item.uri);
+    if (bytes.length > 1024 * 1024) {
+      throw const FormatException('الملف أكبر من 1 MB. افتحه في محرر المشروع للملفات الكبيرة.');
+    }
+    final controller = TextEditingController(text: utf8.decode(bytes, allowMalformed: true));
+    final savedText = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF101426),
+        title: Row(children: [
+          const Icon(Icons.edit_note_rounded, color: Color(0xFFA78BFA)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(path, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14))),
+        ]),
+        content: SizedBox(
+          width: 720, height: 440,
+          child: TextField(
+            controller: controller, autofocus: true, expands: true,
+            minLines: null, maxLines: null, keyboardType: TextInputType.multiline,
+            textAlignVertical: TextAlignVertical.top,
+            style: const TextStyle(color: Colors.white, fontFamily: 'monospace', fontSize: 12, height: 1.5),
+            decoration: InputDecoration(
+              hintText: 'اكتب محتوى الملف هنا...',
+              hintStyle: const TextStyle(color: _muted),
+              filled: true, fillColor: const Color(0xFF080B16),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF303750))),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF303750))),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFA78BFA))),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+          FilledButton.icon(onPressed: () => Navigator.pop(dialogContext, controller.text), icon: const Icon(Icons.save_rounded, size: 17), label: const Text('حفظ التعديلات')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (savedText == null) {
+      _write('تم إلغاء تحرير ${path}.', _yellow);
+      return;
+    }
+    await _writeFile(path, savedText);
+  }
   Future<bool> _confirm(String title, String message) async {
     final answer = await showDialog<bool>(
       context: context,
@@ -799,10 +875,11 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
           _write('التنقل: pwd | ls [-a] [-l] [مسار] | cd [مسار] | tree [مسار]');
           _write('القراءة: cat ملف | head [-n عدد] ملف | tail [-n عدد] ملف');
           _write('البحث: grep نص [مسار] | find اسم [مجلد] | wc ملف');
-          _write('الملفات: touch ملف | mkdir [-p] مجلد | write ملف نص (استبدال بتأكيد) | append ملف نص');
+          _write('الملفات: touch ملف | mkdir [-p] مجلد | write ملف "نص متعدد الأسطر" | append ملف "نص"');
+          _write('التحرير: edit ملف (محرر داخل الطرفية) | open ملف (محرر المشروع)');
           _write('النسخ والتسمية: cp مصدر وجهة | mv عنصر اسم-جديد | rename عنصر اسم-جديد');
           _write('الحذف: rm ملف | rm -r مجلد (يتطلب تأكيدًا)');
-          _write('أخرى: open ملف | stat مسار | history | project | date | whoami | clear');
+          _write('أخرى: stat مسار | history | project | date | whoami | clear');
           _write('المسارات النسبية و / و .. مدعومة. النتائج الطويلة محدودة لحماية الأداء.', _muted);
           _write('هذه بيئة أوامر لإدارة ملفات المشروع عبر SAF وليست Linux shell.', _yellow);
           break;
@@ -920,7 +997,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
         case 'write':
         case 'append':
           if (rest.length < 2) throw FormatException('استخدم: $cmd <ملف> <نص>');
-          await _writeFile(rest.first, '${rest.skip(1).join(' ')}\n', append: cmd == 'append');
+          await _writeFile(rest.first, rest.skip(1).join(' '), append: cmd == 'append');
           break;
         case 'echo':
           _write(rest.join(' '));
@@ -951,6 +1028,10 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
         case 'rm':
         case 'del':
           await _remove(rest);
+          break;
+        case 'edit':
+          if (rest.isEmpty) throw const FormatException('استخدم: edit <ملف>');
+          await _editFile(rest.first);
           break;
         case 'open':
           if (rest.isEmpty) throw const FormatException('استخدم: open <ملف>');
