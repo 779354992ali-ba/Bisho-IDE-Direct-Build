@@ -212,6 +212,7 @@ jobs:
           PY
 
       - name: Publish immutable Dart runtime assets
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/dart-musl-runtime-pack-v2'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: runtime-packs-alpine-3.23-${{ github.sha }}
@@ -225,6 +226,7 @@ jobs:
             dist/runtime-packs/dart-apk-packages.txt
 
       - name: Update stable runtime catalog pointer
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/dart-musl-runtime-pack-v2'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: runtime-packs-latest
