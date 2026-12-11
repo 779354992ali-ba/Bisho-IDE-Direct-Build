@@ -112,8 +112,8 @@ List<dynamic> _decodeEditorTabState(String source) =>
 String _decodeProjectFileBytes(List<int> bytes) =>
     utf8.decode(bytes, allowMalformed: true);
 
-List<int> _findMatchingLineNumbers(Map<String, Object?> args) {
-  final source = args['source'] as String;
+List<int> _decodeAndFindMatchingLineNumbers(Map<String, Object?> args) {
+  final source = utf8.decode(args['bytes'] as List<int>, allowMalformed: true);
   final needle = (args['needle'] as String).toLowerCase();
   final lines = source.split('\n');
   final matches = <int>[];
@@ -5081,16 +5081,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             }
             continue;
           }
-          final content = bytes.length >= _editorIsolateThreshold
-              ? await compute(_decodeProjectFileBytes, bytes)
-              : utf8.decode(bytes, allowMalformed: true);
-          final matchingLines = content.length >= _editorIsolateThreshold
-              ? await compute(_findMatchingLineNumbers, <String, Object?>{
-                  'source': content,
+          final matchingLines = bytes.length >= _editorIsolateThreshold
+              ? await compute(_decodeAndFindMatchingLineNumbers, <String, Object?>{
+                  'bytes': bytes,
                   'needle': needle,
                 })
-              : _findMatchingLineNumbers(<String, Object?>{
-                  'source': content,
+              : _decodeAndFindMatchingLineNumbers(<String, Object?>{
+                  'bytes': bytes,
                   'needle': needle,
                 });
           if (matchesFileName || matchingLines.isNotEmpty) {
