@@ -190,9 +190,12 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   static const Color _yellow = Color(0xFFFDE68A);
 
   static const List<String> _commands = [
-    'help', 'pwd', 'ls', 'cd', 'tree', 'cat', 'head', 'tail', 'grep',
-    'find', 'wc', 'stat', 'mkdir', 'touch', 'echo', 'write', 'append',
-    'cp', 'mv', 'rename', 'rm', 'edit', 'open', 'history', 'project', 'date',
+    'help', 'pwd', 'ls', 'cd', 'tree', 'cat', 'less', 'head', 'tail', 'grep',
+    'find', 'wc', 'stat', 'mkdir', 'touch', 'echo', 'cp', 'mv', 'ln', 'rm',
+    'sed', 'awk', 'sort', 'uniq', 'cut', 'tr', 'xargs', 'env', 'export',
+    'which', 'id', 'uname', 'df', 'du', 'ps', 'top', 'git', 'bash', 'sh',
+    'python3', 'node', 'npm', 'php', 'ruby', 'go', 'rustc', 'sqlite3',
+    'apk', 'wget', 'curl', 'edit', 'open', 'sync', 'history', 'project', 'date',
     'whoami', 'clear',
   ];
 
@@ -204,6 +207,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   final List<String> _directoryNames = [];
   String? _currentUri;
   String? _workspacePath;
+  String? _workspaceProjectUri;
   String _shellWorkingDirectory = '/workspace/project';
   bool _busy = false;
   int _historyIndex = 0;
@@ -212,7 +216,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   void initState() {
     super.initState();
     _resetDirectory();
-    _write('Bisho Advanced Terminal · اكتب help لعرض الأوامر', _cyan);
+    _write('Bisho Linux Shell · PRoot / Alpine ARM64 · اكتب help', _cyan);
     _write('المجلد: ${widget.projectName}', _muted);
   }
 
@@ -220,14 +224,13 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   void didUpdateWidget(covariant _BishoTerminalSessionPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.projectUri != widget.projectUri) {
-      final oldWorkspace = _workspacePath;
-      _workspacePath = null;
-      _shellWorkingDirectory = '/workspace/project';
-      if (oldWorkspace != null) {
-        _linuxShellChannel.invokeMethod('releaseWorkspace', {'workspacePath': oldWorkspace}).catchError((_) => false);
+      if (_workspacePath != null) {
+        _write('تنبيه: جلسة Linux الحالية ما زالت مرتبطة بالمشروع السابق. نفّذ sync لمزامنته، ثم exit لإغلاق مساحة العمل قبل استخدام المشروع الجديد.', _yellow);
+      } else {
+        _resetDirectory();
+        _shellWorkingDirectory = '/workspace/project';
+        _write('تم تغيير المشروع إلى ${widget.projectName}.', _cyan);
       }
-      _resetDirectory();
-      _write('تم تغيير المشروع إلى ${widget.projectName}؛ ستُجهّز مساحة Linux جديدة.', _cyan);
     }
   }
 
@@ -265,7 +268,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
       widget.files.findChild(parentUri: parentUri, name: name);
 
   Future<_ResolvedPath?> _resolveItem(String input) async {
-    final rootUri = widget.projectUri;
+    final rootUri = _workspaceProjectUri ?? widget.projectUri;
     if (rootUri == null) return null;
 
     final normalizedInput = input.replaceAll('\\', '/');
@@ -782,6 +785,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     final path = response['workspacePath']?.toString();
     if (path == null || path.isEmpty) throw StateError('لم تُرجع بيئة Linux مسار مساحة العمل.');
     _workspacePath = path;
+    _workspaceProjectUri = uri;
     _shellWorkingDirectory = '/workspace/project';
     _write('Linux Alpine ARM64 جاهز داخل PRoot. المسار: /workspace/project', _green);
     _write('التعديلات تبقى في نسخة العمل حتى تنفّذ sync لمزامنتها إلى المشروع الأصلي.', _yellow);
@@ -813,7 +817,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   }
 
   Future<void> _syncLinuxWorkspace() async {
-    if (_workspacePath == null || widget.projectUri == null) {
+    if (_workspacePath == null || _workspaceProjectUri == null) {
       _write('لا توجد مساحة Linux لمزامنتها. نفّذ أمرًا أولاً.', _yellow);
       return;
     }
@@ -824,7 +828,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     if (!confirmed) return;
     final response = await _linuxShellChannel.invokeMapMethod<String, dynamic>(
       'syncWorkspace',
-      {'workspacePath': _workspacePath, 'projectUri': widget.projectUri},
+      {'workspacePath': _workspacePath, 'projectUri': _workspaceProjectUri},
     );
     if (response == null || response['success'] != true) {
       throw StateError(response?['message']?.toString() ?? 'فشلت مزامنة المشروع.');
@@ -860,22 +864,22 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
         _write('النجمة * تعني أن الأداة قد تحتاج تثبيت حزمة Alpine؛ ** متغيرات البيئة لا تستمر بين الأوامر في هذا الإصدار.');
         _write('المزامنة: sync — يطبق تغييرات نسخة Linux على المشروع الأصلي بعد تأكيدك.', _yellow);
         _write('الحدود: كل أمر يعمل في shell Linux داخل PRoot؛ المهلة 180 ثانية، والخرج محفوظ حتى 200 KB.', _muted);
-        break;
+        return;
       }
       if (firstToken == 'sync') {
         await _syncLinuxWorkspace();
-        break;
+        return;
       }
       if (firstToken == 'history') {
         for (var i = 0; i < _history.length; i++) {
           _write('${i + 1}  ${_history[i]}', _muted);
         }
-        break;
+        return;
       }
       if (firstToken == 'project') {
         _write(widget.projectName, _cyan);
-        _write('SAF URI: ${widget.projectUri}', _muted);
-        break;
+        _write('SAF URI: ${_workspaceProjectUri ?? widget.projectUri}', _muted);
+        return;
       }
       if (firstToken == 'edit' || firstToken == 'open') {
         final args = parseBishoTerminalCommand(command);
@@ -889,12 +893,23 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
           await widget.onOpenFile(file.item, file.parentUri);
           _write('تم فتح ${file.item.name} في محرر Bisho.', _green);
         }
-        break;
+        return;
       }
       if (firstToken == 'exit') {
+        if (_workspacePath != null) {
+          final confirmed = await _confirm(
+            'إغلاق جلسة Linux',
+            'أي تغييرات لم تتم مزامنتها ستُفقد. نفّذ sync أولاً إذا أردت الاحتفاظ بها. هل تريد إغلاق مساحة العمل؟',
+          );
+          if (!confirmed) return;
+          await _linuxShellChannel.invokeMethod('releaseWorkspace', {'workspacePath': _workspacePath});
+          _workspacePath = null;
+          _workspaceProjectUri = null;
+          _resetDirectory();
+        }
         _shellWorkingDirectory = '/workspace/project';
-        _write('عادت مساحة العمل إلى /workspace/project.', _cyan);
-        break;
+        _write('أُغلقت جلسة Linux. سيُجهّز المشروع الحالي عند تنفيذ الأمر التالي.', _cyan);
+        return;
       }
       await _runLinuxCommand(command);
     } catch (error) {
