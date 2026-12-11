@@ -45,7 +45,7 @@ jobs:
           DART_VERSION: '3.14.0'
         run: |
           set -euo pipefail
-          docker run --rm --privileged \
+          docker run --rm -i --privileged \
             -e DART_VERSION="$DART_VERSION" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
@@ -89,12 +89,7 @@ jobs:
               chroot "$ROOT" /usr/bin/env -i "$DART_ENV" "$PATH_ENV" "$HOME_ENV" "$PUB_ENV" "$ANALYTICS_ENV" \
                 "$PREFIX/bin/dart" --version
 
-              cat > "$ROOT/tmp/main.dart" <<'DART'
-              void main() {
-                const answer = 6 * 7;
-                print(answer);
-              }
-              DART
+              printf '%s\n' 'void main() {' '  const answer = 6 * 7;' '  print(answer);' '}' > "$ROOT/tmp/main.dart"
               chroot "$ROOT" /usr/bin/env -i "$DART_ENV" "$PATH_ENV" "$HOME_ENV" "$PUB_ENV" "$ANALYTICS_ENV" \
                 "$PREFIX/bin/dart" analyze /tmp/main.dart
               chroot "$ROOT" /usr/bin/env -i "$DART_ENV" "$PATH_ENV" "$HOME_ENV" "$PUB_ENV" "$ANALYTICS_ENV" \
