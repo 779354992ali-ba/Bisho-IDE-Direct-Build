@@ -1218,6 +1218,101 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
     }
 
+    /**
+     * Execute one real Linux shell command in the existing Alpine ARM64 rootfs.
+     * Only the staged project and the app-owned /tmp are exposed as host mounts.
+     */
+    fun executeShellCommand(
+        commandText: String,
+        projectDirectory: String,
+        workingDirectory: String,
+        timeoutSeconds: Int = 120
+    ): Map<String, Any> {
+        if (!rootfsInstalled()) {
+            throw IllegalStateException("بيئة Linux غير مثبتة. جهّز Alpine ومحرك PRoot أولاً.")
+        }
+        if (commandText.isBlank() || commandText.length > 16_384 || commandText.contains('\u0000')) {
+            throw IllegalArgumentException("الأمر فارغ أو يتجاوز 16 KB أو يحتوي محرفاً غير صالح.")
+        }
+        val stagingRoot = File(context.filesDir, "bisho-local-builds").canonicalFile
+        val project = File(projectDirectory).canonicalFile
+        if (!project.isDirectory || !project.path.startsWith(stagingRoot.path + File.separator)) {
+            throw SecurityException("مساحة مشروع الطرفية خارج مجلد العمل الآمن.")
+        }
+        if (!workingDirectory.startsWith("/") || workingDirectory.contains('\u0000') ||
+            workingDirectory.split('/').any { it == ".." }) {
+            throw SecurityException("مسار العمل الحالي غير صالح.")
+        }
+        if (!temp.exists() && !temp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة Linux المؤقتة.")
+        }
+        val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
+        if (!launcher.path.startsWith(nativeDir.path + File.separator) ||
+            !launcher.isFile || !Os.access(launcher.absolutePath, OsConstants.X_OK)) {
+            throw IllegalStateException("مشغل PRoot الأصلي غير متاح داخل APK.")
+        }
+        fun q(value: String) = "'" + value.replace("'", "'\\''") + "'"
+        val script = "cd " + q(workingDirectory) + " || exit 125; " +
+            commandText + "; __bisho_rc=\$?; " +
+            "printf '\\n__BISHO_SHELL_CWD__=%s\\n' \"\$PWD\"; exit \$__bisho_rc"
+        val args = mutableListOf(
+            launcher.absolutePath, "-0", "-r", root.absolutePath,
+            "-b", temp.absolutePath + ":/tmp",
+            "-b", project.absolutePath + ":/workspace/project",
+            "-w", workingDirectory,
+            "/bin/sh", "-lc", script
+        )
+        for (hostPath in listOf("/dev", "/proc")) {
+            if (File(hostPath).exists()) args.addAll(4, listOf("-b", hostPath))
+        }
+        val process = ProcessBuilder(args).redirectErrorStream(true).apply {
+            environment()["HOME"] = "/root"
+            environment()["TMPDIR"] = "/tmp"
+            environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            environment()["PROOT_TMP_DIR"] = temp.absolutePath
+            environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
+        }.start()
+        if (!active.compareAndSet(null, process)) {
+            process.destroyForcibly()
+            throw IllegalStateException("هناك عملية محرك لغة أخرى قيد التنفيذ؛ انتظر اكتمالها.")
+        }
+        val output = StringBuilder()
+        val reader = Thread {
+            try {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        synchronized(output) {
+                            val addition = line.length + 1
+                            if (output.length + addition > 200_000) {
+                                output.delete(0, (output.length + addition - 200_000).coerceAtMost(output.length))
+                            }
+                            output.append(line).append('\\n')
+                        }
+                        onOutput(line.take(1500), line.contains("error", true) || line.contains("failed", true))
+                    }
+                }
+            } catch (_: Exception) { }
+        }.apply { isDaemon = true; start() }
+        return try {
+            val timeout = timeoutSeconds.coerceIn(1, 300)
+            if (!process.waitFor(timeout.toLong(), TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                throw IllegalStateException("انتهت مهلة أمر Linux بعد $timeout ثانية.")
+            }
+            reader.join(5000)
+            val captured = synchronized(output) { output.toString() }
+            val marker = Regex("(?m)^__BISHO_SHELL_CWD__=(.*)$")
+            val cwd = marker.find(captured)?.groupValues?.get(1)?.trim().orEmpty()
+                .ifBlank { workingDirectory }
+            val cleanOutput = captured.replace(marker, "").trimEnd()
+            mapOf("success" to true, "exitCode" to process.exitValue(),
+                "output" to cleanOutput.takeLast(200_000), "workingDirectory" to cwd)
+        } finally {
+            active.compareAndSet(process, null)
+        }
+    }
+
     private fun run(script: String, timeoutMinutes: Long, verboseLevel: Int = 0, ensureApkState: Boolean = true): Pair<Int, String> {
         if (!rootfsInstalled()) throw IllegalStateException("بيئة محركات اللغات غير مثبتة.")
         val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
