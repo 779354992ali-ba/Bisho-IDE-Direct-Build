@@ -776,7 +776,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
       final redirect = RegExp(r'^echo\s+(.+?)\s*(>>|>)\s*(.+)$').firstMatch(command);
       if (redirect != null) {
         final value = parseBishoTerminalCommand(redirect.group(1)!);
-        final destination = _parse(redirect.group(3)!);
+        final destination = parseBishoTerminalCommand(redirect.group(3)!);
         if (destination.isEmpty) throw const FormatException('اسم الملف مفقود.');
         await _writeFile(
           destination.first,
@@ -786,7 +786,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
         return;
       }
 
-      final args = _parse(command);
+      final args = parseBishoTerminalCommand(command);
       if (args.isEmpty) return;
       final cmd = args.first.toLowerCase();
       final rest = args.skip(1).toList();
