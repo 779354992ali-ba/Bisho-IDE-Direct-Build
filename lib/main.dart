@@ -6474,7 +6474,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       });
                     },
                     icon: const Icon(Icons.expand_more_rounded, size: 18),
-                    label: Text('عرض المزيد (\u0024{items.length - visibleCount})'),
+                    label: Text('عرض المزيد (' + (items.length - visibleCount).toString() + ')'),
                   ),
                 ),
               ),
