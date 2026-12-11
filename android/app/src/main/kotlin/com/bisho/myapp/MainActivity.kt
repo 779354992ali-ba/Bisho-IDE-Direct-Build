@@ -3025,7 +3025,21 @@ class MainActivity : FlutterActivity() {
         val maxFiles = 20_000
         val maxBytes = 1024L * 1024L * 1024L
         val buffer = ByteArray(256 * 1024)
-        val skipped = if (includeGit) setOf(".dart_tool", "build", ".idea") else setOf(".git", ".dart_tool", "build", ".idea")
+        // Android APK builds do not consume dependency caches or generated
+        // output from other toolchains. Excluding these folders prevents a
+        // Flutter build from copying enormous node_modules/.gradle/Pods trees
+        // into private staging storage before Gradle even starts.
+        val skipped = if (includeGit) {
+            setOf(".dart_tool", "build", ".idea")
+        } else {
+            setOf(
+                ".git", ".dart_tool", "build", ".idea", ".gradle",
+                "node_modules", ".venv", "venv", "__pycache__",
+                ".pytest_cache", ".mypy_cache", ".tox", "coverage",
+                "dist", "target", ".next", ".nuxt", ".turbo", ".cache",
+                ".bisho-backups", "Pods"
+            )
+        }
 
         fun copyDirectory(parentDocumentId: String, targetDirectory: File, depth: Int) {
             if (stagingCancelled) throw InterruptedException("تم إلغاء تجهيز ملفات المشروع.")
