@@ -1871,6 +1871,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         selectedDirectoryName = '';
         explorerVisible = true;
         _explorerRevision++;
+        _explorerVisibleCounts.clear();
+        _expandedExplorerDirectories.clear();
         status = 'تم فتح المشروع من المدير الذكي';
       });
       await _rememberProject(uri, projectName);
@@ -2135,6 +2137,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
         explorerVisible = true;
         _explorerRevision++;
+        _explorerVisibleCounts.clear();
+        _expandedExplorerDirectories.clear();
         status = 'تم فتح المشروع عبر SAF';
       });
 
