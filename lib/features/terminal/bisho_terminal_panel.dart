@@ -1170,6 +1170,11 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
                         focusNode: _commandFocus,
                         enabled: !_busy,
                         textDirection: TextDirection.ltr,
+                        // Preserve pasted multi-line shell scripts instead of
+                        // collapsing consecutive commands into one invalid line.
+                        keyboardType: TextInputType.multiline,
+                        minLines: 1,
+                        maxLines: 3,
                         textInputAction: TextInputAction.go,
                         style: const TextStyle(
                           color: Colors.white,
