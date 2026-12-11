@@ -1,6 +1,14 @@
 name: Build and publish Dart ARM64 musl runtime pack
 
 on:
+  pull_request:
+    branches:
+      - work/app-performance-templates-381
+    paths:
+      - '.github/workflows/build-dart-musl-runtime-pack.yml'
+      - 'lib/core/services/language_runtime_catalog.dart'
+      - 'lib/core/services/language_runtime_pack_service.dart'
+      - 'pubspec.yaml'
   push:
     branches:
       - feature/dart-musl-runtime-pack-v2
