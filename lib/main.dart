@@ -109,6 +109,8 @@ String _encodeEditorTabState(List<Map<String, Object?>> data) =>
 List<dynamic> _decodeEditorTabState(String source) =>
     jsonDecode(source) as List<dynamic>;
 
+const int _editorIsolateThreshold = 256 * 1024;
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // Render the first frame immediately; preferences load while the splash is visible.
@@ -1214,7 +1216,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       if (savedTabs != null) {
-        final data = await compute(_decodeEditorTabState, savedTabs);
+        final data = savedTabs.length >= _editorIsolateThreshold
+            ? await compute(_decodeEditorTabState, savedTabs)
+            : jsonDecode(savedTabs) as List<dynamic>;
 
         for (final item in data) {
           final language =
@@ -1353,8 +1357,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       };
     }).toList();
     final savedIndex = activeIndex;
+    final totalCodeUnits = data.fold<int>(
+      0,
+      (total, tab) => total + (tab['code'] as String).length,
+    );
     try {
-      final encodedTabs = await compute(_encodeEditorTabState, data);
+      final encodedTabs = totalCodeUnits >= _editorIsolateThreshold
+          ? await compute(_encodeEditorTabState, data)
+          : jsonEncode(data);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('bisho_tabs', encodedTabs);
       await prefs.setInt('bisho_active_index', savedIndex);
