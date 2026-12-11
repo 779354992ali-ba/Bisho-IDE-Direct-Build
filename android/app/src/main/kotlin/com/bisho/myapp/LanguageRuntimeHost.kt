@@ -871,7 +871,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             command.addAll(listOf("/bin/sh", "-lc", pythonPackCommand(shellCommand)))
 
             val process = ProcessBuilder(command).redirectErrorStream(true).apply {
-                environment()["HOME"] = "/root"
+                environment()["HOME"] = "/home/bisho"\n            environment()["USER"] = "bisho"\n            environment()["LOGNAME"] = "bisho"
                 environment()["TMPDIR"] = "/tmp"
                 environment()["PROOT_TMP_DIR"] = temp.absolutePath
                 environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
@@ -1253,6 +1253,11 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         if (!guestWorkspace.exists() && !guestWorkspace.mkdirs()) {
             throw IllegalStateException("تعذر إنشاء نقطة ربط المشروع داخل Alpine.")
         }
+        val home = File(context.filesDir, "bisho-linux-home").canonicalFile
+        if (!home.exists() && !home.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد HOME الخاص بـ Linux.")
+        val guestHome = File(root, "home/bisho").canonicalFile
+        if (!guestHome.path.startsWith(root.path + File.separator)) throw SecurityException("مسار HOME خارج Alpine.")
+        if (!guestHome.exists() && !guestHome.mkdirs()) throw IllegalStateException("تعذر إنشاء نقطة ربط HOME داخل Alpine.")
         val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
         val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
         if (!launcher.path.startsWith(nativeDir.path + File.separator) ||
@@ -1260,7 +1265,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("مشغل PRoot الأصلي غير متاح داخل APK.")
         }
         fun q(value: String) = "'" + value.replace("'", "'\\''") + "'"
-        if (commandText.trimStart().matches(Regex("^(apk|wget|curl|npm\\s+install|git\\s+clone|pip3?\\s+install)(\\s|$).*", RegexOption.IGNORE_CASE))) {
+        if (commandText.trimStart().matches(Regex("^apk\\s+(add|del|update|upgrade)(\\s|$).*", RegexOption.IGNORE_CASE))) {\n            throw IllegalStateException("حزم Alpine تُدار من مدير محركات اللغات في Bisho حتى لا تتضرر بيئة التشغيل المشتركة.")\n        }\n        if (commandText.trimStart().matches(Regex("^(wget|curl|npm\\s+install|git\\s+(clone|fetch|pull|push)|pip3?\\s+install|cargo\\s+(install|update)|go\\s+(get|install))(\\s|$).*", RegexOption.IGNORE_CASE))) {
             prepareNetwork()
         }
         val runtimePath = packSpecs.map { (id, pack) ->
@@ -1272,7 +1277,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             commandText + "; __bisho_rc=\$?; " +
             "printf '\\n__BISHO_SHELL_CWD__=%s\\n' \"\$PWD\"; exit \$__bisho_rc"
         val args = mutableListOf(
-            launcher.absolutePath, "-0", "-r", root.absolutePath,
+            launcher.absolutePath, "-r", root.absolutePath,
             "-b", temp.absolutePath + ":/tmp",
             "-b", project.absolutePath + ":/workspace/project",
             "-w", workingDirectory,
