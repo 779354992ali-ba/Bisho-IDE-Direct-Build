@@ -123,6 +123,9 @@ jobs:
                 -C "$ROOT" "opt/bisho/runtimes/dart/$DART_VERSION"
           ALPINE_SCRIPT
 
+      - name: Fix workspace permissions after container build
+        run: chmod -R u+rwX dist/runtime-packs
+
       - name: Create and validate runtime manifest
         env:
           DART_VERSION: '3.14.0'
