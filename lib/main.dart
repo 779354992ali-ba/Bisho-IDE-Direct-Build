@@ -5301,6 +5301,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   String? _diagnosticsCacheLanguage;
   String? _diagnosticsCacheSource;
   List<String> _diagnosticsCache = const <String>[];
+  String? _fileInfoCacheTabId;
+  String? _fileInfoCacheSource;
+  int _fileInfoCachedLineCount = 1;
 
   /// Memoised per tab/language/text so repeated rebuilds do not re-parse the
   /// whole file when nothing changed.
@@ -5308,8 +5311,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final source = tab.controller.text;
     if (_diagnosticsCacheTabId == tab.id &&
         _diagnosticsCacheLanguage == tab.language &&
-        _diagnosticsCacheSource == source) {
+        identical(_diagnosticsCacheSource, source)) {
       return List<String>.of(_diagnosticsCache);
+    }
+    // Full-file parsers can stall the UI on very large JSON/XML/YAML files.
+    // Keep the editor usable and leave validation to the language/build tools.
+    if (source.length >= _editorIsolateThreshold) {
+      _diagnosticsCacheTabId = tab.id;
+      _diagnosticsCacheLanguage = tab.language;
+      _diagnosticsCacheSource = source;
+      _diagnosticsCache = const <String>[];
+      return const <String>[];
     }
     final result = _computeDiagnostics(tab, source);
     _diagnosticsCacheTabId = tab.id;
@@ -5380,11 +5392,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   Widget buildBottomPanel(EditorTab tab) {
+    final source = tab.controller.text;
     final diagnostics = _getCurrentDiagnostics(tab);
-    final lines = tab.controller.text.isEmpty
-        ? 1
-        : '\n'.allMatches(tab.controller.text).length + 1;
-    final characters = tab.controller.text.length;
+    if (_fileInfoCacheTabId != tab.id ||
+        !identical(_fileInfoCacheSource, source)) {
+      _fileInfoCacheTabId = tab.id;
+      _fileInfoCacheSource = source;
+      _fileInfoCachedLineCount = source.isEmpty
+          ? 1
+          : '\n'.allMatches(source).length + 1;
+    }
+    final lines = _fileInfoCachedLineCount;
+    final characters = source.length;
     final isProblems = _bottomPanelTab == 0;
     final isFileInfo = _bottomPanelTab == 1;
 
@@ -5499,10 +5518,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           Expanded(
             child: isProblems
                 ? diagnostics.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
-                          'لا توجد أخطاء تحقق معروفة لهذا النوع من الملفات',
-                          style: TextStyle(color: Colors.white60, fontSize: 11),
+                          source.length >= _editorIsolateThreshold
+                              ? 'تم تخطي الفحص التلقائي لهذا الملف الكبير للحفاظ على سرعة المحرر'
+                              : 'لا توجد أخطاء تحقق معروفة لهذا النوع من الملفات',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white60, fontSize: 11),
                         ),
                       )
                     : ListView.builder(
@@ -8658,6 +8680,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void _openDiagnosticsPanel() {
     final tab = activeTab;
+    if (tab.controller.text.length >= _editorIsolateThreshold) {
+      showMessage('تم تخطي الفحص التلقائي لهذا الملف الكبير للحفاظ على استجابة المحرر. استخدم أدوات اللغة أو البناء للتحقق.');
+      return;
+    }
     final diagnostics = _getCurrentDiagnostics(tab);
     final structural = EditorSyntaxDiagnostics.analyze(
       tab.controller.text,
