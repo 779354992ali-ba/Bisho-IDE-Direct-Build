@@ -26,8 +26,8 @@ void main() {
 
     test('preserves backslashes in single-quoted strings', () {
       expect(
-        parseBishoTerminalCommand(r"write file.txt 'C:\\project\\main.kt'"),
-        ['write', 'file.txt', r'C:\\project\\main.kt'],
+        parseBishoTerminalCommand(r"write file.txt 'C:\project\main.kt'"),
+        ['write', 'file.txt', r'C:\project\main.kt'],
       );
     });
 
