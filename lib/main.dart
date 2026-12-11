@@ -612,6 +612,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   final Set<String> _historyApplying = {};
   final Set<String> _autoPairApplying = {};
   Timer? _tabStateSaveTimer;
+  Timer? _editorShellRefreshTimer;
+  static const Duration _editorShellRefreshDelay = Duration(milliseconds: 350);
   bool _tabStateSaveInProgress = false;
   bool _tabStateSavePending = false;
   Completer<void>? _tabStateSaveCompleter;
@@ -743,11 +745,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       // the entire IDE shell for selection-only changes.
       if (textChanged) {
         tab.isSaved = false;
-        if (mounted && !isRestoring) {
-          setState(() {
-            status = 'تعديلات جديدة';
-          });
-        }
+        _scheduleEditorShellRefresh(tab);
       }
       if (textChanged || selectionChanged) _scheduleTabStateSave();
     });
@@ -762,6 +760,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _redoHistory.remove(tab.id);
     _historyApplying.remove(tab.id);
     _autoPairApplying.remove(tab.id);
+  }
+
+  void _scheduleEditorShellRefresh(EditorTab tab) {
+    _editorShellRefreshTimer?.cancel();
+    _editorShellRefreshTimer = Timer(_editorShellRefreshDelay, () {
+      _editorShellRefreshTimer = null;
+      // The code editor listens to its controller directly. Refresh the
+      // surrounding IDE chrome only after typing settles, not on each key.
+      if (!mounted || isRestoring || tab.isSaved || !tabs.contains(tab)) return;
+      setState(() {
+        status = 'تعديلات جديدة';
+      });
+    });
   }
 
   void _trySkipExistingClosingDelimiter(
@@ -2566,6 +2577,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }) async {
     final result = <_SafTreeEntry>[];
     final visited = <String>{};
+    var processedEntries = 0;
 
     Future<void> visit(
       SafDocumentFile item, {
@@ -2591,6 +2603,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           isDir: item.isDir,
         ),
       );
+      processedEntries++;
+      // SAF metadata calls complete asynchronously, but thousands of fast
+      // leaf entries can still monopolize the microtask queue. Yield at a
+      // bounded cadence so Android can render frames during large scans.
+      if (processedEntries % 64 == 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
 
       if (!item.isDir) return;
 
@@ -6945,6 +6964,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _packageCatalog.close();
     _isDisposing = true;
     _tabStateSaveTimer?.cancel();
+    _editorShellRefreshTimer?.cancel();
     // Capture the final editor state before releasing the controllers.
     saveTabStateSilently();
     for (final tab in tabs) {
