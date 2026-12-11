@@ -164,6 +164,10 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/terminal_shell")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "stopCommand" -> executeBackgroundTask {
+                        val stopped = languageRuntimeHost.cancelShellCommand()
+                        runOnUiThread { result.success(stopped) }
+                    }
                     "prepareWorkspace" -> {
                         val projectUri = call.argument<String>("projectUri")
                         val projectName = call.argument<String>("projectName") ?: "project"
