@@ -577,6 +577,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   // Render project folders in small batches so a directory with thousands of
   // children does not create thousands of widgets in one frame.
   final Map<String, int> _explorerVisibleCounts = {};
+  // Subdirectory listings are deferred until the user actually expands a folder.
+  final Set<String> _expandedExplorerDirectories = {};
   static const int _explorerInitialBatchSize = 80;
   static const int _explorerBatchSize = 80;
   int _dashboardToolTab = 0;
@@ -6333,6 +6335,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           : FontWeight.normal,
                     ),
                   ),
+                  onExpansionChanged: (expanded) {
+                    setState(() {
+                      if (expanded) {
+                        _expandedExplorerDirectories.add(entity.uri);
+                      } else {
+                        _expandedExplorerDirectories.remove(entity.uri);
+                      }
+                    });
+                  },
                   trailing: PopupMenuButton<String>(
                     icon: const Icon(Icons.more_vert, size: 18),
                     onSelected: (value) {
@@ -6384,9 +6395,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       ),
                     ],
                   ),
-                  children: [
-                    buildExplorerNode(entity.uri, depth + 1),
-                  ],
+                  // Do not start SAF directory queries for collapsed folders.
+                  // This prevents opening a large project from recursively
+                  // enumerating every directory in the background.
+                  children: _expandedExplorerDirectories.contains(entity.uri)
+                      ? [buildExplorerNode(entity.uri, depth + 1)]
+                      : const <Widget>[],
                 ),
               );
             }
