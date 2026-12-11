@@ -987,7 +987,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         command.addAll(listOf("/bin/sh", "-lc", pythonPackCommand("python3 " + quote("/tmp/" + scriptFile.name))))
         val process = try {
             ProcessBuilder(command).redirectErrorStream(true).apply {
-                environment()["HOME"] = "/root"
+                environment()["HOME"] = "/home/bisho"
+            environment()["USER"] = "bisho"
+            environment()["LOGNAME"] = "bisho"
                 environment()["TMPDIR"] = "/tmp"
                 environment()["PROOT_TMP_DIR"] = temp.absolutePath
                 environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
@@ -1265,7 +1267,10 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("مشغل PRoot الأصلي غير متاح داخل APK.")
         }
         fun q(value: String) = "'" + value.replace("'", "'\\''") + "'"
-        if (commandText.trimStart().matches(Regex("^apk\\s+(add|del|update|upgrade)(\\s|$).*", RegexOption.IGNORE_CASE))) {\n            throw IllegalStateException("حزم Alpine تُدار من مدير محركات اللغات في Bisho حتى لا تتضرر بيئة التشغيل المشتركة.")\n        }\n        if (commandText.trimStart().matches(Regex("^(wget|curl|npm\\s+install|git\\s+(clone|fetch|pull|push)|pip3?\\s+install|cargo\\s+(install|update)|go\\s+(get|install))(\\s|$).*", RegexOption.IGNORE_CASE))) {
+        if (commandText.trimStart().matches(Regex("^apk\\s+(add|del|update|upgrade)(\\s|$).*", RegexOption.IGNORE_CASE))) {
+            throw IllegalStateException("حزم Alpine تُدار من مدير محركات اللغات في Bisho حتى لا تتضرر بيئة التشغيل المشتركة.")
+        }
+        if (commandText.trimStart().matches(Regex("^(wget|curl|npm\\s+install|git\\s+(clone|fetch|pull|push)|pip3?\\s+install|cargo\\s+(install|update)|go\\s+(get|install))(\\s|$).*", RegexOption.IGNORE_CASE))) {
             prepareNetwork()
         }
         val runtimePath = packSpecs.map { (id, pack) ->
@@ -1280,6 +1285,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             launcher.absolutePath, "-r", root.absolutePath,
             "-b", temp.absolutePath + ":/tmp",
             "-b", project.absolutePath + ":/workspace/project",
+            "-b", home.absolutePath + ":/home/bisho",
             "-w", workingDirectory,
             "/bin/sh", "-lc", script
         )
