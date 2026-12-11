@@ -100,10 +100,11 @@ jobs:
               chroot "$ROOT" /usr/bin/env -i "$DART_ENV" "$PATH_ENV" "$HOME_ENV" "$PUB_ENV" "$ANALYTICS_ENV" \
                 "$PREFIX/bin/dart" compile kernel /tmp/main.dart -o /tmp/main.dill
               OUTPUT=$(chroot "$ROOT" /usr/bin/env -i "$DART_ENV" "$PATH_ENV" "$HOME_ENV" "$PUB_ENV" "$ANALYTICS_ENV" \
-                "$PREFIX/bin/dart" /tmp/main.dill)
+                "$PREFIX/bin/dart" --disable-dart-dev /tmp/main.dill)
               test "$OUTPUT" = "42"
               echo "DART_MUSL_SMOKE_OK version=$DART_VERSION output=$OUTPUT"
 
+              apk --root "$ROOT" info -v | sort > /work/dist/runtime-packs/dart-apk-packages.txt
               cleanup
               trap - EXIT
               rm -rf "$ROOT/proc" "$ROOT/dev" "$ROOT/lib/apk" "$ROOT/etc/apk" \
@@ -112,7 +113,6 @@ jobs:
               chmod 1777 "$STAGE/tmp"
 
               mkdir -p /work/dist/runtime-packs
-              apk --root "$ROOT" info -v | sort > /work/dist/runtime-packs/dart-apk-packages.txt
               tar --sort=name --mtime="UTC 2020-01-01" --owner=0 --group=0 --numeric-owner \
                 -I "gzip -1" -cf \
                 "/work/dist/runtime-packs/dart-$DART_VERSION-android-linux-aarch64-musl.tar.gz" \
