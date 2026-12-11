@@ -816,16 +816,16 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     if (exitCode != 0) _write('exit code: $exitCode', _red);
   }
 
-  Future<void> _syncLinuxWorkspace() async {
+  Future<bool> _syncLinuxWorkspace() async {
     if (_workspacePath == null || _workspaceProjectUri == null) {
       _write('لا توجد مساحة Linux لمزامنتها. نفّذ أمرًا أولاً.', _yellow);
-      return;
+      return false;
     }
     final confirmed = await _confirm(
       'مزامنة تغييرات Linux',
       'سيتم نسخ الملفات الجديدة والمعدلة إلى المشروع الأصلي، وحذف الملفات التي حذفتها من نسخة Linux. هل تريد المتابعة؟',
     );
-    if (!confirmed) return;
+    if (!confirmed) return false;
     final response = await _linuxShellChannel.invokeMapMethod<String, dynamic>(
       'syncWorkspace',
       {'workspacePath': _workspacePath, 'projectUri': _workspaceProjectUri},
@@ -834,6 +834,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
       throw StateError(response?['message']?.toString() ?? 'فشلت مزامنة المشروع.');
     }
     _write('اكتملت مزامنة التغييرات إلى المشروع الأصلي. الملفات المراجعة: ${response['files'] ?? 0}', _green);
+    return true;
   }
 
   Future<void> _execute(String raw) async {
@@ -885,14 +886,38 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
       if (firstToken == 'edit' || firstToken == 'open') {
         final args = parseBishoTerminalCommand(command);
         if (args.length < 2) throw FormatException('استخدم: $firstToken <مسار-الملف>');
-        final file = await _resolveItem(args[1]);
+        if (_workspacePath != null) {
+          final synced = await _syncLinuxWorkspace();
+          if (!synced) return;
+        }
+        var projectPath = args[1].replaceAll('\\\\', '/');
+        if (projectPath == '/workspace/project') {
+          projectPath = '/';
+        } else if (projectPath.startsWith('/workspace/project/')) {
+          projectPath = projectPath.substring('/workspace/project/'.length);
+        } else if (!projectPath.startsWith('/')) {
+          final cwd = _shellWorkingDirectory;
+          if (cwd == '/workspace/project') {
+            // Keep the project-relative path unchanged.
+          } else if (cwd.startsWith('/workspace/project/')) {
+            projectPath = '${cwd.substring('/workspace/project/'.length)}/$projectPath';
+          }
+        }
+        final file = await _resolveItem(projectPath);
         if (file == null || file.item.isDir) {
-          _write('الملف غير موجود في المشروع الأصلي: ${args[1]}', _red);
+          _write('الملف غير موجود في المشروع الأصلي: $projectPath', _red);
         } else if (firstToken == 'edit') {
-          await _editFile(args[1]);
+          await _editFile(projectPath);
         } else {
           await widget.onOpenFile(file.item, file.parentUri);
           _write('تم فتح ${file.item.name} في محرر Bisho.', _green);
+        }
+        if (_workspacePath != null) {
+          await _linuxShellChannel.invokeMethod('releaseWorkspace', {'workspacePath': _workspacePath});
+          _workspacePath = null;
+          _workspaceProjectUri = null;
+          _shellWorkingDirectory = '/workspace/project';
+          _resetDirectory();
         }
         return;
       }
