@@ -890,7 +890,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
           final synced = await _syncLinuxWorkspace();
           if (!synced) return;
         }
-        var projectPath = args[1].replaceAll('\\\\', '/');
+        var projectPath = args[1].replaceAll('\\', '/');
         if (projectPath == '/workspace/project') {
           projectPath = '/';
         } else if (projectPath.startsWith('/workspace/project/')) {
