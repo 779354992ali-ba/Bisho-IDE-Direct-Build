@@ -1,7 +1,7 @@
 name: bisho_ide
 description: A professional multi-language mobile code editor.
 publish_to: 'none'
-version: 1.0.388+1000388
+version: 1.0.389+1000389
 environment:
   sdk: '>=3.0.0 <4.0.0'
 
