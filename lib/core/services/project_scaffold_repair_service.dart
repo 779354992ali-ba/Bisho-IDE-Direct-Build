@@ -96,8 +96,13 @@ class ProjectScaffoldRepairService {
     }
 
     // Read pubspec from the root separately (it is not part of requiredPaths).
-    final pubspec = rootItems.where((item) =>
-        !item.isDir && item.name.toLowerCase() == 'pubspec.yaml').firstOrNull;
+    SafDocumentFile? pubspec;
+    for (final item in rootItems) {
+      if (!item.isDir && item.name.toLowerCase() == 'pubspec.yaml') {
+        pubspec = item;
+        break;
+      }
+    }
     if (pubspec != null) {
       paths.add('pubspec.yaml');
       pubspecContent = utf8.decode(
