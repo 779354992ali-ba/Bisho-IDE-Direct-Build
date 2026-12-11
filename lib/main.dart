@@ -112,6 +112,17 @@ List<dynamic> _decodeEditorTabState(String source) =>
 String _decodeProjectFileBytes(List<int> bytes) =>
     utf8.decode(bytes, allowMalformed: true);
 
+List<int> _findMatchingLineNumbers(Map<String, Object?> args) {
+  final source = args['source'] as String;
+  final needle = (args['needle'] as String).toLowerCase();
+  final lines = source.split('\n');
+  final matches = <int>[];
+  for (var i = 0; i < lines.length && matches.length < 20; i++) {
+    if (lines[i].toLowerCase().contains(needle)) matches.add(i + 1);
+  }
+  return matches;
+}
+
 const int _editorIsolateThreshold = 256 * 1024;
 
 void main() {
@@ -5002,6 +5013,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       'node_modules', '.bisho-backups',
     };
     final needle = query.trim().toLowerCase();
+    var visitedEntries = 0;
 
     Future<void> scanDirectory(
       String directoryUri,
@@ -5018,6 +5030,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       for (final item in items) {
         if (visitedFiles >= maxFiles || results.length >= 200) break;
+        visitedEntries++;
+        if (visitedEntries % 64 == 0) {
+          await Future<void>.delayed(Duration.zero);
+          if (!mounted) return;
+        }
         final relativePath = relativeDirectory.isEmpty
             ? item.name
             : '$relativeDirectory/${item.name}';
@@ -5061,15 +5078,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             }
             continue;
           }
-          final content = utf8.decode(bytes, allowMalformed: true);
-          final lines = content.split('\n');
-          final matchingLines = <int>[];
-          for (var i = 0; i < lines.length; i++) {
-            if (lines[i].toLowerCase().contains(needle)) {
-              matchingLines.add(i + 1);
-              if (matchingLines.length >= 20) break;
-            }
-          }
+          final content = bytes.length >= _editorIsolateThreshold
+              ? await compute(_decodeProjectFileBytes, bytes)
+              : utf8.decode(bytes, allowMalformed: true);
+          final matchingLines = content.length >= _editorIsolateThreshold
+              ? await compute(_findMatchingLineNumbers, <String, Object?>{
+                  'source': content,
+                  'needle': needle,
+                })
+              : _findMatchingLineNumbers(<String, Object?>{
+                  'source': content,
+                  'needle': needle,
+                });
           if (matchesFileName || matchingLines.isNotEmpty) {
             results.add(_ProjectSearchResult(
               file: item,
