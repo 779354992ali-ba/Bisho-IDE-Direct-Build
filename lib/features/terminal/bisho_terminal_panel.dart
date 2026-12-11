@@ -845,7 +845,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     _historyIndex = _history.length;
     _write('linux:${_shellWorkingDirectory}\$ $command', _green);
 
-    final firstToken = RegExp(r'^([^\\s]+)').firstMatch(command)?.group(1)?.toLowerCase() ?? '';
+    final firstToken = RegExp(r'^(\S+)').firstMatch(command)?.group(1)?.toLowerCase() ?? '';
     if (firstToken == 'clear' || firstToken == 'cls') {
       setState(_output.clear);
       return;
