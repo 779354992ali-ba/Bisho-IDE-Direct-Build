@@ -36,6 +36,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     // when apk atomically replaces world at the end of the transaction.
     private val apkConfig = File(temp, "apk-etc").canonicalFile
     private val active = AtomicReference<Process?>(null)
+    // Track shell commands separately so closing a terminal can stop only its own child process.
+    private val activeShell = AtomicReference<Process?>(null)
     private data class Spec(val packages: List<String>, val verify: String, val license: String, val depth: String = "run")
     private data class PackSpec(val version: String, val command: String)
     private val packSpecs = mapOf(
@@ -871,7 +873,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             command.addAll(listOf("/bin/sh", "-lc", pythonPackCommand(shellCommand)))
 
             val process = ProcessBuilder(command).redirectErrorStream(true).apply {
-                environment()["HOME"] = "/root"
+                environment()["HOME"] = "/home/bisho"
+                environment()["USER"] = "bisho"
+                environment()["LOGNAME"] = "bisho"
                 environment()["TMPDIR"] = "/tmp"
                 environment()["PROOT_TMP_DIR"] = temp.absolutePath
                 environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
@@ -987,7 +991,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         command.addAll(listOf("/bin/sh", "-lc", pythonPackCommand("python3 " + quote("/tmp/" + scriptFile.name))))
         val process = try {
             ProcessBuilder(command).redirectErrorStream(true).apply {
-                environment()["HOME"] = "/root"
+                environment()["HOME"] = "/home/bisho"
+            environment()["USER"] = "bisho"
+            environment()["LOGNAME"] = "bisho"
                 environment()["TMPDIR"] = "/tmp"
                 environment()["PROOT_TMP_DIR"] = temp.absolutePath
                 environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
@@ -1108,7 +1114,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private fun prepareApkFilesystem() {
         val directories = listOf(
             "tmp",
-            "tmp/apk-cache",
             "var",
             "var/cache",
             "var/cache/apk",
@@ -1139,6 +1144,32 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             } catch (error: Exception) {
                 throw IllegalStateException("صلاحيات مجلد APK غير كافية في /$relative: ${error.message}", error)
             }
+        }
+
+        // PRoot binds the app-private temp directory over guest /tmp. Any
+        // rootfs/tmp children are hidden by that bind, so create apk-cache in
+        // the actual host-backed directory that becomes /tmp inside the guest.
+        val hostTmp = temp.canonicalFile
+        val hostApkCache = File(hostTmp, "apk-cache").canonicalFile
+        if (!hostTmp.isDirectory || !hostApkCache.path.startsWith(hostTmp.path + File.separator)) {
+            throw SecurityException("مسار APK cache خارج مساحة PRoot المؤقتة.")
+        }
+        if (!hostApkCache.exists() && !hostApkCache.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مجلد APK cache في مساحة التطبيق.")
+        }
+        if (!hostApkCache.isDirectory) {
+            throw IllegalStateException("مسار APK cache ليس مجلداً.")
+        }
+        try {
+            Os.chmod(hostApkCache.absolutePath, 0x1ff) // 0777 on the app-owned /tmp backing directory
+            val probe = File(hostApkCache, ".bisho-host-cache-write-test")
+            java.io.FileOutputStream(probe, false).use { output ->
+                output.write(byteArrayOf(0x42, 0x49, 0x53, 0x48, 0x4f))
+                output.fd.sync()
+            }
+            if (!probe.delete()) throw IllegalStateException("تعذر حذف اختبار كتابة APK cache.")
+        } catch (error: Exception) {
+            throw IllegalStateException("مجلد APK cache المضيف غير قابل للكتابة: ${error.message}", error)
         }
     }
 
@@ -1191,6 +1222,152 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             val existing = if (hosts.isFile) hosts.readText() else "127.0.0.1 localhost\n::1 localhost\n"
             hosts.writeText(existing.trimEnd() + "\n" + resolved.toString())
         }
+    }
+
+    /**
+     * Execute one real Linux shell command in the existing Alpine ARM64 rootfs.
+     * Only the staged project and the app-owned /tmp are exposed as host mounts.
+     */
+    fun executeShellCommand(
+        commandText: String,
+        projectDirectory: String,
+        workingDirectory: String,
+        timeoutSeconds: Int = 120
+    ): Map<String, Any> {
+        if (!rootfsInstalled()) {
+            throw IllegalStateException("بيئة Linux غير مثبتة. جهّز Alpine ومحرك PRoot أولاً.")
+        }
+        if (commandText.isBlank() || commandText.length > 16_384 || commandText.contains('\u0000')) {
+            throw IllegalArgumentException("الأمر فارغ أو يتجاوز 16 KB أو يحتوي محرفاً غير صالح.")
+        }
+        val stagingRoot = File(context.filesDir, "bisho-local-builds").canonicalFile
+        val project = File(projectDirectory).canonicalFile
+        if (!project.isDirectory || !project.path.startsWith(stagingRoot.path + File.separator)) {
+            throw SecurityException("مساحة مشروع الطرفية خارج مجلد العمل الآمن.")
+        }
+        if (!workingDirectory.startsWith("/") || workingDirectory.contains('\u0000') ||
+            workingDirectory.split('/').any { it == ".." }) {
+            throw SecurityException("مسار العمل الحالي غير صالح.")
+        }
+        if (!temp.exists() && !temp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة Linux المؤقتة.")
+        }
+        val guestWorkspace = File(root, "workspace/project").canonicalFile
+        if (!guestWorkspace.path.startsWith(root.path + File.separator)) {
+            throw SecurityException("مسار ربط المشروع خارج Alpine.")
+        }
+        if (!guestWorkspace.exists() && !guestWorkspace.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء نقطة ربط المشروع داخل Alpine.")
+        }
+        val home = File(context.filesDir, "bisho-linux-home").canonicalFile
+        if (!home.exists() && !home.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد HOME الخاص بـ Linux.")
+        val guestHome = File(root, "home/bisho").canonicalFile
+        if (!guestHome.path.startsWith(root.path + File.separator)) throw SecurityException("مسار HOME خارج Alpine.")
+        if (!guestHome.exists() && !guestHome.mkdirs()) throw IllegalStateException("تعذر إنشاء نقطة ربط HOME داخل Alpine.")
+        val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
+        if (!launcher.path.startsWith(nativeDir.path + File.separator) ||
+            !launcher.isFile || !Os.access(launcher.absolutePath, OsConstants.X_OK)) {
+            throw IllegalStateException("مشغل PRoot الأصلي غير متاح داخل APK.")
+        }
+        fun q(value: String) = "'" + value.replace("'", "'\\''") + "'"
+        if (commandText.trimStart().matches(Regex("^apk\\s+(add|del|update|upgrade)(\\s|$).*", RegexOption.IGNORE_CASE))) {
+            throw IllegalStateException("حزم Alpine تُدار من مدير محركات اللغات في Bisho حتى لا تتضرر بيئة التشغيل المشتركة.")
+        }
+        if (commandText.trimStart().matches(Regex("^(wget|curl|npm\\s+install|git\\s+(clone|fetch|pull|push)|pip3?\\s+install|cargo\\s+(install|update)|go\\s+(get|install))(\\s|$).*", RegexOption.IGNORE_CASE))) {
+            prepareNetwork()
+        }
+        val runtimePath = packSpecs.map { (id, pack) ->
+            val base = "/opt/bisho/runtimes/$id/${pack.version}"
+            listOf("$base/usr/bin", "$base/bin", "$base/usr/lib/jvm/java-17-openjdk/bin",
+                "$base/usr/lib/go/bin", "$base/kotlinc/bin").joinToString(":")
+        }.joinToString(":")
+        val script = "cd " + q(workingDirectory) + " || exit 125; " +
+            commandText + "; __bisho_rc=\$?; " +
+            "printf '\\n__BISHO_SHELL_CWD__=%s\\n' \"\$PWD\"; exit \$__bisho_rc"
+        // Keep every PRoot bind option paired with its source path. Inserting
+        // options at a fixed index split the existing "-b" pairs and made PRoot
+        // interpret "-b" itself as a bind source (then fail on /proc).
+        val args = mutableListOf(
+            launcher.absolutePath, "-r", root.absolutePath,
+            "-b", temp.absolutePath + ":/tmp",
+            "-b", project.absolutePath + ":/workspace/project",
+            "-b", home.absolutePath + ":/home/bisho"
+        )
+        for (hostPath in listOf("/dev", "/proc")) {
+            val source = File(hostPath)
+            if (source.exists() && source.isDirectory) {
+                args.addAll(listOf("-b", hostPath))
+            }
+        }
+        args.addAll(listOf("-w", workingDirectory, "/bin/sh", "-lc", script))
+        val process = ProcessBuilder(args).redirectErrorStream(true).apply {
+            environment()["HOME"] = "/home/bisho"
+            environment()["USER"] = "bisho"
+            environment()["LOGNAME"] = "bisho"
+            environment()["TMPDIR"] = "/tmp"
+            environment()["PATH"] = runtimePath + ":/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            environment()["LD_LIBRARY_PATH"] = packSpecs.keys.joinToString(":") { id ->
+                val pack = packSpecs.getValue(id)
+                "/opt/bisho/runtimes/$id/${pack.version}/usr/lib"
+            }
+            environment()["DOTNET_SYSTEM_GLOBALIZATION_INVARIANT"] = "1"
+            environment()["PROOT_TMP_DIR"] = temp.absolutePath
+            environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
+        }.start()
+        if (!active.compareAndSet(null, process)) {
+            process.destroyForcibly()
+            throw IllegalStateException("هناك عملية محرك لغة أخرى قيد التنفيذ؛ انتظر اكتمالها.")
+        }
+        activeShell.set(process)
+        val output = StringBuilder()
+        val reader = Thread {
+            try {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        synchronized(output) {
+                            val addition = line.length + 1
+                            if (output.length + addition > 200_000) {
+                                output.delete(0, (output.length + addition - 200_000).coerceAtMost(output.length))
+                            }
+                            output.append(line).append('\n')
+                        }
+                        onOutput(line.take(1500), line.contains("error", true) || line.contains("failed", true))
+                    }
+                }
+            } catch (_: Exception) { }
+        }.apply { isDaemon = true; start() }
+        return try {
+            val timeout = timeoutSeconds.coerceIn(1, 300)
+            if (!process.waitFor(timeout.toLong(), TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                throw IllegalStateException("انتهت مهلة أمر Linux بعد $timeout ثانية.")
+            }
+            reader.join(5000)
+            val captured = synchronized(output) { output.toString() }
+            val marker = Regex("(?m)^__BISHO_SHELL_CWD__=(.*)$")
+            val cwd = marker.find(captured)?.groupValues?.get(1)?.trim().orEmpty()
+                .ifBlank { workingDirectory }
+            val cleanOutput = captured.replace(marker, "").trimEnd()
+            mapOf("success" to true, "exitCode" to process.exitValue(),
+                "output" to cleanOutput.takeLast(200_000), "workingDirectory" to cwd)
+        } finally {
+            activeShell.compareAndSet(process, null)
+            active.compareAndSet(process, null)
+        }
+    }
+
+    /** Stop only the terminal shell child; do not cancel language installs or previews. */
+    fun cancelShellCommand(): Boolean {
+        val process = activeShell.getAndSet(null) ?: return false
+        process.destroy()
+        try {
+            if (!process.waitFor(2, TimeUnit.SECONDS)) process.destroyForcibly()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            process.destroyForcibly()
+        }
+        return true
     }
 
     private fun run(script: String, timeoutMinutes: Long, verboseLevel: Int = 0, ensureApkState: Boolean = true): Pair<Int, String> {

@@ -150,12 +150,27 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
 
   List<String> get _availableTemplates {
     switch (_selectedLanguage) {
-      case 'Flutter': return const ['basic', 'multi_page', 'login', 'firebase', 'multilingual'];
-      case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
-        return const ['basic', 'multi_page', 'dashboard'];
-      case 'Python': return const ['basic', 'cli', 'flask', 'fastapi'];
-      case 'Java': case 'Kotlin': return const ['basic', 'multi_file', 'android'];
-      default: return const ['basic', 'multi_file'];
+      case 'Flutter':
+        return const [
+          'basic', 'multi_page', 'login', 'firebase', 'multilingual',
+          'dashboard', 'todo', 'web_app', 'task_manager', 'calculator',
+        ];
+      case 'HTML':
+        return const ['basic', 'multi_page', 'dashboard', 'landing', 'portfolio', 'task_manager', 'calculator'];
+      case 'JavaScript':
+      case 'TypeScript':
+      case 'CSS':
+        return const ['basic', 'multi_page', 'dashboard', 'landing', 'portfolio', 'task_manager', 'calculator'];
+      case 'Python':
+        return const [
+          'basic', 'cli', 'flask', 'fastapi', 'automation', 'data_science',
+          'task_manager', 'calculator',
+        ];
+      case 'Java':
+      case 'Kotlin':
+        return const ['basic', 'multi_file', 'android', 'task_manager', 'calculator'];
+      default:
+        return const ['basic', 'multi_file', 'task_manager', 'calculator'];
     }
   }
 
@@ -165,6 +180,10 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
       'firebase': 'Firebase', 'multilingual': 'متعدد اللغات',
       'dashboard': 'لوحة تحكم', 'cli': 'سطر أوامر', 'flask': 'Flask',
       'fastapi': 'FastAPI', 'multi_file': 'متعدد الملفات', 'android': 'Android',
+      'todo': 'إدارة المهام', 'web_app': 'تطبيق Flutter Web',
+      'landing': 'صفحة هبوط', 'portfolio': 'معرض أعمال',
+      'automation': 'أتمتة المهام', 'data_science': 'تحليل البيانات',
+      'task_manager': 'تطبيق إدارة المهام', 'calculator': 'آلة حاسبة متكاملة',
     };
     return labels[value] ?? value;
   }
@@ -192,6 +211,13 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
     'Ruby',
     'XML',
     'YAML',
+    'PowerShell',
+    'Haskell',
+    'Julia',
+    'R',
+    'Elixir',
+    'Perl',
+    'Lua',
   ];
 
   String get _projectName => _nameController.text.trim();
@@ -266,6 +292,20 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
         return 'document.xml';
       case 'YAML':
         return 'config.yaml';
+      case 'PowerShell':
+        return 'main.ps1';
+      case 'Haskell':
+        return 'app/Main.hs';
+      case 'Julia':
+        return 'main.jl';
+      case 'R':
+        return 'main.R';
+      case 'Elixir':
+        return 'main.exs';
+      case 'Perl':
+        return 'main.pl';
+      case 'Lua':
+        return 'main.lua';
       default:
         return 'README.md';
     }
@@ -528,6 +568,7 @@ class _NewProjectWizardState extends State<NewProjectWizard> {
     if (lower.endsWith('.js')) return 'application/javascript';
     if (lower.endsWith('.ts')) return 'application/typescript';
     if (lower.endsWith('.html')) return 'text/html';
+    if (lower.endsWith('.svg')) return 'image/svg+xml';
     if (lower.endsWith('.css')) return 'text/css';
     if (lower.endsWith('.json')) return 'application/json';
     if (lower.endsWith('.xml')) return 'application/xml';
@@ -1366,6 +1407,27 @@ version: ${jsonEncode(version)}
 description: ${jsonEncode(description)}
 ''';
         break;
+      case 'PowerShell':
+        files[entry] = "Write-Output 'Hello from your PowerShell project.'\n";
+        break;
+      case 'Haskell':
+        files[entry] = 'module Main where\nmain :: IO ()\nmain = putStrLn "Hello from Haskell"\n';
+        break;
+      case 'Julia':
+        files[entry] = 'println("Hello from Julia")\n';
+        break;
+      case 'R':
+        files[entry] = 'cat("Hello from R\\\n")\n';
+        break;
+      case 'Elixir':
+        files[entry] = 'IO.puts("Hello from Elixir")\n';
+        break;
+      case 'Perl':
+        files[entry] = "use strict;\nuse warnings;\nprint \\\"Hello from Perl\\\n\\\";\n";
+        break;
+      case 'Lua':
+        files[entry] = 'print("Hello from Lua")\n';
+        break;
     }
 
     _appendTemplateFiles(files, entry: entry, version: version);
@@ -1463,12 +1525,162 @@ void main() {
           files['lib/l10n/app_en.arb'] = jsonEncode({'@@locale': 'en', 'appTitle': _projectName});
           files['lib/l10n/app_ar.arb'] = jsonEncode({'@@locale': 'ar', 'appTitle': _projectName});
           files['l10n.yaml'] = 'arb-dir: lib/l10n\ntemplate-arb-file: app_en.arb\noutput-localization-file: app_localizations.dart\n';
+        } else if (_selectedTemplate == 'dashboard') {
+          files['lib/main.dart'] = "import 'package:flutter/material.dart';\nimport 'screens/dashboard_screen.dart';\nvoid main() => runApp(const MaterialApp(home: DashboardScreen()));\n";
+          files['lib/screens/dashboard_screen.dart'] = '''import 'package:flutter/material.dart';
+
+class DashboardScreen extends StatelessWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(${jsonEncode(_projectName)})),
+    body: GridView.count(
+      padding: const EdgeInsets.all(16),
+      crossAxisCount: 2,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      children: const [
+        _MetricCard(label: 'Projects', value: '12', icon: Icons.folder),
+        _MetricCard(label: 'Tasks', value: '28', icon: Icons.task_alt),
+        _MetricCard(label: 'Completed', value: '19', icon: Icons.check_circle),
+        _MetricCard(label: 'Updates', value: '4', icon: Icons.update),
+      ],
+    ),
+  );
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({required this.label, required this.value, required this.icon});
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 10),
+          Text(value, style: Theme.of(context).textTheme.headlineMedium),
+          Text(label),
+        ],
+      ),
+    ),
+  );
+}
+''';
+        } else if (_selectedTemplate == 'todo') {
+          files['lib/main.dart'] = "import 'package:flutter/material.dart';\nimport 'screens/todo_screen.dart';\nvoid main() => runApp(const MaterialApp(home: TodoScreen()));\n";
+          files['lib/screens/todo_screen.dart'] = '''import 'package:flutter/material.dart';
+
+class TodoScreen extends StatefulWidget {
+  const TodoScreen({super.key});
+
+  @override
+  State<TodoScreen> createState() => _TodoScreenState();
+}
+
+class _TodoScreenState extends State<TodoScreen> {
+  final _input = TextEditingController();
+  final List<String> _tasks = ['Plan the project', 'Build the first screen'];
+
+  void _addTask() {
+    final value = _input.text.trim();
+    if (value.isEmpty) return;
+    setState(() {
+      _tasks.add(value);
+      _input.clear();
+    });
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(${jsonEncode('$_projectName · Tasks')})),
+    body: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: _input,
+            onSubmitted: (_) => _addTask(),
+            decoration: InputDecoration(
+              labelText: 'New task',
+              suffixIcon: IconButton(
+                onPressed: _addTask,
+                icon: const Icon(Icons.add),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: _tasks.length,
+            itemBuilder: (context, index) => CheckboxListTile(
+              value: false,
+              title: Text(_tasks[index]),
+              onChanged: (checked) {
+                if (checked == true) setState(() => _tasks.removeAt(index));
+              },
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+''';
+        } else if (_selectedTemplate == 'web_app') {
+          files['web/index.html'] = '''<!DOCTYPE html>
+<html>
+<head>
+  <base href="\$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="${_htmlEscape(_projectName)}">
+  <meta name="theme-color" content="#6750A4">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>${_htmlEscape(_projectName)}</title>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
+''';
+          files['web/manifest.json'] = jsonEncode({
+            'name': _projectName,
+            'short_name': _projectName,
+            'start_url': '.',
+            'display': 'standalone',
+            'background_color': '#ffffff',
+            'theme_color': '#6750A4',
+            'description': _descriptionController.text.trim(),
+            'icons': [
+              {'src': 'favicon.svg', 'sizes': 'any', 'type': 'image/svg+xml'}
+            ],
+          });
+          files['web/favicon.svg'] = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="16" fill="#6750A4"/>
+<path d="M18 20l-10 12 10 12m28-24l10 12-10 12M37 14L27 50" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+''';
         }
         break;
       case 'HTML': case 'JavaScript': case 'TypeScript': case 'CSS':
         if (_selectedTemplate == 'multi_page') {
           if (_selectedLanguage == 'HTML') {
-            files[entry] = '''<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>$_projectName</title><link rel="stylesheet" href="style.css"></head><body><nav><a href="index.html">Home</a> <a href="pages/about.html">About</a> <a href="pages/contact.html">Contact</a></nav><main><h1>$_projectName</h1><p>Multi-page starter project.</p></main><script src="script.js"></script></body></html>\n''';
+            files[entry] = '''<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${_htmlEscape(_projectName)}</title><link rel="stylesheet" href="style.css"></head><body><nav><a href="index.html">Home</a> <a href="pages/about.html">About</a> <a href="pages/contact.html">Contact</a></nav><main><h1>$_projectName</h1><p>Multi-page starter project.</p></main><script src="script.js"></script></body></html>\n''';
           }
           files['pages/about.html'] = '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>About</title><body><main><h1>About</h1><p>About this project.</p></main></body></html>\n';
           files['pages/contact.html'] = '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>Contact</title><body><main><h1>Contact</h1><p>Contact information.</p></main></body></html>\n';
@@ -1481,6 +1693,77 @@ void main() {
             files['src/dashboard.js'] = 'export function renderDashboard(root) {\n  root.innerHTML = \"<section><h1>Dashboard</h1><p>Welcome to your workspace.</p></section>\";\n}\n';
           }
           files['assets/css/dashboard.css'] = '.dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }\n';
+        } else if (_selectedTemplate == 'landing') {
+          files[entry] = '''<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${_htmlEscape(_projectName)}</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <header class="site-header"><a class="brand" href="#">${_htmlEscape(_projectName)}</a><a href="#features">Features</a></header>
+  <main class="hero">
+    <p class="eyebrow">A fresh start</p>
+    <h1>Build something meaningful.</h1>
+    <p class="intro">A clean, responsive landing page ready for your next idea.</p>
+    <a class="button" href="#features">Explore the project</a>
+  </main>
+  <section id="features" class="features"><h2>Designed to grow</h2><p>Organize your content, share your work, and keep improving.</p></section>
+</body>
+</html>
+''';
+          files['style.css'] = '''* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; color: #172033; background: #f5f7fb; }
+.site-header { display: flex; justify-content: space-between; padding: 20px 7%; background: white; }
+.brand { font-weight: 800; color: #4f46e5; text-decoration: none; }
+.hero { max-width: 850px; margin: 10vh auto; padding: 32px; text-align: center; }
+.eyebrow { color: #4f46e5; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
+h1 { font-size: clamp(2.4rem, 7vw, 5rem); margin: 12px 0; }
+.intro { color: #64748b; font-size: 1.15rem; }
+.button { display: inline-block; margin-top: 20px; padding: 13px 22px; border-radius: 12px; background: #4f46e5; color: white; text-decoration: none; }
+.features { max-width: 760px; margin: auto; padding: 28px; background: white; border-radius: 20px; }
+''';
+          files['script.js'] = '''document.querySelector('.button')?.addEventListener('click', () => {
+  console.log('Welcome to ${_jsString(_projectName)}');
+});
+''';
+        } else if (_selectedTemplate == 'portfolio') {
+          files[entry] = '''<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${_htmlEscape(_projectName)} · Portfolio</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <header><a class="brand" href="#">${_htmlEscape(_projectName)}</a><nav><a href="#work">Work</a><a href="#about">About</a><a href="mailto:hello@example.com">Contact</a></nav></header>
+  <main>
+    <section class="intro"><p>Designer · Developer · Creator</p><h1>Turning ideas into useful digital experiences.</h1><a href="#work">View selected work</a></section>
+    <section id="work" class="work"><article><span>01 / Web</span><h2>Product website</h2><p>A clear, responsive web experience.</p></article><article><span>02 / App</span><h2>Mobile workspace</h2><p>A focused interface for everyday work.</p></article><article><span>03 / Brand</span><h2>Visual identity</h2><p>A consistent system across platforms.</p></article></section>
+    <section id="about"><h2>About</h2><p>Replace this section with your story and experience.</p></section>
+  </main>
+</body>
+</html>
+''';
+          files['style.css'] = '''* { box-sizing: border-box; }
+body { margin: 0; background: #101827; color: #f8fafc; font-family: system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 22px 7%; border-bottom: 1px solid #263449; }
+header a { color: inherit; text-decoration: none; margin-left: 18px; }
+.brand { font-weight: 800; color: #67e8f9; }
+main { max-width: 1100px; margin: auto; padding: 36px 24px 80px; }
+.intro { padding: 9vh 0; max-width: 820px; }
+.intro p, .work span { color: #67e8f9; }
+h1 { font-size: clamp(2.5rem, 7vw, 5.5rem); line-height: 1.05; }
+.work { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+article { padding: 24px; background: #1c293b; border: 1px solid #34445c; border-radius: 16px; }
+#about { margin-top: 56px; color: #cbd5e1; }
+''';
+          files['script.js'] = "document.title = ${jsonEncode('$_projectName · Portfolio')};\n";
         }
         break;
       case 'Python':
@@ -1496,6 +1779,44 @@ void main() {
           files[entry] = 'import uvicorn\nfrom app.main import app\n\nif __name__ == "__main__":\n    uvicorn.run(app, host="127.0.0.1", port=8000)\n';
           files['requirements.txt'] = 'fastapi>=0.110,<1.0\nuvicorn[standard]>=0.27,<1.0\n';
           files['app/main.py'] = 'from fastapi import FastAPI\n\napp = FastAPI(title=${jsonEncode(_projectName)})\n\n@app.get("/")\ndef read_root():\n    return {"message": "Hello from $_projectName"}\n';
+        } else if (_selectedTemplate == 'automation') {
+          files[entry] = '''from src.tasks import create_report
+
+def main():
+    report = create_report(${jsonEncode(_projectName)})
+    print(report)
+
+if __name__ == "__main__":
+    main()
+''';
+          files['src/__init__.py'] = '';
+          files['src/tasks.py'] = '''from datetime import datetime
+
+def create_report(project_name: str) -> str:
+    return f"{project_name}: automation report created at {datetime.now():%Y-%m-%d %H:%M}"
+''';
+          files['tests/test_tasks.py'] = '''from src.tasks import create_report
+
+def test_create_report_contains_project_name():
+    assert ${jsonEncode(_projectName)} in create_report(${jsonEncode(_projectName)})
+''';
+        } else if (_selectedTemplate == 'data_science') {
+          files[entry] = '''import csv
+from pathlib import Path
+
+def main():
+    data_path = Path(__file__).parent / "data" / "sample.csv"
+    with data_path.open(newline="", encoding="utf-8") as source:
+        rows = list(csv.DictReader(source))
+    average = sum(float(row["value"]) for row in rows) / len(rows)
+    print(f"Loaded {len(rows)} records; average value: {average:.2f}")
+
+if __name__ == "__main__":
+    main()
+''';
+          files['data/sample.csv'] = 'day,value\nMon,12\nTue,18\nWed,15\nThu,21\nFri,24\n';
+          files['requirements.txt'] = '# This starter uses only the Python standard library.\n# Add pandas, numpy or matplotlib when you need them.\n';
+          files['README_DATA.md'] = 'Sample CSV analysis starter. Run with python main.py.\n';
         }
         break;
       case 'Java': case 'Kotlin':
@@ -1525,7 +1846,623 @@ void main() {
           files['README_ANDROID.md'] = 'Native Android starter generated with Gradle and a real Activity entry point. Open the project root in Android Studio or build with a compatible Android SDK.\n';
         }
         break;
+
     }
+    if (_selectedTemplate == 'task_manager' || _selectedTemplate == 'calculator') {
+      _appendUniversalStarter(files, entry);
+    }
+  }
+
+  void _appendUniversalStarter(Map<String, String> files, String entry) {
+    final isTasks = _selectedTemplate == 'task_manager';
+    switch (_selectedLanguage) {
+      case 'Flutter':
+        files['lib/main.dart'] = isTasks ? '''import 'package:flutter/material.dart';
+void main() => runApp(const MaterialApp(home: TaskHome()));
+class TaskHome extends StatefulWidget {
+  const TaskHome({super.key});
+  @override State<TaskHome> createState() => _TaskHomeState();
+}
+class _TaskHomeState extends State<TaskHome> {
+  final input = TextEditingController();
+  final tasks = <String>['Plan the project', 'Build the first feature'];
+  final done = <bool>[false, true];
+  void addTask() {
+    final value = input.text.trim();
+    if (value.isEmpty) return;
+    setState(() { tasks.add(value); done.add(false); input.clear(); });
+  }
+  @override void dispose() { input.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Task manager')),
+    body: Column(children: [
+      Padding(padding: const EdgeInsets.all(16), child: Row(children: [
+        Expanded(child: TextField(controller: input, onSubmitted: (_) => addTask(), decoration: const InputDecoration(labelText: 'New task'))),
+        IconButton(onPressed: addTask, icon: const Icon(Icons.add)),
+      ])),
+      Expanded(child: ListView.builder(itemCount: tasks.length, itemBuilder: (_, i) => CheckboxListTile(
+        value: done[i], title: Text(tasks[i]), onChanged: (v) => setState(() => done[i] = v ?? false),
+      ))),
+    ]),
+  );
+}
+''' : '''import 'package:flutter/material.dart';
+void main() => runApp(const MaterialApp(home: CalculatorHome()));
+class CalculatorHome extends StatefulWidget {
+  const CalculatorHome({super.key});
+  @override State<CalculatorHome> createState() => _CalculatorHomeState();
+}
+class _CalculatorHomeState extends State<CalculatorHome> {
+  final a = TextEditingController(text: '12');
+  final b = TextEditingController(text: '8');
+  String op = '+';
+  String result = '20';
+  void calculate() {
+    final x = double.tryParse(a.text) ?? 0;
+    final y = double.tryParse(b.text) ?? 0;
+    setState(() => result = (op == '+' ? x + y : op == '-' ? x - y : op == '*' ? x * y : y == 0 ? double.nan : x / y).toString());
+  }
+  @override void dispose() { a.dispose(); b.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Calculator')),
+    body: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
+      TextField(controller: a, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'First number')),
+      TextField(controller: b, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Second number')),
+      DropdownButton<String>(value: op, items: const ['+', '-', '*', '/'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => op = v ?? '+')),
+      FilledButton(onPressed: calculate, child: const Text('Calculate')),
+      Text('Result: \$result'),
+    ])),
+  );
+}
+''';
+        break;
+      case 'Dart':
+        files[entry] = isTasks ? '''class Task { Task(this.title); final String title; bool done = false; }
+void main() {
+  final tasks = <Task>[Task('Plan the project'), Task('Build the first feature')];
+  tasks.add(Task('Review the result'));
+  tasks.first.done = true;
+  for (final task in tasks) { print((task.done ? '[x] ' : '[ ] ') + task.title); }
+}
+''' : '''double calculate(double a, double b, String op) {
+  switch (op) {
+    case '+': return a + b;
+    case '-': return a - b;
+    case '*': return a * b;
+    case '/': if (b == 0) throw ArgumentError('Cannot divide by zero'); return a / b;
+    default: throw ArgumentError('Unsupported operator');
+  }
+}
+void main() { print(calculate(12, 8, '+')); print(calculate(12, 4, '/')); }
+''';
+        break;
+      case 'Python':
+        files[entry] = isTasks ? '''tasks = [
+    {"title": "Plan the project", "done": False},
+    {"title": "Build the first feature", "done": True},
+]
+def add_task(title):
+    if title.strip():
+        tasks.append({"title": title.strip(), "done": False})
+def complete_task(index):
+    if 0 <= index < len(tasks):
+        tasks[index]["done"] = True
+def main():
+    add_task("Review the result")
+    complete_task(0)
+    for task in tasks:
+        print("[{}] {}".format("x" if task["done"] else " ", task["title"]))
+if __name__ == "__main__":
+    main()
+''' : '''def calculate(a, b, operator):
+    if operator == "+": return a + b
+    if operator == "-": return a - b
+    if operator == "*": return a * b
+    if operator == "/":
+        if b == 0: raise ZeroDivisionError("Cannot divide by zero")
+        return a / b
+    raise ValueError("Unsupported operator")
+if __name__ == "__main__":
+    print("12 + 8 =", calculate(12, 8, "+"))
+    print("12 / 4 =", calculate(12, 4, "/"))
+''';
+        break;
+      case 'JavaScript':
+      case 'TypeScript':
+        files['package.json'] = _selectedLanguage == 'TypeScript'
+          ? '{"name":"starter-app","version":"1.0.0","private":true,"scripts":{"build":"tsc","start":"node dist/index.js"},"devDependencies":{"typescript":"^5.0.0"}}\n'
+          : '{"name":"starter-app","version":"1.0.0","private":true,"scripts":{"start":"node ' + entry + '"}}\n';
+        files[entry] = isTasks ? '''const tasks = [
+  { title: "Plan the project", done: false },
+  { title: "Build the first feature", done: true },
+];
+function addTask(title) { if (title.trim()) tasks.push({ title: title.trim(), done: false }); }
+function completeTask(index) { if (tasks[index]) tasks[index].done = true; }
+addTask("Review the result");
+completeTask(0);
+tasks.forEach(task => console.log("[" + (task.done ? "x" : " ") + "] " + task.title));
+''' : '''function calculate(a, b, operator) {
+  if (operator === "+") return a + b;
+  if (operator === "-") return a - b;
+  if (operator === "*") return a * b;
+  if (operator === "/") { if (b === 0) throw new Error("Cannot divide by zero"); return a / b; }
+  throw new Error("Unsupported operator");
+}
+console.log("12 + 8 =", calculate(12, 8, "+"));
+console.log("12 / 4 =", calculate(12, 4, "/"));
+''';
+        if (_selectedLanguage == 'TypeScript') {
+          files[entry] = files[entry]!.replaceAll('function addTask(title)', 'function addTask(title: string): void').replaceAll('function completeTask(index)', 'function completeTask(index: number): void').replaceAll('function calculate(a, b, operator)', 'function calculate(a: number, b: number, operator: string): number');
+          files['tsconfig.json'] = '{"compilerOptions":{"target":"ES2022","module":"CommonJS","strict":true,"rootDir":"src","outDir":"dist"},"include":["src/**/*.ts"]}\n';
+        }
+        break;
+      case 'Java':
+        files[entry] = isTasks ? '''import java.util.ArrayList;
+import java.util.List;
+public class Main {
+  static class Task { String title; boolean done; Task(String title, boolean done) { this.title = title; this.done = done; } }
+  public static void main(String[] args) {
+    List<Task> tasks = new ArrayList<>();
+    tasks.add(new Task("Plan the project", false));
+    tasks.add(new Task("Build the first feature", true));
+    tasks.add(new Task("Review the result", false));
+    tasks.get(0).done = true;
+    for (Task task : tasks) System.out.println((task.done ? "[x] " : "[ ] ") + task.title);
+  }
+}
+''' : '''public class Main {
+  static double calculate(double a, double b, char op) {
+    switch (op) {
+      case '+': return a + b; case '-': return a - b; case '*': return a * b;
+      case '/': if (b == 0) throw new ArithmeticException("Cannot divide by zero"); return a / b;
+      default: throw new IllegalArgumentException("Unsupported operator");
+    }
+  }
+  public static void main(String[] args) { System.out.println(calculate(12, 8, '+')); System.out.println(calculate(12, 4, '/')); }
+}
+''';
+        files[entry] = 'package ' + _packageController.text.trim() + ';\n\n' + files[entry]!;
+        break;
+      case 'Kotlin':
+        files[entry] = isTasks ? '''data class Task(val title: String, var done: Boolean = false)
+fun main() {
+  val tasks = mutableListOf(Task("Plan the project"), Task("Build the first feature", true))
+  tasks.add(Task("Review the result"))
+  tasks[0].done = true
+  tasks.forEach { println((if (it.done) "[x] " else "[ ] ") + it.title) }
+}
+''' : '''fun calculate(a: Double, b: Double, op: Char): Double = when (op) {
+  '+' -> a + b
+  '-' -> a - b
+  '*' -> a * b
+  '/' -> if (b == 0.0) throw ArithmeticException("Cannot divide by zero") else a / b
+  else -> throw IllegalArgumentException("Unsupported operator")
+}
+fun main() { println(calculate(12.0, 8.0, '+')); println(calculate(12.0, 4.0, '/')) }
+''';
+        break;
+      case 'Swift':
+        files[entry] = isTasks ? '''struct Task { let title: String; var done = false }
+var tasks = [Task(title: "Plan the project"), Task(title: "Build the first feature", done: true)]
+tasks.append(Task(title: "Review the result"))
+tasks[0].done = true
+for task in tasks { print("[\\(task.done ? "x" : " ")] \\(task.title)") }
+''' : '''func calculate(_ a: Double, _ b: Double, _ op: Character) -> Double? {
+  switch op {
+    case "+": return a + b
+    case "-": return a - b
+    case "*": return a * b
+    case "/": return b == 0 ? nil : a / b
+    default: return nil
+  }
+}
+print(calculate(12, 8, "+") ?? 0)
+print(calculate(12, 4, "/") ?? 0)
+''';
+        break;
+      case 'C':
+        files[entry] = isTasks ? '''#include <stdio.h>
+int main(void) {
+  const char *tasks[] = {"Plan the project", "Build the first feature", "Review the result"};
+  int done[] = {1, 0, 0};
+  done[1] = 1;
+  for (int i = 0; i < 3; i++) printf("[%c] %s\\n", done[i] ? 'x' : ' ', tasks[i]);
+  return 0;
+}
+''' : '''#include <stdio.h>
+double calculate(double a, double b, char op) {
+  switch (op) {
+    case '+': return a + b; case '-': return a - b; case '*': return a * b;
+    case '/': return b == 0 ? 0 : a / b;
+    default: return 0;
+  }
+}
+int main(void) { printf("%.2f\\n", calculate(12, 8, '+')); printf("%.2f\\n", calculate(12, 4, '/')); return 0; }
+''';
+        break;
+      case 'C++':
+        files[entry] = isTasks ? '''#include <iostream>
+#include <string>
+#include <vector>
+struct Task { std::string title; bool done; };
+int main() {
+  std::vector<Task> tasks{{"Plan the project", false}, {"Build the first feature", true}};
+  tasks.push_back({"Review the result", false});
+  tasks[0].done = true;
+  for (const auto& task : tasks) std::cout << (task.done ? "[x] " : "[ ] ") << task.title << '\\n';
+}
+''' : '''#include <iostream>
+double calculate(double a, double b, char op) {
+  switch (op) {
+    case '+': return a + b; case '-': return a - b; case '*': return a * b;
+    case '/': return b == 0 ? 0 : a / b;
+    default: return 0;
+  }
+}
+int main() { std::cout << calculate(12, 8, '+') << '\\n'; std::cout << calculate(12, 4, '/') << '\\n'; }
+''';
+        break;
+      case 'Go':
+        files[entry] = isTasks ? '''package main
+import "fmt"
+type Task struct { Title string; Done bool }
+func main() {
+  tasks := []Task{{"Plan the project", false}, {"Build the first feature", true}}
+  tasks = append(tasks, Task{"Review the result", false})
+  tasks[0].Done = true
+  for _, task := range tasks {
+    mark := " "; if task.Done { mark = "x" }
+    fmt.Printf("[%s] %s\\n", mark, task.Title)
+  }
+}
+''' : '''package main
+import "fmt"
+func calculate(a, b float64, op string) (float64, error) {
+  switch op {
+  case "+": return a+b, nil
+  case "-": return a-b, nil
+  case "*": return a*b, nil
+  case "/": if b == 0 { return 0, fmt.Errorf("cannot divide by zero") }; return a/b, nil
+  default: return 0, fmt.Errorf("unsupported operator")
+  }
+}
+func main() { result, _ := calculate(12, 8, "+"); fmt.Println(result) }
+''';
+        break;
+      case 'Rust':
+        files[entry] = isTasks ? '''struct Task { title: String, done: bool }
+fn main() {
+  let mut tasks = vec![
+    Task { title: "Plan the project".into(), done: false },
+    Task { title: "Build the first feature".into(), done: true },
+  ];
+  tasks.push(Task { title: "Review the result".into(), done: false });
+  tasks[0].done = true;
+  for task in tasks { println!("[{}] {}", if task.done { "x" } else { " " }, task.title); }
+}
+''' : '''fn calculate(a: f64, b: f64, op: char) -> Result<f64, &'static str> {
+  match op {
+    '+' => Ok(a+b), '-' => Ok(a-b), '*' => Ok(a*b),
+    '/' if b != 0.0 => Ok(a/b),
+    '/' => Err("Cannot divide by zero"),
+    _ => Err("Unsupported operator"),
+  }
+}
+fn main() { println!("{:?}", calculate(12.0, 8.0, '+')); println!("{:?}", calculate(12.0, 4.0, '/')); }
+''';
+        break;
+      case 'PHP':
+        files[entry] = isTasks ? '''<?php
+\$tasks = [
+  ["title" => "Plan the project", "done" => false],
+  ["title" => "Build the first feature", "done" => true],
+];
+\$tasks[] = ["title" => "Review the result", "done" => false];
+\$tasks[0]["done"] = true;
+foreach (\$tasks as \$task) echo "[" . (\$task["done"] ? "x" : " ") . "] " . \$task["title"] . PHP_EOL;
+''' : '''<?php
+function calculate(float \$a, float \$b, string \$op): float {
+  switch (\$op) {
+    case "+": return \$a + \$b;
+    case "-": return \$a - \$b;
+    case "*": return \$a * \$b;
+    case "/": if (\$b == 0) throw new DivisionByZeroError(); return \$a / \$b;
+    default: throw new InvalidArgumentException("Unsupported operator");
+  }
+}
+echo calculate(12, 8, "+") . PHP_EOL;
+echo calculate(12, 4, "/") . PHP_EOL;
+''';
+        break;
+      case 'C#':
+        files[entry] = isTasks ? '''var tasks = new List<(string Title, bool Done)> {
+  ("Plan the project", false), ("Build the first feature", true)
+};
+tasks.Add(("Review the result", false));
+tasks[0] = (tasks[0].Title, true);
+foreach (var task in tasks) Console.WriteLine(\$"[{(task.Done ? "x" : " ")}] {task.Title}");
+''' : '''static double Calculate(double a, double b, char op) => op switch {
+  '+' => a+b, '-' => a-b, '*' => a*b,
+  '/' when b != 0 => a/b,
+  '/' => throw new DivideByZeroException(),
+  _ => throw new ArgumentException("Unsupported operator"),
+};
+Console.WriteLine(Calculate(12, 8, '+'));
+Console.WriteLine(Calculate(12, 4, '/'));
+''';
+        break;
+      case 'Ruby':
+        files[entry] = isTasks ? '''tasks = [
+  { title: "Plan the project", done: false },
+  { title: "Build the first feature", done: true }
+]
+tasks << { title: "Review the result", done: false }
+tasks[0][:done] = true
+tasks.each { |task| puts "[#{task[:done] ? 'x' : ' '}] #{task[:title]}" }
+''' : '''def calculate(a, b, op)
+  case op
+  when "+" then a + b
+  when "-" then a - b
+  when "*" then a * b
+  when "/" then raise ZeroDivisionError if b == 0; a.to_f / b
+  else raise ArgumentError, "Unsupported operator"
+  end
+end
+puts calculate(12, 8, "+")
+puts calculate(12, 4, "/")
+''';
+        break;
+      case 'PowerShell':
+        files[entry] = isTasks ? '''\$tasks = @(
+  [pscustomobject]@{ Title = 'Plan the project'; Done = \$false },
+  [pscustomobject]@{ Title = 'Build the first feature'; Done = \$true }
+)
+\$tasks += [pscustomobject]@{ Title = 'Review the result'; Done = \$false }
+\$tasks[0].Done = \$true
+\$tasks | ForEach-Object {
+  \$mark = if (\$_.Done) { 'x' } else { ' ' }
+  Write-Output "[\$mark] \$(\$_.Title)"
+}
+''' : '''function Calculate([double]\$A, [double]\$B, [string]\$Operator) {
+  switch (\$Operator) {
+    '+' { return \$A + \$B }
+    '-' { return \$A - \$B }
+    '*' { return \$A * \$B }
+    '/' { if (\$B -eq 0) { throw 'Cannot divide by zero' }; return \$A / \$B }
+    default { throw 'Unsupported operator' }
+  }
+}
+Calculate 12 8 '+'
+Calculate 12 4 '/'
+''';
+        break;
+      case 'Haskell':
+        files[entry] = isTasks ? '''module Main where
+data Task = Task String Bool
+main :: IO ()
+main = mapM_ printTask [Task "Plan the project" True, Task "Build the first feature" False]
+printTask :: Task -> IO ()
+printTask (Task title done) = putStrLn ((if done then "[x] " else "[ ] ") ++ title)
+''' : '''module Main where
+calculate :: Double -> Double -> Char -> Either String Double
+calculate a b op = case op of
+  '+' -> Right (a+b)
+  '-' -> Right (a-b)
+  '*' -> Right (a*b)
+  '/' | b /= 0 -> Right (a/b)
+      | otherwise -> Left "Cannot divide by zero"
+  _ -> Left "Unsupported operator"
+main :: IO ()
+main = print (calculate 12 8 '+') >> print (calculate 12 4 '/')
+''';
+        break;
+      case 'Julia':
+        files[entry] = isTasks ? '''mutable struct Task
+  title::String
+  done::Bool
+end
+tasks = [Task("Plan the project", false), Task("Build the first feature", true)]
+push!(tasks, Task("Review the result", false))
+tasks[1].done = true
+foreach(t -> println("[", t.done ? "x" : " ", "] ", t.title), tasks)
+''' : '''function calculate(a, b, op)
+  op == "+" && return a + b
+  op == "-" && return a - b
+  op == "*" && return a * b
+  op == "/" && b != 0 && return a / b
+  op == "/" && error("Cannot divide by zero")
+  error("Unsupported operator")
+end
+println(calculate(12, 8, "+"))
+println(calculate(12, 4, "/"))
+''';
+        break;
+      case 'R':
+        files[entry] = isTasks ? '''tasks <- data.frame(title=c("Plan the project","Build the first feature"), done=c(FALSE,TRUE))
+tasks <- rbind(tasks, data.frame(title="Review the result", done=FALSE))
+tasks\$done[1] <- TRUE
+print(tasks)
+''' : '''calculate <- function(a, b, operator) {
+  if (operator == "+") return(a+b)
+  if (operator == "-") return(a-b)
+  if (operator == "*") return(a*b)
+  if (operator == "/" && b != 0) return(a/b)
+  if (operator == "/") stop("Cannot divide by zero")
+  stop("Unsupported operator")
+}
+print(calculate(12, 8, "+"))
+print(calculate(12, 4, "/"))
+''';
+        break;
+      case 'Elixir':
+        files[entry] = isTasks ? '''tasks = [
+  %{title: "Plan the project", done: true},
+  %{title: "Build the first feature", done: false},
+  %{title: "Review the result", done: false}
+]
+Enum.each(tasks, fn task -> IO.puts("[#{if task.done, do: "x", else: " "}] #{task.title}") end)
+''' : '''calculate = fn
+  a, b, "+" -> {:ok, a+b}
+  a, b, "-" -> {:ok, a-b}
+  a, b, "*" -> {:ok, a*b}
+  _a, 0, "/" -> {:error, "Cannot divide by zero"}
+  a, b, "/" -> {:ok, a/b}
+  _, _, _ -> {:error, "Unsupported operator"}
+end
+IO.inspect(calculate.(12, 8, "+"))
+IO.inspect(calculate.(12, 4, "/"))
+''';
+        break;
+      case 'Perl':
+        files[entry] = isTasks ? '''use strict;
+use warnings;
+my @tasks = (
+  { title => 'Plan the project', done => 1 },
+  { title => 'Build the first feature', done => 0 },
+  { title => 'Review the result', done => 0 },
+);
+for my \$task (@tasks) {
+  print '[', (\$task->{done} ? 'x' : ' '), '] ', \$task->{title}, "\\n";
+}
+''' : '''use strict;
+use warnings;
+sub calculate {
+  my (\$a, \$b, \$op) = @_;
+  return \$a+\$b if \$op eq '+';
+  return \$a-\$b if \$op eq '-';
+  return \$a*\$b if \$op eq '*';
+  die "Cannot divide by zero\\n" if \$op eq '/' && \$b == 0;
+  return \$a/\$b if \$op eq '/';
+  die "Unsupported operator\\n";
+}
+print calculate(12, 8, '+'), "\\n";
+print calculate(12, 4, '/'), "\\n";
+''';
+        break;
+      case 'Lua':
+        files[entry] = isTasks ? '''local tasks = {
+  { title = "Plan the project", done = true },
+  { title = "Build the first feature", done = false },
+  { title = "Review the result", done = false },
+}
+for _, task in ipairs(tasks) do
+  print(string.format("[%s] %s", task.done and "x" or " ", task.title))
+end
+''' : '''local function calculate(a, b, op)
+  if op == "+" then return a+b end
+  if op == "-" then return a-b end
+  if op == "*" then return a*b end
+  if op == "/" then assert(b ~= 0, "Cannot divide by zero"); return a/b end
+  error("Unsupported operator")
+end
+print(calculate(12, 8, "+"))
+print(calculate(12, 4, "/"))
+''';
+        break;
+      case 'Bash':
+        files[entry] = isTasks ? '''#!/usr/bin/env bash
+set -euo pipefail
+printf '[x] Plan the project\\n[ ] Build the first feature\\n[ ] Review the result\\n'
+''' : '''#!/usr/bin/env bash
+set -euo pipefail
+calculate() {
+  awk -v a="\$1" -v op="\$2" -v b="\$3" 'BEGIN {
+    if (op == "/" && b == 0) exit 1
+    if (op == "+") print a+b
+    else if (op == "-") print a-b
+    else if (op == "*") print a*b
+    else if (op == "/") print a/b
+    else exit 2
+  }'
+}
+calculate 12 + 8
+calculate 12 / 4
+''';
+        break;
+      case 'HTML':
+      case 'CSS':
+        files['index.html'] = isTasks ? '''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Task manager</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="app"><h1>Task manager</h1><form id="form"><input id="task" placeholder="Add a task" required><button>Add</button></form><ul id="list"></ul></main><script src="app.js"></script></body></html>
+''' : '''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calculator</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="app"><h1>Calculator</h1><input id="a" type="number" value="12"><select id="op"><option>+</option><option>-</option><option>*</option><option>/</option></select><input id="b" type="number" value="8"><button id="run">Calculate</button><output id="result">20</output></main><script src="app.js"></script></body></html>
+''';
+        files['style.css'] = '''body{margin:0;padding:24px;background:#f3f5fb;color:#172033;font:16px system-ui}.app{max-width:680px;margin:8vh auto;padding:28px;background:white;border-radius:18px;box-shadow:0 12px 40px #17203318}input,select,button{padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit}button{background:#4f46e5;color:white;border:0;cursor:pointer}form{display:flex;gap:8px}form input{flex:1}li{padding:10px;border-bottom:1px solid #e2e8f0}output{display:block;padding:16px;font-size:2rem}
+''';
+        files['app.js'] = isTasks ? '''const tasks = [];
+const form = document.querySelector("#form");
+const input = document.querySelector("#task");
+const list = document.querySelector("#list");
+function render() {
+  list.replaceChildren();
+  tasks.forEach((task, index) => {
+    const item = document.createElement("li");
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox"; toggle.checked = task.done;
+    toggle.addEventListener("change", () => { task.done = toggle.checked; render(); });
+    const label = document.createElement("span"); label.textContent = task.title;
+    const remove = document.createElement("button"); remove.textContent = "Delete";
+    remove.addEventListener("click", () => { tasks.splice(index, 1); render(); });
+    item.append(toggle, label, remove); list.append(item);
+  });
+}
+form.addEventListener("submit", event => {
+  event.preventDefault(); tasks.push({title: input.value.trim(), done: false}); input.value = ""; render();
+});
+tasks.push({title:"Plan the project",done:false},{title:"Build the first feature",done:true}); render();
+''' : '''document.querySelector("#run").addEventListener("click", () => {
+  const a = Number(document.querySelector("#a").value);
+  const b = Number(document.querySelector("#b").value);
+  const op = document.querySelector("#op").value;
+  const result = op === "+" ? a+b : op === "-" ? a-b : op === "*" ? a*b : b === 0 ? "Cannot divide by zero" : a/b;
+  document.querySelector("#result").textContent = String(result);
+});
+''';
+        if (_selectedLanguage == 'CSS') files[entry] = files['style.css']!;
+        break;
+      case 'JSON':
+        files[entry] = isTasks
+          ? '{"app":"Task manager","tasks":[{"title":"Plan the project","done":false},{"title":"Build the first feature","done":true}],"actions":["add","complete","delete"]}\n'
+          : '{"app":"Calculator","operations":["+","-","*","/"],"sample":{"a":12,"b":8,"result":20}}\n';
+        files['README_TEMPLATE.md'] = 'JSON data starter. Edit the records and connect them to your application.\n';
+        break;
+      case 'XML':
+        files[entry] = isTasks
+          ? '<?xml version="1.0" encoding="UTF-8"?>\n<taskManager><task done="false">Plan the project</task><task done="true">Build the first feature</task></taskManager>\n'
+          : '<?xml version="1.0" encoding="UTF-8"?>\n<calculator><operation>+</operation><operation>-</operation><operation>*</operation><operation>/</operation><sample a="12" b="8" result="20"/></calculator>\n';
+        files['README_TEMPLATE.md'] = 'XML structured-data starter. Edit its elements and connect it to an XML parser.\n';
+        break;
+      case 'YAML':
+        files[entry] = isTasks
+          ? 'app: task-manager\ntasks:\n  - title: Plan the project\n    done: false\n  - title: Build the first feature\n    done: true\nactions: [add, complete, delete]\n'
+          : 'app: calculator\noperations: [+, -, "*", /]\nsample:\n  a: 12\n  b: 8\n  result: 20\n';
+        files['README_TEMPLATE.md'] = 'YAML configuration starter. Keep indentation consistent and validate before loading.\n';
+        break;
+      case 'SQL':
+        files[entry] = isTasks ? '''-- Task manager database
+CREATE TABLE IF NOT EXISTS tasks (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  is_done INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO tasks(title, is_done) VALUES ('Plan the project', 0), ('Build the first feature', 1);
+SELECT id, title FROM tasks WHERE is_done = 0 ORDER BY created_at;
+UPDATE tasks SET is_done = 1 WHERE id = 1;
+''' : '''-- Calculator examples using SQL expressions
+SELECT 12 + 8 AS addition_result;
+SELECT 12 - 8 AS subtraction_result;
+SELECT 12 * 8 AS multiplication_result;
+SELECT 12.0 / NULLIF(4, 0) AS division_result;
+''';
+        break;
+      default:
+        break;
+    }
+    files['TEMPLATE_GUIDE.md'] = isTasks
+      ? '# Task manager starter\n\nEditable task list with add/complete examples. Change the sample tasks and extend the operations for your workflow.\n'
+      : '# Calculator starter\n\nFour-operation calculator example. Extend it with input validation, history, and additional operations.\n';
   }
 
   String _yamlString(String value) {
