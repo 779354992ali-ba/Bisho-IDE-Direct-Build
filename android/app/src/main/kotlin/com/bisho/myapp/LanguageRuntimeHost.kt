@@ -871,7 +871,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             command.addAll(listOf("/bin/sh", "-lc", pythonPackCommand(shellCommand)))
 
             val process = ProcessBuilder(command).redirectErrorStream(true).apply {
-                environment()["HOME"] = "/home/bisho"\n            environment()["USER"] = "bisho"\n            environment()["LOGNAME"] = "bisho"
+                environment()["HOME"] = "/home/bisho"
+                environment()["USER"] = "bisho"
+                environment()["LOGNAME"] = "bisho"
                 environment()["TMPDIR"] = "/tmp"
                 environment()["PROOT_TMP_DIR"] = temp.absolutePath
                 environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
