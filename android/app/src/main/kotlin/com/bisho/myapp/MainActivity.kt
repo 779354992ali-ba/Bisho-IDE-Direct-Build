@@ -161,6 +161,70 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/terminal_shell")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "prepareWorkspace" -> {
+                        val projectUri = call.argument<String>("projectUri")
+                        val projectName = call.argument<String>("projectName") ?: "project"
+                        if (projectUri.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "مجلد المشروع غير محدد."))
+                        } else executeBackgroundTask {
+                            try {
+                                val workspace = stageProjectFromSaf(projectUri, projectName, requireFlutterRoot = false, includeGit = true)
+                                runOnUiThread { result.success(mapOf("success" to true, "workspacePath" to workspace.absolutePath)) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "تعذر تجهيز مساحة Linux للمشروع."))) }
+                            }
+                        }
+                    }
+                    "runCommand" -> {
+                        val command = call.argument<String>("command")
+                        val workspace = call.argument<String>("workspacePath")
+                        val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
+                        val timeout = call.argument<Int>("timeoutSeconds") ?: 120
+                        if (command.isNullOrBlank() || workspace.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "الأمر أو مساحة المشروع غير محددة."))
+                        } else executeBackgroundTask {
+                            try {
+                                val output = languageRuntimeHost.executeShellCommand(command, workspace, cwd, timeout)
+                                runOnUiThread { result.success(output) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشل تنفيذ أمر Linux."))) }
+                            }
+                        }
+                    }
+                    "syncWorkspace" -> {
+                        val workspace = call.argument<String>("workspacePath")
+                        val projectUri = call.argument<String>("projectUri")
+                        if (workspace.isNullOrBlank() || projectUri.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "بيانات مزامنة المشروع غير مكتملة."))
+                        } else executeBackgroundTask {
+                            try {
+                                val synced = syncTerminalWorkspaceToSaf(workspace, projectUri)
+                                runOnUiThread { result.success(mapOf("success" to true, "files" to synced)) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشلت مزامنة تغييرات Linux."))) }
+                            }
+                        }
+                    }
+                    "releaseWorkspace" -> {
+                        val workspace = call.argument<String>("workspacePath")
+                        if (workspace.isNullOrBlank()) {
+                            result.success(true)
+                        } else {
+                            val root = File(filesDir, "bisho-local-builds").canonicalFile
+                            val target = File(workspace).canonicalFile
+                            if (!target.path.startsWith(root.path + File.separator)) {
+                                result.error("UNSAFE_WORKSPACE", "مساحة Linux خارج المجلد الآمن.", null)
+                            } else {
+                                result.success(!target.exists() || target.deleteRecursively())
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/language_runtimes")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -2834,7 +2898,107 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun stageProjectFromSaf(projectUri: String, projectName: String): File {
+    /**
+     * Apply an explicitly requested Linux workspace sync back to the selected SAF project.
+     * Deletions are mirrored only after the user confirms the terminal's sync command.
+     */
+    private fun syncTerminalWorkspaceToSaf(workspacePath: String, projectUri: String): Int {
+        val tree = Uri.parse(projectUri)
+        if (!DocumentsContract.isTreeUri(tree)) throw IllegalArgumentException("رابط المشروع لا يحمل صلاحية مجلد SAF.")
+        val root = File(workspacePath).canonicalFile
+        val allowedRoot = File(filesDir, "bisho-local-builds").canonicalFile
+        if (!root.isDirectory || !root.path.startsWith(allowedRoot.path + File.separator)) {
+            throw SecurityException("مساحة Linux خارج مجلد العمل الآمن.")
+        }
+        val skipped = setOf(".dart_tool", "build", ".idea")
+        val buffer = ByteArray(128 * 1024)
+        var files = 0
+        var bytes = 0L
+
+        fun safeName(name: String) {
+            if (name.isBlank() || name == "." || name == ".." || name.contains('/') ||
+                name.contains('\\') || name.contains('\u0000') || name.any { it.code < 32 || it.code == 127 }) {
+                throw SecurityException("اسم غير آمن أثناء مزامنة Linux: $name")
+            }
+        }
+        fun children(parent: Uri): LinkedHashMap<String, Pair<Uri, String>> {
+            val map = linkedMapOf<String, Pair<Uri, String>>()
+            val id = DocumentsContract.getDocumentId(parent)
+            val query = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
+            contentResolver.query(query, arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            ), null, null, null)?.use { cursor ->
+                val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                if (idCol < 0 || nameCol < 0 || mimeCol < 0) throw IllegalStateException("مزود SAF لا يعيد بيانات المزامنة.")
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameCol) ?: continue
+                    safeName(name)
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(idCol))
+                    if (map.put(name, uri to cursor.getString(mimeCol)) != null) {
+                        throw SecurityException("اسم مكرر داخل المشروع: $name")
+                    }
+                }
+            } ?: throw IllegalStateException("تعذرت قراءة مجلد المشروع أثناء المزامنة.")
+            return map
+        }
+        fun syncDirectory(local: File, parentUri: Uri, depth: Int) {
+            if (depth > 64) throw IllegalStateException("تجاوز عمق المجلدات الحد الآمن.")
+            val existing = children(parentUri)
+            val localItems = local.listFiles()?.sortedBy { it.name } ?: throw IllegalStateException("تعذرت قراءة مساحة Linux.")
+            val retained = mutableSetOf<String>()
+            for (item in localItems) {
+                safeName(item.name)
+                val name = item.name
+                if (skipped.contains(name)) { retained.add(name); continue }
+                retained.add(name)
+                val old = existing[name]
+                val targetUri: Uri
+                if (item.isDirectory) {
+                    if (old != null && old.second != DocumentsContract.Document.MIME_TYPE_DIR) {
+                        DocumentsContract.deleteDocument(contentResolver, old.first)
+                    }
+                    targetUri = if (old != null && old.second == DocumentsContract.Document.MIME_TYPE_DIR) old.first
+                    else DocumentsContract.createDocument(contentResolver, parentUri, DocumentsContract.Document.MIME_TYPE_DIR, name)
+                        ?: throw IllegalStateException("تعذر إنشاء مجلد $name في المشروع.")
+                    syncDirectory(item, targetUri, depth + 1)
+                } else if (item.isFile) {
+                    files++
+                    if (files > 20_000) throw IllegalStateException("تجاوزت المزامنة حد 20,000 ملف.")
+                    if (old != null && old.second == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        DocumentsContract.deleteDocument(contentResolver, old.first)
+                    }
+                    targetUri = if (old != null && old.second != DocumentsContract.Document.MIME_TYPE_DIR) old.first
+                    else DocumentsContract.createDocument(contentResolver, parentUri, "application/octet-stream", name)
+                        ?: throw IllegalStateException("تعذر إنشاء الملف $name في المشروع.")
+                    contentResolver.openOutputStream(targetUri, "wt")?.use { output ->
+                        FileInputStream(item).use { input ->
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                bytes += count
+                                if (bytes > 1024L * 1024L * 1024L) throw IllegalStateException("تجاوزت المزامنة حد 1 GB.")
+                                output.write(buffer, 0, count)
+                            }
+                            output.flush()
+                        }
+                    } ?: throw IllegalStateException("تعذرت الكتابة إلى ملف $name.")
+                }
+            }
+            for ((name, entry) in existing) {
+                if (skipped.contains(name) || retained.contains(name)) continue
+                DocumentsContract.deleteDocument(contentResolver, entry.first)
+            }
+        }
+        val rootUri = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        syncDirectory(root, rootUri, 0)
+        return files
+    }
+
+    private fun stageProjectFromSaf(projectUri: String, projectName: String, requireFlutterRoot: Boolean = true, includeGit: Boolean = false): File {
         val tree = Uri.parse(projectUri)
         if (!DocumentsContract.isTreeUri(tree)) {
             throw IllegalArgumentException("رابط مجلد المشروع لا يحمل صلاحية SAF الشجرية.")
@@ -2854,7 +3018,7 @@ class MainActivity : FlutterActivity() {
         val maxFiles = 20_000
         val maxBytes = 1024L * 1024L * 1024L
         val buffer = ByteArray(256 * 1024)
-        val skipped = setOf(".git", ".dart_tool", "build", ".idea")
+        val skipped = if (includeGit) setOf(".dart_tool", "build", ".idea") else setOf(".git", ".dart_tool", "build", ".idea")
 
         fun copyDirectory(parentDocumentId: String, targetDirectory: File, depth: Int) {
             if (stagingCancelled) throw InterruptedException("تم إلغاء تجهيز ملفات المشروع.")
@@ -2920,7 +3084,7 @@ class MainActivity : FlutterActivity() {
             val treeId = DocumentsContract.getTreeDocumentId(tree)
             emitBuildEvent("جارٍ نسخ ملفات المشروع مباشرة إلى مساحة التطبيق دون تحميلها كاملة إلى الذاكرة...")
             copyDirectory(treeId, destination, 0)
-            if (!File(destination, "pubspec.yaml").isFile) {
+            if (requireFlutterRoot && !File(destination, "pubspec.yaml").isFile) {
                 throw IllegalArgumentException("المجلد المحدد لا يحتوي pubspec.yaml؛ اختر جذر مشروع Flutter.")
             }
             emitBuildEvent("اكتمل تجهيز $fileCount ملفًا بحجم ${totalBytes / (1024 * 1024)} MB.")
