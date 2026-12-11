@@ -9,6 +9,8 @@ import 'package:saf/saf.dart';
 import '../../core/services/saf_file_service.dart';
 import 'terminal_command_parser.dart';
 
+const MethodChannel _linuxShellChannel = MethodChannel('com.bisho.ide/terminal_shell');
+
 /// A project-scoped command interpreter backed by Android Storage Access Framework.
 /// It intentionally does not execute arbitrary operating-system processes.
 /// Hosts up to four independent terminal sessions while keeping each
@@ -201,6 +203,8 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   final List<String> _history = [];
   final List<String> _directoryNames = [];
   String? _currentUri;
+  String? _workspacePath;
+  String _shellWorkingDirectory = '/workspace/project';
   bool _busy = false;
   int _historyIndex = 0;
 
@@ -216,8 +220,14 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   void didUpdateWidget(covariant _BishoTerminalSessionPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.projectUri != widget.projectUri) {
+      final oldWorkspace = _workspacePath;
+      _workspacePath = null;
+      _shellWorkingDirectory = '/workspace/project';
+      if (oldWorkspace != null) {
+        _linuxShellChannel.invokeMethod('releaseWorkspace', {'workspacePath': oldWorkspace}).catchError((_) => false);
+      }
       _resetDirectory();
-      _write('تم تغيير المشروع إلى ${widget.projectName}', _cyan);
+      _write('تم تغيير المشروع إلى ${widget.projectName}؛ ستُجهّز مساحة Linux جديدة.', _cyan);
     }
   }
 
@@ -234,8 +244,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     super.dispose();
   }
 
-  String get _path =>
-      '/${_directoryNames.join('/')}${_directoryNames.isEmpty ? '' : ''}';
+  String get _path => _shellWorkingDirectory;
 
   void _write(String text, [Color color = Colors.white70]) {
     if (!mounted) return;
@@ -756,6 +765,73 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     if (scanned >= 1000) _write('تم إيقاف البحث بعد فحص 1000 عنصر.', _muted);
   }
 
+  Future<void> _ensureLinuxWorkspace() async {
+    if (_workspacePath != null) return;
+    final uri = widget.projectUri;
+    if (uri == null || uri.isEmpty) {
+      throw const FormatException('افتح مشروعًا أولاً لتشغيل Linux Shell داخله.');
+    }
+    _write('جارٍ تجهيز نسخة عمل Linux من المشروع (بما فيها .git)...', _yellow);
+    final response = await _linuxShellChannel.invokeMapMethod<String, dynamic>(
+      'prepareWorkspace',
+      {'projectUri': uri, 'projectName': widget.projectName},
+    );
+    if (response == null || response['success'] != true) {
+      throw StateError(response?['message']?.toString() ?? 'تعذر تجهيز مساحة Linux.');
+    }
+    final path = response['workspacePath']?.toString();
+    if (path == null || path.isEmpty) throw StateError('لم تُرجع بيئة Linux مسار مساحة العمل.');
+    _workspacePath = path;
+    _shellWorkingDirectory = '/workspace/project';
+    _write('Linux Alpine ARM64 جاهز داخل PRoot. المسار: /workspace/project', _green);
+    _write('التعديلات تبقى في نسخة العمل حتى تنفّذ sync لمزامنتها إلى المشروع الأصلي.', _yellow);
+  }
+
+  Future<void> _runLinuxCommand(String command) async {
+    await _ensureLinuxWorkspace();
+    final response = await _linuxShellChannel.invokeMapMethod<String, dynamic>(
+      'runCommand',
+      {
+        'command': command,
+        'workspacePath': _workspacePath,
+        'workingDirectory': _shellWorkingDirectory,
+        'timeoutSeconds': 180,
+      },
+    );
+    if (response == null || response['success'] != true) {
+      throw StateError(response?['message']?.toString() ?? 'فشل تنفيذ أمر Linux.');
+    }
+    final output = response['output']?.toString() ?? '';
+    if (output.isNotEmpty) {
+      for (final line in output.split('\n')) {
+        _write(line);
+      }
+    }
+    final exitCode = response['exitCode'] as int? ?? -1;
+    _shellWorkingDirectory = response['workingDirectory']?.toString() ?? _shellWorkingDirectory;
+    if (exitCode != 0) _write('exit code: $exitCode', _red);
+  }
+
+  Future<void> _syncLinuxWorkspace() async {
+    if (_workspacePath == null || widget.projectUri == null) {
+      _write('لا توجد مساحة Linux لمزامنتها. نفّذ أمرًا أولاً.', _yellow);
+      return;
+    }
+    final confirmed = await _confirm(
+      'مزامنة تغييرات Linux',
+      'سيتم نسخ الملفات الجديدة والمعدلة إلى المشروع الأصلي، وحذف الملفات التي حذفتها من نسخة Linux. هل تريد المتابعة؟',
+    );
+    if (!confirmed) return;
+    final response = await _linuxShellChannel.invokeMapMethod<String, dynamic>(
+      'syncWorkspace',
+      {'workspacePath': _workspacePath, 'projectUri': widget.projectUri},
+    );
+    if (response == null || response['success'] != true) {
+      throw StateError(response?['message']?.toString() ?? 'فشلت مزامنة المشروع.');
+    }
+    _write('اكتملت مزامنة التغييرات إلى المشروع الأصلي. الملفات المراجعة: ${response['files'] ?? 0}', _green);
+  }
+
   Future<void> _execute(String raw) async {
     final command = raw.trim();
     if (command.isEmpty || _busy) return;
@@ -763,228 +839,64 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     _history.add(command);
     if (_history.length > 200) _history.removeAt(0);
     _historyIndex = _history.length;
-    _write('bisho:${_path}\$ $command', _green);
+    _write('linux:${_shellWorkingDirectory}\$ $command', _green);
 
-    if (command == 'clear' || command == 'cls') {
+    final firstToken = RegExp(r'^([^\\s]+)').firstMatch(command)?.group(1)?.toLowerCase() ?? '';
+    if (firstToken == 'clear' || firstToken == 'cls') {
       setState(_output.clear);
       return;
     }
 
     setState(() => _busy = true);
     try {
-      // Support simple shell-style output redirection, including append.
-      final redirect = RegExp(r'^echo\s+(.+?)\s*(>>|>)\s*(.+)$').firstMatch(command);
-      if (redirect != null) {
-        final value = parseBishoTerminalCommand(redirect.group(1)!);
-        final destination = parseBishoTerminalCommand(redirect.group(3)!);
-        if (destination.isEmpty) throw const FormatException('اسم الملف مفقود.');
-        await _writeFile(
-          destination.first,
-          '${value.join(' ')}\n',
-          append: redirect.group(2) == '>>',
-        );
-        return;
+      if (firstToken == 'help') {
+        _write('Bisho Linux Shell — أوامر Linux حقيقية عبر PRoot / Alpine ARM64', _cyan);
+        _write('الملفات: ls, tree, cat, less*, head, tail, touch, mkdir, cp, mv, rm, ln');
+        _write('البحث والنصوص: grep, find, sed, awk, sort, uniq, cut, tr, xargs, wc');
+        _write('النظام: pwd, cd, env, export**, which, id, uname, df, du, ps, top*');
+        _write('التطوير: git, bash, sh, python3, node, npm, php, ruby, go, rustc, sqlite3');
+        _write('Flutter: flutter وdart متاحان فقط إذا كان SDK مثبتًا داخل هذه البيئة.');
+        _write('الشبكة والحزم: apk, wget*, curl* — توفرها يعتمد على الحزم المثبتة والاتصال.');
+        _write('النجمة * تعني أن الأداة قد تحتاج تثبيت حزمة Alpine؛ ** متغيرات البيئة لا تستمر بين الأوامر في هذا الإصدار.');
+        _write('المزامنة: sync — يطبق تغييرات نسخة Linux على المشروع الأصلي بعد تأكيدك.', _yellow);
+        _write('الحدود: كل أمر يعمل في shell Linux داخل PRoot؛ المهلة 180 ثانية، والخرج محفوظ حتى 200 KB.', _muted);
+        break;
       }
-
-      final args = parseBishoTerminalCommand(command);
-      if (args.isEmpty) return;
-      final cmd = args.first.toLowerCase();
-      final rest = args.skip(1).toList();
-
-      if (widget.projectUri == null &&
-          !const {'help', 'date', 'whoami', 'history', 'clear'}.contains(cmd)) {
-        throw const FormatException('افتح مشروعًا أولاً لاستخدام أوامر الملفات.');
+      if (firstToken == 'sync') {
+        await _syncLinuxWorkspace();
+        break;
       }
-
-      switch (cmd) {
-        case 'help':
-          _write('Bisho Project Terminal — الأوامر:', _cyan);
-          _write('التنقل: pwd | ls [-a] [-l] [مسار] | cd [مسار] | tree [مسار]');
-          _write('القراءة: cat ملف | head [-n عدد] ملف | tail [-n عدد] ملف');
-          _write('البحث: grep نص [مسار] | find اسم [مجلد] | wc ملف');
-          _write('الملفات: touch ملف | mkdir [-p] مجلد | write ملف "نص متعدد الأسطر" | append ملف "نص"');
-          _write('التحرير: edit ملف (محرر داخل الطرفية) | open ملف (محرر المشروع)');
-          _write('النسخ والتسمية: cp مصدر وجهة | mv عنصر اسم-جديد | rename عنصر اسم-جديد');
-          _write('الحذف: rm ملف | rm -r مجلد (يتطلب تأكيدًا)');
-          _write('أخرى: stat مسار | history | project | date | whoami | clear');
-          _write('المسارات النسبية و / و .. مدعومة. النتائج الطويلة محدودة لحماية الأداء.', _muted);
-          _write('هذه بيئة أوامر لإدارة ملفات المشروع عبر SAF وليست Linux shell.', _yellow);
-          break;
-        case 'pwd':
-          _write(_path, _cyan);
-          break;
-        case 'project':
-          _write(widget.projectName, _cyan);
-          _write('URI: ${widget.projectUri}', _muted);
-          break;
-        case 'date':
-          _write(DateTime.now().toLocal().toString(), _cyan);
-          break;
-        case 'whoami':
-          _write('bisho-user (مساحة التطبيق)', _cyan);
-          break;
-        case 'history':
-          for (var i = 0; i < _history.length; i++) {
-            _write('${i + 1}  ${_history[i]}', _muted);
-          }
-          break;
-        case 'ls':
-        case 'dir':
-          final all = rest.contains('-a');
-          final long = rest.contains('-l');
-          final pathArgs = rest.where((a) => !a.startsWith('-')).toList();
-          final path = pathArgs.isEmpty ? '.' : pathArgs.first;
-          await _list(path, all: all, long: long);
-          break;
-        case 'cd':
-          final path = rest.isEmpty ? '/' : rest.first;
-          final uri = await _resolveDirectory(path);
-          if (uri == null) _write('المجلد غير موجود: $path', _red);
-          break;
-        case 'tree':
-          final path = rest.isEmpty ? '.' : rest.first;
-          final resolved = await _resolveItem(path);
-          if (resolved == null || !resolved.item.isDir) {
-            throw FormatException('المجلد غير موجود: $path');
-          }
-          _write('${resolved.item.name}/', _cyan);
-          await _tree(resolved.item.uri, '', count: [0]);
-          break;
-        case 'cat':
-          if (rest.isEmpty) throw const FormatException('استخدم: cat <ملف>');
-          await _printFile(rest.first);
-          break;
-        case 'head':
-        case 'tail':
-          if (rest.isEmpty) throw FormatException('استخدم: $cmd [-n عدد] <ملف>');
-          var count = 10;
-          var file = rest.last;
-          if (rest.length >= 3 && rest[0] == '-n') {
-            count = int.tryParse(rest[1]) ?? 10;
-            file = rest[2];
-          }
-          if (count < 1 || count > 500) {
-            throw const FormatException('عدد الأسطر يجب أن يكون بين 1 و500.');
-          }
-          await _printFile(file, first: cmd == 'head' ? count : null,
-              last: cmd == 'tail' ? count : null);
-          break;
-        case 'grep':
-          if (rest.isEmpty) throw const FormatException('استخدم: grep <نص> [مسار]');
-          await _grep(rest[0], rest.length > 1 ? rest[1] : '.');
-          break;
-        case 'find':
-          if (rest.isEmpty) throw const FormatException('استخدم: find <اسم> [مجلد]');
-          await _find(rest[0], rest.length > 1 ? rest[1] : '.');
-          break;
-        case 'wc':
-          if (rest.isEmpty) throw const FormatException('استخدم: wc <ملف>');
-          final file = await _resolveItem(rest.first);
-          if (file == null || file.item.isDir) throw const FormatException('الملف غير موجود.');
-          final text = utf8.decode(await widget.files.readFile(file.item.uri), allowMalformed: true);
-          final lines = text.isEmpty ? 0 : '\n'.allMatches(text).length + (text.endsWith('\n') ? 0 : 1);
-          final words = text.trim().isEmpty ? 0 : text.trim().split(RegExp(r'\s+')).length;
-          _write('$lines lines  $words words  ${text.length} chars  ${file.item.name}', _cyan);
-          break;
-        case 'stat':
-          if (rest.isEmpty) throw const FormatException('استخدم: stat <مسار>');
-          final item = await _resolveItem(rest.first);
-          if (item == null) throw const FormatException('العنصر غير موجود.');
-          _write('الاسم: ${item.item.name}');
-          _write('النوع: ${item.item.isDir ? 'مجلد' : 'ملف'}');
-          _write('URI: ${item.item.uri}', _muted);
-          if (item.item.isDir) {
-            _write('العناصر: ${(await widget.files.listDirectory(item.item.uri)).length}');
-          } else {
-            _write('الحجم: ${(await widget.files.readFile(item.item.uri)).length} bytes');
-          }
-          break;
-        case 'mkdir':
-          if (rest.isEmpty) throw const FormatException('استخدم: mkdir [-p] <مجلد>');
-          await _makeDirectory(rest.last, parents: rest.contains('-p'));
-          break;
-        case 'touch':
-          if (rest.isEmpty) throw const FormatException('استخدم: touch <ملف>');
-          final destination = await _resolveParent(rest.first);
-          if (destination == null) throw const FormatException('المجلد الأب غير موجود.');
-          final name = rest.first.replaceAll('\\', '/').split('/').last;
-          final existing = await _child(destination.parentUri, name);
-          if (existing != null) {
-            _write('موجود بالفعل: $name', _muted);
-          } else {
-            final created = await widget.files.saveFile(
-              parentUri: destination.parentUri,
-              fileName: name,
-              bytes: Uint8List(0),
-              overwrite: false,
-            );
-            _write('تم إنشاء ${created.name}', _green);
-          }
-          break;
-        case 'write':
-        case 'append':
-          if (rest.length < 2) throw FormatException('استخدم: $cmd <ملف> <نص>');
-          await _writeFile(rest.first, rest.skip(1).join(' '), append: cmd == 'append');
-          break;
-        case 'echo':
-          _write(rest.join(' '));
-          break;
-        case 'cp':
-          if (rest.length < 2) throw const FormatException('استخدم: cp <مصدر> <وجهة>');
-          await _copyFile(rest[0], rest[1]);
-          break;
-        case 'mv':
-        case 'rename':
-          if (rest.length < 2) throw FormatException('استخدم: $cmd <ملف> <اسم-جديد>');
-          final source = await _resolveItem(rest[0]);
-          if (source == null) throw const FormatException('المصدر غير موجود.');
-          if (rest[1].contains('/') || rest[1].contains('\\')) {
-            throw const FormatException('الاسم الجديد يجب أن يكون اسمًا فقط دون مسارات.');
-          }
-          if (rest[1] == source.item.name) {
-            _write('الاسم لم يتغير.', _muted);
-            break;
-          }
-          final collision = await _child(source.parentUri, rest[1]);
-          if (collision != null && collision.uri != source.item.uri) {
-            throw FormatException('يوجد عنصر آخر بالاسم: ${rest[1]}');
-          }
-          final renamed = await widget.files.renameItem(uri: source.item.uri, newName: rest[1]);
-          _write('تمت إعادة التسمية إلى ${renamed.name}', _green);
-          break;
-        case 'rm':
-        case 'del':
-          await _remove(rest);
-          break;
-        case 'edit':
-          if (rest.isEmpty) throw const FormatException('استخدم: edit <ملف>');
-          await _editFile(rest.first);
-          break;
-        case 'open':
-          if (rest.isEmpty) throw const FormatException('استخدم: open <ملف>');
-          final file = await _resolveItem(rest.first);
-          if (file == null || file.item.isDir) {
-            _write('الملف غير موجود: ${rest.first}', _red);
-          } else {
-            await widget.onOpenFile(file.item, file.parentUri);
-            _write('تم فتح ${file.item.name} في المحرر', _green);
-          }
-          break;
-        case 'flutter':
-        case 'dart':
-        case 'python':
-        case 'node':
-        case 'npm':
-        case 'git':
-        case 'gradle':
-        case './gradlew':
-          _write('الأمر "$cmd" يحتاج بيئة تنفيذ خارجية غير مضمّنة في التطبيق.', _red);
-          _write('هذه الحزمة تطور إدارة ملفات الطرفية؛ لم يتم تفعيل shell أو تنفيذ أوامر النظام.', _muted);
-          break;
-        default:
-          final suggestions = _commands.where((c) => c.startsWith(cmd)).take(4).join(', ');
-          _write('أمر غير معروف: $cmd${suggestions.isEmpty ? '' : ' — هل تقصد: $suggestions؟'}', _red);
+      if (firstToken == 'history') {
+        for (var i = 0; i < _history.length; i++) {
+          _write('${i + 1}  ${_history[i]}', _muted);
+        }
+        break;
       }
+      if (firstToken == 'project') {
+        _write(widget.projectName, _cyan);
+        _write('SAF URI: ${widget.projectUri}', _muted);
+        break;
+      }
+      if (firstToken == 'edit' || firstToken == 'open') {
+        final args = parseBishoTerminalCommand(command);
+        if (args.length < 2) throw FormatException('استخدم: $firstToken <مسار-الملف>');
+        final file = await _resolveItem(args[1]);
+        if (file == null || file.item.isDir) {
+          _write('الملف غير موجود في المشروع الأصلي: ${args[1]}', _red);
+        } else if (firstToken == 'edit') {
+          await _editFile(args[1]);
+        } else {
+          await widget.onOpenFile(file.item, file.parentUri);
+          _write('تم فتح ${file.item.name} في محرر Bisho.', _green);
+        }
+        break;
+      }
+      if (firstToken == 'exit') {
+        _shellWorkingDirectory = '/workspace/project';
+        _write('عادت مساحة العمل إلى /workspace/project.', _cyan);
+        break;
+      }
+      await _runLinuxCommand(command);
     } catch (error) {
       _write('خطأ: $error', _red);
     } finally {
@@ -1108,6 +1020,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
           chip('cd ..', () => _insertQuickCommand('cd ..')),
           chip('cat ', () => _insertQuickCommand('cat ', run: false)),
           chip('help', () => _insertQuickCommand('help')),
+          chip('sync', () => _insertQuickCommand('sync'), icon: Icons.sync_rounded),
           chip('نسخ الناتج', _copyOutput, icon: Icons.copy_rounded),
           chip('مسح', _clearOutput, icon: Icons.delete_sweep_rounded),
         ],
@@ -1135,10 +1048,10 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
                         children: [
                           Bisho3DIcon(icon: Icons.terminal_rounded, color: _cyan, size: 58),
                           const SizedBox(height: 13),
-                          const Text('الطرفية جاهزة',
+                          const Text('Linux Shell جاهزة',
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
                           const SizedBox(height: 6),
-                          const Text('اكتب أمراً في الأسفل أو استخدم الاختصارات السريعة.\nاكتب help لعرض الأوامر المتاحة.',
+                          const Text('اكتب أوامر Linux الحقيقية داخل بيئة PRoot.\nاكتب help لعرض الأدوات المتاحة.',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: _muted, fontSize: 11, height: 1.6)),
                         ],
@@ -1222,7 +1135,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
                           fontSize: 12,
                         ),
                         decoration: InputDecoration(
-                          hintText: _busy ? 'جاري التنفيذ...' : 'اكتب أمرًا... (help)',
+                          hintText: _busy ? 'جاري تنفيذ Linux...' : 'اكتب أمر Linux... (help)',
                           hintStyle: const TextStyle(color: _muted, fontSize: 11),
                           border: InputBorder.none,
                           isDense: true,
