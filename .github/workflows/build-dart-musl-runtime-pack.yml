@@ -121,7 +121,7 @@ jobs:
                 -I "gzip -1" -cf \
                 "/work/dist/runtime-packs/dart-$DART_VERSION-android-linux-aarch64-musl.tar.gz" \
                 -C "$ROOT" "opt/bisho/runtimes/dart/$DART_VERSION"
-            '
+          ALPINE_SCRIPT
 
       - name: Create and validate runtime manifest
         env:
