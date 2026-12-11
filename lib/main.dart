@@ -730,7 +730,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       // Auto-close a single newly typed opening delimiter. Multi-character
       // edits, paste operations, undo and redo are left untouched.
-      if (!_autoPairApplying.contains(tab.id)) {
+      if (!_autoPairApplying.contains(tab.id) &&
+          controller.text.length < _editorIsolateThreshold) {
         final previousText =
             _lastObservedEditorText[tab.id] ?? controller.text;
         _tryDeletePairedOpeningDelimiter(tab, previousText);
@@ -742,7 +743,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       final previousObservedText =
           _lastObservedEditorText[tab.id] ?? controller.text;
-      final textChanged = previousObservedText != controller.text;
+      // TextEditingController keeps the same String instance for selection-only
+      // notifications. Identity avoids an O(file-size) equality scan per cursor move.
+      final textChanged = !identical(previousObservedText, controller.text);
       final selection = controller.selection;
       final safeBaseOffset = selection.isValid
           ? selection.baseOffset.clamp(0, controller.text.length).toInt()
