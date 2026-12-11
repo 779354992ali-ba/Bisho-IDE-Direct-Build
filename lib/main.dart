@@ -1228,6 +1228,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           savedIndex.clamp(0, tabs.length - 1).toInt();
     } catch (e) {
       for (final tab in tabs) {
+        _releaseTabEditorState(tab);
         tab.controller.dispose();
       }
 
@@ -6947,6 +6948,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     // Capture the final editor state before releasing the controllers.
     saveTabStateSilently();
     for (final tab in tabs) {
+      _releaseTabEditorState(tab);
       tab.controller.dispose();
     }
     super.dispose();
