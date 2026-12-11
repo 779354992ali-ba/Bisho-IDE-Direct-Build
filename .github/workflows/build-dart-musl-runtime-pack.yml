@@ -49,6 +49,9 @@ jobs:
           test -s dist/dart-upstream/dartsdk-linux-arm64-release.tar.gz
           sha256sum dist/dart-upstream/dartsdk-linux-arm64-release.tar.gz
 
+      - name: Prepare host-owned runtime output directory
+        run: mkdir -p dist/runtime-packs
+
       - name: Assemble and smoke-test isolated Alpine runtime
         env:
           DART_VERSION: '3.14.0'
@@ -122,9 +125,6 @@ jobs:
                 "/work/dist/runtime-packs/dart-$DART_VERSION-android-linux-aarch64-musl.tar.gz" \
                 -C "$ROOT" "opt/bisho/runtimes/dart/$DART_VERSION"
           ALPINE_SCRIPT
-
-      - name: Fix workspace permissions after container build
-        run: chmod -R u+rwX dist/runtime-packs
 
       - name: Create and validate runtime manifest
         env:
