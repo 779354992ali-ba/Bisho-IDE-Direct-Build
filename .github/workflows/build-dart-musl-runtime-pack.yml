@@ -49,6 +49,7 @@ jobs:
           sha256sum dist/dart-upstream/dartsdk-linux-arm64-release.tar.gz
 
       - name: Assemble and smoke-test isolated Alpine runtime
+        # Verify the musl VM, analyzer, kernel compiler, and execution path before publication.
         env:
           DART_VERSION: '3.14.0'
         run: |
