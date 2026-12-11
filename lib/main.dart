@@ -6470,7 +6470,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     onPressed: () {
                       setState(() {
                         _explorerVisibleCounts[directoryUri] =
-                            (visibleCount + _explorerBatchSize).clamp(0, items.length);
+                            (visibleCount + _explorerBatchSize).clamp(0, items.length).toInt();
                       });
                     },
                     icon: const Icon(Icons.expand_more_rounded, size: 18),
