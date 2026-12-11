@@ -203,6 +203,9 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   final FocusNode _commandFocus = FocusNode();
   final ScrollController _scrollController = ScrollController();
   final List<_TerminalLine> _output = [];
+  Timer? _outputFlushTimer;
+  static const int _terminalOutputLimit = 1000;
+  static const Duration _terminalOutputBatchInterval = Duration(milliseconds: 40);
   final List<String> _history = [];
   final List<String> _directoryNames = [];
   String? _currentUri;
@@ -241,6 +244,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
 
   @override
   void dispose() {
+    _outputFlushTimer?.cancel();
     _commandController.dispose();
     _commandFocus.dispose();
     _scrollController.dispose();
@@ -249,19 +253,28 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
 
   String get _path => _shellWorkingDirectory;
 
+  void _scheduleOutputFlush() {
+    if (_outputFlushTimer != null || !mounted) return;
+    _outputFlushTimer = Timer(_terminalOutputBatchInterval, () {
+      _outputFlushTimer = null;
+      if (!mounted) return;
+      setState(() {});
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+        }
+      });
+    });
+  }
+
   void _write(String text, [Color color = Colors.white70]) {
     if (!mounted) return;
-    setState(() {
-      _output.add(_TerminalLine(text, color));
-      if (_output.length > 600) {
-        _output.removeRange(0, _output.length - 600);
-      }
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-      }
-    });
+    _output.add(_TerminalLine(text, color));
+    if (_output.length > _terminalOutputLimit) {
+      _output.removeRange(0, _output.length - _terminalOutputLimit);
+    }
+    // Batch build output instead of rebuilding the terminal for every line.
+    _scheduleOutputFlush();
   }
 
   Future<SafDocumentFile?> _child(String parentUri, String name) =>
@@ -1071,6 +1084,8 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   }
 
   void _clearOutput() {
+    _outputFlushTimer?.cancel();
+    _outputFlushTimer = null;
     setState(_output.clear);
   }
 
