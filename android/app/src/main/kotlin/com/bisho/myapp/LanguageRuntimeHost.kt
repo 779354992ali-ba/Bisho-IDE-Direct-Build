@@ -1293,7 +1293,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             if (File(hostPath).exists()) args.addAll(4, listOf("-b", hostPath))
         }
         val process = ProcessBuilder(args).redirectErrorStream(true).apply {
-            environment()["HOME"] = "/root"
+            environment()["HOME"] = "/home/bisho"
+            environment()["USER"] = "bisho"
+            environment()["LOGNAME"] = "bisho"
             environment()["TMPDIR"] = "/tmp"
             environment()["PATH"] = runtimePath + ":/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             environment()["LD_LIBRARY_PATH"] = packSpecs.keys.joinToString(":") { id ->
