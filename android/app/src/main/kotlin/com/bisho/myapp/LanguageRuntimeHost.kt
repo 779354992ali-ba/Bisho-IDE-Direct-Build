@@ -1246,6 +1246,13 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         if (!temp.exists() && !temp.mkdirs()) {
             throw IllegalStateException("تعذر إنشاء مساحة Linux المؤقتة.")
         }
+        val guestWorkspace = File(root, "workspace/project").canonicalFile
+        if (!guestWorkspace.path.startsWith(root.path + File.separator)) {
+            throw SecurityException("مسار ربط المشروع خارج Alpine.")
+        }
+        if (!guestWorkspace.exists() && !guestWorkspace.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء نقطة ربط المشروع داخل Alpine.")
+        }
         val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
         val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
         if (!launcher.path.startsWith(nativeDir.path + File.separator) ||
@@ -1278,6 +1285,11 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             environment()["HOME"] = "/root"
             environment()["TMPDIR"] = "/tmp"
             environment()["PATH"] = runtimePath + ":/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            environment()["LD_LIBRARY_PATH"] = packSpecs.keys.joinToString(":") { id ->
+                val pack = packSpecs.getValue(id)
+                "/opt/bisho/runtimes/$id/${pack.version}/usr/lib"
+            }
+            environment()["DOTNET_SYSTEM_GLOBALIZATION_INVARIANT"] = "1"
             environment()["PROOT_TMP_DIR"] = temp.absolutePath
             environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
         }.start()
