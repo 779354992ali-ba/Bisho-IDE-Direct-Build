@@ -858,12 +858,13 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
         _write('الملفات: ls, tree, cat, less*, head, tail, touch, mkdir, cp, mv, rm, ln');
         _write('البحث والنصوص: grep, find, sed, awk, sort, uniq, cut, tr, xargs, wc');
         _write('النظام: pwd, cd, env, export**, which, id, uname, df, du, ps, top*');
-        _write('التطوير: git, bash, sh, python3, node, npm, php, ruby, go, rustc, sqlite3');
-        _write('Flutter: flutter وdart متاحان فقط إذا كان SDK مثبتًا داخل هذه البيئة.');
+        _write('التطوير: sh وBusyBox أساسًا؛ bash وgit وpython3 وnode وphp وruby وgo وrustc وsqlite3 عند توفر حزمها.');
+        _write('ملاحظة: Flutter وAndroid SDK يبقيان في محرك البناء المنفصل؛ استخدم أداة البناء في Bisho لهما.');
         _write('الشبكة والحزم: apk, wget*, curl* — توفرها يعتمد على الحزم المثبتة والاتصال.');
         _write('النجمة * تعني أن الأداة قد تحتاج تثبيت حزمة Alpine؛ ** متغيرات البيئة لا تستمر بين الأوامر في هذا الإصدار.');
         _write('المزامنة: sync — يطبق تغييرات نسخة Linux على المشروع الأصلي بعد تأكيدك.', _yellow);
-        _write('الحدود: كل أمر يعمل في shell Linux داخل PRoot؛ المهلة 180 ثانية، والخرج محفوظ حتى 200 KB.', _muted);
+        _write('الحدود: أمر shell جديد لكل سطر؛ cwd محفوظ، لكن export/alias لا يستمران. المهلة 180 ثانية، والخرج 200 KB.', _muted);
+        _write('نسخة المشروع المرحلية محدودة بـ 20,000 ملف و1 GB؛ استخدم sync بعد التعديلات.', _muted);
         return;
       }
       if (firstToken == 'sync') {
