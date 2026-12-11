@@ -2952,6 +2952,9 @@ class MainActivity : FlutterActivity() {
             val retained = mutableSetOf<String>()
             for (item in localItems) {
                 safeName(item.name)
+                if (Files.isSymbolicLink(item.toPath())) {
+                    throw SecurityException("مزامنة روابط Linux الرمزية غير مفعّلة لحماية ملفات Android: ${item.name}")
+                }
                 val name = item.name
                 if (skipped.contains(name)) { retained.add(name); continue }
                 retained.add(name)
