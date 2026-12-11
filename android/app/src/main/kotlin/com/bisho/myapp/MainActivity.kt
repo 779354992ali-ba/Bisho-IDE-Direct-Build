@@ -3369,13 +3369,13 @@ class MainActivity : FlutterActivity() {
                     // Gradle's offline flag is applied by an app-owned init script; no engine files are changed.
                     "mkdir -p /bisho-home/.gradle/init.d; printf '%s\\n' 'gradle.startParameter.offline = true' > /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
                     "OFFLINE_LOG=/tmp/bisho-gradle-offline.log; OFFLINE_RC_FILE=/tmp/bisho-gradle-offline.rc; rm -f \"\$OFFLINE_LOG\" \"\$OFFLINE_RC_FILE\"; " +
-                    "( \${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs > \"\$OFFLINE_LOG\" 2>&1; echo \$? > \"\$OFFLINE_RC_FILE\" ); " +
+                    "( ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs > \"\$OFFLINE_LOG\" 2>&1; echo \$? > \"\$OFFLINE_RC_FILE\" ); " +
                     "cat \"\$OFFLINE_LOG\"; OFFLINE_BUILD_RC=\$(cat \"\$OFFLINE_RC_FILE\"); rm -f /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
                     "if [ \"\$OFFLINE_BUILD_RC\" -eq 0 ]; then :; " +
                     "elif grep -Eqi 'No cached version available for offline mode|No cached version of .* available for offline mode|No cached version.*offline mode' \"\$OFFLINE_LOG\"; then " +
                     "echo 'BISHO_OFFLINE_BUILD_MISS: Gradle أكد أن اعتمادًا مطلوبًا غير موجود في الذاكرة المحلية؛ أعيد المحاولة عبر الإنترنت.'; " +
                     "echo 'BISHO_NETWORK_RETRY: سيستخدم Gradle مستودعات Maven المعرفة في المشروع لتنزيل الاعتماد الناقص.'; " +
-                    "\${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
+                    "${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
                     "else echo 'BISHO_BUILD_ERROR_NOT_CACHE_MISS: فشل البناء بسبب خطأ ترجمة أو إعداد آخر، لذلك لن أعيد البناء عبر الإنترنت دون داعٍ.' >&2; " +
                     "if grep -Eqi '(^e: .*\\.kt:[0-9]+:[0-9]+)|Compilation error|compileDebugKotlin' \"\$OFFLINE_LOG\"; then echo 'BISHO_KOTLIN_SOURCE_ERROR: راجع مسار ملف Kotlin ورقم السطر والعمود أعلاه.' >&2; fi; " +
                     "exit \"\$OFFLINE_BUILD_RC\"; fi; " +
