@@ -2521,7 +2521,7 @@ class MainActivity : FlutterActivity() {
                         name.any { it.code < 32 || it.code == 127 }) {
                         throw SecurityException("اسم عنصر غير آمن أثناء مزامنة المعاينة.")
                     }
-                    if (skipped.contains(name)) continue
+                    if (skipped.contains(name.lowercase())) continue
                     val documentId = cursor.getString(idColumn)
                     val target = File(targetDirectory, name).canonicalFile
                     if (!target.path.startsWith(root.path + File.separator)) {
