@@ -246,6 +246,15 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   @override
   void dispose() {
     _outputFlushTimer?.cancel();
+    // Stop only this terminal's active shell command. The staged workspace is
+    // intentionally preserved so unsynced user edits are not silently deleted.
+    if (_busy) {
+      unawaited(
+        _linuxShellChannel.invokeMethod<bool>('stopCommand').catchError(
+          (Object _) => false,
+        ),
+      );
+    }
     _commandController.dispose();
     _commandFocus.dispose();
     _scrollController.dispose();
