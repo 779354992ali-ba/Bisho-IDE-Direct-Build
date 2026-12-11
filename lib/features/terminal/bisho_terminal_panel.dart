@@ -861,7 +861,8 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
         _write('النظام: pwd, cd, env, export**, which, id, uname, df, du, ps');
         _write('التطوير: sh وBusyBox أساسًا؛ bash وgit وpython3 وnode وphp وruby وgo وrustc وsqlite3 عند توفر حزمها.');
         _write('ملاحظة: Flutter وAndroid SDK يبقيان في محرك البناء المنفصل؛ استخدم أداة البناء في Bisho لهما.');
-        _write('الشبكة والحزم: apk, wget*, curl* — توفرها يعتمد على الحزم المثبتة والاتصال.');
+        _write('الشبكة: wget, curl, git clone/fetch/pull, npm install عند توفر الأدوات والاتصال.');
+        _write('حزم Alpine تُدار من مدير المحركات في Bisho؛ shell يعمل كمستخدم تطبيق غير root لحماية النظام والمحركات.');
         _write('قد تحتاج بعض الأدوات تثبيت حزم Alpine؛ export والـ aliases لا تستمر بين الأوامر. روابط Linux الرمزية لا تُزامن إلى SAF حاليًا.');
         _write('المزامنة: sync — يطبق تغييرات نسخة Linux على المشروع الأصلي بعد تأكيدك.', _yellow);
         _write('الحدود: أمر shell جديد لكل سطر؛ cwd محفوظ، لكن export/alias لا يستمران. المهلة 180 ثانية، والخرج 200 KB.', _muted);
