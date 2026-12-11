@@ -609,6 +609,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   double _bottomPanelHeight = 154;
   final Map<String, List<String>> _undoHistory = {};
   final Map<String, List<String>> _redoHistory = {};
+  final Map<String, String> _lastObservedEditorText = {};
+  final Map<String, Timer> _undoSnapshotTimers = {};
   final Set<String> _historyApplying = {};
   final Set<String> _autoPairApplying = {};
   Timer? _tabStateSaveTimer;
@@ -690,6 +692,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
     _undoHistory[tab.id] = <String>[controller.text];
     _redoHistory[tab.id] = <String>[];
+    _lastObservedEditorText[tab.id] = controller.text;
 
     controller.addListener(() {
       if (_historyApplying.contains(tab.id)) return;
@@ -697,11 +700,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       // Auto-close a single newly typed opening delimiter. Multi-character
       // edits, paste operations, undo and redo are left untouched.
       if (!_autoPairApplying.contains(tab.id)) {
-        final historyBeforeEdit =
-            _undoHistory.putIfAbsent(tab.id, () => <String>[]);
-        final previousText = historyBeforeEdit.isEmpty
-            ? controller.text
-            : historyBeforeEdit.last;
+        final previousText =
+            _lastObservedEditorText[tab.id] ?? controller.text;
         _tryDeletePairedOpeningDelimiter(tab, previousText);
         _trySkipExistingClosingDelimiter(tab, previousText);
         _tryInsertClosingPair(tab, previousText);
@@ -709,8 +709,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         _tryAutoIndentNewline(tab, previousText);
       }
 
-      final history = _undoHistory.putIfAbsent(tab.id, () => <String>[]);
-      final textChanged = history.isEmpty || history.last != controller.text;
+      final previousObservedText =
+          _lastObservedEditorText[tab.id] ?? controller.text;
+      final textChanged = previousObservedText != controller.text;
       final selection = controller.selection;
       final safeBaseOffset = selection.isValid
           ? selection.baseOffset.clamp(0, controller.text.length).toInt()
@@ -725,18 +726,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       tab.selectionExtentOffset = safeExtentOffset;
 
       if (textChanged) {
-        history.add(controller.text);
-        // Bound undo memory by entry count and total characters so large
-        // files do not keep ~100 full copies of themselves alive.
-        var historyChars = 0;
-        for (final entry in history) {
-          historyChars += entry.length;
-        }
-        while (history.length > 101 ||
-            (history.length > 2 && historyChars > 4000000)) {
-          historyChars -= history.removeAt(0).length;
-        }
+        // Keep the latest immutable controller snapshot for editing assists,
+        // but coalesce undo snapshots until typing pauses. This avoids copying
+        // a large source file into history on every single keystroke.
+        _lastObservedEditorText[tab.id] = controller.text;
         _redoHistory.putIfAbsent(tab.id, () => <String>[]).clear();
+        _scheduleUndoSnapshot(tab);
       }
       if (!mounted || isRestoring) return;
 
@@ -756,10 +751,47 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   void _releaseTabEditorState(EditorTab tab) {
     // Drop per-tab history and editing flags together with its controller.
     // Keeping these maps after a tab is closed retains large source snapshots.
+    _undoSnapshotTimers.remove(tab.id)?.cancel();
+    _lastObservedEditorText.remove(tab.id);
     _undoHistory.remove(tab.id);
     _redoHistory.remove(tab.id);
     _historyApplying.remove(tab.id);
     _autoPairApplying.remove(tab.id);
+  }
+
+  void _scheduleUndoSnapshot(EditorTab tab) {
+    _undoSnapshotTimers.remove(tab.id)?.cancel();
+    _undoSnapshotTimers[tab.id] = Timer(_editorShellRefreshDelay, () {
+      _undoSnapshotTimers.remove(tab.id);
+      _appendUndoSnapshot(tab);
+    });
+  }
+
+  void _flushUndoSnapshot(EditorTab tab) {
+    _undoSnapshotTimers.remove(tab.id)?.cancel();
+    _appendUndoSnapshot(tab);
+  }
+
+  void _appendUndoSnapshot(EditorTab tab) {
+    if (!tabs.contains(tab)) return;
+    final history = _undoHistory.putIfAbsent(
+      tab.id,
+      () => <String>[_lastObservedEditorText[tab.id] ?? tab.controller.text],
+    );
+    final currentText = tab.controller.text;
+    if (history.isNotEmpty && history.last == currentText) return;
+    history.add(currentText);
+
+    // Bound both snapshot count and retained source characters. This work
+    // now runs once after a typing burst rather than on every key event.
+    var historyChars = 0;
+    for (final entry in history) {
+      historyChars += entry.length;
+    }
+    while (history.length > 101 ||
+        (history.length > 2 && historyChars > 4000000)) {
+      historyChars -= history.removeAt(0).length;
+    }
   }
 
   void _scheduleEditorShellRefresh(EditorTab tab) {
@@ -5104,6 +5136,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void _applyHistoryText(EditorTab tab, String value) {
+    _undoSnapshotTimers.remove(tab.id)?.cancel();
+    _lastObservedEditorText[tab.id] = value;
     _historyApplying.add(tab.id);
     tab.controller.value = TextEditingValue(
       text: value,
@@ -5118,6 +5152,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void undoCodeEdit() {
     final tab = activeTab;
+    _flushUndoSnapshot(tab);
     final history = _undoHistory.putIfAbsent(
       tab.id,
       () => <String>[tab.controller.text],
@@ -5133,6 +5168,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void redoCodeEdit() {
     final tab = activeTab;
+    _flushUndoSnapshot(tab);
     final redo = _redoHistory.putIfAbsent(tab.id, () => <String>[]);
     if (redo.isEmpty) {
       showMessage('لا توجد تعديلات لإعادتها');
@@ -6965,6 +7001,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _isDisposing = true;
     _tabStateSaveTimer?.cancel();
     _editorShellRefreshTimer?.cancel();
+    for (final timer in _undoSnapshotTimers.values) {
+      timer.cancel();
+    }
+    _undoSnapshotTimers.clear();
     // Capture the final editor state before releasing the controllers.
     saveTabStateSilently();
     for (final tab in tabs) {
