@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:saf/saf.dart';
 
 import '../../core/services/saf_file_service.dart';
+import 'terminal_command_parser.dart';
 
 /// A project-scoped command interpreter backed by Android Storage Access Framework.
 /// It intentionally does not execute arbitrary operating-system processes.
@@ -249,80 +250,6 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
         _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
       }
     });
-  }
-
-  List<String> _parse(String input) {
-    final result = <String>[];
-    final buffer = StringBuffer();
-    String? quote;
-    var escaped = false;
-    var tokenStarted = false;
-
-    for (final rune in input.runes) {
-      final char = String.fromCharCode(rune);
-      if (escaped) {
-        if (quote == '"') {
-          switch (char) {
-            case 'n':
-              buffer.write('\n');
-              break;
-            case 'r':
-              buffer.write('\r');
-              break;
-            case 't':
-              buffer.write('\t');
-              break;
-            case '\\':
-              buffer.write('\\');
-              break;
-            case '"':
-              buffer.write('"');
-              break;
-            default:
-              buffer
-                ..write('\\')
-                ..write(char);
-          }
-        } else {
-          buffer
-            ..write('\\')
-            ..write(char);
-        }
-        escaped = false;
-        tokenStarted = true;
-        continue;
-      }
-      if (char == '\\' && quote != null) {
-        escaped = true;
-        continue;
-      }
-      if (quote != null) {
-        if (char == quote) {
-          quote = null;
-        } else {
-          buffer.write(char);
-        }
-        tokenStarted = true;
-        continue;
-      }
-      if (char == '"' || char == "'") {
-        quote = char;
-        tokenStarted = true;
-      } else if (RegExp(r'\s').hasMatch(char)) {
-        if (tokenStarted) {
-          result.add(buffer.toString());
-          buffer.clear();
-          tokenStarted = false;
-        }
-      } else {
-        buffer.write(char);
-        tokenStarted = true;
-      }
-    }
-    if (quote != null) throw const FormatException('علامة اقتباس غير مغلقة.');
-    if (escaped) buffer.write('\\');
-    if (tokenStarted) result.add(buffer.toString());
-    return result;
   }
 
   Future<SafDocumentFile?> _child(String parentUri, String name) =>
@@ -848,7 +775,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
       // Support simple shell-style output redirection, including append.
       final redirect = RegExp(r'^echo\s+(.+?)\s*(>>|>)\s*(.+)$').firstMatch(command);
       if (redirect != null) {
-        final value = _parse(redirect.group(1)!);
+        final value = parseBishoTerminalCommand(redirect.group(1)!);
         final destination = _parse(redirect.group(3)!);
         if (destination.isEmpty) throw const FormatException('اسم الملف مفقود.');
         await _writeFile(
