@@ -1253,6 +1253,14 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("مشغل PRoot الأصلي غير متاح داخل APK.")
         }
         fun q(value: String) = "'" + value.replace("'", "'\\''") + "'"
+        if (commandText.trimStart().matches(Regex("^(apk|wget|curl|npm\\s+install|git\\s+clone|pip3?\\s+install)(\\s|$).*", RegexOption.IGNORE_CASE))) {
+            prepareNetwork()
+        }
+        val runtimePath = packSpecs.map { (id, pack) ->
+            val base = "/opt/bisho/runtimes/$id/${pack.version}"
+            listOf("$base/usr/bin", "$base/bin", "$base/usr/lib/jvm/java-17-openjdk/bin",
+                "$base/usr/lib/go/bin", "$base/kotlinc/bin").joinToString(":")
+        }.joinToString(":")
         val script = "cd " + q(workingDirectory) + " || exit 125; " +
             commandText + "; __bisho_rc=\$?; " +
             "printf '\\n__BISHO_SHELL_CWD__=%s\\n' \"\$PWD\"; exit \$__bisho_rc"
@@ -1269,7 +1277,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         val process = ProcessBuilder(args).redirectErrorStream(true).apply {
             environment()["HOME"] = "/root"
             environment()["TMPDIR"] = "/tmp"
-            environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            environment()["PATH"] = runtimePath + ":/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             environment()["PROOT_TMP_DIR"] = temp.absolutePath
             environment()["BISHO_PROOT_TMPDIR"] = temp.absolutePath
         }.start()
