@@ -403,6 +403,10 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     });
     for (var i = 0; i < children.length; i++) {
       if (count.first >= maxItems) break;
+      if (i > 0 && i % 32 == 0) {
+        await Future<void>.delayed(Duration.zero);
+        if (!mounted) return;
+      }
       final item = children[i];
       count[0]++;
       final last = i == children.length - 1;
@@ -435,6 +439,10 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     final children = await widget.files.listDirectory(uri);
     for (final item in children) {
       if (tracker.first >= 1000) return;
+      if (tracker.first > 0 && tracker.first % 64 == 0) {
+        await Future<void>.delayed(Duration.zero);
+        if (!mounted) return;
+      }
       final relative = prefix.isEmpty ? item.name : '$prefix/${item.name}';
       tracker[0]++;
       if (item.isDir) {
