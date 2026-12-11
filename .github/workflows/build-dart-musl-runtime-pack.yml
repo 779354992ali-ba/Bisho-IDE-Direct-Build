@@ -108,6 +108,7 @@ jobs:
               test "$OUTPUT" = "42"
               echo "DART_MUSL_SMOKE_OK version=$DART_VERSION output=$OUTPUT"
 
+              mkdir -p /work/dist/runtime-packs
               apk --root "$ROOT" info -v | sort > /work/dist/runtime-packs/dart-apk-packages.txt
               cleanup
               trap - EXIT
@@ -116,7 +117,6 @@ jobs:
               mkdir -p "$STAGE/tmp"
               chmod 1777 "$STAGE/tmp"
 
-              mkdir -p /work/dist/runtime-packs
               tar --sort=name --mtime="UTC 2020-01-01" --owner=0 --group=0 --numeric-owner \
                 -I "gzip -1" -cf \
                 "/work/dist/runtime-packs/dart-$DART_VERSION-android-linux-aarch64-musl.tar.gz" \
