@@ -36,6 +36,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     // when apk atomically replaces world at the end of the transaction.
     private val apkConfig = File(temp, "apk-etc").canonicalFile
     private val active = AtomicReference<Process?>(null)
+    // Track shell commands separately so closing a terminal can stop only its own child process.
+    private val activeShell = AtomicReference<Process?>(null)
     private data class Spec(val packages: List<String>, val verify: String, val license: String, val depth: String = "run")
     private data class PackSpec(val version: String, val command: String)
     private val packSpecs = mapOf(
@@ -1317,6 +1319,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             process.destroyForcibly()
             throw IllegalStateException("هناك عملية محرك لغة أخرى قيد التنفيذ؛ انتظر اكتمالها.")
         }
+        activeShell.set(process)
         val output = StringBuilder()
         val reader = Thread {
             try {
@@ -1349,8 +1352,22 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             mapOf("success" to true, "exitCode" to process.exitValue(),
                 "output" to cleanOutput.takeLast(200_000), "workingDirectory" to cwd)
         } finally {
+            activeShell.compareAndSet(process, null)
             active.compareAndSet(process, null)
         }
+    }
+
+    /** Stop only the terminal shell child; do not cancel language installs or previews. */
+    fun cancelShellCommand(): Boolean {
+        val process = activeShell.getAndSet(null) ?: return false
+        process.destroy()
+        try {
+            if (!process.waitFor(2, TimeUnit.SECONDS)) process.destroyForcibly()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            process.destroyForcibly()
+        }
+        return true
     }
 
     private fun run(script: String, timeoutMinutes: Long, verboseLevel: Int = 0, ensureApkState: Boolean = true): Pair<Int, String> {
