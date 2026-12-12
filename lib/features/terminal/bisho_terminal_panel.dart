@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:saf/saf.dart';
 
 import '../../core/services/saf_file_service.dart';
+import '../../core/services/linux_workspace_coordinator.dart';
 import 'terminal_command_parser.dart';
 import 'bisho_pty_terminal.dart';
 
@@ -153,6 +154,7 @@ class _BishoTerminalPanelState extends State<BishoTerminalPanel> {
               files: widget.files,
               projectUri: widget.projectUri,
               projectName: widget.projectName,
+              ownerId: 'terminal-$id',
               onOpenFile: widget.onOpenFile,
             )).toList(),
           ),
@@ -166,6 +168,7 @@ class _BishoTerminalSessionPanel extends StatefulWidget {
   final SafFileService files;
   final String? projectUri;
   final String projectName;
+  final String ownerId;
   final Future<void> Function(SafDocumentFile file, String parentUri) onOpenFile;
 
   const _BishoTerminalSessionPanel({
@@ -173,6 +176,7 @@ class _BishoTerminalSessionPanel extends StatefulWidget {
     required this.files,
     required this.projectUri,
     required this.projectName,
+    required this.ownerId,
     required this.onOpenFile,
   });
 
@@ -835,16 +839,12 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     if (uri == null || uri.isEmpty) {
       throw const FormatException('افتح مشروعًا أولاً لتشغيل Linux Shell داخله.');
     }
-    _write('جارٍ تجهيز نسخة عمل Linux من المشروع (بما فيها .git)...', _yellow);
-    final response = await _linuxShellChannel.invokeMapMethod<String, dynamic>(
-      'prepareWorkspace',
-      {'projectUri': uri, 'projectName': widget.projectName},
+    _write('جارٍ تجهيز أو استعادة مساحة Linux المشتركة للمشروع...', _yellow);
+    final path = await LinuxWorkspaceCoordinator.instance.acquireTerminal(
+      projectUri: uri,
+      projectName: widget.projectName,
+      ownerId: widget.ownerId,
     );
-    if (response == null || response['success'] != true) {
-      throw StateError(response?['message']?.toString() ?? 'تعذر تجهيز مساحة Linux.');
-    }
-    final path = response['workspacePath']?.toString();
-    if (path == null || path.isEmpty) throw StateError('لم تُرجع بيئة Linux مسار مساحة العمل.');
     _workspacePath = path;
     _workspaceProjectUri = uri;
     _shellWorkingDirectory = '/workspace/project';
@@ -975,7 +975,13 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
           _write('تم فتح ${file.item.name} في محرر Bisho.', _green);
         }
         if (_workspacePath != null) {
-          await _linuxShellChannel.invokeMethod('releaseWorkspace', {'workspacePath': _workspacePath});
+          final projectUri = _workspaceProjectUri;
+          if (projectUri != null) {
+            await LinuxWorkspaceCoordinator.instance.releaseTerminal(
+              projectUri: projectUri,
+              ownerId: widget.ownerId,
+            );
+          }
           _workspacePath = null;
           _workspaceProjectUri = null;
           _shellWorkingDirectory = '/workspace/project';
@@ -990,7 +996,13 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
             'أي تغييرات لم تتم مزامنتها ستُفقد. نفّذ sync أولاً إذا أردت الاحتفاظ بها. هل تريد إغلاق مساحة العمل؟',
           );
           if (!confirmed) return;
-          await _linuxShellChannel.invokeMethod('releaseWorkspace', {'workspacePath': _workspacePath});
+          final projectUri = _workspaceProjectUri;
+          if (projectUri != null) {
+            await LinuxWorkspaceCoordinator.instance.releaseTerminal(
+              projectUri: projectUri,
+              ownerId: widget.ownerId,
+            );
+          }
           _workspacePath = null;
           _workspaceProjectUri = null;
           _resetDirectory();
