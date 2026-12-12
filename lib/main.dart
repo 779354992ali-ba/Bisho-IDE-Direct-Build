@@ -10908,7 +10908,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   }
 
   void _onLanguageServerNotification(Map<String, Object?> message) {
-    if (message['method'] == '\\$/bisho/serverExited') {
+    if (message['method'] == '\$/bisho/serverExited') {
       unawaited(_handleUnexpectedLanguageServerExit(message['params']));
       return;
     }
