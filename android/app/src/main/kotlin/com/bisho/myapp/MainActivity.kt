@@ -133,6 +133,9 @@ class MainActivity : FlutterActivity() {
     private val languageRuntimeHost by lazy {
         LanguageRuntimeHost(this) { message, isError -> emitBuildEvent(message, isError) }
     }
+    private val languageServerProcesses by lazy {
+        LanguageServerProcessManager(this, languageRuntimeHost)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -143,6 +146,52 @@ class MainActivity : FlutterActivity() {
                 }
                 override fun onCancel(arguments: Any?) { buildEventSink = null }
             })
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/language_server/events")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    languageServerProcesses.setEventSink(events)
+                }
+                override fun onCancel(arguments: Any?) {
+                    languageServerProcesses.setEventSink(null)
+                }
+            })
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/language_server")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        val serverId = call.argument<String>("serverId")
+                        val workspace = call.argument<String>("workspacePath")
+                        val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
+                        if (serverId.isNullOrBlank() || workspace.isNullOrBlank()) {
+                            result.error("INVALID_ARGUMENT", "بيانات خادم اللغة غير مكتملة.", null)
+                        } else executeBackgroundTask {
+                            try {
+                                val started = languageServerProcesses.start(serverId, workspace, cwd)
+                                runOnUiThread { result.success(started) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.error("LSP_START_FAILED",
+                                    error.message ?: "تعذر تشغيل خادم اللغة.", null) }
+                            }
+                        }
+                    }
+                    "write" -> {
+                        val sessionId = call.argument<String>("sessionId")
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (sessionId.isNullOrBlank() || bytes == null) {
+                            result.error("INVALID_ARGUMENT", "بيانات رسالة خادم اللغة غير صالحة.", null)
+                        } else try {
+                            result.success(languageServerProcesses.write(sessionId, bytes))
+                        } catch (error: Exception) {
+                            result.error("LSP_WRITE_FAILED", error.message, null)
+                        }
+                    }
+                    "stop" -> {
+                        val sessionId = call.argument<String>("sessionId")
+                        result.success(!sessionId.isNullOrBlank() && languageServerProcesses.stop(sessionId))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/app_lifecycle")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
