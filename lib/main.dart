@@ -10633,6 +10633,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   String? _lspLeaseProjectUri;
   int _lspDocumentVersion = 1;
   int _lspCompletionSequence = 0;
+  int _lspDocumentSwitchSequence = 0;
   bool _lspStarting = false;
   bool _stoppingLanguageServer = false;
   String? _lspStatus;
@@ -10673,6 +10674,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     EditorFullScreenScreen oldWidget,
   ) async {
     if (!_languageServer.isRunning) return;
+    final switchSequence = ++_lspDocumentSwitchSequence;
     final previousUri = _lspDocumentUri;
     if (oldWidget.projectUri != widget.projectUri ||
         widget.projectUri == null ||
@@ -10705,6 +10707,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         fileUri: targetFileUri,
       );
       if (!mounted ||
+          switchSequence != _lspDocumentSwitchSequence ||
           widget.projectUri != targetProjectUri ||
           widget.tab.fileUri != targetFileUri ||
           widget.tab.controller != targetController) {
@@ -10714,6 +10717,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       if (previousUri == nextUri) return;
       if (previousUri != null) {
         await _languageServer.didClose(previousUri);
+      }
+      if (!mounted || switchSequence != _lspDocumentSwitchSequence ||
+          widget.tab.fileUri != targetFileUri ||
+          widget.tab.controller != targetController) {
+        return;
       }
       _lspDocumentUri = nextUri;
       _lspDocumentVersion = 1;
