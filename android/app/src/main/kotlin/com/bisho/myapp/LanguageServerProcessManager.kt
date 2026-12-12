@@ -22,6 +22,7 @@ internal class LanguageServerProcessManager(
     private data class Session(
         val id: String,
         val process: Process,
+        val sessionTempDir: String,
         val writerLock: Any = Any(),
         val closed: AtomicBoolean = AtomicBoolean(false)
     )
@@ -66,7 +67,9 @@ internal class LanguageServerProcessManager(
             redirectErrorStream(false)
         }.start()
         val id = UUID.randomUUID().toString()
-        val session = Session(id, process)
+        val sessionTempDir = config["sessionTempDir"] as? String
+            ?: throw IllegalStateException("مجلد جلسة خادم اللغة غير متاح.")
+        val session = Session(id, process, sessionTempDir)
         sessions[id] = session
         pump(process.inputStream, id, "stdout")
         pump(process.errorStream, id, "stderr")
@@ -79,6 +82,7 @@ internal class LanguageServerProcessManager(
             } finally {
                 sessions.remove(id)
                 session.closed.set(true)
+                try { runtimeHost.cleanupTerminalPty(session.sessionTempDir) } catch (_: Exception) { }
             }
         }
         return mapOf("sessionId" to id, "serverId" to serverId, "running" to true)
@@ -107,10 +111,13 @@ internal class LanguageServerProcessManager(
             try {
                 if (!session.process.waitFor(1500, java.util.concurrent.TimeUnit.MILLISECONDS)) {
                     session.process.destroyForcibly()
+                    session.process.waitFor(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
                 session.process.destroyForcibly()
+            } finally {
+                try { runtimeHost.cleanupTerminalPty(session.sessionTempDir) } catch (_: Exception) { }
             }
         }
         return true
