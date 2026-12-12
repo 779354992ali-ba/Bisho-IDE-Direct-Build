@@ -737,7 +737,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 environment.append("export LD_LIBRARY_PATH=").append(quote("$runtimePrefix/usr/lib:$runtimePrefix/usr/lib/jvm/java-17-openjdk/lib/server")).append(":\$LD_LIBRARY_PATH; ")
                 when (runtimeId) {
                     "dart" -> {
-                        environment.append("export DART_SDK=").append(quote(runtimePrefix)).append("; ")
+                        environment.append("export DART_SDK=").append(quote(runtimePrefix ?: throw IllegalStateException("مسار Dart SDK غير متاح."))).append("; ")
                         environment.append("export HOME=").append(quote("$runtimePrefix/tmp/home")).append("; ")
                         environment.append("export PUB_CACHE=").append(quote("$runtimePrefix/tmp/pub-cache")).append("; ")
                         environment.append("export DART_SUPPRESS_ANALYTICS=true; ")
