@@ -3177,6 +3177,67 @@ class MainActivity : FlutterActivity() {
         return files
     }
 
+    /** Resolve a SAF document to the exact relative path copied by stageProjectFromSaf. */
+    private fun resolveLspDocumentRelativePath(projectUri: String, fileUri: String): String {
+        val tree = Uri.parse(projectUri)
+        val target = Uri.parse(fileUri)
+        if (!DocumentsContract.isTreeUri(tree)) {
+            throw IllegalArgumentException("رابط المشروع لا يحمل صلاحية SAF الشجرية.")
+        }
+        val targetId = try {
+            DocumentsContract.getDocumentId(target)
+        } catch (_: Exception) {
+            throw IllegalArgumentException("رابط الملف لا يمثل مستند SAF صالحاً.")
+        }
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        val skippedDirectories = setOf(".dart_tool", "build", ".idea")
+
+        fun find(parentId: String, parentPath: String, depth: Int): String? {
+            if (depth > 64) throw IllegalStateException("تجاوز عمق مجلدات المشروع الحد المسموح.")
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ),
+                null, null, null
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                if (idColumn < 0 || nameColumn < 0 || mimeColumn < 0) {
+                    throw IllegalStateException("مزود SAF لا يعيد بيانات المسارات المطلوبة.")
+                }
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameColumn)?.trim().orEmpty()
+                    if (name.isBlank() || name == "." || name == ".." ||
+                        name.contains('/') || name.contains('\\') || name.contains('\u0000')) {
+                        throw SecurityException("اسم ملف غير آمن أثناء تحديد مسار IntelliSense.")
+                    }
+                    val documentId = cursor.getString(idColumn)
+                    val relative = if (parentPath.isEmpty()) name else "$parentPath/$name"
+                    if (documentId == targetId) {
+                        if (cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            throw IllegalArgumentException("العنصر المحدد مجلد وليس ملفاً.")
+                        }
+                        return relative
+                    }
+                    if (cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR &&
+                        name !in skippedDirectories) {
+                        val nested = find(documentId, relative, depth + 1)
+                        if (nested != null) return nested
+                    }
+                }
+            } ?: throw IllegalStateException("تعذر قراءة محتويات مجلد المشروع من SAF.")
+            return null
+        }
+
+        return find(rootId, "", 0)
+            ?: throw IllegalArgumentException("تعذر ربط الملف بمسار داخل المشروع؛ أعد فتحه من مستكشف المشروع.")
+    }
+
     private fun stageProjectFromSaf(projectUri: String, projectName: String, requireFlutterRoot: Boolean = true, includeGit: Boolean = false): File {
         val tree = Uri.parse(projectUri)
         if (!DocumentsContract.isTreeUri(tree)) {
