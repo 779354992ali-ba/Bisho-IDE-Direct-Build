@@ -10749,6 +10749,57 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     );
   }
 
+  void _showCombinedDiagnostics() {
+    final allDiagnostics = <EditorSyntaxDiagnostic>[
+      ..._lspDiagnostics,
+      ..._liveDiagnostics,
+    ];
+    if (allDiagnostics.isEmpty) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .58,
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                const Icon(Icons.bug_report_rounded, color: Color(0xFFF59E0B)),
+                const SizedBox(width: 8),
+                Text('مشكلات IntelliSense والتحليل (${allDiagnostics.length})',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              ]),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.separated(
+                itemCount: allDiagnostics.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final diagnostic = allDiagnostics[index];
+                  return ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.warning_amber_rounded,
+                      color: Color(0xFFF59E0B), size: 19),
+                    title: Text('السطر ${diagnostic.line} · العمود ${diagnostic.column}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    subtitle: Text(diagnostic.message,
+                      style: const TextStyle(fontSize: 12)),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _setCursor(diagnostic.offset);
+                    },
+                  );
+                },
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _buildLiveDiagnostics() {
     final allDiagnostics = <EditorSyntaxDiagnostic>[
       ..._lspDiagnostics,
@@ -10758,7 +10809,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     return Material(
       color: const Color(0xFF241B24),
       child: InkWell(
-        onTap: widget.onDiagnostics,
+        onTap: _showCombinedDiagnostics,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Row(children: [
