@@ -19,6 +19,7 @@
 - Executable preflight, 90-second idle shutdown, and process cleanup when the Flutter engine detaches.
 - Dart JSON-RPC client with Content-Length framing, UTF-8 byte lengths, bounded frames, initialize/shutdown, document open/change/save/close, completion, hover, signature help, definition, references, rename, document symbols, formatting, and diagnostics notifications.
 - Safe handling for common server-to-client LSP requests; workspace edits are not applied automatically.
+- A pure multi-file WorkspaceEdit preflight planner that validates file-URI membership, document versions, UTF-16 ranges, and overlapping edits, then computes every replacement in memory without writing files.
 - Shared workspace coordinator: terminal sessions and LSP reuse one staged project copy, with leases preventing either side from deleting a workspace still in use.
 - Exact SAF document-to-relative-path resolution for nested files.
 - Fullscreen editor IntelliSense toggle, explicit on-demand startup, document synchronization, LSP completion suggestions, and combined structural/LSP diagnostics.
@@ -29,7 +30,7 @@
 
 1. Add the verified optional package manager with pinned versions, ARM64 checksums, accurate download-size/free-space checks, cancellation, shared storage, and safe uninstall.
 2. Validate Dart Analysis Server through the existing Dart runtime; validate optional servers individually only after their packages are available.
-3. Complete cross-file go-to-definition and reference navigation, plus transactional multi-file rename and workspace edit application.
+3. Integrate the validated multi-file edit plan with a rollback-capable SAF save transaction; complete cross-file go-to-definition and reference navigation.
 4. Run static analysis and unit tests, then the final Android build and real ARM64 device tests only after all development work is complete.
 
 ## Important boundary
