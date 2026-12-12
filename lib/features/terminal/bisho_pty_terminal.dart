@@ -30,12 +30,112 @@ class BishoPtyTerminal extends StatefulWidget {
 
 class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
   final Terminal _terminal = Terminal(maxLines: 5000);
+  final TerminalController _terminalController = TerminalController();
   Pty? _pty;
   String? _sessionTempDir;
   StreamSubscription<String>? _outputSubscription;
   bool _starting = true;
   String? _failure;
   double _fontSize = 13;
+  String _themeName = 'Midnight';
+
+  static const List<String> _snippets = [
+    'pwd',
+    'ls -la',
+    'git status',
+    'python3',
+    'node',
+    'apk info',
+    'clear',
+  ];
+
+  TerminalTheme get _activeTheme {
+    switch (_themeName) {
+      case 'Dracula':
+        return _makeTheme(
+          background: const Color(0xFF282A36),
+          foreground: const Color(0xFFF8F8F2),
+          accent: const Color(0xFFBD93F9),
+          red: const Color(0xFFFF5555),
+          green: const Color(0xFF50FA7B),
+          yellow: const Color(0xFFF1FA8C),
+          blue: const Color(0xFF6272A4),
+          cyan: const Color(0xFF8BE9FD),
+        );
+      case 'Nord':
+        return _makeTheme(
+          background: const Color(0xFF2E3440),
+          foreground: const Color(0xFFECEFF4),
+          accent: const Color(0xFF88C0D0),
+          red: const Color(0xFFBF616A),
+          green: const Color(0xFFA3BE8C),
+          yellow: const Color(0xFFEBCB8B),
+          blue: const Color(0xFF81A1C1),
+          cyan: const Color(0xFF8FBCBB),
+        );
+      case 'Solarized':
+        return _makeTheme(
+          background: const Color(0xFF002B36),
+          foreground: const Color(0xFFEEE8D5),
+          accent: const Color(0xFF2AA198),
+          red: const Color(0xFFDC322F),
+          green: const Color(0xFF859900),
+          yellow: const Color(0xFFB58900),
+          blue: const Color(0xFF268BD2),
+          cyan: const Color(0xFF2AA198),
+        );
+      default:
+        return _makeTheme(
+          background: const Color(0xFF090D18),
+          foreground: const Color(0xFFE5E7EB),
+          accent: const Color(0xFF7DD3FC),
+          red: const Color(0xFFF87171),
+          green: const Color(0xFF86EFAC),
+          yellow: const Color(0xFFFDE68A),
+          blue: const Color(0xFF60A5FA),
+          cyan: const Color(0xFF67E8F9),
+        );
+    }
+  }
+
+  TerminalTheme _makeTheme({
+    required Color background,
+    required Color foreground,
+    required Color accent,
+    required Color red,
+    required Color green,
+    required Color yellow,
+    required Color blue,
+    required Color cyan,
+  }) {
+    final black = background;
+    final white = foreground;
+    return TerminalTheme(
+      cursor: accent,
+      selection: accent.withValues(alpha: 0.35),
+      foreground: foreground,
+      background: background,
+      black: black,
+      white: white,
+      red: red,
+      green: green,
+      yellow: yellow,
+      blue: blue,
+      magenta: accent,
+      cyan: cyan,
+      brightBlack: const Color(0xFF64748B),
+      brightRed: red,
+      brightGreen: green,
+      brightYellow: yellow,
+      brightBlue: blue,
+      brightMagenta: accent,
+      brightCyan: cyan,
+      brightWhite: Colors.white,
+      searchHitBackground: yellow,
+      searchHitBackgroundCurrent: accent,
+      searchHitForeground: background,
+    );
+  }
 
   @override
   void initState() {
@@ -47,7 +147,53 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
     _terminal.onResize = (width, height, pixelWidth, pixelHeight) {
       _pty?.resize(height, width);
     };
+    // OSC 52 writes are routed through Flutter's clipboard service. Reads are
+    // deliberately not enabled: a process must not silently read the clipboard.
+    _terminal.onClipboardStore = (name, value) {
+      unawaited(Clipboard.setData(ClipboardData(text: value)));
+    };
     unawaited(_start());
+  }
+
+  Future<void> _copySelection() async {
+    final selection = _terminalController.selection;
+    if (selection == null) {
+      _showMessage('حدد النص أولاً بالضغط المطوّل.');
+      return;
+    }
+    final text = _terminal.buffer.getText(selection);
+    if (text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    _terminalController.clearSelection();
+    _showMessage('تم نسخ النص.');
+  }
+
+  Future<void> _pasteClipboard() async {
+    final data = await Clipboard.getData('text/plain');
+    final text = data?.text;
+    if (text == null || text.isEmpty) return;
+    if (!Terminal.isPasteSafe(text)) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('تأكيد اللصق'),
+          content: const Text('يحتوي النص على أسطر أو محارف تحكم. قد يؤدي لصقه إلى تنفيذ أوامر متعددة. هل تريد المتابعة؟'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('لصق')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    _terminal.paste(text);
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
   }
 
   Future<void> _shutdownPty() async {
@@ -72,6 +218,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
       ).catchError((Object _) => false);
     }
     _terminal.dispose();
+    _terminalController.dispose();
   }
 
   Future<void> _start() async {
@@ -89,7 +236,9 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
       _sessionTempDir = config['sessionTempDir']?.toString();
       if (!mounted) {
         final tempDir = _sessionTempDir;
-        if (tempDir != null) await _terminalPtyChannel.invokeMethod<bool>('cleanupPty', {'sessionTempDir': tempDir});
+        if (tempDir != null) {
+          await _terminalPtyChannel.invokeMethod<bool>('cleanupPty', {'sessionTempDir': tempDir});
+        }
         return;
       }
       final executable = config['executable']?.toString();
@@ -115,7 +264,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
       });
       unawaited(pty.exitCode.then((code) {
         if (mounted) {
-          _terminal.write('\r\n\x1b[90m[انتهت جلسة Linux: exit $code]\x1b[0m\r\n');
+          _terminal.write('\\r\\n\\x1b[90m[انتهت جلسة Linux: exit $code]\\x1b[0m\\r\\n');
           setState(() {});
         }
       }));
@@ -165,30 +314,60 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: const Color(0xFF090D18),
+      color: _activeTheme.background,
       child: Column(
         children: [
           Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            color: const Color(0xFF111827),
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            color: _activeTheme.background,
             child: Row(children: [
               const Icon(Icons.terminal, color: Color(0xFF7DD3FC), size: 17),
-              const SizedBox(width: 7),
+              const SizedBox(width: 5),
               const Expanded(child: Text('Linux PTY · Alpine ARM64',
-                style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700))),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))),
+              IconButton(
+                tooltip: 'نسخ المحدد',
+                visualDensity: VisualDensity.compact,
+                onPressed: _copySelection,
+                icon: const Icon(Icons.copy, color: Colors.white70, size: 16),
+              ),
+              IconButton(
+                tooltip: 'لصق',
+                visualDensity: VisualDensity.compact,
+                onPressed: _pasteClipboard,
+                icon: const Icon(Icons.content_paste, color: Colors.white70, size: 16),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'أمثلة واختصارات',
+                icon: const Icon(Icons.bolt, color: Colors.white70, size: 18),
+                onSelected: (value) => _terminal.textInput(value),
+                itemBuilder: (context) => _snippets.map((value) => PopupMenuItem(
+                  value: value,
+                  child: Text(value, style: const TextStyle(fontFamily: 'monospace')),
+                )).toList(),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'مظهر الطرفية',
+                icon: const Icon(Icons.palette_outlined, color: Colors.white70, size: 18),
+                onSelected: (value) => setState(() => _themeName = value),
+                itemBuilder: (context) => ['Midnight', 'Dracula', 'Nord', 'Solarized']
+                    .map((value) => PopupMenuItem(value: value, child: Text(value)))
+                    .toList(),
+              ),
               IconButton(
                 tooltip: 'تصغير الخط',
                 visualDensity: VisualDensity.compact,
                 onPressed: () => setState(() => _fontSize = (_fontSize - 1).clamp(9, 24).toDouble()),
-                icon: const Icon(Icons.remove, color: Colors.white70, size: 17),
+                icon: const Icon(Icons.remove, color: Colors.white70, size: 16),
               ),
               Text(_fontSize.toStringAsFixed(0), style: const TextStyle(color: Colors.white70, fontSize: 10)),
               IconButton(
                 tooltip: 'تكبير الخط',
                 visualDensity: VisualDensity.compact,
                 onPressed: () => setState(() => _fontSize = (_fontSize + 1).clamp(9, 24).toDouble()),
-                icon: const Icon(Icons.add, color: Colors.white70, size: 17),
+                icon: const Icon(Icons.add, color: Colors.white70, size: 16),
               ),
               IconButton(
                 tooltip: 'إغلاق الطرفية التفاعلية',
@@ -208,11 +387,19 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
                     Positioned.fill(
                       child: TerminalView(
                         _terminal,
-                        theme: TerminalThemes.defaultTheme,
+                        controller: _terminalController,
+                        theme: _activeTheme,
                         textStyle: TerminalStyle(fontSize: _fontSize, fontFamily: 'monospace'),
                         autofocus: true,
                         deleteDetection: true,
                         keyboardAppearance: Brightness.dark,
+                        onSecondaryTapDown: (details, offset) async {
+                          if (_terminalController.selection != null) {
+                            await _copySelection();
+                          } else {
+                            await _pasteClipboard();
+                          }
+                        },
                       ),
                     ),
                     if (_starting)
@@ -220,20 +407,20 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
                   ]),
           ),
           Container(
-            color: const Color(0xFF111827),
+            color: _activeTheme.background,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
-                _key('ESC', '\x1b'),
-                _key('TAB', '\t'),
-                _key('CTRL+C', '\x03', width: 58),
-                _key('CTRL+D', '\x04', width: 58),
-                _key('CTRL+Z', '\x1a', width: 58),
-                _key('CTRL+L', '\x0c', width: 58),
-                _key('↑', '\x1b[A'),
-                _key('↓', '\x1b[B'),
-                _key('←', '\x1b[D'),
-                _key('→', '\x1b[C'),
+                _key('ESC', '\\x1b'),
+                _key('TAB', '\\t'),
+                _key('CTRL+C', '\\x03', width: 58),
+                _key('CTRL+D', '\\x04', width: 58),
+                _key('CTRL+Z', '\\x1a', width: 58),
+                _key('CTRL+L', '\\x0c', width: 58),
+                _key('↑', '\\x1b[A'),
+                _key('↓', '\\x1b[B'),
+                _key('←', '\\x1b[D'),
+                _key('→', '\\x1b[C'),
                 _key('/', '/'),
                 _key('|', '|'),
                 _key('~', '~'),
