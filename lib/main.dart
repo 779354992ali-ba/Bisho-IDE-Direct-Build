@@ -10659,6 +10659,81 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       widget.tab.controller.addListener(_onEditorValueChanged);
       _refreshEditorAssist();
     }
+    if (_languageServer.isRunning &&
+        (oldWidget.tab.fileUri != widget.tab.fileUri ||
+            oldWidget.tab.language != widget.tab.language ||
+            oldWidget.projectUri != widget.projectUri)) {
+      unawaited(_switchLanguageServerDocument(oldWidget));
+    }
+  }
+
+  /// Keeps the single on-demand LSP process attached to the currently selected
+  /// editor tab. A tab switch must never send edits for file B to file A's URI.
+  Future<void> _switchLanguageServerDocument(
+    EditorFullScreenScreen oldWidget,
+  ) async {
+    if (!_languageServer.isRunning) return;
+    final previousUri = _lspDocumentUri;
+    if (oldWidget.projectUri != widget.projectUri ||
+        widget.projectUri == null ||
+        widget.tab.fileUri == null ||
+        LanguageServerCatalog.forLanguage(widget.tab.language) == null ||
+        widget.tab.controller.text.length > 1024 * 1024) {
+      if (previousUri != null) {
+        try {
+          await _languageServer.didClose(previousUri);
+        } catch (_) {}
+      }
+      _lspDocumentUri = null;
+      _lspSuggestions = const <String>[];
+      _lspDiagnostics = const <EditorSyntaxDiagnostic>[];
+      if (oldWidget.projectUri != widget.projectUri) {
+        await _stopLanguageIntelligence();
+      } else if (mounted) {
+        setState(() => _lspStatus =
+            'خادم IntelliSense يعمل؛ الملف الحالي غير مدعوم أو كبير جداً.');
+      }
+      return;
+    }
+
+    try {
+      final targetProjectUri = widget.projectUri!;
+      final targetFileUri = widget.tab.fileUri!;
+      final targetController = widget.tab.controller;
+      final relativePath = await _languageServer.resolveDocumentPath(
+        projectUri: targetProjectUri,
+        fileUri: targetFileUri,
+      );
+      if (!mounted ||
+          widget.projectUri != targetProjectUri ||
+          widget.tab.fileUri != targetFileUri ||
+          widget.tab.controller != targetController) {
+        return;
+      }
+      final nextUri = Uri.file('/workspace/project/$relativePath').toString();
+      if (previousUri == nextUri) return;
+      if (previousUri != null) {
+        await _languageServer.didClose(previousUri);
+      }
+      _lspDocumentUri = nextUri;
+      _lspDocumentVersion = 1;
+      _lspCompletionSequence++;
+      await _languageServer.didOpen(
+        uri: nextUri,
+        languageId: _languageServerLanguageId(widget.tab.language),
+        version: _lspDocumentVersion,
+        text: targetController.text,
+      );
+      if (!mounted || widget.tab.fileUri != targetFileUri) return;
+      setState(() {
+        _lspSuggestions = const <String>[];
+        _lspDiagnostics = const <EditorSyntaxDiagnostic>[];
+        _lspStatus = 'IntelliSense نشط · ${widget.tab.language}';
+      });
+      await _requestLanguageServerCompletion(targetController.text);
+    } catch (error) {
+      if (mounted) _showLspMessage('تعذر تبديل ملف IntelliSense: $error');
+    }
   }
 
   @override
