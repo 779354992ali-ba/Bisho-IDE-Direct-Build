@@ -82,6 +82,8 @@ import 'core/services/editor_diagnostic_navigation.dart';
 import 'core/services/editor_extension_manifest.dart';
 import 'core/services/editor_bracket_matcher.dart';
 import 'core/services/editor_completion_engine.dart';
+import 'core/services/editor_symbol_index.dart';
+import 'core/services/editor_code_formatter.dart';
 import 'core/services/editor_command_palette.dart';
 import 'core/services/editor_symbol_insert.dart';
 import 'core/services/workspace_metrics.dart';
@@ -5789,6 +5791,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       snippets: [
         ...contextual,
         ...candidates,
+        ...EditorCompletionEngine.declarationCandidates(
+          source,
+          language: tab.language,
+        ),
         ...EditorCompletionEngine.identifiersIn(
           source,
           language: tab.language,
@@ -7025,6 +7031,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 onSave: saveCurrentToDisk,
                 onFontSizeChange: changeEditorFontSize,
                 onShowCompletions: showCodeCompletions,
+                onFormat: () => _formatCodeOneTap(activeTab),
                 onSearch: (replaceMode) =>
                     searchCode(startInReplaceMode: replaceMode),
                 onPreview: openLanguagePreview,
@@ -8642,6 +8649,32 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       onApply: (value) =>
           _applyAssistantText(tab, value, 'تم تطبيق الإصلاحات المختارة'),
     );
+  }
+
+  void _formatCodeOneTap(EditorTab tab) {
+    final controller = tab.controller;
+    final before = controller.text;
+    final selection = controller.selection;
+    final result = EditorCodeFormatter.format(before, tab.language);
+    if (!result.changed) {
+      showMessage(result.message);
+      return;
+    }
+    int remapOffset(int offset) => EditorCodeFormatter.mapOffsetByLineColumn(
+      before, result.text, offset,
+    );
+    controller.value = TextEditingValue(
+      text: result.text,
+      selection: selection.isValid
+          ? TextSelection(
+              baseOffset: remapOffset(selection.baseOffset),
+              extentOffset: remapOffset(selection.extentOffset),
+            )
+          : TextSelection.collapsed(offset: result.text.length),
+    );
+    tab.isSaved = false;
+    setState(() => status = result.message);
+    _scheduleTabStateSave();
   }
 
   void _openFormatPreview() {
@@ -10283,6 +10316,7 @@ class EditorFullScreenScreen extends StatefulWidget {
     required this.onSave,
     required this.onFontSizeChange,
     required this.onShowCompletions,
+    required this.onFormat,
     required this.onSearch,
     required this.onPreview,
     required this.onFlutterPreview,
@@ -10297,6 +10331,7 @@ class EditorFullScreenScreen extends StatefulWidget {
   final Future<void> Function() onSave;
   final void Function(double delta) onFontSizeChange;
   final Future<void> Function() onShowCompletions;
+  final VoidCallback onFormat;
   final Future<void> Function(bool replaceMode) onSearch;
   final Future<void> Function() onPreview;
   final void Function() onFlutterPreview;
@@ -10317,13 +10352,76 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   bool _wordWrap = false;
   bool _showMinimap = true;
   late bool _explorerVisible;
+  Timer? _liveDiagnosticsTimer;
+  List<EditorSyntaxDiagnostic> _liveDiagnostics = const [];
+  bool _liveDiagnosticsSkipped = false;
 
   @override
   void initState() {
     super.initState();
     _fontSize = widget.fontSize;
     _explorerVisible = widget.explorerInitiallyVisible;
+    widget.tab.controller.addListener(_scheduleLiveDiagnostics);
+    _scheduleLiveDiagnostics();
     _restoreWordWrapPreference();
+  }
+
+  @override
+  void dispose() {
+    _liveDiagnosticsTimer?.cancel();
+    widget.tab.controller.removeListener(_scheduleLiveDiagnostics);
+    super.dispose();
+  }
+
+  void _scheduleLiveDiagnostics() {
+    _liveDiagnosticsTimer?.cancel();
+    final source = widget.tab.controller.text;
+    if (source.length >= 120000) {
+      if (mounted) setState(() {
+        _liveDiagnostics = const [];
+        _liveDiagnosticsSkipped = true;
+      });
+      return;
+    }
+    _liveDiagnosticsTimer = Timer(const Duration(milliseconds: 420), () {
+      if (!mounted) return;
+      final result = EditorSyntaxDiagnostics.analyze(source, widget.tab.language);
+      if (!mounted || source != widget.tab.controller.text) return;
+      setState(() {
+        _liveDiagnostics = result;
+        _liveDiagnosticsSkipped = false;
+      });
+    });
+  }
+
+  void _showLiveDiagnostics() {
+    final messages = _liveDiagnostics;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('فحص الأخطاء أثناء الكتابة'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: _liveDiagnosticsSkipped
+              ? const Text('تم إيقاف الفحص التلقائي لهذا الملف الكبير للحفاظ على سرعة المحرر.')
+              : messages.isEmpty
+                  ? const Text('لا توجد أخطاء بنيوية معروفة حالياً.')
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: messages.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, index) => ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.error_outline, color: Colors.orange),
+                        title: Text(messages[index].toString(), style: const TextStyle(fontSize: 12)),
+                      ),
+                    ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إغلاق')),
+        ],
+      ),
+    );
   }
 
   Future<void> _restoreWordWrapPreference() async {
@@ -10756,6 +10854,38 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
               onPressed: widget.onFlutterPreview,
               icon: const Icon(Icons.phone_android_rounded, color: Color(0xFF38BDF8)),
             ),
+            IconButton(
+              tooltip: _liveDiagnosticsSkipped
+                  ? 'الفحص التلقائي متوقف للملف الكبير'
+                  : 'الأخطاء أثناء الكتابة: ${_liveDiagnostics.length}',
+              onPressed: _showLiveDiagnostics,
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    _liveDiagnostics.isEmpty ? Icons.verified_outlined : Icons.error_outline_rounded,
+                    color: _liveDiagnosticsSkipped
+                        ? Colors.orangeAccent
+                        : _liveDiagnostics.isEmpty ? const Color(0xFF34D399) : Colors.orangeAccent,
+                  ),
+                  if (_liveDiagnostics.isNotEmpty)
+                    Positioned(
+                      top: -7,
+                      right: -8,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(color: Color(0xFFDC2626), shape: BoxShape.circle),
+                        child: Text('${_liveDiagnostics.length}', style: const TextStyle(fontSize: 8, color: Colors.white)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'تنسيق الكود بضغطة واحدة',
+              onPressed: widget.onFormat,
+              icon: const Icon(Icons.format_align_left_rounded, color: Color(0xFFA78BFA)),
+            ),
             PopupMenuButton<String>(
               tooltip: 'أدوات التحرير',
               onSelected: (action) {
@@ -10780,6 +10910,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                     break;
                   case 'complete':
                     widget.onShowCompletions();
+                    break;
+                  case 'format':
+                    widget.onFormat();
                     break;
                   case 'smaller':
                     _changeFontSize(-1);
@@ -10836,6 +10969,14 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                     Icon(Icons.auto_awesome, size: 20),
                     SizedBox(width: 12),
                     Text('الإكمال التلقائي'),
+                  ]),
+                ),
+                const PopupMenuItem(
+                  value: 'format',
+                  child: Row(children: [
+                    Icon(Icons.format_align_left_rounded, size: 20),
+                    SizedBox(width: 12),
+                    Text('تنسيق الكود بضغطة واحدة'),
                   ]),
                 ),
                 const PopupMenuItem(
