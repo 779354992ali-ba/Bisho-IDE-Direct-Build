@@ -10737,10 +10737,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
 
   int _lspOffsetForPosition(String source, Object? position) {
     if (position is! Map) return 0;
-    final line = ((position['line'] as num?)?.toInt() ?? 0).clamp(0, source.split('\n').length - 1);
     final lines = source.split('\n');
+    final line = ((position['line'] as num?)?.toInt() ?? 0)
+        .clamp(0, lines.length - 1).toInt();
     final character = ((position['character'] as num?)?.toInt() ?? 0)
-        .clamp(0, lines[line].length);
+        .clamp(0, lines[line].length).toInt();
     var offset = 0;
     for (var i = 0; i < line; i++) {
       offset += lines[i].length + 1;
@@ -10776,9 +10777,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         return;
       }
       final selection = controller.selection;
+      final ascending = edits.toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
       int remap(int original) {
         var mapped = original;
-        for (final edit in edits) {
+        for (final edit in ascending) {
           if (edit.end <= original) {
             mapped += edit.text.length - (edit.end - edit.start);
           } else if (edit.start < original) {
