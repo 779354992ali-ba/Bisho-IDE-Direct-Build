@@ -10378,6 +10378,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     if (source.length >= 120000) {
       if (mounted) setState(() {
         _liveDiagnostics = const [];
+        _liveSuggestions = const [];
         _liveDiagnosticsSkipped = true;
       });
       return;
@@ -10385,12 +10386,840 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     _liveDiagnosticsTimer = Timer(const Duration(milliseconds: 420), () {
       if (!mounted) return;
       final result = EditorSyntaxDiagnostics.analyze(source, widget.tab.language);
-      if (!mounted || source != widget.tab.controller.text) return;
-      setState(() {
-        _liveDiagnostics = result;
-        _liveDiagnosticsSkipped = false;
-      });
+      final controller = widget.tab.controller;
+      final selection = controller.selection;
+      final cursor = selection.isValid
+          ? selection.extentOffset.clamp(0, source.length).toInt()
+          : source.length;
+      final beforeCursor = source.substring(0, cursor);
+      final token = RegExp(r'[A-Za-z_][A-Za-z0-9_]*
     });
+  }
+
+  void _applyLiveSuggestion(String suggestion) {
+    final controller = widget.tab.controller;
+    final source = controller.text;
+    final selection = controller.selection;
+    if (selection.isValid && !selection.isCollapsed) return;
+    final cursor = selection.isValid
+        ? selection.extentOffset.clamp(0, source.length).toInt()
+        : source.length;
+    final beforeCursor = source.substring(0, cursor);
+    final member = RegExp(r'([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?$')
+        .firstMatch(beforeCursor);
+    final token = RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').firstMatch(beforeCursor);
+    final start = member?.start(2) ?? token?.start ?? cursor;
+    final updated = source.replaceRange(start, cursor, suggestion);
+    controller.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: start + suggestion.length),
+    );
+    widget.tab.isSaved = false;
+    setState(() => _liveSuggestions = const []);
+    _scheduleLiveDiagnostics();
+  }
+
+  Widget _buildLiveDiagnosticsBar() {
+    final hasErrors = _liveDiagnostics.isNotEmpty;
+    return SizedBox(
+      height: 27,
+      child: InkWell(
+        onTap: _showLiveDiagnostics,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            Icon(
+              _liveDiagnosticsSkipped ? Icons.speed_rounded : hasErrors ? Icons.error_outline_rounded : Icons.verified_rounded,
+              size: 14,
+              color: _liveDiagnosticsSkipped ? Colors.orangeAccent : hasErrors ? Colors.orangeAccent : const Color(0xFF34D399),
+            ),
+            const SizedBox(width: 6),
+            Expanded(child: Text(
+              _liveDiagnosticsSkipped
+                  ? 'الفحص التلقائي متوقف لهذا الملف الكبير'
+                  : hasErrors ? 'اكتُشفت \${_liveDiagnostics.length} ملاحظة بنيوية أثناء الكتابة'
+                      : 'الفحص المباشر: لا توجد أخطاء بنيوية معروفة',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10, color: Color(0xFF9AA4C2)),
+            )),
+            const Icon(Icons.chevron_left_rounded, size: 15, color: Color(0xFF64748B)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveSuggestionsBar() {
+    if (_liveSuggestions.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 40,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          itemCount: _liveSuggestions.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          itemBuilder: (context, index) {
+            final suggestion = _liveSuggestions[index];
+            return ActionChip(
+              visualDensity: VisualDensity.compact,
+              avatar: const Icon(Icons.auto_awesome_rounded, size: 13),
+              label: Text(suggestion, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+              onPressed: () => _applyLiveSuggestion(suggestion),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _showLiveDiagnostics() {
+    final messages = _liveDiagnostics;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('فحص الأخطاء أثناء الكتابة'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: _liveDiagnosticsSkipped
+              ? const Text('تم إيقاف الفحص التلقائي لهذا الملف الكبير للحفاظ على سرعة المحرر.')
+              : messages.isEmpty
+                  ? const Text('لا توجد أخطاء بنيوية معروفة حالياً.')
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: messages.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, index) => ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.error_outline, color: Colors.orange),
+                        title: Text(messages[index].toString(), style: const TextStyle(fontSize: 12)),
+                      ),
+                    ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إغلاق')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _restoreWordWrapPreference() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final savedValue = preferences.getBool(_wordWrapPreferenceKey) ?? false;
+      final savedMinimap = preferences.getBool(_minimapPreferenceKey) ?? true;
+      if (!mounted) return;
+      setState(() {
+        _wordWrap = savedValue;
+        _showMinimap = savedMinimap;
+      });
+    } catch (_) {
+      // Word wrap remains available with its default when preferences fail.
+    }
+  }
+
+  void _toggleExplorer() {
+    final nextValue = !_explorerVisible;
+    setState(() => _explorerVisible = nextValue);
+    widget.onExplorerVisibilityChanged(nextValue);
+  }
+
+  Future<void> _toggleWordWrap() async {
+    final nextValue = !_wordWrap;
+    setState(() => _wordWrap = nextValue);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool(_wordWrapPreferenceKey, nextValue);
+    } catch (_) {
+      // The current session setting remains active if persistence is unavailable.
+    }
+  }
+
+  Future<void> _toggleMinimap() async {
+    final nextValue = !_showMinimap;
+    setState(() => _showMinimap = nextValue);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool(_minimapPreferenceKey, nextValue);
+    } catch (_) {
+      // Keep the current session setting when persistence is unavailable.
+    }
+  }
+
+  Widget _buildMinimap(EditorTab tab) {
+    if (!_showMinimap) return const SizedBox.shrink();
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: tab.controller,
+      builder: (context, value, _) {
+        final lines = EditorMinimapModel.fromText(
+          value.text,
+          maximumLines: 500,
+        );
+        final cursor = value.selection.isValid
+            ? value.selection.extentOffset.clamp(0, value.text.length).toInt()
+            : value.text.length;
+        final currentLine = '\n'.allMatches(value.text.substring(0, cursor)).length + 1;
+        return Container(
+          width: 54,
+          decoration: const BoxDecoration(
+            color: Color(0xFF0E1022),
+            border: Border(left: BorderSide(color: Color(0x14FFFFFF))),
+          ),
+          child: Column(children: [
+            const SizedBox(height: 5),
+            const Text('MAP', style: TextStyle(
+              color: Color(0xFF64748B), fontSize: 7, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Expanded(child: ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+              itemCount: lines.length,
+              itemBuilder: (context, index) {
+                final line = lines[index];
+                final active = line.number == currentLine;
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _setCursor(line.startOffset),
+                  child: Container(
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(vertical: .4),
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: active ? const Color(0x558B5CF6) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    child: Text(
+                      line.text.isEmpty ? ' ' : line.text,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 4.2,
+                        height: 1,
+                        color: active ? const Color(0xFFA78BFA) : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            )),
+          ]),
+        );
+      },
+    );
+  }
+
+  void _changeFontSize(double delta) {
+    widget.onFontSizeChange(delta);
+    setState(() {
+      _fontSize = (_fontSize + delta).clamp(10.0, 24.0).toDouble();
+    });
+  }
+
+  void _insertSymbol(String symbol) {
+    final controller = widget.tab.controller;
+    final nextValue = EditorSymbolInsert.apply(
+      text: controller.text,
+      selection: controller.selection,
+      symbol: symbol,
+    );
+    controller.value = nextValue;
+  }
+
+  void _moveCursor({int horizontal = 0, int vertical = 0}) {
+    final controller = widget.tab.controller;
+    final text = controller.text;
+    final selection = controller.selection;
+    final current = selection.isValid
+        ? selection.extentOffset.clamp(0, text.length).toInt()
+        : text.length;
+
+    int target;
+    if (horizontal != 0) {
+      target = (current + horizontal).clamp(0, text.length).toInt();
+    } else {
+      final lineStart = text.lastIndexOf('\\n', current - 1) + 1;
+      final lineEndFound = text.indexOf('\\n', current);
+      final lineEnd = lineEndFound == -1 ? text.length : lineEndFound;
+      final column = current - lineStart;
+      if (vertical < 0) {
+        if (lineStart == 0) return;
+        final previousEnd = lineStart - 1;
+        final previousStart = text.lastIndexOf('\\n', previousEnd - 1) + 1;
+        target = (previousStart + column).clamp(previousStart, previousEnd).toInt();
+      } else {
+        if (lineEnd == text.length) return;
+        final nextStart = lineEnd + 1;
+        final nextEndFound = text.indexOf('\\n', nextStart);
+        final nextEnd = nextEndFound == -1 ? text.length : nextEndFound;
+        target = (nextStart + column).clamp(nextStart, nextEnd).toInt();
+      }
+    }
+    controller.selection = TextSelection.collapsed(offset: target);
+  }
+
+  void _setCursor(int offset, {bool extendSelection = false}) {
+    final controller = widget.tab.controller;
+    final safe = offset.clamp(0, controller.text.length).toInt();
+    final current = controller.selection;
+    controller.selection = extendSelection && current.isValid
+        ? TextSelection(baseOffset: current.baseOffset, extentOffset: safe)
+        : TextSelection.collapsed(offset: safe);
+  }
+
+  void _selectCurrentWord() {
+    final controller = widget.tab.controller;
+    final offset = controller.selection.isValid
+        ? controller.selection.extentOffset
+        : controller.text.length;
+    final selected = EditorTextNavigation.selectCurrentWord(controller.text, offset);
+    controller.selection = selected;
+  }
+
+  Future<void> _copySelection() async {
+    final controller = widget.tab.controller;
+    final selection = controller.selection;
+    final text = selection.isValid && !selection.isCollapsed
+        ? controller.text.substring(selection.start, selection.end)
+        : controller.text;
+    await Clipboard.setData(ClipboardData(text: text));
+  }
+
+  Future<void> _cutSelection() async {
+    final controller = widget.tab.controller;
+    final selection = controller.selection;
+    if (!selection.isValid || selection.isCollapsed) return;
+    final selectedText = controller.text.substring(selection.start, selection.end);
+    await Clipboard.setData(ClipboardData(text: selectedText));
+    controller.value = EditorTextNavigation.replaceSelection(
+      controller.text,
+      selection,
+      '',
+    );
+  }
+
+  Future<void> _pasteClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final pasted = data?.text;
+    if (pasted == null) return;
+    final controller = widget.tab.controller;
+    final selection = controller.selection;
+    controller.value = EditorTextNavigation.replaceSelection(
+      controller.text,
+      selection,
+      pasted,
+    );
+  }
+
+  KeyEventResult _handleEditorKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    final control = keyboard.isControlPressed || keyboard.isMetaPressed;
+    final controller = widget.tab.controller;
+    final selection = controller.selection;
+    final offset = selection.isValid
+        ? selection.extentOffset.clamp(0, controller.text.length).toInt()
+        : controller.text.length;
+    final extend = event.logicalKey == LogicalKeyboardKey.shiftLeft ||
+        event.logicalKey == LogicalKeyboardKey.shiftRight ||
+        keyboard.isShiftPressed;
+
+    if (control && event.logicalKey == LogicalKeyboardKey.keyS) {
+      widget.onSave();
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.keyF) {
+      widget.onSearch(false);
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.keyH) {
+      widget.onSearch(true);
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.space) {
+      widget.onShowCompletions();
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.keyD) {
+      _selectCurrentWord();
+      return KeyEventResult.handled;
+    }
+    if (control && (event.logicalKey == LogicalKeyboardKey.equal ||
+        event.logicalKey == LogicalKeyboardKey.add)) {
+      _changeFontSize(1);
+      return KeyEventResult.handled;
+    }
+    if (control && (event.logicalKey == LogicalKeyboardKey.minus ||
+        event.logicalKey == LogicalKeyboardKey.numpadSubtract)) {
+      _changeFontSize(-1);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.home) {
+      _setCursor(control ? 0 : EditorTextNavigation.lineStart(controller.text, offset),
+          extendSelection: extend);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.end) {
+      _setCursor(control ? controller.text.length :
+          EditorTextNavigation.lineEnd(controller.text, offset),
+          extendSelection: extend);
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      _setCursor(EditorTextNavigation.moveByWord(controller.text, offset, forward: false),
+          extendSelection: extend);
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.arrowRight) {
+      _setCursor(EditorTextNavigation.moveByWord(controller.text, offset, forward: true),
+          extendSelection: extend);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Widget _buildCursorPad() {
+    Widget arrow(IconData icon, String tooltip, int horizontal, int vertical) {
+      return Tooltip(
+        message: tooltip,
+        child: Material(
+          color: const Color(0xFF202541),
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _moveCursor(horizontal: horizontal, vertical: vertical),
+            child: SizedBox(
+              width: 38,
+              height: 34,
+              child: Icon(icon, size: 18, color: const Color(0xFFD9D0FF)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: const BoxDecoration(
+        color: Color(0xFF131629),
+        border: Border(
+          bottom: BorderSide(color: Color(0x14FFFFFF)),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.my_location, size: 16, color: Color(0xFF38BDF8)),
+          const SizedBox(width: 7),
+          const Expanded(
+            child: Text(
+              'التحكم بالمؤشر',
+              style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+            ),
+          ),
+          arrow(Icons.keyboard_arrow_left, 'تحريك المؤشر يساراً', -1, 0),
+          const SizedBox(width: 5),
+          arrow(Icons.keyboard_arrow_up, 'السطر السابق', 0, -1),
+          const SizedBox(width: 5),
+          arrow(Icons.keyboard_arrow_down, 'السطر التالي', 0, 1),
+          const SizedBox(width: 5),
+          arrow(Icons.keyboard_arrow_right, 'تحريك المؤشر يميناً', 1, 0),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileSymbolBar() {
+    const symbols = <String>[
+      'TAB', '(', '{', '[', ';', ':', '=', '=>', '.', ',', '->',
+      "'", '"', '`', '&&', '||', '!',
+    ];
+    return Container(
+      height: 48,
+      decoration: const BoxDecoration(
+        color: Color(0xFF131629),
+        border: Border(
+          bottom: BorderSide(color: Color(0x14FFFFFF)),
+        ),
+      ),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          itemCount: symbols.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          itemBuilder: (context, index) {
+            final symbol = symbols[index];
+            final label = symbol == 'TAB' ? '⇥' : symbol;
+            return Material(
+              color: const Color(0xFF202541),
+              borderRadius: BorderRadius.circular(8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => _insertSymbol(symbol),
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 38),
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0x14FFFFFF)),
+                  ),
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      color: Color(0xFFD9D0FF),
+                      fontFamily: 'monospace',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tab = widget.tab;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        appBar: AppBar(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
+          automaticallyImplyLeading: false,
+          leadingWidth: 0,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tab.fileName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFFF8FAFC)),
+              ),
+              Text(
+                tab.language,
+                style: const TextStyle(fontSize: 10, color: Color(0xFF9AA4C2)),
+              ),
+            ],
+          ),
+          actions: [
+            if (widget.hasProject)
+              IconButton(
+                tooltip: _explorerVisible ? 'إخفاء ملفات المشروع' : 'إظهار ملفات المشروع',
+                onPressed: _toggleExplorer,
+                icon: Icon(
+                  _explorerVisible ? Icons.folder_open_rounded : Icons.folder_outlined,
+                  color: const Color(0xFF38BDF8),
+                ),
+              ),
+            IconButton(
+              tooltip: 'معاينة / تشغيل الملف الحالي',
+              onPressed: widget.onPreview,
+              icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF19D889)),
+            ),
+            IconButton(
+              tooltip: 'بناء ومعاينة Flutter',
+              onPressed: widget.onFlutterPreview,
+              icon: const Icon(Icons.phone_android_rounded, color: Color(0xFF38BDF8)),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'أدوات التحرير',
+              onSelected: (action) {
+                switch (action) {
+                  case 'select_word':
+                    _selectCurrentWord();
+                    break;
+                  case 'copy':
+                    _copySelection();
+                    break;
+                  case 'cut':
+                    _cutSelection();
+                    break;
+                  case 'paste':
+                    _pasteClipboard();
+                    break;
+                  case 'wrap':
+                    _toggleWordWrap();
+                    break;
+                  case 'minimap':
+                    _toggleMinimap();
+                    break;
+                  case 'complete':
+                    widget.onShowCompletions();
+                    break;
+                  case 'format':
+                    widget.onFormat();
+                    break;
+                  case 'smaller':
+                    _changeFontSize(-1);
+                    break;
+                  case 'larger':
+                    _changeFontSize(1);
+                    break;
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'select_word',
+                  child: Row(
+                    children: [
+                      Icon(Icons.select_all, size: 20),
+                      const SizedBox(width: 12),
+                      Text('تحديد الكلمة الحالية (Ctrl+D)'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'copy',
+                  child: Row(
+                    children: [
+                      Icon(Icons.copy, size: 20),
+                      const SizedBox(width: 12),
+                      Text('نسخ المحدد'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'cut',
+                  child: Row(
+                    children: [
+                      Icon(Icons.content_cut, size: 20),
+                      const SizedBox(width: 12),
+                      Text('قص المحدد'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'paste',
+                  child: Row(
+                    children: [
+                      Icon(Icons.content_paste, size: 20),
+                      const SizedBox(width: 12),
+                      Text('لصق'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'complete',
+                  child: Row(children: [
+                    Icon(Icons.auto_awesome, size: 20),
+                    SizedBox(width: 12),
+                    Text('الإكمال التلقائي'),
+                  ]),
+                ),
+                const PopupMenuItem(
+                  value: 'format',
+                  child: Row(children: [
+                    Icon(Icons.format_align_left_rounded, size: 20),
+                    SizedBox(width: 12),
+                    Text('تنسيق الكود بضغطة واحدة'),
+                  ]),
+                ),
+                const PopupMenuItem(
+                  value: 'smaller',
+                  child: Row(children: [
+                    Icon(Icons.text_decrease, size: 20),
+                    SizedBox(width: 12),
+                    Text('تصغير الخط'),
+                  ]),
+                ),
+                const PopupMenuItem(
+                  value: 'larger',
+                  child: Row(children: [
+                    Icon(Icons.text_increase, size: 20),
+                    SizedBox(width: 12),
+                    Text('تكبير الخط'),
+                  ]),
+                ),
+                PopupMenuItem(
+                  value: 'wrap',
+                  child: Row(
+                    children: [
+                      Icon(_wordWrap ? Icons.wrap_text : Icons.notes, size: 20),
+                      const SizedBox(width: 12),
+                      Text(_wordWrap ? 'تعطيل التفاف الأسطر' : 'تفعيل التفاف الأسطر'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'minimap',
+                  child: Row(
+                    children: [
+                      Icon(_showMinimap ? Icons.map_rounded : Icons.map_outlined, size: 20),
+                      const SizedBox(width: 12),
+                      Text(_showMinimap ? 'إخفاء خريطة الكود' : 'إظهار خريطة الكود'),
+                    ],
+                  ),
+                ),
+              ],
+              icon: const Icon(Icons.edit_note),
+            ),
+            IconButton(
+              tooltip: 'حفظ الملف',
+              onPressed: widget.onSave,
+              icon: const Icon(Icons.save_rounded),
+            ),
+          ],
+        ),
+
+        body: SafeArea(
+          child: Focus(
+            onKeyEvent: _handleEditorKey,
+            child: Column(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+                  child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0x14FFFFFF)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x188B5CF6), blurRadius: 16),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: CodeTheme(
+                data: CodeThemeData(styles: monokaiSublimeTheme),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(children: [
+                  if (_explorerVisible)
+                    widget.buildExplorer(),
+                  Expanded(child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: CodeField(
+                    key: ValueKey('fullscreen-${tab.id}'),
+                    controller: tab.controller,
+                    expands: true,
+                    wrap: _wordWrap,
+                    padding: const EdgeInsets.all(14),
+                    textStyle: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: _fontSize,
+                    ),
+                    gutterStyle: const GutterStyle(
+                      width: 30,
+                      margin: 2,
+                      showLineNumbers: true,
+                      showErrors: true,
+                      showFoldingHandles: true,
+                      ),
+                    ),
+                  )),
+                  if (_showMinimap) _buildMinimap(tab),
+                 ]),
+                ),
+              ),
+            ),
+                ),
+              ),
+              _buildMobileSymbolBar(),
+              _buildCursorPad(),
+            ],
+          ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+).firstMatch(beforeCursor);
+      final member = RegExp(r'([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?
+    });
+  }
+
+  void _applyLiveSuggestion(String suggestion) {
+    final controller = widget.tab.controller;
+    final source = controller.text;
+    final selection = controller.selection;
+    if (selection.isValid && !selection.isCollapsed) return;
+    final cursor = selection.isValid
+        ? selection.extentOffset.clamp(0, source.length).toInt()
+        : source.length;
+    final beforeCursor = source.substring(0, cursor);
+    final member = RegExp(r'([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?$')
+        .firstMatch(beforeCursor);
+    final token = RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').firstMatch(beforeCursor);
+    final start = member?.start(2) ?? token?.start ?? cursor;
+    final updated = source.replaceRange(start, cursor, suggestion);
+    controller.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: start + suggestion.length),
+    );
+    widget.tab.isSaved = false;
+    setState(() => _liveSuggestions = const []);
+    _scheduleLiveDiagnostics();
+  }
+
+  Widget _buildLiveDiagnosticsBar() {
+    final hasErrors = _liveDiagnostics.isNotEmpty;
+    return SizedBox(
+      height: 27,
+      child: InkWell(
+        onTap: _showLiveDiagnostics,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            Icon(
+              _liveDiagnosticsSkipped ? Icons.speed_rounded : hasErrors ? Icons.error_outline_rounded : Icons.verified_rounded,
+              size: 14,
+              color: _liveDiagnosticsSkipped ? Colors.orangeAccent : hasErrors ? Colors.orangeAccent : const Color(0xFF34D399),
+            ),
+            const SizedBox(width: 6),
+            Expanded(child: Text(
+              _liveDiagnosticsSkipped
+                  ? 'الفحص التلقائي متوقف لهذا الملف الكبير'
+                  : hasErrors ? 'اكتُشفت \${_liveDiagnostics.length} ملاحظة بنيوية أثناء الكتابة'
+                      : 'الفحص المباشر: لا توجد أخطاء بنيوية معروفة',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10, color: Color(0xFF9AA4C2)),
+            )),
+            const Icon(Icons.chevron_left_rounded, size: 15, color: Color(0xFF64748B)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveSuggestionsBar() {
+    if (_liveSuggestions.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 40,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          itemCount: _liveSuggestions.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          itemBuilder: (context, index) {
+            final suggestion = _liveSuggestions[index];
+            return ActionChip(
+              visualDensity: VisualDensity.compact,
+              avatar: const Icon(Icons.auto_awesome_rounded, size: 13),
+              label: Text(suggestion, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+              onPressed: () => _applyLiveSuggestion(suggestion),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   void _showLiveDiagnostics() {
@@ -11030,6 +11859,816 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             onKeyEvent: _handleEditorKey,
             child: Column(
             children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+                  child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0x14FFFFFF)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x188B5CF6), blurRadius: 16),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: CodeTheme(
+                data: CodeThemeData(styles: monokaiSublimeTheme),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(children: [
+                  if (_explorerVisible)
+                    widget.buildExplorer(),
+                  Expanded(child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: CodeField(
+                    key: ValueKey('fullscreen-${tab.id}'),
+                    controller: tab.controller,
+                    expands: true,
+                    wrap: _wordWrap,
+                    padding: const EdgeInsets.all(14),
+                    textStyle: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: _fontSize,
+                    ),
+                    gutterStyle: const GutterStyle(
+                      width: 30,
+                      margin: 2,
+                      showLineNumbers: true,
+                      showErrors: true,
+                      showFoldingHandles: true,
+                      ),
+                    ),
+                  )),
+                  if (_showMinimap) _buildMinimap(tab),
+                 ]),
+                ),
+              ),
+            ),
+                ),
+              ),
+              _buildMobileSymbolBar(),
+              _buildCursorPad(),
+            ],
+          ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+)
+          .firstMatch(beforeCursor);
+      final prefix = member?.group(2) ?? token?.group(0) ?? '';
+      final contextual = member == null
+          ? const <String>[]
+          : EditorCompletionEngine.contextualCandidates(
+              receiver: member.group(1) ?? '',
+              language: widget.tab.language,
+            );
+      final suggestions = prefix.length < 2 || (selection.isValid && !selection.isCollapsed)
+          ? const <String>[]
+          : EditorCompletionEngine.rank(
+              language: widget.tab.language,
+              prefix: prefix,
+              snippets: [
+                ...contextual,
+                ...EditorCompletionEngine.declarationCandidates(
+                  source, language: widget.tab.language, maximumResults: 60,
+                ),
+                ...EditorCompletionEngine.identifiersIn(
+                  source, language: widget.tab.language, maximumResults: 100,
+                ),
+              ],
+              maximumResults: 5,
+            ).where((item) => item.toLowerCase() != prefix.toLowerCase()).toList();
+      if (!mounted || source != controller.text) return;
+      setState(() {
+        _liveDiagnostics = result;
+        _liveSuggestions = suggestions;
+        _liveDiagnosticsSkipped = false;
+      });
+    });
+  }
+
+  void _applyLiveSuggestion(String suggestion) {
+    final controller = widget.tab.controller;
+    final source = controller.text;
+    final selection = controller.selection;
+    if (selection.isValid && !selection.isCollapsed) return;
+    final cursor = selection.isValid
+        ? selection.extentOffset.clamp(0, source.length).toInt()
+        : source.length;
+    final beforeCursor = source.substring(0, cursor);
+    final member = RegExp(r'([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?$')
+        .firstMatch(beforeCursor);
+    final token = RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').firstMatch(beforeCursor);
+    final start = member?.start(2) ?? token?.start ?? cursor;
+    final updated = source.replaceRange(start, cursor, suggestion);
+    controller.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: start + suggestion.length),
+    );
+    widget.tab.isSaved = false;
+    setState(() => _liveSuggestions = const []);
+    _scheduleLiveDiagnostics();
+  }
+
+  Widget _buildLiveDiagnosticsBar() {
+    final hasErrors = _liveDiagnostics.isNotEmpty;
+    return SizedBox(
+      height: 27,
+      child: InkWell(
+        onTap: _showLiveDiagnostics,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            Icon(
+              _liveDiagnosticsSkipped ? Icons.speed_rounded : hasErrors ? Icons.error_outline_rounded : Icons.verified_rounded,
+              size: 14,
+              color: _liveDiagnosticsSkipped ? Colors.orangeAccent : hasErrors ? Colors.orangeAccent : const Color(0xFF34D399),
+            ),
+            const SizedBox(width: 6),
+            Expanded(child: Text(
+              _liveDiagnosticsSkipped
+                  ? 'الفحص التلقائي متوقف لهذا الملف الكبير'
+                  : hasErrors ? 'اكتُشفت \${_liveDiagnostics.length} ملاحظة بنيوية أثناء الكتابة'
+                      : 'الفحص المباشر: لا توجد أخطاء بنيوية معروفة',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10, color: Color(0xFF9AA4C2)),
+            )),
+            const Icon(Icons.chevron_left_rounded, size: 15, color: Color(0xFF64748B)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveSuggestionsBar() {
+    if (_liveSuggestions.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 40,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          itemCount: _liveSuggestions.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          itemBuilder: (context, index) {
+            final suggestion = _liveSuggestions[index];
+            return ActionChip(
+              visualDensity: VisualDensity.compact,
+              avatar: const Icon(Icons.auto_awesome_rounded, size: 13),
+              label: Text(suggestion, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+              onPressed: () => _applyLiveSuggestion(suggestion),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _showLiveDiagnostics() {
+    final messages = _liveDiagnostics;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('فحص الأخطاء أثناء الكتابة'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: _liveDiagnosticsSkipped
+              ? const Text('تم إيقاف الفحص التلقائي لهذا الملف الكبير للحفاظ على سرعة المحرر.')
+              : messages.isEmpty
+                  ? const Text('لا توجد أخطاء بنيوية معروفة حالياً.')
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: messages.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, index) => ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.error_outline, color: Colors.orange),
+                        title: Text(messages[index].toString(), style: const TextStyle(fontSize: 12)),
+                      ),
+                    ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إغلاق')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _restoreWordWrapPreference() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final savedValue = preferences.getBool(_wordWrapPreferenceKey) ?? false;
+      final savedMinimap = preferences.getBool(_minimapPreferenceKey) ?? true;
+      if (!mounted) return;
+      setState(() {
+        _wordWrap = savedValue;
+        _showMinimap = savedMinimap;
+      });
+    } catch (_) {
+      // Word wrap remains available with its default when preferences fail.
+    }
+  }
+
+  void _toggleExplorer() {
+    final nextValue = !_explorerVisible;
+    setState(() => _explorerVisible = nextValue);
+    widget.onExplorerVisibilityChanged(nextValue);
+  }
+
+  Future<void> _toggleWordWrap() async {
+    final nextValue = !_wordWrap;
+    setState(() => _wordWrap = nextValue);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool(_wordWrapPreferenceKey, nextValue);
+    } catch (_) {
+      // The current session setting remains active if persistence is unavailable.
+    }
+  }
+
+  Future<void> _toggleMinimap() async {
+    final nextValue = !_showMinimap;
+    setState(() => _showMinimap = nextValue);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool(_minimapPreferenceKey, nextValue);
+    } catch (_) {
+      // Keep the current session setting when persistence is unavailable.
+    }
+  }
+
+  Widget _buildMinimap(EditorTab tab) {
+    if (!_showMinimap) return const SizedBox.shrink();
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: tab.controller,
+      builder: (context, value, _) {
+        final lines = EditorMinimapModel.fromText(
+          value.text,
+          maximumLines: 500,
+        );
+        final cursor = value.selection.isValid
+            ? value.selection.extentOffset.clamp(0, value.text.length).toInt()
+            : value.text.length;
+        final currentLine = '\n'.allMatches(value.text.substring(0, cursor)).length + 1;
+        return Container(
+          width: 54,
+          decoration: const BoxDecoration(
+            color: Color(0xFF0E1022),
+            border: Border(left: BorderSide(color: Color(0x14FFFFFF))),
+          ),
+          child: Column(children: [
+            const SizedBox(height: 5),
+            const Text('MAP', style: TextStyle(
+              color: Color(0xFF64748B), fontSize: 7, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Expanded(child: ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+              itemCount: lines.length,
+              itemBuilder: (context, index) {
+                final line = lines[index];
+                final active = line.number == currentLine;
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _setCursor(line.startOffset),
+                  child: Container(
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(vertical: .4),
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: active ? const Color(0x558B5CF6) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    child: Text(
+                      line.text.isEmpty ? ' ' : line.text,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 4.2,
+                        height: 1,
+                        color: active ? const Color(0xFFA78BFA) : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            )),
+          ]),
+        );
+      },
+    );
+  }
+
+  void _changeFontSize(double delta) {
+    widget.onFontSizeChange(delta);
+    setState(() {
+      _fontSize = (_fontSize + delta).clamp(10.0, 24.0).toDouble();
+    });
+  }
+
+  void _insertSymbol(String symbol) {
+    final controller = widget.tab.controller;
+    final nextValue = EditorSymbolInsert.apply(
+      text: controller.text,
+      selection: controller.selection,
+      symbol: symbol,
+    );
+    controller.value = nextValue;
+  }
+
+  void _moveCursor({int horizontal = 0, int vertical = 0}) {
+    final controller = widget.tab.controller;
+    final text = controller.text;
+    final selection = controller.selection;
+    final current = selection.isValid
+        ? selection.extentOffset.clamp(0, text.length).toInt()
+        : text.length;
+
+    int target;
+    if (horizontal != 0) {
+      target = (current + horizontal).clamp(0, text.length).toInt();
+    } else {
+      final lineStart = text.lastIndexOf('\\n', current - 1) + 1;
+      final lineEndFound = text.indexOf('\\n', current);
+      final lineEnd = lineEndFound == -1 ? text.length : lineEndFound;
+      final column = current - lineStart;
+      if (vertical < 0) {
+        if (lineStart == 0) return;
+        final previousEnd = lineStart - 1;
+        final previousStart = text.lastIndexOf('\\n', previousEnd - 1) + 1;
+        target = (previousStart + column).clamp(previousStart, previousEnd).toInt();
+      } else {
+        if (lineEnd == text.length) return;
+        final nextStart = lineEnd + 1;
+        final nextEndFound = text.indexOf('\\n', nextStart);
+        final nextEnd = nextEndFound == -1 ? text.length : nextEndFound;
+        target = (nextStart + column).clamp(nextStart, nextEnd).toInt();
+      }
+    }
+    controller.selection = TextSelection.collapsed(offset: target);
+  }
+
+  void _setCursor(int offset, {bool extendSelection = false}) {
+    final controller = widget.tab.controller;
+    final safe = offset.clamp(0, controller.text.length).toInt();
+    final current = controller.selection;
+    controller.selection = extendSelection && current.isValid
+        ? TextSelection(baseOffset: current.baseOffset, extentOffset: safe)
+        : TextSelection.collapsed(offset: safe);
+  }
+
+  void _selectCurrentWord() {
+    final controller = widget.tab.controller;
+    final offset = controller.selection.isValid
+        ? controller.selection.extentOffset
+        : controller.text.length;
+    final selected = EditorTextNavigation.selectCurrentWord(controller.text, offset);
+    controller.selection = selected;
+  }
+
+  Future<void> _copySelection() async {
+    final controller = widget.tab.controller;
+    final selection = controller.selection;
+    final text = selection.isValid && !selection.isCollapsed
+        ? controller.text.substring(selection.start, selection.end)
+        : controller.text;
+    await Clipboard.setData(ClipboardData(text: text));
+  }
+
+  Future<void> _cutSelection() async {
+    final controller = widget.tab.controller;
+    final selection = controller.selection;
+    if (!selection.isValid || selection.isCollapsed) return;
+    final selectedText = controller.text.substring(selection.start, selection.end);
+    await Clipboard.setData(ClipboardData(text: selectedText));
+    controller.value = EditorTextNavigation.replaceSelection(
+      controller.text,
+      selection,
+      '',
+    );
+  }
+
+  Future<void> _pasteClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final pasted = data?.text;
+    if (pasted == null) return;
+    final controller = widget.tab.controller;
+    final selection = controller.selection;
+    controller.value = EditorTextNavigation.replaceSelection(
+      controller.text,
+      selection,
+      pasted,
+    );
+  }
+
+  KeyEventResult _handleEditorKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    final control = keyboard.isControlPressed || keyboard.isMetaPressed;
+    final controller = widget.tab.controller;
+    final selection = controller.selection;
+    final offset = selection.isValid
+        ? selection.extentOffset.clamp(0, controller.text.length).toInt()
+        : controller.text.length;
+    final extend = event.logicalKey == LogicalKeyboardKey.shiftLeft ||
+        event.logicalKey == LogicalKeyboardKey.shiftRight ||
+        keyboard.isShiftPressed;
+
+    if (control && event.logicalKey == LogicalKeyboardKey.keyS) {
+      widget.onSave();
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.keyF) {
+      widget.onSearch(false);
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.keyH) {
+      widget.onSearch(true);
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.space) {
+      widget.onShowCompletions();
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.keyD) {
+      _selectCurrentWord();
+      return KeyEventResult.handled;
+    }
+    if (control && (event.logicalKey == LogicalKeyboardKey.equal ||
+        event.logicalKey == LogicalKeyboardKey.add)) {
+      _changeFontSize(1);
+      return KeyEventResult.handled;
+    }
+    if (control && (event.logicalKey == LogicalKeyboardKey.minus ||
+        event.logicalKey == LogicalKeyboardKey.numpadSubtract)) {
+      _changeFontSize(-1);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.home) {
+      _setCursor(control ? 0 : EditorTextNavigation.lineStart(controller.text, offset),
+          extendSelection: extend);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.end) {
+      _setCursor(control ? controller.text.length :
+          EditorTextNavigation.lineEnd(controller.text, offset),
+          extendSelection: extend);
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      _setCursor(EditorTextNavigation.moveByWord(controller.text, offset, forward: false),
+          extendSelection: extend);
+      return KeyEventResult.handled;
+    }
+    if (control && event.logicalKey == LogicalKeyboardKey.arrowRight) {
+      _setCursor(EditorTextNavigation.moveByWord(controller.text, offset, forward: true),
+          extendSelection: extend);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Widget _buildCursorPad() {
+    Widget arrow(IconData icon, String tooltip, int horizontal, int vertical) {
+      return Tooltip(
+        message: tooltip,
+        child: Material(
+          color: const Color(0xFF202541),
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _moveCursor(horizontal: horizontal, vertical: vertical),
+            child: SizedBox(
+              width: 38,
+              height: 34,
+              child: Icon(icon, size: 18, color: const Color(0xFFD9D0FF)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: const BoxDecoration(
+        color: Color(0xFF131629),
+        border: Border(
+          bottom: BorderSide(color: Color(0x14FFFFFF)),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.my_location, size: 16, color: Color(0xFF38BDF8)),
+          const SizedBox(width: 7),
+          const Expanded(
+            child: Text(
+              'التحكم بالمؤشر',
+              style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+            ),
+          ),
+          arrow(Icons.keyboard_arrow_left, 'تحريك المؤشر يساراً', -1, 0),
+          const SizedBox(width: 5),
+          arrow(Icons.keyboard_arrow_up, 'السطر السابق', 0, -1),
+          const SizedBox(width: 5),
+          arrow(Icons.keyboard_arrow_down, 'السطر التالي', 0, 1),
+          const SizedBox(width: 5),
+          arrow(Icons.keyboard_arrow_right, 'تحريك المؤشر يميناً', 1, 0),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileSymbolBar() {
+    const symbols = <String>[
+      'TAB', '(', '{', '[', ';', ':', '=', '=>', '.', ',', '->',
+      "'", '"', '`', '&&', '||', '!',
+    ];
+    return Container(
+      height: 48,
+      decoration: const BoxDecoration(
+        color: Color(0xFF131629),
+        border: Border(
+          bottom: BorderSide(color: Color(0x14FFFFFF)),
+        ),
+      ),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          itemCount: symbols.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          itemBuilder: (context, index) {
+            final symbol = symbols[index];
+            final label = symbol == 'TAB' ? '⇥' : symbol;
+            return Material(
+              color: const Color(0xFF202541),
+              borderRadius: BorderRadius.circular(8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => _insertSymbol(symbol),
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 38),
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0x14FFFFFF)),
+                  ),
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      color: Color(0xFFD9D0FF),
+                      fontFamily: 'monospace',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tab = widget.tab;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        appBar: AppBar(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          shape: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
+          automaticallyImplyLeading: false,
+          leadingWidth: 0,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tab.fileName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFFF8FAFC)),
+              ),
+              Text(
+                tab.language,
+                style: const TextStyle(fontSize: 10, color: Color(0xFF9AA4C2)),
+              ),
+            ],
+          ),
+          actions: [
+            if (widget.hasProject)
+              IconButton(
+                tooltip: _explorerVisible ? 'إخفاء ملفات المشروع' : 'إظهار ملفات المشروع',
+                onPressed: _toggleExplorer,
+                icon: Icon(
+                  _explorerVisible ? Icons.folder_open_rounded : Icons.folder_outlined,
+                  color: const Color(0xFF38BDF8),
+                ),
+              ),
+            IconButton(
+              tooltip: 'معاينة / تشغيل الملف الحالي',
+              onPressed: widget.onPreview,
+              icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF19D889)),
+            ),
+            IconButton(
+              tooltip: 'بناء ومعاينة Flutter',
+              onPressed: widget.onFlutterPreview,
+              icon: const Icon(Icons.phone_android_rounded, color: Color(0xFF38BDF8)),
+            ),
+            IconButton(
+              tooltip: _liveDiagnosticsSkipped
+                  ? 'الفحص التلقائي متوقف للملف الكبير'
+                  : 'الأخطاء أثناء الكتابة: ${_liveDiagnostics.length}',
+              onPressed: _showLiveDiagnostics,
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    _liveDiagnostics.isEmpty ? Icons.verified_outlined : Icons.error_outline_rounded,
+                    color: _liveDiagnosticsSkipped
+                        ? Colors.orangeAccent
+                        : _liveDiagnostics.isEmpty ? const Color(0xFF34D399) : Colors.orangeAccent,
+                  ),
+                  if (_liveDiagnostics.isNotEmpty)
+                    Positioned(
+                      top: -7,
+                      right: -8,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(color: Color(0xFFDC2626), shape: BoxShape.circle),
+                        child: Text('${_liveDiagnostics.length}', style: const TextStyle(fontSize: 8, color: Colors.white)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'تنسيق الكود بضغطة واحدة',
+              onPressed: widget.onFormat,
+              icon: const Icon(Icons.format_align_left_rounded, color: Color(0xFFA78BFA)),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'أدوات التحرير',
+              onSelected: (action) {
+                switch (action) {
+                  case 'select_word':
+                    _selectCurrentWord();
+                    break;
+                  case 'copy':
+                    _copySelection();
+                    break;
+                  case 'cut':
+                    _cutSelection();
+                    break;
+                  case 'paste':
+                    _pasteClipboard();
+                    break;
+                  case 'wrap':
+                    _toggleWordWrap();
+                    break;
+                  case 'minimap':
+                    _toggleMinimap();
+                    break;
+                  case 'complete':
+                    widget.onShowCompletions();
+                    break;
+                  case 'format':
+                    widget.onFormat();
+                    break;
+                  case 'smaller':
+                    _changeFontSize(-1);
+                    break;
+                  case 'larger':
+                    _changeFontSize(1);
+                    break;
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'select_word',
+                  child: Row(
+                    children: [
+                      Icon(Icons.select_all, size: 20),
+                      const SizedBox(width: 12),
+                      Text('تحديد الكلمة الحالية (Ctrl+D)'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'copy',
+                  child: Row(
+                    children: [
+                      Icon(Icons.copy, size: 20),
+                      const SizedBox(width: 12),
+                      Text('نسخ المحدد'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'cut',
+                  child: Row(
+                    children: [
+                      Icon(Icons.content_cut, size: 20),
+                      const SizedBox(width: 12),
+                      Text('قص المحدد'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'paste',
+                  child: Row(
+                    children: [
+                      Icon(Icons.content_paste, size: 20),
+                      const SizedBox(width: 12),
+                      Text('لصق'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'complete',
+                  child: Row(children: [
+                    Icon(Icons.auto_awesome, size: 20),
+                    SizedBox(width: 12),
+                    Text('الإكمال التلقائي'),
+                  ]),
+                ),
+                const PopupMenuItem(
+                  value: 'format',
+                  child: Row(children: [
+                    Icon(Icons.format_align_left_rounded, size: 20),
+                    SizedBox(width: 12),
+                    Text('تنسيق الكود بضغطة واحدة'),
+                  ]),
+                ),
+                const PopupMenuItem(
+                  value: 'smaller',
+                  child: Row(children: [
+                    Icon(Icons.text_decrease, size: 20),
+                    SizedBox(width: 12),
+                    Text('تصغير الخط'),
+                  ]),
+                ),
+                const PopupMenuItem(
+                  value: 'larger',
+                  child: Row(children: [
+                    Icon(Icons.text_increase, size: 20),
+                    SizedBox(width: 12),
+                    Text('تكبير الخط'),
+                  ]),
+                ),
+                PopupMenuItem(
+                  value: 'wrap',
+                  child: Row(
+                    children: [
+                      Icon(_wordWrap ? Icons.wrap_text : Icons.notes, size: 20),
+                      const SizedBox(width: 12),
+                      Text(_wordWrap ? 'تعطيل التفاف الأسطر' : 'تفعيل التفاف الأسطر'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'minimap',
+                  child: Row(
+                    children: [
+                      Icon(_showMinimap ? Icons.map_rounded : Icons.map_outlined, size: 20),
+                      const SizedBox(width: 12),
+                      Text(_showMinimap ? 'إخفاء خريطة الكود' : 'إظهار خريطة الكود'),
+                    ],
+                  ),
+                ),
+              ],
+              icon: const Icon(Icons.edit_note),
+            ),
+            IconButton(
+              tooltip: 'حفظ الملف',
+              onPressed: widget.onSave,
+              icon: const Icon(Icons.save_rounded),
+            ),
+          ],
+        ),
+
+        body: SafeArea(
+          child: Focus(
+            onKeyEvent: _handleEditorKey,
+            child: Column(
+            children: [
+              _buildLiveDiagnosticsBar(),
+              _buildLiveSuggestionsBar(),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
