@@ -830,7 +830,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
         'command': command,
         'workspacePath': _workspacePath,
         'workingDirectory': _shellWorkingDirectory,
-        'timeoutSeconds': 180,
+        'timeoutSeconds': 1800,
       },
     );
     if (response == null || response['success'] != true) {
@@ -894,9 +894,9 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
         _write('ملاحظة: Flutter وAndroid SDK يبقيان في محرك البناء المنفصل؛ استخدم أداة البناء في Bisho لهما.');
         _write('الشبكة: wget, curl, git clone/fetch/pull, npm install عند توفر الأدوات والاتصال.');
         _write('حزم Alpine تُدار من مدير المحركات في Bisho؛ shell يعمل كمستخدم تطبيق غير root لحماية النظام والمحركات.');
-        _write('قد تحتاج بعض الأدوات تثبيت حزم Alpine؛ export والـ aliases لا تستمر بين الأوامر. روابط Linux الرمزية لا تُزامن إلى SAF حاليًا.');
+        _write('تستمر متغيرات البيئة المُصدّرة export داخل جلسة المشروع الحالية؛ المتغيرات المحلية وaliases لا تُحفظ. روابط Linux الرمزية لا تُزامن إلى SAF حاليًا.');
         _write('المزامنة: sync — يطبق تغييرات نسخة Linux على المشروع الأصلي بعد تأكيدك.', _yellow);
-        _write('الحدود: أمر shell جديد لكل سطر؛ cwd محفوظ، لكن export/alias لا يستمران. المهلة 180 ثانية، والخرج 200 KB.', _muted);
+        _write('الحدود الحالية: عملية shell منفصلة لكل أمر مع حفظ cwd وexport؛ لا يوجد PTY تفاعلي كامل بعد. مهلة الأمر 30 دقيقة، والخرج 200 KB.', _muted);
         _write('نسخة المشروع المرحلية محدودة بـ 20,000 ملف و1 GB؛ استخدم sync بعد التعديلات.', _muted);
         return;
       }
