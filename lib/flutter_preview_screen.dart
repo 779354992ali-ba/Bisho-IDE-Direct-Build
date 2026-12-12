@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'dart:async';
 import 'dart:io' show Directory;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -53,12 +54,14 @@ class FlutterPreviewScreen extends StatefulWidget {
   State<FlutterPreviewScreen> createState() => _FlutterPreviewScreenState();
 }
 
-class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
+class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
+    with TickerProviderStateMixin {
   static const _background = Color(0xFF070812);
   static const _panelColor = Color(0xFF131629);
   static const _cyan = Color(0xFF38BDF8);
   static const _muted = Color(0xFF94A3B8);
 
+  late final TabController _buildTabController;
   final _repoController = TextEditingController();
   final _workflowController = TextEditingController(text: 'main.yml');
   final _branchController = TextEditingController(text: 'main');
@@ -189,6 +192,12 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   @override
   void initState() {
     super.initState();
+    _buildTabController = TabController(length: 3, vsync: this);
+    _buildTabController.addListener(() {
+      if (mounted && _selectedBuildTab != _buildTabController.index) {
+        setState(() => _selectedBuildTab = _buildTabController.index);
+      }
+    });
     _projectUri = widget.projectUri;
     _projectName = widget.projectName;
     _repoController.text = _projectName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
@@ -316,37 +325,36 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   void _applyBuildProgressMessage(String message) {
     final value = message.toLowerCase();
     int? stage;
-    int? percent;
     if (value.contains('stage project') || value.contains('staging project') ||
         value.contains('إنشاء مشروع flutter') || value.contains('تم تجهيز المشروع') ||
         value.contains('نسخ ملفات المشروع')) {
-      stage = 0; percent = 8;
+      stage = 0;
     } else if (value.contains('precache') || value.contains('flutter --version') ||
         value.contains('flutter doctor') || value.contains('تهيئة flutter') ||
         value.contains('android sdk')) {
-      stage = 1; percent = 20;
+      stage = 1;
     } else if (value.contains('pub get') || value.contains('resolving dependencies') ||
         value.contains('got dependencies') || value.contains('حل الاعتمادات')) {
-      stage = 2; percent = 36;
+      stage = 2;
     } else if (value.contains('running gradle') || value.contains('gradle task') ||
         value.contains('assembledebug') || value.contains('compile') ||
         value.contains('flutter build') || value.contains('تجميع')) {
-      stage = 3; percent = 58;
+      stage = 3;
     } else if (value.contains('built build/') || (value.contains('built ') && value.contains('.apk')) ||
         value.contains('تم إنتاج apk') || value.contains('app-debug.apk') ||
         value.contains('app-release.apk')) {
-      stage = 4; percent = 80;
+      stage = 4;
     } else if (value.contains('apksigner') || value.contains('zipalign') ||
         value.contains('badging') || value.contains('التحقق من التوقيع') ||
         value.contains('التحقق من apk')) {
-      stage = 5; percent = 92;
+      stage = 5;
     } else if (value.contains('install') || value.contains('launch') ||
         value.contains('حفظ') || value.contains('تم تثبيت') ||
         value.contains('تشغيل تطبيق')) {
-      stage = 6; percent = 97;
+      stage = 6;
     }
     final nextStage = stage;
-    final nextPercent = percent;
+    final nextPercent = nextStage == null ? null : ((nextStage * 100) ~/ _buildProgressStages.length);
     if (nextStage == null || nextPercent == null || !mounted) return;
     setState(() {
       if (nextStage >= _buildProgressStageIndex) {
@@ -397,6 +405,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   @override
   void dispose() {
     _repoController.dispose();
+    _buildTabController.dispose();
     _workflowController.dispose();
     _branchController.dispose();
     _versionController.dispose();
@@ -501,6 +510,16 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       await _recordBuildHistory(success: buildSucceeded);
       if (mounted) setState(() => _localBuildRunning = false);
       await _inspectLocalBuildEnvironment();
+    }
+  }
+
+  Future<void> _cancelLocalBuild() async {
+    if (!_localBuildRunning) return;
+    try {
+      await _localBuildRunner.cancel();
+      if (mounted) _showMessage('تم إرسال طلب إلغاء عملية البناء المحلي.');
+    } catch (error) {
+      if (mounted) _showMessage('تعذر إلغاء البناء: $error');
     }
   }
 
@@ -1028,15 +1047,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
         ],
       ],
     ));
-  }
-
-  Future<void> _cancelLocalBuild() async {
-    try {
-      await _localBuildRunner.cancel();
-      if (mounted) setState(() => _localBuildLog = 'تم إرسال طلب إلغاء البناء.');
-    } catch (error) {
-      _showMessage('تعذر إلغاء البناء: $error');
-    }
   }
 
   void _showMessage(String message) {
@@ -2086,250 +2096,192 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   );
 
   Widget _buildModeTabs() {
-    Widget tab({
-      required int index,
-      required IconData icon,
-      required Color accent,
-      required String title,
-      required String subtitle,
-    }) {
-      final selected = _selectedBuildTab == index;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: selected,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => setState(() => _selectedBuildTab = index),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                decoration: BoxDecoration(
-                  gradient: selected
-                      ? LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color.lerp(accent, Colors.white, .13)!,
-                            const Color(0xFF18243B),
-                            const Color(0xFF111827),
-                          ],
-                        )
-                      : const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFF171D31), Color(0xFF101525)],
-                        ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: selected ? accent.withValues(alpha: .75) : Colors.white12,
-                  ),
-                  boxShadow: selected
-                      ? [
-                          BoxShadow(
-                            color: accent.withValues(alpha: .30),
-                            blurRadius: 22,
-                            spreadRadius: 1,
-                            offset: const Offset(0, 8),
-                          ),
-                          const BoxShadow(
-                            color: Color(0x77060A16),
-                            blurRadius: 8,
-                            offset: Offset(0, 5),
-                          ),
-                          BoxShadow(
-                            color: Colors.white.withValues(alpha: .07),
-                            blurRadius: 1,
-                            offset: const Offset(0, -1),
-                          ),
-                        ]
-                      : const [
-                          BoxShadow(
-                            color: Color(0x66060A16),
-                            blurRadius: 8,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            accent.withValues(alpha: selected ? .24 : .12),
-                            const Color(0xFF101827),
-                          ],
-                        ),
-                        border: Border.all(color: accent.withValues(alpha: selected ? .55 : .22)),
-                        boxShadow: selected ? [
-                          BoxShadow(color: accent.withValues(alpha: .22),
-                            blurRadius: 14, offset: const Offset(0, 4)),
-                        ] : const [],
-                      ),
-                      child: Bisho3DIcon(icon: icon, color: accent, size: 40),
-                    ),
-                    const SizedBox(height: 9),
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: selected ? Colors.white : const Color(0xFFCBD5E1),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: selected ? accent : _muted,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
+    const tabs = <({IconData icon, String title, String subtitle, Color color})>[
+      (icon: Icons.memory_rounded, title: 'البناء المحلي', subtitle: 'ARM64 • الهاتف', color: Color(0xFF3B82F6)),
+      (icon: Icons.phone_android_rounded, title: 'المعاينة', subtitle: 'Android + Web', color: Color(0xFF34D399)),
+      (icon: Icons.cloud_sync_rounded, title: 'البناء السحابي', subtitle: 'GitHub Actions', color: Color(0xFFA78BFA)),
+    ];
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(19),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+          padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [Color(0xFF263B62), Color(0xFF17243F), Color(0xFF0B1020)],
-              stops: [0, .48, 1],
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0x7738BDF8), width: 1.15),
+            color: const Color(0xCC111827),
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(color: Colors.white.withValues(alpha: .12)),
             boxShadow: const [
-              BoxShadow(color: Color(0x3338BDF8), blurRadius: 28, offset: Offset(0, 10)),
-              BoxShadow(color: Color(0x88060914), blurRadius: 12, offset: Offset(0, 7)),
-              BoxShadow(color: Color(0x22FFFFFF), blurRadius: 1, offset: Offset(0, -1)),
+              BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8)),
+              BoxShadow(color: Color(0x18FFFFFF), blurRadius: 1, offset: Offset(0, -1)),
             ],
           ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(19),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft, end: Alignment.bottomRight,
-                    colors: [Color(0x6638BDF8), Color(0x221A2A49)],
+          child: Row(children: List.generate(tabs.length, (index) {
+            final item = tabs[index];
+            final selected = _selectedBuildTab == index;
+            return Expanded(
+              child: Semantics(
+                button: true,
+                selected: selected,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => _buildTabController.animateTo(index),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
+                    decoration: BoxDecoration(
+                      gradient: selected ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [item.color.withValues(alpha: .30), const Color(0xFF172033)],
+                      ) : null,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: selected
+                          ? item.color.withValues(alpha: .72)
+                          : Colors.transparent),
+                      boxShadow: selected ? [
+                        BoxShadow(color: item.color.withValues(alpha: .22),
+                          blurRadius: 16, offset: const Offset(0, 5)),
+                        const BoxShadow(color: Color(0x66050A14),
+                          blurRadius: 7, offset: Offset(0, 4)),
+                      ] : const [],
+                    ),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(item.icon, color: selected ? item.color : const Color(0xFF94A3B8), size: 21),
+                      const SizedBox(height: 5),
+                      Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: selected ? Colors.white : const Color(0xFFCBD5E1),
+                          fontSize: 10, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text(item.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: selected ? item.color : const Color(0xFF64748B),
+                          fontSize: 8, fontWeight: FontWeight.w600)),
+                    ]),
                   ),
-                  border: Border.all(color: const Color(0x5538BDF8)),
-                  boxShadow: const [BoxShadow(
-                    color: Color(0x4438BDF8), blurRadius: 16, offset: Offset(0, 5))],
-                ),
-                child: const Bisho3DIcon(
-                  icon: Icons.rocket_launch_rounded,
-                  color: Color(0xFF38BDF8),
-                  size: 50,
                 ),
               ),
-              const SizedBox(width: 13),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'مركز بناء التطبيقات',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        letterSpacing: .1,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 5),
-                    Text(
-                      'بيئة بناء ذكية • محليًا أو عبر السحابة',
-                      style: TextStyle(color: Color(0xFFB8C8E2), fontSize: 10, height: 1.5),
-                    ),
-                    SizedBox(height: 8),
-                    Text(
-                      'BISHO BUILD STUDIO',
-                      style: TextStyle(
-                        color: Color(0xFF7DD3FC), fontSize: 8,
-                        letterSpacing: 1.8, fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0x4438BDF8), Color(0x221A2A49)],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0x6638BDF8)),
-                  boxShadow: const [BoxShadow(
-                    color: Color(0x2238BDF8), blurRadius: 10, offset: Offset(0, 3))],
-                ),
-                child: const Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.bolt_rounded, color: Color(0xFF7DD3FC), size: 17),
-                    SizedBox(height: 2),
-                    Text('BUILD', style: TextStyle(
-                      color: Color(0xFFBAE6FD), fontSize: 8,
-                      fontWeight: FontWeight.w900, letterSpacing: 1,
-                    )),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            );
+          })),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            tab(
-              index: 0,
-              icon: Icons.memory_rounded,
-              accent: const Color(0xFF38BDF8),
-              title: 'البناء المحلي',
-              subtitle: 'على الهاتف • ARM64',
-            ),
-            const SizedBox(width: 9),
-            tab(
-              index: 1,
-              icon: Icons.cloud_sync_rounded,
-              accent: const Color(0xFFA78BFA),
-              title: 'البناء السحابي',
-              subtitle: 'GitHub Actions',
-            ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 
+  Widget _buildCompactProjectPill() {
+    final healthy = _isFlutterProject && _projectIssues.isEmpty;
+    final accent = healthy ? const Color(0xFF34D399) : const Color(0xFFFBBF24);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xCC111827),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: accent.withValues(alpha: .32)),
+            boxShadow: [
+              BoxShadow(color: accent.withValues(alpha: .08), blurRadius: 18, offset: const Offset(0, 5)),
+              const BoxShadow(color: Color(0x77040A16), blurRadius: 9, offset: Offset(0, 5)),
+            ],
+          ),
+          child: Row(children: [
+            Icon(Icons.folder_special_rounded, color: accent, size: 20),
+            const SizedBox(width: 9),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_projectName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Row(children: [
+                Icon(healthy ? Icons.verified_rounded : Icons.info_outline_rounded, color: accent, size: 12),
+                const SizedBox(width: 4),
+                Expanded(child: Text(_checkingProject ? 'جارٍ فحص المشروع...' :
+                  healthy ? 'سليم بنيوياً' : _projectMessage,
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w700))),
+              ]),
+            ])),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'تغيير مجلد المشروع',
+              onPressed: (_busy || _localBuildRunning || _webPreviewStarting) ? null : _pickProjectForBuild,
+              icon: const Icon(Icons.drive_folder_upload_outlined, color: Color(0xFFCBD5E1), size: 20),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNativePreviewQuickCard() {
+    final ready = _localBuildEnvironment?.debugEngineVerified == true;
+    final active = _localBuildRunning || _webPreviewStarting;
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topRight, end: Alignment.bottomLeft,
+          colors: [Color(0xFF12333A), Color(0xFF10252D), Color(0xFF0B1420)],
+        ),
+        borderRadius: BorderRadius.circular(23),
+        border: Border.all(color: const Color(0x5534D399)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x2234D399), blurRadius: 25, offset: Offset(0, 9)),
+          BoxShadow(color: Color(0x99030812), blurRadius: 12, offset: Offset(0, 7)),
+          BoxShadow(color: Color(0x1AFFFFFF), blurRadius: 1, offset: Offset(0, -1)),
+        ],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Bisho3DIcon(icon: Icons.phone_android_rounded, color: Color(0xFF34D399), size: 45),
+          const SizedBox(width: 10),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('معاينة Android الأصلية', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+            SizedBox(height: 3),
+            Text('بناء APK ثم فتح مثبت Android وتشغيل التطبيق', style: TextStyle(color: _muted, fontSize: 10)),
+          ])),
+          _statusPill(ready ? 'المحرك جاهز' : 'فحص المحرك', ready ? const Color(0xFF34D399) : const Color(0xFFFBBF24)),
+        ]),
+        const SizedBox(height: 12),
+        const Text('هذه معاينة كتطبيق Android مستقل على الهاتف، وليست محاكاة داخل WebView. سيطلب Android موافقتك على التثبيت.',
+          style: TextStyle(color: Color(0xFFB8C8D2), fontSize: 11, height: 1.55)),
+        if (_localBuildRunning || _buildProgressFinished) ...[
+          const SizedBox(height: 13),
+          _buildProgressPanel(),
+        ],
+        const SizedBox(height: 13),
+        SizedBox(height: 49, child: FilledButton.icon(
+          onPressed: _localBuildRunning
+              ? _cancelLocalBuild
+              : (!active && ready && _isFlutterProject)
+                  ? () => _startLocalBuild(installAfterBuild: true)
+                  : null,
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF34D399), foregroundColor: const Color(0xFF05251D),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          ),
+          icon: active ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.play_arrow_rounded),
+          label: Text(_localBuildRunning ? 'إلغاء بناء المعاينة' : active ? 'جارٍ تجهيز المعاينة...' : 'تشغيل معاينة Android الأصلية',
+            style: const TextStyle(fontWeight: FontWeight.w900)),
+        )),
+      ]),
+    );
+  }
+
+  Widget _statusPill(String label, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: color.withValues(alpha: .5)),
+      boxShadow: [BoxShadow(color: color.withValues(alpha: .12), blurRadius: 12)],
+    ),
+    child: Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w800)),
+  );
 
   Future<void> _pickProjectForBuild() async {
     if (_busy || _localBuildRunning) return;
@@ -2404,10 +2356,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             const Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('معاينة Android الأصلية', style: TextStyle(
+                Text('البناء المحلي عبر محرك ARM64', style: TextStyle(
                     color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
                 SizedBox(height: 3),
-                Text('بناء APK وتثبيته وتشغيله على الهاتف',
+                Text('تجميع APK مباشرة على الهاتف',
                     style: TextStyle(color: _muted, fontSize: 10)),
               ],
             )),
@@ -2612,18 +2564,18 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           ],
           const SizedBox(height: 14),
           SizedBox(height: 52, child: FilledButton.icon(
-            onPressed: !busy && canStartBuild ? _startLocalBuild : null,
+            onPressed: _localBuildRunning
+                ? _cancelLocalBuild
+                : (!busy && canStartBuild ? _startLocalBuild : null),
             style: FilledButton.styleFrom(
-              backgroundColor: _cyan, foregroundColor: const Color(0xFF06111E),
+              backgroundColor: _localBuildRunning ? const Color(0xFFFB7185) : _cyan,
+              foregroundColor: const Color(0xFF06111E),
               disabledBackgroundColor: const Color(0xFF30384D),
               disabledForegroundColor: const Color(0xFF9AA6BC),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
             ),
-            icon: _localBuildRunning
-                ? const SizedBox(width: 19, height: 19,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.rocket_launch_rounded),
-            label: Text(_localBuildRunning ? 'جارٍ إنشاء APK...' : 'ابدأ البناء المحلي',
+            icon: Icon(_localBuildRunning ? Icons.stop_circle_rounded : Icons.rocket_launch_rounded),
+            label: Text(_localBuildRunning ? 'إلغاء البناء المحلي' : 'ابدأ البناء المحلي',
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
           )),
           const SizedBox(height: 8),
@@ -2852,7 +2804,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
         ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: LinearProgressIndicator(
-            value: _buildProgressPercent / 100,
+            value: active ? null : _buildProgressPercent / 100,
             minHeight: 9,
             backgroundColor: const Color(0xFF26334A),
             valueColor: AlwaysStoppedAnimation<Color>(accent),
@@ -2915,7 +2867,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
         }),
         const SizedBox(height: 6),
         const Text(
-          'النسبة تقديرية حسب مراحل وأحداث البناء الفعلية؛ لا تمثل قياسًا دقيقًا للوقت المتبقي.',
+          'التقدم هنا مرحلي ويُحدّث من رسائل البناء الفعلية. أثناء عمل Gradle دون نسبة معلنة تبقى المرحلة نشطة دون اختلاق نسبة زمنية.',
           style: TextStyle(color: _muted, fontSize: 9, height: 1.4),
         ),
       ]),
@@ -2953,7 +2905,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: const Color(0xFF0B101B),
         appBar: AppBar(
           backgroundColor: Theme.of(context).colorScheme.surface,
           elevation: 0,
@@ -2962,124 +2914,34 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           title: const Text('أدوات بناء Flutter',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           actions: [
-            if (_selectedBuildTab == 1)
+            if (_selectedBuildTab == 2)
               IconButton(onPressed: _copyGitHubBuildLog,
                 icon: const Icon(Icons.copy_rounded),
                 tooltip: 'نسخ سجل GitHub Actions فقط'),
           ],
         ),
-        body: LayoutBuilder(
-          builder: (context, constraints) {
+        body: Column(
+          children: [
+            _buildCompactProjectPill(),
+            _buildModeTabs(),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
             final horizontalPadding = constraints.maxWidth > 900
                 ? (constraints.maxWidth - 860) / 2
                 : constraints.maxWidth > 600 ? 24.0 : 14.0;
             return ListView(
           padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 14),
           children: [
-            _panel(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Bisho3DIcon(icon: Icons.folder_special_rounded, color: _cyan, size: 42),
-                  const SizedBox(width: 9),
-                  const Expanded(child: Text('فحص المشروع',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-                  if (_checkingProject)
-                    const SizedBox(width: 18, height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2)),
-                ]),
-                const SizedBox(height: 12),
-                Text(_projectName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 7),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(_isFlutterProject ? Icons.check_circle : Icons.info_outline,
-                    color: _isFlutterProject ? Colors.greenAccent : Colors.orangeAccent,
-                    size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(_projectMessage,
-                    style: const TextStyle(color: _muted, height: 1.4, fontSize: 12))),
-                ]),
-                if (_projectIssues.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF202541),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('ملاحظات الفحص (${_projectIssues.length})',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                        const SizedBox(height: 6),
-                        ..._projectIssues.take(8).map((issue) => Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text('• ${issue.path}: ${issue.message}',
-                            style: const TextStyle(color: _muted, fontSize: 11)),
-                        )),
-                        if (_projectIssues.length > 8)
-                          Text('و ${_projectIssues.length - 8} ملاحظات أخرى',
-                            style: const TextStyle(color: _muted, fontSize: 11)),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: (_busy || _webPreviewStarting || _webPreviewUrl != null)
-                      ? null : () async {
-                    await widget.onPickProject();
-                    _projectUri = widget.projectUriProvider();
-                    _projectName = widget.projectNameProvider();
-                    _repoController.text = _projectName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
-                    await _checkProject();
-                  },
-                  icon: const Icon(Icons.folder_open_rounded),
-                  label: const Text('اختيار مجلد مشروع'),
-                ),
-                if (_isFlutterSource && (!_hasAndroidPlatform || _projectIssues.any((issue) => issue.repairable))) ...[
-                  const SizedBox(height: 8),
-                  CheckboxListTile(
-                    dense: true, contentPadding: EdgeInsets.zero,
-                    value: _repairAndroidFiles,
-                    onChanged: _repairingProject ? null : (value) => setState(() => _repairAndroidFiles = value ?? false),
-                    title: const Text('إصلاح ملفات Android وGradle الناقصة', style: TextStyle(fontSize: 12)),
-                  ),
-                  CheckboxListTile(
-                    dense: true, contentPadding: EdgeInsets.zero,
-                    value: _repairEntryPoint,
-                    onChanged: _repairingProject ? null : (value) => setState(() => _repairEntryPoint = value ?? false),
-                    title: const Text('استعادة lib/main.dart إذا كان مفقودًا', style: TextStyle(fontSize: 12)),
-                  ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _busy || _repairingProject || (!_repairAndroidFiles && !_repairEntryPoint) ? null : _repairProjectFiles,
-                      icon: _repairingProject
-                          ? const SizedBox(width: 18, height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.build_circle_outlined),
-                      label: Text(_repairingProject
-                          ? 'جارٍ إصلاح المشروع...'
-                          : 'إصلاح المشروع بالكامل'),
-                    ),
-                  ),
-                ],
-              ],
-            )),
-            const SizedBox(height: 12),
             if (_selectedBuildTab == 0) ...[
-              // Native Android is the primary Flutter preview target. Web is
-              // kept as an optional preview for projects that support it.
               _buildLocalBuildPanel(),
+            ],
+            if (_selectedBuildTab == 1) ...[
+              _buildNativePreviewQuickCard(),
               const SizedBox(height: 12),
               _buildFlutterWebPreviewPanel(),
             ],
-            _buildModeTabs(),
-            const SizedBox(height: 12),
-            if (_selectedBuildTab == 1) ...[
+            if (_selectedBuildTab == 2) ...[
             _panel(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -3320,7 +3182,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             )),
           ],
             );
-          },
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
