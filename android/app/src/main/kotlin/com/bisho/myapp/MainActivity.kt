@@ -102,6 +102,8 @@ class MainActivity : FlutterActivity() {
         }
     }
     private val buildExecutor = Executors.newSingleThreadExecutor()
+    // LSP I/O has its own lightweight queue; editor keystrokes must not start foreground build work.
+    private val languageServerExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var activeBuildProcess: Process? = null
     @Volatile private var previewProcess: Process? = null
     @Volatile private var previewProjectDirectory: String? = null
@@ -164,7 +166,7 @@ class MainActivity : FlutterActivity() {
                         val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
                         if (serverId.isNullOrBlank() || workspace.isNullOrBlank()) {
                             result.error("INVALID_ARGUMENT", "بيانات خادم اللغة غير مكتملة.", null)
-                        } else executeBackgroundTask {
+                        } else languageServerExecutor.execute {
                             try {
                                 val started = languageServerProcesses.start(serverId, workspace, cwd)
                                 runOnUiThread { result.success(started) }
@@ -179,7 +181,7 @@ class MainActivity : FlutterActivity() {
                         val bytes = call.argument<ByteArray>("bytes")
                         if (sessionId.isNullOrBlank() || bytes == null) {
                             result.error("INVALID_ARGUMENT", "بيانات رسالة خادم اللغة غير صالحة.", null)
-                        } else executeBackgroundTask {
+                        } else languageServerExecutor.execute {
                             try {
                                 val written = languageServerProcesses.write(sessionId, bytes)
                                 runOnUiThread { result.success(written) }
@@ -192,7 +194,7 @@ class MainActivity : FlutterActivity() {
                         val sessionId = call.argument<String>("sessionId")
                         if (sessionId.isNullOrBlank()) {
                             result.success(false)
-                        } else executeBackgroundTask {
+                        } else languageServerExecutor.execute {
                             val stopped = try { languageServerProcesses.stop(sessionId) } catch (_: Exception) { false }
                             runOnUiThread { result.success(stopped) }
                         }
