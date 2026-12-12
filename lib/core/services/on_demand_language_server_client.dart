@@ -110,6 +110,24 @@ class OnDemandLanguageServerClient {
   String? get serverId => _serverId;
   Stream<Map<String, Object?>> get notifications => _notifications.stream;
 
+  Future<String> resolveDocumentPath({
+    required String projectUri,
+    required String fileUri,
+  }) async {
+    final result = await _methodChannel.invokeMapMethod<String, Object?>(
+      'resolveDocument',
+      <String, Object?>{
+        'projectUri': projectUri,
+        'fileUri': fileUri,
+      },
+    );
+    final path = result?['relativePath']?.toString();
+    if (path == null || path.isEmpty) {
+      throw StateError('تعذر تحديد مسار الملف داخل مساحة المشروع.');
+    }
+    return path;
+  }
+
   Future<Map<String, Object?>> probe({
     required String serverId,
     required String workspacePath,
