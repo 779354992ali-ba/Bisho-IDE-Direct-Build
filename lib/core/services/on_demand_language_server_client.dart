@@ -99,6 +99,7 @@ class OnDemandLanguageServerClient {
   int _nextRequestId = 1;
   String? _sessionId;
   String? _serverId;
+  Map<String, Object?>? _workspaceFolder;
   bool _disposed = false;
 
   static String _workspaceName(String path) {
@@ -196,6 +197,10 @@ class OnDemandLanguageServerClient {
     }
     _sessionId = sessionId;
     _serverId = serverId;
+    _workspaceFolder = <String, Object?>{
+      'uri': Uri.directory(workspacePath).toString(),
+      'name': _workspaceName(workspacePath),
+    };
     _starting = false;
     _framer.reset();
     final bufferedEvents = _earlyEvents.toList();
@@ -227,6 +232,12 @@ class OnDemandLanguageServerClient {
               },
             },
             'documentSymbol': <String, Object?>{'hierarchicalDocumentSymbolSupport': true},
+            'synchronization': <String, Object?>{
+              'dynamicRegistration': false,
+              'willSave': false,
+              'willSaveWaitUntil': false,
+              'didSave': true,
+            },
             'publishDiagnostics': <String, Object?>{'relatedInformation': true},
             'definition': <String, Object?>{'linkSupport': true},
             'references': <String, Object?>{},
@@ -485,7 +496,9 @@ class OnDemandLanguageServerClient {
         result = items is List ? List<Object?>.filled(items.length, null) : <Object?>[];
         break;
       case 'workspace/workspaceFolders':
-        result = <Object?>[];
+        result = _workspaceFolder == null
+            ? <Object?>[]
+            : <Map<String, Object?>>[_workspaceFolder!];
         break;
       case 'workspace/applyEdit':
         result = <String, Object?>{
@@ -551,6 +564,7 @@ class OnDemandLanguageServerClient {
     }
     _sessionId = null;
     _serverId = null;
+    _workspaceFolder = null;
     _starting = false;
     _earlyEvents.clear();
     _framer.reset();
