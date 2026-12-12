@@ -36,14 +36,14 @@ void main() {
       );
     });
 
-    test('prefers insertText then textEdit newText then label', () {
+    test('prefers insertText and falls back to label safely', () {
       expect(
         EditorLspCompletion.candidates(<Object?>[
           item('display label', insertText: 'inserted'),
-          item('edited label', newText: 'edited'),
+          item('edited label', newText: 'unsafe-range-edit'),
           item('plain label'),
         ]),
-        <String>['inserted', 'edited', 'plain label'],
+        <String>['inserted', 'edited label', 'plain label'],
       );
     });
 
