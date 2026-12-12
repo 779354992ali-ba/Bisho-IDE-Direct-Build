@@ -7,7 +7,7 @@ class LspWorkspaceUriResolver {
     String workspaceRoot = '/workspace/project',
   }) {
     final uri = Uri.tryParse(rawUri);
-    if (uri == null || uri.scheme != 'file' || uri.hasAuthority) return null;
+    if (uri == null || uri.scheme != 'file' || uri.authority.isNotEmpty) return null;
     final rootSegments = workspaceRoot
         .split('/')
         .where((segment) => segment.isNotEmpty)
