@@ -78,6 +78,7 @@ import 'core/services/editor_editing_assist.dart';
 import 'core/services/editor_line_actions.dart';
 import 'core/services/editor_text_navigation.dart';
 import 'core/services/editor_syntax_diagnostics.dart';
+import 'core/services/editor_lsp_diagnostics.dart';
 import 'core/services/editor_diagnostic_navigation.dart';
 import 'core/services/editor_extension_manifest.dart';
 import 'core/services/editor_bracket_matcher.dart';
@@ -11391,45 +11392,13 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     final params = message['params'];
     if (params is! Map || params['uri']?.toString() != _lspDocumentUri) return;
 
-    // LSP 3.17 allows the server to include the document version. When it is
-    // present, never let diagnostics for an older snapshot replace newer ones.
-    final rawVersion = params['version'];
-    if (rawVersion != null) {
-      if (rawVersion is! num || rawVersion.toInt() != _lspDocumentVersion) {
-        return;
-      }
-    }
-
-    final rawDiagnostics = params['diagnostics'];
-    if (rawDiagnostics is! List) return;
-    final source = widget.tab.controller.text;
-    final lines = source.split('\n');
-    final converted = <EditorSyntaxDiagnostic>[];
-    for (final raw in rawDiagnostics) {
-      if (raw is! Map) continue;
-      final diagnostic = raw.cast<Object?, Object?>();
-      final range = diagnostic['range'];
-      final start = range is Map ? range['start'] : null;
-      if (start is! Map) continue;
-      final line = (start['line'] as num?)?.toInt() ?? -1;
-      final column = (start['character'] as num?)?.toInt() ?? -1;
-      // Ignore malformed/out-of-document positions instead of pinning them
-      // to offset zero or displaying an impossible line/column.
-      if (line < 0 || line >= lines.length || column < 0) continue;
-      final safeColumn = column.clamp(0, lines[line].length).toInt();
-      var offset = 0;
-      for (var i = 0; i < line; i++) {
-        offset += lines[i].length + 1;
-      }
-      offset += safeColumn;
-      final messageText = diagnostic['message']?.toString() ?? 'مشكلة غير محددة';
-      converted.add(EditorSyntaxDiagnostic(
-        offset: offset,
-        line: line + 1,
-        column: safeColumn + 1,
-        message: messageText,
-      ));
-    }
+    final converted = EditorLspDiagnostics.parse(
+      params: params,
+      documentUri: _lspDocumentUri!,
+      currentVersion: _lspDocumentVersion,
+      source: widget.tab.controller.text,
+    );
+    if (converted == null) return;
     if (mounted) setState(() => _lspDiagnostics = converted);
   }
 
