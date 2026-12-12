@@ -51,6 +51,8 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
   }
 
   Future<void> _shutdownPty() async {
+    await _outputSubscription?.cancel();
+    _outputSubscription = null;
     final pty = _pty;
     if (pty != null) {
       pty.kill();
@@ -69,6 +71,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
         {'sessionTempDir': tempDir},
       ).catchError((Object _) => false);
     }
+    _terminal.dispose();
   }
 
   Future<void> _start() async {
@@ -118,11 +121,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
       }));
       if (mounted) setState(() => _starting = false);
     } catch (error) {
-      final tempDir = _sessionTempDir;
-      if (tempDir != null) {
-        await _terminalPtyChannel.invokeMethod<bool>('cleanupPty', {'sessionTempDir': tempDir}).catchError((Object _) => false);
-        _sessionTempDir = null;
-      }
+      await _shutdownPty();
       if (mounted) setState(() {
         _failure = error.toString();
         _starting = false;
@@ -159,9 +158,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
 
   @override
   void dispose() {
-    _outputSubscription?.cancel();
     unawaited(_shutdownPty());
-    _terminal.dispose();
     super.dispose();
   }
 
