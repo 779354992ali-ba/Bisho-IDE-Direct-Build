@@ -10592,7 +10592,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     final sequence = ++_lspCompletionSequence;
     final hasIdentifierPrefix =
         RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').hasMatch(before);
-    final hasMemberTrigger = RegExp(r'\\.[A-Za-z_0-9]*$').hasMatch(before);
+    final hasMemberTrigger = RegExp(r'\.[A-Za-z_0-9]*$').hasMatch(before);
     if (before.isEmpty || (!hasIdentifierPrefix && !hasMemberTrigger)) {
       if (mounted) setState(() => _lspSuggestions = const <String>[]);
       return;
