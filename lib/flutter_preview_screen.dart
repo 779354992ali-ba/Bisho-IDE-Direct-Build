@@ -513,6 +513,16 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     }
   }
 
+  Future<void> _cancelLocalBuild() async {
+    if (!_localBuildRunning) return;
+    try {
+      await _localBuildRunner.cancel();
+      if (mounted) _showMessage('تم إرسال طلب إلغاء عملية البناء المحلي.');
+    } catch (error) {
+      if (mounted) _showMessage('تعذر إلغاء البناء: $error');
+    }
+  }
+
   Future<void> _installLastBuiltApk() async {
     final artifactPath = _lastBuiltApkPath;
     final apkUri = _lastBuiltApkUri;
@@ -2559,18 +2569,18 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
           ],
           const SizedBox(height: 14),
           SizedBox(height: 52, child: FilledButton.icon(
-            onPressed: !busy && canStartBuild ? _startLocalBuild : null,
+            onPressed: _localBuildRunning
+                ? _cancelLocalBuild
+                : (!busy && canStartBuild ? _startLocalBuild : null),
             style: FilledButton.styleFrom(
-              backgroundColor: _cyan, foregroundColor: const Color(0xFF06111E),
+              backgroundColor: _localBuildRunning ? const Color(0xFFFB7185) : _cyan,
+              foregroundColor: const Color(0xFF06111E),
               disabledBackgroundColor: const Color(0xFF30384D),
               disabledForegroundColor: const Color(0xFF9AA6BC),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
             ),
-            icon: _localBuildRunning
-                ? const SizedBox(width: 19, height: 19,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.rocket_launch_rounded),
-            label: Text(_localBuildRunning ? 'جارٍ إنشاء APK...' : 'ابدأ البناء المحلي',
+            icon: Icon(_localBuildRunning ? Icons.stop_circle_rounded : Icons.rocket_launch_rounded),
+            label: Text(_localBuildRunning ? 'إلغاء البناء المحلي' : 'ابدأ البناء المحلي',
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
           )),
           const SizedBox(height: 8),
