@@ -10364,7 +10364,17 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   late bool _explorerVisible;
   Timer? _editorAssistTimer;
   List<EditorSyntaxDiagnostic> _liveDiagnostics = const [];
+  List<EditorSyntaxDiagnostic> _lspDiagnostics = const [];
   List<String> _inlineSuggestions = const [];
+  List<String> _lspSuggestions = const [];
+  final OnDemandLanguageServerClient _languageServer = OnDemandLanguageServerClient();
+  StreamSubscription<Map<String, Object?>>? _lspNotificationSubscription;
+  String? _lspDocumentUri;
+  String? _lspLeaseProjectUri;
+  int _lspDocumentVersion = 1;
+  int _lspCompletionSequence = 0;
+  bool _lspStarting = false;
+  String? _lspStatus;
 
   @override
   void initState() {
@@ -10390,6 +10400,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   void dispose() {
     _editorAssistTimer?.cancel();
     widget.tab.controller.removeListener(_onEditorValueChanged);
+    unawaited(_stopLanguageIntelligence());
+    _lspNotificationSubscription?.cancel();
+    _languageServer.dispose();
     super.dispose();
   }
 
@@ -10448,6 +10461,230 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       _liveDiagnostics = diagnostics;
       _inlineSuggestions = suggestions;
     });
+    if (_languageServer.isRunning && _lspDocumentUri != null) {
+      unawaited(_syncLanguageServerDocument(source));
+    }
+  }
+
+  Future<void> _toggleLanguageIntelligence() async {
+    if (_lspStarting) return;
+    if (_languageServer.isRunning) {
+      await _stopLanguageIntelligence();
+      return;
+    }
+    final projectUri = widget.projectUri;
+    final fileUri = widget.tab.fileUri;
+    if (!widget.hasProject || projectUri == null || projectUri.isEmpty || fileUri == null) {
+      _showLspMessage('افتح ملفاً من مستكشف المشروع لتشغيل IntelliSense.');
+      return;
+    }
+    if (LanguageServerCatalog.forLanguage(widget.tab.language) == null) {
+      _showLspMessage('لا يتوفر خادم تحليل ذكي لهذه اللغة في المرحلة الحالية.');
+      return;
+    }
+    setState(() {
+      _lspStarting = true;
+      _lspStatus = 'جارٍ تشغيل خادم التحليل...';
+    });
+    try {
+      final workspacePath = await LinuxWorkspaceCoordinator.instance.acquireLanguageServer(
+        projectUri: projectUri,
+        projectName: widget.projectName,
+      );
+      _lspLeaseProjectUri = projectUri;
+      final relativePath = await _languageServer.resolveDocumentPath(
+        projectUri: projectUri,
+        fileUri: fileUri,
+      );
+      final guestPath = '/workspace/project/$relativePath';
+      final documentUri = Uri.file(guestPath).toString();
+      await _languageServer.startForLanguage(
+        language: widget.tab.language,
+        workspacePath: workspacePath,
+      );
+      _lspDocumentUri = documentUri;
+      _lspDocumentVersion = 1;
+      _lspNotificationSubscription = _languageServer.notifications.listen(
+        _onLanguageServerNotification,
+      );
+      await _languageServer.didOpen(
+        uri: documentUri,
+        languageId: _languageServerLanguageId(widget.tab.language),
+        version: _lspDocumentVersion,
+        text: widget.tab.controller.text,
+      );
+      if (!mounted) return;
+      setState(() => _lspStatus = 'IntelliSense نشط · ${widget.tab.language}');
+      await _requestLanguageServerCompletion(widget.tab.controller.text);
+      _showLspMessage('تم تشغيل IntelliSense باستخدام خادم ${widget.tab.language}.');
+    } catch (error) {
+      await _languageServer.stop();
+      final leaseUri = _lspLeaseProjectUri;
+      _lspLeaseProjectUri = null;
+      _lspDocumentUri = null;
+      if (leaseUri != null) {
+        await LinuxWorkspaceCoordinator.instance.releaseLanguageServer(leaseUri);
+      }
+      if (mounted) setState(() => _lspStatus = null);
+      _showLspMessage('تعذر تشغيل IntelliSense: $error');
+    } finally {
+      if (mounted) setState(() => _lspStarting = false);
+    }
+  }
+
+  String _languageServerLanguageId(String language) {
+    switch (language.toLowerCase()) {
+      case 'c++':
+        return 'cpp';
+      case 'c#':
+      case 'csharp':
+        return 'csharp';
+      case 'javascript':
+        return 'javascript';
+      case 'typescript':
+        return 'typescript';
+      case 'html':
+      case 'xml':
+        return language.toLowerCase();
+      default:
+        return language.toLowerCase();
+    }
+  }
+
+  void _showLspMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 4)),
+    );
+  }
+
+  Future<void> _syncLanguageServerDocument(String source) async {
+    final uri = _lspDocumentUri;
+    if (uri == null || !_languageServer.isRunning) return;
+    _lspDocumentVersion++;
+    try {
+      await _languageServer.didChange(
+        uri: uri,
+        version: _lspDocumentVersion,
+        text: source,
+      );
+      await _requestLanguageServerCompletion(source);
+    } catch (_) {
+      // Keep local completion and structural diagnostics available on LSP failure.
+    }
+  }
+
+  Future<void> _requestLanguageServerCompletion(String source) async {
+    final uri = _lspDocumentUri;
+    if (uri == null || !_languageServer.isRunning) return;
+    final selection = widget.tab.controller.selection;
+    final caret = selection.isValid
+        ? selection.extentOffset.clamp(0, source.length).toInt()
+        : source.length;
+    final before = source.substring(0, caret);
+    final line = '\n'.allMatches(before).length;
+    final lastBreak = before.lastIndexOf('\n');
+    final character = before.length - lastBreak - 1;
+    final sequence = ++_lspCompletionSequence;
+    if (before.isEmpty || RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').firstMatch(before) == null) {
+      if (mounted) setState(() => _lspSuggestions = const <String>[]);
+      return;
+    }
+    try {
+      final result = await _languageServer.completion(
+        uri: uri,
+        line: line,
+        character: character,
+      );
+      if (!mounted || sequence != _lspCompletionSequence) return;
+      final rawItems = result['items'] ?? result['value'];
+      final suggestions = <String>[];
+      if (rawItems is List) {
+        for (final raw in rawItems) {
+          if (raw is! Map) continue;
+          final item = raw.cast<Object?, Object?>();
+          final label = item['label']?.toString();
+          final insertText = item['insertText']?.toString();
+          final value = (insertText == null || insertText.isEmpty) ? label : insertText;
+          if (value != null && value.trim().isNotEmpty && !suggestions.contains(value)) {
+            suggestions.add(value);
+            if (suggestions.length >= 8) break;
+          }
+        }
+      }
+      setState(() => _lspSuggestions = suggestions);
+    } catch (_) {
+      if (mounted && sequence == _lspCompletionSequence) {
+        setState(() => _lspSuggestions = const <String>[]);
+      }
+    }
+  }
+
+  void _onLanguageServerNotification(Map<String, Object?> message) {
+    if (message['method'] != 'textDocument/publishDiagnostics') return;
+    final params = message['params'];
+    if (params is! Map || params['uri']?.toString() != _lspDocumentUri) return;
+    final rawDiagnostics = params['diagnostics'];
+    if (rawDiagnostics is! List) return;
+    final source = widget.tab.controller.text;
+    final lines = source.split('\n');
+    final converted = <EditorSyntaxDiagnostic>[];
+    for (final raw in rawDiagnostics) {
+      if (raw is! Map) continue;
+      final diagnostic = raw.cast<Object?, Object?>();
+      final range = diagnostic['range'];
+      final start = range is Map ? range['start'] : null;
+      if (start is! Map) continue;
+      final line = (start['line'] as num?)?.toInt() ?? 0;
+      final column = (start['character'] as num?)?.toInt() ?? 0;
+      var offset = 0;
+      for (var i = 0; i < line && i < lines.length; i++) {
+        offset += lines[i].length + 1;
+      }
+      if (line >= 0 && line < lines.length) {
+        offset += column.clamp(0, lines[line].length).toInt();
+      }
+      final messageText = diagnostic['message']?.toString() ?? 'مشكلة غير محددة';
+      converted.add(EditorSyntaxDiagnostic(
+        offset: offset,
+        line: line + 1,
+        column: column + 1,
+        message: messageText,
+      ));
+    }
+    if (mounted) setState(() => _lspDiagnostics = converted);
+  }
+
+  Future<void> _saveEditorAndNotifyLanguageServer() async {
+    await widget.onSave();
+    final uri = _lspDocumentUri;
+    if (uri != null && _languageServer.isRunning) {
+      await _languageServer.didSave(uri, text: widget.tab.controller.text);
+    }
+  }
+
+  Future<void> _stopLanguageIntelligence() async {
+    final uri = _lspDocumentUri;
+    if (uri != null && _languageServer.isRunning) {
+      try { await _languageServer.didClose(uri); } catch (_) { }
+    }
+    try { await _languageServer.stop(); } catch (_) { }
+    await _lspNotificationSubscription?.cancel();
+    _lspNotificationSubscription = null;
+    final projectUri = _lspLeaseProjectUri;
+    _lspLeaseProjectUri = null;
+    _lspDocumentUri = null;
+    _lspCompletionSequence++;
+    if (projectUri != null) {
+      await LinuxWorkspaceCoordinator.instance.releaseLanguageServer(projectUri);
+    }
+    if (mounted) {
+      setState(() {
+        _lspDiagnostics = const [];
+        _lspSuggestions = const [];
+        _lspStatus = null;
+      });
+    }
   }
 
   void _applyInlineSuggestion(String suggestion) {
@@ -10470,7 +10707,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   }
 
   Widget _buildLiveDiagnostics() {
-    if (_liveDiagnostics.isEmpty) return const SizedBox.shrink();
+    final allDiagnostics = <EditorSyntaxDiagnostic>[
+      ..._lspDiagnostics,
+      ..._liveDiagnostics,
+    ];
+    if (allDiagnostics.isEmpty) return const SizedBox.shrink();
     return Material(
       color: const Color(0xFF241B24),
       child: InkWell(
@@ -10482,7 +10723,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             const SizedBox(width: 7),
             Expanded(
               child: Text(
-                '${_liveDiagnostics.length} مشكلة بنيوية مكتشفة أثناء الكتابة · ${_liveDiagnostics.first}',
+                '${allDiagnostics.length} مشكلة مكتشفة أثناء الكتابة · ${allDiagnostics.first}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11, color: Color(0xFFFFD6A0)),
@@ -10496,7 +10737,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   }
 
   Widget _buildInlineSuggestions() {
-    if (_inlineSuggestions.isEmpty) return const SizedBox.shrink();
+    final allSuggestions = <String>{
+      ..._lspSuggestions,
+      ..._inlineSuggestions,
+    }.take(10).toList();
+    if (allSuggestions.isEmpty) return const SizedBox.shrink();
     return Container(
       width: double.infinity,
       color: const Color(0xFF11182B),
@@ -10504,7 +10749,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          children: _inlineSuggestions.map((suggestion) => Padding(
+          children: allSuggestions.map((suggestion) => Padding(
             padding: const EdgeInsetsDirectional.only(end: 6),
             child: ActionChip(
               visualDensity: VisualDensity.compact,
@@ -10953,6 +11198,20 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
               icon: const Icon(Icons.phone_android_rounded, color: Color(0xFF38BDF8)),
             ),
             IconButton(
+              tooltip: _languageServer.isRunning
+                  ? 'إيقاف IntelliSense'
+                  : 'تشغيل IntelliSense',
+              onPressed: _lspStarting ? null : _toggleLanguageIntelligence,
+              icon: Icon(
+                _lspStarting
+                    ? Icons.hourglass_top_rounded
+                    : Icons.psychology_alt_rounded,
+                color: _languageServer.isRunning
+                    ? const Color(0xFF4ADE80)
+                    : const Color(0xFF38BDF8),
+              ),
+            ),
+            IconButton(
               tooltip: 'فحص الأخطاء والمشكلات',
               onPressed: widget.onDiagnostics,
               icon: const Icon(Icons.bug_report_outlined, color: Color(0xFFFFB454)),
@@ -11085,7 +11344,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             ),
             IconButton(
               tooltip: 'حفظ الملف',
-              onPressed: widget.onSave,
+              onPressed: _saveEditorAndNotifyLanguageServer,
               icon: const Icon(Icons.save_rounded),
             ),
           ],
