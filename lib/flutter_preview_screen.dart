@@ -325,7 +325,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
   void _applyBuildProgressMessage(String message) {
     final value = message.toLowerCase();
     int? stage;
-    int? percent;
     if (value.contains('stage project') || value.contains('staging project') ||
         value.contains('إنشاء مشروع flutter') || value.contains('تم تجهيز المشروع') ||
         value.contains('نسخ ملفات المشروع')) {
@@ -2355,7 +2354,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
                 Text('معاينة Android الأصلية', style: TextStyle(
                     color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
                 SizedBox(height: 3),
-                Text('بناء APK وتثبيته وتشغيله على الهاتف',
+                Text('تجميع APK محلياً عبر محرك ARM64',
                     style: TextStyle(color: _muted, fontSize: 10)),
               ],
             )),
@@ -2800,7 +2799,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
         ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: LinearProgressIndicator(
-            value: _buildProgressPercent / 100,
+            value: active ? null : _buildProgressPercent / 100,
             minHeight: 9,
             backgroundColor: const Color(0xFF26334A),
             valueColor: AlwaysStoppedAnimation<Color>(accent),
