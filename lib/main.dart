@@ -10428,22 +10428,27 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       r'([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?$',
     ).firstMatch(prefixText);
     final prefix = memberMatch?.group(2) ?? wordMatch?.group(0) ?? '';
+    final localAssistAllowed = source.length <= _editorIsolateThreshold;
     final contextual = memberMatch == null
         ? const <String>[]
         : EditorCompletionEngine.contextualCandidates(
             receiver: memberMatch.group(1)!,
             language: widget.tab.language,
           );
-    final declarations = EditorCompletionEngine.declarationCandidates(
-      source,
-      language: widget.tab.language,
-      maximumResults: 100,
-    );
-    final identifiers = EditorCompletionEngine.identifiersIn(
-      source,
-      language: widget.tab.language,
-      maximumResults: 100,
-    );
+    final declarations = localAssistAllowed
+        ? EditorCompletionEngine.declarationCandidates(
+            source,
+            language: widget.tab.language,
+            maximumResults: 100,
+          )
+        : const <String>[];
+    final identifiers = localAssistAllowed
+        ? EditorCompletionEngine.identifiersIn(
+            source,
+            language: widget.tab.language,
+            maximumResults: 100,
+          )
+        : const <String>[];
     final suggestions = prefix.isEmpty
         ? const <String>[]
         : EditorCompletionEngine.rank(
@@ -10452,10 +10457,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             snippets: <String>[...contextual, ...declarations, ...identifiers],
             maximumResults: 8,
           );
-    final diagnostics = EditorSyntaxDiagnostics.analyze(
-      source,
-      widget.tab.language,
-    );
+    final diagnostics = localAssistAllowed
+        ? EditorSyntaxDiagnostics.analyze(source, widget.tab.language)
+        : const <EditorSyntaxDiagnostic>[];
     if (!mounted) return;
     setState(() {
       _liveDiagnostics = diagnostics;
@@ -10476,6 +10480,10 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     final fileUri = widget.tab.fileUri;
     if (!widget.hasProject || projectUri == null || projectUri.isEmpty || fileUri == null) {
       _showLspMessage('افتح ملفاً من مستكشف المشروع لتشغيل IntelliSense.');
+      return;
+    }
+    if (widget.tab.controller.text.length > 1024 * 1024) {
+      _showLspMessage('تم إيقاف IntelliSense لهذا الملف لأنه يتجاوز 1 MB لحماية ذاكرة الهاتف.');
       return;
     }
     if (LanguageServerCatalog.forLanguage(widget.tab.language) == null) {
