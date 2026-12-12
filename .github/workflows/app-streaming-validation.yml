@@ -9,6 +9,12 @@ on:
       - feature/local-build-progress-indicators
       - feature/complete-arm64-language-runtimes
   pull_request:
+    branches:
+      - fix/app-stream-rootfs-install
+      - feature/python-editor-execution
+      - feature/local-cloud-build-tabs
+      - feature/local-build-progress-indicators
+      - feature/complete-arm64-language-runtimes
 
 permissions:
   contents: read
