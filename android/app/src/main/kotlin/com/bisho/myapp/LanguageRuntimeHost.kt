@@ -1354,7 +1354,15 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "environment" to mapOf(
                 "HOME" to "/home/bisho", "USER" to "bisho", "LOGNAME" to "bisho",
                 "TMPDIR" to "/tmp", "PATH" to runtimePath + ":/home/bisho/.bisho/language-servers/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                "LD_LIBRARY_PATH" to libraryPath, "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" to "1",
+                "LD_LIBRARY_PATH" to libraryPath,
+                "DART_SDK" to "/opt/bisho/runtimes/dart/${packSpecs.getValue("dart").version}",
+                "PUB_CACHE" to "/home/bisho/.pub-cache",
+                "PYTHONHOME" to "/opt/bisho/runtimes/python/${packSpecs.getValue("python").version}/usr",
+                "PYTHONNOUSERSITE" to "1", "PIP_BREAK_SYSTEM_PACKAGES" to "1",
+                "GOROOT" to "/opt/bisho/runtimes/go/${packSpecs.getValue("go").version}/usr/lib/go",
+                "GOTOOLCHAIN" to "local", "CGO_ENABLED" to "0",
+                "JAVA_HOME" to "/opt/bisho/runtimes/java/${packSpecs.getValue("java").version}/usr/lib/jvm/java-17-openjdk",
+                "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" to "1",
                 "PROOT_TMP_DIR" to sessionTemp.absolutePath, "BISHO_PROOT_TMPDIR" to sessionTemp.absolutePath,
                 "TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8"
             )
