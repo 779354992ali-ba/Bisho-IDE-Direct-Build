@@ -1252,7 +1252,7 @@ class MainActivity : FlutterActivity() {
                 if (entry.isSymbolicLink) {
                     Files.createSymbolicLink(linkPath, linkPath.parent.relativize(linkTarget))
                 } else {
-                    Files.createLink(linkPath, linkTarget)
+                    RuntimePackFileLinks.createHardLinkOrCopy(linkPath, linkTarget)
                 }
             }
             val commandRelative = execution.optString("command").removePrefix("$prefix/")
