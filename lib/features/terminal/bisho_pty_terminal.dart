@@ -500,7 +500,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
                         textStyle: TerminalStyle(
                           fontSize: _fontSize,
                           fontFamily: 'monospace',
-                          fontWeight: FontWeight.w500,
+                          fontWeight: 500,
                         ),
                         cursorType: TerminalCursorType.block,
                         alwaysShowCursor: true,
