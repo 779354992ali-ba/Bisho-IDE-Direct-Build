@@ -198,8 +198,8 @@ class OnDemandLanguageServerClient {
     _sessionId = sessionId;
     _serverId = serverId;
     _workspaceFolder = <String, Object?>{
-      'uri': Uri.directory(workspacePath).toString(),
-      'name': _workspaceName(workspacePath),
+      'uri': Uri.directory('/workspace/project').toString(),
+      'name': 'project',
     };
     _starting = false;
     _framer.reset();
@@ -215,8 +215,8 @@ class OnDemandLanguageServerClient {
           'name': 'Bisho IDE',
           'version': '1.0',
         },
-        'rootUri': Uri.directory(workspacePath).toString(),
-        'rootPath': workspacePath,
+        'rootUri': Uri.directory('/workspace/project').toString(),
+        'rootPath': '/workspace/project',
         'capabilities': <String, Object?>{
           'textDocument': <String, Object?>{
             'completion': <String, Object?>{
@@ -472,6 +472,7 @@ class OnDemandLanguageServerClient {
       _failPending(StateError(detail));
       _sessionId = null;
       _serverId = null;
+      _workspaceFolder = null;
       _framer.reset();
       _notifications.add(<String, Object?>{
         'method': '$/bisho/serverExited',
