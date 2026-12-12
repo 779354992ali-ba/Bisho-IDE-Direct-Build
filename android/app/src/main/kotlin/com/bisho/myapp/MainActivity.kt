@@ -165,6 +165,22 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/language_server")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "probe" -> {
+                        val serverId = call.argument<String>("serverId")
+                        val workspace = call.argument<String>("workspacePath")
+                        val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
+                        if (serverId.isNullOrBlank() || workspace.isNullOrBlank()) {
+                            result.error("INVALID_ARGUMENT", "بيانات فحص خادم اللغة غير مكتملة.", null)
+                        } else languageServerExecutor.execute {
+                            try {
+                                val availability = languageServerProcesses.probe(serverId, workspace, cwd)
+                                runOnUiThread { result.success(availability) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.error("LSP_PROBE_FAILED",
+                                    error.message ?: "تعذر فحص خادم اللغة.", null) }
+                            }
+                        }
+                    }
                     "start" -> {
                         val serverId = call.argument<String>("serverId")
                         val workspace = call.argument<String>("workspacePath")
