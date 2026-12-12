@@ -1394,7 +1394,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             } catch (_: Exception) { }
         }.apply { isDaemon = true; start() }
         return try {
-            val timeout = timeoutSeconds.coerceIn(1, 300)
+            val timeout = timeoutSeconds.coerceIn(1, 3600)
             if (!process.waitFor(timeout.toLong(), TimeUnit.SECONDS)) {
                 process.destroyForcibly()
                 throw IllegalStateException("انتهت مهلة أمر Linux بعد $timeout ثانية.")
