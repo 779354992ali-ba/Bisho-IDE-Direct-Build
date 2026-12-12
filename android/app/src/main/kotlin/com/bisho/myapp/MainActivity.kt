@@ -165,6 +165,21 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/language_server")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "resolveDocument" -> {
+                        val projectUri = call.argument<String>("projectUri")
+                        val fileUri = call.argument<String>("fileUri")
+                        if (projectUri.isNullOrBlank() || fileUri.isNullOrBlank()) {
+                            result.error("INVALID_ARGUMENT", "رابط المشروع أو الملف غير محدد.", null)
+                        } else languageServerExecutor.execute {
+                            try {
+                                val relativePath = resolveLspDocumentRelativePath(projectUri, fileUri)
+                                runOnUiThread { result.success(mapOf("relativePath" to relativePath)) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.error("LSP_PATH_FAILED",
+                                    error.message ?: "تعذر تحديد مسار الملف داخل المشروع.", null) }
+                            }
+                        }
+                    }
                     "probe" -> {
                         val serverId = call.argument<String>("serverId")
                         val workspace = call.argument<String>("workspacePath")
