@@ -1256,10 +1256,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
     }
 
-    /**
-     * Execute one real Linux shell command in the existing Alpine ARM64 rootfs.
-     * Only the staged project and the app-owned /tmp are exposed as host mounts.
-     */
     /** Build a validated launch description for a real host PTY running the existing PRoot rootfs. */
     fun terminalPtyConfig(projectDirectory: String, workingDirectory: String): Map<String, Any> {
         if (!rootfsInstalled()) throw IllegalStateException("بيئة Linux غير مثبتة.")
