@@ -10766,6 +10766,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
 
   void _onEditorValueChanged() {
     _editorAssistTimer?.cancel();
+    // Diagnostics describe a particular document snapshot. Hide the previous
+    // snapshot immediately while the debounced didChange is being sent.
+    if (_lspDiagnostics.isNotEmpty && mounted) {
+      setState(() => _lspDiagnostics = const <EditorSyntaxDiagnostic>[]);
+    }
     _editorAssistTimer = Timer(
       const Duration(milliseconds: 260),
       _refreshEditorAssist,
@@ -11385,6 +11390,16 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     if (message['method'] != 'textDocument/publishDiagnostics') return;
     final params = message['params'];
     if (params is! Map || params['uri']?.toString() != _lspDocumentUri) return;
+
+    // LSP 3.17 allows the server to include the document version. When it is
+    // present, never let diagnostics for an older snapshot replace newer ones.
+    final rawVersion = params['version'];
+    if (rawVersion != null) {
+      if (rawVersion is! num || rawVersion.toInt() != _lspDocumentVersion) {
+        return;
+      }
+    }
+
     final rawDiagnostics = params['diagnostics'];
     if (rawDiagnostics is! List) return;
     final source = widget.tab.controller.text;
@@ -11396,20 +11411,22 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       final range = diagnostic['range'];
       final start = range is Map ? range['start'] : null;
       if (start is! Map) continue;
-      final line = (start['line'] as num?)?.toInt() ?? 0;
-      final column = (start['character'] as num?)?.toInt() ?? 0;
+      final line = (start['line'] as num?)?.toInt() ?? -1;
+      final column = (start['character'] as num?)?.toInt() ?? -1;
+      // Ignore malformed/out-of-document positions instead of pinning them
+      // to offset zero or displaying an impossible line/column.
+      if (line < 0 || line >= lines.length || column < 0) continue;
+      final safeColumn = column.clamp(0, lines[line].length).toInt();
       var offset = 0;
-      for (var i = 0; i < line && i < lines.length; i++) {
+      for (var i = 0; i < line; i++) {
         offset += lines[i].length + 1;
       }
-      if (line >= 0 && line < lines.length) {
-        offset += column.clamp(0, lines[line].length).toInt();
-      }
+      offset += safeColumn;
       final messageText = diagnostic['message']?.toString() ?? 'مشكلة غير محددة';
       converted.add(EditorSyntaxDiagnostic(
         offset: offset,
         line: line + 1,
-        column: column + 1,
+        column: safeColumn + 1,
         message: messageText,
       ));
     }
