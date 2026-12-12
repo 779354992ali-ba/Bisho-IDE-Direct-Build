@@ -10768,10 +10768,16 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
 
   void _onEditorValueChanged() {
     _editorAssistTimer?.cancel();
-    // Diagnostics describe a particular document snapshot. Hide the previous
-    // snapshot immediately while the debounced didChange is being sent.
-    if (_lspDiagnostics.isNotEmpty && mounted) {
-      setState(() => _lspDiagnostics = const <EditorSyntaxDiagnostic>[]);
+    // Invalidate in-flight completions immediately, not after the debounce:
+    // an old response must never repopulate suggestions for newly typed text.
+    _lspCompletionSequence++;
+    // Diagnostics and completions describe a particular document snapshot.
+    // Hide the previous snapshot while the debounced didChange is being sent.
+    if ((_lspDiagnostics.isNotEmpty || _lspSuggestions.isNotEmpty) && mounted) {
+      setState(() {
+        _lspDiagnostics = const <EditorSyntaxDiagnostic>[];
+        _lspSuggestions = const <String>[];
+      });
     }
     _editorAssistTimer = Timer(
       const Duration(milliseconds: 260),
