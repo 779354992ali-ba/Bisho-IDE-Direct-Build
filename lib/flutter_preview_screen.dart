@@ -2263,14 +2263,18 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
         ],
         const SizedBox(height: 13),
         SizedBox(height: 49, child: FilledButton.icon(
-          onPressed: (!active && ready && _isFlutterProject) ? () => _startLocalBuild(installAfterBuild: true) : null,
+          onPressed: _localBuildRunning
+              ? _cancelLocalBuild
+              : (!active && ready && _isFlutterProject)
+                  ? () => _startLocalBuild(installAfterBuild: true)
+                  : null,
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xFF34D399), foregroundColor: const Color(0xFF05251D),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
           ),
           icon: active ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
             : const Icon(Icons.play_arrow_rounded),
-          label: Text(active ? 'جارٍ تجهيز المعاينة...' : 'تشغيل معاينة Android الأصلية',
+          label: Text(_localBuildRunning ? 'إلغاء بناء المعاينة' : active ? 'جارٍ تجهيز المعاينة...' : 'تشغيل معاينة Android الأصلية',
             style: const TextStyle(fontWeight: FontWeight.w900)),
         )),
       ]),
