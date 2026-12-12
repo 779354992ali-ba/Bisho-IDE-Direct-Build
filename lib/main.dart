@@ -10491,16 +10491,19 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         projectName: widget.projectName,
       );
       _lspLeaseProjectUri = projectUri;
+      if (!mounted) throw StateError('تم إغلاق المحرر أثناء تجهيز IntelliSense.');
       final relativePath = await _languageServer.resolveDocumentPath(
         projectUri: projectUri,
         fileUri: fileUri,
       );
+      if (!mounted) throw StateError('تم إغلاق المحرر أثناء تحديد مسار الملف.');
       final guestPath = '/workspace/project/$relativePath';
       final documentUri = Uri.file(guestPath).toString();
       await _languageServer.startForLanguage(
         language: widget.tab.language,
         workspacePath: workspacePath,
       );
+      if (!mounted) throw StateError('تم إغلاق المحرر أثناء تشغيل خادم اللغة.');
       _lspDocumentUri = documentUri;
       _lspDocumentVersion = 1;
       _lspNotificationSubscription = _languageServer.notifications.listen(
@@ -10512,7 +10515,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         version: _lspDocumentVersion,
         text: widget.tab.controller.text,
       );
-      if (!mounted) return;
+      if (!mounted) throw StateError('تم إغلاق المحرر أثناء فتح الملف في خادم اللغة.');
       setState(() => _lspStatus = 'IntelliSense نشط · ${widget.tab.language}');
       await _requestLanguageServerCompletion(widget.tab.controller.text);
       _showLspMessage('تم تشغيل IntelliSense باستخدام خادم ${widget.tab.language}.');
@@ -10620,6 +10623,10 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   }
 
   void _onLanguageServerNotification(Map<String, Object?> message) {
+    if (message['method'] == '$/bisho/serverExited') {
+      unawaited(_handleUnexpectedLanguageServerExit(message['params']));
+      return;
+    }
     if (message['method'] != 'textDocument/publishDiagnostics') return;
     final params = message['params'];
     if (params is! Map || params['uri']?.toString() != _lspDocumentUri) return;
@@ -10652,6 +10659,26 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       ));
     }
     if (mounted) setState(() => _lspDiagnostics = converted);
+  }
+
+  Future<void> _handleUnexpectedLanguageServerExit(Object? params) async {
+    final projectUri = _lspLeaseProjectUri;
+    _lspLeaseProjectUri = null;
+    _lspDocumentUri = null;
+    await _lspNotificationSubscription?.cancel();
+    _lspNotificationSubscription = null;
+    if (projectUri != null) {
+      await LinuxWorkspaceCoordinator.instance.releaseLanguageServer(projectUri);
+    }
+    if (mounted) {
+      setState(() {
+        _lspStatus = 'توقف خادم التحليل';
+        _lspDiagnostics = const [];
+        _lspSuggestions = const [];
+      });
+      final detail = params is Map ? params['message']?.toString() : null;
+      if (detail != null && detail.isNotEmpty) _showLspMessage(detail);
+    }
   }
 
   Future<void> _saveEditorAndNotifyLanguageServer() async {
