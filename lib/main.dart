@@ -10863,19 +10863,27 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       final selection = controller.selection;
       final ascending = edits.toList()
         ..sort((a, b) => a.start.compareTo(b.start));
+      for (var i = 1; i < ascending.length; i++) {
+        if (ascending[i].start < ascending[i - 1].end) {
+          throw const FormatException('Overlapping LSP formatting edits were rejected.');
+        }
+      }
+      final updatedLength = before.length + edits.fold<int>(
+        0, (total, edit) => total + edit.text.length - (edit.end - edit.start),
+      );
       int remap(int original) {
-        var mapped = original;
+        var shift = 0;
         for (final edit in ascending) {
           if (edit.end <= original) {
-            mapped += edit.text.length - (edit.end - edit.start);
+            shift += edit.text.length - (edit.end - edit.start);
           } else if (edit.start < original) {
-            mapped = edit.start + edit.text.length;
+            return (edit.start + shift + edit.text.length)
+                .clamp(0, updatedLength).toInt();
+          } else {
             break;
           }
         }
-        return mapped.clamp(0, before.length + edits.fold<int>(
-          0, (total, edit) => total + edit.text.length - (edit.end - edit.start),
-        )).toInt();
+        return (original + shift).clamp(0, updatedLength).toInt();
       }
       final ordered = edits.toList()
         ..sort((a, b) => b.start.compareTo(a.start));
