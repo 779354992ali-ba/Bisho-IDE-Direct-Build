@@ -7282,6 +7282,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 hasProject: projectUri != null,
                 projectUri: projectUri,
                 onApplyWorkspaceEdit: _applyLspWorkspaceEditToOpenTabs,
+                onNavigateToLspLocation: _navigateToLspLocation,
                 projectName: projectName,
                 explorerInitiallyVisible: explorerVisible,
                 buildExplorer: buildExplorer,
@@ -10570,6 +10571,7 @@ class EditorFullScreenScreen extends StatefulWidget {
     required this.hasProject,
     required this.projectUri,
     required this.onApplyWorkspaceEdit,
+    required this.onNavigateToLspLocation,
     required this.projectName,
     required this.explorerInitiallyVisible,
     required this.buildExplorer,
@@ -10590,6 +10592,8 @@ class EditorFullScreenScreen extends StatefulWidget {
   final String? projectUri;
   final Future<bool> Function(Map<String, Object?> workspaceEdit)
       onApplyWorkspaceEdit;
+  final Future<void> Function(String uri, int line, int character)
+      onNavigateToLspLocation;
   final String projectName;
   final bool explorerInitiallyVisible;
   final Widget Function() buildExplorer;
