@@ -1521,7 +1521,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       final pathSegments = relativePath.split('/');
       if (relativePath.isEmpty ||
           pathSegments.any((part) =>
-              part.isEmpty || part == '.' || part == '..' || part.contains('\\\\'))) {
+              part.isEmpty || part == '.' || part == '..' || part.contains('\\'))) {
         showMessage('مسار الملف الذي أعاده خادم اللغة غير صالح.');
         return;
       }
