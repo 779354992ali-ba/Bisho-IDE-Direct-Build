@@ -40,6 +40,52 @@ internal class LanguageServerProcessManager(
 
     fun setEventSink(sink: EventChannel.EventSink?) { eventSink = sink }
 
+    fun probe(serverId: String, workspacePath: String, workingDirectory: String): Map<String, Any> {
+        val binary = when (serverId) {
+            "dart-analysis-server" -> "dart"
+            "pyright" -> "pyright-langserver"
+            "typescript-language-server" -> "typescript-language-server"
+            "gopls" -> "gopls"
+            "clangd" -> "clangd"
+            "rust-analyzer" -> "rust-analyzer"
+            else -> throw IllegalArgumentException("خادم اللغة غير مدعوم أو غير معتمد.")
+        }
+        val config = runtimeHost.terminalPtyConfig(workspacePath, workingDirectory)
+        val sessionTempDir = config["sessionTempDir"] as? String
+            ?: throw IllegalStateException("مجلد فحص خادم اللغة غير متاح.")
+        try {
+            val executable = config["executable"] as? String
+                ?: throw IllegalStateException("مشغل PRoot غير متاح.")
+            val arguments = (config["arguments"] as? List<*>)?.map { it.toString() }?.toMutableList()
+                ?: throw IllegalStateException("وسائط PRoot غير متاحة.")
+            if (arguments.size < 4 || arguments.takeLast(4) != listOf("-w", workingDirectory, "/bin/sh", "-i")) {
+                throw IllegalStateException("تعذر التحقق من أمر فحص خادم اللغة.")
+            }
+            repeat(4) { arguments.removeAt(arguments.lastIndex) }
+            val environment = (config["environment"] as? Map<*, *>)?.entries?.associate {
+                it.key.toString() to it.value.toString()
+            } ?: throw IllegalStateException("بيئة تشغيل PRoot غير متاحة.")
+            val process = ProcessBuilder(
+                listOf(executable) + arguments + listOf(
+                    "-w", workingDirectory, "/bin/sh", "-lc", "command -v $binary"
+                )
+            ).apply { environment().putAll(environment) }
+                .redirectErrorStream(true).start()
+            if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                return mapOf("available" to false, "message" to "انتهت مهلة فحص خادم اللغة.")
+            }
+            val output = process.inputStream.bufferedReader().use { it.readText().trim() }
+            return mapOf(
+                "available" to (process.exitValue() == 0 && output.isNotBlank()),
+                "binary" to output,
+                "serverId" to serverId
+            )
+        } finally {
+            try { runtimeHost.cleanupTerminalPty(sessionTempDir) } catch (_: Exception) { }
+        }
+    }
+
     @Synchronized
     fun start(serverId: String, workspacePath: String, workingDirectory: String): Map<String, Any> {
         if (sessions.isNotEmpty()) {
