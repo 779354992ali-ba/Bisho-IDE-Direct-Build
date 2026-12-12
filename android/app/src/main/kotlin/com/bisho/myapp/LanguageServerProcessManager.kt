@@ -8,7 +8,10 @@ import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Binary stdio bridge for one on-demand LSP process inside the existing PRoot rootfs.
@@ -22,11 +25,16 @@ internal class LanguageServerProcessManager(
         val process: Process,
         val sessionTempDir: String,
         val writerLock: Any = Any(),
-        val closed: AtomicBoolean = AtomicBoolean(false)
+        val closed: AtomicBoolean = AtomicBoolean(false),
+        val lastActivityMillis: AtomicLong = AtomicLong(System.currentTimeMillis()),
+        @Volatile var idleTask: ScheduledFuture<*>? = null
     )
 
     private val sessions = ConcurrentHashMap<String, Session>()
     private val ioExecutor = Executors.newCachedThreadPool()
+    private val idleScheduler = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "bisho-lsp-idle").apply { isDaemon = true }
+    }
     @Volatile private var eventSink: EventChannel.EventSink? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -89,6 +97,13 @@ internal class LanguageServerProcessManager(
         val id = UUID.randomUUID().toString()
         val session = Session(id, process, sessionTempDir)
         sessions[id] = session
+        session.idleTask = idleScheduler.scheduleWithFixedDelay({
+            val idleMillis = System.currentTimeMillis() - session.lastActivityMillis.get()
+            if (idleMillis >= 90_000L && sessions.containsKey(id)) {
+                emit(mapOf("sessionId" to id, "type" to "idleTimeout"))
+                stop(id)
+            }
+        }, 30, 30, TimeUnit.SECONDS)
         pump(process.inputStream, id, "stdout")
         pump(process.errorStream, id, "stderr")
         ioExecutor.execute {
@@ -100,6 +115,7 @@ internal class LanguageServerProcessManager(
             } finally {
                 sessions.remove(id)
                 session.closed.set(true)
+                session.idleTask?.cancel(false)
                 try { runtimeHost.cleanupTerminalPty(session.sessionTempDir) } catch (_: Exception) { }
             }
         }
@@ -115,6 +131,7 @@ internal class LanguageServerProcessManager(
         synchronized(session.writerLock) {
             session.process.outputStream.write(bytes)
             session.process.outputStream.flush()
+            session.lastActivityMillis.set(System.currentTimeMillis())
         }
         return true
     }
@@ -123,6 +140,7 @@ internal class LanguageServerProcessManager(
     fun stop(sessionId: String): Boolean {
         val session = sessions.remove(sessionId) ?: return true
         if (!session.closed.compareAndSet(false, true)) return true
+        session.idleTask?.cancel(false)
         try { session.process.outputStream.close() } catch (_: Exception) { }
         session.process.destroy()
         ioExecutor.execute {
