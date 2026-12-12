@@ -64,6 +64,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     )
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
+        // Dart is a prebuilt isolated runtime pack, not an Alpine APK package.
+        // Keeping it in this registry makes inspect() report its real installed state.
+        "dart" to Spec(emptyList(), "dart --version", "BSD-3-Clause"),
         "node" to Spec(listOf("nodejs"), "node --version", "MIT"),
         "java" to Spec(listOf("openjdk17-jdk"), "java -version && javac -version", "GPL-2.0-with-classpath-exception"),
         "php" to Spec(listOf("php84"), "php84 --version", "PHP-3.01"),
@@ -141,6 +144,24 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             if (compile.first != 0) {
                 saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
                 throw IllegalStateException("فشل اختبار ترجمة وتشغيل Haskell على الجهاز.\\n${compile.second.takeLast(5000)}")
+            }
+        }
+        if (id == "dart") {
+            val dartSource = "/tmp/bisho-dart-verify.dart"
+            val dartHome = "$prefix/tmp/home"
+            val dartCache = "$prefix/tmp/pub-cache"
+            val probe = "mkdir -p " + quote(dartHome) + " " + quote(dartCache) +
+                " && printf 'void main() { print(6 * 7); }\\n' > " + quote(dartSource) +
+                " && export DART_SDK=" + quote(prefix) +
+                " && export PATH=" + quote("$prefix/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin") +
+                " && export HOME=" + quote(dartHome) +
+                " && export PUB_CACHE=" + quote(dartCache) +
+                " && export DART_SUPPRESS_ANALYTICS=true" +
+                " && " + quote("$prefix/bin/dart") + " " + quote(dartSource) + " | grep -qx 42"
+            val compile = run(probe, 2, ensureApkState = false)
+            if (compile.first != 0) {
+                saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
+                throw IllegalStateException("فشل اختبار ترجمة وتشغيل Dart على الجهاز.\\n${compile.second.takeLast(5000)}")
             }
         }
         if (id == "elixir" && !result.second.contains("42")) {
@@ -617,6 +638,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
 
         val extension = when (runtimeId) {
+            "dart" -> "dart"
             "python" -> "py"
             "node" -> "js"
             "java" -> {
@@ -672,6 +694,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             val guestExecutable = "/tmp/" + executable.name
             val runtimePrefix = packSpecs[runtimeId]?.let { "/opt/bisho/runtimes/$runtimeId/${it.version}" }
         val command = when (runtimeId) {
+                "dart" -> quote("$runtimePrefix/bin/dart") + " " + quote(guestSource)
                 "python" -> "python3 " + quote(guestSource)
                 "node" -> "node " + quote(guestSource)
                 "java" -> {
@@ -713,6 +736,13 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 environment.append("export PATH=").append(quote("$runtimePrefix/usr/bin:$runtimePrefix/bin:$runtimePrefix/kotlinc/bin:$runtimePrefix/usr/lib/jvm/java-17-openjdk/bin:$runtimePrefix/usr/lib/go/bin")).append(":\$PATH; ")
                 environment.append("export LD_LIBRARY_PATH=").append(quote("$runtimePrefix/usr/lib:$runtimePrefix/usr/lib/jvm/java-17-openjdk/lib/server")).append(":\$LD_LIBRARY_PATH; ")
                 when (runtimeId) {
+                    "dart" -> {
+                        environment.append("export DART_SDK=").append(quote(runtimePrefix ?: throw IllegalStateException("مسار Dart SDK غير متاح."))).append("; ")
+                        environment.append("export HOME=").append(quote("$runtimePrefix/tmp/home")).append("; ")
+                        environment.append("export PUB_CACHE=").append(quote("$runtimePrefix/tmp/pub-cache")).append("; ")
+                        environment.append("export DART_SUPPRESS_ANALYTICS=true; ")
+                        environment.append("mkdir -p ").append(quote("$runtimePrefix/tmp/home")).append(" ").append(quote("$runtimePrefix/tmp/pub-cache")).append("; ")
+                    }
                     "python" -> {
                         environment.append("export PYTHONHOME=").append(quote("$runtimePrefix/usr")).append("; ")
                         environment.append("export PYTHONNOUSERSITE=1; export PIP_BREAK_SYSTEM_PACKAGES=1; ")
