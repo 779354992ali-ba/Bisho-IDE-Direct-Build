@@ -123,6 +123,8 @@ class MainActivity : FlutterActivity() {
     @Volatile private var engineActivationAwaitingProbe: Boolean = false
     @Volatile private var buildEventSink: EventChannel.EventSink? = null
     private val backgroundTaskCount = AtomicInteger(0)
+    private val terminalBackgroundSessions = mutableSetOf<String>()
+    private val terminalCpuAwakeSessions = mutableSetOf<String>()
     @Volatile private var keepAliveWhileBackgrounded = false
     private var pendingEngineArchivePicker: MethodChannel.Result? = null
     private val engineArchivePickerRequestCode = 48127
@@ -164,6 +166,68 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/terminal_shell")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "setTerminalBackgroundKeepAlive" -> {
+                        val sessionId = call.argument<String>("sessionId")
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        if (sessionId.isNullOrBlank()) {
+                            result.success(false)
+                        } else {
+                            synchronized(terminalBackgroundSessions) {
+                                if (enabled && terminalBackgroundSessions.add(sessionId)) {
+                                    try {
+                                        beginBackgroundWork()
+                                        result.success(true)
+                                    } catch (error: Exception) {
+                                        terminalBackgroundSessions.remove(sessionId)
+                                        result.success(false)
+                                    }
+                                } else if (!enabled && terminalBackgroundSessions.remove(sessionId)) {
+                                    endBackgroundWork()
+                                    result.success(true)
+                                } else {
+                                    result.success(true)
+                                }
+                            }
+                        }
+                    }
+                    "setTerminalCpuAwake" -> {
+                        val sessionId = call.argument<String>("sessionId")
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        if (sessionId.isNullOrBlank()) {
+                            result.success(false)
+                        } else {
+                            synchronized(terminalCpuAwakeSessions) {
+                                if (enabled && terminalCpuAwakeSessions.add(sessionId)) {
+                                    try {
+                                        startService(Intent(this, BishoBackgroundService::class.java).apply {
+                                            action = BishoBackgroundService.ACTION_KEEP_CPU_AWAKE
+                                        })
+                                        result.success(true)
+                                    } catch (error: Exception) {
+                                        terminalCpuAwakeSessions.remove(sessionId)
+                                        result.success(false)
+                                    }
+                                } else if (!enabled && terminalCpuAwakeSessions.remove(sessionId)) {
+                                    try {
+                                        startService(Intent(this, BishoBackgroundService::class.java).apply {
+                                            action = BishoBackgroundService.ACTION_ALLOW_CPU_SLEEP
+                                        })
+                                    } catch (_: Exception) { }
+                                    result.success(true)
+                                } else {
+                                    result.success(true)
+                                }
+                            }
+                        }
+                    }
+                    "setTerminalKeepScreenOn" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            result.success(true)
+                        }
+                    }
                     "stopCommand" -> executeBackgroundTask {
                         val stopped = languageRuntimeHost.cancelShellCommand()
                         runOnUiThread { result.success(stopped) }
@@ -179,6 +243,30 @@ class MainActivity : FlutterActivity() {
                                 runOnUiThread { result.success(mapOf("success" to true, "workspacePath" to workspace.absolutePath)) }
                             } catch (error: Exception) {
                                 runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "تعذر تجهيز مساحة Linux للمشروع."))) }
+                            }
+                        }
+                    }
+                    "cleanupPty" -> {
+                        val sessionTemp = call.argument<String>("sessionTempDir")
+                        if (sessionTemp.isNullOrBlank()) {
+                            result.success(false)
+                        } else executeBackgroundTask {
+                            val cleaned = try { languageRuntimeHost.cleanupTerminalPty(sessionTemp) } catch (_: Exception) { false }
+                            runOnUiThread { result.success(cleaned) }
+                        }
+                    }
+                    "ptyConfig" -> {
+                        val workspace = call.argument<String>("workspacePath")
+                        val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
+                        if (workspace.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "مساحة مشروع Linux غير محددة."))
+                        } else executeBackgroundTask {
+                            try {
+                                val config = languageRuntimeHost.terminalPtyConfig(workspace, cwd)
+                                runOnUiThread { result.success(mapOf("success" to true) + config) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(mapOf("success" to false,
+                                    "message" to (error.message ?: "تعذر تجهيز جلسة PTY."))) }
                             }
                         }
                     }

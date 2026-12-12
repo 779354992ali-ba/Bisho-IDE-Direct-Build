@@ -1,3 +1,5 @@
+import 'editor_symbol_index.dart';
+
 /// Ranks local editor snippets and language keywords for lightweight completion.
 /// This is lexical assistance, not semantic IntelliSense or a language server.
 class EditorCompletionEngine {
@@ -67,6 +69,27 @@ class EditorCompletionEngine {
         .take(maximumResults)
         .map((item) => item.value)
         .toList(growable: false);
+  }
+
+  /// Converts file-local declarations into actionable completion candidates.
+  /// Functions and methods receive a call pair; variables, classes and types
+  /// are suggested by their declared names.
+  static List<String> declarationCandidates(
+    String source, {
+    required String language,
+    int maximumResults = 100,
+  }) {
+    final symbols = EditorSymbolIndex.scan(
+      source,
+      language: language,
+      maximumResults: maximumResults,
+    );
+    return symbols.map((symbol) {
+      if (symbol.kind == 'function' || symbol.kind == 'method') {
+        return '${symbol.name}()';
+      }
+      return symbol.name;
+    }).toList(growable: false);
   }
 
   /// Suggests members for a simple receiver expression such as `console.`

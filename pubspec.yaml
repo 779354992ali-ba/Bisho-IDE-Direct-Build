@@ -1,7 +1,7 @@
 name: bisho_ide
 description: A professional multi-language mobile code editor.
 publish_to: 'none'
-version: 1.0.400+1000400
+version: 1.0.402+1000402
 environment:
   sdk: '>=3.0.0 <4.0.0'
 
@@ -27,6 +27,9 @@ dependencies:
   http: ^1.2.2
   url_launcher: ^6.3.2
   flutter_secure_storage: ^9.2.4
+  # Maintained xterm emulator UI and native Android PTY process bridge.
+  xterm2: ^5.6.0
+  flutter_pty: ^0.4.2
   simple_icons: ^16.23.0
 
 dev_dependencies:
