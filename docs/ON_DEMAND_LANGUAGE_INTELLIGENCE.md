@@ -36,3 +36,8 @@
 ## Important boundary
 
 The editor launches a server only after the user explicitly enables IntelliSense. Dart Analysis Server is the first target because it can use the existing shared Dart runtime. Flutter SDK package resolution still needs a verified SDK bind into the runtime PRoot; until then, Dart syntax and local analysis can work while Flutter SDK imports may remain unresolved. Other catalog entries remain unavailable until their optional packages are installed through the verified package manager. No server binaries have been downloaded, no Alpine packages or rootfs files have been changed, and no APK build has been started. Existing lexical completion and structural diagnostics remain active as the fallback.
+
+
+### Transaction safety note
+
+Before the first persistent write, the workspace edit transaction now verifies that every changed document has an original-content rollback snapshot. This prevents a late missing-snapshot error from causing avoidable writes followed by rollback. The SAF adapter uses the existing typed `SafFileService.saveFile` API and writes UTF-8 bytes to trusted project-tree targets. This is compensating rollback, not a filesystem-wide atomic commit; provider-level rollback failures are surfaced explicitly.
