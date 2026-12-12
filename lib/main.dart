@@ -11539,6 +11539,15 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                   case 'larger':
                     _changeFontSize(1);
                     break;
+                  case 'lsp_hover':
+                    unawaited(_showLspHover());
+                    break;
+                  case 'lsp_signature':
+                    unawaited(_showLspSignatureHelp());
+                    break;
+                  case 'lsp_format':
+                    unawaited(_formatWithLanguageServer());
+                    break;
                 }
               },
               itemBuilder: (context) => [
@@ -11626,6 +11635,33 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                     ],
                   ),
                 ),
+                if (_languageServer.isRunning) ...[
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'lsp_hover',
+                    child: Row(children: [
+                      Icon(Icons.info_outline_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('معلومات الرمز المحدد'),
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'lsp_signature',
+                    child: Row(children: [
+                      Icon(Icons.functions_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('توقيع الدالة'),
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'lsp_format',
+                    child: Row(children: [
+                      Icon(Icons.auto_fix_high_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('تنسيق عبر خادم اللغة'),
+                    ]),
+                  ),
+                ],
               ],
               icon: const Icon(Icons.edit_note),
             ),
