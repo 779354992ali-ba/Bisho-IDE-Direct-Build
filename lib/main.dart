@@ -10931,18 +10931,17 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         version: version,
         text: source,
       );
-      if (!mounted ||
-          !_languageServer.isRunning ||
-          uri != _lspDocumentUri ||
-          sequence != _lspDocumentSyncSequence) {
-        return;
-      }
-      await _requestLanguageServerCompletion(source);
     });
     _lspDocumentSyncQueue = pending.catchError((Object _) {
       // Preserve the queue after a transient transport failure.
     });
     await _lspDocumentSyncQueue;
+    if (mounted &&
+        _languageServer.isRunning &&
+        uri == _lspDocumentUri &&
+        sequence == _lspDocumentSyncSequence) {
+      await _requestLanguageServerCompletion(source);
+    }
   }
 
   Future<void> _requestLanguageServerCompletion(String source) async {
