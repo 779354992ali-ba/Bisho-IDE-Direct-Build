@@ -60,11 +60,15 @@ internal class LanguageServerProcessManager(
         repeat(4) { arguments.removeAt(arguments.lastIndex) }
         val sessionTempDir = config["sessionTempDir"] as? String
             ?: throw IllegalStateException("مجلد جلسة خادم اللغة غير متاح.")
+        val environment = (config["environment"] as? Map<*, *>)?.entries?.associate {
+            it.key.toString() to it.value.toString()
+        } ?: throw IllegalStateException("بيئة تشغيل PRoot غير متاحة.")
         val probe = ProcessBuilder(
             listOf(executable) + arguments + listOf(
                 "-w", workingDirectory, "/bin/sh", "-lc", "command -v $binary"
             )
-        ).redirectErrorStream(true).start()
+        ).apply { environment().putAll(environment) }
+            .redirectErrorStream(true).start()
         val probeFinished = probe.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
         if (!probeFinished) {
             probe.destroyForcibly()
@@ -80,9 +84,6 @@ internal class LanguageServerProcessManager(
             )
         }
         arguments.addAll(listOf("-w", workingDirectory, "/bin/sh", "-lc", command))
-        val environment = (config["environment"] as? Map<*, *>)?.entries?.associate {
-            it.key.toString() to it.value.toString()
-        } ?: throw IllegalStateException("بيئة تشغيل PRoot غير متاحة.")
         val process = ProcessBuilder(listOf(executable) + arguments).apply {
             environment().putAll(environment)
             redirectErrorStream(false)
