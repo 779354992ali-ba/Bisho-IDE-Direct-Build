@@ -37,6 +37,7 @@ class BishoTerminalPanel extends StatefulWidget {
 }
 
 class _BishoTerminalPanelState extends State<BishoTerminalPanel> {
+  final String _instanceId = UniqueKey().toString();
   final List<int> _sessions = [1];
   int _activeSession = 0;
   int _nextSessionId = 2;
@@ -154,7 +155,7 @@ class _BishoTerminalPanelState extends State<BishoTerminalPanel> {
               files: widget.files,
               projectUri: widget.projectUri,
               projectName: widget.projectName,
-              ownerId: 'terminal-$id',
+              ownerId: '$_instanceId-terminal-$id',
               onOpenFile: widget.onOpenFile,
             )).toList(),
           ),
