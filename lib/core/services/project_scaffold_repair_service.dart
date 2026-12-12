@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:saf/saf.dart';
 
 import 'saf_file_service.dart';
 import 'project_health_analyzer.dart';
@@ -29,26 +30,128 @@ class ProjectScaffoldRepairService {
   final ProjectHealthAnalyzer analyzer;
   ProjectScaffoldRepairService(this.saf, {this.analyzer = const ProjectHealthAnalyzer()});
 
+  /// Performs a bounded Flutter scaffold inspection.
+  ///
+  /// Never walks the complete project: generated output, package caches and
+  /// large asset trees can contain tens of thousands of entries and are not
+  /// needed to diagnose the Android build scaffold.
   Future<List<ProjectHealthIssue>> inspectProject(String projectRootUri) async {
     final paths = <String>{};
     String? pubspecContent;
-    Future<void> visit(String uri, String prefix, {int depth = 0}) async {
-      if (depth > 32) return;
-      final children = await saf.listDirectory(uri);
-      for (final child in children) {
-        final path = prefix.isEmpty ? child.name : '$prefix/${child.name}';
-        if (child.isDir) {
-          paths.add('$path/');
-          await visit(child.uri, path, depth: depth + 1);
-        } else {
-          paths.add(path);
-          if (path.toLowerCase() == 'pubspec.yaml') {
-            pubspecContent = utf8.decode(await saf.readFile(child.uri), allowMalformed: true);
+
+    Future<SafDocumentFile?> findPath(String relativePath) async {
+      final parts = relativePath.split('/');
+      var parentUri = projectRootUri;
+      SafDocumentFile? item;
+      for (var index = 0; index < parts.length; index++) {
+        item = await saf.findChild(parentUri: parentUri, name: parts[index]);
+        if (item == null) return null;
+        if (index < parts.length - 1) {
+          if (!item.isDir) return null;
+          parentUri = item.uri;
+        }
+      }
+      return item;
+    }
+
+    // Root entries are enough to identify non-Flutter starter projects.
+    final rootItems = await saf.listDirectory(projectRootUri);
+    for (final item in rootItems) {
+      paths.add(item.name);
+    }
+
+    const requiredPaths = <String>[
+      'lib/main.dart',
+      'analysis_options.yaml',
+      '.metadata',
+      'test/widget_test.dart',
+      '.gitattributes',
+      'android/.gitignore',
+      'android/app/src/debug/AndroidManifest.xml',
+      'android/app/src/profile/AndroidManifest.xml',
+      'android/app/src/main/res/drawable/launch_background.xml',
+      'android/app/src/main/res/drawable/ic_launcher.xml',
+      'assets/images/.gitkeep',
+      'android/settings.gradle',
+      'android/build.gradle',
+      'android/app/build.gradle',
+      'android/app/src/main/AndroidManifest.xml',
+      'android/gradle/wrapper/gradle-wrapper.properties',
+      'android/gradle/wrapper/gradle-wrapper.jar',
+      'android/gradlew',
+      'android/gradlew.bat',
+      'android/app/src/main/res/values/styles.xml',
+    ];
+
+    final found = await Future.wait(
+      requiredPaths.map((path) async => (path: path, item: await findPath(path))),
+    );
+    for (final entry in found) {
+      if (entry.item != null) paths.add(entry.path);
+      if (entry.path == 'pubspec.yaml' && entry.item != null) {
+        pubspecContent = utf8.decode(
+          await saf.readFile(entry.item!.uri),
+          allowMalformed: true,
+        );
+      }
+    }
+
+    // Read pubspec from the root separately (it is not part of requiredPaths).
+    SafDocumentFile? pubspec;
+    for (final item in rootItems) {
+      if (!item.isDir && item.name.toLowerCase() == 'pubspec.yaml') {
+        pubspec = item;
+        break;
+      }
+    }
+    if (pubspec != null) {
+      paths.add('pubspec.yaml');
+      pubspecContent = utf8.decode(
+        await saf.readFile(pubspec.uri),
+        allowMalformed: true,
+      );
+    }
+
+    // Only inspect the small workflow directory, not the whole .github tree.
+    final workflows = await findPath('.github/workflows');
+    if (workflows != null && workflows.isDir) {
+      final workflowFiles = await saf.listDirectory(workflows.uri);
+      if (workflowFiles.any((item) => !item.isDir &&
+          (item.name.toLowerCase().endsWith('.yml') ||
+           item.name.toLowerCase().endsWith('.yaml')))) {
+        paths.add('.github/workflows/build.yml');
+      }
+    }
+
+    // MainActivity may use any application package, so search only Android
+    // source sets with strict bounds. Never scan build/, .gradle/, or caches.
+    final sourceRoot = await findPath('android/app/src');
+    if (sourceRoot != null && sourceRoot.isDir) {
+      final pending = <({String uri, int depth})>[(uri: sourceRoot.uri, depth: 0)];
+      final visited = <String>{};
+      var inspectedDirectories = 0;
+      const maxDirectories = 300;
+      while (pending.isNotEmpty && inspectedDirectories < maxDirectories) {
+        final current = pending.removeLast();
+        if (current.depth > 12 || !visited.add(current.uri)) continue;
+        inspectedDirectories++;
+        final children = await saf.listDirectory(current.uri);
+        for (final child in children) {
+          if (child.isDir) {
+            final name = child.name.toLowerCase();
+            if (name != 'build' && name != '.gradle' && name != '.idea') {
+              pending.add((uri: child.uri, depth: current.depth + 1));
+            }
+          } else if (child.name == 'MainActivity.kt' ||
+              child.name == 'MainActivity.java') {
+            paths.add('android/app/src/main/MainActivity.kt');
+            pending.clear();
+            break;
           }
         }
       }
     }
-    await visit(projectRootUri, '');
+
     return analyzer.analyze(paths: paths, pubspecContent: pubspecContent);
   }
 

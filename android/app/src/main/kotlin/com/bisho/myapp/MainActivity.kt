@@ -161,6 +161,78 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/terminal_shell")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "stopCommand" -> executeBackgroundTask {
+                        val stopped = languageRuntimeHost.cancelShellCommand()
+                        runOnUiThread { result.success(stopped) }
+                    }
+                    "prepareWorkspace" -> {
+                        val projectUri = call.argument<String>("projectUri")
+                        val projectName = call.argument<String>("projectName") ?: "project"
+                        if (projectUri.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "مجلد المشروع غير محدد."))
+                        } else executeBackgroundTask {
+                            try {
+                                val workspace = stageProjectFromSaf(projectUri, projectName, requireFlutterRoot = false, includeGit = true)
+                                runOnUiThread { result.success(mapOf("success" to true, "workspacePath" to workspace.absolutePath)) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "تعذر تجهيز مساحة Linux للمشروع."))) }
+                            }
+                        }
+                    }
+                    "runCommand" -> {
+                        val command = call.argument<String>("command")
+                        val workspace = call.argument<String>("workspacePath")
+                        val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
+                        val timeout = call.argument<Int>("timeoutSeconds") ?: 120
+                        if (command.isNullOrBlank() || workspace.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "الأمر أو مساحة المشروع غير محددة."))
+                        } else executeBackgroundTask {
+                            try {
+                                val output = languageRuntimeHost.executeShellCommand(command, workspace, cwd, timeout)
+                                runOnUiThread { result.success(output) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشل تنفيذ أمر Linux."))) }
+                            }
+                        }
+                    }
+                    "syncWorkspace" -> {
+                        val workspace = call.argument<String>("workspacePath")
+                        val projectUri = call.argument<String>("projectUri")
+                        if (workspace.isNullOrBlank() || projectUri.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "بيانات مزامنة المشروع غير مكتملة."))
+                        } else executeBackgroundTask {
+                            try {
+                                val synced = syncTerminalWorkspaceToSaf(workspace, projectUri)
+                                runOnUiThread { result.success(mapOf("success" to true, "files" to synced)) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشلت مزامنة تغييرات Linux."))) }
+                            }
+                        }
+                    }
+                    "releaseWorkspace" -> {
+                        val workspace = call.argument<String>("workspacePath")
+                        if (workspace.isNullOrBlank()) {
+                            result.success(true)
+                        } else executeBackgroundTask {
+                            try {
+                                val root = File(filesDir, "bisho-local-builds").canonicalFile
+                                val target = File(workspace).canonicalFile
+                                if (!target.path.startsWith(root.path + File.separator)) {
+                                    throw SecurityException("مساحة Linux خارج المجلد الآمن.")
+                                }
+                                val deleted = !target.exists() || target.deleteRecursively()
+                                runOnUiThread { result.success(deleted) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(false) }
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/language_runtimes")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -1180,7 +1252,7 @@ class MainActivity : FlutterActivity() {
                 if (entry.isSymbolicLink) {
                     Files.createSymbolicLink(linkPath, linkPath.parent.relativize(linkTarget))
                 } else {
-                    Files.createLink(linkPath, linkTarget)
+                    RuntimePackFileLinks.createHardLinkOrCopy(linkPath, linkTarget)
                 }
             }
             val commandRelative = execution.optString("command").removePrefix("$prefix/")
@@ -2135,6 +2207,10 @@ class MainActivity : FlutterActivity() {
      * the Android APK and never modifies the installed Linux engine.
      */
     private fun startFlutterWebPreview(projectPath: String, projectUri: String): Map<String, Any> {
+        val runningBuild = activeBuildProcess
+        if (runningBuild != null && runningBuild.isAlive) {
+            throw IllegalStateException("يوجد بناء APK جارٍ الآن؛ انتظر اكتماله قبل تشغيل معاينة Flutter لتجنب تعارض قفل SDK.")
+        }
         if (!DocumentsContract.isTreeUri(Uri.parse(projectUri))) {
             throw IllegalArgumentException("رابط مشروع المعاينة لا يحمل صلاحية مجلد SAF.")
         }
@@ -2449,7 +2525,7 @@ class MainActivity : FlutterActivity() {
                         name.any { it.code < 32 || it.code == 127 }) {
                         throw SecurityException("اسم عنصر غير آمن أثناء مزامنة المعاينة.")
                     }
-                    if (skipped.contains(name)) continue
+                    if (skipped.contains(name.lowercase())) continue
                     val documentId = cursor.getString(idColumn)
                     val target = File(targetDirectory, name).canonicalFile
                     if (!target.path.startsWith(root.path + File.separator)) {
@@ -2830,7 +2906,110 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun stageProjectFromSaf(projectUri: String, projectName: String): File {
+    /**
+     * Apply an explicitly requested Linux workspace sync back to the selected SAF project.
+     * Deletions are mirrored only after the user confirms the terminal's sync command.
+     */
+    private fun syncTerminalWorkspaceToSaf(workspacePath: String, projectUri: String): Int {
+        val tree = Uri.parse(projectUri)
+        if (!DocumentsContract.isTreeUri(tree)) throw IllegalArgumentException("رابط المشروع لا يحمل صلاحية مجلد SAF.")
+        val root = File(workspacePath).canonicalFile
+        val allowedRoot = File(filesDir, "bisho-local-builds").canonicalFile
+        if (!root.isDirectory || !root.path.startsWith(allowedRoot.path + File.separator)) {
+            throw SecurityException("مساحة Linux خارج مجلد العمل الآمن.")
+        }
+        val skipped = setOf(".dart_tool", "build", ".idea")
+        val buffer = ByteArray(128 * 1024)
+        var files = 0
+        var bytes = 0L
+
+        fun safeName(name: String) {
+            if (name.isBlank() || name == "." || name == ".." || name.contains('/') ||
+                name.contains('\\') || name.contains('\u0000') || name.any { it.code < 32 || it.code == 127 }) {
+                throw SecurityException("اسم غير آمن أثناء مزامنة Linux: $name")
+            }
+        }
+        fun children(parent: Uri): LinkedHashMap<String, Pair<Uri, String>> {
+            val map = linkedMapOf<String, Pair<Uri, String>>()
+            val id = DocumentsContract.getDocumentId(parent)
+            val query = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
+            contentResolver.query(query, arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            ), null, null, null)?.use { cursor ->
+                val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                if (idCol < 0 || nameCol < 0 || mimeCol < 0) throw IllegalStateException("مزود SAF لا يعيد بيانات المزامنة.")
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameCol) ?: continue
+                    safeName(name)
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(idCol))
+                    if (map.put(name, uri to cursor.getString(mimeCol)) != null) {
+                        throw SecurityException("اسم مكرر داخل المشروع: $name")
+                    }
+                }
+            } ?: throw IllegalStateException("تعذرت قراءة مجلد المشروع أثناء المزامنة.")
+            return map
+        }
+        fun syncDirectory(local: File, parentUri: Uri, depth: Int) {
+            if (depth > 64) throw IllegalStateException("تجاوز عمق المجلدات الحد الآمن.")
+            val existing = children(parentUri)
+            val localItems = local.listFiles()?.sortedBy { it.name } ?: throw IllegalStateException("تعذرت قراءة مساحة Linux.")
+            val retained = mutableSetOf<String>()
+            for (item in localItems) {
+                safeName(item.name)
+                if (Files.isSymbolicLink(item.toPath())) {
+                    throw SecurityException("مزامنة روابط Linux الرمزية غير مفعّلة لحماية ملفات Android: ${item.name}")
+                }
+                val name = item.name
+                if (skipped.contains(name)) { retained.add(name); continue }
+                retained.add(name)
+                val old = existing[name]
+                val targetUri: Uri
+                if (item.isDirectory) {
+                    if (old != null && old.second != DocumentsContract.Document.MIME_TYPE_DIR) {
+                        DocumentsContract.deleteDocument(contentResolver, old.first)
+                    }
+                    targetUri = if (old != null && old.second == DocumentsContract.Document.MIME_TYPE_DIR) old.first
+                    else DocumentsContract.createDocument(contentResolver, parentUri, DocumentsContract.Document.MIME_TYPE_DIR, name)
+                        ?: throw IllegalStateException("تعذر إنشاء مجلد $name في المشروع.")
+                    syncDirectory(item, targetUri, depth + 1)
+                } else if (item.isFile) {
+                    files++
+                    if (files > 20_000) throw IllegalStateException("تجاوزت المزامنة حد 20,000 ملف.")
+                    if (old != null && old.second == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        DocumentsContract.deleteDocument(contentResolver, old.first)
+                    }
+                    targetUri = if (old != null && old.second != DocumentsContract.Document.MIME_TYPE_DIR) old.first
+                    else DocumentsContract.createDocument(contentResolver, parentUri, "application/octet-stream", name)
+                        ?: throw IllegalStateException("تعذر إنشاء الملف $name في المشروع.")
+                    contentResolver.openOutputStream(targetUri, "wt")?.use { output ->
+                        FileInputStream(item).use { input ->
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                bytes += count
+                                if (bytes > 1024L * 1024L * 1024L) throw IllegalStateException("تجاوزت المزامنة حد 1 GB.")
+                                output.write(buffer, 0, count)
+                            }
+                            output.flush()
+                        }
+                    } ?: throw IllegalStateException("تعذرت الكتابة إلى ملف $name.")
+                }
+            }
+            for ((name, entry) in existing) {
+                if (skipped.contains(name) || retained.contains(name)) continue
+                DocumentsContract.deleteDocument(contentResolver, entry.first)
+            }
+        }
+        val rootUri = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        syncDirectory(root, rootUri, 0)
+        return files
+    }
+
+    private fun stageProjectFromSaf(projectUri: String, projectName: String, requireFlutterRoot: Boolean = true, includeGit: Boolean = false): File {
         val tree = Uri.parse(projectUri)
         if (!DocumentsContract.isTreeUri(tree)) {
             throw IllegalArgumentException("رابط مجلد المشروع لا يحمل صلاحية SAF الشجرية.")
@@ -2850,7 +3029,21 @@ class MainActivity : FlutterActivity() {
         val maxFiles = 20_000
         val maxBytes = 1024L * 1024L * 1024L
         val buffer = ByteArray(256 * 1024)
-        val skipped = setOf(".git", ".dart_tool", "build", ".idea")
+        // Android APK builds do not consume dependency caches or generated
+        // output from other toolchains. Excluding these folders prevents a
+        // Flutter build from copying enormous node_modules/.gradle/Pods trees
+        // into private staging storage before Gradle even starts.
+        val skipped = if (includeGit) {
+            setOf(".dart_tool", "build", ".idea")
+        } else {
+            setOf(
+                ".git", ".dart_tool", "build", ".idea", ".gradle",
+                "node_modules", ".venv", "venv", "__pycache__",
+                ".pytest_cache", ".mypy_cache", ".tox", "coverage",
+                "dist", "target", ".next", ".nuxt", ".turbo", ".cache",
+                ".bisho-backups", "Pods"
+            )
+        }
 
         fun copyDirectory(parentDocumentId: String, targetDirectory: File, depth: Int) {
             if (stagingCancelled) throw InterruptedException("تم إلغاء تجهيز ملفات المشروع.")
@@ -2916,7 +3109,7 @@ class MainActivity : FlutterActivity() {
             val treeId = DocumentsContract.getTreeDocumentId(tree)
             emitBuildEvent("جارٍ نسخ ملفات المشروع مباشرة إلى مساحة التطبيق دون تحميلها كاملة إلى الذاكرة...")
             copyDirectory(treeId, destination, 0)
-            if (!File(destination, "pubspec.yaml").isFile) {
+            if (requireFlutterRoot && !File(destination, "pubspec.yaml").isFile) {
                 throw IllegalArgumentException("المجلد المحدد لا يحتوي pubspec.yaml؛ اختر جذر مشروع Flutter.")
             }
             emitBuildEvent("اكتمل تجهيز $fileCount ملفًا بحجم ${totalBytes / (1024 * 1024)} MB.")
@@ -3042,6 +3235,26 @@ class MainActivity : FlutterActivity() {
     private fun executeLocalBuild(projectPath: String, buildMode: String, result: MethodChannel.Result) {
         var process: Process? = null
         try {
+            // The Web preview and APK build share one Flutter SDK and its startup
+            // lock. Stop the persistent preview before invoking any Flutter CLI
+            // command so "Waiting for another flutter command..." cannot stall
+            // a local build behind our own preview session.
+            val previewToStop = previewProcess
+            if (previewToStop != null) {
+                emitBuildEvent("جارٍ إيقاف جلسة معاينة Flutter لتحرير قفل SDK قبل البناء المحلي...")
+                stopFlutterWebPreview()
+                if (previewToStop.isAlive &&
+                    !previewToStop.waitFor(8, TimeUnit.SECONDS)) {
+                    previewToStop.destroyForcibly()
+                    if (!previewToStop.waitFor(5, TimeUnit.SECONDS)) {
+                        throw IllegalStateException("تعذر إيقاف عملية معاينة Flutter وتحرير قفل SDK؛ أُوقف البناء لحماية ملفات المحرك.")
+                    }
+                }
+                if (previewToStop.isAlive) {
+                    throw IllegalStateException("ما زالت عملية معاينة Flutter تعمل؛ لم يبدأ البناء لتجنب تعارض قفل SDK.")
+                }
+                emitBuildEvent("تم إيقاف معاينة Flutter وتحرير عملية PRoot قبل البناء.")
+            }
             val project = File(projectPath).canonicalFile
             val freedBytes = repairSafeLocalBuildState()
             val freeBeforeBuild = StatFs(filesDir.absolutePath).availableBytes
@@ -3152,7 +3365,13 @@ class MainActivity : FlutterActivity() {
                     "set_gradle_property org.gradle.daemon false; set_gradle_property kotlin.compiler.execution.strategy in-process; " +
                      "set_gradle_property org.gradle.workers.max 2; set_gradle_property org.gradle.parallel false; " +
                     "set_gradle_property org.gradle.caching true; " +
+                    // Bound Maven/Google Maven HTTP waits independently from the
+                    // Gradle Wrapper distribution timeout. Completed artifacts remain
+                    // in the persistent Gradle cache across subsequent build attempts.
+                    "set_gradle_property org.gradle.internal.http.connectionTimeout 30000; " +
+                    "set_gradle_property org.gradle.internal.http.socketTimeout 120000; " +
                     "export FLUTTER_SUPPRESS_ANALYTICS=true; export CI=true; export PUB_ENVIRONMENT=bisho_ide; export JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2'; " +
+                     
                     "if grep -q '^android.aapt2FromMavenOverride=' /bisho-home/.gradle/gradle.properties 2>/dev/null; then " +
                     "sed -i \"s|^android.aapt2FromMavenOverride=.*|android.aapt2FromMavenOverride=\$TOOLS/aapt2|\" /bisho-home/.gradle/gradle.properties; " +
                     "else printf 'android.aapt2FromMavenOverride=%s\n' \"\$TOOLS/aapt2\" >> /bisho-home/.gradle/gradle.properties; fi; " +
@@ -3161,8 +3380,24 @@ class MainActivity : FlutterActivity() {
                     "CURRENT_STAGE='flutter precache --android'; echo 'BISHO_STAGE: flutter precache --android'; ${shellQuote(flutterGuest)} precache --android; " +
                     aotPreflight +
                     "CURRENT_STAGE='حذف APK قديم من مساحة البناء المؤقتة'; rm -f /workspace/project/${apkRelativePath}; " +
-                    "CURRENT_STAGE='flutter pub get'; echo 'BISHO_STAGE: flutter pub get'; ${shellQuote(flutterGuest)} pub get; " +
-                    "CURRENT_STAGE='flutter build apk'; echo 'BISHO_STAGE: flutter build apk'; ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
+                    "CURRENT_STAGE='flutter pub get'; echo 'BISHO_STAGE: flutter pub get'; if ${shellQuote(flutterGuest)} pub get --offline; then echo 'BISHO_PUB_CACHE_HIT: تم حل اعتماديات Dart من الذاكرة المحلية.'; " +
+                    "else echo 'BISHO_PUB_CACHE_MISS: بعض حزم Dart غير موجودة محليًا؛ أفحص الاتصال قبل التنزيل.'; if bisho_network_available; then ${shellQuote(flutterGuest)} pub get; " +
+                    "else echo 'BISHO_PUB_OFFLINE_INCOMPLETE: حزم Dart ناقصة ولا يوجد اتصال؛ أُوقف البناء مبكرًا.' >&2; exit 78; fi; fi; " +
+                    "CURRENT_STAGE='flutter build apk'; echo 'BISHO_STAGE: flutter build apk'; " +
+                    // Gradle's offline flag is applied by an app-owned init script; no engine files are changed.
+                    // Use if/else so errexit cannot abort before the Gradle exit code is saved.
+                    "mkdir -p /bisho-home/.gradle/init.d; printf '%s\\n' 'gradle.startParameter.offline = true' > /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
+                    "OFFLINE_LOG=/tmp/bisho-gradle-offline.log; OFFLINE_RC_FILE=/tmp/bisho-gradle-offline.rc; rm -f \"\$OFFLINE_LOG\" \"\$OFFLINE_RC_FILE\"; " +
+                     "if ${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs > \"\$OFFLINE_LOG\" 2>&1; then OFFLINE_BUILD_RC=0; else OFFLINE_BUILD_RC=\$?; fi; printf '%s\\n' \"\$OFFLINE_BUILD_RC\" > \"\$OFFLINE_RC_FILE\"; " +
+                    "cat \"\$OFFLINE_LOG\"; OFFLINE_BUILD_RC=\$(cat \"\$OFFLINE_RC_FILE\"); rm -f /bisho-home/.gradle/init.d/bisho-offline.gradle; " +
+                    "if [ \"\$OFFLINE_BUILD_RC\" -eq 0 ]; then :; " +
+                    "elif grep -Eqi 'No cached version available for offline mode|No cached version of .* available for offline mode|No cached version.*offline mode' \"\$OFFLINE_LOG\"; then " +
+                    "echo 'BISHO_OFFLINE_BUILD_MISS: Gradle أكد أن اعتمادًا مطلوبًا غير موجود في الذاكرة المحلية؛ أعيد المحاولة عبر الإنترنت.'; " +
+                    "echo 'BISHO_NETWORK_RETRY: سيستخدم Gradle مستودعات Maven المعرفة في المشروع لتنزيل الاعتماد الناقص.'; " +
+                    "${shellQuote(flutterGuest)} build apk --no-pub --target-platform android-arm64 $flutterBuildArgs; " +
+                    "else echo 'BISHO_BUILD_ERROR_NOT_CACHE_MISS: فشل البناء بسبب خطأ ترجمة أو إعداد آخر، لذلك لن أعيد البناء عبر الإنترنت دون داعٍ.' >&2; " +
+                    "if grep -Eqi '(^e: .*\\.kt:[0-9]+:[0-9]+)|Compilation error|compileDebugKotlin' \"\$OFFLINE_LOG\"; then echo 'BISHO_KOTLIN_SOURCE_ERROR: راجع مسار ملف Kotlin ورقم السطر والعمود أعلاه.' >&2; fi; " +
+                    "exit \"\$OFFLINE_BUILD_RC\"; fi; " +
                     "APK=/workspace/project/${apkRelativePath}; test -s \"\$APK\"; " +
                     "test -x \"\$TOOLS/apksigner\"; \"\$TOOLS/apksigner\" verify --verbose \"\$APK\"; " +
                     "BADGING=\$(\"\$TOOLS/aapt2\" dump badging \"\$APK\"); printf '%s\n' \"\$BADGING\" | grep -q '^package:'"
@@ -3182,7 +3417,10 @@ class MainActivity : FlutterActivity() {
             }.start()
             process = runningBuild
             activeBuildProcess = runningBuild
-            val exitCode = waitForBuildProcess(runningBuild, 60, TimeUnit.MINUTES, "البناء المحلي")
+            // First-time Android dependency resolution can exceed an hour on
+            // constrained mobile networks. Keep the persistent Gradle cache and
+            // avoid terminating an otherwise active build at the old 60-minute limit.
+            val exitCode = waitForBuildProcess(runningBuild, 90, TimeUnit.MINUTES, "البناء المحلي")
             if (exitCode != 0) throw IllegalStateException("فشلت المرحلة التي تسبق علامة BISHO_STAGE_FAILURE في سجل البناء المحلي (رمز خروج $exitCode).")
             val apk = File(project, apkRelativePath)
             if (!apk.isFile || apk.length() < 64L * 1024L) {

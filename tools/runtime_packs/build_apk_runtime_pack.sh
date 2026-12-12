@@ -29,8 +29,10 @@ case "$(uname -m)" in aarch64|arm64) ;; *) echo "ERROR: native ARM64 runner requ
 rm -rf "$ROOT" "$ARCHIVE"
 mkdir -p "$ROOT" "$OUT"
 
+echo "[$(date -u +%H:%M:%S)] [${ID}] phase=apk-install-start"
 set -- $(python3 -c 'import json,sys;print(" ".join(json.loads(sys.argv[1])["packages"]))' "$PROFILE_JSON")
 apk --root "$ROOT" --initdb --keys-dir /etc/apk/keys --no-cache --repositories-file /etc/apk/repositories add "$@"
+echo "[$(date -u +%H:%M:%S)] [${ID}] phase=apk-install-complete"
 
 # Elixir ships an official OTP-specific, architecture-independent BEAM bundle.
 # Pair it with Alpine's native ARM64/musl Erlang 27 runtime in this same pack.
@@ -124,6 +126,7 @@ if [ "$ID" = "powershell" ]; then
 fi
 
 # Smoke-test in the isolated root, preserving arguments exactly.
+echo "[$(date -u +%H:%M:%S)] [${ID}] phase=smoke-test-start"
 python3 - "$ROOT" "$COMMAND" "$PROFILE_JSON" <<'PYSMOKE' > "$WORK/smoke.log" 2>&1
 import json, subprocess, sys
 root, command, raw = sys.argv[1:]
@@ -182,8 +185,15 @@ umount "$ROOT/proc"
 trap - EXIT
 rm -rf "$ROOT/dev" "$ROOT/proc"
 
+# Toolchains such as GHC contain substantial compressible metadata.
+# Fast gzip shortens packaging; SHA-256 is still validated below.
+if [ -d "$ROOT/usr/share" ]; then
+  rm -rf "$ROOT/usr/share/doc" "$ROOT/usr/share/man" "$ROOT/usr/share/info"
+fi
+echo "[$(date -u +%H:%M:%S)] [${ID}] phase=archive-start"
 tar --sort=name --mtime='UTC 2020-01-01' --owner=0 --group=0 --numeric-owner \
-  -czf "$ARCHIVE" -C "$STAGE" "opt/bisho/runtimes/$ID/$VERSION"
+  -I 'gzip -1' -cf "$ARCHIVE" -C "$STAGE" "opt/bisho/runtimes/$ID/$VERSION"
+echo "[$(date -u +%H:%M:%S)] [${ID}] phase=archive-complete bytes=$(wc -c < "$ARCHIVE")"
 
 python3 - "$PROFILE_JSON" "$PREFIX" "$ARCHIVE" "$OUT" <<'PY'
 import hashlib,json,pathlib,sys
