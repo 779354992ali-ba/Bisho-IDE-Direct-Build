@@ -1347,25 +1347,43 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             val pack = packSpecs.getValue(id)
             "/opt/bisho/runtimes/$id/${pack.version}/usr/lib"
         }
+        val runtimeEnvironment = mutableMapOf(
+            "HOME" to "/home/bisho", "USER" to "bisho", "LOGNAME" to "bisho",
+            "TMPDIR" to "/tmp",
+            "PATH" to runtimePath + ":/home/bisho/.bisho/language-servers/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "LD_LIBRARY_PATH" to libraryPath,
+            "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" to "1",
+            "PROOT_TMP_DIR" to sessionTemp.absolutePath, "BISHO_PROOT_TMPDIR" to sessionTemp.absolutePath,
+            "TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8"
+        )
+        // Set SDK-specific variables only when the corresponding shared runtime is installed.
+        for ((id, pack) in packSpecs) {
+            val runtimeRoot = File(root, "opt/bisho/runtimes/$id/${pack.version}")
+            if (!runtimeRoot.isDirectory) continue
+            when (id) {
+                "dart" -> {
+                    runtimeEnvironment["DART_SDK"] = "/opt/bisho/runtimes/dart/${pack.version}"
+                    runtimeEnvironment["PUB_CACHE"] = "/home/bisho/.pub-cache"
+                }
+                "python" -> {
+                    runtimeEnvironment["PYTHONHOME"] = "/opt/bisho/runtimes/python/${pack.version}/usr"
+                    runtimeEnvironment["PYTHONNOUSERSITE"] = "1"
+                    runtimeEnvironment["PIP_BREAK_SYSTEM_PACKAGES"] = "1"
+                }
+                "go" -> {
+                    runtimeEnvironment["GOROOT"] = "/opt/bisho/runtimes/go/${pack.version}/usr/lib/go"
+                    runtimeEnvironment["GOTOOLCHAIN"] = "local"
+                    runtimeEnvironment["CGO_ENABLED"] = "0"
+                }
+                "java" -> runtimeEnvironment["JAVA_HOME"] =
+                    "/opt/bisho/runtimes/java/${pack.version}/usr/lib/jvm/java-17-openjdk"
+            }
+        }
         return mapOf(
             "executable" to launcher.absolutePath,
             "sessionTempDir" to sessionTemp.absolutePath,
             "arguments" to args,
-            "environment" to mapOf(
-                "HOME" to "/home/bisho", "USER" to "bisho", "LOGNAME" to "bisho",
-                "TMPDIR" to "/tmp", "PATH" to runtimePath + ":/home/bisho/.bisho/language-servers/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                "LD_LIBRARY_PATH" to libraryPath,
-                "DART_SDK" to "/opt/bisho/runtimes/dart/${packSpecs.getValue("dart").version}",
-                "PUB_CACHE" to "/home/bisho/.pub-cache",
-                "PYTHONHOME" to "/opt/bisho/runtimes/python/${packSpecs.getValue("python").version}/usr",
-                "PYTHONNOUSERSITE" to "1", "PIP_BREAK_SYSTEM_PACKAGES" to "1",
-                "GOROOT" to "/opt/bisho/runtimes/go/${packSpecs.getValue("go").version}/usr/lib/go",
-                "GOTOOLCHAIN" to "local", "CGO_ENABLED" to "0",
-                "JAVA_HOME" to "/opt/bisho/runtimes/java/${packSpecs.getValue("java").version}/usr/lib/jvm/java-17-openjdk",
-                "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" to "1",
-                "PROOT_TMP_DIR" to sessionTemp.absolutePath, "BISHO_PROOT_TMPDIR" to sessionTemp.absolutePath,
-                "TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8"
-            )
+            "environment" to runtimeEnvironment
         )
     }
 
