@@ -1259,6 +1259,68 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
      * Execute one real Linux shell command in the existing Alpine ARM64 rootfs.
      * Only the staged project and the app-owned /tmp are exposed as host mounts.
      */
+    /** Build a validated launch description for a real host PTY running the existing PRoot rootfs. */
+    fun terminalPtyConfig(projectDirectory: String, workingDirectory: String): Map<String, Any> {
+        if (!rootfsInstalled()) throw IllegalStateException("بيئة Linux غير مثبتة.")
+        val stagingRoot = File(context.filesDir, "bisho-local-builds").canonicalFile
+        val project = File(projectDirectory).canonicalFile
+        if (!project.isDirectory || !project.path.startsWith(stagingRoot.path + File.separator)) {
+            throw SecurityException("مساحة مشروع الطرفية خارج مجلد العمل الآمن.")
+        }
+        if (!workingDirectory.startsWith("/") || workingDirectory.contains('\u0000') ||
+            workingDirectory.split('/').any { it == ".." }) {
+            throw SecurityException("مسار العمل الحالي غير صالح.")
+        }
+        val guestCwd = File(root, workingDirectory.removePrefix("/")).canonicalFile
+        if (!guestCwd.path.startsWith(root.path + File.separator) || !guestCwd.isDirectory) {
+            throw IllegalArgumentException("مجلد العمل غير موجود داخل Alpine: $workingDirectory")
+        }
+        if (!temp.exists() && !temp.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد PRoot المؤقت.")
+        val home = File(context.filesDir, "bisho-linux-home").canonicalFile
+        if (!home.exists() && !home.mkdirs()) throw IllegalStateException("تعذر إنشاء HOME الخاص بـ Linux.")
+        val guestWorkspace = File(root, "workspace/project").canonicalFile
+        if (!guestWorkspace.path.startsWith(root.path + File.separator)) throw SecurityException("مسار المشروع داخل Alpine غير آمن.")
+        if (!guestWorkspace.exists() && !guestWorkspace.mkdirs()) throw IllegalStateException("تعذر إنشاء نقطة ربط المشروع.")
+        val guestHome = File(root, "home/bisho").canonicalFile
+        if (!guestHome.path.startsWith(root.path + File.separator)) throw SecurityException("مسار HOME داخل Alpine غير آمن.")
+        if (!guestHome.exists() && !guestHome.mkdirs()) throw IllegalStateException("تعذر إنشاء نقطة ربط HOME.")
+        val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
+        if (!launcher.path.startsWith(nativeDir.path + File.separator) || !launcher.isFile ||
+            !Os.access(launcher.absolutePath, OsConstants.X_OK)) {
+            throw IllegalStateException("مشغل PRoot الأصلي غير متاح داخل APK.")
+        }
+        val args = mutableListOf("-r", root.absolutePath,
+            "-b", temp.absolutePath + ":/tmp",
+            "-b", project.absolutePath + ":/workspace/project",
+            "-b", home.absolutePath + ":/home/bisho")
+        for (hostPath in listOf("/dev", "/proc")) {
+            val source = File(hostPath)
+            if (source.exists() && source.isDirectory) args.addAll(listOf("-b", hostPath))
+        }
+        args.addAll(listOf("-w", workingDirectory, "/bin/sh", "-i"))
+        val runtimePath = packSpecs.map { (id, pack) ->
+            val base = "/opt/bisho/runtimes/$id/${pack.version}"
+            listOf("$base/usr/bin", "$base/bin", "$base/usr/lib/jvm/java-17-openjdk/bin",
+                "$base/usr/lib/go/bin", "$base/kotlinc/bin").joinToString(":")
+        }.joinToString(":")
+        val libraryPath = packSpecs.keys.joinToString(":") { id ->
+            val pack = packSpecs.getValue(id)
+            "/opt/bisho/runtimes/$id/${pack.version}/usr/lib"
+        }
+        return mapOf(
+            "executable" to launcher.absolutePath,
+            "arguments" to args,
+            "environment" to mapOf(
+                "HOME" to "/home/bisho", "USER" to "bisho", "LOGNAME" to "bisho",
+                "TMPDIR" to "/tmp", "PATH" to runtimePath + ":/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "LD_LIBRARY_PATH" to libraryPath, "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" to "1",
+                "PROOT_TMP_DIR" to temp.absolutePath, "BISHO_PROOT_TMPDIR" to temp.absolutePath,
+                "TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8"
+            )
+        )
+    }
+
     fun executeShellCommand(
         commandText: String,
         projectDirectory: String,
