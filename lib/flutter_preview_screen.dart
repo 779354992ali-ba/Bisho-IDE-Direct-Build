@@ -2386,10 +2386,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             const Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('البناء المحلي', style: TextStyle(
+                Text('معاينة Android الأصلية', style: TextStyle(
                     color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
                 SizedBox(height: 3),
-                Text('إنشاء APK على الهاتف مباشرة',
+                Text('بناء APK وتثبيته وتشغيله على الهاتف',
                     style: TextStyle(color: _muted, fontSize: 10)),
               ],
             )),
@@ -2617,7 +2617,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                   ? () => _startLocalBuild(installAfterBuild: true)
                   : null,
               icon: const Icon(Icons.install_mobile_rounded),
-              label: const Text('بناء وتثبيت وتشغيل تطبيق Flutter'),
+              label: const Text('تشغيل تطبيق Flutter على Android (بناء وتثبيت)'),
             ),
           ),
           const Padding(
@@ -3053,12 +3053,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             )),
             const SizedBox(height: 12),
             if (_selectedBuildTab == 0) ...[
-              _buildFlutterWebPreviewPanel(),
+              // Native Android is the primary Flutter preview target. Web is
+              // kept as an optional preview for projects that support it.
+              _buildLocalBuildPanel(),
               const SizedBox(height: 12),
+              _buildFlutterWebPreviewPanel(),
             ],
             _buildModeTabs(),
-            const SizedBox(height: 12),
-            if (_selectedBuildTab == 0) _buildLocalBuildPanel(),
             const SizedBox(height: 12),
             if (_selectedBuildTab == 1) ...[
             _panel(child: Column(
@@ -3295,8 +3296,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             ],
             const SizedBox(height: 12),
             _panel(child: const Text(
-              'المعاينة المباشرة تشغّل نسخة Flutter Web داخل التطبيق، وتزامن الملفات المحفوظة عند الضغط على Hot Reload. '
-              'المشاريع التي تعتمد على إضافات Android أصلية أو لا تدعم Web تحتاج إلى بناء APK وتثبيته لمعاينتها.',
+              'معاينة Android الأصلية تبني APK من المشروع ثم تفتح مثبت Android؛ بعد موافقتك يحاول Bisho IDE تشغيل التطبيق تلقائيًا. '
+              'معاينة Flutter Web اختيارية للمشاريع التي تدعم Web، ولا تستبدل تشغيل تطبيق Android.',
               style: TextStyle(color: _muted, fontSize: 12, height: 1.6),
             )),
           ],
