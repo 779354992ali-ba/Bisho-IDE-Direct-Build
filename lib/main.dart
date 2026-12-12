@@ -10399,7 +10399,41 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         ? selection.extentOffset.clamp(0, source.length).toInt()
         : source.length;
     final prefixText = source.substring(0, caret);
-    final match = RegExp(r'[A-Za-z_][A-Za-z0-9_]*
+    final match = RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').firstMatch(prefixText);
+    final prefix = match?.group(0) ?? '';
+    final declarations = EditorCompletionEngine.declarationCandidates(
+      source,
+      language: widget.tab.language,
+    );
+    final identifiers = EditorCompletionEngine.identifiersIn(
+      source,
+      language: widget.tab.language,
+    );
+    final contextual = _contextualCompletionCandidates(prefixText, widget.tab.language);
+    final suggestions = EditorCompletionEngine.rank(
+      language: widget.tab.language,
+      prefix: prefix,
+      snippets: <String>[...declarations, ...contextual, ...identifiers],
+      maximumResults: 8,
+    );
+    final diagnostics = EditorSyntaxDiagnostics.analyze(source, widget.tab.language);
+    if (!mounted) return;
+    setState(() {
+      _liveDiagnostics = diagnostics;
+      _inlineSuggestions = suggestions;
+    });
+  }
+
+  List<String> _contextualCompletionCandidates(String prefixText, String language) {
+    final receiverMatch = RegExp(r'([A-Za-z_][A-Za-z0-9_]*)\.$').firstMatch(prefixText);
+    if (receiverMatch == null) return const <String>[];
+    return EditorCompletionEngine.contextualCandidates(
+      receiver: receiverMatch.group(1)!,
+      language: language,
+    );
+  }
+
+  Future<void> _restoreWordWrapPreference() async {
     try {
       final preferences = await SharedPreferences.getInstance();
       final savedValue = preferences.getBool(_wordWrapPreferenceKey) ?? false;
