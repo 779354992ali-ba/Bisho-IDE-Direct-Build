@@ -84,6 +84,8 @@ import 'core/services/editor_bracket_matcher.dart';
 import 'core/services/editor_completion_engine.dart';
 import 'core/services/editor_code_formatter.dart';
 import 'core/services/on_demand_language_server_client.dart';
+import 'core/services/lsp_workspace_edit_plan.dart';
+import 'core/services/lsp_workspace_edit_transaction.dart';
 import 'core/services/language_server_catalog.dart';
 import 'core/services/linux_workspace_coordinator.dart';
 import 'core/services/editor_command_palette.dart';
@@ -1472,6 +1474,96 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       );
     } catch (_) {
       // Version history is best-effort and must never block saving.
+    }
+  }
+
+  /// Applies server-initiated edits only to project files that are currently
+  /// open in editor tabs. Unopened targets are rejected by the planner rather
+  /// than being guessed or silently overwritten.
+  Future<bool> _applyLspWorkspaceEditToOpenTabs(
+    Map<String, Object?> workspaceEdit,
+  ) async {
+    final rootUri = projectUri;
+    if (rootUri == null || rootUri.isEmpty) return false;
+
+    try {
+      final root = await safFiles.getItem(rootUri);
+      if (root == null || !root.isDir) return false;
+      final tree = await collectSubtree(
+        root,
+        ignoredDirectories: const <String>{
+          '.git', '.venv', 'venv', '__pycache__', 'node_modules',
+          'build', '.dart_tool', '.gradle', '.idea', '.vscode',
+          'dist', 'target', 'coverage',
+        },
+        maxEntries: 5000,
+      );
+      final filesBySafUri = <String, _SafTreeEntry>{
+        for (final entry in tree)
+          if (!entry.isDir) entry.uri: entry,
+      };
+      final workspaceContents = <String, String>{};
+      final targets = <String, ({String parentUri, String fileName})>{};
+      final tabsByDocumentUri = <String, EditorTab>{};
+
+      for (final tab in tabs) {
+        final safUri = tab.fileUri;
+        if (safUri == null) continue;
+        final entry = filesBySafUri[safUri];
+        if (entry == null || entry.parentUri == null) continue;
+        final documentUri = Uri.file(
+          '/workspace/project/${entry.relativePath}',
+        ).toString();
+        if (workspaceContents.containsKey(documentUri)) {
+          throw StateError('تعارض مسارات ملفات المشروع داخل IntelliSense.');
+        }
+        workspaceContents[documentUri] = tab.controller.text;
+        targets[documentUri] = (
+          parentUri: entry.parentUri!,
+          fileName: entry.name,
+        );
+        tabsByDocumentUri[documentUri] = tab;
+      }
+
+      final plan = LspWorkspaceEditPlan.create(
+        workspaceContents: workspaceContents,
+        workspaceEdit: workspaceEdit,
+      );
+      if (plan.updatedContents.isEmpty) return true;
+
+      final store = SafLspWorkspaceDocumentStore(
+        fileService: safFiles,
+        targets: targets,
+      );
+      await const LspWorkspaceEditTransaction().apply(
+        plan: plan,
+        originalContents: workspaceContents,
+        store: store,
+      );
+
+      for (final entry in plan.updatedContents.entries) {
+        final tab = tabsByDocumentUri[entry.key];
+        if (tab == null) continue;
+        final controller = tab.controller;
+        final oldSelection = controller.selection;
+        final updatedText = entry.value;
+        final maxOffset = updatedText.length;
+        controller.value = TextEditingValue(
+          text: updatedText,
+          selection: oldSelection.isValid
+              ? TextSelection(
+                  baseOffset: oldSelection.baseOffset.clamp(0, maxOffset).toInt(),
+                  extentOffset: oldSelection.extentOffset.clamp(0, maxOffset).toInt(),
+                )
+              : TextSelection.collapsed(offset: maxOffset),
+        );
+        tab.isSaved = true;
+      }
+      if (mounted) setState(() {});
+      return true;
+    } catch (error) {
+      debugPrint('Bisho LSP WorkspaceEdit rejected: $error');
+      return false;
     }
   }
 
@@ -7041,6 +7133,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 onFlutterPreview: openFlutterPreview,
                 hasProject: projectUri != null,
                 projectUri: projectUri,
+                onApplyWorkspaceEdit: _applyLspWorkspaceEditToOpenTabs,
                 projectName: projectName,
                 explorerInitiallyVisible: explorerVisible,
                 buildExplorer: buildExplorer,
@@ -10328,6 +10421,7 @@ class EditorFullScreenScreen extends StatefulWidget {
     required this.onFlutterPreview,
     required this.hasProject,
     required this.projectUri,
+    required this.onApplyWorkspaceEdit,
     required this.projectName,
     required this.explorerInitiallyVisible,
     required this.buildExplorer,
@@ -10346,6 +10440,8 @@ class EditorFullScreenScreen extends StatefulWidget {
   final void Function() onFlutterPreview;
   final bool hasProject;
   final String? projectUri;
+  final Future<bool> Function(Map<String, Object?> workspaceEdit)
+      onApplyWorkspaceEdit;
   final String projectName;
   final bool explorerInitiallyVisible;
   final Widget Function() buildExplorer;
@@ -10383,6 +10479,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     super.initState();
     _fontSize = widget.fontSize;
     _explorerVisible = widget.explorerInitiallyVisible;
+    _languageServer.workspaceEditHandler = widget.onApplyWorkspaceEdit;
     widget.tab.controller.addListener(_onEditorValueChanged);
     _refreshEditorAssist();
     _restoreWordWrapPreference();
@@ -10391,6 +10488,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   @override
   void didUpdateWidget(covariant EditorFullScreenScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.onApplyWorkspaceEdit != widget.onApplyWorkspaceEdit) {
+      _languageServer.workspaceEditHandler = widget.onApplyWorkspaceEdit;
+    }
     if (oldWidget.tab.controller != widget.tab.controller) {
       oldWidget.tab.controller.removeListener(_onEditorValueChanged);
       widget.tab.controller.addListener(_onEditorValueChanged);
@@ -10401,6 +10501,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   @override
   void dispose() {
     _editorAssistTimer?.cancel();
+    _languageServer.workspaceEditHandler = null;
     widget.tab.controller.removeListener(_onEditorValueChanged);
     unawaited(_disposeLanguageIntelligence());
     super.dispose();
