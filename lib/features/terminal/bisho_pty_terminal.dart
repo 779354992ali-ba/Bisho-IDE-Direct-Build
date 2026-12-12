@@ -33,7 +33,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
   final TerminalController _terminalController = TerminalController();
   Pty? _pty;
   String? _sessionTempDir;
-  StreamSubscription<String>? _outputSubscription;
+  StreamSubscription<dynamic>? _outputSubscription;
   bool _starting = true;
   bool _sessionExited = false;
   String? _failure;
@@ -351,9 +351,10 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
           'setTerminalKeepScreenOn', {'enabled': true},
         ).catchError((Object _) => false));
       }
-      _outputSubscription = pty.output
-          .transform(utf8.decoder)
-          .listen(_terminal.write, onError: (Object error) {
+      _outputSubscription = pty.output.listen((data) {
+        final bytes = data is Uint8List ? data : Uint8List.fromList((data as List).cast<int>());
+        _terminal.write(utf8.decode(bytes, allowMalformed: true));
+      }, onError: (Object error) {
         if (mounted) setState(() => _failure = 'انقطع تدفق الطرفية: $error');
       });
       unawaited(pty.exitCode.then((code) {
