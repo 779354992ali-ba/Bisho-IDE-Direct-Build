@@ -107,9 +107,7 @@ class LspWorkspaceEditPlan {
       for (var i = 1; i < indexed.length; i++) {
         final previous = indexed[i - 1];
         final current = indexed[i];
-        if (current.start < previous.end ||
-            (current.start == previous.start &&
-                current.end == previous.end)) {
+        if (current.start < previous.end || current.start == previous.start) {
           throw FormatException('Overlapping or ambiguous edits in $uri.');
         }
       }
