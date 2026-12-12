@@ -95,6 +95,7 @@ class OnDemandLanguageServerClient {
   final Map<int, Completer<Map<String, Object?>>> _pending =
       <int, Completer<Map<String, Object?>>>{};
   final List<Map<Object?, Object?>> _earlyEvents = <Map<Object?, Object?>>[];
+  final StringBuffer _stderrBuffer = StringBuffer();
   bool _starting = false;
   int _nextRequestId = 1;
   String? _sessionId;
@@ -192,6 +193,7 @@ class OnDemandLanguageServerClient {
     }
     _sessionId = sessionId;
     _serverId = serverId;
+    _stderrBuffer.clear();
     _workspaceFolder = <String, Object?>{
       'uri': Uri.directory('/workspace/project').toString(),
       'name': 'project',
@@ -462,8 +464,10 @@ class OnDemandLanguageServerClient {
         _failPending(error);
       }
     } else if (type == 'exit' || type == 'ioError') {
-      final detail = map['message']?.toString() ??
+      final exitMessage = map['message']?.toString() ??
           'Language server exited (code ${map['code'] ?? 'unknown'}).';
+      final stderr = _stderrBuffer.toString().trim();
+      final detail = stderr.isEmpty ? exitMessage : '$exitMessage\\n$stderr';
       _failPending(StateError(detail));
       _sessionId = null;
       _serverId = null;
@@ -474,9 +478,17 @@ class OnDemandLanguageServerClient {
         'params': <String, Object?>{'message': detail, 'code': map['code']},
       });
     } else if (type == 'stderr') {
+      final stderr = _decodeBytes(map['bytes']);
+      _stderrBuffer.write(stderr);
+      if (_stderrBuffer.length > 4096) {
+        final retained = _stderrBuffer.toString();
+        _stderrBuffer
+          ..clear()
+          ..write(retained.substring(retained.length - 4096));
+      }
       _notifications.add(<String, Object?>{
         'method': '$/bisho/stderr',
-        'params': <String, Object?>{'message': _decodeBytes(map['bytes'])},
+        'params': <String, Object?>{'message': stderr},
       });
     }
   }
