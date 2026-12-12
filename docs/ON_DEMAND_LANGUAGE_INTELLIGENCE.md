@@ -22,6 +22,7 @@
 
 - The LSP client now exposes a guarded `workspace/applyEdit` callback contract. It advertises `workspace.applyEdit` only when the editor registers a persistence handler, returns `applied: true` only after that handler confirms success, and converts persistence/rollback failures into a rejected response. The editor has not yet registered the SAF multi-file handler, so server-initiated workspace edits remain safely disabled in the current UI.
 - A pure multi-file WorkspaceEdit preflight planner that validates file-URI membership, document versions, UTF-16 ranges, and overlapping edits, then computes every replacement in memory without writing files.
+- The fullscreen editor now registers the guarded `workspace/applyEdit` handler. It resolves SAF-backed project paths from the trusted project tree, accepts edits only for files already open in editor tabs, persists the complete validated edit set through the rollback-capable SAF transaction, and updates editor buffers only after all writes succeed. Unopened files, external URIs, resource operations, and incomplete project scans are rejected without partial success.
 - Shared workspace coordinator: terminal sessions and LSP reuse one staged project copy, with leases preventing either side from deleting a workspace still in use.
 - Exact SAF document-to-relative-path resolution for nested files.
 - Fullscreen editor IntelliSense toggle, explicit on-demand startup, document synchronization, LSP completion suggestions, and combined structural/LSP diagnostics.
@@ -32,7 +33,7 @@
 
 1. Add the verified optional package manager with pinned versions, ARM64 checksums, accurate download-size/free-space checks, cancellation, shared storage, and safe uninstall.
 2. Validate Dart Analysis Server through the existing Dart runtime; validate optional servers individually only after their packages are available.
-3. Integrate the validated multi-file edit plan with a rollback-capable SAF save transaction; complete cross-file go-to-definition and reference navigation.
+3. Extend the SAF WorkspaceEdit bridge from currently open tabs to safely loaded workspace documents, then complete cross-file go-to-definition and reference navigation. Add integration tests for SAF URI mapping and editor-buffer synchronization.
 4. Run static analysis and unit tests, then the final Android build and real ARM64 device tests only after all development work is complete.
 
 ## Important boundary
