@@ -40,6 +40,8 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
   double _fontSize = 13;
   String _themeName = 'Midnight';
   bool _resourcesDisposed = false;
+  bool _backgroundKeepAliveHeld = false;
+  final String _sessionId = '${DateTime.now().microsecondsSinceEpoch}-${identityHashCode(Object())}';
   final Map<int, Offset> _touchPoints = <int, Offset>{};
   double? _pinchStartDistance;
   double _pinchStartFontSize = 13;
@@ -254,9 +256,19 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
     );
   }
 
+  Future<void> _setBackgroundKeepAlive(bool enabled) async {
+    if (_backgroundKeepAliveHeld == enabled) return;
+    final ok = await _terminalPtyChannel.invokeMethod<bool>(
+      'setTerminalBackgroundKeepAlive',
+      {'sessionId': _sessionId, 'enabled': enabled},
+    ).catchError((Object _) => false);
+    if (ok == true) _backgroundKeepAliveHeld = enabled;
+  }
+
   Future<void> _shutdownPty() async {
     if (_resourcesDisposed) return;
     _resourcesDisposed = true;
+    await _setBackgroundKeepAlive(false);
     await _terminalPtyChannel.invokeMethod<bool>(
       'setTerminalKeepScreenOn', {'enabled': false},
     ).catchError((Object _) => false);
@@ -320,6 +332,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
         columns: 90,
       );
       _pty = pty;
+      await _setBackgroundKeepAlive(true);
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         unawaited(_terminalPtyChannel.invokeMethod<bool>(
           'setTerminalKeepScreenOn', {'enabled': true},
@@ -331,6 +344,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
         if (mounted) setState(() => _failure = 'انقطع تدفق الطرفية: $error');
       });
       unawaited(pty.exitCode.then((code) {
+        unawaited(_setBackgroundKeepAlive(false));
         unawaited(_terminalPtyChannel.invokeMethod<bool>(
           'setTerminalKeepScreenOn', {'enabled': false},
         ).catchError((Object _) => false));
