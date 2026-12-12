@@ -11,7 +11,7 @@ class EditorLspCompletion {
     final rawItems = response is List
         ? response
         : response is Map
-            ? response['items']
+            ? (response['items'] ?? response['value'])
             : null;
     if (rawItems is! List) return const [];
 
