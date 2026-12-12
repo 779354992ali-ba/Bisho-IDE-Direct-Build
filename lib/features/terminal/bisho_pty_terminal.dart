@@ -153,10 +153,10 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
     _terminal.onResize = (width, height, pixelWidth, pixelHeight) {
       _pty?.resize(height, width);
     };
-    // OSC 52 writes are routed through Flutter's clipboard service. Reads are
-    // deliberately not enabled: a process must not silently read the clipboard.
+    // OSC 52 clipboard writes require explicit approval. Clipboard reads from
+    // terminal processes remain disabled to protect private clipboard content.
     _terminal.onClipboardStore = (name, value) {
-      unawaited(Clipboard.setData(ClipboardData(text: value)));
+      unawaited(_confirmClipboardWrite(value));
     };
     unawaited(_start());
   }
@@ -194,6 +194,23 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
   void _handlePointerUp(PointerEvent event) {
     _touchPoints.remove(event.pointer);
     if (_touchPoints.length < 2) _pinchStartDistance = null;
+  }
+
+  Future<void> _confirmClipboardWrite(String value) async {
+    if (!mounted) return;
+    final preview = value.length > 180 ? '${value.substring(0, 180)}…' : value;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('السماح بالنسخ إلى الحافظة؟'),
+        content: SelectableText(preview),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('رفض')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('نسخ')),
+        ],
+      ),
+    );
+    if (approved == true) await Clipboard.setData(ClipboardData(text: value));
   }
 
   Future<void> _copySelection() async {
