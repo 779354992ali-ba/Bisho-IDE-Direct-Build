@@ -224,6 +224,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   String _shellWorkingDirectory = '/workspace/project';
   bool _busy = false;
   bool _ptyMode = false;
+  String? _ptyStartupError;
   int _historyIndex = 0;
 
   @override
@@ -237,13 +238,17 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
 
   Future<void> _openPrimaryPty() async {
     if (!mounted || _busy) return;
-    setState(() { _busy = true; _ptyMode = false; });
+    setState(() { _busy = true; _ptyMode = false; _ptyStartupError = null; });
     try {
       await _ensureLinuxWorkspace();
       if (mounted) setState(() { _ptyMode = true; _busy = false; });
     } catch (error) {
       if (mounted) {
-        setState(() { _busy = false; _ptyMode = false; });
+        setState(() {
+          _busy = false;
+          _ptyMode = false;
+          _ptyStartupError = error.toString();
+        });
         _write('تعذر تجهيز الطرفية التفاعلية: $error', _red);
       }
     }
@@ -1157,10 +1162,18 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
                       const Icon(Icons.terminal_rounded, color: Color(0xFF7DD3FC), size: 48),
                     const SizedBox(height: 14),
                     Text(
-                      _busy ? 'جارٍ تجهيز طرفية Linux التفاعلية...' : 'جلسة الطرفية غير نشطة',
+                      _busy ? 'جارٍ تجهيز طرفية Linux التفاعلية...' : (_ptyStartupError == null ? 'جلسة الطرفية غير نشطة' : 'تعذر تشغيل الطرفية'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                     ),
+                    if (!_busy && _ptyStartupError != null) ...[
+                      const SizedBox(height: 10),
+                      SelectableText(
+                        _ptyStartupError!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12),
+                      ),
+                    ],
                     if (!_busy) ...[
                       const SizedBox(height: 12),
                       FilledButton.icon(
