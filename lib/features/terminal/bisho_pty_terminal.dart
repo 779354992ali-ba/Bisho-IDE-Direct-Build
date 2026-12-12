@@ -119,7 +119,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
     final white = foreground;
     return TerminalTheme(
       cursor: accent,
-      selection: accent.withValues(alpha: 0.35),
+      selection: accent.withValues(alpha: 0.58),
       foreground: foreground,
       background: background,
       black: black,
@@ -497,7 +497,13 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
                         _terminal,
                         controller: _terminalController,
                         theme: _activeTheme,
-                        textStyle: TerminalStyle(fontSize: _fontSize, fontFamily: 'monospace'),
+                        textStyle: TerminalStyle(
+                          fontSize: _fontSize,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w500,
+                        ),
+                        cursorType: TerminalCursorType.block,
+                        alwaysShowCursor: true,
                         autofocus: true,
                         deleteDetection: true,
                         keyboardAppearance: Brightness.dark,
