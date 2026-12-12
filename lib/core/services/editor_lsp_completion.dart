@@ -25,13 +25,13 @@ class EditorLspCompletion {
       if (label is! String || label.trim().isEmpty) continue;
 
       final insertText = item['insertText'];
-      final textEdit = item['textEdit'];
-      final editText = textEdit is Map ? textEdit['newText'] : null;
+      // textEdit.newText is deliberately not applied here: the suggestion bar
+      // replaces only the current identifier prefix, not the server's range.
+      // Using newText without honoring that range could duplicate or delete
+      // neighboring source text. A full range-aware edit uses WorkspaceEdit.
       final rawValue = insertText is String && insertText.isNotEmpty
           ? insertText
-          : editText is String && editText.isNotEmpty
-              ? editText
-              : label;
+          : label;
       final value = _removeSnippetPlaceholders(rawValue).trim();
       if (value.isEmpty || !seen.add(value)) continue;
       final sortText = item['sortText'];
