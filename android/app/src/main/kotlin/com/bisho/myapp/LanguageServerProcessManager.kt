@@ -69,13 +69,24 @@ internal class LanguageServerProcessManager(
         val environment = (config["environment"] as? Map<*, *>)?.entries?.associate {
             it.key.toString() to it.value.toString()
         } ?: throw IllegalStateException("بيئة تشغيل PRoot غير متاحة.")
-        val probe = ProcessBuilder(
-            listOf(executable) + arguments + listOf(
-                "-w", workingDirectory, "/bin/sh", "-lc", "command -v $binary"
-            )
-        ).apply { environment().putAll(environment) }
-            .redirectErrorStream(true).start()
-        val probeFinished = probe.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
+        val probe = try {
+            ProcessBuilder(
+                listOf(executable) + arguments + listOf(
+                    "-w", workingDirectory, "/bin/sh", "-lc", "command -v $binary"
+                )
+            ).apply { environment().putAll(environment) }
+                .redirectErrorStream(true).start()
+        } catch (error: Exception) {
+            runtimeHost.cleanupTerminalPty(sessionTempDir)
+            throw error
+        }
+        val probeFinished = try {
+            probe.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (error: Exception) {
+            probe.destroyForcibly()
+            runtimeHost.cleanupTerminalPty(sessionTempDir)
+            throw error
+        }
         if (!probeFinished) {
             probe.destroyForcibly()
             runtimeHost.cleanupTerminalPty(sessionTempDir)
@@ -90,10 +101,15 @@ internal class LanguageServerProcessManager(
             )
         }
         arguments.addAll(listOf("-w", workingDirectory, "/bin/sh", "-lc", command))
-        val process = ProcessBuilder(listOf(executable) + arguments).apply {
-            environment().putAll(environment)
-            redirectErrorStream(false)
-        }.start()
+        val process = try {
+            ProcessBuilder(listOf(executable) + arguments).apply {
+                environment().putAll(environment)
+                redirectErrorStream(false)
+            }.start()
+        } catch (error: Exception) {
+            runtimeHost.cleanupTerminalPty(sessionTempDir)
+            throw error
+        }
         val id = UUID.randomUUID().toString()
         val session = Session(id, process, sessionTempDir)
         sessions[id] = session
