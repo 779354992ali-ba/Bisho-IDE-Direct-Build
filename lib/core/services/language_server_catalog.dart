@@ -14,6 +14,7 @@ class LanguageServerProfile {
     required this.probeCommand,
     required this.launchCommand,
     this.projectMarkers = const [],
+    this.requiredRuntimePackIds = const [],
     this.memoryClass = ServerMemoryClass.standard,
   });
 
@@ -24,6 +25,8 @@ class LanguageServerProfile {
   final String probeCommand;
   final String launchCommand;
   final List<String> projectMarkers;
+  /// Existing shared runtime packs required before this server can be enabled.
+  final List<String> requiredRuntimePackIds;
   final ServerMemoryClass memoryClass;
 }
 
@@ -43,6 +46,7 @@ class LanguageServerCatalog {
       probeCommand: 'dart --version',
       launchCommand: 'dart language-server --protocol=lsp',
       projectMarkers: ['pubspec.yaml', 'analysis_options.yaml'],
+      requiredRuntimePackIds: ['dart'],
       memoryClass: ServerMemoryClass.standard,
     ),
     LanguageServerProfile(
@@ -53,6 +57,7 @@ class LanguageServerCatalog {
       probeCommand: 'pyright --version',
       launchCommand: 'pyright-langserver --stdio',
       projectMarkers: ['pyproject.toml', 'pyrightconfig.json', 'requirements.txt'],
+      requiredRuntimePackIds: ['python', 'node'],
       memoryClass: ServerMemoryClass.standard,
     ),
     LanguageServerProfile(
@@ -63,6 +68,7 @@ class LanguageServerCatalog {
       probeCommand: 'typescript-language-server --version',
       launchCommand: 'typescript-language-server --stdio',
       projectMarkers: ['package.json', 'tsconfig.json', 'jsconfig.json'],
+      requiredRuntimePackIds: ['node'],
       memoryClass: ServerMemoryClass.heavy,
     ),
     LanguageServerProfile(
@@ -73,6 +79,7 @@ class LanguageServerCatalog {
       probeCommand: 'gopls version',
       launchCommand: 'gopls',
       projectMarkers: ['go.mod'],
+      requiredRuntimePackIds: ['go'],
       memoryClass: ServerMemoryClass.standard,
     ),
     LanguageServerProfile(
@@ -83,6 +90,7 @@ class LanguageServerCatalog {
       probeCommand: 'clangd --version',
       launchCommand: 'clangd --background-index=false',
       projectMarkers: ['compile_commands.json', 'CMakeLists.txt', 'Makefile'],
+      requiredRuntimePackIds: ['clang'],
       memoryClass: ServerMemoryClass.heavy,
     ),
     LanguageServerProfile(
@@ -93,6 +101,7 @@ class LanguageServerCatalog {
       probeCommand: 'rust-analyzer --version',
       launchCommand: 'rust-analyzer',
       projectMarkers: ['Cargo.toml'],
+      requiredRuntimePackIds: ['rust'],
       memoryClass: ServerMemoryClass.heavy,
     ),
   ];
