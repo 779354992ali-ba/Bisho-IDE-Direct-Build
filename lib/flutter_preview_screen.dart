@@ -85,6 +85,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
   String? _webPreviewProjectPath;
   String? _webPreviewSourceUri;
   WebViewController? _webPreviewController;
+  Completer<String>? _previewMaintenanceCompleter;
   String _webPreviewStatus = 'المعاينة متوقفة';
   String _webPreviewLog = '';
   StreamSubscription<LocalBuildProgress>? _webPreviewSubscription;
@@ -621,33 +622,45 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       baseUrl: origin.toString(),
     );
 
+    final completion = Completer<String>();
+    _previewMaintenanceCompleter = completion;
     try {
-      final result = await controller.runJavaScriptReturningResult(r'''
+      await controller.runJavaScript(r'''
         (async () => {
-          const registrations = 'serviceWorker' in navigator
-            ? await navigator.serviceWorker.getRegistrations()
-            : [];
-          const removed = await Promise.all(
-            registrations.map((registration) => registration.unregister())
-          );
-          const cacheNames = 'caches' in window ? await caches.keys() : [];
-          if ('caches' in window) {
-            await Promise.all(cacheNames.map((name) => caches.delete(name)));
+          try {
+            const registrations = 'serviceWorker' in navigator
+              ? await navigator.serviceWorker.getRegistrations()
+              : [];
+            const removed = await Promise.all(
+              registrations.map((registration) => registration.unregister())
+            );
+            const cacheNames = 'caches' in window ? await caches.keys() : [];
+            if ('caches' in window) {
+              await Promise.all(cacheNames.map((name) => caches.delete(name)));
+            }
+            BishoPreviewMaintenance.postMessage(JSON.stringify({
+              serviceWorkersFound: registrations.length,
+              serviceWorkersRemoved: removed.filter(Boolean).length,
+              cachesFound: cacheNames.length
+            }));
+          } catch (error) {
+            BishoPreviewMaintenance.postMessage('maintenance error: ' + String(error));
           }
-          return JSON.stringify({
-            serviceWorkersFound: registrations.length,
-            serviceWorkersRemoved: removed.filter(Boolean).length,
-            cachesFound: cacheNames.length
-          });
-        })()
+        })();
       ''');
-      _appendFlutterWebPreviewDiagnostic(
-        'تنظيف ذاكرة المعاينة: $result',
+      final result = await completion.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => 'انتهت مهلة تنظيف Service Worker؛ سيتم تحميل الصفحة بعد مسح ذاكرة WebView.',
       );
+      _appendFlutterWebPreviewDiagnostic('تنظيف ذاكرة المعاينة: $result');
     } catch (error) {
       _appendFlutterWebPreviewDiagnostic(
         'تعذر تنظيف Service Worker/Cache Storage؛ تمت محاولة مسح ذاكرة WebView: $error',
       );
+    } finally {
+      if (identical(_previewMaintenanceCompleter, completion)) {
+        _previewMaintenanceCompleter = null;
+      }
     }
 
     final freshUri = origin.replace(queryParameters: {
@@ -684,6 +697,15 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(const Color(0xFF070812))
+        ..addJavaScriptChannel(
+          'BishoPreviewMaintenance',
+          onMessageReceived: (message) {
+            final pending = _previewMaintenanceCompleter;
+            if (pending != null && !pending.isCompleted) {
+              pending.complete(message.message);
+            }
+          },
+        )
         ..setNavigationDelegate(NavigationDelegate(
           onPageStarted: (_) {
             if (mounted) setState(() => _webPreviewStatus = 'جارٍ استعادة المعاينة...');
@@ -784,6 +806,15 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(const Color(0xFF070812))
+        ..addJavaScriptChannel(
+          'BishoPreviewMaintenance',
+          onMessageReceived: (message) {
+            final pending = _previewMaintenanceCompleter;
+            if (pending != null && !pending.isCompleted) {
+              pending.complete(message.message);
+            }
+          },
+        )
         ..setNavigationDelegate(NavigationDelegate(
           onPageStarted: (_) {
             if (mounted) setState(() => _webPreviewStatus = 'جارٍ تحميل المعاينة...');
