@@ -42,6 +42,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     private data class PackSpec(val version: String, val command: String)
     private val packSpecs = mapOf(
         "python" to PackSpec("3.12", "usr/bin/python3"),
+        "dart" to PackSpec("3.14.0", "bin/dart"),
         "node" to PackSpec("3.23", "usr/bin/node"),
         "java" to PackSpec("3.23", "usr/lib/jvm/java-17-openjdk/bin/java"),
         "php" to PackSpec("3.23", "usr/bin/php84"),
