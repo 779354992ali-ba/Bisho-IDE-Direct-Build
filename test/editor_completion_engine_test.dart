@@ -98,6 +98,19 @@ void main() {
       expect(sql, isNot(contains('hiddenColumn')));
     });
 
+    test('suggests declared functions as calls and variables by name', () {
+      final result = EditorCompletionEngine.declarationCandidates(
+        'final customerName = "Bisho";\n'
+        'void greetCustomer() {}\n'
+        'class ProjectStore {}\n'
+        'def load_project():\n    pass\n',
+        language: 'Dart',
+      );
+      expect(result, contains('customerName'));
+      expect(result, contains('greetCustomer()'));
+      expect(result, contains('ProjectStore'));
+    });
+
     test('suggests receiver members for common APIs', () {
       expect(
         EditorCompletionEngine.contextualCandidates(
