@@ -10972,7 +10972,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     await widget.onSave();
     final uri = _lspDocumentUri;
     if (uri != null && _languageServer.isRunning) {
-      await _languageServer.didSave(uri, text: widget.tab.controller.text);
+      try {
+        await _languageServer.didSave(uri, text: widget.tab.controller.text);
+      } catch (_) {
+        // A server failure must not undo a successful save to the project.
+      }
     }
   }
 
