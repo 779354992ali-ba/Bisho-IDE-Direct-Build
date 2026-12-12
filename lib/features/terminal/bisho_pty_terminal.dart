@@ -264,7 +264,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
       });
       unawaited(pty.exitCode.then((code) {
         if (mounted) {
-          _terminal.write('\\r\\n\\x1b[90m[انتهت جلسة Linux: exit $code]\\x1b[0m\\r\\n');
+          _terminal.write('\r\n\x1b[90m[انتهت جلسة Linux: exit $code]\x1b[0m\r\n');
           setState(() {});
         }
       }));
@@ -411,16 +411,16 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
-                _key('ESC', '\\x1b'),
-                _key('TAB', '\\t'),
-                _key('CTRL+C', '\\x03', width: 58),
-                _key('CTRL+D', '\\x04', width: 58),
-                _key('CTRL+Z', '\\x1a', width: 58),
-                _key('CTRL+L', '\\x0c', width: 58),
-                _key('↑', '\\x1b[A'),
-                _key('↓', '\\x1b[B'),
-                _key('←', '\\x1b[D'),
-                _key('→', '\\x1b[C'),
+                _key('ESC', '\x1b'),
+                _key('TAB', '\t'),
+                _key('CTRL+C', '\x03', width: 58),
+                _key('CTRL+D', '\x04', width: 58),
+                _key('CTRL+Z', '\x1a', width: 58),
+                _key('CTRL+L', '\x0c', width: 58),
+                _key('↑', '\x1b[A'),
+                _key('↓', '\x1b[B'),
+                _key('←', '\x1b[D'),
+                _key('→', '\x1b[C'),
                 _key('/', '/'),
                 _key('|', '|'),
                 _key('~', '~'),
