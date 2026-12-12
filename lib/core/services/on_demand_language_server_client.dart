@@ -103,6 +103,11 @@ class OnDemandLanguageServerClient {
   Map<String, Object?>? _workspaceFolder;
   bool _disposed = false;
 
+  static String _workspaceName(String path) {
+    final segments = path.split('/').where((part) => part.isNotEmpty).toList();
+    return segments.isEmpty ? 'project' : segments.last;
+  }
+
   bool get isRunning => _sessionId != null;
   String? get serverId => _serverId;
   Stream<Map<String, Object?>> get notifications => _notifications.stream;
@@ -476,7 +481,7 @@ class OnDemandLanguageServerClient {
       _workspaceFolder = null;
       _framer.reset();
       _notifications.add(<String, Object?>{
-        'method': '$/bisho/serverExited',
+        'method': '\\$/bisho/serverExited',
         'params': <String, Object?>{'message': detail, 'code': map['code']},
       });
     } else if (type == 'stderr') {
@@ -489,7 +494,7 @@ class OnDemandLanguageServerClient {
           ..write(retained.substring(retained.length - 4096));
       }
       _notifications.add(<String, Object?>{
-        'method': '$/bisho/stderr',
+        'method': '\\$/bisho/stderr',
         'params': <String, Object?>{'message': stderr},
       });
     }
@@ -534,7 +539,7 @@ class OnDemandLanguageServerClient {
       });
     } catch (error) {
       _notifications.add(<String, Object?>{
-        'method': '$/bisho/clientError',
+        'method': '\\$/bisho/clientError',
         'params': <String, Object?>{'message': error.toString()},
       });
     }
