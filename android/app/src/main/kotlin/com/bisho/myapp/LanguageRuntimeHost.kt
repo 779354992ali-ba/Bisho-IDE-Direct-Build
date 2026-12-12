@@ -64,6 +64,9 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     )
     private val specs = mapOf(
         "python" to Spec(listOf("python3", "py3-pip"), "python3 --version && (pip3 --version >/dev/null 2>&1 || python3 -m pip --version)", "PSF-2.0"),
+        // Dart is a prebuilt isolated runtime pack, not an Alpine APK package.
+        // Keeping it in this registry makes inspect() report its real installed state.
+        "dart" to Spec(emptyList(), "dart --version", "BSD-3-Clause"),
         "node" to Spec(listOf("nodejs"), "node --version", "MIT"),
         "java" to Spec(listOf("openjdk17-jdk"), "java -version && javac -version", "GPL-2.0-with-classpath-exception"),
         "php" to Spec(listOf("php84"), "php84 --version", "PHP-3.01"),
@@ -617,6 +620,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
 
         val extension = when (runtimeId) {
+            "dart" -> "dart"
             "python" -> "py"
             "node" -> "js"
             "java" -> {
@@ -672,6 +676,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             val guestExecutable = "/tmp/" + executable.name
             val runtimePrefix = packSpecs[runtimeId]?.let { "/opt/bisho/runtimes/$runtimeId/${it.version}" }
         val command = when (runtimeId) {
+                "dart" -> quote("$runtimePrefix/bin/dart") + " " + quote(guestSource)
                 "python" -> "python3 " + quote(guestSource)
                 "node" -> "node " + quote(guestSource)
                 "java" -> {
@@ -713,6 +718,13 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 environment.append("export PATH=").append(quote("$runtimePrefix/usr/bin:$runtimePrefix/bin:$runtimePrefix/kotlinc/bin:$runtimePrefix/usr/lib/jvm/java-17-openjdk/bin:$runtimePrefix/usr/lib/go/bin")).append(":\$PATH; ")
                 environment.append("export LD_LIBRARY_PATH=").append(quote("$runtimePrefix/usr/lib:$runtimePrefix/usr/lib/jvm/java-17-openjdk/lib/server")).append(":\$LD_LIBRARY_PATH; ")
                 when (runtimeId) {
+                    "dart" -> {
+                        environment.append("export DART_SDK=").append(quote(runtimePrefix)).append("; ")
+                        environment.append("export HOME=").append(quote("$runtimePrefix/tmp/home")).append("; ")
+                        environment.append("export PUB_CACHE=").append(quote("$runtimePrefix/tmp/pub-cache")).append("; ")
+                        environment.append("export DART_SUPPRESS_ANALYTICS=true; ")
+                        environment.append("mkdir -p ").append(quote("$runtimePrefix/tmp/home")).append(" ").append(quote("$runtimePrefix/tmp/pub-cache")).append("; ")
+                    }
                     "python" -> {
                         environment.append("export PYTHONHOME=").append(quote("$runtimePrefix/usr")).append("; ")
                         environment.append("export PYTHONNOUSERSITE=1; export PIP_BREAK_SYSTEM_PACKAGES=1; ")
