@@ -10631,6 +10631,187 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     }
   }
 
+  (int, int)? _currentLanguageServerPosition() {
+    final uri = _lspDocumentUri;
+    if (uri == null || !_languageServer.isRunning) return null;
+    final source = widget.tab.controller.text;
+    final selection = widget.tab.controller.selection;
+    final caret = selection.isValid
+        ? selection.extentOffset.clamp(0, source.length).toInt()
+        : source.length;
+    final before = source.substring(0, caret);
+    return ('\n'.allMatches(before).length, before.length - before.lastIndexOf('\n') - 1);
+  }
+
+  Future<void> _showLspHover() async {
+    final uri = _lspDocumentUri;
+    final position = _currentLanguageServerPosition();
+    if (uri == null || position == null) return;
+    try {
+      final result = await _languageServer.hover(
+        uri: uri,
+        line: position.$1,
+        character: position.$2,
+      );
+      final raw = result['contents'] ?? result['value'];
+      String description;
+      if (raw is String) {
+        description = raw;
+      } else if (raw is Map) {
+        description = raw['value']?.toString() ?? raw['language']?.toString() ?? raw.toString();
+      } else if (raw is List) {
+        description = raw.map((item) {
+          if (item is Map) return item['value']?.toString() ?? item.toString();
+          return item.toString();
+        }).join('\n\n');
+      } else {
+        description = 'لا توجد معلومات لهذا الرمز.';
+      }
+      if (!mounted) return;
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: SingleChildScrollView(
+              child: SelectableText(description,
+                style: const TextStyle(fontSize: 13, height: 1.5)),
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLspMessage('تعذر جلب معلومات الرمز: $error');
+    }
+  }
+
+  Future<void> _showLspSignatureHelp() async {
+    final uri = _lspDocumentUri;
+    final position = _currentLanguageServerPosition();
+    if (uri == null || position == null) return;
+    try {
+      final result = await _languageServer.signatureHelp(
+        uri: uri,
+        line: position.$1,
+        character: position.$2,
+      );
+      final raw = result['signatures'] ?? result['value'];
+      if (raw is! List || raw.isEmpty) {
+        _showLspMessage('لا توجد معلومات توقيع عند موضع المؤشر.');
+        return;
+      }
+      final active = (result['activeSignature'] as num?)?.toInt() ?? 0;
+      final safeIndex = active.clamp(0, raw.length - 1).toInt();
+      final signature = raw[safeIndex];
+      final label = signature is Map ? signature['label']?.toString() ?? '' : signature.toString();
+      final documentation = signature is Map ? signature['documentation'] : null;
+      final detail = documentation is Map
+          ? documentation['value']?.toString()
+          : documentation?.toString();
+      if (!mounted) return;
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(label,
+                  style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700)),
+                if (detail != null && detail.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  SelectableText(detail),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLspMessage('تعذر جلب توقيع الدالة: $error');
+    }
+  }
+
+  int _lspOffsetForPosition(String source, Object? position) {
+    if (position is! Map) return 0;
+    final line = ((position['line'] as num?)?.toInt() ?? 0).clamp(0, source.split('\n').length - 1);
+    final lines = source.split('\n');
+    final character = ((position['character'] as num?)?.toInt() ?? 0)
+        .clamp(0, lines[line].length);
+    var offset = 0;
+    for (var i = 0; i < line; i++) {
+      offset += lines[i].length + 1;
+    }
+    return offset + character;
+  }
+
+  Future<void> _formatWithLanguageServer() async {
+    final uri = _lspDocumentUri;
+    if (uri == null || !_languageServer.isRunning) return;
+    final controller = widget.tab.controller;
+    final before = controller.text;
+    try {
+      final result = await _languageServer.formatting(uri: uri);
+      final rawEdits = result['value'] ?? result['edits'];
+      if (rawEdits is! List || rawEdits.isEmpty) {
+        _showLspMessage('لا توجد تغييرات تنسيق من خادم اللغة.');
+        return;
+      }
+      final edits = <({int start, int end, String text})>[];
+      for (final raw in rawEdits) {
+        if (raw is! Map) continue;
+        final range = raw['range'];
+        if (range is! Map) continue;
+        final start = _lspOffsetForPosition(before, range['start']);
+        final end = _lspOffsetForPosition(before, range['end']);
+        final text = raw['newText']?.toString();
+        if (text == null || end < start) continue;
+        edits.add((start: start, end: end, text: text));
+      }
+      if (edits.isEmpty) {
+        _showLspMessage('لم يُرجع خادم اللغة تعديلات تنسيق قابلة للتطبيق.');
+        return;
+      }
+      final selection = controller.selection;
+      int remap(int original) {
+        var mapped = original;
+        for (final edit in edits) {
+          if (edit.end <= original) {
+            mapped += edit.text.length - (edit.end - edit.start);
+          } else if (edit.start < original) {
+            mapped = edit.start + edit.text.length;
+            break;
+          }
+        }
+        return mapped.clamp(0, before.length + edits.fold<int>(
+          0, (total, edit) => total + edit.text.length - (edit.end - edit.start),
+        )).toInt();
+      }
+      final ordered = edits.toList()
+        ..sort((a, b) => b.start.compareTo(a.start));
+      var updated = before;
+      for (final edit in ordered) {
+        updated = updated.replaceRange(edit.start, edit.end, edit.text);
+      }
+      controller.value = TextEditingValue(
+        text: updated,
+        selection: selection.isValid
+            ? TextSelection(
+                baseOffset: remap(selection.baseOffset),
+                extentOffset: remap(selection.extentOffset),
+              )
+            : TextSelection.collapsed(offset: updated.length),
+      );
+      widget.tab.isSaved = false;
+      _showLspMessage('تم تنسيق الملف باستخدام خادم اللغة.');
+    } catch (error) {
+      _showLspMessage('تعذر تنسيق الملف عبر خادم اللغة: $error');
+    }
+  }
+
   void _onLanguageServerNotification(Map<String, Object?> message) {
     if (message['method'] == '$/bisho/serverExited') {
       unawaited(_handleUnexpectedLanguageServerExit(message['params']));
