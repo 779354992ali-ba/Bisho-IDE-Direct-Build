@@ -11008,6 +11008,23 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         }
       }
       final selection = controller.selection;
+      final updatedLength = before.length + parsed.fold<int>(
+        0, (total, edit) => total + edit.text.length - (edit.end - edit.start),
+      );
+      int remap(int original) {
+        var shift = 0;
+        for (final edit in ascending) {
+          if (edit.end <= original) {
+            shift += edit.text.length - (edit.end - edit.start);
+          } else if (edit.start < original) {
+            return (edit.start + shift + edit.text.length)
+                .clamp(0, updatedLength).toInt();
+          } else {
+            break;
+          }
+        }
+        return (original + shift).clamp(0, updatedLength).toInt();
+      }
       var updated = before;
       for (final edit in parsed.toList()..sort((a, b) => b.start.compareTo(a.start))) {
         updated = updated.replaceRange(edit.start, edit.end, edit.text);
@@ -11016,8 +11033,8 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         text: updated,
         selection: selection.isValid
             ? TextSelection(
-                baseOffset: selection.baseOffset.clamp(0, updated.length).toInt(),
-                extentOffset: selection.extentOffset.clamp(0, updated.length).toInt(),
+                baseOffset: remap(selection.baseOffset),
+                extentOffset: remap(selection.extentOffset),
               )
             : TextSelection.collapsed(offset: updated.length),
       );
