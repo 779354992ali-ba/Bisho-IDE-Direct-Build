@@ -589,6 +589,78 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     });
   }
 
+  void _appendFlutterWebPreviewDiagnostic(String diagnostic) {
+    if (!mounted) return;
+    setState(() {
+      _webPreviewLog = '$diagnostic\n$_webPreviewLog';
+      if (_webPreviewLog.length > 12000) {
+        _webPreviewLog = _webPreviewLog.substring(0, 12000);
+      }
+    });
+  }
+
+  /// Prevent a previous Flutter Web session on the fixed localhost origin
+  /// from serving a stale app shell or cached JavaScript bundle.
+  Future<void> _loadFreshFlutterPreview(
+    WebViewController controller,
+    String url,
+  ) async {
+    final origin = Uri.parse(url);
+    if (origin.scheme != 'http' || origin.host != '127.0.0.1') {
+      throw StateError('رابط معاينة Flutter ليس عنوان localhost المتوقع.');
+    }
+
+    await controller.clearCache();
+    await controller.clearLocalStorage();
+
+    // Load a harmless document on the preview origin first so its service
+    // workers can be unregistered before Flutter's entry point is requested.
+    await controller.loadHtmlString(
+      '<!doctype html><html><head><meta name="viewport" '
+      'content="width=device-width,initial-scale=1"></head><body></body></html>',
+      baseUrl: origin.toString(),
+    );
+
+    try {
+      final result = await controller.runJavaScriptReturningResult(r'''
+        (async () => {
+          const registrations = 'serviceWorker' in navigator
+            ? await navigator.serviceWorker.getRegistrations()
+            : [];
+          const removed = await Promise.all(
+            registrations.map((registration) => registration.unregister())
+          );
+          const cacheNames = 'caches' in window ? await caches.keys() : [];
+          if ('caches' in window) {
+            await Promise.all(cacheNames.map((name) => caches.delete(name)));
+          }
+          return JSON.stringify({
+            serviceWorkersFound: registrations.length,
+            serviceWorkersRemoved: removed.filter(Boolean).length,
+            cachesFound: cacheNames.length
+          });
+        })()
+      ''');
+      _appendFlutterWebPreviewDiagnostic(
+        'تنظيف ذاكرة المعاينة: $result',
+      );
+    } catch (error) {
+      _appendFlutterWebPreviewDiagnostic(
+        'تعذر تنظيف Service Worker/Cache Storage؛ تمت محاولة مسح ذاكرة WebView: $error',
+      );
+    }
+
+    final freshUri = origin.replace(queryParameters: {
+      ...origin.queryParameters,
+      'bisho_preview_session':
+          DateTime.now().microsecondsSinceEpoch.toString(),
+    });
+    _appendFlutterWebPreviewDiagnostic(
+      'تحميل Flutter Web من $freshUri بعد تحديث ذاكرة المعاينة.',
+    );
+    await controller.loadRequest(freshUri);
+  }
+
   Future<void> _restoreFlutterWebPreview() async {
     try {
       final state = await _localBuildRunner.webPreviewState();
@@ -616,8 +688,25 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           onPageStarted: (_) {
             if (mounted) setState(() => _webPreviewStatus = 'جارٍ استعادة المعاينة...');
           },
-          onPageFinished: (_) {
-            if (mounted) setState(() => _webPreviewStatus = 'المعاينة تعمل');
+          onPageFinished: (pageUrl) {
+            if (!mounted) return;
+            setState(() => _webPreviewStatus = 'تم تحميل صفحة المعاينة؛ جارٍ فحص واجهة Flutter...');
+            unawaited(controller.runJavaScriptReturningResult(r'''
+              JSON.stringify({
+                readyState: document.readyState,
+                title: document.title,
+                bodyPresent: !!document.body,
+                bodyTextLength: document.body ? document.body.innerText.length : 0,
+                flutterViewPresent: !!document.querySelector('flt-glass-pane, flutter-view, flt-scene-host')
+              })
+            ''').then((value) {
+              _appendFlutterWebPreviewDiagnostic('فحص صفحة WebView: $value');
+              if (mounted) {
+                setState(() => _webPreviewStatus = 'تم تحميل صفحة المعاينة داخل WebView');
+              }
+            }).catchError((Object error) {
+              _appendFlutterWebPreviewDiagnostic('تعذر فحص DOM بعد التحميل: $error');
+            }));
           },
           onWebResourceError: (error) {
             if (mounted && error.isForMainFrame == true) {
@@ -625,7 +714,19 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             }
           },
         ));
-      await controller.loadRequest(Uri.parse(url));
+      await controller.setOnConsoleMessage((message) {
+        if (!mounted) return;
+        final diagnostic =
+            'JavaScript ${message.level.name}: ${message.message}';
+        _appendFlutterWebPreviewDiagnostic(diagnostic);
+        if (message.level == JavaScriptLogLevel.error) {
+          setState(() {
+            _webPreviewStatus =
+                'خطأ JavaScript داخل Flutter Web؛ راجع سجل التشخيص.';
+          });
+        }
+      });
+      await _loadFreshFlutterPreview(controller, url);
       if (!mounted) {
         await _localBuildRunner.pauseWebPreview();
         return;
@@ -687,8 +788,25 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           onPageStarted: (_) {
             if (mounted) setState(() => _webPreviewStatus = 'جارٍ تحميل المعاينة...');
           },
-          onPageFinished: (_) {
-            if (mounted) setState(() => _webPreviewStatus = 'المعاينة تعمل');
+          onPageFinished: (pageUrl) {
+            if (!mounted) return;
+            setState(() => _webPreviewStatus = 'تم تحميل صفحة المعاينة؛ جارٍ فحص واجهة Flutter...');
+            unawaited(controller.runJavaScriptReturningResult(r'''
+              JSON.stringify({
+                readyState: document.readyState,
+                title: document.title,
+                bodyPresent: !!document.body,
+                bodyTextLength: document.body ? document.body.innerText.length : 0,
+                flutterViewPresent: !!document.querySelector('flt-glass-pane, flutter-view, flt-scene-host')
+              })
+            ''').then((value) {
+              _appendFlutterWebPreviewDiagnostic('فحص صفحة WebView: $value');
+              if (mounted) {
+                setState(() => _webPreviewStatus = 'تم تحميل صفحة المعاينة داخل WebView');
+              }
+            }).catchError((Object error) {
+              _appendFlutterWebPreviewDiagnostic('تعذر فحص DOM بعد التحميل: $error');
+            }));
           },
           onWebResourceError: (error) {
             if (mounted && error.isForMainFrame == true) {
@@ -696,7 +814,19 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             }
           },
         ));
-      await controller.loadRequest(Uri.parse(url));
+      await controller.setOnConsoleMessage((message) {
+        if (!mounted) return;
+        final diagnostic =
+            'JavaScript ${message.level.name}: ${message.message}';
+        _appendFlutterWebPreviewDiagnostic(diagnostic);
+        if (message.level == JavaScriptLogLevel.error) {
+          setState(() {
+            _webPreviewStatus =
+                'خطأ JavaScript داخل Flutter Web؛ راجع سجل التشخيص.';
+          });
+        }
+      });
+      await _loadFreshFlutterPreview(controller, url);
       if (!mounted) {
         await _localBuildRunner.stopWebPreview();
         await _localBuildRunner.removeStagedProject(stagedPath);
