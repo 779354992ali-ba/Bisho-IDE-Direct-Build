@@ -4062,21 +4062,12 @@ class MainActivity : FlutterActivity() {
         // live outside filesDir and are never traversed or deleted here.
         removeOwned(File(filesRoot, "bisho-local-builds"), filesRoot)
 
-        // Gradle and Pub data are reproducible downloads. Keep gradle.properties and
-        // the small Bisho helper scripts so the next build can recreate its caches.
-        val regenerableHomePaths = listOf(
-            ".gradle/caches",
-            ".gradle/daemon",
-            ".gradle/native",
-            ".gradle/kotlin",
-            ".gradle/workers",
-            ".gradle/notifications",
-            ".gradle/wrapper/dists",
-            ".pub-cache"
-        )
-        for (relative in regenerableHomePaths) {
-            removeOwned(File(home, relative), home)
-        }
+        // Dependency/tool downloads are intentionally persistent. Never remove
+        // Gradle distributions/caches, Pub packages, Maven artifacts, wrapper files,
+        // or Bisho's build-home configuration during routine cleanup. These may be
+        // expensive or impossible to recreate while offline. The whole home directory
+        // is therefore excluded from this cleaner; only app-owned disposable staging
+        // and scratch data below is eligible for deletion.
 
         // PRoot scratch and the generated DNS overlay are recreated on demand.
         for (name in listOf("bisho-proot-tmp", "bisho-local-build-network")) {
@@ -4115,7 +4106,7 @@ class MainActivity : FlutterActivity() {
             "success" to true,
             "freedBytes" to freedBytes,
             "removedItems" to removedItems,
-            "message" to "تم تنظيف مخلفات البناء القابلة لإعادة الإنشاء. بقي المحرك وملفات إثباته سليمة."
+            "message" to "تم تنظيف الملفات المؤقتة فقط. حُفظت جميع حزم Pub وذاكرة Gradle وتوزيعاته وإعدادات البناء والمحرك وملفات إثباته."
         )
     }
 
