@@ -10910,6 +10910,124 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     }
   }
 
+  Future<void> _renameLspSymbol() async {
+    final uri = _lspDocumentUri;
+    final position = _currentLanguageServerPosition();
+    if (uri == null || position == null || !_languageServer.isRunning) return;
+    final nameController = TextEditingController();
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('إعادة تسمية الرمز'),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'الاسم الجديد',
+            hintText: 'اكتب اسماً صالحاً للمعرّف',
+          ),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(nameController.text.trim()),
+            child: const Text('إعادة التسمية'),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    if (!mounted || newName == null || newName.isEmpty) return;
+    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(newName)) {
+      _showLspMessage('استخدم اسماً يبدأ بحرف أو _ ويحتوي على أحرف وأرقام فقط.');
+      return;
+    }
+    try {
+      final result = await _languageServer.rename(
+        uri: uri,
+        line: position.$1,
+        character: position.$2,
+        newName: newName,
+      );
+      final changes = result['changes'];
+      List<dynamic>? edits;
+      if (changes is Map) {
+        if (changes.length != 1 || !changes.containsKey(uri)) {
+          throw const FormatException(
+            'إعادة التسمية عبر عدة ملفات غير مفعّلة بعد؛ لم تُطبّق أي تغييرات.',
+          );
+        }
+        final raw = changes[uri];
+        if (raw is List) edits = raw;
+      } else {
+        final documentChanges = result['documentChanges'];
+        if (documentChanges is List) {
+          if (documentChanges.length != 1 || documentChanges.first is! Map) {
+            throw const FormatException(
+              'تتضمن إعادة التسمية تغييرات متعددة الملفات؛ لم تُطبّق أي تغييرات.',
+            );
+          }
+          final documentEdit = documentChanges.first as Map;
+          final document = documentEdit['textDocument'];
+          if (document is! Map || document['uri']?.toString() != uri) {
+            throw const FormatException('رفض تطبيق تعديل خارج الملف المفتوح.');
+          }
+          final raw = documentEdit['edits'];
+          if (raw is List) edits = raw;
+        }
+      }
+      if (edits == null || edits.isEmpty) {
+        _showLspMessage('لم يُرجع خادم اللغة تغييرات لإعادة التسمية.');
+        return;
+      }
+      final controller = widget.tab.controller;
+      final before = controller.text;
+      final parsed = <({int start, int end, String text})>[];
+      for (final raw in edits) {
+        if (raw is! Map || raw['range'] is! Map) continue;
+        final range = raw['range'] as Map;
+        final start = _lspOffsetForPosition(before, range['start']);
+        final end = _lspOffsetForPosition(before, range['end']);
+        final text = raw['newText']?.toString();
+        if (text == null || end < start) continue;
+        parsed.add((start: start, end: end, text: text));
+      }
+      if (parsed.isEmpty) {
+        _showLspMessage('لم توجد تعديلات صالحة داخل الملف الحالي.');
+        return;
+      }
+      final ascending = parsed.toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
+      for (var i = 1; i < ascending.length; i++) {
+        if (ascending[i].start < ascending[i - 1].end) {
+          throw const FormatException('تداخلت تعديلات إعادة التسمية؛ أُلغيت العملية.');
+        }
+      }
+      final selection = controller.selection;
+      var updated = before;
+      for (final edit in parsed.toList()..sort((a, b) => b.start.compareTo(a.start))) {
+        updated = updated.replaceRange(edit.start, edit.end, edit.text);
+      }
+      controller.value = TextEditingValue(
+        text: updated,
+        selection: selection.isValid
+            ? TextSelection(
+                baseOffset: selection.baseOffset.clamp(0, updated.length).toInt(),
+                extentOffset: selection.extentOffset.clamp(0, updated.length).toInt(),
+              )
+            : TextSelection.collapsed(offset: updated.length),
+      );
+      widget.tab.isSaved = false;
+      _showLspMessage('تمت إعادة تسمية الرمز في الملف المفتوح.');
+    } catch (error) {
+      _showLspMessage('تعذرت إعادة تسمية الرمز: $error');
+    }
+  }
+
   void _onLanguageServerNotification(Map<String, Object?> message) {
     if (message['method'] == '\$/bisho/serverExited') {
       unawaited(_handleUnexpectedLanguageServerExit(message['params']));
@@ -11653,6 +11771,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                   case 'lsp_format':
                     unawaited(_formatWithLanguageServer());
                     break;
+                  case 'lsp_rename':
+                    unawaited(_renameLspSymbol());
+                    break;
                 }
               },
               itemBuilder: (context) => [
@@ -11780,6 +11901,14 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                       Icon(Icons.auto_fix_high_rounded, size: 20),
                       SizedBox(width: 12),
                       Text('تنسيق عبر خادم اللغة'),
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'lsp_rename',
+                    child: Row(children: [
+                      Icon(Icons.drive_file_rename_outline_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('إعادة تسمية الرمز'),
                     ]),
                   ),
                 ],
