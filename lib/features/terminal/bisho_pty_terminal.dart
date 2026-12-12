@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_pty/flutter_pty.dart';
 import 'package:xterm2/xterm.dart';
+import 'package:xterm2/flutter.dart';
 
 const MethodChannel _terminalPtyChannel = MethodChannel('com.bisho.ide/terminal_shell');
 
