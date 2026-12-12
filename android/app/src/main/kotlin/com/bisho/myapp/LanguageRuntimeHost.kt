@@ -140,6 +140,24 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         if (id == "haskell") {
             val probe = "printf 'main = print (6*7)\\n' > /tmp/bisho-haskell-verify.hs && runghc /tmp/bisho-haskell-verify.hs | grep -qx 42"
+        if (id == "dart") {
+            val dartSource = "/tmp/bisho-dart-verify.dart"
+            val dartHome = "$prefix/tmp/home"
+            val dartCache = "$prefix/tmp/pub-cache"
+            val probe = "mkdir -p " + quote(dartHome) + " " + quote(dartCache) +
+                " && printf 'void main() { print(6 * 7); }\\n' > " + quote(dartSource) +
+                " && export DART_SDK=" + quote(prefix) +
+                " && export PATH=" + quote("$prefix/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin") +
+                " && export HOME=" + quote(dartHome) +
+                " && export PUB_CACHE=" + quote(dartCache) +
+                " && export DART_SUPPRESS_ANALYTICS=true" +
+                " && " + quote("$prefix/bin/dart") + " " + quote(dartSource) + " | grep -qx 42"
+            val compile = run(probe, 2, ensureApkState = false)
+            if (compile.first != 0) {
+                saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
+                throw IllegalStateException("فشل اختبار ترجمة وتشغيل Dart على الجهاز.\\n${compile.second.takeLast(5000)}")
+            }
+        }
             val compile = run(probe, 2, ensureApkState = false)
             if (compile.first != 0) {
                 saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
