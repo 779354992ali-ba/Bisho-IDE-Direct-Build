@@ -1185,8 +1185,8 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
                   ),
           ),
           const Divider(height: 1, color: Color(0x14FFFFFF)),
-          _quickBar(),
-          Padding(
+          if (!_ptyMode) _quickBar(),
+          if (!_ptyMode) Padding(
             padding: const EdgeInsets.fromLTRB(10, 5, 6, 6),
             child: Row(
               children: [
