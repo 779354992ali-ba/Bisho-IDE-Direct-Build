@@ -83,6 +83,8 @@ import 'core/services/editor_extension_manifest.dart';
 import 'core/services/editor_bracket_matcher.dart';
 import 'core/services/editor_completion_engine.dart';
 import 'core/services/editor_code_formatter.dart';
+import 'core/services/on_demand_language_server_client.dart';
+import 'core/services/linux_workspace_coordinator.dart';
 import 'core/services/editor_command_palette.dart';
 import 'core/services/editor_symbol_insert.dart';
 import 'core/services/workspace_metrics.dart';
@@ -7037,6 +7039,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 onPreview: openLanguagePreview,
                 onFlutterPreview: openFlutterPreview,
                 hasProject: projectUri != null,
+                projectUri: projectUri,
+                projectName: projectName,
                 explorerInitiallyVisible: explorerVisible,
                 buildExplorer: buildExplorer,
                 onExplorerVisibilityChanged: (visible) {
@@ -10322,6 +10326,8 @@ class EditorFullScreenScreen extends StatefulWidget {
     required this.onPreview,
     required this.onFlutterPreview,
     required this.hasProject,
+    required this.projectUri,
+    required this.projectName,
     required this.explorerInitiallyVisible,
     required this.buildExplorer,
     required this.onExplorerVisibilityChanged,
@@ -10338,6 +10344,8 @@ class EditorFullScreenScreen extends StatefulWidget {
   final Future<void> Function() onPreview;
   final void Function() onFlutterPreview;
   final bool hasProject;
+  final String? projectUri;
+  final String projectName;
   final bool explorerInitiallyVisible;
   final Widget Function() buildExplorer;
   final ValueChanged<bool> onExplorerVisibilityChanged;
