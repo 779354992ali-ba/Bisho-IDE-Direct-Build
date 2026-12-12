@@ -179,15 +179,23 @@ class MainActivity : FlutterActivity() {
                         val bytes = call.argument<ByteArray>("bytes")
                         if (sessionId.isNullOrBlank() || bytes == null) {
                             result.error("INVALID_ARGUMENT", "بيانات رسالة خادم اللغة غير صالحة.", null)
-                        } else try {
-                            result.success(languageServerProcesses.write(sessionId, bytes))
-                        } catch (error: Exception) {
-                            result.error("LSP_WRITE_FAILED", error.message, null)
+                        } else executeBackgroundTask {
+                            try {
+                                val written = languageServerProcesses.write(sessionId, bytes)
+                                runOnUiThread { result.success(written) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.error("LSP_WRITE_FAILED", error.message, null) }
+                            }
                         }
                     }
                     "stop" -> {
                         val sessionId = call.argument<String>("sessionId")
-                        result.success(!sessionId.isNullOrBlank() && languageServerProcesses.stop(sessionId))
+                        if (sessionId.isNullOrBlank()) {
+                            result.success(false)
+                        } else executeBackgroundTask {
+                            val stopped = try { languageServerProcesses.stop(sessionId) } catch (_: Exception) { false }
+                            runOnUiThread { result.success(stopped) }
+                        }
                     }
                     else -> result.notImplemented()
                 }
