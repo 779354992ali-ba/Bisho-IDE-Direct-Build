@@ -72,6 +72,10 @@ class LspMessageFramer {
   void reset() => _buffer.clear();
 }
 
+typedef LspWorkspaceEditHandler = Future<bool> Function(
+  Map<String, Object?> workspaceEdit,
+);
+
 /// One-at-a-time LSP client over the app's native PRoot process bridge.
 ///
 /// The native bridge transports raw bytes; terminal rendering and ANSI parsing
@@ -102,6 +106,40 @@ class OnDemandLanguageServerClient {
   String? _serverId;
   Map<String, Object?>? _workspaceFolder;
   bool _disposed = false;
+  LspWorkspaceEditHandler? _workspaceEditHandler;
+
+  /// Enables workspace/applyEdit only when the editor supplies a validated,
+  /// rollback-capable persistence handler.
+  set workspaceEditHandler(LspWorkspaceEditHandler? handler) {
+    _workspaceEditHandler = handler;
+  }
+
+  bool get canApplyWorkspaceEdits => _workspaceEditHandler != null;
+
+  Future<Map<String, Object?>> applyWorkspaceEdit(
+    Map<String, Object?> params,
+  ) async {
+    final edit = params['edit'];
+    final handler = _workspaceEditHandler;
+    if (edit is! Map || handler == null) {
+      return <String, Object?>{
+        'applied': false,
+        'failureReason': 'Workspace edit handler is unavailable.',
+      };
+    }
+    try {
+      final applied = await handler(edit.cast<String, Object?>());
+      return <String, Object?>{
+        'applied': applied,
+        if (!applied) 'failureReason': 'The editor rejected the workspace edit.',
+      };
+    } catch (error) {
+      return <String, Object?>{
+        'applied': false,
+        'failureReason': error.toString(),
+      };
+    }
+  }
 
   static String _workspaceName(String path) {
     final segments = path.split('/').where((part) => part.isNotEmpty).toList();
@@ -247,7 +285,7 @@ class OnDemandLanguageServerClient {
             'formatting': <String, Object?>{},
           },
           'workspace': <String, Object?>{
-            'applyEdit': false,
+            'applyEdit': canApplyWorkspaceEdits,
             'workspaceFolders': true,
             'configuration': true,
           },
@@ -516,10 +554,9 @@ class OnDemandLanguageServerClient {
             : <Map<String, Object?>>[_workspaceFolder!];
         break;
       case 'workspace/applyEdit':
-        result = <String, Object?>{
-          'applied': false,
-          'failureReason': 'Bisho IDE client-side workspace edits are not enabled yet.',
-        };
+        result = await applyWorkspaceEdit(
+          params is Map ? params.cast<String, Object?>() : const <String, Object?>{},
+        );
         break;
       case 'client/registerCapability':
       case 'client/unregisterCapability':
