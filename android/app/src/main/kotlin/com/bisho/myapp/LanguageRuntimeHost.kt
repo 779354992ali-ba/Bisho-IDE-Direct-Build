@@ -1292,6 +1292,24 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val home = File(context.filesDir, "bisho-linux-home").canonicalFile
         if (!home.exists() && !home.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد HOME الخاص بـ Linux.")
+        // Keep shell exports between commands in this staged project session.
+        // Each terminal workspace receives an isolated state file, so tabs do not
+        // overwrite each other's environment. State lives outside the project and
+        // is never copied back by the project's sync operation.
+        val shellSessions = File(home, ".bisho/sessions").canonicalFile
+        if (!shellSessions.path.startsWith(home.path + File.separator)) {
+            throw SecurityException("مسار حالة جلسة Linux خارج HOME الآمن.")
+        }
+        if (!shellSessions.exists() && !shellSessions.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة حالة جلسات Linux.")
+        }
+        val sessionKey = MessageDigest.getInstance("SHA-256")
+            .digest(project.path.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val shellState = File(shellSessions, "$sessionKey.exports").canonicalFile
+        if (!shellState.path.startsWith(shellSessions.path + File.separator)) {
+            throw SecurityException("ملف حالة جلسة Linux غير آمن.")
+        }
         val guestHome = File(root, "home/bisho").canonicalFile
         if (!guestHome.path.startsWith(root.path + File.separator)) throw SecurityException("مسار HOME خارج Alpine.")
         if (!guestHome.exists() && !guestHome.mkdirs()) throw IllegalStateException("تعذر إنشاء نقطة ربط HOME داخل Alpine.")
@@ -1313,8 +1331,15 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             listOf("$base/usr/bin", "$base/bin", "$base/usr/lib/jvm/java-17-openjdk/bin",
                 "$base/usr/lib/go/bin", "$base/kotlinc/bin").joinToString(":")
         }.joinToString(":")
-        val script = "cd " + q(workingDirectory) + " || exit 125; " +
+        val statePath = q(shellState.absolutePath)
+        val stateTempPath = q(shellState.absolutePath + ".tmp")
+        val script = "if [ -r " + statePath + " ]; then . " + statePath + "; fi; " +
+            "cd " + q(workingDirectory) + " || exit 125; " +
             commandText + "; __bisho_rc=\$?; " +
+            // Persist exported variables atomically for the next command in this
+            // terminal workspace. Non-exported shell locals are intentionally not
+            // serialized; secrets remain in app-private storage, never in project files.
+            "export -p > " + stateTempPath + " && mv -f " + stateTempPath + " " + statePath + "; " +
             "printf '\\n__BISHO_SHELL_CWD__=%s\\n' \"\$PWD\"; exit \$__bisho_rc"
         // Keep every PRoot bind option paired with its source path. Inserting
         // options at a fixed index split the existing "-b" pairs and made PRoot
