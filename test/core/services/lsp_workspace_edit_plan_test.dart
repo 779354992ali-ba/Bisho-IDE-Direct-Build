@@ -156,6 +156,35 @@ void main() {
       );
     });
 
+    test('rejects two edits starting at the same offset', () {
+      expect(
+        () => LspWorkspaceEditPlan.create(
+          workspaceContents: const {firstUri: 'abcdef'},
+          workspaceEdit: {
+            'changes': {
+              firstUri: [
+                {
+                  'range': {
+                    'start': {'line': 0, 'character': 1},
+                    'end': {'line': 0, 'character': 1},
+                  },
+                  'newText': 'x',
+                },
+                {
+                  'range': {
+                    'start': {'line': 0, 'character': 1},
+                    'end': {'line': 0, 'character': 3},
+                  },
+                  'newText': 'y',
+                },
+              ],
+            },
+          },
+        ),
+        throwsFormatException,
+      );
+    });
+
     test('rejects invalid positions and ambiguous dual payloads', () {
       expect(
         () => LspWorkspaceEditPlan.create(
