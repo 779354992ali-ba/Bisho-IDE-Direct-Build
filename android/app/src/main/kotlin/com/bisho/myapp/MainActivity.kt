@@ -124,6 +124,7 @@ class MainActivity : FlutterActivity() {
     @Volatile private var buildEventSink: EventChannel.EventSink? = null
     private val backgroundTaskCount = AtomicInteger(0)
     private val terminalBackgroundSessions = mutableSetOf<String>()
+    private val terminalCpuAwakeSessions = mutableSetOf<String>()
     @Volatile private var keepAliveWhileBackgrounded = false
     private var pendingEngineArchivePicker: MethodChannel.Result? = null
     private val engineArchivePickerRequestCode = 48127
@@ -174,14 +175,44 @@ class MainActivity : FlutterActivity() {
                             synchronized(terminalBackgroundSessions) {
                                 if (enabled && terminalBackgroundSessions.add(sessionId)) {
                                     try {
-                                        beginBackgroundWork(keepCpuAwake = true)
+                                        beginBackgroundWork()
                                         result.success(true)
                                     } catch (error: Exception) {
                                         terminalBackgroundSessions.remove(sessionId)
                                         result.success(false)
                                     }
                                 } else if (!enabled && terminalBackgroundSessions.remove(sessionId)) {
-                                    endBackgroundWork(keepCpuAwake = true)
+                                    endBackgroundWork()
+                                    result.success(true)
+                                } else {
+                                    result.success(true)
+                                }
+                            }
+                        }
+                    }
+                    "setTerminalCpuAwake" -> {
+                        val sessionId = call.argument<String>("sessionId")
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        if (sessionId.isNullOrBlank()) {
+                            result.success(false)
+                        } else {
+                            synchronized(terminalCpuAwakeSessions) {
+                                if (enabled && terminalCpuAwakeSessions.add(sessionId)) {
+                                    try {
+                                        startService(Intent(this, BishoBackgroundService::class.java).apply {
+                                            action = BishoBackgroundService.ACTION_KEEP_CPU_AWAKE
+                                        })
+                                        result.success(true)
+                                    } catch (error: Exception) {
+                                        terminalCpuAwakeSessions.remove(sessionId)
+                                        result.success(false)
+                                    }
+                                } else if (!enabled && terminalCpuAwakeSessions.remove(sessionId)) {
+                                    try {
+                                        startService(Intent(this, BishoBackgroundService::class.java).apply {
+                                            action = BishoBackgroundService.ACTION_ALLOW_CPU_SLEEP
+                                        })
+                                    } catch (_: Exception) { }
                                     result.success(true)
                                 } else {
                                     result.success(true)
