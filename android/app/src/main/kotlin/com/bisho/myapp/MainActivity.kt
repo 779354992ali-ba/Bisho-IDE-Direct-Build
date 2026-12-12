@@ -182,6 +182,21 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "ptyConfig" -> {
+                        val workspace = call.argument<String>("workspacePath")
+                        val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
+                        if (workspace.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "مساحة مشروع Linux غير محددة."))
+                        } else executeBackgroundTask {
+                            try {
+                                val config = languageRuntimeHost.terminalPtyConfig(workspace, cwd)
+                                runOnUiThread { result.success(mapOf("success" to true) + config) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(mapOf("success" to false,
+                                    "message" to (error.message ?: "تعذر تجهيز جلسة PTY."))) }
+                            }
+                        }
+                    }
                     "runCommand" -> {
                         val command = call.argument<String>("command")
                         val workspace = call.argument<String>("workspacePath")
