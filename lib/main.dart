@@ -78,6 +78,7 @@ import 'core/services/editor_editing_assist.dart';
 import 'core/services/editor_line_actions.dart';
 import 'core/services/editor_text_navigation.dart';
 import 'core/services/editor_syntax_diagnostics.dart';
+import 'core/services/editor_lsp_completion.dart';
 import 'core/services/editor_lsp_diagnostics.dart';
 import 'core/services/editor_diagnostic_navigation.dart';
 import 'core/services/editor_extension_manifest.dart';
@@ -10985,28 +10986,10 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         character: character,
       );
       if (!mounted || sequence != _lspCompletionSequence) return;
-      final rawItems = result['items'] ?? result['value'];
-      final suggestions = <String>[];
-      if (rawItems is List) {
-        for (final raw in rawItems) {
-          if (raw is! Map) continue;
-          final item = raw.cast<Object?, Object?>();
-          final label = item['label']?.toString();
-          final insertText = item['insertText']?.toString();
-          final textEdit = item['textEdit'];
-          final editedText = textEdit is Map ? textEdit['newText']?.toString() : null;
-          final rawValue = (insertText != null && insertText.isNotEmpty)
-              ? insertText
-              : (editedText != null && editedText.isNotEmpty ? editedText : label);
-          final value = rawValue
-              ?.replaceAll(RegExp(r'\$\{\d+:([^}]+)\}'), r'$1')
-              .replaceAll(RegExp(r'\$\d+'), '');
-          if (value != null && value.trim().isNotEmpty && !suggestions.contains(value)) {
-            suggestions.add(value);
-            if (suggestions.length >= 8) break;
-          }
-        }
-      }
+      final suggestions = EditorLspCompletion.candidates(
+        result,
+        maximumResults: 8,
+      );
       setState(() => _lspSuggestions = suggestions);
     } catch (_) {
       if (mounted && sequence == _lspCompletionSequence) {
