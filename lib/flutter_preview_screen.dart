@@ -32,6 +32,7 @@ import 'features/tools/ide_tool_sheets.dart';
 class FlutterPreviewScreen extends StatefulWidget {
   final String projectName;
   final String? projectUri;
+  final bool autoRunAndroid;
   final SafFileService safFiles;
   final Future<void> Function() onPickProject;
   final String? Function() projectUriProvider;
@@ -41,6 +42,7 @@ class FlutterPreviewScreen extends StatefulWidget {
     super.key,
     this.projectName = 'لا يوجد مشروع',
     required this.projectUri,
+    this.autoRunAndroid = false,
     required this.safFiles,
     required this.onPickProject,
     required this.projectUriProvider,
@@ -190,9 +192,25 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _projectUri = widget.projectUri;
     _projectName = widget.projectName;
     _repoController.text = _projectName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
-    _checkProject();
-    _inspectLocalBuildEnvironment();
-    _restoreFlutterWebPreview();
+    if (widget.autoRunAndroid) {
+      // A project-level Run request targets the native Android app. Wait for
+      // both project validation and the verified local build environment
+      // before starting the APK build/install flow.
+      Future.wait<void>([
+        _checkProject(),
+        _inspectLocalBuildEnvironment(),
+      ]).then((_) {
+        if (mounted) _startLocalBuild(installAfterBuild: true);
+      }).catchError((Object error) {
+        if (mounted) {
+          _showMessage('تعذر تجهيز تشغيل Flutter على Android: $error');
+        }
+      });
+    } else {
+      _checkProject();
+      _inspectLocalBuildEnvironment();
+      _restoreFlutterWebPreview();
+    }
     _loadGitHubSession();
     _restoreLocalBuildMode();
     _restoreRemoteBuildSettings();
@@ -2386,10 +2404,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             const Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('البناء المحلي', style: TextStyle(
+                Text('معاينة Android الأصلية', style: TextStyle(
                     color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
                 SizedBox(height: 3),
-                Text('إنشاء APK على الهاتف مباشرة',
+                Text('بناء APK وتثبيته وتشغيله على الهاتف',
                     style: TextStyle(color: _muted, fontSize: 10)),
               ],
             )),
@@ -2617,7 +2635,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
                   ? () => _startLocalBuild(installAfterBuild: true)
                   : null,
               icon: const Icon(Icons.install_mobile_rounded),
-              label: const Text('بناء وتثبيت وتشغيل تطبيق Flutter'),
+              label: const Text('تشغيل تطبيق Flutter على Android (بناء وتثبيت)'),
             ),
           ),
           const Padding(
@@ -3053,12 +3071,13 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             )),
             const SizedBox(height: 12),
             if (_selectedBuildTab == 0) ...[
-              _buildFlutterWebPreviewPanel(),
+              // Native Android is the primary Flutter preview target. Web is
+              // kept as an optional preview for projects that support it.
+              _buildLocalBuildPanel(),
               const SizedBox(height: 12),
+              _buildFlutterWebPreviewPanel(),
             ],
             _buildModeTabs(),
-            const SizedBox(height: 12),
-            if (_selectedBuildTab == 0) _buildLocalBuildPanel(),
             const SizedBox(height: 12),
             if (_selectedBuildTab == 1) ...[
             _panel(child: Column(
@@ -3295,8 +3314,8 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
             ],
             const SizedBox(height: 12),
             _panel(child: const Text(
-              'المعاينة المباشرة تشغّل نسخة Flutter Web داخل التطبيق، وتزامن الملفات المحفوظة عند الضغط على Hot Reload. '
-              'المشاريع التي تعتمد على إضافات Android أصلية أو لا تدعم Web تحتاج إلى بناء APK وتثبيته لمعاينتها.',
+              'معاينة Android الأصلية تبني APK من المشروع ثم تفتح مثبت Android؛ بعد موافقتك يحاول Bisho IDE تشغيل التطبيق تلقائيًا. '
+              'معاينة Flutter Web اختيارية للمشاريع التي تدعم Web، ولا تستبدل تشغيل تطبيق Android.',
               style: TextStyle(color: _muted, fontSize: 12, height: 1.6),
             )),
           ],

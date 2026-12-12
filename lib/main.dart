@@ -5873,7 +5873,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         : 'تم نسخ الكود كاملاً');
   }
 
-  Future<void> openFlutterPreview() async {
+  Future<void> openFlutterPreview({bool autoRunAndroid = false}) async {
     try {
       // Hot Reload mirrors the SAF project tree. Persist open editor buffers first
       // so the preview receives the latest saved source, not stale disk contents.
@@ -5894,6 +5894,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         builder: (_) => FlutterPreviewScreen(
           projectName: projectName,
           projectUri: projectUri,
+          autoRunAndroid: autoRunAndroid,
           safFiles: safFiles,
           onPickProject: openProjectFolder,
           projectUriProvider: () => projectUri,
@@ -5954,33 +5955,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       );
 
       if (target.kind == ProjectRunTargetKind.flutter) {
-        // Flutter is an Android application project, not an embeddable HTML
-        // document. Building an APK is currently a separate, explicit step;
-        // never silently redirect a Preview request into the build workspace.
-        final continueToBuild = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('معاينة مشروع Flutter'),
-            content: const Text(
-              'تم اكتشاف مشروع Flutter بنجاح. لا يمكن عرض واجهة Flutter داخل معاينة HTML مباشرة؛ '
-              'يجب تجهيز تطبيق Android أولاً. هل تريد فتح أدوات بناء Flutter الآن؟',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('ليس الآن'),
-              ),
-              FilledButton.icon(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                icon: const Icon(Icons.build_rounded),
-                label: const Text('فتح أدوات البناء'),
-              ),
-            ],
-          ),
-        );
-        if (continueToBuild == true && mounted) {
-          openFlutterPreview();
-        }
+        // Flutter projects are routed to the dedicated preview workspace.
+        // It exposes native Android build/install/run as the primary path and
+        // Flutter Web as an optional second path; never send Android projects
+        // through the HTML preview.
+        await openFlutterPreview(autoRunAndroid: true);
         return;
       }
 
