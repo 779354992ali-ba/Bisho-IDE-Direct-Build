@@ -10632,6 +10632,8 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   String? _lspDocumentUri;
   String? _lspLeaseProjectUri;
   int _lspDocumentVersion = 1;
+  int _lspDocumentSyncSequence = 0;
+  Future<void> _lspDocumentSyncQueue = Future<void>.value();
   int _lspCompletionSequence = 0;
   int _lspDocumentSwitchSequence = 0;
   bool _lspStarting = false;
@@ -10912,17 +10914,35 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   Future<void> _syncLanguageServerDocument(String source) async {
     final uri = _lspDocumentUri;
     if (uri == null || !_languageServer.isRunning) return;
-    _lspDocumentVersion++;
-    try {
+
+    // Serialize full-document changes. A slow platform-channel write must not
+    // allow an older buffer snapshot to overtake a newer LSP document version.
+    final version = ++_lspDocumentVersion;
+    final sequence = ++_lspDocumentSyncSequence;
+    final pending = _lspDocumentSyncQueue.then((_) async {
+      if (!mounted ||
+          !_languageServer.isRunning ||
+          uri != _lspDocumentUri ||
+          sequence != _lspDocumentSyncSequence) {
+        return;
+      }
       await _languageServer.didChange(
         uri: uri,
-        version: _lspDocumentVersion,
+        version: version,
         text: source,
       );
+      if (!mounted ||
+          !_languageServer.isRunning ||
+          uri != _lspDocumentUri ||
+          sequence != _lspDocumentSyncSequence) {
+        return;
+      }
       await _requestLanguageServerCompletion(source);
-    } catch (_) {
-      // Keep local completion and structural diagnostics available on LSP failure.
-    }
+    });
+    _lspDocumentSyncQueue = pending.catchError((Object _) {
+      // Preserve the queue after a transient transport failure.
+    });
+    await _lspDocumentSyncQueue;
   }
 
   Future<void> _requestLanguageServerCompletion(String source) async {
