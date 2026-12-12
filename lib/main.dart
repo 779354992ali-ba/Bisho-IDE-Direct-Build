@@ -86,6 +86,7 @@ import 'core/services/editor_code_formatter.dart';
 import 'core/services/on_demand_language_server_client.dart';
 import 'core/services/lsp_workspace_edit_plan.dart';
 import 'core/services/lsp_workspace_edit_transaction.dart';
+import 'core/services/lsp_workspace_uri_resolver.dart';
 import 'core/services/language_server_catalog.dart';
 import 'core/services/linux_workspace_coordinator.dart';
 import 'core/services/editor_command_palette.dart';
@@ -1507,22 +1508,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         },
         maxEntries: 5000,
       );
-      // LSP uses the staged virtual workspace URI, while SAF uses opaque
-      // content/document URIs. Resolve only through the trusted relative path.
-      final parsedTarget = Uri.tryParse(targetUri);
-      const workspacePrefix = '/workspace/project/';
-      if (parsedTarget == null ||
-          parsedTarget.scheme != 'file' ||
-          !parsedTarget.path.startsWith(workspacePrefix)) {
-        showMessage('رفض فتح موقع خارج مساحة عمل المشروع.');
-        return;
-      }
-      final relativePath = parsedTarget.path.substring(workspacePrefix.length);
-      final pathSegments = relativePath.split('/');
-      if (relativePath.isEmpty ||
-          pathSegments.any((part) =>
-              part.isEmpty || part == '.' || part == '..' || part.contains('\\'))) {
-        showMessage('مسار الملف الذي أعاده خادم اللغة غير صالح.');
+      // Resolve the staged LSP URI only through the trusted project tree.
+      final relativePath = LspWorkspaceUriResolver.relativePathFor(targetUri);
+      if (relativePath == null) {
+        showMessage('رفض فتح موقع خارج مساحة عمل المشروع أو بمسار غير صالح.');
         return;
       }
       _SafTreeEntry? entry;
