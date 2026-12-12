@@ -121,16 +121,25 @@ class OnDemandLanguageServerClient {
       _handleNativeEvent,
       onError: (Object error, StackTrace stack) => _failPending(error),
     );
-    final result = await _methodChannel.invokeMapMethod<String, Object?>(
-      'start',
-      <String, Object?>{
-        'serverId': serverId,
-        'workspacePath': workspacePath,
-        'workingDirectory': workingDirectory,
-      },
-    );
+    Map<String, Object?>? result;
+    try {
+      result = await _methodChannel.invokeMapMethod<String, Object?>(
+        'start',
+        <String, Object?>{
+          'serverId': serverId,
+          'workspacePath': workspacePath,
+          'workingDirectory': workingDirectory,
+        },
+      );
+    } catch (_) {
+      _starting = false;
+      _earlyEvents.clear();
+      rethrow;
+    }
     final sessionId = result?['sessionId']?.toString();
     if (sessionId == null || sessionId.isEmpty) {
+      _starting = false;
+      _earlyEvents.clear();
       throw StateError('Native LSP process did not return a session id.');
     }
     _sessionId = sessionId;
