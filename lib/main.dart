@@ -1507,9 +1507,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         },
         maxEntries: 5000,
       );
-      final entry = tree.where(
-        (item) => item.uri == targetUri && !item.isDir,
-      ).firstOrNull;
+      _SafTreeEntry? entry;
+      for (final item in tree) {
+        if (item.uri == targetUri && !item.isDir) {
+          entry = item;
+          break;
+        }
+      }
       if (entry == null) {
         showMessage('رفض فتح موقع غير موجود داخل المشروع.');
         return;
