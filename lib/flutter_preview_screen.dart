@@ -32,6 +32,7 @@ import 'features/tools/ide_tool_sheets.dart';
 class FlutterPreviewScreen extends StatefulWidget {
   final String projectName;
   final String? projectUri;
+  final bool autoRunAndroid;
   final SafFileService safFiles;
   final Future<void> Function() onPickProject;
   final String? Function() projectUriProvider;
@@ -41,6 +42,7 @@ class FlutterPreviewScreen extends StatefulWidget {
     super.key,
     this.projectName = 'لا يوجد مشروع',
     required this.projectUri,
+    this.autoRunAndroid = false,
     required this.safFiles,
     required this.onPickProject,
     required this.projectUriProvider,
@@ -190,9 +192,21 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
     _projectUri = widget.projectUri;
     _projectName = widget.projectName;
     _repoController.text = _projectName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
-    _checkProject();
-    _inspectLocalBuildEnvironment();
-    _restoreFlutterWebPreview();
+    if (widget.autoRunAndroid) {
+      // A project-level Run request targets the native Android app. Wait for
+      // both project validation and the verified local build environment
+      // before starting the APK build/install flow.
+      Future.wait<void>([
+        _checkProject(),
+        _inspectLocalBuildEnvironment(),
+      ]).then((_) {
+        if (mounted) _startLocalBuild(installAfterBuild: true);
+      });
+    } else {
+      _checkProject();
+      _inspectLocalBuildEnvironment();
+      _restoreFlutterWebPreview();
+    }
     _loadGitHubSession();
     _restoreLocalBuildMode();
     _restoreRemoteBuildSettings();
