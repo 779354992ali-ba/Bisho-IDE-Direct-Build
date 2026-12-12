@@ -25,14 +25,14 @@
 - Shared workspace coordinator: terminal sessions and LSP reuse one staged project copy, with leases preventing either side from deleting a workspace still in use.
 - Exact SAF document-to-relative-path resolution for nested files.
 - Fullscreen editor IntelliSense toggle, explicit on-demand startup, document synchronization, LSP completion suggestions, and combined structural/LSP diagnostics.
-- LSP hover, signature help, same-file go-to-definition, references listing, formatting, and symbol rename routed through the validated multi-file SAF WorkspaceEdit transaction. Rename results affecting several project files are preflighted and persisted with rollback; external paths, unsupported resource operations, stale versions, and unsafe edits remain rejected.
+- LSP hover, signature help, go-to-definition across project files, clickable references navigation, formatting, and symbol rename routed through the validated multi-file SAF WorkspaceEdit transaction. Navigation resolves target URIs against the trusted SAF project tree, opens only the selected text file, applies the returned UTF-16 line/column, and rejects files outside the project or files larger than 1 MB. Rename results affecting several project files are preflighted and persisted with rollback; external paths, unsupported resource operations, stale versions, and unsafe edits remain rejected.
 - Unit tests cover UTF-8 lengths, partial frames, concatenated frames, frame-size limits, catalog selection, and resource policy. The no-APK static validation workflow runs Flutter analysis and tests only.
 
 ## Remaining work before this is user-ready
 
 1. Add the verified optional package manager with pinned versions, ARM64 checksums, accurate download-size/free-space checks, cancellation, shared storage, and safe uninstall.
 2. Validate Dart Analysis Server through the existing Dart runtime; validate optional servers individually only after their packages are available.
-3. Add integration tests for SAF URI mapping, unopened-file loading, rollback, and editor-buffer synchronization; synchronize successful WorkspaceEdit results back to open LSP documents; complete cross-file go-to-definition and reference navigation.
+3. Add integration tests for SAF URI mapping, unopened-file loading, rollback, and editor-buffer synchronization; synchronize successful WorkspaceEdit results back to open LSP documents; validate cross-file navigation and UTF-16 cursor placement on a real Android SAF provider.
 4. Run static analysis and unit tests, then the final Android build and real ARM64 device tests only after all development work is complete.
 
 ## Important boundary
