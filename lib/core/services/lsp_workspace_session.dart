@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-
 import 'on_demand_language_server_client.dart';
 
 /// Binds editor documents (SAF URIs) to the already-staged Linux project copy.
@@ -82,7 +80,13 @@ class LspWorkspaceSession {
         ..languageId = languageId
         ..text = text
         ..version++;
-      if (client.isRunning) await _sendOpen(existing);
+      if (client.isRunning) {
+        await client.didChange(
+          uri: existing.uri,
+          version: existing.version,
+          text: existing.text,
+        );
+      }
       return;
     }
     final document = _OpenLspDocument(
@@ -111,8 +115,8 @@ class LspWorkspaceSession {
         version: document.version,
         text: document.text,
       ).catchError((Object error) {
-        _diagnostics.add(<String, Object?>{
-          'method': '$/bisho/transportError',
+        if (!_disposed) _diagnostics.add(<String, Object?>{
+          'method': '\\$/bisho/transportError',
           'params': <String, Object?>{'message': error.toString()},
         });
       }));
@@ -242,7 +246,13 @@ class LspWorkspaceSession {
       final params = message['params'];
       if (params is Map) {
         final uri = params['uri']?.toString();
-        final document = _documents.values.where((item) => item.uri == uri).firstOrNull;
+        _OpenLspDocument? document;
+        for (final candidate in _documents.values) {
+          if (candidate.uri == uri) {
+            document = candidate;
+            break;
+          }
+        }
         if (document != null) {
           _diagnostics.add(<String, Object?>{
             'uri': uri,
@@ -251,8 +261,8 @@ class LspWorkspaceSession {
           });
         }
       }
-    } else if (message['method'] == '$/bisho/stderr' ||
-        message['method'] == '$/bisho/transportError') {
+    } else if (message['method'] == '\\$/bisho/stderr' ||
+        message['method'] == '\\$/bisho/transportError') {
       _diagnostics.add(message);
     }
   }
