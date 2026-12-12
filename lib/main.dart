@@ -1569,7 +1569,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       // Leave the old fullscreen editor before mounting the selected tab's
       // controller in a new fullscreen route.
       if (Navigator.of(context).canPop()) Navigator.of(context).pop();
-      await Future<void>.delayed(const Duration(milliseconds: 280));
+      await Future<void>.delayed(const Duration(milliseconds: 420));
       if (mounted && !_editorFullScreen && tabs.isNotEmpty) {
         _openEditorFullScreen();
       }
