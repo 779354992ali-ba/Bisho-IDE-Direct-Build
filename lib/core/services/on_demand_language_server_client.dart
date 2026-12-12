@@ -169,6 +169,12 @@ class OnDemandLanguageServerClient {
               },
             },
             'hover': <String, Object?>{'contentFormat': <String>['markdown', 'plaintext']},
+            'signatureHelp': <String, Object?>{
+              'signatureInformation': <String, Object?>{
+                'documentationFormat': <String>['markdown', 'plaintext'],
+              },
+            },
+            'documentSymbol': <String, Object?>{'hierarchicalDocumentSymbolSupport': true},
             'publishDiagnostics': <String, Object?>{'relatedInformation': true},
             'definition': <String, Object?>{'linkSupport': true},
             'references': <String, Object?>{},
@@ -290,6 +296,51 @@ class OnDemandLanguageServerClient {
       request('textDocument/definition', <String, Object?>{
         'textDocument': <String, Object?>{'uri': uri},
         'position': <String, Object?>{'line': line, 'character': character},
+      });
+
+  Future<Map<String, Object?>> signatureHelp({
+    required String uri,
+    required int line,
+    required int character,
+  }) =>
+      request('textDocument/signatureHelp', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri},
+        'position': <String, Object?>{'line': line, 'character': character},
+      });
+
+  Future<Map<String, Object?>> references({
+    required String uri,
+    required int line,
+    required int character,
+    bool includeDeclaration = true,
+  }) =>
+      request('textDocument/references', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri},
+        'position': <String, Object?>{'line': line, 'character': character},
+        'context': <String, Object?>{'includeDeclaration': includeDeclaration},
+      });
+
+  Future<Map<String, Object?>> rename({
+    required String uri,
+    required int line,
+    required int character,
+    required String newName,
+  }) =>
+      request('textDocument/rename', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri},
+        'position': <String, Object?>{'line': line, 'character': character},
+        'newName': newName,
+      });
+
+  Future<Map<String, Object?>> documentSymbols(String uri) =>
+      request('textDocument/documentSymbol', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri},
+      });
+
+  Future<void> didSave(String uri, {String? text}) =>
+      notify('textDocument/didSave', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri},
+        if (text != null) 'text': text,
       });
 
   Future<Map<String, Object?>> formatting({
@@ -426,18 +477,29 @@ class OnDemandLanguageServerClient {
 
   Future<void> stop() async {
     final sessionId = _sessionId;
+    if (sessionId != null) {
+      try {
+        await request('shutdown', const <String, Object?>{})
+            .timeout(const Duration(seconds: 3));
+        await notify('exit', const <String, Object?>{});
+      } catch (_) {
+        // Continue with native termination if the server is unresponsive.
+      }
+      try {
+        await _methodChannel.invokeMethod<bool>(
+          'stop',
+          <String, Object?>{'sessionId': sessionId},
+        );
+      } catch (_) {
+        // Process cleanup is also enforced when the Flutter engine detaches.
+      }
+    }
     _sessionId = null;
     _serverId = null;
     _starting = false;
     _earlyEvents.clear();
     _framer.reset();
     _failPending(StateError('Language server stopped.'));
-    if (sessionId != null) {
-      await _methodChannel.invokeMethod<bool>(
-        'stop',
-        <String, Object?>{'sessionId': sessionId},
-      );
-    }
   }
 
   Future<void> dispose() async {
