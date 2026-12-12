@@ -1483,6 +1483,90 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   /// Applies server-initiated edits to trusted files in the active SAF project.
   /// Open tabs use their in-memory text (including unsaved edits); unopened
   /// targets are read lazily and only when the server actually requests them.
+  Future<void> _navigateToLspLocation(
+    String targetUri,
+    int line,
+    int character,
+  ) async {
+    try {
+      final rootUri = projectUri;
+      if (rootUri == null || targetUri.isEmpty) {
+        showMessage('لا يمكن فتح موقع خارج المشروع الحالي.');
+        return;
+      }
+      final root = await safFiles.getItem(rootUri);
+      if (root == null || !root.isDir) {
+        showMessage('تعذر الوصول إلى مجلد المشروع.');
+        return;
+      }
+      final tree = await collectSubtree(
+        root,
+        ignoredDirectories: const <String>{
+          '.git', '.dart_tool', '.idea', '.gradle', 'build',
+          'node_modules', '.venv', 'venv', '__pycache__',
+        },
+        maxEntries: 5000,
+      );
+      final entry = tree.where(
+        (item) => item.uri == targetUri && !item.isDir,
+      ).firstOrNull;
+      if (entry == null) {
+        showMessage('رفض فتح موقع غير موجود داخل المشروع.');
+        return;
+      }
+
+      var tabIndex = tabs.indexWhere((tab) => tab.fileUri == targetUri);
+      if (tabIndex < 0) {
+        final bytes = await safFiles.readFile(targetUri);
+        if (bytes.length > 1024 * 1024) {
+          showMessage('الملف أكبر من حد الفتح الآمن للتنقل الذكي (1 MB).');
+          return;
+        }
+        final source = utf8.decode(bytes, allowMalformed: false);
+        final extension = LanguageEngineManager.extensionOf(entry.name);
+        final tab = createTab(
+          fileName: entry.name,
+          language: detectLanguage(extension),
+          code: source,
+          fileUri: entry.uri,
+          parentUri: entry.parentUri,
+          isSaved: true,
+        );
+        setState(() {
+          tabs.add(tab);
+          tabIndex = tabs.length - 1;
+          activeIndex = tabIndex;
+        });
+      } else {
+        setState(() => activeIndex = tabIndex);
+      }
+
+      final tab = tabs[tabIndex];
+      final lines = tab.controller.text.split('\\n');
+      final safeLine = line.clamp(0, lines.length - 1).toInt();
+      final safeCharacter = character.clamp(0, lines[safeLine].length).toInt();
+      var offset = 0;
+      for (var i = 0; i < safeLine; i++) {
+        offset += lines[i].length + 1;
+      }
+      offset += safeCharacter;
+      tab.controller.selection = TextSelection.collapsed(offset: offset);
+      tab.selectionBaseOffset = offset;
+      tab.selectionExtentOffset = offset;
+      await saveTabStateSilently();
+
+      // Leave the old fullscreen editor before mounting the selected tab's
+      // controller in a new fullscreen route.
+      if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+      await Future<void>.delayed(const Duration(milliseconds: 280));
+      if (mounted && !_editorFullScreen && tabs.isNotEmpty) {
+        _openEditorFullScreen();
+      }
+    } catch (error) {
+      showMessage('تعذر فتح موضع الرمز: $error');
+    }
+  }
+
   Future<bool> _applyLspWorkspaceEditToOpenTabs(
     Map<String, Object?> workspaceEdit,
   ) async {
