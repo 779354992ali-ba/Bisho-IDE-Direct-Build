@@ -114,7 +114,19 @@ internal class LanguageServerProcessManager(
             ?: throw IllegalStateException("مجلد جلسة خادم اللغة غير متاح.")
         val environment = (config["environment"] as? Map<*, *>)?.entries?.associate {
             it.key.toString() to it.value.toString()
-        } ?: throw IllegalStateException("بيئة تشغيل PRoot غير متاحة.")
+        }?.toMutableMap() ?: throw IllegalStateException("بيئة تشغيل PRoot غير متاحة.")
+        when (serverId) {
+            "pyright", "typescript-language-server" ->
+                environment["NODE_OPTIONS"] = "--max-old-space-size=384"
+            "gopls" -> {
+                environment["GOMAXPROCS"] = "2"
+                environment["GOMEMLIMIT"] = "384MiB"
+            }
+            "rust-analyzer" -> {
+                environment["RA_LOG"] = "error"
+                environment["RUST_BACKTRACE"] = "0"
+            }
+        }
         val probe = try {
             ProcessBuilder(
                 listOf(executable) + arguments + listOf(
