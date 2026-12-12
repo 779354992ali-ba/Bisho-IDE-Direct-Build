@@ -201,6 +201,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
         _inspectLocalBuildEnvironment(),
       ]).then((_) {
         if (mounted) _startLocalBuild(installAfterBuild: true);
+      }).catchError((Object error) {
+        if (mounted) {
+          _showMessage('تعذر تجهيز تشغيل Flutter على Android: $error');
+        }
       });
     } else {
       _checkProject();
