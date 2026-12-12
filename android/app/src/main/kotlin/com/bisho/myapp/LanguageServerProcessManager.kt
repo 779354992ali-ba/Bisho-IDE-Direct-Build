@@ -1,6 +1,5 @@
 package com.bisho.myapp
 
-import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import io.flutter.plugin.common.EventChannel
@@ -16,7 +15,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  * It deliberately bypasses the interactive terminal and never parses rendered terminal text.
  */
 internal class LanguageServerProcessManager(
-    private val context: Context,
     private val runtimeHost: LanguageRuntimeHost
 ) {
     private data class Session(
