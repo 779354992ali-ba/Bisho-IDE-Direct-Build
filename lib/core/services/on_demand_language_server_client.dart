@@ -467,7 +467,7 @@ class OnDemandLanguageServerClient {
       final exitMessage = map['message']?.toString() ??
           'Language server exited (code ${map['code'] ?? 'unknown'}).';
       final stderr = _stderrBuffer.toString().trim();
-      final detail = stderr.isEmpty ? exitMessage : '$exitMessage\\n$stderr';
+      final detail = stderr.isEmpty ? exitMessage : '$exitMessage\n$stderr';
       _failPending(StateError(detail));
       _sessionId = null;
       _serverId = null;
