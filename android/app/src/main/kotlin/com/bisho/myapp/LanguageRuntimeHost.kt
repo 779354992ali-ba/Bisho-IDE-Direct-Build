@@ -1314,7 +1314,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         val passwdText = passwdSource.readText()
         val uid = android.os.Process.myUid()
-        val gid = android.os.Process.myGid()
+        val gid = Os.getgid()
         val passwdRows = passwdText.lineSequence().filter { it.isNotBlank() }
             .map { it.split(':') }.toList()
         val uidRow = passwdRows.firstOrNull { it.size >= 7 && it[2] == uid.toString() }
