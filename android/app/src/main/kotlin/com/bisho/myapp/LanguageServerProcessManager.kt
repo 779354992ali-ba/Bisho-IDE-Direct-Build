@@ -234,6 +234,7 @@ internal class LanguageServerProcessManager(
                     val count = stream.read(buffer)
                     if (count < 0) break
                     if (count == 0) continue
+                    sessions[sessionId]?.lastActivityMillis?.set(System.currentTimeMillis())
                     emit(mapOf(
                         "sessionId" to sessionId,
                         "type" to channel,
