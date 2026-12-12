@@ -50,6 +50,27 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
     unawaited(_start());
   }
 
+  Future<void> _shutdownPty() async {
+    final pty = _pty;
+    if (pty != null) {
+      pty.kill();
+      try {
+        await pty.exitCode.timeout(const Duration(seconds: 3));
+      } catch (_) {
+        // Continue cleanup after the bounded wait; the OS reaps the killed child.
+      }
+      _pty = null;
+    }
+    final tempDir = _sessionTempDir;
+    _sessionTempDir = null;
+    if (tempDir != null) {
+      await _terminalPtyChannel.invokeMethod<bool>(
+        'cleanupPty',
+        {'sessionTempDir': tempDir},
+      ).catchError((Object _) => false);
+    }
+  }
+
   Future<void> _start() async {
     try {
       final config = await _terminalPtyChannel.invokeMapMethod<String, dynamic>(
@@ -139,11 +160,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
   @override
   void dispose() {
     _outputSubscription?.cancel();
-    _pty?.kill();
-    final tempDir = _sessionTempDir;
-    if (tempDir != null) {
-      unawaited(_terminalPtyChannel.invokeMethod<bool>('cleanupPty', {'sessionTempDir': tempDir}).catchError((Object _) => false));
-    }
+    unawaited(_shutdownPty());
     _terminal.dispose();
     super.dispose();
   }
