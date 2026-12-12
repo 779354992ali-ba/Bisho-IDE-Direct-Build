@@ -1305,8 +1305,32 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             !Os.access(launcher.absolutePath, OsConstants.X_OK)) {
             throw IllegalStateException("مشغل PRoot الأصلي غير متاح داخل APK.")
         }
+        // Provide a per-PTY passwd overlay so Android's app UID resolves to
+        // the intended Linux account. Never edit the shared Alpine rootfs.
+        val passwdSource = File(root, "etc/passwd").canonicalFile
+        if (!passwdSource.path.startsWith(root.path + File.separator) ||
+            !passwdSource.isFile || java.nio.file.Files.isSymbolicLink(passwdSource.toPath())) {
+            throw IllegalStateException("ملف مستخدمي Alpine غير متاح لإنشاء هوية جلسة الطرفية.")
+        }
+        val passwdText = passwdSource.readText()
+        val uid = android.os.Process.myUid()
+        val gid = android.os.Process.myGid()
+        val passwdRows = passwdText.lineSequence().filter { it.isNotBlank() }
+            .map { it.split(':') }.toList()
+        val uidRow = passwdRows.firstOrNull { it.size >= 7 && it[2] == uid.toString() }
+        val nameRow = passwdRows.firstOrNull { it.isNotEmpty() && it[0] == "bisho" }
+        if ((uidRow != null && uidRow[0] != "bisho") ||
+            (nameRow != null && nameRow.size >= 4 && nameRow[2] != uid.toString())) {
+            throw IllegalStateException("تعارض في هوية مستخدم Bisho داخل Alpine؛ لم يتم تغيير ملفات النظام.")
+        }
+        val passwdOverlay = File(sessionTemp, "bisho-passwd")
+        val passwdContent = if (uidRow != null) passwdText else {
+            passwdText.trimEnd() + "\nbisho:x:$uid:$gid:Bisho:/home/bisho:/bin/sh\n"
+        }
+        passwdOverlay.writeText(passwdContent)
         val args = mutableListOf("-r", root.absolutePath,
             "-b", sessionTemp.absolutePath + ":/tmp",
+            "-b", passwdOverlay.absolutePath + ":/etc/passwd",
             "-b", project.absolutePath + ":/workspace/project",
             "-b", home.absolutePath + ":/home/bisho")
         for (hostPath in listOf("/dev", "/proc")) {
