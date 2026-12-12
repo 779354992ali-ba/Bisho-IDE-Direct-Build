@@ -2356,10 +2356,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
             const Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('معاينة Android الأصلية', style: TextStyle(
+                Text('البناء المحلي عبر محرك ARM64', style: TextStyle(
                     color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
                 SizedBox(height: 3),
-                Text('تجميع APK محلياً عبر محرك ARM64',
+                Text('تجميع APK مباشرة على الهاتف',
                     style: TextStyle(color: _muted, fontSize: 10)),
               ],
             )),
