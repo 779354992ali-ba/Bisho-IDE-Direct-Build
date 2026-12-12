@@ -35,6 +35,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
   String? _sessionTempDir;
   StreamSubscription<String>? _outputSubscription;
   bool _starting = true;
+  bool _sessionExited = false;
   String? _failure;
   double _fontSize = 13;
   String _themeName = 'Midnight';
@@ -313,7 +314,11 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
         if (mounted) setState(() => _failure = 'انقطع تدفق الطرفية: $error');
       });
       unawaited(pty.exitCode.then((code) {
+        unawaited(_terminalPtyChannel.invokeMethod<bool>(
+          'setTerminalKeepScreenOn', {'enabled': false},
+        ).catchError((Object _) => false));
         if (mounted) {
+          setState(() => _sessionExited = true);
           _terminal.write('\r\n\x1b[90m[انتهت جلسة Linux: exit $code]\x1b[0m\r\n');
           setState(() {});
         }
@@ -330,7 +335,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
 
   void _send(String value) {
     final pty = _pty;
-    if (pty == null) return;
+    if (pty == null || _sessionExited) return;
     pty.write(Uint8List.fromList(utf8.encode(value)));
   }
 
@@ -348,7 +353,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
             backgroundColor: const Color(0xFF151B2C),
             visualDensity: VisualDensity.compact,
           ),
-          onPressed: _pty == null ? null : () => _send(value),
+          onPressed: _pty == null || _sessionExited ? null : () => _send(value),
           child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
         ),
       ),
@@ -375,9 +380,9 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
             child: Row(children: [
               const Icon(Icons.terminal, color: Color(0xFF7DD3FC), size: 17),
               const SizedBox(width: 5),
-              const Expanded(child: Text('Linux PTY · Alpine ARM64',
+              Expanded(child: Text(_sessionExited ? 'انتهت جلسة Linux · Alpine ARM64' : 'Linux PTY · Alpine ARM64',
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))),
+                style: TextStyle(color: _sessionExited ? const Color(0xFFFCA5A5) : Colors.white, fontSize: 10, fontWeight: FontWeight.w700))),
               IconButton(
                 tooltip: 'نسخ المحدد',
                 visualDensity: VisualDensity.compact,
