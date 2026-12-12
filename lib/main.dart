@@ -10994,13 +10994,14 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   Future<void> _goToLspDefinition() async {
     final uri = _lspDocumentUri;
     final position = _currentLanguageServerPosition();
-    if (uri == null || position == null) return;
+    if (uri == null || position == null || !_languageServer.isRunning) return;
     try {
       final result = await _languageServer.definition(
         uri: uri,
         line: position.$1,
         character: position.$2,
       );
+      if (!mounted) return;
       final raw = result['value'] ?? result;
       final location = raw is List
           ? (raw.isEmpty ? null : raw.first)
@@ -11009,16 +11010,18 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         _showLspMessage('لم يعثر خادم اللغة على تعريف لهذا الرمز.');
         return;
       }
-      final targetUri = (location['uri'] ?? location['targetUri'])?.toString();
-      final range = location['targetSelectionRange'] ?? location['range'];
-      if (targetUri == uri && range is Map) {
-        _setCursor(_lspOffsetForPosition(
-          widget.tab.controller.text,
-          range['start'],
-        ));
-      } else if (targetUri != null) {
-        _showLspMessage('تم العثور على التعريف في ملف آخر؛ فتح الملفات المرتبطة سيضاف في المرحلة التالية.');
+      final targetUri =
+          (location['uri'] ?? location['targetUri'])?.toString();
+      final range =
+          location['targetSelectionRange'] ?? location['range'];
+      final start = range is Map ? range['start'] : null;
+      if (targetUri == null || start is! Map) {
+        _showLspMessage('أعاد خادم اللغة موقع تعريف غير صالح.');
+        return;
       }
+      final line = (start['line'] as num?)?.toInt() ?? 0;
+      final character = (start['character'] as num?)?.toInt() ?? 0;
+      await widget.onNavigateToLspLocation(targetUri, line, character);
     } catch (error) {
       _showLspMessage('تعذر الانتقال إلى التعريف: $error');
     }
@@ -11027,43 +11030,71 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   Future<void> _showLspReferences() async {
     final uri = _lspDocumentUri;
     final position = _currentLanguageServerPosition();
-    if (uri == null || position == null) return;
+    if (uri == null || position == null || !_languageServer.isRunning) return;
     try {
       final result = await _languageServer.references(
         uri: uri,
         line: position.$1,
         character: position.$2,
       );
+      if (!mounted) return;
       final raw = result['value'] ?? result['references'];
       if (raw is! List || raw.isEmpty) {
         _showLspMessage('لم يعثر خادم اللغة على مراجع لهذا الرمز.');
         return;
       }
-      final locations = raw.whereType<Map>().map((location) {
-        final targetUri = location['uri']?.toString() ?? '';
-        final range = location['range'];
+      final locations = <({String uri, int line, int character})>[];
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final targetUri = item['uri']?.toString();
+        final range = item['range'];
         final start = range is Map ? range['start'] : null;
-        final line = start is Map ? ((start['line'] as num?)?.toInt() ?? 0) + 1 : 0;
-        return '$targetUri · السطر $line';
-      }).toList();
-      if (!mounted) return;
+        if (targetUri == null || targetUri.isEmpty || start is! Map) continue;
+        locations.add((
+          uri: targetUri,
+          line: (start['line'] as num?)?.toInt() ?? 0,
+          character: (start['character'] as num?)?.toInt() ?? 0,
+        ));
+      }
+      if (locations.isEmpty) {
+        _showLspMessage('لم يُرجع خادم اللغة مواقع مراجع قابلة للفتح.');
+        return;
+      }
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         builder: (sheetContext) => SafeArea(
           child: SizedBox(
-            height: MediaQuery.of(sheetContext).size.height * .55,
+            height: MediaQuery.of(sheetContext).size.height * .62,
             child: ListView(
               padding: const EdgeInsets.all(14),
               children: [
-                Text('المراجع (${locations.length})',
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(
+                  'المراجع (${locations.length})',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
                 const SizedBox(height: 10),
-                for (final location in locations)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: SelectableText(location,
-                      style: const TextStyle(fontSize: 12)),
+                for (var index = 0; index < locations.length; index++)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.code_rounded),
+                    title: Text(
+                      locations[index].uri.split('/').last,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      'السطر ${locations[index].line + 1} · العمود ${locations[index].character + 1}',
+                    ),
+                    onTap: () {
+                      final location = locations[index];
+                      Navigator.of(sheetContext).pop();
+                      widget.onNavigateToLspLocation(
+                        location.uri,
+                        location.line,
+                        location.character,
+                      );
+                    },
                   ),
               ],
             ),
