@@ -11390,11 +11390,16 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     }
     if (message['method'] != 'textDocument/publishDiagnostics') return;
     final params = message['params'];
-    if (params is! Map || params['uri']?.toString() != _lspDocumentUri) return;
+    final documentUri = _lspDocumentUri;
+    if (params is! Map ||
+        documentUri == null ||
+        params['uri']?.toString() != documentUri) {
+      return;
+    }
 
     final converted = EditorLspDiagnostics.parse(
       params: params,
-      documentUri: _lspDocumentUri!,
+      documentUri: documentUri,
       currentVersion: _lspDocumentVersion,
       source: widget.tab.controller.text,
     );
