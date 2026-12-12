@@ -1353,7 +1353,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "arguments" to args,
             "environment" to mapOf(
                 "HOME" to "/home/bisho", "USER" to "bisho", "LOGNAME" to "bisho",
-                "TMPDIR" to "/tmp", "PATH" to runtimePath + ":/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "TMPDIR" to "/tmp", "PATH" to runtimePath + ":/home/bisho/.bisho/language-servers/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                 "LD_LIBRARY_PATH" to libraryPath, "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" to "1",
                 "PROOT_TMP_DIR" to sessionTemp.absolutePath, "BISHO_PROOT_TMPDIR" to sessionTemp.absolutePath,
                 "TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8"
