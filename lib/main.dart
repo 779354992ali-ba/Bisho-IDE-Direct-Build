@@ -82,7 +82,6 @@ import 'core/services/editor_diagnostic_navigation.dart';
 import 'core/services/editor_extension_manifest.dart';
 import 'core/services/editor_bracket_matcher.dart';
 import 'core/services/editor_completion_engine.dart';
-import 'core/services/editor_symbol_index.dart';
 import 'core/services/editor_code_formatter.dart';
 import 'core/services/editor_command_palette.dart';
 import 'core/services/editor_symbol_insert.dart';
