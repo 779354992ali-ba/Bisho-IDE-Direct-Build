@@ -19,13 +19,16 @@ class LspWorkspaceEditTransaction {
     required Map<String, String> originalContents,
     required LspWorkspaceDocumentStore store,
   }) async {
+    // Validate every rollback snapshot before the first persistent write.
+    for (final entry in plan.updatedContents.entries) {
+      if (!originalContents.containsKey(entry.key)) {
+        throw StateError('Missing rollback snapshot for ${entry.key}.');
+      }
+    }
     final attempted = <String>[];
     try {
       for (final entry in plan.updatedContents.entries) {
-        final original = originalContents[entry.key];
-        if (original == null) {
-          throw StateError('Missing rollback snapshot for ${entry.key}.');
-        }
+        final original = originalContents[entry.key]!;
         if (original == entry.value) continue;
         // Add before writing: a provider can modify a document and then throw.
         attempted.add(entry.key);
