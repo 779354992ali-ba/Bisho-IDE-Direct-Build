@@ -10,6 +10,21 @@ void main() {
       expect(LanguageServerCatalog.forLanguage('unknown'), isNull);
     });
 
+    test('declares shared runtime prerequisites instead of per-project runtimes', () {
+      expect(
+        LanguageServerCatalog.forLanguage('Dart')!.requiredRuntimePackIds,
+        contains('dart'),
+      );
+      expect(
+        LanguageServerCatalog.forLanguage('Python')!.requiredRuntimePackIds,
+        containsAll(<String>['python', 'node']),
+      );
+      expect(
+        LanguageServerCatalog.forLanguage('TypeScript')!.requiredRuntimePackIds,
+        contains('node'),
+      );
+    });
+
     test('does not bundle server binaries in catalog metadata', () {
       for (final profile in LanguageServerCatalog.profiles) {
         expect(profile.probeCommand, isNotEmpty);
