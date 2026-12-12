@@ -123,6 +123,7 @@ class MainActivity : FlutterActivity() {
     @Volatile private var engineActivationAwaitingProbe: Boolean = false
     @Volatile private var buildEventSink: EventChannel.EventSink? = null
     private val backgroundTaskCount = AtomicInteger(0)
+    private val terminalBackgroundSessions = mutableSetOf<String>()
     @Volatile private var keepAliveWhileBackgrounded = false
     private var pendingEngineArchivePicker: MethodChannel.Result? = null
     private val engineArchivePickerRequestCode = 48127
@@ -164,6 +165,30 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/terminal_shell")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "setTerminalBackgroundKeepAlive" -> {
+                        val sessionId = call.argument<String>("sessionId")
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        if (sessionId.isNullOrBlank()) {
+                            result.success(false)
+                        } else {
+                            synchronized(terminalBackgroundSessions) {
+                                if (enabled && terminalBackgroundSessions.add(sessionId)) {
+                                    try {
+                                        beginBackgroundWork(keepCpuAwake = true)
+                                        result.success(true)
+                                    } catch (error: Exception) {
+                                        terminalBackgroundSessions.remove(sessionId)
+                                        result.success(false)
+                                    }
+                                } else if (!enabled && terminalBackgroundSessions.remove(sessionId)) {
+                                    endBackgroundWork(keepCpuAwake = true)
+                                    result.success(true)
+                                } else {
+                                    result.success(true)
+                                }
+                            }
+                        }
+                    }
                     "setTerminalKeepScreenOn" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: false
                         runOnUiThread {
