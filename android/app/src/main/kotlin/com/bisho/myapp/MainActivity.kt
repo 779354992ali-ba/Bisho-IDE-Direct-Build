@@ -139,6 +139,11 @@ class MainActivity : FlutterActivity() {
         LanguageServerProcessManager(languageRuntimeHost)
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        try { languageServerProcesses.stopAll() } catch (_: Exception) { }
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "$localBuildChannel/events")
