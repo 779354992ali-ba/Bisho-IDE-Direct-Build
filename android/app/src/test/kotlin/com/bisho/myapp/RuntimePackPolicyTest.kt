@@ -21,7 +21,7 @@ class RuntimePackPolicyTest {
     @Test
     fun allPublishedPackIdsHaveAnApprovedCommand() {
         val ids = listOf(
-            "python", "node", "java", "php", "ruby", "go", "rust",
+            "python", "dart", "node", "java", "php", "ruby", "go", "rust",
             "clang", "lua", "perl", "bash", "dotnet", "kotlin"
         )
 
