@@ -6,6 +6,7 @@ import android.system.Os
 import android.system.OsConstants
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
@@ -1276,6 +1277,12 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalArgumentException("مجلد العمل غير موجود داخل Alpine: $workingDirectory")
         }
         if (!temp.exists() && !temp.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد PRoot المؤقت.")
+        // Each PTY receives an isolated PRoot scratch directory; concurrent tabs
+        // must never share PRoot's internal temporary files.
+        val sessionTemp = File(temp, "pty-${UUID.randomUUID()}").canonicalFile
+        if (!sessionTemp.path.startsWith(temp.path + File.separator) || !sessionTemp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة PTY المؤقتة المعزولة.")
+        }
         val home = File(context.filesDir, "bisho-linux-home").canonicalFile
         if (!home.exists() && !home.mkdirs()) throw IllegalStateException("تعذر إنشاء HOME الخاص بـ Linux.")
         val guestWorkspace = File(root, "workspace/project").canonicalFile
@@ -1291,7 +1298,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             throw IllegalStateException("مشغل PRoot الأصلي غير متاح داخل APK.")
         }
         val args = mutableListOf("-r", root.absolutePath,
-            "-b", temp.absolutePath + ":/tmp",
+            "-b", sessionTemp.absolutePath + ":/tmp",
             "-b", project.absolutePath + ":/workspace/project",
             "-b", home.absolutePath + ":/home/bisho")
         for (hostPath in listOf("/dev", "/proc")) {
@@ -1310,15 +1317,27 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         return mapOf(
             "executable" to launcher.absolutePath,
+            "sessionTempDir" to sessionTemp.absolutePath,
             "arguments" to args,
             "environment" to mapOf(
                 "HOME" to "/home/bisho", "USER" to "bisho", "LOGNAME" to "bisho",
                 "TMPDIR" to "/tmp", "PATH" to runtimePath + ":/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                 "LD_LIBRARY_PATH" to libraryPath, "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" to "1",
-                "PROOT_TMP_DIR" to temp.absolutePath, "BISHO_PROOT_TMPDIR" to temp.absolutePath,
+                "PROOT_TMP_DIR" to sessionTemp.absolutePath, "BISHO_PROOT_TMPDIR" to sessionTemp.absolutePath,
                 "TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8"
             )
         )
+    }
+
+    /** Remove only a PTY scratch directory created under the private runtime temp root. */
+    fun cleanupTerminalPty(sessionTempDirectory: String): Boolean {
+        val tempRoot = temp.canonicalFile
+        val sessionTemp = File(sessionTempDirectory).canonicalFile
+        if (!sessionTemp.path.startsWith(tempRoot.path + File.separator) ||
+            !sessionTemp.name.startsWith("pty-")) {
+            throw SecurityException("مسار تنظيف PTY غير آمن.")
+        }
+        return !sessionTemp.exists() || sessionTemp.deleteRecursively()
     }
 
     fun executeShellCommand(
