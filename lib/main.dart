@@ -10375,6 +10375,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   int _lspDocumentVersion = 1;
   int _lspCompletionSequence = 0;
   bool _lspStarting = false;
+  bool _stoppingLanguageServer = false;
   String? _lspStatus;
 
   @override
@@ -10520,7 +10521,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       await _requestLanguageServerCompletion(widget.tab.controller.text);
       _showLspMessage('تم تشغيل IntelliSense باستخدام خادم ${widget.tab.language}.');
     } catch (error) {
+      _stoppingLanguageServer = true;
       await _languageServer.stop();
+      _stoppingLanguageServer = false;
       final leaseUri = _lspLeaseProjectUri;
       _lspLeaseProjectUri = null;
       _lspDocumentUri = null;
@@ -10662,6 +10665,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   }
 
   Future<void> _handleUnexpectedLanguageServerExit(Object? params) async {
+    if (_stoppingLanguageServer || _lspLeaseProjectUri == null) return;
     final projectUri = _lspLeaseProjectUri;
     _lspLeaseProjectUri = null;
     _lspDocumentUri = null;
@@ -10695,11 +10699,13 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   }
 
   Future<void> _stopLanguageIntelligence() async {
+    _stoppingLanguageServer = true;
     final uri = _lspDocumentUri;
     if (uri != null && _languageServer.isRunning) {
       try { await _languageServer.didClose(uri); } catch (_) { }
     }
     try { await _languageServer.stop(); } catch (_) { }
+    _stoppingLanguageServer = false;
     await _lspNotificationSubscription?.cancel();
     _lspNotificationSubscription = null;
     final projectUri = _lspLeaseProjectUri;
