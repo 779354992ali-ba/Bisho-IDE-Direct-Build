@@ -140,7 +140,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        try { languageServerProcesses.stopAll() } catch (_: Exception) { }
+        try { languageServerProcesses.shutdown() } catch (_: Exception) { }
+        languageServerExecutor.shutdown()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
