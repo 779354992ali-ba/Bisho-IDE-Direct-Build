@@ -10521,16 +10521,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       await _requestLanguageServerCompletion(widget.tab.controller.text);
       _showLspMessage('تم تشغيل IntelliSense باستخدام خادم ${widget.tab.language}.');
     } catch (error) {
-      _stoppingLanguageServer = true;
-      await _languageServer.stop();
-      _stoppingLanguageServer = false;
-      final leaseUri = _lspLeaseProjectUri;
-      _lspLeaseProjectUri = null;
-      _lspDocumentUri = null;
-      if (leaseUri != null) {
-        await LinuxWorkspaceCoordinator.instance.releaseLanguageServer(leaseUri);
-      }
-      if (mounted) setState(() => _lspStatus = null);
+      await _stopLanguageIntelligence();
       _showLspMessage('تعذر تشغيل IntelliSense: $error');
     } finally {
       if (mounted) setState(() => _lspStarting = false);
@@ -10674,6 +10665,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     if (projectUri != null) {
       await LinuxWorkspaceCoordinator.instance.releaseLanguageServer(projectUri);
     }
+    _stoppingLanguageServer = false;
     if (mounted) {
       setState(() {
         _lspStatus = 'توقف خادم التحليل';
@@ -10705,7 +10697,6 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       try { await _languageServer.didClose(uri); } catch (_) { }
     }
     try { await _languageServer.stop(); } catch (_) { }
-    _stoppingLanguageServer = false;
     await _lspNotificationSubscription?.cancel();
     _lspNotificationSubscription = null;
     final projectUri = _lspLeaseProjectUri;
