@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import java.util.concurrent.atomic.AtomicReference
