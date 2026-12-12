@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import 'language_server_catalog.dart';
+
 /// Encodes and incrementally decodes Language Server Protocol JSON-RPC frames.
 class LspMessageFramer {
   LspMessageFramer({this.maxMessageBytes = 4 * 1024 * 1024});
@@ -107,6 +109,22 @@ class OnDemandLanguageServerClient {
   bool get isRunning => _sessionId != null;
   String? get serverId => _serverId;
   Stream<Map<String, Object?>> get notifications => _notifications.stream;
+
+  Future<void> startForLanguage({
+    required String language,
+    required String workspacePath,
+    String workingDirectory = '/workspace/project',
+  }) {
+    final profile = LanguageServerCatalog.forLanguage(language);
+    if (profile == null) {
+      throw UnsupportedError('لا يتوفر خادم تحليل ذكي لهذه اللغة حالياً.');
+    }
+    return start(
+      serverId: profile.id,
+      workspacePath: workspacePath,
+      workingDirectory: workingDirectory,
+    );
+  }
 
   Future<void> start({
     required String serverId,
