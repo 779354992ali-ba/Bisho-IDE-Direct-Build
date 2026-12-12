@@ -1049,15 +1049,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     ));
   }
 
-  Future<void> _cancelLocalBuild() async {
-    try {
-      await _localBuildRunner.cancel();
-      if (mounted) setState(() => _localBuildLog = 'تم إرسال طلب إلغاء البناء.');
-    } catch (error) {
-      _showMessage('تعذر إلغاء البناء: $error');
-    }
-  }
-
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
