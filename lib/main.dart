@@ -11079,6 +11079,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     final uri = _lspDocumentUri;
     final position = _currentLanguageServerPosition();
     if (uri == null || position == null || !_languageServer.isRunning) return;
+
     final nameController = TextEditingController();
     final newName = await showDialog<String>(
       context: context,
@@ -11111,6 +11112,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       _showLspMessage('استخدم اسماً يبدأ بحرف أو _ ويحتوي على أحرف وأرقام فقط.');
       return;
     }
+
     try {
       final result = await _languageServer.rename(
         uri: uri,
@@ -11118,93 +11120,17 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         character: position.$2,
         newName: newName,
       );
-      final changes = result['changes'];
-      List<dynamic>? edits;
-      if (changes is Map) {
-        if (changes.length != 1 || !changes.containsKey(uri)) {
-          throw const FormatException(
-            'إعادة التسمية عبر عدة ملفات غير مفعّلة بعد؛ لم تُطبّق أي تغييرات.',
-          );
-        }
-        final raw = changes[uri];
-        if (raw is List) edits = raw;
-      } else {
-        final documentChanges = result['documentChanges'];
-        if (documentChanges is List) {
-          if (documentChanges.length != 1 || documentChanges.first is! Map) {
-            throw const FormatException(
-              'تتضمن إعادة التسمية تغييرات متعددة الملفات؛ لم تُطبّق أي تغييرات.',
-            );
-          }
-          final documentEdit = documentChanges.first as Map;
-          final document = documentEdit['textDocument'];
-          if (document is! Map || document['uri']?.toString() != uri) {
-            throw const FormatException('رفض تطبيق تعديل خارج الملف المفتوح.');
-          }
-          final raw = documentEdit['edits'];
-          if (raw is List) edits = raw;
-        }
-      }
-      if (edits == null || edits.isEmpty) {
-        _showLspMessage('لم يُرجع خادم اللغة تغييرات لإعادة التسمية.');
-        return;
-      }
-      final controller = widget.tab.controller;
-      final before = controller.text;
-      final parsed = <({int start, int end, String text})>[];
-      for (final raw in edits) {
-        if (raw is! Map || raw['range'] is! Map) continue;
-        final range = raw['range'] as Map;
-        final start = _lspOffsetForPosition(before, range['start']);
-        final end = _lspOffsetForPosition(before, range['end']);
-        final text = raw['newText']?.toString();
-        if (text == null || end < start) continue;
-        parsed.add((start: start, end: end, text: text));
-      }
-      if (parsed.isEmpty) {
-        _showLspMessage('لم توجد تعديلات صالحة داخل الملف الحالي.');
-        return;
-      }
-      final ascending = parsed.toList()
-        ..sort((a, b) => a.start.compareTo(b.start));
-      for (var i = 1; i < ascending.length; i++) {
-        if (ascending[i].start < ascending[i - 1].end) {
-          throw const FormatException('تداخلت تعديلات إعادة التسمية؛ أُلغيت العملية.');
-        }
-      }
-      final selection = controller.selection;
-      final updatedLength = before.length + parsed.fold<int>(
-        0, (total, edit) => total + edit.text.length - (edit.end - edit.start),
+      if (!mounted) return;
+      // LSP rename returns a WorkspaceEdit. Always route it through the same
+      // validated SAF transaction as server-initiated workspace/applyEdit,
+      // so cross-file edits cannot bypass project-boundary checks or rollback.
+      final applied = await widget.onApplyWorkspaceEdit(result);
+      if (!mounted) return;
+      _showLspMessage(
+        applied
+            ? 'تمت إعادة تسمية الرمز وحفظ جميع الملفات المتأثرة.'
+            : 'رفض المحرر إعادة التسمية؛ لم يتم اعتماد التغييرات.',
       );
-      int remap(int original) {
-        var shift = 0;
-        for (final edit in ascending) {
-          if (edit.end <= original) {
-            shift += edit.text.length - (edit.end - edit.start);
-          } else if (edit.start < original) {
-            return (edit.start + shift + edit.text.length)
-                .clamp(0, updatedLength).toInt();
-          } else {
-            break;
-          }
-        }
-        return (original + shift).clamp(0, updatedLength).toInt();
-      }
-      var updated = before;
-      for (final edit in parsed.toList()..sort((a, b) => b.start.compareTo(a.start))) {
-        updated = updated.replaceRange(edit.start, edit.end, edit.text);
-      }
-      controller.value = TextEditingValue(
-        text: updated,
-        selection: selection.isValid
-            ? TextSelection(
-                baseOffset: remap(selection.baseOffset),
-                extentOffset: remap(selection.extentOffset),
-              )
-            : TextSelection.collapsed(offset: updated.length),
-      );
-      widget.tab.isSaved = false;
-      _showLspMessage('تمت إعادة تسمية الرمز في الملف المفتوح.');
     } catch (error) {
       _showLspMessage('تعذرت إعادة تسمية الرمز: $error');
     }
