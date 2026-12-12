@@ -10749,6 +10749,14 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     );
   }
 
+  void _openCombinedDiagnostics() {
+    if (_lspDiagnostics.isEmpty && _liveDiagnostics.isEmpty) {
+      widget.onDiagnostics();
+      return;
+    }
+    _showCombinedDiagnostics();
+  }
+
   void _showCombinedDiagnostics() {
     final allDiagnostics = <EditorSyntaxDiagnostic>[
       ..._lspDiagnostics,
@@ -11308,7 +11316,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             ),
             IconButton(
               tooltip: 'فحص الأخطاء والمشكلات',
-              onPressed: widget.onDiagnostics,
+              onPressed: _openCombinedDiagnostics,
               icon: const Icon(Icons.bug_report_outlined, color: Color(0xFFFFB454)),
             ),
             IconButton(
