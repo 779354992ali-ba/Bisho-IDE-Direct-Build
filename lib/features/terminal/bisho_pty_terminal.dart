@@ -31,6 +31,7 @@ class BishoPtyTerminal extends StatefulWidget {
 class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
   final Terminal _terminal = Terminal(maxLines: 5000);
   Pty? _pty;
+  String? _sessionTempDir;
   StreamSubscription<String>? _outputSubscription;
   bool _starting = true;
   String? _failure;
@@ -61,6 +62,12 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
       if (config == null || config['success'] != true) {
         throw StateError(config?['message']?.toString() ?? 'تعذر تجهيز بيئة PTY.');
       }
+      _sessionTempDir = config['sessionTempDir']?.toString();
+      if (!mounted) {
+        final tempDir = _sessionTempDir;
+        if (tempDir != null) await _terminalPtyChannel.invokeMethod<bool>('cleanupPty', {'sessionTempDir': tempDir});
+        return;
+      }
       final executable = config['executable']?.toString();
       final arguments = (config['arguments'] as List?)?.cast<String>();
       final environment = (config['environment'] as Map?)?.map(
@@ -90,6 +97,11 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
       }));
       if (mounted) setState(() => _starting = false);
     } catch (error) {
+      final tempDir = _sessionTempDir;
+      if (tempDir != null) {
+        await _terminalPtyChannel.invokeMethod<bool>('cleanupPty', {'sessionTempDir': tempDir}).catchError((Object _) => false);
+        _sessionTempDir = null;
+      }
       if (mounted) setState(() {
         _failure = error.toString();
         _starting = false;
@@ -128,6 +140,11 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
   void dispose() {
     _outputSubscription?.cancel();
     _pty?.kill();
+    final tempDir = _sessionTempDir;
+    if (tempDir != null) {
+      unawaited(_terminalPtyChannel.invokeMethod<bool>('cleanupPty', {'sessionTempDir': tempDir}).catchError((Object _) => false));
+    }
+    _terminal.dispose();
     super.dispose();
   }
 
@@ -149,14 +166,14 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
               IconButton(
                 tooltip: 'تصغير الخط',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => setState(() => _fontSize = (_fontSize - 1).clamp(9, 24)),
+                onPressed: () => setState(() => _fontSize = (_fontSize - 1).clamp(9, 24).toDouble()),
                 icon: const Icon(Icons.remove, color: Colors.white70, size: 17),
               ),
               Text(_fontSize.toStringAsFixed(0), style: const TextStyle(color: Colors.white70, fontSize: 10)),
               IconButton(
                 tooltip: 'تكبير الخط',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => setState(() => _fontSize = (_fontSize + 1).clamp(9, 24)),
+                onPressed: () => setState(() => _fontSize = (_fontSize + 1).clamp(9, 24).toDouble()),
                 icon: const Icon(Icons.add, color: Colors.white70, size: 17),
               ),
               IconButton(
