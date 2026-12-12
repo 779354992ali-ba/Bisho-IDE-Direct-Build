@@ -84,6 +84,7 @@ import 'core/services/editor_bracket_matcher.dart';
 import 'core/services/editor_completion_engine.dart';
 import 'core/services/editor_code_formatter.dart';
 import 'core/services/on_demand_language_server_client.dart';
+import 'core/services/language_server_catalog.dart';
 import 'core/services/linux_workspace_coordinator.dart';
 import 'core/services/editor_command_palette.dart';
 import 'core/services/editor_symbol_insert.dart';
@@ -10400,9 +10401,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   void dispose() {
     _editorAssistTimer?.cancel();
     widget.tab.controller.removeListener(_onEditorValueChanged);
-    unawaited(_stopLanguageIntelligence());
-    _lspNotificationSubscription?.cancel();
-    _languageServer.dispose();
+    unawaited(_disposeLanguageIntelligence());
     super.dispose();
   }
 
@@ -10661,6 +10660,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     if (uri != null && _languageServer.isRunning) {
       await _languageServer.didSave(uri, text: widget.tab.controller.text);
     }
+  }
+
+  Future<void> _disposeLanguageIntelligence() async {
+    await _stopLanguageIntelligence();
+    await _languageServer.dispose();
   }
 
   Future<void> _stopLanguageIntelligence() async {
@@ -11198,9 +11202,10 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
               icon: const Icon(Icons.phone_android_rounded, color: Color(0xFF38BDF8)),
             ),
             IconButton(
-              tooltip: _languageServer.isRunning
-                  ? 'إيقاف IntelliSense'
-                  : 'تشغيل IntelliSense',
+              tooltip: _lspStatus ??
+                  (_languageServer.isRunning
+                      ? 'إيقاف IntelliSense'
+                      : 'تشغيل IntelliSense'),
               onPressed: _lspStarting ? null : _toggleLanguageIntelligence,
               icon: Icon(
                 _lspStarting
