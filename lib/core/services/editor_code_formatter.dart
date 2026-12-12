@@ -47,21 +47,21 @@ class EditorCodeFormatter {
       return EditorFormatResult(
         text: source,
         changed: false,
-        message: 'تعذر التنسيق: \${error.message}',
+        message: 'تعذر التنسيق: ${error.message}',
         usedLanguageFormatter: false,
       );
     } on XmlException catch (error) {
       return EditorFormatResult(
         text: source,
         changed: false,
-        message: 'تعذر تنسيق XML: \$error',
+        message: 'تعذر تنسيق XML: $error',
         usedLanguageFormatter: false,
       );
     } catch (error) {
       return EditorFormatResult(
         text: source,
         changed: false,
-        message: 'تعذر التنسيق بأمان: \$error',
+        message: 'تعذر التنسيق بأمان: $error',
         usedLanguageFormatter: false,
       );
     }
@@ -82,7 +82,7 @@ class EditorCodeFormatter {
       lines.removeLast();
     }
     if (lines.isEmpty) return '';
-    return '\${lines.join('\n')}\n';
+    return '${lines.join('\n')}\n';
   }
 
   /// Keeps the caret on the same logical line/column after formatting.
