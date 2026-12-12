@@ -110,6 +110,22 @@ class OnDemandLanguageServerClient {
   String? get serverId => _serverId;
   Stream<Map<String, Object?>> get notifications => _notifications.stream;
 
+  Future<Map<String, Object?>> probe({
+    required String serverId,
+    required String workspacePath,
+    String workingDirectory = '/workspace/project',
+  }) async {
+    final result = await _methodChannel.invokeMapMethod<String, Object?>(
+      'probe',
+      <String, Object?>{
+        'serverId': serverId,
+        'workspacePath': workspacePath,
+        'workingDirectory': workingDirectory,
+      },
+    );
+    return result ?? const <String, Object?>{'available': false};
+  }
+
   Future<void> startForLanguage({
     required String language,
     required String workspacePath,
