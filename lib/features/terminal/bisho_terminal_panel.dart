@@ -9,6 +9,7 @@ import 'package:saf/saf.dart';
 
 import '../../core/services/saf_file_service.dart';
 import 'terminal_command_parser.dart';
+import 'bisho_pty_terminal.dart';
 
 const MethodChannel _linuxShellChannel = MethodChannel('com.bisho.ide/terminal_shell');
 
@@ -214,6 +215,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   String? _workspaceProjectUri;
   String _shellWorkingDirectory = '/workspace/project';
   bool _busy = false;
+  bool _ptyMode = false;
   int _historyIndex = 0;
 
   @override
@@ -1113,6 +1115,40 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
       color: const Color(0xFF070812),
       child: Column(
         children: [
+          Container(
+            height: 34,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            color: const Color(0xFF0E1022),
+            child: TextButton.icon(
+              onPressed: _busy ? null : () async {
+                if (_ptyMode) {
+                  setState(() => _ptyMode = false);
+                  return;
+                }
+                try {
+                  await _ensureLinuxWorkspace();
+                  if (mounted) setState(() => _ptyMode = true);
+                } catch (error) {
+                  _write('تعذر بدء الطرفية التفاعلية: $error', _red);
+                }
+              },
+              icon: Icon(_ptyMode ? Icons.keyboard_return : Icons.terminal,
+                size: 15, color: const Color(0xFF7DD3FC)),
+              label: Text(_ptyMode ? 'العودة للطرفية العادية' : 'فتح الطرفية التفاعلية PTY',
+                style: const TextStyle(color: Color(0xFFBAE6FD), fontSize: 10)),
+            ),
+          ),
+          if (_ptyMode && _workspacePath != null)
+            Expanded(
+              child: BishoPtyTerminal(
+                key: ValueKey('pty-$_workspacePath'),
+                workspacePath: _workspacePath!,
+                workingDirectory: _shellWorkingDirectory,
+                onClose: () => setState(() => _ptyMode = false),
+              ),
+            ),
+          if (!_ptyMode)
           Expanded(
             child: _output.isEmpty
                 ? Center(
