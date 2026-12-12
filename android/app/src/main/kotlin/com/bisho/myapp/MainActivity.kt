@@ -136,7 +136,7 @@ class MainActivity : FlutterActivity() {
         LanguageRuntimeHost(this) { message, isError -> emitBuildEvent(message, isError) }
     }
     private val languageServerProcesses by lazy {
-        LanguageServerProcessManager(this, languageRuntimeHost)
+        LanguageServerProcessManager(languageRuntimeHost)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
