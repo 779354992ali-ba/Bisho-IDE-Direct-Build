@@ -18,11 +18,10 @@
 - Separate binary stdio bridge for LSP; it does not use terminal PTY rendering, ANSI parsing, or line-oriented shell commands.
 - Executable preflight, 90-second idle shutdown, and process cleanup when the Flutter engine detaches.
 - Dart JSON-RPC client with Content-Length framing, UTF-8 byte lengths, bounded frames, initialize/shutdown, document open/change/save/close, completion, hover, signature help, definition, references, rename, document symbols, formatting, and diagnostics notifications.
-- Safe handling for common server-to-client LSP requests; workspace edits are not applied automatically.
 
-- The LSP client now exposes a guarded `workspace/applyEdit` callback contract. It advertises `workspace.applyEdit` only when the editor registers a persistence handler, returns `applied: true` only after that handler confirms success, and converts persistence/rollback failures into a rejected response. The editor has not yet registered the SAF multi-file handler, so server-initiated workspace edits remain safely disabled in the current UI.
+- The LSP client exposes a guarded `workspace/applyEdit` callback contract. It advertises `workspace.applyEdit` only while the editor registers a persistence handler, and returns `applied: true` only after the SAF transaction confirms success.
 - A pure multi-file WorkspaceEdit preflight planner that validates file-URI membership, document versions, UTF-16 ranges, and overlapping edits, then computes every replacement in memory without writing files.
-- The fullscreen editor now registers the guarded `workspace/applyEdit` handler. It resolves SAF-backed project paths from the trusted project tree, accepts edits only for files already open in editor tabs, persists the complete validated edit set through the rollback-capable SAF transaction, and updates editor buffers only after all writes succeed. Unopened files, external URIs, resource operations, and incomplete project scans are rejected without partial success.
+- The fullscreen editor registers the guarded `workspace/applyEdit` handler. It resolves requested file URIs against the trusted SAF project tree, uses in-memory text for open tabs (preserving unsaved edits), and lazily reads only requested unopened files. A 32-document limit, 1 MB per unopened file limit, and 4 MB aggregate read limit bound memory use. External URIs, paths outside the project, resource operations, oversized/non-UTF-8 files, and incomplete project scans are rejected. The validated multi-file set is persisted through the rollback-capable SAF transaction; open editor buffers update only after all writes succeed.
 - Shared workspace coordinator: terminal sessions and LSP reuse one staged project copy, with leases preventing either side from deleting a workspace still in use.
 - Exact SAF document-to-relative-path resolution for nested files.
 - Fullscreen editor IntelliSense toggle, explicit on-demand startup, document synchronization, LSP completion suggestions, and combined structural/LSP diagnostics.
@@ -33,7 +32,7 @@
 
 1. Add the verified optional package manager with pinned versions, ARM64 checksums, accurate download-size/free-space checks, cancellation, shared storage, and safe uninstall.
 2. Validate Dart Analysis Server through the existing Dart runtime; validate optional servers individually only after their packages are available.
-3. Extend the SAF WorkspaceEdit bridge from currently open tabs to safely loaded workspace documents, then complete cross-file go-to-definition and reference navigation. Add integration tests for SAF URI mapping and editor-buffer synchronization.
+3. Add integration tests for SAF URI mapping, unopened-file loading, rollback, and editor-buffer synchronization; synchronize successful WorkspaceEdit results back to open LSP documents; complete cross-file go-to-definition and reference navigation.
 4. Run static analysis and unit tests, then the final Android build and real ARM64 device tests only after all development work is complete.
 
 ## Important boundary
