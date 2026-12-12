@@ -10677,7 +10677,16 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   ) async {
     if (!_languageServer.isRunning) return;
     final switchSequence = ++_lspDocumentSwitchSequence;
+    // Invalidate queued edits for the old tab and let an in-flight write finish
+    // before sending didClose or opening the next document.
+    ++_lspDocumentSyncSequence;
     final previousUri = _lspDocumentUri;
+    try {
+      await _lspDocumentSyncQueue;
+    } catch (_) {
+      // A failed old-document write must not prevent switching tabs.
+    }
+    if (!mounted || switchSequence != _lspDocumentSwitchSequence) return;
     if (oldWidget.projectUri != widget.projectUri ||
         widget.projectUri == null ||
         widget.tab.fileUri == null ||
