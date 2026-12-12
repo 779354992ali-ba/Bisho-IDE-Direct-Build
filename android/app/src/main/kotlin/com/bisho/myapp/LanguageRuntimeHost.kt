@@ -140,6 +140,12 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
         if (id == "haskell") {
             val probe = "printf 'main = print (6*7)\\n' > /tmp/bisho-haskell-verify.hs && runghc /tmp/bisho-haskell-verify.hs | grep -qx 42"
+            val compile = run(probe, 2, ensureApkState = false)
+            if (compile.first != 0) {
+                saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
+                throw IllegalStateException("فشل اختبار ترجمة وتشغيل Haskell على الجهاز.\\n${compile.second.takeLast(5000)}")
+            }
+        }
         if (id == "dart") {
             val dartSource = "/tmp/bisho-dart-verify.dart"
             val dartHome = "$prefix/tmp/home"
@@ -156,12 +162,6 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             if (compile.first != 0) {
                 saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
                 throw IllegalStateException("فشل اختبار ترجمة وتشغيل Dart على الجهاز.\\n${compile.second.takeLast(5000)}")
-            }
-        }
-            val compile = run(probe, 2, ensureApkState = false)
-            if (compile.first != 0) {
-                saveRuntimeState(id, "failed", "run", compile.second.takeLast(3000))
-                throw IllegalStateException("فشل اختبار ترجمة وتشغيل Haskell على الجهاز.\\n${compile.second.takeLast(5000)}")
             }
         }
         if (id == "elixir" && !result.second.contains("42")) {
