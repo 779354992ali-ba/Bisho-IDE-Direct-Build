@@ -11056,7 +11056,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     }
     if (!mounted) return;
     setState(() {
-      _liveDiagnostics = diagnostics.take(3).toList(growable: false);
+      _liveDiagnostics = diagnostics;
       _inlineSuggestions = suggestions;
     });
   }
@@ -11703,10 +11703,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   }
 }
 ).firstMatch(prefix);
-    final start = match?.start ?? caret;
-    final end = selection.isValid && !selection.isCollapsed
-        ? selection.end.clamp(start, source.length).toInt()
-        : caret;
+    final hasSelection = selection.isValid && !selection.isCollapsed;
+    final start = hasSelection ? selection.start : (match?.start ?? caret);
+    final end = hasSelection ? selection.end : caret;
     final updated = source.replaceRange(start, end, suggestion);
     final insideCall = suggestion.endsWith('()');
     final target = start + suggestion.length - (insideCall ? 1 : 0);
