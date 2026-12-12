@@ -8,15 +8,16 @@ class LspWorkspaceUriResolver {
   }) {
     final uri = Uri.tryParse(rawUri);
     if (uri == null || uri.scheme != 'file' || uri.hasAuthority) return null;
-    final root = workspaceRoot.endsWith('/')
-        ? workspaceRoot.substring(0, workspaceRoot.length - 1)
-        : workspaceRoot;
-    final prefix = '$root/';
-    final path = uri.path;
-    if (!path.startsWith(prefix)) return null;
-    final relative = path.substring(prefix.length);
-    if (relative.isEmpty) return null;
-    final segments = relative.split('/');
+    final rootSegments = workspaceRoot
+        .split('/')
+        .where((segment) => segment.isNotEmpty)
+        .toList();
+    final targetSegments = uri.pathSegments;
+    if (targetSegments.length <= rootSegments.length) return null;
+    for (var i = 0; i < rootSegments.length; i++) {
+      if (targetSegments[i] != rootSegments[i]) return null;
+    }
+    final segments = targetSegments.sublist(rootSegments.length);
     if (segments.any((segment) =>
         segment.isEmpty ||
         segment == '.' ||
@@ -24,6 +25,6 @@ class LspWorkspaceUriResolver {
         segment.contains('\\'))) {
       return null;
     }
-    return relative;
+    return segments.join('/');
   }
 }
