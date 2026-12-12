@@ -67,7 +67,7 @@ internal class LanguageServerProcessManager(
             } ?: throw IllegalStateException("بيئة تشغيل PRoot غير متاحة.")
             val process = ProcessBuilder(
                 listOf(executable) + arguments + listOf(
-                    "-w", workingDirectory, "/bin/sh", "-lc", "command -v $binary"
+                    "-w", workingDirectory, "/bin/sh", "-c", "command -v $binary"
                 )
             ).apply { environment().putAll(environment) }
                 .redirectErrorStream(true).start()
@@ -118,7 +118,7 @@ internal class LanguageServerProcessManager(
         val probe = try {
             ProcessBuilder(
                 listOf(executable) + arguments + listOf(
-                    "-w", workingDirectory, "/bin/sh", "-lc", "command -v $binary"
+                    "-w", workingDirectory, "/bin/sh", "-c", "command -v $binary"
                 )
             ).apply { environment().putAll(environment) }
                 .redirectErrorStream(true).start()
@@ -146,7 +146,7 @@ internal class LanguageServerProcessManager(
                     "يجب تثبيته اختيارياً بعد عرض الحجم والمساحة المطلوبة."
             )
         }
-        arguments.addAll(listOf("-w", workingDirectory, "/bin/sh", "-lc", command))
+        arguments.addAll(listOf("-w", workingDirectory, "/bin/sh", "-c", command))
         val process = try {
             ProcessBuilder(listOf(executable) + arguments).apply {
                 environment().putAll(environment)
