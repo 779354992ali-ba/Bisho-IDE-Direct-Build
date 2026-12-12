@@ -97,6 +97,11 @@ class OnDemandLanguageServerClient {
   String? _serverId;
   bool _disposed = false;
 
+  static String _workspaceName(String path) {
+    final parts = path.split('/').where((part) => part.isNotEmpty);
+    return parts.isEmpty ? 'project' : parts.last;
+  }
+
   bool get isRunning => _sessionId != null;
   String? get serverId => _serverId;
   Stream<Map<String, Object?>> get notifications => _notifications.stream;
@@ -161,8 +166,7 @@ class OnDemandLanguageServerClient {
         'workspaceFolders': <Map<String, Object?>>[
           <String, Object?>{
             'uri': Uri.directory(workspacePath).toString(),
-            'name': workspacePath.split('/').where((part) => part.isNotEmpty).lastOrNull ??
-                'project',
+            'name': _workspaceName(workspacePath),
           },
         ],
         'initializationOptions': initializationOptions,
