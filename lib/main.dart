@@ -1480,6 +1480,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   /// Applies server-initiated edits only to project files that are currently
   /// open in editor tabs. Unopened targets are rejected by the planner rather
   /// than being guessed or silently overwritten.
+  /// Applies server-initiated edits to trusted files in the active SAF project.
+  /// Open tabs use their in-memory text (including unsaved edits); unopened
+  /// targets are read lazily and only when the server actually requests them.
   Future<bool> _applyLspWorkspaceEditToOpenTabs(
     Map<String, Object?> workspaceEdit,
   ) async {
@@ -1487,6 +1490,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if (rootUri == null || rootUri.isEmpty) return false;
 
     try {
+      // Extract only the requested document URIs. The planner remains the
+      // authority for validating edit payload structure and text ranges.
+      final requestedUris = <String>{};
+      final rawChanges = workspaceEdit['changes'];
+      if (rawChanges is Map) {
+        for (final key in rawChanges.keys) {
+          if (key is String) requestedUris.add(key);
+        }
+      } else {
+        final rawDocumentChanges = workspaceEdit['documentChanges'];
+        if (rawDocumentChanges is List) {
+          for (final change in rawDocumentChanges) {
+            if (change is Map && change['textDocument'] is Map) {
+              final uri = (change['textDocument'] as Map)['uri'];
+              if (uri is String) requestedUris.add(uri);
+            }
+          }
+        }
+      }
+      if (requestedUris.isEmpty || requestedUris.length > 32) return false;
+
       final root = await safFiles.getItem(rootUri);
       if (root == null || !root.isDir) return false;
       final tree = await collectSubtree(
@@ -1498,31 +1522,66 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         },
         maxEntries: 5000,
       );
-      final filesBySafUri = <String, _SafTreeEntry>{
-        for (final entry in tree)
-          if (!entry.isDir) entry.uri: entry,
-      };
+
+      final entriesByDocumentUri = <String, _SafTreeEntry>{};
+      for (final entry in tree) {
+        if (entry.isDir || entry.parentUri == null) continue;
+        final segments = entry.relativePath.split('/');
+        if (segments.any((part) =>
+            part.isEmpty || part == '.' || part == '..' || part.contains('\\'))) {
+          throw StateError('مسار ملف غير آمن داخل مشروع IntelliSense.');
+        }
+        final uri = Uri.file('/workspace/project/${entry.relativePath}').toString();
+        if (entriesByDocumentUri.containsKey(uri)) {
+          throw StateError('تعارض مسارات ملفات المشروع داخل IntelliSense.');
+        }
+        entriesByDocumentUri[uri] = entry;
+      }
+
       final workspaceContents = <String, String>{};
       final targets = <String, ({String parentUri, String fileName})>{};
       final tabsByDocumentUri = <String, EditorTab>{};
-
+      final openTabsBySafUri = <String, EditorTab>{};
       for (final tab in tabs) {
         final safUri = tab.fileUri;
         if (safUri == null) continue;
-        final entry = filesBySafUri[safUri];
-        if (entry == null || entry.parentUri == null) continue;
-        final documentUri = Uri.file(
-          '/workspace/project/${entry.relativePath}',
-        ).toString();
-        if (workspaceContents.containsKey(documentUri)) {
-          throw StateError('تعارض مسارات ملفات المشروع داخل IntelliSense.');
+        if (openTabsBySafUri.containsKey(safUri)) {
+          throw StateError('يوجد أكثر من تبويب مفتوح لنفس ملف المشروع.');
         }
-        workspaceContents[documentUri] = tab.controller.text;
+        openTabsBySafUri[safUri] = tab;
+      }
+
+      var totalReadBytes = 0;
+      for (final documentUri in requestedUris) {
+        final parsedUri = Uri.tryParse(documentUri);
+        if (parsedUri == null || parsedUri.scheme != 'file') return false;
+        final entry = entriesByDocumentUri[documentUri];
+        if (entry == null || entry.parentUri == null) return false;
+
+        final openTab = openTabsBySafUri[entry.uri];
+        final String contents;
+        if (openTab != null) {
+          // Preserve unsaved editor contents as the authoritative snapshot.
+          contents = openTab.controller.text;
+          tabsByDocumentUri[documentUri] = openTab;
+        } else {
+          // Bound memory use: only requested files are read, with strict caps.
+          final bytes = await safFiles.readFile(entry.uri);
+          if (bytes.length > 1024 * 1024) {
+            throw StateError('ملف IntelliSense أكبر من الحد الآمن (1 MB).');
+          }
+          totalReadBytes += bytes.length;
+          if (totalReadBytes > 4 * 1024 * 1024) {
+            throw StateError('تجاوزت ملفات التعديل حد الذاكرة الآمن (4 MB).');
+          }
+          contents = utf8.decode(bytes, allowMalformed: false);
+        }
+
+        workspaceContents[documentUri] = contents;
         targets[documentUri] = (
           parentUri: entry.parentUri!,
           fileName: entry.name,
         );
-        tabsByDocumentUri[documentUri] = tab;
       }
 
       final plan = LspWorkspaceEditPlan.create(
@@ -1559,7 +1618,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         );
         tab.isSaved = true;
       }
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {
+          _explorerRevision++;
+          _explorerVisibleCounts.clear();
+        });
+      }
       return true;
     } catch (error) {
       debugPrint('Bisho LSP WorkspaceEdit rejected: $error');
