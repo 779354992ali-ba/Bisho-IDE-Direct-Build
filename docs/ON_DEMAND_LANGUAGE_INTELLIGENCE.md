@@ -25,7 +25,7 @@
 - Shared workspace coordinator: terminal sessions and LSP reuse one staged project copy, with leases preventing either side from deleting a workspace still in use.
 - Exact SAF document-to-relative-path resolution for nested files.
 - Fullscreen editor IntelliSense toggle, explicit on-demand startup, document synchronization, LSP completion suggestions, and combined structural/LSP diagnostics.
-- LSP hover, signature help, same-file go-to-definition, references listing, formatting, and guarded same-file symbol rename (multi-file workspace edits are rejected rather than partially applied).
+- LSP hover, signature help, same-file go-to-definition, references listing, formatting, and symbol rename routed through the validated multi-file SAF WorkspaceEdit transaction. Rename results affecting several project files are preflighted and persisted with rollback; external paths, unsupported resource operations, stale versions, and unsafe edits remain rejected.
 - Unit tests cover UTF-8 lengths, partial frames, concatenated frames, frame-size limits, catalog selection, and resource policy. The no-APK static validation workflow runs Flutter analysis and tests only.
 
 ## Remaining work before this is user-ready
