@@ -35,14 +35,20 @@ class LinuxWorkspaceCoordinator {
 
   Future<_WorkspaceEntry> _acquireEntry(String projectUri, String projectName) async {
     if (projectUri.isEmpty) throw ArgumentError('Project SAF URI is empty.');
-    while (_releasing.containsKey(projectUri)) {
-      await _releasing[projectUri];
+    while (true) {
+      final releasing = _releasing[projectUri];
+      if (releasing == null) break;
+      await releasing;
     }
     final existing = _entries[projectUri];
     if (existing != null) return existing;
 
     final pending = _creating[projectUri];
-    if (pending != null) return pending;
+    if (pending != null) {
+      final entry = await pending;
+      _entries.putIfAbsent(projectUri, () => entry);
+      return entry;
+    }
 
     final future = _createEntry(projectUri, projectName);
     _creating[projectUri] = future;
