@@ -22,13 +22,14 @@
 - Shared workspace coordinator: terminal sessions and LSP reuse one staged project copy, with leases preventing either side from deleting a workspace still in use.
 - Exact SAF document-to-relative-path resolution for nested files.
 - Fullscreen editor IntelliSense toggle, explicit on-demand startup, document synchronization, LSP completion suggestions, and combined structural/LSP diagnostics.
+- LSP hover, signature help, same-file go-to-definition, references listing, and formatting actions.
 - Unit tests authored for UTF-8 lengths, partial frames, concatenated frames, frame-size limits, catalog selection, and resource policy. Tests have not been run.
 
 ## Remaining work before this is user-ready
 
 1. Add the verified optional package manager with pinned versions, ARM64 checksums, accurate download-size/free-space checks, cancellation, shared storage, and safe uninstall.
 2. Validate Dart Analysis Server through the existing Dart runtime; validate optional servers individually only after their packages are available.
-3. Extend editor integration for hover, go-to-definition, references, rename, and LSP formatting actions.
+3. Complete cross-file go-to-definition and reference navigation, plus safe multi-file rename and workspace edit application.
 4. Run static analysis and unit tests, then the final Android build and real ARM64 device tests only after all development work is complete.
 
 ## Important boundary
