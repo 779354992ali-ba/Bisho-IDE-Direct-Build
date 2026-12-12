@@ -226,6 +226,12 @@ internal class LanguageServerProcessManager(
         sessions.keys.toList().forEach { stop(it) }
     }
 
+    fun shutdown() {
+        stopAll()
+        idleScheduler.shutdownNow()
+        ioExecutor.shutdown()
+    }
+
     private fun pump(stream: InputStream, sessionId: String, channel: String) {
         ioExecutor.execute {
             val buffer = ByteArray(8192)
