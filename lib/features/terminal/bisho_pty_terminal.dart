@@ -28,7 +28,7 @@ class BishoPtyTerminal extends StatefulWidget {
   State<BishoPtyTerminal> createState() => _BishoPtyTerminalState();
 }
 
-class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
+class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBindingObserver {
   final Terminal _terminal = Terminal(maxLines: 5000);
   final TerminalController _terminalController = TerminalController();
   Pty? _pty;
@@ -38,6 +38,10 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
   String? _failure;
   double _fontSize = 13;
   String _themeName = 'Midnight';
+  bool _resourcesDisposed = false;
+  final Map<int, Offset> _touchPoints = <int, Offset>{};
+  double? _pinchStartDistance;
+  double _pinchStartFontSize = 13;
 
   static const List<String> _snippets = [
     'pwd',
@@ -140,6 +144,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _terminal.onOutput = (data) {
       final pty = _pty;
       if (pty != null) pty.write(Uint8List.fromList(utf8.encode(data)));
@@ -153,6 +158,41 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
       unawaited(Clipboard.setData(ClipboardData(text: value)));
     };
     unawaited(_start());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final keepScreenOn = state == AppLifecycleState.resumed && _pty != null;
+    unawaited(_terminalPtyChannel.invokeMethod<bool>(
+      'setTerminalKeepScreenOn', {'enabled': keepScreenOn},
+    ).catchError((Object _) => false));
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    _touchPoints[event.pointer] = event.position;
+    if (_touchPoints.length == 2) {
+      final points = _touchPoints.values.toList(growable: false);
+      _pinchStartDistance = (points[0] - points[1]).distance;
+      _pinchStartFontSize = _fontSize;
+    }
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (!_touchPoints.containsKey(event.pointer)) return;
+    _touchPoints[event.pointer] = event.position;
+    if (_touchPoints.length != 2 || _pinchStartDistance == null) return;
+    final points = _touchPoints.values.toList(growable: false);
+    final distance = (points[0] - points[1]).distance;
+    final scale = distance / _pinchStartDistance!;
+    final nextSize = (_pinchStartFontSize * scale).clamp(9.0, 24.0).toDouble();
+    if ((nextSize - _fontSize).abs() >= 0.4 && mounted) {
+      setState(() => _fontSize = nextSize);
+    }
+  }
+
+  void _handlePointerUp(PointerEvent event) {
+    _touchPoints.remove(event.pointer);
+    if (_touchPoints.length < 2) _pinchStartDistance = null;
   }
 
   Future<void> _copySelection() async {
@@ -197,6 +237,11 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
   }
 
   Future<void> _shutdownPty() async {
+    if (_resourcesDisposed) return;
+    _resourcesDisposed = true;
+    await _terminalPtyChannel.invokeMethod<bool>(
+      'setTerminalKeepScreenOn', {'enabled': false},
+    ).catchError((Object _) => false);
     await _outputSubscription?.cancel();
     _outputSubscription = null;
     final pty = _pty;
@@ -257,6 +302,11 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
         columns: 90,
       );
       _pty = pty;
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(_terminalPtyChannel.invokeMethod<bool>(
+          'setTerminalKeepScreenOn', {'enabled': true},
+        ).catchError((Object _) => false));
+      }
       _outputSubscription = pty.output
           .transform(utf8.decoder)
           .listen(_terminal.write, onError: (Object error) {
@@ -307,6 +357,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_shutdownPty());
     super.dispose();
   }
@@ -385,7 +436,13 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
                   ))
                 : Stack(children: [
                     Positioned.fill(
-                      child: TerminalView(
+                      child: Listener(
+                        behavior: HitTestBehavior.translucent,
+                        onPointerDown: _handlePointerDown,
+                        onPointerMove: _handlePointerMove,
+                        onPointerUp: _handlePointerUp,
+                        onPointerCancel: _handlePointerUp,
+                        child: TerminalView(
                         _terminal,
                         controller: _terminalController,
                         theme: _activeTheme,
@@ -400,6 +457,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> {
                             await _pasteClipboard();
                           }
                         },
+                      ),
                       ),
                     ),
                     if (_starting)
