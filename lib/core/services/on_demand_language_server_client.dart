@@ -343,6 +343,8 @@ class OnDemandLanguageServerClient {
                   ? result.cast<String, Object?>()
                   : <String, Object?>{'value': result});
             }
+          } else if (message['method'] is String && message.containsKey('id')) {
+            unawaited(_answerServerRequest(message));
           } else {
             _notifications.add(message);
           }
@@ -362,6 +364,49 @@ class OnDemandLanguageServerClient {
       _notifications.add(<String, Object?>{
         'method': '$/bisho/stderr',
         'params': <String, Object?>{'message': _decodeBytes(map['bytes'])},
+      });
+    }
+  }
+
+  Future<void> _answerServerRequest(Map<String, Object?> message) async {
+    final method = message['method']?.toString() ?? '';
+    final id = message['id'];
+    final params = message['params'];
+    Object? result;
+    switch (method) {
+      case 'workspace/configuration':
+        final items = params is Map ? params['items'] : null;
+        result = items is List ? List<Object?>.filled(items.length, null) : <Object?>[];
+        break;
+      case 'workspace/workspaceFolders':
+        result = <Object?>[];
+        break;
+      case 'workspace/applyEdit':
+        result = <String, Object?>{
+          'applied': false,
+          'failureReason': 'Bisho IDE client-side workspace edits are not enabled yet.',
+        };
+        break;
+      case 'client/registerCapability':
+      case 'client/unregisterCapability':
+      case 'window/workDoneProgress/create':
+      case 'window/showMessageRequest':
+      case 'window/showDocument':
+        result = null;
+        break;
+      default:
+        result = null;
+    }
+    try {
+      await _write(<String, Object?>{
+        'jsonrpc': '2.0',
+        'id': id,
+        'result': result,
+      });
+    } catch (error) {
+      _notifications.add(<String, Object?>{
+        'method': '$/bisho/clientError',
+        'params': <String, Object?>{'message': error.toString()},
       });
     }
   }
