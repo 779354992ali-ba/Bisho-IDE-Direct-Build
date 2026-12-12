@@ -32,20 +32,20 @@ class LanguageRuntimeCatalog {
     LanguageRuntimeDescriptor(id:'lua',name:'Lua 5.4',description:'مفسر Lua للبرمجة النصية.',estimatedSize:'3–10 MB',state:RuntimeReleaseState.available,packageNames:['lua5.4'],license:'MIT'),
     LanguageRuntimeDescriptor(id:'perl',name:'Perl',description:'مفسر Perl وأدواته الأساسية.',estimatedSize:'15–35 MB',state:RuntimeReleaseState.available,packageNames:['perl'],license:'Artistic-1.0 OR GPL-1.0-or-later'),
     LanguageRuntimeDescriptor(id:'bash',name:'Bash',description:'مفسر أوامر Bash مستقل لسكربتات shell.',estimatedSize:'3–8 MB',state:RuntimeReleaseState.available,packageNames:['bash'],license:'GPL-3.0-or-later'),
-    LanguageRuntimeDescriptor(id:'dart',name:'Dart SDK',description:'يحتاج حزمة ARM64 مستقلة متوافقة مع بيئة Android.',estimatedSize:'80–160 MB',state:RuntimeReleaseState.preparing),
+    LanguageRuntimeDescriptor(id:'dart',name:'Dart SDK 3.14.0',description:'مترجم Dart 3.14.0 متوافق مع Alpine ARM64/musl؛ الحزمة اجتازت اختبارات التشغيل والنشر.',estimatedSize:'180–300 MB',state:RuntimeReleaseState.available,packageNames:['dart-sdk-3.14.0'],license:'BSD-3-Clause'),
     LanguageRuntimeDescriptor(id:'kotlin',name:'Kotlin 2.5',description:'مترجم Kotlin/JVM 2.5.0 مع JDK 17 معزول.',estimatedSize:'180–300 MB',state:RuntimeReleaseState.available,packageNames:['kotlin-compiler-2.5.0'],license:'Apache-2.0'),
     LanguageRuntimeDescriptor(id:'swift',name:'Swift',description:'حزمة Swift الرسمية لا تتوافق مباشرة مع بيئة Alpine الحالية.',estimatedSize:'150–300 MB',state:RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell 7.5.5',description:'حزمة Alpine 3.23 ARM64/musl مع dotnet9-runtime؛ قيد اختبار التثبيت والتشغيل على الجهاز.',estimatedSize:'70–130 MB',state:RuntimeReleaseState.preparing,packageNames:['powershell','dotnet9-runtime'],license:'MIT'),
+    LanguageRuntimeDescriptor(id:'powershell',name:'PowerShell 7.5.5',description:'حزمة Alpine 3.23 ARM64/musl مع dotnet9-runtime؛ اجتازت اختبار البناء والتشغيل في CI.',estimatedSize:'70–130 MB',state:RuntimeReleaseState.available,packageNames:['powershell','dotnet9-runtime'],license:'MIT'),
 
     LanguageRuntimeDescriptor(id:'sql',name:'SQLite / SQL',description:'أدوات SQLite لتشغيل أوامر SQL محلياً داخل قاعدة بيانات مؤقتة.',estimatedSize:'8–20 MB',state:RuntimeReleaseState.available,packageNames:['sqlite'],license:'blessing'),
 
 
     LanguageRuntimeDescriptor(id:'haskell',name:'Haskell GHC 9.8.2 + Cabal',description:'مترجم GHC وأدوات Cabal لحزمة ARM64/musl؛ الحجم بعد التثبيت يقارب 1.1GB، لذلك سيظل التنزيل اختيارياً ويتطلب فحص المساحة.',estimatedSize:'185–300 MB تنزيل؛ نحو 1.1GB تثبيت',state:RuntimeReleaseState.preparing,packageNames:['ghc','cabal','llvm15','gcc'],license:'BSD-3-Clause'),
     LanguageRuntimeDescriptor(id:'julia',name:'Julia',description:'بيئة Julia للحوسبة العلمية؛ يجري التحقق من توافق مكتبات ARM64.',estimatedSize:'150–300 MB',state:RuntimeReleaseState.preparing),
-    LanguageRuntimeDescriptor(id:'r',name:'R 4.5.2',description:'بيئة R ARM64 لتحليل البيانات والإحصاء؛ الحزمة قيد اختبار التثبيت والتشغيل على الهاتف.',estimatedSize:'60–120 MB',state:RuntimeReleaseState.preparing,packageNames:['R'],license:'GPL-2.0-only OR GPL-3.0-only'),
-    LanguageRuntimeDescriptor(id:'typescript',name:'TypeScript 5.9.3',description:'مترجم TypeScript مع Node.js داخل حزمة ARM64 مستقلة؛ قيد اختبار التثبيت والتشغيل.',estimatedSize:'55–100 MB',state:RuntimeReleaseState.preparing,packageNames:['nodejs','npm','typescript'],license:'Apache-2.0'),
+    LanguageRuntimeDescriptor(id:'r',name:'R 4.5.2',description:'بيئة R 4.5.2 ARM64/musl لتحليل البيانات والإحصاء؛ اجتازت اختبار البناء والتشغيل في CI.',estimatedSize:'60–120 MB',state:RuntimeReleaseState.available,packageNames:['R'],license:'GPL-2.0-only OR GPL-3.0-only'),
+    LanguageRuntimeDescriptor(id:'typescript',name:'TypeScript 5.9.3',description:'مترجم TypeScript 5.9.3 مع Node.js داخل حزمة ARM64/musl مستقلة؛ اجتاز اختبار البناء والتشغيل في CI.',estimatedSize:'55–100 MB',state:RuntimeReleaseState.available,packageNames:['nodejs','npm','typescript'],license:'Apache-2.0'),
 
-    LanguageRuntimeDescriptor(id:'elixir',name:'Elixir 1.20.4 + Erlang OTP 27',description:'حزمة Elixir الرسمية المتوافقة مع Erlang 27 فوق بيئة Alpine ARM64/musl؛ قيد اختبار التشغيل.',estimatedSize:'45–90 MB',state:RuntimeReleaseState.preparing,packageNames:['erlang27','elixir'],license:'Apache-2.0'),
+    LanguageRuntimeDescriptor(id:'elixir',name:'Elixir 1.20.4 + Erlang OTP 27',description:'بيئة Elixir 1.20.4 مع Erlang OTP 27 لحزمة Alpine ARM64/musl؛ اجتازت اختبار البناء والتشغيل في CI.',estimatedSize:'45–90 MB',state:RuntimeReleaseState.available,packageNames:['erlang27','elixir'],license:'Apache-2.0'),
   ];
   static LanguageRuntimeDescriptor? byId(String id) {
     for (final runtime in runtimes) { if (runtime.id == id) return runtime; }

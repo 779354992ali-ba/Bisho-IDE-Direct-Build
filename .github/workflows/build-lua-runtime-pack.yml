@@ -7,6 +7,7 @@ on:
       - feature/unified-language-preview
       - feature/runtime-packs-architecture
       - redesign/seven-core-ide-workspace
+      - feature/complete-arm64-language-runtimes
     paths:
       - "tools/runtime_packs/**"
       - ".github/workflows/build-language-runtime-packs.yml"
@@ -20,6 +21,7 @@ on:
     branches:
       - feature/runtime-packs-architecture
       - feature/python-runtime-pack
+      - feature/runtime-packs-eight-language-rollout
     paths:
       - "tools/runtime_packs/**"
       - ".github/workflows/build-lua-runtime-pack.yml"

@@ -145,6 +145,25 @@ void main() {
     );
   });
 
+  test('Dart execution is accepted and routed to the native runtime host', () async {
+    MethodCall? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      received = call;
+      return <String, Object?>{'success': true, 'exitCode': 0, 'output': '42\\n'};
+    });
+
+    await LanguageRuntimeService().executeRuntime(
+      runtimeId: 'dart',
+      source: "void main() { print(6 * 7); }",
+      fileName: 'main.dart',
+    );
+
+    expect(received?.method, 'executePython');
+    expect((received?.arguments as Map)['runtimeId'], 'dart');
+    expect((received?.arguments as Map)['fileName'], 'main.dart');
+  });
+
   test('other languages are routed through the canonical Python native method', () async {
     MethodCall? received;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

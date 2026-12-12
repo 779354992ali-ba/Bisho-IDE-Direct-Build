@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 class LanguageRuntimePackService {
   static const supportedRuntimeIds = <String>{
     'python',
+    'dart',
     'node',
     'java',
     'php',

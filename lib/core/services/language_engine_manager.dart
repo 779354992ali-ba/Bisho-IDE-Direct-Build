@@ -33,7 +33,7 @@ class LanguageEngineManager {
   const LanguageEngineManager._();
 
   static const List<LanguageCapabilities> capabilities = [
-    LanguageCapabilities(language: 'Dart', extensions: ['dart'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false, note: 'تحرير وفحص بنيوي؛ لا يوجد مترجم Dart مضمّن.'),
+    LanguageCapabilities(language: 'Dart', extensions: ['dart'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تشغيل محلي عبر Dart SDK ARM64/musl المثبت في بيئة Alpine المعزولة.'),
     LanguageCapabilities(language: 'Python', extensions: ['py', 'pyw', 'pyi'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تشغيل محلي عبر مفسر Python المثبت في بيئة Alpine ARM64.'),
     LanguageCapabilities(language: 'JavaScript', extensions: ['js', 'mjs', 'cjs'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: true, note: 'تنفيذ JavaScript داخل WebView؛ ليس Node.js.'),
     LanguageCapabilities(language: 'TypeScript', extensions: ['ts', 'tsx'], syntaxHighlighting: true, structuralDiagnostics: true, executionEngine: false, note: 'تلوين وفحص بنيوي فقط؛ يلزم مترجم TypeScript قبل التشغيل.'),
@@ -93,6 +93,7 @@ class LanguageEngineManager {
 
   static String? runtimeIdForFile(String fileName) {
     switch (extensionOf(fileName)) {
+      case 'dart': return 'dart';
       case 'js':
       case 'mjs':
       case 'cjs': return 'node';

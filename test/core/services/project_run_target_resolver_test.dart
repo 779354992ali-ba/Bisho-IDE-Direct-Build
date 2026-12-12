@@ -35,7 +35,9 @@ void main() {
         files: [file('pubspec.yaml'), file('main.dart')],
         pubspecContent: 'name: sample\nflutter:\n  uses-material-design: true\n',
       );
-      expect(result.kind, ProjectRunTargetKind.unsupported);
+      expect(result.kind, ProjectRunTargetKind.language);
+      expect(result.runtimeId, 'dart');
+      expect(result.entry?.name, 'main.dart');
     });
 
     test('prefers root web index over nested documentation pages', () {
@@ -204,6 +206,7 @@ void main() {
 
     test('maps supported language extensions to runtime ids', () {
       expect(ProjectRunTargetResolver.runtimeIdForFile('Main.java'), 'java');
+      expect(ProjectRunTargetResolver.runtimeIdForFile('main.dart'), 'dart');
       expect(ProjectRunTargetResolver.runtimeIdForFile('main.cpp'), 'clang');
       expect(ProjectRunTargetResolver.runtimeIdForFile('main.go'), 'go');
     });

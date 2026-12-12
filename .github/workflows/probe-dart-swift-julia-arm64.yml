@@ -1,0 +1,44 @@
+name: Probe Dart Swift Julia ARM64 Compatibility
+
+on:
+  push:
+    branches:
+      - feature/runtime-packs-eight-language-rollout
+    paths:
+      - '.github/workflows/probe-dart-swift-julia-arm64.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect upstream ARM64 SDKs in Alpine musl
+        run: |
+          docker run --rm --privileged -v "$GITHUB_WORKSPACE:/work" -w /work alpine:3.23 sh -ec '
+            apk add --no-cache curl tar xz file binutils gcompat unzip
+            mkdir -p /tmp/sdk-probe
+            cd /tmp/sdk-probe
+            echo "===== Dart stable ARM64 SDK ====="
+            curl -fL --retry 3 https://storage.googleapis.com/dart-archive/channels/stable/release/latest/sdk/dartsdk-linux-arm64-release.zip -o dart.zip
+            unzip -q dart.zip -d dart
+            find dart -type f \( -name dart -o -name dartaotruntime \) | head
+            echo "===== Julia ARM64 SDK ====="
+            curl -fL --retry 3 https://julialang-s3.julialang.org/bin/linux/aarch64/1.11/julia-1.11.7-linux-aarch64.tar.gz -o julia.tar.gz
+            tar -xzf julia.tar.gz
+            find julia-* -type f -name julia | head
+            echo "===== Swift ARM64 Linux SDK ====="
+            curl -fL --retry 3 https://download.swift.org/swift-6.2.3-release/ubuntu2204-aarch64/swift-6.2.3-RELEASE/swift-6.2.3-RELEASE-ubuntu22.04-aarch64.tar.gz -o swift.tar.gz
+            tar -xzf swift.tar.gz
+            find swift-* -type f \( -name swift -o -name swiftc \) | head
+            echo "===== ELF dependencies and libc compatibility ====="
+            for bin in $(find dart julia-* swift-* -type f \( -name dart -o -name julia -o -name swift -o -name swiftc \) | head -n 12); do
+              echo "--- $bin"
+              file "$bin"
+              ldd "$bin" || true
+            done
+          '

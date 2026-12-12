@@ -51,6 +51,12 @@ void main() {
       );
     });
 
+    test('routes Dart source files to the installed Dart runtime', () {
+      expect(LanguageEngineManager.engineForFile('lib/main.dart'), LanguageEngine.languageRuntime);
+      expect(LanguageEngineManager.runtimeIdForFile('lib/main.dart'), 'dart');
+      expect(LanguageEngineManager.hasExecutionEngine('lib/main.dart'), isTrue);
+    });
+
     test('does not claim TypeScript has an execution engine yet', () {
       expect(
         LanguageEngineManager.engineForFile('app.ts'),

@@ -9,6 +9,8 @@ on:
       - feature/runtime-packs-architecture
       - feature/python-runtime-pack
       - fix/zip-import-and-flutter-web-preview-372
+      - fix/dart-runtime-hardlink-fallback-394
+      - fix/dart-pack-allowlist-396
       - ui/3d-premium-refresh
     paths:
       - '**'

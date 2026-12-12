@@ -9,9 +9,11 @@ void main() {
         'dart','kotlin','swift','powershell','typescript','sql','r','elixir','haskell','julia'
       ]));
       expect(LanguageRuntimeCatalog.downloadable.map((item)=>item.id),containsAll([
-        'python','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash','kotlin','sql'
+        'python','dart','node','java','php','ruby','go','rust','clang','dotnet','lua','perl','bash','kotlin','sql','powershell','r','typescript','elixir'
       ]));
       expect(LanguageRuntimeCatalog.byId('python')!.canDownload,isTrue);
+      expect(LanguageRuntimeCatalog.byId('dart')!.canDownload,isTrue);
+      expect(LanguageRuntimePackService.supportedRuntimeIds,contains('dart'));
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('python'));
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('sql'));
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('r'));
@@ -19,7 +21,7 @@ void main() {
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('powershell'));
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('elixir'));
       expect(LanguageRuntimePackService.supportedRuntimeIds,contains('haskell'));
-      for(final id in ['dart','swift','powershell','typescript','r','elixir','haskell','julia']) {
+      for(final id in ['swift','haskell','julia']) {
         expect(LanguageRuntimeCatalog.byId(id)!.canDownload,isFalse);
       }
     });

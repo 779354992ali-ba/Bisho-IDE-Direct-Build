@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
@@ -101,9 +102,33 @@ import 'core/services/file_version_history.dart';
 const MethodChannel _appLifecycleChannel =
     MethodChannel('com.bisho.ide/app_lifecycle');
 
-Future<void> main() async {
+// Encode/decode potentially large editor recovery snapshots away from the UI isolate.
+String _encodeEditorTabState(List<Map<String, Object?>> data) =>
+    jsonEncode(data);
+
+List<dynamic> _decodeEditorTabState(String source) =>
+    jsonDecode(source) as List<dynamic>;
+
+String _decodeProjectFileBytes(List<int> bytes) =>
+    utf8.decode(bytes, allowMalformed: true);
+
+List<int> _decodeAndFindMatchingLineNumbers(Map<String, Object?> args) {
+  final source = utf8.decode(args['bytes'] as List<int>, allowMalformed: true);
+  final needle = (args['needle'] as String).toLowerCase();
+  final lines = source.split('\n');
+  final matches = <int>[];
+  for (var i = 0; i < lines.length && matches.length < 20; i++) {
+    if (lines[i].toLowerCase().contains(needle)) matches.add(i + 1);
+  }
+  return matches;
+}
+
+const int _editorIsolateThreshold = 256 * 1024;
+
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await BishoThemeController.load();
+  // Render the first frame immediately; preferences load while the splash is visible.
+  unawaited(BishoThemeController.load());
   runApp(const BishoIDE());
 }
 
@@ -196,15 +221,15 @@ class _BishoSplashGateState extends State<_BishoSplashGate>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 450),
     )..forward();
     _scale = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
-    Future<void>.delayed(const Duration(milliseconds: 1450), () {
+    Future<void>.delayed(const Duration(milliseconds: 650), () {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         PageRouteBuilder<void>(
-          transitionDuration: const Duration(milliseconds: 850),
+          transitionDuration: const Duration(milliseconds: 300),
           pageBuilder: (_, __, ___) => const EditorScreen(),
           transitionsBuilder: (_, animation, __, child) => FadeTransition(
             opacity: animation,
@@ -571,6 +596,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int activeIndex = 0;
   int nextTabId = 1;
   int _explorerRevision = 0;
+  final Map<String, Future<List<SafDocumentFile>>> _explorerDirectoryCache = {};
+  int _explorerDirectoryCacheRevision = -1;
+  // Render project folders in small batches so a directory with thousands of
+  // children does not create thousands of widgets in one frame.
+  final Map<String, int> _explorerVisibleCounts = {};
+  // Subdirectory listings are deferred until the user actually expands a folder.
+  final Set<String> _expandedExplorerDirectories = {};
+  static const int _explorerInitialBatchSize = 80;
+  static const int _explorerBatchSize = 80;
   int _dashboardToolTab = 0;
   int _bottomNavigationIndex = 0;
   bool _showEditorWorkspace = false;
@@ -599,9 +633,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   double _bottomPanelHeight = 154;
   final Map<String, List<String>> _undoHistory = {};
   final Map<String, List<String>> _redoHistory = {};
+  final Map<String, String> _lastObservedEditorText = {};
+  final Map<String, Timer> _undoSnapshotTimers = {};
   final Set<String> _historyApplying = {};
   final Set<String> _autoPairApplying = {};
   Timer? _tabStateSaveTimer;
+  Timer? _editorShellRefreshTimer;
+  static const Duration _editorShellRefreshDelay = Duration(milliseconds: 350);
   bool _tabStateSaveInProgress = false;
   bool _tabStateSavePending = false;
   Completer<void>? _tabStateSaveCompleter;
@@ -648,10 +686,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     int selectionBaseOffset = 0,
     int selectionExtentOffset = 0,
   }) {
+    final source = code ??
+        '// Welcome to Bisho IDE\n\nvoid main() {\n  print("Hello World");\n}';
+    // Syntax tokenization can dominate frame time for very large files.
+    // Keep editing responsive by using plain-text mode above the threshold;
+    // the file's detected language remains unchanged for run/build actions.
+    final enableSyntaxHighlighting = source.length < _editorIsolateThreshold;
     final controller = CodeController(
-      text: code ??
-          '// Welcome to Bisho IDE\n\nvoid main() {\n  print("Hello World");\n}',
-      language: languages[language] ?? languages['Dart'],
+      text: source,
+      language: enableSyntaxHighlighting
+          ? (languages[language] ?? languages['Dart'])
+          : null,
     );
     final safeBaseOffset = selectionBaseOffset
         .clamp(0, controller.text.length)
@@ -678,18 +723,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
     _undoHistory[tab.id] = <String>[controller.text];
     _redoHistory[tab.id] = <String>[];
+    _lastObservedEditorText[tab.id] = controller.text;
 
     controller.addListener(() {
       if (_historyApplying.contains(tab.id)) return;
 
       // Auto-close a single newly typed opening delimiter. Multi-character
       // edits, paste operations, undo and redo are left untouched.
-      if (!_autoPairApplying.contains(tab.id)) {
-        final historyBeforeEdit =
-            _undoHistory.putIfAbsent(tab.id, () => <String>[]);
-        final previousText = historyBeforeEdit.isEmpty
-            ? controller.text
-            : historyBeforeEdit.last;
+      if (!_autoPairApplying.contains(tab.id) &&
+          controller.text.length < _editorIsolateThreshold) {
+        final previousText =
+            _lastObservedEditorText[tab.id] ?? controller.text;
         _tryDeletePairedOpeningDelimiter(tab, previousText);
         _trySkipExistingClosingDelimiter(tab, previousText);
         _tryInsertClosingPair(tab, previousText);
@@ -697,8 +741,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         _tryAutoIndentNewline(tab, previousText);
       }
 
-      final history = _undoHistory.putIfAbsent(tab.id, () => <String>[]);
-      final textChanged = history.isEmpty || history.last != controller.text;
+      final previousObservedText =
+          _lastObservedEditorText[tab.id] ?? controller.text;
+      // TextEditingController keeps the same String instance for selection-only
+      // notifications. Identity avoids an O(file-size) equality scan per cursor move.
+      final textChanged = !identical(previousObservedText, controller.text);
       final selection = controller.selection;
       final safeBaseOffset = selection.isValid
           ? selection.baseOffset.clamp(0, controller.text.length).toInt()
@@ -713,33 +760,85 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       tab.selectionExtentOffset = safeExtentOffset;
 
       if (textChanged) {
-        history.add(controller.text);
-        // Bound undo memory by entry count and total characters so large
-        // files do not keep ~100 full copies of themselves alive.
-        var historyChars = 0;
-        for (final entry in history) {
-          historyChars += entry.length;
-        }
-        while (history.length > 101 ||
-            (history.length > 2 && historyChars > 4000000)) {
-          historyChars -= history.removeAt(0).length;
-        }
+        // Keep the latest immutable controller snapshot for editing assists,
+        // but coalesce undo snapshots until typing pauses. This avoids copying
+        // a large source file into history on every single keystroke.
+        _lastObservedEditorText[tab.id] = controller.text;
         _redoHistory.putIfAbsent(tab.id, () => <String>[]).clear();
+        _scheduleUndoSnapshot(tab);
       }
       if (!mounted || isRestoring) return;
 
-      // Selection changes also notify the controller. Refresh the cursor
-      // indicator without incorrectly marking an unchanged file as dirty.
-      setState(() {
-        if (textChanged) {
-          tab.isSaved = false;
-          status = 'تعديلات جديدة';
-        }
-      });
+      // Cursor/selection notifications are frequent (including every arrow
+      // key). They are already painted by the editor itself, so do not rebuild
+      // the entire IDE shell for selection-only changes.
+      if (textChanged) {
+        tab.isSaved = false;
+        _scheduleEditorShellRefresh(tab);
+      }
       if (textChanged || selectionChanged) _scheduleTabStateSave();
     });
 
     return tab;
+  }
+
+  void _releaseTabEditorState(EditorTab tab) {
+    // Drop per-tab history and editing flags together with its controller.
+    // Keeping these maps after a tab is closed retains large source snapshots.
+    _undoSnapshotTimers.remove(tab.id)?.cancel();
+    _lastObservedEditorText.remove(tab.id);
+    _undoHistory.remove(tab.id);
+    _redoHistory.remove(tab.id);
+    _historyApplying.remove(tab.id);
+    _autoPairApplying.remove(tab.id);
+  }
+
+  void _scheduleUndoSnapshot(EditorTab tab) {
+    _undoSnapshotTimers.remove(tab.id)?.cancel();
+    _undoSnapshotTimers[tab.id] = Timer(_editorShellRefreshDelay, () {
+      _undoSnapshotTimers.remove(tab.id);
+      _appendUndoSnapshot(tab);
+    });
+  }
+
+  void _flushUndoSnapshot(EditorTab tab) {
+    _undoSnapshotTimers.remove(tab.id)?.cancel();
+    _appendUndoSnapshot(tab);
+  }
+
+  void _appendUndoSnapshot(EditorTab tab) {
+    if (!tabs.contains(tab)) return;
+    final history = _undoHistory.putIfAbsent(
+      tab.id,
+      () => <String>[_lastObservedEditorText[tab.id] ?? tab.controller.text],
+    );
+    final currentText = tab.controller.text;
+    if (history.isNotEmpty && history.last == currentText) return;
+    history.add(currentText);
+
+    // Bound both snapshot count and retained source characters. This work
+    // now runs once after a typing burst rather than on every key event.
+    var historyChars = 0;
+    for (final entry in history) {
+      historyChars += entry.length;
+    }
+    while (history.length > 101 ||
+        (history.length > 2 && historyChars > 4000000)) {
+      historyChars -= history.removeAt(0).length;
+    }
+  }
+
+  void _scheduleEditorShellRefresh(EditorTab tab) {
+    _editorShellRefreshTimer?.cancel();
+    _editorShellRefreshTimer = Timer(_editorShellRefreshDelay, () {
+      _editorShellRefreshTimer = null;
+      // The code editor listens to its controller directly. Refresh the
+      // surrounding IDE chrome only after typing settles, not on each key.
+      if (!mounted || isRestoring || tab.isSaved || !tabs.contains(tab)) return;
+      setState(() {
+        status = 'تعديلات جديدة';
+      });
+    });
   }
 
   void _trySkipExistingClosingDelimiter(
@@ -1013,6 +1112,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
     setState(() {
       _explorerRevision++;
+      _explorerVisibleCounts.clear();
       status = 'تم تحديث المستكشف';
     });
   }
@@ -1030,42 +1130,26 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       final savedUri = prefs.getString(_savedDirectoryUriKey);
+      if (savedUri == null || savedUri.isEmpty) return;
 
-      if (savedUri == null || savedUri.isEmpty) {
-        return;
-      }
-
-      final root = await safFiles.getItem(projectUri!);
-
-      if (root == null || !root.isDir) {
+      // Avoid recursively scanning a potentially huge project during startup.
+      // This URI is persisted only after selectCreationDirectory verifies it
+      // belongs to the active project; here we only re-check availability.
+      final savedDirectory = await safFiles.getItem(savedUri);
+      if (savedDirectory == null || !savedDirectory.isDir) {
         await _clearSavedDirectoryState();
         return;
       }
 
-      final tree = await collectSubtree(root);
-
-      _SafTreeEntry? matchingDirectory;
-
-      for (final entry in tree) {
-        if (entry.uri == savedUri && entry.isDir) {
-          matchingDirectory = entry;
-          break;
-        }
-      }
-
-      if (matchingDirectory == null) {
-        await _clearSavedDirectoryState();
-        return;
-      }
-
-      selectedDirectoryUri = matchingDirectory.uri;
-      selectedDirectoryName = matchingDirectory.name;
+      selectedDirectoryUri = savedDirectory.uri;
+      selectedDirectoryName = savedDirectory.name.isNotEmpty
+          ? savedDirectory.name
+          : (prefs.getString(_savedDirectoryNameKey) ?? '');
 
       await _saveSelectedDirectoryState();
     } catch (_) {
       selectedDirectoryUri = null;
       selectedDirectoryName = '';
-
       try {
         await _clearSavedDirectoryState();
       } catch (_) {}
@@ -1156,7 +1240,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       if (savedTabs != null) {
-        final List<dynamic> data = jsonDecode(savedTabs);
+        final data = savedTabs.length >= _editorIsolateThreshold
+            ? await compute(_decodeEditorTabState, savedTabs)
+            : jsonDecode(savedTabs) as List<dynamic>;
 
         for (final item in data) {
           final language =
@@ -1221,6 +1307,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           savedIndex.clamp(0, tabs.length - 1).toInt();
     } catch (e) {
       for (final tab in tabs) {
+        _releaseTabEditorState(tab);
         tab.controller.dispose();
       }
 
@@ -1277,25 +1364,33 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _tabStateSaveInProgress = true;
     _tabStateSaveCompleter = Completer<void>();
     // Snapshot synchronously so controller disposal cannot invalidate a pending save.
-    final data = tabs.map((tab) {
-      return {
+    final data = tabs.map<Map<String, Object?>>((tab) {
+      final source = tab.controller.text;
+      return <String, Object?>{
         'fileName': tab.fileName,
         'language': tab.language,
-        'code': tab.controller.text,
+        'code': source,
         'fileUri': tab.fileUri,
         'parentUri': tab.parentUri,
         'selectionBaseOffset': tab.selectionBaseOffset
-            .clamp(0, tab.controller.text.length)
+            .clamp(0, source.length)
             .toInt(),
         'selectionExtentOffset': tab.selectionExtentOffset
-            .clamp(0, tab.controller.text.length)
+            .clamp(0, source.length)
             .toInt(),
       };
     }).toList();
     final savedIndex = activeIndex;
+    final totalCodeUnits = data.fold<int>(
+      0,
+      (total, tab) => total + (tab['code'] as String).length,
+    );
     try {
+      final encodedTabs = totalCodeUnits >= _editorIsolateThreshold
+          ? await compute(_encodeEditorTabState, data)
+          : jsonEncode(data);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('bisho_tabs', jsonEncode(data));
+      await prefs.setString('bisho_tabs', encodedTabs);
       await prefs.setInt('bisho_active_index', savedIndex);
     } catch (_) {
       // Local recovery is best-effort and must never interrupt editing.
@@ -1587,6 +1682,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
 
     setState(() {
+      _releaseTabEditorState(tab);
       tab.controller.dispose();
       tabs.removeAt(index);
 
@@ -1614,11 +1710,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         await _importProjectArchiveSource(archiveUri: file.uri, archiveName: file.name);
         return;
       }
-      final bytes = await safFiles.readFile(file.uri);
-      if (!mounted) return;
-      final content = utf8.decode(bytes, allowMalformed: true);
-      final extension = file.name.contains('.') ? file.name.split('.').last : '';
-      final language = detectLanguage(extension);
       final existingIndex = tabs.indexWhere((tab) => tab.fileUri == file.uri);
       if (existingIndex != -1) {
         selectTab(existingIndex);
@@ -1626,6 +1717,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         _openEditorAfterFileSelection();
         return;
       }
+      final bytes = await safFiles.readFile(file.uri);
+      if (!mounted) return;
+      final content = bytes.length >= _editorIsolateThreshold
+          ? await compute(_decodeProjectFileBytes, bytes)
+          : utf8.decode(bytes, allowMalformed: true);
+      final extension = file.name.contains('.') ? file.name.split('.').last : '';
+      final language = detectLanguage(extension);
       setState(() {
         tabs.add(createTab(
           fileName: file.name, language: language, code: content,
@@ -1876,6 +1974,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         selectedDirectoryName = '';
         explorerVisible = true;
         _explorerRevision++;
+        _explorerVisibleCounts.clear();
+        _expandedExplorerDirectories.clear();
         status = 'تم فتح المشروع من المدير الذكي';
       });
       await _rememberProject(uri, projectName);
@@ -2140,6 +2240,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
         explorerVisible = true;
         _explorerRevision++;
+        _explorerVisibleCounts.clear();
+        _expandedExplorerDirectories.clear();
         status = 'تم فتح المشروع عبر SAF';
       });
 
@@ -2335,19 +2437,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     bool closeOverlay = true,
   }) async {
     try {
-      final bytes = await safFiles.readFile(file.uri);
-      if (!mounted) return;
-      final content = utf8.decode(bytes, allowMalformed: true);
-
-      final extension =
-          file.name.contains('.') ? file.name.split('.').last : '';
-
-      final language = detectLanguage(extension);
-
+      // Re-select an already-open file without reading its bytes again.
       final existingIndex = tabs.indexWhere(
         (tab) => tab.fileUri == file.uri,
       );
-
       if (existingIndex != -1) {
         selectTab(existingIndex);
         if (closeOverlay && Navigator.of(context).canPop()) {
@@ -2356,6 +2449,16 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         _openEditorAfterFileSelection();
         return;
       }
+
+      final bytes = await safFiles.readFile(file.uri);
+      if (!mounted) return;
+      final content = bytes.length >= _editorIsolateThreshold
+          ? await compute(_decodeProjectFileBytes, bytes)
+          : utf8.decode(bytes, allowMalformed: true);
+
+      final extension =
+          file.name.contains('.') ? file.name.split('.').last : '';
+      final language = detectLanguage(extension);
 
       setState(() {
         tabs.add(
@@ -2553,6 +2656,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }) async {
     final result = <_SafTreeEntry>[];
     final visited = <String>{};
+    var processedEntries = 0;
 
     Future<void> visit(
       SafDocumentFile item, {
@@ -2578,6 +2682,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           isDir: item.isDir,
         ),
       );
+      processedEntries++;
+      // SAF metadata calls complete asynchronously, but thousands of fast
+      // leaf entries can still monopolize the microtask queue. Yield at a
+      // bounded cadence so Android can render frames during large scans.
+      if (processedEntries % 64 == 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
 
       if (!item.isDir) return;
 
@@ -2898,6 +3009,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
 
       for (final tab in affectedTabs) {
+        _releaseTabEditorState(tab);
         tab.controller.dispose();
       }
 
@@ -4904,6 +5016,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       'node_modules', '.bisho-backups',
     };
     final needle = query.trim().toLowerCase();
+    var visitedEntries = 0;
 
     Future<void> scanDirectory(
       String directoryUri,
@@ -4920,6 +5033,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
       for (final item in items) {
         if (visitedFiles >= maxFiles || results.length >= 200) break;
+        visitedEntries++;
+        if (visitedEntries % 64 == 0) {
+          await Future<void>.delayed(Duration.zero);
+          if (!mounted) return;
+        }
         final relativePath = relativeDirectory.isEmpty
             ? item.name
             : '$relativeDirectory/${item.name}';
@@ -4963,15 +5081,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             }
             continue;
           }
-          final content = utf8.decode(bytes, allowMalformed: true);
-          final lines = content.split('\n');
-          final matchingLines = <int>[];
-          for (var i = 0; i < lines.length; i++) {
-            if (lines[i].toLowerCase().contains(needle)) {
-              matchingLines.add(i + 1);
-              if (matchingLines.length >= 20) break;
-            }
-          }
+          final matchingLines = bytes.length >= _editorIsolateThreshold
+              ? await compute(_decodeAndFindMatchingLineNumbers, <String, Object?>{
+                  'bytes': bytes,
+                  'needle': needle,
+                })
+              : _decodeAndFindMatchingLineNumbers(<String, Object?>{
+                  'bytes': bytes,
+                  'needle': needle,
+                });
           if (matchesFileName || matchingLines.isNotEmpty) {
             results.add(_ProjectSearchResult(
               file: item,
@@ -5071,6 +5189,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void _applyHistoryText(EditorTab tab, String value) {
+    _undoSnapshotTimers.remove(tab.id)?.cancel();
+    _lastObservedEditorText[tab.id] = value;
     _historyApplying.add(tab.id);
     tab.controller.value = TextEditingValue(
       text: value,
@@ -5085,6 +5205,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void undoCodeEdit() {
     final tab = activeTab;
+    _flushUndoSnapshot(tab);
     final history = _undoHistory.putIfAbsent(
       tab.id,
       () => <String>[tab.controller.text],
@@ -5100,6 +5221,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void redoCodeEdit() {
     final tab = activeTab;
+    _flushUndoSnapshot(tab);
     final redo = _redoHistory.putIfAbsent(tab.id, () => <String>[]);
     if (redo.isEmpty) {
       showMessage('لا توجد تعديلات لإعادتها');
@@ -5199,6 +5321,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   String? _diagnosticsCacheLanguage;
   String? _diagnosticsCacheSource;
   List<String> _diagnosticsCache = const <String>[];
+  String? _fileInfoCacheTabId;
+  String? _fileInfoCacheSource;
+  int _fileInfoCachedLineCount = 1;
 
   /// Memoised per tab/language/text so repeated rebuilds do not re-parse the
   /// whole file when nothing changed.
@@ -5206,8 +5331,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final source = tab.controller.text;
     if (_diagnosticsCacheTabId == tab.id &&
         _diagnosticsCacheLanguage == tab.language &&
-        _diagnosticsCacheSource == source) {
+        identical(_diagnosticsCacheSource, source)) {
       return List<String>.of(_diagnosticsCache);
+    }
+    // Full-file parsers can stall the UI on very large JSON/XML/YAML files.
+    // Keep the editor usable and leave validation to the language/build tools.
+    if (source.length >= _editorIsolateThreshold) {
+      _diagnosticsCacheTabId = tab.id;
+      _diagnosticsCacheLanguage = tab.language;
+      _diagnosticsCacheSource = source;
+      _diagnosticsCache = const <String>[];
+      return const <String>[];
     }
     final result = _computeDiagnostics(tab, source);
     _diagnosticsCacheTabId = tab.id;
@@ -5278,11 +5412,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   Widget buildBottomPanel(EditorTab tab) {
+    final source = tab.controller.text;
     final diagnostics = _getCurrentDiagnostics(tab);
-    final lines = tab.controller.text.isEmpty
-        ? 1
-        : '\n'.allMatches(tab.controller.text).length + 1;
-    final characters = tab.controller.text.length;
+    if (_fileInfoCacheTabId != tab.id ||
+        !identical(_fileInfoCacheSource, source)) {
+      _fileInfoCacheTabId = tab.id;
+      _fileInfoCacheSource = source;
+      _fileInfoCachedLineCount = source.isEmpty
+          ? 1
+          : '\n'.allMatches(source).length + 1;
+    }
+    final lines = _fileInfoCachedLineCount;
+    final characters = source.length;
     final isProblems = _bottomPanelTab == 0;
     final isFileInfo = _bottomPanelTab == 1;
 
@@ -5397,10 +5538,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           Expanded(
             child: isProblems
                 ? diagnostics.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
-                          'لا توجد أخطاء تحقق معروفة لهذا النوع من الملفات',
-                          style: TextStyle(color: Colors.white60, fontSize: 11),
+                          source.length >= _editorIsolateThreshold
+                              ? 'تم تخطي الفحص التلقائي لهذا الملف الكبير للحفاظ على سرعة المحرر'
+                              : 'لا توجد أخطاء تحقق معروفة لهذا النوع من الملفات',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white60, fontSize: 11),
                         ),
                       )
                     : ListView.builder(
@@ -5729,7 +5873,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         : 'تم نسخ الكود كاملاً');
   }
 
-  Future<void> openFlutterPreview() async {
+  Future<void> openFlutterPreview({bool autoRunAndroid = false}) async {
     try {
       // Hot Reload mirrors the SAF project tree. Persist open editor buffers first
       // so the preview receives the latest saved source, not stale disk contents.
@@ -5750,6 +5894,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         builder: (_) => FlutterPreviewScreen(
           projectName: projectName,
           projectUri: projectUri,
+          autoRunAndroid: autoRunAndroid,
           safFiles: safFiles,
           onPickProject: openProjectFolder,
           projectUriProvider: () => projectUri,
@@ -5810,33 +5955,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       );
 
       if (target.kind == ProjectRunTargetKind.flutter) {
-        // Flutter is an Android application project, not an embeddable HTML
-        // document. Building an APK is currently a separate, explicit step;
-        // never silently redirect a Preview request into the build workspace.
-        final continueToBuild = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('معاينة مشروع Flutter'),
-            content: const Text(
-              'تم اكتشاف مشروع Flutter بنجاح. لا يمكن عرض واجهة Flutter داخل معاينة HTML مباشرة؛ '
-              'يجب تجهيز تطبيق Android أولاً. هل تريد فتح أدوات بناء Flutter الآن؟',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('ليس الآن'),
-              ),
-              FilledButton.icon(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                icon: const Icon(Icons.build_rounded),
-                label: const Text('فتح أدوات البناء'),
-              ),
-            ],
-          ),
-        );
-        if (continueToBuild == true && mounted) {
-          openFlutterPreview();
-        }
+        // Flutter projects are routed to the dedicated preview workspace.
+        // It exposes native Android build/install/run as the primary path and
+        // Flutter Web as an optional second path; never send Android projects
+        // through the HTML preview.
+        await openFlutterPreview(autoRunAndroid: true);
         return;
       }
 
@@ -6210,10 +6333,41 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  Future<List<SafDocumentFile>> _explorerDirectoryFuture(
+    String directoryUri,
+  ) {
+    if (_explorerDirectoryCacheRevision != _explorerRevision) {
+      _explorerDirectoryCache.clear();
+      _explorerDirectoryCacheRevision = _explorerRevision;
+    }
+
+    if (!_explorerDirectoryCache.containsKey(directoryUri) &&
+        _explorerDirectoryCache.length >= 256) {
+      _explorerDirectoryCache.remove(_explorerDirectoryCache.keys.first);
+    }
+
+    final cached = _explorerDirectoryCache[directoryUri];
+    if (cached != null) return cached;
+
+    late final Future<List<SafDocumentFile>> future;
+    future = () async {
+      try {
+        return await safFiles.listDirectory(directoryUri);
+      } catch (_) {
+        if (identical(_explorerDirectoryCache[directoryUri], future)) {
+          _explorerDirectoryCache.remove(directoryUri);
+        }
+        rethrow;
+      }
+    }();
+    _explorerDirectoryCache[directoryUri] = future;
+    return future;
+  }
+
   Widget buildExplorerNode(String directoryUri, int depth) {
     return FutureBuilder<List<SafDocumentFile>>(
       key: ValueKey('$_explorerRevision-$directoryUri'),
-      future: safFiles.listDirectory(directoryUri),
+      future: _explorerDirectoryFuture(directoryUri),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
@@ -6258,6 +6412,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               );
         });
 
+        final visibleCount =
+            _explorerVisibleCounts[directoryUri] ?? _explorerInitialBatchSize;
+        final visibleItems = items.take(visibleCount).toList(growable: false);
+
         if (items.isEmpty) {
           return Padding(
             padding: const EdgeInsets.all(8),
@@ -6270,7 +6428,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: items.map((entity) {
+          children: <Widget>[
+            ...visibleItems.map((entity) {
             if (entity.isDir) {
               final isSelectedDirectory =
                   selectedDirectoryUri == entity.uri;
@@ -6304,6 +6463,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           : FontWeight.normal,
                     ),
                   ),
+                  onExpansionChanged: (expanded) {
+                    setState(() {
+                      if (expanded) {
+                        _expandedExplorerDirectories.add(entity.uri);
+                      } else {
+                        _expandedExplorerDirectories.remove(entity.uri);
+                      }
+                    });
+                  },
                   trailing: PopupMenuButton<String>(
                     icon: const Icon(Icons.more_vert, size: 18),
                     onSelected: (value) {
@@ -6355,9 +6523,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       ),
                     ],
                   ),
-                  children: [
-                    buildExplorerNode(entity.uri, depth + 1),
-                  ],
+                  // Do not start SAF directory queries for collapsed folders.
+                  // This prevents opening a large project from recursively
+                  // enumerating every directory in the background.
+                  children: _expandedExplorerDirectories.contains(entity.uri)
+                      ? [buildExplorerNode(entity.uri, depth + 1)]
+                      : const <Widget>[],
                 ),
               );
             }
@@ -6432,7 +6603,24 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ),
               ),
             );
-          }).toList(),
+            }).toList(),
+            if (items.length > visibleCount)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                child: Center(
+                  child: TextButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _explorerVisibleCounts[directoryUri] =
+                            (visibleCount + _explorerBatchSize).clamp(0, items.length).toInt();
+                      });
+                    },
+                    icon: const Icon(Icons.expand_more_rounded, size: 18),
+                    label: Text('عرض المزيد (' + (items.length - visibleCount).toString() + ')'),
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );
@@ -6866,9 +7054,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _packageCatalog.close();
     _isDisposing = true;
     _tabStateSaveTimer?.cancel();
+    _editorShellRefreshTimer?.cancel();
+    for (final timer in _undoSnapshotTimers.values) {
+      timer.cancel();
+    }
+    _undoSnapshotTimers.clear();
     // Capture the final editor state before releasing the controllers.
     saveTabStateSilently();
     for (final tab in tabs) {
+      _releaseTabEditorState(tab);
       tab.controller.dispose();
     }
     super.dispose();
@@ -8485,6 +8679,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void _openDiagnosticsPanel() {
     final tab = activeTab;
+    if (tab.controller.text.length >= _editorIsolateThreshold) {
+      showMessage('تم تخطي الفحص التلقائي لهذا الملف الكبير للحفاظ على استجابة المحرر. استخدم أدوات اللغة أو البناء للتحقق.');
+      return;
+    }
     final diagnostics = _getCurrentDiagnostics(tab);
     final structural = EditorSyntaxDiagnostics.analyze(
       tab.controller.text,

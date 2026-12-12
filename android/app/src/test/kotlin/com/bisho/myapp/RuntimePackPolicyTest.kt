@@ -19,9 +19,20 @@ class RuntimePackPolicyTest {
     }
 
     @Test
+    fun dartPackIsApprovedWithItsPinnedSdkExecutable() {
+        val prefix = "/opt/bisho/runtimes/dart/3.14.0"
+
+        assertTrue(RuntimePackPolicy.isApproved("dart"))
+        assertEquals(
+            "$prefix/bin/dart",
+            RuntimePackPolicy.expectedCommand("dart", prefix)
+        )
+    }
+
+    @Test
     fun allPublishedPackIdsHaveAnApprovedCommand() {
         val ids = listOf(
-            "python", "node", "java", "php", "ruby", "go", "rust",
+            "python", "dart", "node", "java", "php", "ruby", "go", "rust",
             "clang", "lua", "perl", "bash", "dotnet", "kotlin"
         )
 
