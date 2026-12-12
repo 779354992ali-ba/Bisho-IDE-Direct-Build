@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'lsp_workspace_edit_plan.dart';
+import 'saf_file_service.dart';
 
 /// Persistence boundary for a multi-document LSP edit transaction.
 abstract interface class LspWorkspaceDocumentStore {
@@ -58,7 +59,7 @@ class SafLspWorkspaceDocumentStore implements LspWorkspaceDocumentStore {
     required this.targets,
   });
 
-  final dynamic fileService;
+  final SafFileService fileService;
   final Map<String, ({String parentUri, String fileName})> targets;
 
   @override
@@ -71,7 +72,6 @@ class SafLspWorkspaceDocumentStore implements LspWorkspaceDocumentStore {
       parentUri: target.parentUri,
       fileName: target.fileName,
       bytes: Uint8List.fromList(utf8.encode(content)),
-      mimeType: 'text/plain',
       overwrite: true,
     );
   }
