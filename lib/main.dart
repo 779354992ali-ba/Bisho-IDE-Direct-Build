@@ -10714,7 +10714,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         return;
       }
       final nextUri = Uri.file('/workspace/project/$relativePath').toString();
-      if (previousUri == nextUri) return;
+      if (previousUri == nextUri && oldWidget.tab.language == widget.tab.language) return;
       if (previousUri != null) {
         await _languageServer.didClose(previousUri);
       }
