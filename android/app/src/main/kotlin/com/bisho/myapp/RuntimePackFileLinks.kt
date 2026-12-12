@@ -51,7 +51,6 @@ internal object RuntimePackFileLinks {
             Files.deleteIfExists(linkPath)
             throw IllegalStateException("Copied runtime hard-link target failed SHA-256 verification: $linkPath")
         }
-        FileOutputStream(destinationFile, true).use { it.fd.sync() }
     }
 
     private fun sha256(path: Path): ByteArray {
