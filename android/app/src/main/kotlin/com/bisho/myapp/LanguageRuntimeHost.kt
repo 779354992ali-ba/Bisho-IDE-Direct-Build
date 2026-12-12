@@ -1268,9 +1268,21 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             workingDirectory.split('/').any { it == ".." }) {
             throw SecurityException("مسار العمل الحالي غير صالح.")
         }
-        val guestCwd = File(root, workingDirectory.removePrefix("/")).canonicalFile
-        if (!guestCwd.path.startsWith(root.path + File.separator) || !guestCwd.isDirectory) {
-            throw IllegalArgumentException("مجلد العمل غير موجود داخل Alpine: $workingDirectory")
+        val guestCwd = if (workingDirectory == "/workspace/project") {
+            project
+        } else if (workingDirectory.startsWith("/workspace/project/")) {
+            File(project, workingDirectory.removePrefix("/workspace/project/")).canonicalFile
+        } else {
+            File(root, workingDirectory.removePrefix("/")).canonicalFile
+        }
+        val cwdAllowed = if (workingDirectory == "/workspace/project" ||
+            workingDirectory.startsWith("/workspace/project/")) {
+            guestCwd.path == project.path || guestCwd.path.startsWith(project.path + File.separator)
+        } else {
+            guestCwd.path.startsWith(root.path + File.separator)
+        }
+        if (!cwdAllowed || !guestCwd.isDirectory) {
+            throw IllegalArgumentException("مجلد العمل غير موجود داخل مساحة Linux الآمنة: $workingDirectory")
         }
         if (!temp.exists() && !temp.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد PRoot المؤقت.")
         // Each PTY receives an isolated PRoot scratch directory; concurrent tabs
