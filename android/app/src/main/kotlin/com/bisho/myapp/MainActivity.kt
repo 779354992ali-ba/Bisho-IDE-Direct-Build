@@ -182,6 +182,15 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "cleanupPty" -> {
+                        val sessionTemp = call.argument<String>("sessionTempDir")
+                        if (sessionTemp.isNullOrBlank()) {
+                            result.success(false)
+                        } else executeBackgroundTask {
+                            val cleaned = try { languageRuntimeHost.cleanupTerminalPty(sessionTemp) } catch (_: Exception) { false }
+                            runOnUiThread { result.success(cleaned) }
+                        }
+                    }
                     "ptyConfig" -> {
                         val workspace = call.argument<String>("workspacePath")
                         val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
