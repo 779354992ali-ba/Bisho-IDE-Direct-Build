@@ -10591,7 +10591,12 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     final character = before.length - lastBreak - 1;
     final sequence = ++_lspCompletionSequence;
     final hasIdentifierPrefix =
-        RegExp(r'[A-Za-z_][A-Za-z0-9_]*
+        RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').hasMatch(before);
+    final hasMemberTrigger = RegExp(r'\\.[A-Za-z_0-9]*$').hasMatch(before);
+    if (before.isEmpty || (!hasIdentifierPrefix && !hasMemberTrigger)) {
+      if (mounted) setState(() => _lspSuggestions = const <String>[]);
+      return;
+    }
     try {
       final result = await _languageServer.completion(
         uri: uri,
