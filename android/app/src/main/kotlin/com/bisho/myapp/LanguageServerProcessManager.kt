@@ -39,13 +39,13 @@ internal class LanguageServerProcessManager(
         if (sessions.isNotEmpty()) {
             throw IllegalStateException("يعمل خادم تحليل آخر حالياً؛ أوقفه أولاً لتوفير الذاكرة.")
         }
-        val command = when (serverId) {
-            "dart-analysis-server" -> "exec dart language-server --protocol=lsp"
-            "pyright" -> "exec pyright-langserver --stdio"
-            "typescript-language-server" -> "exec typescript-language-server --stdio"
-            "gopls" -> "exec gopls"
-            "clangd" -> "exec clangd --background-index=false"
-            "rust-analyzer" -> "exec rust-analyzer"
+        val (binary, command) = when (serverId) {
+            "dart-analysis-server" -> "dart" to "exec dart language-server --protocol=lsp"
+            "pyright" -> "pyright-langserver" to "exec pyright-langserver --stdio"
+            "typescript-language-server" -> "typescript-language-server" to "exec typescript-language-server --stdio"
+            "gopls" -> "gopls" to "exec gopls"
+            "clangd" -> "clangd" to "exec clangd --background-index=false"
+            "rust-analyzer" -> "rust-analyzer" to "exec rust-analyzer"
             else -> throw IllegalArgumentException("خادم اللغة غير مدعوم أو غير معتمد.")
         }
         // Reuse the validated existing PRoot mounts, user identity and runtime PATH.
@@ -58,6 +58,27 @@ internal class LanguageServerProcessManager(
             throw IllegalStateException("تعذر التحقق من أمر تشغيل خادم اللغة.")
         }
         repeat(4) { arguments.removeAt(arguments.lastIndex) }
+        val sessionTempDir = config["sessionTempDir"] as? String
+            ?: throw IllegalStateException("مجلد جلسة خادم اللغة غير متاح.")
+        val probe = ProcessBuilder(
+            listOf(executable) + arguments + listOf(
+                "-w", workingDirectory, "/bin/sh", "-lc", "command -v $binary"
+            )
+        ).redirectErrorStream(true).start()
+        val probeFinished = probe.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
+        if (!probeFinished) {
+            probe.destroyForcibly()
+            runtimeHost.cleanupTerminalPty(sessionTempDir)
+            throw IllegalStateException("انتهت مهلة التحقق من تثبيت $binary داخل محرك Linux.")
+        }
+        val probeOutput = probe.inputStream.bufferedReader().use { it.readText().trim() }
+        if (probe.exitValue() != 0 || probeOutput.isBlank()) {
+            runtimeHost.cleanupTerminalPty(sessionTempDir)
+            throw IllegalStateException(
+                "خادم $serverId غير مثبت داخل محرك Linux. لم يتم تنزيل أي حزمة تلقائياً؛ " +
+                    "يجب تثبيته اختيارياً بعد عرض الحجم والمساحة المطلوبة."
+            )
+        }
         arguments.addAll(listOf("-w", workingDirectory, "/bin/sh", "-lc", command))
         val environment = (config["environment"] as? Map<*, *>)?.entries?.associate {
             it.key.toString() to it.value.toString()
@@ -67,8 +88,6 @@ internal class LanguageServerProcessManager(
             redirectErrorStream(false)
         }.start()
         val id = UUID.randomUUID().toString()
-        val sessionTempDir = config["sessionTempDir"] as? String
-            ?: throw IllegalStateException("مجلد جلسة خادم اللغة غير متاح.")
         val session = Session(id, process, sessionTempDir)
         sessions[id] = session
         pump(process.inputStream, id, "stdout")
