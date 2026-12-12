@@ -10735,6 +10735,90 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     }
   }
 
+  Future<void> _goToLspDefinition() async {
+    final uri = _lspDocumentUri;
+    final position = _currentLanguageServerPosition();
+    if (uri == null || position == null) return;
+    try {
+      final result = await _languageServer.definition(
+        uri: uri,
+        line: position.$1,
+        character: position.$2,
+      );
+      final raw = result['value'] ?? result;
+      final location = raw is List
+          ? (raw.isEmpty ? null : raw.first)
+          : raw;
+      if (location is! Map) {
+        _showLspMessage('لم يعثر خادم اللغة على تعريف لهذا الرمز.');
+        return;
+      }
+      final targetUri = (location['uri'] ?? location['targetUri'])?.toString();
+      final range = location['targetSelectionRange'] ?? location['range'];
+      if (targetUri == uri && range is Map) {
+        _setCursor(_lspOffsetForPosition(
+          widget.tab.controller.text,
+          range['start'],
+        ));
+      } else if (targetUri != null) {
+        _showLspMessage('تم العثور على التعريف في ملف آخر؛ فتح الملفات المرتبطة سيضاف في المرحلة التالية.');
+      }
+    } catch (error) {
+      _showLspMessage('تعذر الانتقال إلى التعريف: $error');
+    }
+  }
+
+  Future<void> _showLspReferences() async {
+    final uri = _lspDocumentUri;
+    final position = _currentLanguageServerPosition();
+    if (uri == null || position == null) return;
+    try {
+      final result = await _languageServer.references(
+        uri: uri,
+        line: position.$1,
+        character: position.$2,
+      );
+      final raw = result['value'] ?? result['references'];
+      if (raw is! List || raw.isEmpty) {
+        _showLspMessage('لم يعثر خادم اللغة على مراجع لهذا الرمز.');
+        return;
+      }
+      final locations = raw.whereType<Map>().map((location) {
+        final targetUri = location['uri']?.toString() ?? '';
+        final range = location['range'];
+        final start = range is Map ? range['start'] : null;
+        final line = start is Map ? ((start['line'] as num?)?.toInt() ?? 0) + 1 : 0;
+        return '$targetUri · السطر $line';
+      }).toList();
+      if (!mounted) return;
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .55,
+            child: ListView(
+              padding: const EdgeInsets.all(14),
+              children: [
+                Text('المراجع (${locations.length})',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                for (final location in locations)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: SelectableText(location,
+                      style: const TextStyle(fontSize: 12)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLspMessage('تعذر جلب المراجع: $error');
+    }
+  }
+
   int _lspOffsetForPosition(String source, Object? position) {
     if (position is! Map) return 0;
     final lines = source.split('\n');
@@ -11542,6 +11626,12 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                   case 'lsp_hover':
                     unawaited(_showLspHover());
                     break;
+                  case 'lsp_definition':
+                    unawaited(_goToLspDefinition());
+                    break;
+                  case 'lsp_references':
+                    unawaited(_showLspReferences());
+                    break;
                   case 'lsp_signature':
                     unawaited(_showLspSignatureHelp());
                     break;
@@ -11643,6 +11733,22 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                       Icon(Icons.info_outline_rounded, size: 20),
                       SizedBox(width: 12),
                       Text('معلومات الرمز المحدد'),
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'lsp_definition',
+                    child: Row(children: [
+                      Icon(Icons.navigation_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('الانتقال إلى التعريف'),
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'lsp_references',
+                    child: Row(children: [
+                      Icon(Icons.link_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('عرض المراجع'),
                     ]),
                   ),
                   const PopupMenuItem(
