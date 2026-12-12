@@ -19,6 +19,8 @@
 - Executable preflight, 90-second idle shutdown, and process cleanup when the Flutter engine detaches.
 - Dart JSON-RPC client with Content-Length framing, UTF-8 byte lengths, bounded frames, initialize/shutdown, document open/change/save/close, completion, hover, signature help, definition, references, rename, document symbols, formatting, and diagnostics notifications.
 - Safe handling for common server-to-client LSP requests; workspace edits are not applied automatically.
+
+- The LSP client now exposes a guarded `workspace/applyEdit` callback contract. It advertises `workspace.applyEdit` only when the editor registers a persistence handler, returns `applied: true` only after that handler confirms success, and converts persistence/rollback failures into a rejected response. The editor has not yet registered the SAF multi-file handler, so server-initiated workspace edits remain safely disabled in the current UI.
 - A pure multi-file WorkspaceEdit preflight planner that validates file-URI membership, document versions, UTF-16 ranges, and overlapping edits, then computes every replacement in memory without writing files.
 - Shared workspace coordinator: terminal sessions and LSP reuse one staged project copy, with leases preventing either side from deleting a workspace still in use.
 - Exact SAF document-to-relative-path resolution for nested files.
