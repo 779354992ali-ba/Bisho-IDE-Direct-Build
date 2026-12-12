@@ -481,7 +481,7 @@ class OnDemandLanguageServerClient {
       _workspaceFolder = null;
       _framer.reset();
       _notifications.add(<String, Object?>{
-        'method': '\\$/bisho/serverExited',
+        'method': '\$/bisho/serverExited',
         'params': <String, Object?>{'message': detail, 'code': map['code']},
       });
     } else if (type == 'stderr') {
@@ -494,7 +494,7 @@ class OnDemandLanguageServerClient {
           ..write(retained.substring(retained.length - 4096));
       }
       _notifications.add(<String, Object?>{
-        'method': '\\$/bisho/stderr',
+        'method': '\$/bisho/stderr',
         'params': <String, Object?>{'message': stderr},
       });
     }
@@ -539,7 +539,7 @@ class OnDemandLanguageServerClient {
       });
     } catch (error) {
       _notifications.add(<String, Object?>{
-        'method': '\\$/bisho/clientError',
+        'method': '\$/bisho/clientError',
         'params': <String, Object?>{'message': error.toString()},
       });
     }
