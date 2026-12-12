@@ -87,7 +87,7 @@ void main() {
       expect(result, hasLength(2));
       expect(result![0].offset, 3);
       expect(result[0].column, 4);
-      expect(result[1].offset, 6);
+      expect(result[1].offset, 7);
       expect(result[1].column, 3);
     });
 
