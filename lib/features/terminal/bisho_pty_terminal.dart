@@ -165,10 +165,12 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final keepScreenOn = state == AppLifecycleState.resumed && _pty != null;
+    final resumed = state == AppLifecycleState.resumed;
+    final active = _pty != null && !_sessionExited;
     unawaited(_terminalPtyChannel.invokeMethod<bool>(
-      'setTerminalKeepScreenOn', {'enabled': keepScreenOn},
+      'setTerminalKeepScreenOn', {'enabled': resumed && active},
     ).catchError((Object _) => false));
+    unawaited(_setTerminalCpuAwake(!resumed && active));
   }
 
   void _handlePointerDown(PointerDownEvent event) {
@@ -257,17 +259,28 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
   }
 
   Future<void> _setBackgroundKeepAlive(bool enabled) async {
+    if (_resourcesDisposed && enabled) return;
     if (_backgroundKeepAliveHeld == enabled) return;
     final ok = await _terminalPtyChannel.invokeMethod<bool>(
       'setTerminalBackgroundKeepAlive',
       {'sessionId': _sessionId, 'enabled': enabled},
     ).catchError((Object _) => false);
-    if (ok == true) _backgroundKeepAliveHeld = enabled;
+    if (ok == true) {
+      _backgroundKeepAliveHeld = enabled;
+      if (enabled && _resourcesDisposed) await _setBackgroundKeepAlive(false);
+    }
+  }
+
+  Future<void> _setTerminalCpuAwake(bool enabled) async {
+    await _terminalPtyChannel.invokeMethod<bool>(
+      'setTerminalCpuAwake', {'sessionId': _sessionId, 'enabled': enabled},
+    ).catchError((Object _) => false);
   }
 
   Future<void> _shutdownPty() async {
     if (_resourcesDisposed) return;
     _resourcesDisposed = true;
+    await _setTerminalCpuAwake(false);
     await _setBackgroundKeepAlive(false);
     await _terminalPtyChannel.invokeMethod<bool>(
       'setTerminalKeepScreenOn', {'enabled': false},
@@ -344,6 +357,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
         if (mounted) setState(() => _failure = 'انقطع تدفق الطرفية: $error');
       });
       unawaited(pty.exitCode.then((code) {
+        unawaited(_setTerminalCpuAwake(false));
         unawaited(_setBackgroundKeepAlive(false));
         unawaited(_terminalPtyChannel.invokeMethod<bool>(
           'setTerminalKeepScreenOn', {'enabled': false},
