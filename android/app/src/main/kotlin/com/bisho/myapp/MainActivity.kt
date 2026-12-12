@@ -164,6 +164,14 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/terminal_shell")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "setTerminalKeepScreenOn" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            result.success(true)
+                        }
+                    }
                     "stopCommand" -> executeBackgroundTask {
                         val stopped = languageRuntimeHost.cancelShellCommand()
                         runOnUiThread { result.success(stopped) }
