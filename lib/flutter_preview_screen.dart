@@ -713,7 +713,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           onPageFinished: (pageUrl) {
             if (!mounted) return;
             setState(() => _webPreviewStatus = 'تم تحميل صفحة المعاينة؛ جارٍ فحص واجهة Flutter...');
-            unawaited(controller.runJavaScriptReturningResult(r'''
+            unawaited(_webPreviewController!.runJavaScriptReturningResult(r'''
               JSON.stringify({
                 readyState: document.readyState,
                 title: document.title,
@@ -822,7 +822,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen> {
           onPageFinished: (pageUrl) {
             if (!mounted) return;
             setState(() => _webPreviewStatus = 'تم تحميل صفحة المعاينة؛ جارٍ فحص واجهة Flutter...');
-            unawaited(controller.runJavaScriptReturningResult(r'''
+            unawaited(_webPreviewController!.runJavaScriptReturningResult(r'''
               JSON.stringify({
                 readyState: document.readyState,
                 title: document.title,
