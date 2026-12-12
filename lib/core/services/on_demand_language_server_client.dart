@@ -456,13 +456,16 @@ class OnDemandLanguageServerClient {
         _failPending(error);
       }
     } else if (type == 'exit' || type == 'ioError') {
-      _failPending(StateError(
-        map['message']?.toString() ??
-            'Language server exited (code ${map['code'] ?? 'unknown'}).',
-      ));
+      final detail = map['message']?.toString() ??
+          'Language server exited (code ${map['code'] ?? 'unknown'}).';
+      _failPending(StateError(detail));
       _sessionId = null;
       _serverId = null;
       _framer.reset();
+      _notifications.add(<String, Object?>{
+        'method': '$/bisho/serverExited',
+        'params': <String, Object?>{'message': detail, 'code': map['code']},
+      });
     } else if (type == 'stderr') {
       _notifications.add(<String, Object?>{
         'method': '$/bisho/stderr',
