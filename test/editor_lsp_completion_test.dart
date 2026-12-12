@@ -25,6 +25,12 @@ void main() {
         <String>['print'],
       );
       expect(
+        EditorLspCompletion.candidates(<String, Object?>{
+          'value': <Object?>[item('wrapped')],
+        }),
+        <String>['wrapped'],
+      );
+      expect(
         EditorLspCompletion.candidates(<Object?>[item('return')]),
         <String>['return'],
       );
