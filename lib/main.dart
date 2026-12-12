@@ -1507,9 +1507,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         },
         maxEntries: 5000,
       );
+      // LSP uses the staged virtual workspace URI, while SAF uses opaque
+      // content/document URIs. Resolve only through the trusted relative path.
+      final parsedTarget = Uri.tryParse(targetUri);
+      const workspacePrefix = '/workspace/project/';
+      if (parsedTarget == null ||
+          parsedTarget.scheme != 'file' ||
+          !parsedTarget.path.startsWith(workspacePrefix)) {
+        showMessage('رفض فتح موقع خارج مساحة عمل المشروع.');
+        return;
+      }
+      final relativePath = parsedTarget.path.substring(workspacePrefix.length);
+      final pathSegments = relativePath.split('/');
+      if (relativePath.isEmpty ||
+          pathSegments.any((part) =>
+              part.isEmpty || part == '.' || part == '..' || part.contains(r'\\'))) {
+        showMessage('مسار الملف الذي أعاده خادم اللغة غير صالح.');
+        return;
+      }
       _SafTreeEntry? entry;
       for (final item in tree) {
-        if (item.uri == targetUri && !item.isDir) {
+        if (item.relativePath == relativePath && !item.isDir) {
           entry = item;
           break;
         }
