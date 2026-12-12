@@ -463,9 +463,11 @@ class OnDemandLanguageServerClient {
       } catch (error) {
         _failPending(error);
       }
-    } else if (type == 'exit' || type == 'ioError') {
+    } else if (type == 'exit' || type == 'ioError' || type == 'idleTimeout') {
       final exitMessage = map['message']?.toString() ??
-          'Language server exited (code ${map['code'] ?? 'unknown'}).';
+          (type == 'idleTimeout'
+              ? 'تم إيقاف خادم التحليل تلقائياً لتوفير ذاكرة الهاتف بعد فترة خمول.'
+              : 'Language server exited (code ${map['code'] ?? 'unknown'}).');
       final stderr = _stderrBuffer.toString().trim();
       final detail = stderr.isEmpty ? exitMessage : '$exitMessage\n$stderr';
       _failPending(StateError(detail));
