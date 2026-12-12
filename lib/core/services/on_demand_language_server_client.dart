@@ -1,0 +1,376 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+
+/// Encodes and incrementally decodes Language Server Protocol JSON-RPC frames.
+class LspMessageFramer {
+  LspMessageFramer({this.maxMessageBytes = 4 * 1024 * 1024});
+
+  final int maxMessageBytes;
+  final List<int> _buffer = <int>[];
+
+  static Uint8List encode(Map<String, Object?> message) {
+    final body = utf8.encode(jsonEncode(message));
+    final header = ascii.encode('Content-Length: ${body.length}\r\n\r\n');
+    return Uint8List.fromList(<int>[...header, ...body]);
+  }
+
+  List<Map<String, Object?>> add(List<int> chunk) {
+    _buffer.addAll(chunk);
+    final messages = <Map<String, Object?>>[];
+    while (true) {
+      final headerEnd = _findHeaderEnd();
+      if (headerEnd < 0) {
+        if (_buffer.length > 8192) {
+          _buffer.clear();
+          throw const FormatException('LSP header exceeded 8 KB.');
+        }
+        break;
+      }
+      final header = ascii.decode(_buffer.sublist(0, headerEnd), allowInvalid: true);
+      final match = RegExp(r'(?:^|\r\n)Content-Length:\s*(\d+)', caseSensitive: false)
+          .firstMatch(header);
+      if (match == null) {
+        _buffer.clear();
+        throw const FormatException('LSP frame has no Content-Length header.');
+      }
+      final length = int.tryParse(match.group(1)!);
+      if (length == null || length < 0 || length > maxMessageBytes) {
+        _buffer.clear();
+        throw const FormatException('LSP message length is outside the allowed limit.');
+      }
+      final bodyStart = headerEnd + 4;
+      final frameEnd = bodyStart + length;
+      if (_buffer.length < frameEnd) break;
+      final body = utf8.decode(_buffer.sublist(bodyStart, frameEnd));
+      final decoded = jsonDecode(body);
+      if (decoded is! Map) {
+        throw const FormatException('LSP JSON-RPC message must be an object.');
+      }
+      messages.add(decoded.cast<String, Object?>());
+      _buffer.removeRange(0, frameEnd);
+    }
+    return messages;
+  }
+
+  int _findHeaderEnd() {
+    for (var i = 0; i + 3 < _buffer.length; i++) {
+      if (_buffer[i] == 13 &&
+          _buffer[i + 1] == 10 &&
+          _buffer[i + 2] == 13 &&
+          _buffer[i + 3] == 10) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  void reset() => _buffer.clear();
+}
+
+/// One-at-a-time LSP client over the app's native PRoot process bridge.
+///
+/// The native bridge transports raw bytes; terminal rendering and ANSI parsing
+/// are intentionally not involved in the JSON-RPC channel.
+class OnDemandLanguageServerClient {
+  OnDemandLanguageServerClient({
+    MethodChannel? methodChannel,
+    EventChannel? eventChannel,
+  })  : _methodChannel = methodChannel ??
+            const MethodChannel('com.bisho.ide/language_server'),
+        _eventChannel = eventChannel ??
+            const EventChannel('com.bisho.ide/language_server/events');
+
+  final MethodChannel _methodChannel;
+  final EventChannel _eventChannel;
+  final LspMessageFramer _framer = LspMessageFramer();
+  final StreamController<Map<String, Object?>> _notifications =
+      StreamController<Map<String, Object?>>.broadcast();
+
+  StreamSubscription<dynamic>? _eventSubscription;
+  final Map<int, Completer<Map<String, Object?>>> _pending =
+      <int, Completer<Map<String, Object?>>>{};
+  int _nextRequestId = 1;
+  String? _sessionId;
+  String? _serverId;
+  bool _disposed = false;
+
+  bool get isRunning => _sessionId != null;
+  String? get serverId => _serverId;
+  Stream<Map<String, Object?>> get notifications => _notifications.stream;
+
+  Future<void> start({
+    required String serverId,
+    required String workspacePath,
+    String workingDirectory = '/workspace/project',
+    Map<String, Object?> initializationOptions = const <String, Object?>{},
+  }) async {
+    if (_disposed) throw StateError('LSP client has been disposed.');
+    if (isRunning) throw StateError('An LSP server is already active.');
+    final result = await _methodChannel.invokeMapMethod<String, Object?>(
+      'start',
+      <String, Object?>{
+        'serverId': serverId,
+        'workspacePath': workspacePath,
+        'workingDirectory': workingDirectory,
+      },
+    );
+    final sessionId = result?['sessionId']?.toString();
+    if (sessionId == null || sessionId.isEmpty) {
+      throw StateError('Native LSP process did not return a session id.');
+    }
+    _sessionId = sessionId;
+    _serverId = serverId;
+    _framer.reset();
+    _eventSubscription ??= _eventChannel.receiveBroadcastStream().listen(
+      _handleNativeEvent,
+      onError: (Object error, StackTrace stack) => _failPending(error),
+    );
+    try {
+      await request('initialize', <String, Object?>{
+        'processId': null,
+        'clientInfo': <String, Object?>{
+          'name': 'Bisho IDE',
+          'version': '1.0',
+        },
+        'rootUri': Uri.directory(workspacePath).toString(),
+        'rootPath': workspacePath,
+        'capabilities': <String, Object?>{
+          'textDocument': <String, Object?>{
+            'completion': <String, Object?>{
+              'completionItem': <String, Object?>{
+                'snippetSupport': true,
+                'documentationFormat': <String>['markdown', 'plaintext'],
+              },
+            },
+            'hover': <String, Object?>{'contentFormat': <String>['markdown', 'plaintext']},
+            'publishDiagnostics': <String, Object?>{'relatedInformation': true},
+            'definition': <String, Object?>{'linkSupport': true},
+            'references': <String, Object?>{},
+            'rename': <String, Object?>{'prepareSupport': true},
+            'formatting': <String, Object?>{},
+          },
+          'workspace': <String, Object?>{
+            'applyEdit': false,
+            'workspaceFolders': true,
+            'configuration': true,
+          },
+        },
+        'workspaceFolders': <Map<String, Object?>>[
+          <String, Object?>{
+            'uri': Uri.directory(workspacePath).toString(),
+            'name': workspacePath.split('/').where((part) => part.isNotEmpty).lastOrNull ??
+                'project',
+          },
+        ],
+        'initializationOptions': initializationOptions,
+      }).timeout(const Duration(seconds: 20));
+      await notify('initialized', const <String, Object?>{});
+    } catch (_) {
+      await stop();
+      rethrow;
+    }
+  }
+
+  Future<Map<String, Object?>> request(
+    String method,
+    Map<String, Object?> params, {
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final sessionId = _sessionId;
+    if (sessionId == null) throw StateError('No language server is running.');
+    final id = _nextRequestId++;
+    final completer = Completer<Map<String, Object?>>();
+    _pending[id] = completer;
+    try {
+      await _write(<String, Object?>{
+        'jsonrpc': '2.0',
+        'id': id,
+        'method': method,
+        'params': params,
+      });
+      return await completer.future.timeout(timeout);
+    } finally {
+      _pending.remove(id);
+    }
+  }
+
+  Future<void> notify(String method, Map<String, Object?> params) async {
+    if (!isRunning) throw StateError('No language server is running.');
+    await _write(<String, Object?>{
+      'jsonrpc': '2.0',
+      'method': method,
+      'params': params,
+    });
+  }
+
+  Future<void> didOpen({
+    required String uri,
+    required String languageId,
+    required int version,
+    required String text,
+  }) =>
+      notify('textDocument/didOpen', <String, Object?>{
+        'textDocument': <String, Object?>{
+          'uri': uri,
+          'languageId': languageId,
+          'version': version,
+          'text': text,
+        },
+      });
+
+  Future<void> didChange({
+    required String uri,
+    required int version,
+    required String text,
+  }) =>
+      notify('textDocument/didChange', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri, 'version': version},
+        'contentChanges': <Map<String, Object?>>[
+          <String, Object?>{'text': text},
+        ],
+      });
+
+  Future<void> didClose(String uri) =>
+      notify('textDocument/didClose', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri},
+      });
+
+  Future<Map<String, Object?>> completion({
+    required String uri,
+    required int line,
+    required int character,
+  }) =>
+      request('textDocument/completion', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri},
+        'position': <String, Object?>{'line': line, 'character': character},
+      });
+
+  Future<Map<String, Object?>> hover({
+    required String uri,
+    required int line,
+    required int character,
+  }) =>
+      request('textDocument/hover', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri},
+        'position': <String, Object?>{'line': line, 'character': character},
+      });
+
+  Future<Map<String, Object?>> definition({
+    required String uri,
+    required int line,
+    required int character,
+  }) =>
+      request('textDocument/definition', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri},
+        'position': <String, Object?>{'line': line, 'character': character},
+      });
+
+  Future<Map<String, Object?>> formatting({
+    required String uri,
+    int tabSize = 2,
+    bool insertSpaces = true,
+  }) =>
+      request('textDocument/formatting', <String, Object?>{
+        'textDocument': <String, Object?>{'uri': uri},
+        'options': <String, Object?>{
+          'tabSize': tabSize,
+          'insertSpaces': insertSpaces,
+        },
+      });
+
+  Future<void> _write(Map<String, Object?> message) async {
+    final sessionId = _sessionId;
+    if (sessionId == null) throw StateError('No language server is running.');
+    final ok = await _methodChannel.invokeMethod<bool>(
+      'write',
+      <String, Object?>{
+        'sessionId': sessionId,
+        'bytes': LspMessageFramer.encode(message),
+      },
+    );
+    if (ok != true) throw StateError('Language server input stream is closed.');
+  }
+
+  void _handleNativeEvent(dynamic event) {
+    if (event is! Map) return;
+    final map = event.cast<Object?, Object?>();
+    if (map['sessionId']?.toString() != _sessionId) return;
+    final type = map['type']?.toString();
+    if (type == 'stdout' && map['bytes'] is Uint8List) {
+      try {
+        for (final message in _framer.add(map['bytes'] as Uint8List)) {
+          final id = message['id'];
+          if (id is int && _pending.containsKey(id)) {
+            final completer = _pending[id]!;
+            if (message.containsKey('error')) {
+              completer.completeError(
+                StateError(message['error'].toString()),
+              );
+            } else {
+              final result = message['result'];
+              completer.complete(result is Map
+                  ? result.cast<String, Object?>()
+                  : <String, Object?>{'value': result});
+            }
+          } else {
+            _notifications.add(message);
+          }
+        }
+      } catch (error) {
+        _failPending(error);
+      }
+    } else if (type == 'exit' || type == 'ioError') {
+      _failPending(StateError(
+        map['message']?.toString() ??
+            'Language server exited (code ${map['code'] ?? 'unknown'}).',
+      ));
+      _sessionId = null;
+      _serverId = null;
+      _framer.reset();
+    } else if (type == 'stderr') {
+      _notifications.add(<String, Object?>{
+        'method': '$/bisho/stderr',
+        'params': <String, Object?>{'message': _decodeBytes(map['bytes'])},
+      });
+    }
+  }
+
+  String _decodeBytes(Object? value) {
+    if (value is Uint8List) return utf8.decode(value, allowMalformed: true);
+    if (value is List<int>) return utf8.decode(value, allowMalformed: true);
+    return '';
+  }
+
+  void _failPending(Object error) {
+    for (final completer in _pending.values.toList()) {
+      if (!completer.isCompleted) completer.completeError(error);
+    }
+    _pending.clear();
+  }
+
+  Future<void> stop() async {
+    final sessionId = _sessionId;
+    _sessionId = null;
+    _serverId = null;
+    _framer.reset();
+    _failPending(StateError('Language server stopped.'));
+    if (sessionId != null) {
+      await _methodChannel.invokeMethod<bool>(
+        'stop',
+        <String, Object?>{'sessionId': sessionId},
+      );
+    }
+  }
+
+  Future<void> dispose() async {
+    if (_disposed) return;
+    await stop();
+    _disposed = true;
+    await _eventSubscription?.cancel();
+    _eventSubscription = null;
+    await _notifications.close();
+  }
+}
