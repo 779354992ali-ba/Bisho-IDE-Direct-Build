@@ -32,8 +32,8 @@ void main() {
             first: [
               {
                 'range': {
-                  'start': {'line': 0, 'character': 9},
-                  'end': {'line': 0, 'character': 14},
+                  'start': {'line': 0, 'character': 0},
+                  'end': {'line': 0, 'character': 8},
                 },
                 'newText': 'updated',
               },
@@ -41,8 +41,8 @@ void main() {
             second: [
               {
                 'range': {
-                  'start': {'line': 0, 'character': 9},
-                  'end': {'line': 0, 'character': 15},
+                  'start': {'line': 0, 'character': 0},
+                  'end': {'line': 0, 'character': 8},
                 },
                 'newText': 'changed',
               },
@@ -99,5 +99,6 @@ void main() {
       throwsStateError,
     );
     expect(store.contents[first], 'original first');
+    expect(store.writes, 0);
   });
 }
