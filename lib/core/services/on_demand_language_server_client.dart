@@ -92,6 +92,8 @@ class OnDemandLanguageServerClient {
   StreamSubscription<dynamic>? _eventSubscription;
   final Map<int, Completer<Map<String, Object?>>> _pending =
       <int, Completer<Map<String, Object?>>>{};
+  final List<Map<Object?, Object?>> _earlyEvents = <Map<Object?, Object?>>[];
+  bool _starting = false;
   int _nextRequestId = 1;
   String? _sessionId;
   String? _serverId;
@@ -113,7 +115,12 @@ class OnDemandLanguageServerClient {
     Map<String, Object?> initializationOptions = const <String, Object?>{},
   }) async {
     if (_disposed) throw StateError('LSP client has been disposed.');
-    if (isRunning) throw StateError('An LSP server is already active.');
+    if (isRunning || _starting) throw StateError('An LSP server is already active.');
+    _starting = true;
+    _eventSubscription ??= _eventChannel.receiveBroadcastStream().listen(
+      _handleNativeEvent,
+      onError: (Object error, StackTrace stack) => _failPending(error),
+    );
     final result = await _methodChannel.invokeMapMethod<String, Object?>(
       'start',
       <String, Object?>{
@@ -128,11 +135,13 @@ class OnDemandLanguageServerClient {
     }
     _sessionId = sessionId;
     _serverId = serverId;
+    _starting = false;
     _framer.reset();
-    _eventSubscription ??= _eventChannel.receiveBroadcastStream().listen(
-      _handleNativeEvent,
-      onError: (Object error, StackTrace stack) => _failPending(error),
-    );
+    final bufferedEvents = _earlyEvents.toList();
+    _earlyEvents.clear();
+    for (final event in bufferedEvents) {
+      _handleNativeEvent(event);
+    }
     try {
       await request('initialize', <String, Object?>{
         'processId': null,
@@ -173,6 +182,8 @@ class OnDemandLanguageServerClient {
       }).timeout(const Duration(seconds: 20));
       await notify('initialized', const <String, Object?>{});
     } catch (_) {
+      _starting = false;
+      _earlyEvents.clear();
       await stop();
       rethrow;
     }
@@ -301,6 +312,10 @@ class OnDemandLanguageServerClient {
   void _handleNativeEvent(dynamic event) {
     if (event is! Map) return;
     final map = event.cast<Object?, Object?>();
+    if (_sessionId == null && _starting) {
+      if (_earlyEvents.length < 128) _earlyEvents.add(map);
+      return;
+    }
     if (map['sessionId']?.toString() != _sessionId) return;
     final type = map['type']?.toString();
     if (type == 'stdout' && map['bytes'] is Uint8List) {
@@ -359,6 +374,8 @@ class OnDemandLanguageServerClient {
     final sessionId = _sessionId;
     _sessionId = null;
     _serverId = null;
+    _starting = false;
+    _earlyEvents.clear();
     _framer.reset();
     _failPending(StateError('Language server stopped.'));
     if (sessionId != null) {
