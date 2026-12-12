@@ -1521,7 +1521,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       final pathSegments = relativePath.split('/');
       if (relativePath.isEmpty ||
           pathSegments.any((part) =>
-              part.isEmpty || part == '.' || part == '..' || part.contains(r'\\'))) {
+              part.isEmpty || part == '.' || part == '..' || part.contains('\\\\'))) {
         showMessage('مسار الملف الذي أعاده خادم اللغة غير صالح.');
         return;
       }
@@ -1537,9 +1537,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         return;
       }
 
-      var tabIndex = tabs.indexWhere((tab) => tab.fileUri == targetUri);
+      var tabIndex = tabs.indexWhere((tab) => tab.fileUri == entry!.uri);
       if (tabIndex < 0) {
-        final bytes = await safFiles.readFile(targetUri);
+        final bytes = await safFiles.readFile(entry.uri);
         if (bytes.length > 1024 * 1024) {
           showMessage('الملف أكبر من حد الفتح الآمن للتنقل الذكي (1 MB).');
           return;
