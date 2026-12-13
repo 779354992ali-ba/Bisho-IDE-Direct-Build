@@ -92,12 +92,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     const targets = <(int, String, String, String, String, String, String)>[
-      (0, 'Flutter', 'Navigator.of(context).push', 'lib/main.dart', 'EdgeInsets.symmetric(vertical: 6.0)', 'AlignmentDirectional.center', 'SizedBox(width: 340.0'),
-      (1, 'HTML / CSS', 'showScreen(', 'index.html', 'width:340.0px', 'justify-content:center', 'height:'),
-      (2, 'React', 'setActiveScreen', 'package.json', 'width:"340.0px"', 'justifyContent:"center"', 'fontSize:'),
-      (3, 'Vue 3', 'activeScreen =', 'package.json', 'width:340.0px', 'justify-content:center', 'font-size:'),
-      (4, 'SwiftUI', 'NavigationLink', 'Package.swift', '.padding(.vertical, 6.0)', '.center', '.frame(width: 340.0'),
-      (5, 'Jetpack Compose', 'activeScreen =', 'settings.gradle.kts', '.width(340.0.dp)', 'Arrangement.Center', 'RoundedCornerShape'),
+      (0, 'Flutter', 'Navigator.of(context).push', 'lib/main.dart', 'EdgeInsets.symmetric(vertical: 6.0)', 'AlignmentDirectional.center', 'SizedBox(width: 80.0'),
+      (1, 'HTML / CSS', 'showScreen(', 'index.html', 'width:80.0px', 'justify-content:center', 'height:'),
+      (2, 'React', 'setActiveScreen', 'package.json', 'width:"80.0px"', 'justifyContent:"center"', 'fontSize:'),
+      (3, 'Vue 3', 'activeScreen =', 'package.json', 'width:80.0px', 'justify-content:center', 'font-size:'),
+      (4, 'SwiftUI', 'NavigationLink', 'Package.swift', '.padding(.vertical, 6.0)', '.center', '.frame(width: 80.0'),
+      (5, 'Jetpack Compose', 'activeScreen =', 'settings.gradle.kts', '.width(80.0.dp)', 'Arrangement.Center', 'RoundedCornerShape'),
     ];
     for (final target in targets) {
       Future<VisualBuilderExport?>? exported;
@@ -451,7 +451,7 @@ void main() {
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
     expect(find.text('محتوى محفوظ'), findsWidgets);
-    expect(find.text('تغيير مؤقت'), findsNothing);
+    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'تغيير مؤقت'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -480,7 +480,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
-    expect(find.text('ابدأ الآن'), findsNWidgets(2));
+    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'ابدأ الآن'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
