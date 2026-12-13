@@ -28,6 +28,9 @@ on:
       - feature/runtime-packs-architecture
       - feat/on-demand-language-intelligence
     paths:
+      - "lib/core/services/language_server_*.dart"
+      - "tools/language_server_packs/**"
+      - "test/core/services/language_server_package_manifest_test.dart"
       - "lib/core/services/language_runtime_*.dart"
       - "lib/core/services/runtime_pack_*.dart"
       - "lib/features/runtimes/**"
