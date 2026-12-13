@@ -10724,6 +10724,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   List<String> _workspaceCompletionCandidates = const <String>[];
   String? _workspaceCompletionIndexKey;
   String? _workspaceCompletionLoadingKey;
+  DateTime? _workspaceCompletionIndexedAt;
   int _workspaceCompletionIndexSequence = 0;
   List<EditorSyntaxDiagnostic> _liveDiagnostics = const [];
   List<EditorSyntaxDiagnostic> _lspDiagnostics = const [];
@@ -10747,7 +10748,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     super.initState();
     _fontSize = widget.fontSize;
     _explorerVisible = widget.explorerInitiallyVisible;
-    _languageServer.workspaceEditHandler = widget.onApplyWorkspaceEdit;
+    _languageServer.workspaceEditHandler = _applyWorkspaceEditAndInvalidate;
     widget.tab.controller.addListener(_onEditorValueChanged);
     _refreshEditorAssist();
     _restoreWordWrapPreference();
@@ -10757,19 +10758,42 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   void didUpdateWidget(covariant EditorFullScreenScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.onApplyWorkspaceEdit != widget.onApplyWorkspaceEdit) {
-      _languageServer.workspaceEditHandler = widget.onApplyWorkspaceEdit;
+      _languageServer.workspaceEditHandler = _applyWorkspaceEditAndInvalidate;
     }
+    final workspaceContextChanged =
+        oldWidget.tab.fileUri != widget.tab.fileUri ||
+        oldWidget.tab.language != widget.tab.language ||
+        oldWidget.projectUri != widget.projectUri;
+    if (workspaceContextChanged) _invalidateWorkspaceCompletionIndex();
     if (oldWidget.tab.controller != widget.tab.controller) {
       oldWidget.tab.controller.removeListener(_onEditorValueChanged);
       widget.tab.controller.addListener(_onEditorValueChanged);
       _refreshEditorAssist();
+    } else if (workspaceContextChanged) {
+      _refreshEditorAssist();
     }
-    if (_languageServer.isRunning &&
-        (oldWidget.tab.fileUri != widget.tab.fileUri ||
-            oldWidget.tab.language != widget.tab.language ||
-            oldWidget.projectUri != widget.projectUri)) {
+    if (_languageServer.isRunning && workspaceContextChanged) {
       unawaited(_switchLanguageServerDocument(oldWidget));
     }
+  }
+
+  void _invalidateWorkspaceCompletionIndex() {
+    _workspaceCompletionIndexSequence++;
+    _workspaceCompletionIndexKey = null;
+    _workspaceCompletionLoadingKey = null;
+    _workspaceCompletionIndexedAt = null;
+    _workspaceCompletionCandidates = const <String>[];
+  }
+
+  Future<bool> _applyWorkspaceEditAndInvalidate(
+    Map<String, Object?> workspaceEdit,
+  ) async {
+    final applied = await widget.onApplyWorkspaceEdit(workspaceEdit);
+    if (applied && mounted) {
+      _invalidateWorkspaceCompletionIndex();
+      _refreshEditorAssist();
+    }
+    return applied;
   }
 
   /// Keeps the single on-demand LSP process attached to the currently selected
@@ -10890,8 +10914,11 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     final key = '${widget.projectUri}|'
         '${widget.tab.language}|'
         '${widget.tab.fileUri ?? ''}';
-    if (_workspaceCompletionIndexKey == key ||
-        _workspaceCompletionLoadingKey == key) {
+    final indexedAt = _workspaceCompletionIndexedAt;
+    final cacheIsFresh = _workspaceCompletionIndexKey == key &&
+        indexedAt != null &&
+        DateTime.now().difference(indexedAt) < const Duration(seconds: 20);
+    if (cacheIsFresh || _workspaceCompletionLoadingKey == key) {
       return;
     }
     final sequence = ++_workspaceCompletionIndexSequence;
@@ -10909,11 +10936,13 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         return;
       }
       _workspaceCompletionIndexKey = key;
+      _workspaceCompletionIndexedAt = DateTime.now();
       _workspaceCompletionCandidates = candidates;
       if (candidates.isNotEmpty) _refreshEditorAssist();
     } catch (_) {
       if (mounted && sequence == _workspaceCompletionIndexSequence) {
         _workspaceCompletionIndexKey = key;
+        _workspaceCompletionIndexedAt = DateTime.now();
         _workspaceCompletionCandidates = const <String>[];
       }
     } finally {
@@ -11515,7 +11544,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       // LSP rename returns a WorkspaceEdit. Always route it through the same
       // validated SAF transaction as server-initiated workspace/applyEdit,
       // so cross-file edits cannot bypass project-boundary checks or rollback.
-      final applied = await widget.onApplyWorkspaceEdit(result);
+      final applied = await _applyWorkspaceEditAndInvalidate(result);
       if (!mounted) return;
       _showLspMessage(
         applied
