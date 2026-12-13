@@ -179,14 +179,14 @@ $screenCode
   }
   String _webNode(_Node n){
     final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
-    final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), font=n.fontFamily;
+    final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), font=n.fontFamily, gap=n.spacing.toString();
     if(n.kind=='nav')return '<nav style="display:flex;justify-content:space-around;align-items:center;padding:14px;background:#F8FAFC;border-top:1px solid #E2E8F0;margin:'+gap+'px 0">'+n.text.split('|').map((label)=>'<span>'+_esc(label)+'</span>').join('')+'</nav>';
     if(n.kind=='heading')return '<h1 style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</h1>';
     if(n.kind=='text')return '<p style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;line-height:1.6;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</p>';
     if(n.kind=='button')return n.actionTargetPageId==null?'<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</button>':'<button onclick="showScreen('+n.actionTargetPageId.toString()+')" style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:'+r+'px;margin:'+gap+'px 0">';
     if(n.kind=='card')return '<article style="padding:'+p+'px;border-radius:'+r+'px;background:#F1F5F9;color:'+c+';font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</article>';
-    if(n.kind=='input')return '<input placeholder="'+t+'" style="width:100%;padding:12px;border:1px solid #CBD5E1;border-radius:'+r+'px">';
+    if(n.kind=='input')return '<input placeholder="'+t+'" style="width:100%;padding:12px;border:1px solid #CBD5E1;border-radius:'+r+'px;margin:'+gap+'px 0">';
     if(n.kind=='icon')return '<span style="font-size:30px;color:'+c+';margin:'+gap+'px 0">★</span>';
     if(n.kind=='divider')return '<hr style="margin:'+gap+'px 0">';
     return '<div style="height:18px;margin:'+gap+'px 0"></div>';
@@ -205,7 +205,7 @@ $screenCode
     if(n.kind=='nav')return '<nav style={{display:"flex",justifyContent:"space-around",padding:14,background:"#F8FAFC"}}>'+n.text.split('|').map((label)=>'<span>'+_esc(label)+'</span>').join('')+'</nav>';
     if(n.kind=='heading')return '<h1 style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'",margin:"'+gap+'px 0"}}>'+t+'</h1>';
     if(n.kind=='text')return '<p style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'",margin:"'+gap+'px 0"}}>'+t+'</p>';
-    if(n.kind=='button')return n.actionTargetPageId==null?'<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'",margin:"'+gap+'px 0"}}>'+t+'</button>':'<button onClick={() => setActiveScreen('+n.actionTargetPageId.toString()+')} style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>';
+    if(n.kind=='button')return n.actionTargetPageId==null?'<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'",margin:"'+gap+'px 0"}}>'+t+'</button>':'<button onClick={() => setActiveScreen('+n.actionTargetPageId.toString()+')} style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'",margin:"'+gap+'px 0"}}>'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style={{width:"100%",height:170,objectFit:"cover",borderRadius:'+r+',margin:"'+gap+'px 0"}} />';
     if(n.kind=='card')return '<article style={{padding:'+p+',borderRadius:'+r+',background:"#F1F5F9",color:"'+c+'",fontFamily:"'+n.fontFamily+'"}}>'+t+'</article>';
     if(n.kind=='input')return '<input placeholder="'+t+'" style={{width:"100%",padding:12,borderRadius:'+r+',margin:"'+gap+'px 0"}} />';
@@ -234,10 +234,10 @@ export default function App() {
       case 'text': return '<p style="font-size:${sz}px;color:${c};padding:${p}px;font-family:${n.fontFamily},sans-serif;margin:${gap}px 0">${t}</p>';
       case 'button': return n.actionTargetPageId==null?'<button style="background:${b};color:${c};border:0;border-radius:${r}px;padding:12px 20px;margin:${gap}px 0">${t}</button>':'<button @click="activeScreen = ${n.actionTargetPageId}" style="background:${b};color:${c};border:0;border-radius:${r}px;padding:12px 20px">${t}</button>';
       case 'image': return '<img src="${t}" alt="" style="width:100%;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${r}px;margin:${gap}px 0">';
-      case 'input': return '<input placeholder="${t}" />';
+      case 'input': return '<input placeholder="${t}" style="margin:${gap}px 0" />';
       case 'divider': return '<hr style="margin:${gap}px 0" />';
       case 'icon': return '<span style="font-size:30px;color:${c};margin:${gap}px 0">★</span>';
-      default: return '<article style="padding:${p}px;border-radius:${r}px;background:${b};color:${c}">${t}</article>';
+      default: return '<article style="padding:${p}px;border-radius:${r}px;background:${b};color:${c};margin:${gap}px 0">${t}</article>';
     }
   }
   String _vueCode(){
