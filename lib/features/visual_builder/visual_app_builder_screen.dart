@@ -50,6 +50,27 @@ class _BuilderPage {
   Map<String,dynamic> toJson()=>{'id':id,'title':title,'nodes':nodes.map((n)=>n.toJson()).toList()};
 }
 
+class _BuilderSnapshot {
+  _BuilderSnapshot({
+    required this.pages,
+    required this.activePageId,
+    required this.nextPageId,
+    required this.nextId,
+    required this.screenTitle,
+    required this.selectedId,
+    required this.selectedIds,
+    required this.target,
+    required this.devicePreset,
+    required this.showGrid,
+  });
+  final List<_BuilderPage> pages;
+  final int activePageId, nextPageId, nextId, target, devicePreset;
+  final String screenTitle;
+  final int? selectedId;
+  final Set<int> selectedIds;
+  final bool showGrid;
+}
+
 class VisualAppBuilderScreen extends StatefulWidget {
   const VisualAppBuilderScreen({super.key});
   @override State<VisualAppBuilderScreen> createState()=>_VisualAppBuilderScreenState();
@@ -60,7 +81,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final nodes=< _Node >[];
   final pages=< _BuilderPage>[];
   int nextPageId=1, activePageId=1;
-  final undoStack=<List<_Node>>[], redoStack=<List<_Node>>[];
+  final undoStack=<_BuilderSnapshot>[], redoStack=<_BuilderSnapshot>[];
   int nextId=1, target=0, devicePreset=1;
   int? selectedId;
   final Set<int> selectedIds=<int>{};
@@ -77,7 +98,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _syncActivePage(){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}}
   List<_BuilderPage> _exportPages(){_syncActivePage();return pages;}
-  void _openPage(int id){if(id==activePageId)return;_syncActivePage();final i=pages.indexWhere((p)=>p.id==id);if(i<0)return;final p=pages[i];setState((){activePageId=id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();undoStack.clear();redoStack.clear();});}
+  void _openPage(int id){if(id==activePageId)return;_syncActivePage();final i=pages.indexWhere((p)=>p.id==id);if(i<0)return;final p=pages[i];setState((){activePageId=id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
   Future<String?> _requestText({
     required String title,
     required String initialValue,
@@ -104,13 +125,56 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     );
   }
 
-  Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();undoStack.clear();redoStack.clear();});}
-  void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_syncActivePage();final removedId=activePageId;final i=pages.indexWhere((p)=>p.id==removedId);for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId==removedId)node.actionTargetPageId=null;}}setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1).toInt()];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();undoStack.clear();redoStack.clear();});}
+  Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_snapshot();_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();undoStack.clear();redoStack.clear();});}
+  void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_snapshot();_syncActivePage();final removedId=activePageId;final i=pages.indexWhere((p)=>p.id==removedId);for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId==removedId)node.actionTargetPageId=null;}}setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1).toInt()];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();undoStack.clear();redoStack.clear();});}
   _Node _addModel(String kind,String text,{int color=0xFF1F2937,double size=16})=>_Node(nextId++,kind,text,color:color,size:size);
-  void _snapshot(){undoStack.add(nodes.map((n)=>n.copy()).toList());if(undoStack.length>30)undoStack.removeAt(0);redoStack.clear();}
-  void _restore(List<_Node> list)=>setState((){nodes..clear()..addAll(list.map((n)=>n.copy()));if(!nodes.any((n)=>n.id==selectedId))selectedId=nodes.isEmpty?null:nodes.last.id;});
-  void _undo(){if(undoStack.isEmpty)return;redoStack.add(nodes.map((n)=>n.copy()).toList());_restore(undoStack.removeLast());}
-  void _redo(){if(redoStack.isEmpty)return;undoStack.add(nodes.map((n)=>n.copy()).toList());_restore(redoStack.removeLast());}
+  List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())).toList();
+  _BuilderSnapshot _captureSnapshot(){
+    _syncActivePage();
+    return _BuilderSnapshot(
+      pages:_copyPages(),
+      activePageId:activePageId,
+      nextPageId:nextPageId,
+      nextId:nextId,
+      screenTitle:screenTitle,
+      selectedId:selectedId,
+      selectedIds:Set<int>.from(selectedIds),
+      target:target,
+      devicePreset:devicePreset,
+      showGrid:showGrid,
+    );
+  }
+  void _snapshot(){
+    undoStack.add(_captureSnapshot());
+    if(undoStack.length>50)undoStack.removeAt(0);
+    redoStack.clear();
+  }
+  void _restore(_BuilderSnapshot snapshot)=>setState((){
+    pages..clear()..addAll(snapshot.pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())));
+    activePageId=snapshot.activePageId;
+    nextPageId=snapshot.nextPageId;
+    nextId=snapshot.nextId;
+    screenTitle=snapshot.screenTitle;
+    target=snapshot.target;
+    devicePreset=snapshot.devicePreset;
+    showGrid=snapshot.showGrid;
+    final active=pages.firstWhere((page)=>page.id==activePageId,orElse:()=>pages.first);
+    activePageId=active.id;
+    screenTitle=active.title;
+    nodes..clear()..addAll(active.nodes.map((node)=>node.copy()));
+    selectedId=snapshot.selectedId!=null&&nodes.any((node)=>node.id==snapshot.selectedId)?snapshot.selectedId:(nodes.isEmpty?null:nodes.first.id);
+    selectedIds..clear()..addAll(snapshot.selectedIds.where((id)=>nodes.any((node)=>node.id==id)));
+  });
+  void _undo(){
+    if(undoStack.isEmpty)return;
+    redoStack.add(_captureSnapshot());
+    _restore(undoStack.removeLast());
+  }
+  void _redo(){
+    if(redoStack.isEmpty)return;
+    undoStack.add(_captureSnapshot());
+    _restore(redoStack.removeLast());
+  }
   void _add(String kind){
     _snapshot();
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':''};
@@ -628,6 +692,7 @@ class MainActivity : ComponentActivity() {
   }
 
   void _applyMultiScreenTemplate(String key){
+    _snapshot();
     _syncActivePage();
     final homeId=nextPageId++, catalogId=nextPageId++, profileId=nextPageId++;
     List<_Node> make(List<(String,String)> specs)=>specs.map((e)=>_addModel(e.$1,e.$2)).toList();
@@ -1099,7 +1164,7 @@ class MainActivity : ComponentActivity() {
     });
   }
 
-  Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;setState(()=>screenTitle=v);_syncActivePage();}
+  Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
   @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:c.maxHeight<560?48:58,child:_palette(horizontal:true)),const SizedBox(height:6),Expanded(child:_canvas()),if(c.maxHeight>=390)...[const SizedBox(height:6),SizedBox(height:c.maxHeight<560?125:205,child:_properties())]]))]);})))));
 }
 
