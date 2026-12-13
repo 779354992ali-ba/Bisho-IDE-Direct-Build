@@ -12,6 +12,7 @@ on:
       - fix/dart-runtime-hardlink-fallback-394
       - fix/dart-pack-allowlist-396
       - ui/3d-premium-refresh
+      - feat/on-demand-language-intelligence
     paths:
       - '**'
       - '.github/workflows/ui-release-apk.yml'
