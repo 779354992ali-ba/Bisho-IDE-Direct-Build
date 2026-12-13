@@ -7,7 +7,6 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import 'package:flutter/foundation.dart' show compute;
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
@@ -1911,6 +1910,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       status = 'تم فتح ${activeTab.fileName}';
     });
+    if (_editorFullScreen) _fullScreenEditorTab.value = activeTab;
     saveTabStateSilently();
   }
 
@@ -2752,6 +2752,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         activeIndex = tabs.length - 1;
         status = 'تم فتح ${file.name}';
       });
+      if (_editorFullScreen) _fullScreenEditorTab.value = activeTab;
       // Keep the current editor route mounted. Popping it and pushing it again
       // caused a visible home-screen flash and discarded the active transition.
       unawaited(_saveEditorPreferences());
@@ -7290,9 +7291,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void _openEditorAfterFileSelection() {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // Let the explorer drawer finish closing before pushing the editor route.
-      await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (_editorFullScreen || tabs.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _editorFullScreen || tabs.isEmpty) return;
       _openEditorFullScreen();
     });
@@ -7388,6 +7388,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   void _openEditorFullScreen() {
     if (_editorFullScreen || tabs.isEmpty) return;
 
+    // Keep the fullscreen route bound to the active tab. File selections from
+    // the explorer update this notifier instead of popping/pushing routes.
+    _fullScreenEditorTab.value = activeTab;
     // Remove the embedded CodeField first. A CodeController should not be
     // attached to two CodeFields at the same time while the route animates.
     setState(() => _editorFullScreen = true);
@@ -7396,8 +7399,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       Navigator.of(context)
           .push(
             _DarkPageRoute<void>(
-              builder: (_) => EditorFullScreenScreen(
-                tab: activeTab,
+              builder: (_) => ValueListenableBuilder<EditorTab?>(
+                valueListenable: _fullScreenEditorTab,
+                builder: (context, selectedTab, child) =>
+                    EditorFullScreenScreen(
+                tab: selectedTab ?? activeTab,
                 fontSize: _editorFontSize,
                 onSave: saveCurrentToDisk,
                 onFontSizeChange: changeEditorFontSize,
@@ -7422,6 +7428,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   _saveEditorPreferences();
                 },
               ),
+              ),
             ),
           )
           .whenComplete(() {
@@ -7433,6 +7440,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _fullScreenEditorTab.dispose();
     _explorerFilterController.dispose();
     _githubService.close();
     _packageCatalog.close();
@@ -10746,8 +10754,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   bool _wordWrap = false;
   bool _showMinimap = true;
   late bool _explorerVisible;
-  Offset? _explorerSwipeStart;
-  int? _explorerSwipePointer;
+  double _explorerDragDelta = 0;
+  final ValueNotifier<EditorTab?> _fullScreenEditorTab =
+      ValueNotifier<EditorTab?>(null);
   Timer? _editorAssistTimer;
   List<String> _workspaceCompletionCandidates = const <String>[];
   String? _workspaceCompletionIndexKey;
@@ -11856,31 +11865,18 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     widget.onExplorerVisibilityChanged(visible);
   }
 
-  void _handleExplorerPointerDown(PointerDownEvent event) {
-    if (_explorerSwipePointer != null) return;
-    _explorerSwipePointer = event.pointer;
-    _explorerSwipeStart = event.position;
-  }
-
-  void _handleExplorerPointerUp(PointerUpEvent event) {
-    if (_explorerSwipePointer != event.pointer) return;
-    final start = _explorerSwipeStart;
-    _explorerSwipePointer = null;
-    _explorerSwipeStart = null;
-    if (start == null) return;
-    final delta = event.position - start;
-    if (delta.dx.abs() < 76 || delta.dy.abs() > 64) return;
-    if (delta.dx > 0 && !_explorerVisible) {
+  void _finishExplorerSwipe(double velocity) {
+    final distance = _explorerDragDelta;
+    _explorerDragDelta = 0;
+    const distanceThreshold = 42.0;
+    const velocityThreshold = 420.0;
+    if (!_explorerVisible &&
+        (distance >= distanceThreshold || velocity >= velocityThreshold)) {
       _setExplorerVisible(true);
-    } else if (delta.dx < 0 && _explorerVisible) {
+    } else if (_explorerVisible &&
+        (distance <= -distanceThreshold || velocity <= -velocityThreshold)) {
       _setExplorerVisible(false);
     }
-  }
-
-  void _handleExplorerPointerCancel(PointerCancelEvent event) {
-    if (_explorerSwipePointer != event.pointer) return;
-    _explorerSwipePointer = null;
-    _explorerSwipeStart = null;
   }
 
   Future<void> _toggleWordWrap() async {
@@ -12546,37 +12542,49 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                 child: Directionality(
                   textDirection: TextDirection.ltr,
                   child: Row(children: [
-                  if (_explorerVisible)
-                    widget.buildExplorer(),
-                  Listener(
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.centerLeft,
+                    child: _explorerVisible
+                        ? widget.buildExplorer()
+                        : const SizedBox(width: 0, height: 0),
+                  ),
+                  GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onPointerDown: _handleExplorerPointerDown,
-                    onPointerUp: _handleExplorerPointerUp,
-                    onPointerCancel: _handleExplorerPointerCancel,
+                    onHorizontalDragStart: (_) => _explorerDragDelta = 0,
+                    onHorizontalDragUpdate: (details) {
+                      _explorerDragDelta += details.delta.dx;
+                    },
+                    onHorizontalDragEnd: (details) =>
+                        _finishExplorerSwipe(details.primaryVelocity ?? 0),
+                    onHorizontalDragCancel: () => _explorerDragDelta = 0,
                     child: Tooltip(
-                    message: _explorerVisible
-                        ? 'اسحب لليسار لإغلاق المستكشف'
-                        : 'اسحب لليمين لفتح المستكشف',
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      width: 24,
-                      height: double.infinity,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF17243A),
-                        border: Border(
-                          left: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.35)),
-                          right: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.18)),
+                      message: _explorerVisible
+                          ? 'اسحب لليسار لإغلاق المستكشف'
+                          : 'اسحب لليمين لفتح المستكشف',
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        width: 28,
+                        height: double.infinity,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF17243A),
+                          border: Border(
+                            left: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.35)),
+                            right: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.18)),
+                          ),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            _explorerVisible
+                                ? Icons.swipe_left_rounded
+                                : Icons.swipe_right_rounded,
+                            color: const Color(0xFF38BDF8),
+                            size: 19,
+                          ),
                         ),
                       ),
-                      child: Center(
-                        child: Icon(
-                          _explorerVisible ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
-                          color: const Color(0xFF38BDF8),
-                          size: 20,
-                        ),
-                      ),
-                    ),
                     ),
                   ),
                   Expanded(child: Directionality(
