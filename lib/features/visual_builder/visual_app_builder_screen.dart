@@ -263,6 +263,7 @@ button,input{font:inherit}
   String _swiftCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
+      final spacing=page.nodes.isEmpty?0:page.nodes.map((n)=>n.spacing).reduce((a,b)=>a+b)/page.nodes.length;
       final body=page.nodes.map((n){
         final t=_swiftEsc(n.text);
         final c=_hex(n.color), bg=_hex(n.background);
@@ -306,6 +307,7 @@ $screenCode
   String _composeCode(){
     final all=_exportPages();
     final branches=all.map((page){
+      final spacing=page.nodes.isEmpty?0:page.nodes.map((n)=>n.spacing).reduce((a,b)=>a+b)/page.nodes.length;
       final body=page.nodes.map((n){
         final t=_kotlinEsc(n.text);
         final navItems=n.text.split('|').map((label)=>'Text("${_kotlinEsc(label)}")').join('\n                ');
