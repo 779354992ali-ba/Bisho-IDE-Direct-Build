@@ -82,4 +82,51 @@ void main() {
     expect(result.source, contains('Navigator.of(context).push'));
   });
 
+  testWidgets('all supported targets export multi-screen navigation', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const targets = <(int, String, String)>[
+      (1, 'HTML / CSS', 'showScreen('),
+      (2, 'React', 'setActiveScreen'),
+      (3, 'Vue 3', 'activeScreen ='),
+      (4, 'SwiftUI', 'NavigationLink'),
+      (5, 'Jetpack Compose', 'activeScreen ='),
+    ];
+    for (final target in targets) {
+      Future<VisualBuilderExport?>? exported;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () {
+              exported = Navigator.of(context).push<VisualBuilderExport>(
+                MaterialPageRoute(builder: (_) => const VisualAppBuilderScreen()),
+              );
+            },
+            child: const Text('فتح المصمم'),
+          ),
+        )),
+      ));
+      await tester.tap(find.text('فتح المصمم'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('قوالب جاهزة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButton<int>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(target.$2).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('توليد الكود'));
+      await tester.pumpAndSettle();
+
+      final result = await exported;
+      expect(result, isNotNull);
+      expect(result!.language, isNotEmpty);
+      expect(result.source, contains(target.$3), reason: target.$2);
+    }
+  });
+
 }
