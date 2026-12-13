@@ -418,7 +418,7 @@ button,input{font:inherit}img{display:block}
           case 'image':
             if(n.text.startsWith('data:image/')){
               final encoded=n.text.split(',').last;
-              element='if let data = Data(base64Encoded: "$encoded"), let image = NSImage(data: data) { Image(nsImage: image).resizable().scaledToFill().frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius})) } else { ProgressView() }';
+              element='if let data = Data(base64Encoded: "$encoded"), let image = visualImage(from: data) { image.resizable().scaledToFill().frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius})) } else { ProgressView() }';
             }else{
               element='AsyncImage(url: URL(string: "$t")) { phase in if let image = phase.image { image.resizable().scaledToFill() } else { ProgressView() } }.frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
             }
@@ -467,7 +467,19 @@ $body
 }''';
     }).join('\n\n');
     return '''import SwiftUI
+#if os(macOS)
 import AppKit
+private func visualImage(from data: Data) -> Image? {
+    guard let image = NSImage(data: data) else { return nil }
+    return Image(nsImage: image)
+}
+#elseif canImport(UIKit)
+import UIKit
+private func visualImage(from data: Data) -> Image? {
+    guard let image = UIImage(data: data) else { return nil }
+    return Image(uiImage: image)
+}
+#endif
 extension Color {
     init(hex: String) {
         let value = UInt64(hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted), radix: 16) ?? 0
