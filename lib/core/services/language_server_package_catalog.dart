@@ -46,7 +46,8 @@ class LanguageServerPackageCatalog {
         !RegExp(r'^language-server-packs-[a-f0-9]{40}$')
             .hasMatch(releaseTag) ||
         platform is! Map ||
-        platform.keys.any((key) => key is! String) ||
+        platform.keys.any((key) => key is! String ||
+            !<String>{'os', 'architecture'}.contains(key)) ||
         platform.length != 2 ||
         platform['os'] != 'android-linux' ||
         platform['architecture'] != 'aarch64' ||
@@ -59,7 +60,7 @@ class LanguageServerPackageCatalog {
 
     final parsed = <String, LanguageServerPackageManifest>{};
     for (final entry in rawPackages.entries) {
-      final packageId = entry.key;
+      final packageId = entry.key as String;
       if (!packageIds.contains(packageId)) return null;
       final manifest = LanguageServerPackageManifest.tryParse(
         entry.value,
