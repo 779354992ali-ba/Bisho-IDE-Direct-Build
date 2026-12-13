@@ -14,6 +14,7 @@ on:
       - "tools/language_server_packs/**"
       - "test/core/services/language_server_package_manifest_test.dart"
       - "test/core/services/language_server_package_catalog_test.dart"
+      - "test/core/services/language_server_package_service_test.dart"
       - "lib/features/runtimes/**"
       - "tools/runtime_packs/**"
       - "test/runtime_pack_*.dart"
