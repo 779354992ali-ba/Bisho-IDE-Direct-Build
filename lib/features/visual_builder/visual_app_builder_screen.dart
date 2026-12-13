@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -448,12 +450,73 @@ $branches
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حجم الصورة أكبر من 3 ميغابايت. اختر صورة أصغر لتجنب استهلاك الذاكرة.')));
       return;
     }
+    final convert=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('استيراد لقطة الشاشة'),
+      content:const Text('يمكنك إضافتها كصورة مرجعية، أو تحليل مناطقها وتحويلها إلى عناصر واجهة أولية قابلة للتعديل.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إضافة كصورة')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تحويل إلى عناصر'))],
+    ));
+    if(convert==null)return;
+    if(convert){await _convertScreenshotToLayout(bytes);return;}
     final ext=file.extension?.toLowerCase()??'png';
     final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':ext=='gif'?'gif':'png';
     _snapshot();
     final node=_addModel('image','data:image/$mime;base64,${base64Encode(bytes)}');
     node.height=160;
     setState((){nodes.add(node);selectedId=node.id;selectedIds.clear();});
+  }
+
+  Future<void> _convertScreenshotToLayout(Uint8List bytes) async {
+    try{
+      final codec=await ui.instantiateImageCodec(bytes,targetWidth:96);
+      final frame=await codec.getNextFrame();
+      final image=frame.image;
+      final width=image.width,height=image.height;
+      final raw=await image.toByteData(format:ui.ImageByteFormat.rawRgba);
+      codec.dispose();image.dispose();
+      if(raw==null||width==0||height==0)return;
+      final pixels=raw.buffer.asUint8List();
+      final density=List<double>.filled(height,0);
+      final colors=List<int>.filled(height,0xFFF8FAFC);
+      for(var y=0;y<height;y++){
+        var ink=0,rr=0,gg=0,bb=0;
+        for(var x=0;x<width;x++){
+          final i=(y*width+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+          rr+=r;gg+=g;bb+=b;
+          if(r<238||g<238||b<238)ink++;
+        }
+        density[y]=ink/width;
+        colors[y]=0xFF000000|((rr~/width)<<16)|((gg~/width)<<8)|(bb~/width);
+      }
+      final bands=<({int top,int bottom})>[];
+      int? start,lastInk;
+      for(var y=0;y<height;y++){
+        if(density[y]>.018){start??=y;lastInk=y;}
+        else if(start!=null&&y-(lastInk??y)>5){if((lastInk??start)-start!>=3)bands.add((top:start!,bottom:lastInk!));start=null;lastInk=null;}
+      }
+      if(start!=null&&lastInk!=null&&lastInk-start>=3)bands.add((top:start,bottom:lastInk));
+      final chosen=bands.where((b)=>b.bottom-b.top>=4).take(12).toList();
+      _snapshot();
+      setState((){
+        nodes.clear();
+        nodes.add(_addModel('heading','واجهة مستخرجة من لقطة الشاشة',size:22));
+        for(var index=0;index<chosen.length;index++){
+          final band=chosen[index],h=band.bottom-band.top+1,ratio=h/height;
+          final sample=colors[((band.top+band.bottom)~/2).clamp(0,height-1)];
+          final kind=ratio<.035?'text':ratio<.085&&density.sublist(band.top,band.bottom+1).any((v)=>v>.16)?'button':ratio>.16?'card':'text';
+          final label=kind=='button'?'زر مستخرج ${index+1}':kind=='card'?'بطاقة مستخرجة ${index+1}':'نص مستخرج ${index+1}';
+          final node=_addModel(kind,label,color:kind=='button'?0xFFFFFFFF:0xFF334155,size:kind=='button'?14:kind=='card'?15:13);
+          if(kind=='button')node.background=(sample&0x00FFFFFF)==0x00FFFFFF?0xFF2563EB:sample;
+          if(kind=='card')node.background=sample;
+          node.padding=kind=='text'?5:10;
+          nodes.add(node);
+        }
+        if(chosen.isEmpty){nodes.add(_addModel('card','منطقة محتوى مستخرجة · عدّلها يدوياً'));nodes.add(_addModel('button','زر جديد'));}
+        selectedId=nodes.first.id;selectedIds.clear();screenTitle='تصميم مستخرج من صورة';
+      });
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم إنشاء ${nodes.length} عناصر تقريبية. راجع النصوص والأحجام يدوياً.')));
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تحليل الصورة. جرّب إضافتها كصورة مرجعية أو استخدم الرسم اليدوي.')));
+    }
   }
 
   Future<void> _saveDesign() async {
