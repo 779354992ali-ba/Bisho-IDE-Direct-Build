@@ -380,8 +380,8 @@ void main() {
         .map((match) => match.group(1))
         .toList();
     expect(widths.length, 3);
-    expect(widths[1], isNot('null'));
-    expect(widths[1], widths[2]);
+    expect(widths[0], isNot('double.infinity'));
+    expect(widths[0], widths[2]);
     expect(tester.takeException(), isNull);
   });
 }
