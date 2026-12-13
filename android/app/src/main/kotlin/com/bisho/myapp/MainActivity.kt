@@ -509,6 +509,9 @@ class MainActivity : FlutterActivity() {
                                             else "حزمة خادم اللغة غير مثبتة أو غير صالحة."
                                         )
                                     }
+                                    "remove" -> languageServerProcesses.installPackageSafely(packageId) {
+                                        languageServerPackageInstaller.remove(packageId)
+                                    }
                                     else -> throw IllegalArgumentException("عملية حزمة خادم اللغة غير مدعومة.")
                                 }
                                 runOnUiThread { result.success(operation) }
