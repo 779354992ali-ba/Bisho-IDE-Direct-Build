@@ -87,6 +87,23 @@ class BuildCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
             assemble_catalog(self.root, self.tag)
 
+    def test_rejects_invalid_archive_size_digest_metadata(self):
+        cases = (
+            ("size_bytes", True, "archive size metadata"),
+            ("expanded_size_bytes", 1024 * 1024 * 1024 + 1, "expanded size metadata"),
+            ("sha256", "not-a-digest", "SHA-256 metadata"),
+        )
+        for key, value, message in cases:
+            with self.subTest(key=key):
+                manifest_path = self.root / "pyright-1.0.0.json"
+                original = manifest_path.read_text(encoding="utf-8")
+                manifest = json.loads(original)
+                manifest["archive"][key] = value
+                manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, message):
+                    assemble_catalog(self.root, self.tag)
+                manifest_path.write_text(original, encoding="utf-8")
+
     def test_rejects_wrong_runtime_dependency_even_when_archive_is_valid(self):
         manifest_path = self.root / "gopls-1.0.0.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
