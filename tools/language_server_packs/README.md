@@ -56,3 +56,14 @@ Use the actual upstream version and license for every package. The example versi
 - Publish the five archives, five manifests, and `server-catalog.json` under one immutable `language-server-packs-<commit-sha>` release. Only then update the mutable `language-server-packs-latest` catalog pointer.
 
 The packager is a packaging and metadata-validation step, not proof that an upstream executable is compatible. Release publication remains blocked until all five ARM64/musl builds pass their real smoke tests and license/source review.
+
+## Native ARM64 candidate workflow
+
+The repository includes `.github/workflows/build-language-server-packs-arm64.yml`. It runs on a native `ubuntu-24.04-arm` runner and builds the candidate packages inside Alpine 3.23 ARM64 rather than relying on QEMU. The workflow:
+
+- installs pinned npm packages and builds `gopls` for the runner's ARM64 architecture;
+- obtains `clangd` and `rust-analyzer` from the Alpine ARM64 repositories, then checks their executable format and dynamic-library requirements;
+- runs version/smoke commands before packaging, validates the complete five-package catalog, and uploads a 14-day candidate artifact;
+- does not build the Android APK and does not publish a GitHub release by default.
+
+Run it manually from GitHub Actions after reviewing the pinned tool versions and Alpine package availability. The `publish_release` input defaults to `false`; enable it only after reviewing the candidate artifact, licenses, linked-library requirements, and on-device compatibility. A successful packaging workflow is not a substitute for testing the installed packages inside the app's actual PRoot runtime.
