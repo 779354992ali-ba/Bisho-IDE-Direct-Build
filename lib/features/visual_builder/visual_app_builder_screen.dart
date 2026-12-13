@@ -349,7 +349,7 @@ button,input{font:inherit}img{display:block}
           case 'image':
             element='AsyncImage(url: URL(string: "$t")) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }.frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
           case 'input':
-            element='TextField("$t", text: $input${n.id}).textFieldStyle(.roundedBorder)';
+            element='TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)';
           case 'divider':
             element='Divider()';
           case 'nav':
