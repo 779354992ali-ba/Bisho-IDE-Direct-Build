@@ -7958,21 +7958,87 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final files = generated.files.isEmpty
         ? <String, String>{generated.fileName: generated.source}
         : generated.files;
-    final generatedTabs = files.entries.map((entry) => createTab(
-      fileName: entry.key,
-      language: _visualBuilderLanguageForPath(entry.key, generated.language),
-      code: entry.value,
-      isSaved: false,
-    )).toList();
-    setState(() {
-      tabs.addAll(generatedTabs);
-      activeIndex = tabs.length - 1;
-      _showEditorWorkspace = true;
-      _bottomNavigationIndex = 1;
-      status = 'تم إنشاء مشروع ${generated.language} في ${generatedTabs.length} ملفات؛ احفظها داخل مجلد المشروع';
-    });
-    await saveTabStateSilently();
-    if (mounted) _openEditorFullScreen();
+    String? parentUri = projectUri;
+    if (parentUri == null || parentUri.isEmpty) {
+      final picked = await safFiles.pickProjectFolder();
+      if (!mounted || picked == null) return;
+      parentUri = picked.uri;
+    }
+    final folderName = 'VisualApp_${DateTime.now().millisecondsSinceEpoch}';
+    String? generatedRootUri;
+    final generatedTabs = <EditorTab>[];
+    try {
+      final root = await safFiles.createFolder(
+        parentUri: parentUri,
+        folderName: folderName,
+      );
+      generatedRootUri = root.uri;
+      for (final entry in files.entries) {
+        final segments = entry.key.split('/').where((part) => part.isNotEmpty).toList();
+        if (segments.isEmpty) continue;
+        var targetParentUri = root.uri;
+        for (final directoryName in segments.take(segments.length - 1)) {
+          final existing = await safFiles.findChild(
+            parentUri: targetParentUri,
+            name: directoryName,
+          );
+          if (existing != null) {
+            if (!existing.isDir) {
+              throw StateError('يوجد ملف باسم $directoryName في مسار التصدير.');
+            }
+            targetParentUri = existing.uri;
+          } else {
+            final directory = await safFiles.createFolder(
+              parentUri: targetParentUri,
+              folderName: directoryName,
+            );
+            targetParentUri = directory.uri;
+          }
+        }
+        final fileName = segments.last;
+        final document = await safFiles.saveFile(
+          parentUri: targetParentUri,
+          fileName: fileName,
+          mimeType: _mimeType(fileName),
+          bytes: Uint8List.fromList(utf8.encode(entry.value)),
+          overwrite: false,
+        );
+        generatedTabs.add(createTab(
+          fileName: fileName,
+          language: _visualBuilderLanguageForPath(fileName, generated.language),
+          code: entry.value,
+          fileUri: document.uri,
+          parentUri: targetParentUri,
+          isSaved: true,
+        ));
+      }
+      if (generatedTabs.isEmpty) {
+        throw StateError('لم يتم إنشاء أي ملف للمشروع.');
+      }
+      if (projectUri == null || projectUri!.isEmpty) {
+        projectUri = root.uri;
+        projectName = folderName;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('bisho_project_uri', root.uri);
+        await prefs.setString('bisho_project_name', folderName);
+      }
+      setState(() {
+        tabs.addAll(generatedTabs);
+        activeIndex = tabs.length - 1;
+        _showEditorWorkspace = true;
+        _bottomNavigationIndex = 1;
+        _explorerVisibleCounts.clear();
+        _explorerRevision++;
+        status = 'تم إنشاء مشروع ${generated.language} داخل $folderName — ${generatedTabs.length} ملف';
+      });
+      await saveTabStateSilently();
+      if (mounted) _openEditorFullScreen();
+    } catch (error) {
+      if (generatedRootUri != null) {
+        try { await safFiles.deleteTree(generatedRootUri); } catch (_) {}
+      }
+      if (mounted) showMessage('تعذر إنشاء ملفات المشروع: $error');
+    }
   }
 
   void _openEditorWorkspace() {
