@@ -636,6 +636,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   bool isRestoring = false;
   bool explorerVisible = true;
+  final Set<String> _openingProjectFileUris = <String>{};
   bool _editorFullScreen = false;
   String? _splitTabId;
   bool _terminalFullScreen = false;
@@ -2662,7 +2663,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               await openProjectFile(
                 entryFile,
                 entryParentUri,
-                closeOverlay: false,
               );
             } else {
               showMessage(
@@ -2700,9 +2700,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<void> openProjectFile(
     SafDocumentFile file,
-    String parentUri, {
-    bool closeOverlay = true,
-  }) async {
+    String parentUri,
+  ) async {
+    if (_openingProjectFileUris.contains(file.uri)) return;
+    _openingProjectFileUris.add(file.uri);
     try {
       // Re-select an already-open file without reading its bytes again.
       final existingIndex = tabs.indexWhere(
@@ -2711,13 +2712,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (existingIndex != -1) {
         if (explorerVisible) {
           setState(() => explorerVisible = false);
-          await _saveEditorPreferences();
+          unawaited(_saveEditorPreferences());
         }
         selectTab(existingIndex);
-        if (closeOverlay && Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-        }
-        _openEditorAfterFileSelection();
         return;
       }
 
@@ -2747,17 +2744,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         explorerVisible = false;
         status = 'تم فتح ${file.name}';
       });
-      await _saveEditorPreferences();
-
-      await _snapshotTabVersion(tabs.last, label: 'عند الفتح');
-      await saveTabStateSilently();
-      if (!mounted) return;
-      if (closeOverlay && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-      _openEditorAfterFileSelection();
+      // Keep the current editor route mounted. Popping it and pushing it again
+      // caused a visible home-screen flash and discarded the active transition.
+      unawaited(_saveEditorPreferences());
+      unawaited(_snapshotTabVersion(tabs.last, label: 'عند الفتح'));
+      unawaited(saveTabStateSilently());
     } catch (e) {
       showMessage('تعذر قراءة الملف: $e');
+    } finally {
+      _openingProjectFileUris.remove(file.uri);
     }
   }
 
@@ -5894,7 +5889,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                         onOpenFile: (file, parentUri) => openProjectFile(
                           file,
                           parentUri,
-                          closeOverlay: false,
                         ),
                       ),
           ),
