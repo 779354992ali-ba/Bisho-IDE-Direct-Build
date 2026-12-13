@@ -384,4 +384,4 @@ void main() {
     expect(widths[1], widths[2]);
     expect(tester.takeException(), isNull);
   });
-\n}\n
+}
