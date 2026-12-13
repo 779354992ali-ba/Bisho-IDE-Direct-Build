@@ -27,6 +27,7 @@ internal class LanguageServerProcessManager(
         val sessionTempDir: String,
         val writerLock: Any = Any(),
         val closed: AtomicBoolean = AtomicBoolean(false),
+        val cleanupStarted: AtomicBoolean = AtomicBoolean(false),
         val lastActivityMillis: AtomicLong = AtomicLong(System.currentTimeMillis()),
         @Volatile var idleTask: ScheduledFuture<*>? = null
     )
@@ -193,10 +194,10 @@ internal class LanguageServerProcessManager(
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             } finally {
-                sessions.remove(id)
+                sessions.remove(id, session)
                 session.closed.set(true)
                 session.idleTask?.cancel(false)
-                try { runtimeHost.cleanupTerminalPty(session.sessionTempDir) } catch (_: Exception) { }
+                cleanupSession(session)
             }
         }
         return mapOf("sessionId" to id, "serverId" to serverId, "running" to true)
@@ -256,10 +257,15 @@ internal class LanguageServerProcessManager(
                 catch (_: InterruptedException) { Thread.currentThread().interrupt() }
             } finally {
                 sessions.remove(sessionId, session)
-                try { runtimeHost.cleanupTerminalPty(session.sessionTempDir) } catch (_: Exception) { }
+                cleanupSession(session)
             }
         }
         return true
+    }
+
+    private fun cleanupSession(session: Session) {
+        if (!session.cleanupStarted.compareAndSet(false, true)) return
+        try { runtimeHost.cleanupTerminalPty(session.sessionTempDir) } catch (_: Exception) { }
     }
 
     @Synchronized
