@@ -195,7 +195,9 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: language-server-packs-arm64-${{ github.sha }}
-          path: dist/language-server-packs/*
+          path: |
+            dist/language-server-packs/*.tar.gz
+            dist/language-server-packs/*.json
           if-no-files-found: error
           retention-days: 14
 
