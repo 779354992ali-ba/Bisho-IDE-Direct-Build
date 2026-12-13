@@ -230,7 +230,7 @@ button,input{font:inherit}
       final body=page.nodes.map((n){
         final t=n.text.replaceAll('\\\\','\\\\\\\\').replaceAll('"','\\\\"');
         final c=_hex(n.color), bg=_hex(n.background);
-        final navItems=n.text.split('|').map((label)=>'Text("${label.replaceAll('"','\\\\"')}")').join('\\n                ');
+        final navItems=n.text.split('|').map((label)=>'Text("${label.replaceAll('"','\\\\"')}")').join('\n                ');
         switch(n.kind){
           case 'heading': return '            Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$c"))';
           case 'text': return '            Text("$t").font(.system(size: ${n.size})).foregroundColor(Color(hex: "$c"))';
