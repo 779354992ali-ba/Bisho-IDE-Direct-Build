@@ -297,6 +297,11 @@ void main() {
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
     await tester.tap(find.text('توحيد المسافات'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('تكرار المجموعة'));
+    await tester.pumpAndSettle();
+    expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
+    await tester.tap(find.text('حذف المجموعة'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
