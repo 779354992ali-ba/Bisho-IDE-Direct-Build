@@ -47,13 +47,14 @@ jobs:
               PYRIGHT_VERSION=1.1.407
               PYRIGHT="$OUT/staging/pyright"
               mkdir -p "$PYRIGHT/bin"
-              npm install --prefix "$PYRIGHT" --omit=dev --ignore-scripts "@microsoft/pyright@$PYRIGHT_VERSION"
+              npm install --prefix "$PYRIGHT" --omit=dev --ignore-scripts "pyright@$PYRIGHT_VERSION"
               cat > "$PYRIGHT/bin/pyright-langserver" <<'"'"'WRAPPER'"'"'
           #!/bin/sh
           HERE="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-          exec node "$HERE/node_modules/@microsoft/pyright/langserver.index.js" "$@"
+          exec node "$HERE/node_modules/pyright/langserver.index.js" "$@"
           WRAPPER
               chmod 755 "$PYRIGHT/bin/pyright-langserver"
+              test -s "$PYRIGHT/node_modules/pyright/langserver.index.js"
               python3 tools/language_server_packs/package_language_server.py \
                 --package-id pyright --version "$PYRIGHT_VERSION" \
                 --staging-dir "$PYRIGHT" --release-tag "$RELEASE_TAG" \
@@ -73,6 +74,7 @@ jobs:
           exec node "$HERE/node_modules/typescript-language-server/lib/cli.mjs" "$@"
           WRAPPER
               chmod 755 "$TYPESCRIPT/bin/typescript-language-server"
+              test -s "$TYPESCRIPT/node_modules/typescript-language-server/lib/cli.mjs"
               python3 tools/language_server_packs/package_language_server.py \
                 --package-id typescript-language-server --version "$TYPESCRIPT_VERSION" \
                 --staging-dir "$TYPESCRIPT" --release-tag "$RELEASE_TAG" \
@@ -87,6 +89,7 @@ jobs:
               GOPLS="$OUT/staging/gopls"
               mkdir -p "$GOPLS/bin"
               GOBIN="$GOPLS/bin" go install "golang.org/x/tools/gopls@$GOPLS_VERSION"
+              "$GOPLS/bin/gopls" version
               python3 tools/language_server_packs/package_language_server.py \
                 --package-id gopls --version "${GOPLS_VERSION#v}" \
                 --staging-dir "$GOPLS" --release-tag "$RELEASE_TAG" \
