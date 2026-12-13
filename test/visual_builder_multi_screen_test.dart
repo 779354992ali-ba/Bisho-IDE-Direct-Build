@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 void main() {
+  setUp(() {});
+
   testWidgets('visual builder creates and switches between screens', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
@@ -28,5 +30,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ابدأ الآن'), findsOneWidget);
+  });
+
+  testWidgets('multi-screen store template wires preview navigation', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byTooltip('قوالب جاهزة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
+    await tester.tap(find.text('تصفح المنتجات'));
+    await tester.pumpAndSettle();
+    expect(find.text('منتج مميز · 49 ر.س'), findsOneWidget);
   });
 }
