@@ -5669,7 +5669,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 if (Navigator.of(context).canPop()) {
                   Navigator.of(context).pop();
                 }
-                await openProjectFile(file, parentUri, closeOverlay: false);
+                await openProjectFile(file, parentUri);
               },
             ),
           ),
