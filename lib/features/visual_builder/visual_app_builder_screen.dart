@@ -486,10 +486,12 @@ extension Color {
         self.init(.sRGB, red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255, opacity: 1)
     }
 }
+#if os(macOS)
 @main
 struct VisualApp: App {
     var body: some Scene { WindowGroup { NavigationStack { VisualScreen${all.first.id}() } } }
 }
+#endif
 $screenCode
 ''';
   }
@@ -634,7 +636,7 @@ let package = Package(name: "VisualApp", platforms: [.macOS(.v13)], products: [.
 ''',
         'README.md':'''# SwiftUI visual app
 
-Open Package.swift on macOS to run the generated SwiftUI app. For iOS, add VisualScreen.swift to an Xcode App target.
+Open Package.swift on macOS to run the generated SwiftUI app. For iOS, add VisualScreen.swift to your Xcode App target and use the first generated VisualScreen<ID> view as the app's root view; the generated macOS @main entry point is conditionally excluded on iOS.
 ''',
         'Sources/VisualApp/VisualScreen.swift':source,
       };
