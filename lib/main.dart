@@ -6894,7 +6894,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final screenWidth = MediaQuery.of(context).size.width;
     final explorerWidth = screenWidth < 380 ? 224.0 : screenWidth < 600 ? 260.0 : 304.0;
     return SizedBox(
-      width: explorerWidth,
+      width: explorerVisible ? explorerWidth : 58.0,
       child: Material(
         color: BishoColors.surface,
         child: Row(
@@ -6910,7 +6910,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 child: Column(
                   children: [
                     const SizedBox(height: 8),
-                    _explorerRailButton(Icons.folder_copy_rounded, 'الملفات', true, () {}),
+                    _explorerRailButton(
+                      explorerVisible ? Icons.folder_copy_rounded : Icons.folder_outlined,
+                      explorerVisible ? 'إخفاء مستكشف الملفات' : 'فتح مستكشف الملفات',
+                      explorerVisible,
+                      () {
+                        setState(() => explorerVisible = !explorerVisible);
+                        _saveEditorPreferences();
+                      },
+                    ),
                     _explorerRailButton(Icons.search_rounded, 'بحث في المشروع', false, searchCode),
                     _explorerRailButton(Icons.extension_rounded, 'محركات اللغات', false, _openLanguageRuntimes),
                     _explorerRailButton(Icons.notifications_none_rounded, 'التشخيصات', false, _openDiagnosticsPanel),
@@ -6921,11 +6929,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ),
               ),
             ),
-            Expanded(
-              child: Directionality(
-                textDirection: TextDirection.rtl,
-                child: Column(
-                  children: [
+            if (explorerVisible)
+              Expanded(
+                child: Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Column(
+                    children: [
                     Container(
                       height: 54,
                       padding: const EdgeInsetsDirectional.only(start: 10, end: 5),
@@ -7127,10 +7136,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           ],
                         ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
