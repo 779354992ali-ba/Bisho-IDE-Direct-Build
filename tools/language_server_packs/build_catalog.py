@@ -123,6 +123,7 @@ def main() -> int:
     )
     for package_id, manifest in catalog["packages"].items():
         jsonschema.validate(manifest, package_schema)
+    catalog_schema["properties"]["packages"]["additionalProperties"] = package_schema
     jsonschema.validate(catalog, catalog_schema)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
