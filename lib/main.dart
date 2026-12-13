@@ -10773,7 +10773,13 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       _refreshEditorAssist();
     }
     if (_languageServer.isRunning && workspaceContextChanged) {
-      unawaited(_switchLanguageServerDocument(oldWidget));
+      if (oldWidget.projectUri != widget.projectUri) {
+        unawaited(_stopLanguageIntelligence());
+      } else if (oldWidget.tab.language != widget.tab.language) {
+        unawaited(_restartLanguageServerForLanguageChange());
+      } else {
+        unawaited(_switchLanguageServerDocument(oldWidget));
+      }
     }
   }
 
@@ -10798,6 +10804,21 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
 
   /// Keeps the single on-demand LSP process attached to the currently selected
   /// editor tab. A tab switch must never send edits for file B to file A's URI.
+  /// A running LSP process is language-specific. When the active tab changes
+  /// language, release the old process and workspace lease before starting the
+  /// matching server; never send a TypeScript document to Pyright (or vice versa).
+  Future<void> _restartLanguageServerForLanguageChange() async {
+    final sequence = ++_lspDocumentSwitchSequence;
+    await _stopLanguageIntelligence();
+    if (!mounted || sequence != _lspDocumentSwitchSequence) return;
+    if (LanguageServerCatalog.forLanguage(widget.tab.language) == null) {
+      setState(() => _lspStatus =
+          'لا يتوفر خادم IntelliSense للغة ${widget.tab.language}.');
+      return;
+    }
+    await _toggleLanguageIntelligence();
+  }
+
   Future<void> _switchLanguageServerDocument(
     EditorFullScreenScreen oldWidget,
   ) async {
@@ -11635,6 +11656,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     if (projectUri != null) {
       await LinuxWorkspaceCoordinator.instance.releaseLanguageServer(projectUri);
     }
+    _stoppingLanguageServer = false;
     if (mounted) {
       setState(() {
         _lspDiagnostics = const [];
