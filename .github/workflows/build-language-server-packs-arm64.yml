@@ -39,7 +39,7 @@ jobs:
         uses: reviewdog/action-actionlint@v1
 
   build:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request' }}
     # Native ARM64 runner: avoids QEMU and ensures the output ABI is genuinely ARM64.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
