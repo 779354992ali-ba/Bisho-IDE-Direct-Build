@@ -50,11 +50,29 @@ class EditorSyntaxDiagnostics {
       'scala', 'groovy', 'objective-c', 'objc',
     };
 
-    int lineAt(int offset) => '\n'.allMatches(source.substring(0, offset)).length + 1;
-    int columnAt(int offset) {
-      final previousNewline = offset == 0 ? -1 : source.lastIndexOf('\n', offset - 1);
-      return offset - previousNewline;
+    // Build line starts once. Repeated substring/newline scans made reporting
+    // several diagnostics quadratic on large editor buffers.
+    final lineStarts = <int>[0];
+    for (var i = 0; i < source.length; i++) {
+      if (source.codeUnitAt(i) == 10) lineStarts.add(i + 1);
     }
+
+    int lineIndexAt(int offset) {
+      var low = 0;
+      var high = lineStarts.length;
+      while (low < high) {
+        final middle = low + ((high - low) >> 1);
+        if (lineStarts[middle] <= offset) {
+          low = middle + 1;
+        } else {
+          high = middle;
+        }
+      }
+      return (low - 1).clamp(0, lineStarts.length - 1);
+    }
+
+    int lineAt(int offset) => lineIndexAt(offset) + 1;
+    int columnAt(int offset) => offset - lineStarts[lineIndexAt(offset)] + 1;
 
     void report(int offset, String message) {
       diagnostics.add(EditorSyntaxDiagnostic(
