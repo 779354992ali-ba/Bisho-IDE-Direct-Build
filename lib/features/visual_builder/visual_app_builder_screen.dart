@@ -403,42 +403,72 @@ $screenCode
 
   String _composeCode(){
     final all=_exportPages();
-    final allNodes=all.expand((page)=>page.nodes).toList();
-    final pageSpacing=allNodes.isEmpty?0:allNodes.map((n)=>n.spacing).reduce((a,b)=>a+b)/allNodes.length;
+    final inputs=all.expand((page)=>page.nodes).where((n)=>n.kind=='input')
+      .map((n)=>'    var input${n.id} by remember { mutableStateOf("") }').join('\n');
     final branches=all.map((page){
       final body=page.nodes.map((n){
-        final t=_kotlinEsc(n.text);
-        final navItems=n.text.split('|').map((label)=>'Text("${_kotlinEsc(label)}")').join('\n                ');
+        final text=_kotlinEsc(n.text);
+        final color='0xFF${n.color.toRadixString(16).substring(2).toUpperCase()}';
+        final background='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
+        final width=n.width>0?'.width(${n.width}.dp)':n.alignment=='stretch'?'.fillMaxWidth()':'.wrapContentWidth()';
+        final horizontal=n.alignment=='start'?'Arrangement.Start':n.alignment=='end'?'Arrangement.End':n.alignment=='center'?'Arrangement.Center':'Arrangement.Start';
+        final common='Modifier${width}.padding(${n.padding}.dp)';
         switch(n.kind){
-          case 'heading': return '            Text("$t", style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold))';
-          case 'text': return '            Text("$t", style = TextStyle(fontSize = ${n.size}.sp))';
-          case 'button': return n.actionTargetPageId==null?'            Button(onClick = {}) { Text("$t") }':'            Button(onClick = { activeScreen = ${n.actionTargetPageId} }) { Text("$t") }';
-          case 'image': return '            // Add image asset for: $t';
-          case 'input': return '            OutlinedTextField(value = "", onValueChange = {}, label = { Text("$t") })';
-          case 'divider': return '            HorizontalDivider()';
-          case 'nav': return '            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { $navItems }';
-          default: return '            Card { Text("$t", modifier = Modifier.padding(${n.padding}.dp)) }';
+          case 'heading':
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color($color))) }';
+          case 'text':
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, color = Color($color))) }';
+          case 'button':
+            final action=n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common) { Text("$text") } }';
+          case 'image':
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { AsyncImage(model = "$text", contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop) }';
+          case 'input':
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, modifier = $common) }';
+          case 'divider':
+            return '            HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp))';
+          case 'nav':
+            final labels=n.text.split('|');
+            final buttons=labels.asMap().entries.map((entry){
+              final page=entry.key<all.length?all[entry.key]:null;
+              final action=page==null?'':'activeScreen = ${page.id}';
+              return 'Button(onClick = { $action }) { Text("${_kotlinEsc(entry.value)}") }';
+            }).join('; ');
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = Arrangement.SpaceEvenly) { $buttons }';
+          case 'icon':
+            return '            Text("★", modifier = $common, style = TextStyle(fontSize = 30.sp, color = Color($color)))';
+          case 'spacer':
+            return '            Spacer(modifier = Modifier.height(18.dp).padding(vertical = ${n.spacing}.dp))';
+          default:
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Card(modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color($background))) { Text("$text", modifier = Modifier.padding(${n.padding}.dp), color = Color($color), fontSize = ${n.size}.sp) } }';
         }
       }).join('\n');
-      return '        ${page.id} -> {\n            Text(" ${_kotlinEsc(page.title)}", style = MaterialTheme.typography.titleLarge)\n$body\n        }';
+      return '                ${page.id} -> {\\n                    Text("${_kotlinEsc(page.title)}", style = MaterialTheme.typography.titleLarge)\\n$body\\n                }';
     }).join('\n');
     return '''package com.example.visualapp
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 
 @Composable
 fun VisualScreen() {
     var activeScreen by remember { mutableIntStateOf(${all.first.id}) }
+$inputs
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(${pageSpacing}.dp)) {
+        Column(modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
             when (activeScreen) {
 $branches
                 else -> { Text("الشاشة غير موجودة") }
@@ -448,7 +478,6 @@ $branches
 }
 ''';
   }
-
   String _generate()=>switch(target){0=>_flutterCode(),1=>_htmlCode(),2=>_reactCode(),3=>_vueCode(),4=>_swiftCode(),_=>_composeCode()};
   Map<String,String> _projectFiles(){
     final source=_generate();
