@@ -302,7 +302,6 @@ $screenCode
     final common='boxSizing:"border-box",maxWidth:"100%",width:"$width",padding:${n.padding},borderRadius:${n.radius},fontFamily:${jsonEncode(n.fontFamily)}';
     String child;
     switch(n.kind){
-        break;
       case 'nav':
         final labels=jsonEncode(n.text.split('|'));
         final ids=jsonEncode((exportPages??pages).map((page)=>page.id).toList());
@@ -418,7 +417,6 @@ button,input{font:inherit}img{display:block}
         final font=_swiftEsc(n.fontFamily);
         String element;
         switch(n.kind){
-            break;
           case 'heading':
             element='Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$color")).fontDesign(.rounded)';
             break;
