@@ -69,7 +69,7 @@ class LanguageServerPackageService {
     _cancelRequested = false;
     _throwIfCancelled();
     final support = await getApplicationSupportDirectory();
-    final downloads = Directory('\${support.path}/bisho-language-server-downloads');
+    final downloads = Directory('${support.path}/bisho-language-server-downloads');
     await downloads.create(recursive: true);
 
     final client = HttpClient()
@@ -109,7 +109,7 @@ class LanguageServerPackageService {
         final missing = dependencyResult?['missing'];
         throw StateError(
           'لا يمكن تثبيت $packageId قبل تجهيز بيئة اللغة المطلوبة: '
-          '\${missing is List ? missing.join(', ') : 'تبعيات غير متاحة'}. '
+          '${missing is List ? missing.join(', ') : 'تبعيات غير متاحة'}. '
           'لن يتم تنزيل حزمة الخادم قبل تثبيت التبعيات.',
         );
       }
@@ -135,15 +135,15 @@ class LanguageServerPackageService {
       if (availableBytes < requiredBytes) {
         throw StateError(
           'المساحة غير كافية لتثبيت $packageId. المطلوب '
-          '\${RuntimePackStorageBudget.formatBytes(requiredBytes)}، والمتاح '
-          '\${RuntimePackStorageBudget.formatBytes(availableBytes)}.',
+          '${RuntimePackStorageBudget.formatBytes(requiredBytes)}، والمتاح '
+          '${RuntimePackStorageBudget.formatBytes(availableBytes)}.',
         );
       }
       if (availableInodes < RuntimePackStorageBudget.minimumAvailableInodes) {
         throw StateError('عدد inodes المتاح منخفض جداً لتثبيت خادم اللغة بأمان.');
       }
       onProgress?.call(
-        'المساحة كافية: \${RuntimePackStorageBudget.formatBytes(availableBytes)} متاحة.',
+        'المساحة كافية: ${RuntimePackStorageBudget.formatBytes(availableBytes)} متاحة.',
         0,
         0,
       );
@@ -153,8 +153,8 @@ class LanguageServerPackageService {
       if (!RegExp(r'^[A-Za-z0-9._+-]+\.tar\.gz$').hasMatch(fileName)) {
         throw const FormatException('اسم أرشيف خادم اللغة غير آمن.');
       }
-      final archive = File('\${downloads.path}/$fileName');
-      final partial = File('\${downloads.path}/$fileName.part');
+      final archive = File('${downloads.path}/$fileName');
+      final partial = File('${downloads.path}/$fileName.part');
       archiveFile = archive;
       partialFile = partial;
       if (await archive.exists()) await archive.delete();
@@ -174,7 +174,7 @@ class LanguageServerPackageService {
       );
       if (response.statusCode != HttpStatus.ok || response.contentLength != total) {
         throw HttpException(
-          'استجابة خادم اللغة لا تطابق الحجم المعلن (HTTP \${response.statusCode}).',
+          'استجابة خادم اللغة لا تطابق الحجم المعلن (HTTP ${response.statusCode}).',
           uri: archiveUrl,
         );
       }
@@ -265,7 +265,7 @@ class LanguageServerPackageService {
     if (response.statusCode != HttpStatus.ok ||
         (response.contentLength > maximumBytes)) {
       throw HttpException(
-        'تعذر جلب فهرس خوادم اللغات: HTTP \${response.statusCode}',
+        'تعذر جلب فهرس خوادم اللغات: HTTP ${response.statusCode}',
         uri: request.uri,
       );
     }
