@@ -334,28 +334,54 @@ button,input{font:inherit}img{display:block}
   String _swiftCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
-      final spacing=page.nodes.isEmpty?0:page.nodes.map((n)=>n.spacing).reduce((a,b)=>a+b)/page.nodes.length;
+      final inputState=page.nodes.where((n)=>n.kind=='input').map((n)=>'    @State private var input${n.id} = ""').join('\n');
       final body=page.nodes.map((n){
-        final t=_swiftEsc(n.text);
-        final c=_hex(n.color), bg=_hex(n.background);
-        final navItems=n.text.split('|').map((label)=>'Text("${_swiftEsc(label)}")').join('\n                ');
+        final t=_swiftEsc(n.text), color=_hex(n.color), bg=_hex(n.background);
+        final font=_swiftEsc(n.fontFamily);
+        String element;
         switch(n.kind){
-          case 'heading': return '            Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$c"))';
-          case 'text': return '            Text("$t").font(.system(size: ${n.size})).foregroundColor(Color(hex: "$c"))';
-          case 'button': return n.actionTargetPageId==null?'            Button("$t") {}':'            NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}())';
-          case 'image': return '            AsyncImage(url: URL(string: "$t")).frame(maxWidth: .infinity).frame(height: ${n.height==0?160:n.height}).clipped()';
-          case 'input': return '            TextField("$t", text: .constant("" )).textFieldStyle(.roundedBorder)';
-          case 'divider': return '            Divider()';
-          case 'nav': return '            HStack { $navItems }.frame(maxWidth: .infinity).padding().background(Color(hex: "#F8FAFC"))';
-          default: return '            Text("$t").padding(${n.padding}).background(Color(hex: "$bg")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+          case 'heading':
+            element='Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$color")).fontDesign(.rounded)';
+          case 'text':
+            element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color"))';
+          case 'button':
+            element=n.actionTargetPageId==null?'Button("$t") {}':'NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}())';
+          case 'image':
+            element='AsyncImage(url: URL(string: "$t")) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }.frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+          case 'input':
+            element='TextField("$t", text: $input${n.id}).textFieldStyle(.roundedBorder)';
+          case 'divider':
+            element='Divider()';
+          case 'nav':
+            final labels=n.text.split('|');
+            final links=labels.asMap().entries.map((entry){
+              final target=entry.key<all.length?all[entry.key]:null;
+              return target==null?'Text("${_swiftEsc(entry.value)}")':'NavigationLink("${_swiftEsc(entry.value)}", destination: VisualScreen${target.id}())';
+            }).join(' , ');
+            element='HStack(spacing: 12) { $links }.frame(maxWidth: .infinity).padding(8).background(Color(hex: "#F8FAFC"))';
+          case 'icon':
+            element='Image(systemName: "star.fill").font(.system(size: 30)).foregroundColor(Color(hex: "$color"))';
+          case 'spacer':
+            element='Color.clear.frame(height: 18)';
+          default:
+            element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color")).padding(${n.padding}).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "$bg")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
         }
+        final alignment=n.alignment=='start'?'.leading':n.alignment=='end'?'.trailing':n.alignment=='center'?'.center':'.leading';
+        final width=n.width>0?'.frame(width: ${n.width})':n.alignment=='stretch'?'.frame(maxWidth: .infinity, alignment: $alignment)':' .fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: $alignment)';
+        return '            Group { $element }.padding(.vertical, ${n.spacing}).padding(${n.padding})$width';
       }).join('\n');
       return '''struct VisualScreen${page.id}: View {
+$inputState
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: ${spacing}) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
 $body
-        }.padding().frame(maxWidth: 768) }
+            }
+            .padding()
+            .frame(maxWidth: 768)
+        }
         .frame(maxWidth: .infinity)
+        .environment(\\.layoutDirection, .rightToLeft)
         .navigationTitle("${_swiftEsc(page.title)}")
     }
 }''';
