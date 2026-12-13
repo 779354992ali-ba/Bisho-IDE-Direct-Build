@@ -260,4 +260,25 @@ void main() {
     expect(result!.source, contains('AlignmentDirectional.center'));
   });
 
+  testWidgets('group selection applies alignment and equal spacing to all selected elements', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.longPress(find.text('مرحباً بك 👋').first);
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
+    await tester.tap(find.text('توسيط').last);
+    await tester.pumpAndSettle();
+    expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
+    await tester.tap(find.text('توحيد المسافات'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
 }
