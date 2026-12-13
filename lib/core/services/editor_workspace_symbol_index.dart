@@ -89,7 +89,12 @@ class EditorWorkspaceSymbolIndex {
     return result;
   }
 
-  static bool supportsPath(String path, String language) {\n    final extensions = _extensions[language];\n    return extensions != null && _hasSupportedExtension(path, extensions);\n  }\n\n  static bool _hasSupportedExtension(String path, Set<String> extensions) {
+  static bool supportsPath(String path, String language) {
+    final extensions = _extensions[language];
+    return extensions != null && _hasSupportedExtension(path, extensions);
+  }
+
+  static bool _hasSupportedExtension(String path, Set<String> extensions) {
     final name = path.replaceAll('\\', '/').split('/').last.toLowerCase();
     final dot = name.lastIndexOf('.');
     return dot >= 0 && extensions.contains(name.substring(dot));
