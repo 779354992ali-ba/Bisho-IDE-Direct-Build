@@ -53,16 +53,24 @@ class LanguageRuntimePackService {
     }
 
     if (action == 'verify' || action == 'remove') {
-      final result = await _channel.invokeMapMethod<Object?, Object?>(
-        'manageRuntimePack',
-        {'runtimeId': runtimeId, 'action': action},
-      );
-      if (result?['success'] != true) {
-        throw StateError(
-          result?['message']?.toString() ?? 'فشلت عملية حزمة المحرك.',
-        );
+      if (_operationActive) {
+        throw StateError('هناك عملية حزمة لغة أخرى قيد التنفيذ.');
       }
-      return result ?? const <Object?, Object?>{};
+      _operationActive = true;
+      try {
+        final result = await _channel.invokeMapMethod<Object?, Object?>(
+          'manageRuntimePack',
+          {'runtimeId': runtimeId, 'action': action},
+        );
+        if (result?['success'] != true) {
+          throw StateError(
+            result?['message']?.toString() ?? 'فشلت عملية حزمة المحرك.',
+          );
+        }
+        return result ?? const <Object?, Object?>{};
+      } finally {
+        _operationActive = false;
+      }
     }
 
     if (action != 'install' && action != 'update') {
@@ -101,6 +109,8 @@ class LanguageRuntimePackService {
     String action, {
     void Function(String message, int received, int total)? onProgress,
   }) async {
+    _cancelRequested = false;
+    _throwIfCancelled();
     final support = await getApplicationSupportDirectory();
     final downloads = Directory('${support.path}/bisho-language-runtimes-downloads');
     await downloads.create(recursive: true);
@@ -110,11 +120,11 @@ class LanguageRuntimePackService {
       ..idleTimeout = const Duration(seconds: 45)
       ..maxConnectionsPerHost = 2;
     _activeClient = client;
-    _cancelRequested = false;
     File? partialFile;
     File? archiveFile;
 
     try {
+      _throwIfCancelled();
       onProgress?.call('جلب فهرس حزم المحركات...', 0, 0);
       final decodedCatalog = jsonDecode(await _getText(client, _catalogUrl));
       if (decodedCatalog is! Map<String, dynamic>) {

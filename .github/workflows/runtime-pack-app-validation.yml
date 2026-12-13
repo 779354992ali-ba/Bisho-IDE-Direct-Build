@@ -6,9 +6,13 @@ on:
       - feature/unified-language-preview
       - feature/runtime-packs-architecture
       - redesign/seven-core-ide-workspace
+      - feat/on-demand-language-intelligence
     paths:
       - "lib/core/services/language_runtime_*.dart"
+      - "lib/core/services/runtime_pack_*.dart"
       - "lib/features/runtimes/**"
+      - "tools/runtime_packs/**"
+      - "test/runtime_pack_*.dart"
       - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
       - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
       - "pubspec.yaml"
@@ -19,6 +23,7 @@ on:
   push:
     branches:
       - feature/runtime-packs-architecture
+      - feat/on-demand-language-intelligence
     paths:
       - "lib/core/services/language_runtime_*.dart"
       - "lib/features/runtimes/**"
@@ -56,6 +61,18 @@ jobs:
           flutter-version: "3.47.9"
           channel: stable
           cache: true
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate runtime-pack tooling
+        run: |
+          python -m py_compile tools/runtime_packs/*.py
+          python -m pip install jsonschema
+          python -c "import json, jsonschema; schema=json.load(open('tools/runtime_packs/runtime-pack.schema.json')); data=json.load(open('tools/runtime_packs/runtime-pack.example.json')); jsonschema.validate(data, schema)"
+          python -m unittest discover -s tools/runtime_packs -p "test_*.py" -v
 
       - name: Resolve Flutter dependencies
         run: flutter pub get

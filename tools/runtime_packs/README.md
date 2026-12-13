@@ -16,7 +16,7 @@ The example deliberately contains placeholder release metadata and is not downlo
 python3 tools/runtime_packs/validate_manifest.py path/to/runtime-manifest.json path/to/runtime.tar.gz
 ```
 
-The validator checks declared byte size, SHA-256, archive member paths, special files, and link escape attempts. It is a release gate, not a substitute for executing the pack's smoke test inside the target PRoot environment.
+The validator checks declared archive byte size, SHA-256, archive member paths, special files, and link escape attempts. New manifests also record `archive.expanded_size_bytes`, measured from regular files in the prepared prefix; the Android installer verifies this value against the bytes actually extracted before activating a pack. The app uses that value for its pre-download storage budget. It is a release gate, not a substitute for executing the pack's smoke test inside the target PRoot environment.
 
 ## Build requirements
 

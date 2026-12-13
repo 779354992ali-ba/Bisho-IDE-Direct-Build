@@ -33,7 +33,8 @@ class RuntimePackPolicyTest {
     fun allPublishedPackIdsHaveAnApprovedCommand() {
         val ids = listOf(
             "python", "dart", "node", "java", "php", "ruby", "go", "rust",
-            "clang", "lua", "perl", "bash", "dotnet", "kotlin"
+            "clang", "lua", "perl", "bash", "dotnet", "kotlin", "sql", "r",
+            "typescript", "powershell", "elixir", "haskell"
         )
 
         for (id in ids) {
