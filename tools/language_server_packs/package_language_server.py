@@ -71,7 +71,9 @@ def inventory(root: Path) -> tuple[list[Path], int]:
     return files, expanded
 
 
-def deterministic_archive(\n    root: Path, files: Iterable[Path], output: Path, archive_prefix: str\n) -> None:
+def deterministic_archive(
+    root: Path, files: Iterable[Path], output: Path, archive_prefix: str
+) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("wb") as raw:
         with gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0, compresslevel=9) as gz:
