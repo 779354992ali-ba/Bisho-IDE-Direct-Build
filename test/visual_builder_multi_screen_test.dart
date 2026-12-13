@@ -375,7 +375,7 @@ void main() {
 
     final result = await exported;
     expect(result, isNotNull);
-    final widths = RegExp(r'SizedBox\\(width: ([^,]+), child:')
+    final List<String?> widths = RegExp(r'SizedBox\(width: ([^,]+), child:')
         .allMatches(result!.source)
         .map((match) => match.group(1))
         .toList();
