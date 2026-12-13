@@ -146,7 +146,7 @@ void main() {
         expect(result.source, contains('#elseif canImport(UIKit)'));
         expect(result.source, contains('UIImage(data: data)'));
         expect(result.source, contains('Image(uiImage: image)'));
-        expect(result.source, contains('visualImage(from: data)'));
+        expect(result.source, contains('private func visualImage(from data: Data) -> Image?'));
         expect(result.source, contains('#if os(macOS)'));
         expect(result.source, contains('#endif'));
         expect(result.files['README.md'], contains('first generated VisualScreen<ID>'));
