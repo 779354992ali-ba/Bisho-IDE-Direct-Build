@@ -81,7 +81,8 @@ jobs:
 
       - name: Validate runtime-pack tooling
         run: |
-          python -m py_compile tools/runtime_packs/*.py
+          python -m py_compile tools/runtime_packs/*.py tools/language_server_packs/*.py
+          python -m unittest discover -s tools/language_server_packs -p "test_*.py" -v
           python -m pip install jsonschema
           python -c "import json, jsonschema; schema=json.load(open('tools/runtime_packs/runtime-pack.schema.json')); data=json.load(open('tools/runtime_packs/runtime-pack.example.json')); jsonschema.validate(data, schema)"
           python -m unittest discover -s tools/runtime_packs -p "test_*.py" -v
