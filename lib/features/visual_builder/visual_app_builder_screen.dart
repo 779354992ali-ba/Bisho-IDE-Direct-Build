@@ -97,7 +97,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     switch(n.kind){
       case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font'))),";
       case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font'))),";
-      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: () {}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font')))),";
+      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${n.actionTargetPageId==null?'null':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen'+n.actionTargetPageId+'()))'}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font')))),";
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
@@ -109,7 +109,20 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
   }
   String _flutterCode(){
-    final body=nodes.map(_flutterNode).join('\n'), title=_dEsc(screenTitle);
+    final all=_exportPages();
+    final screenCode=all.map((page){
+      final body=page.nodes.map(_flutterNode).join('\\n');
+      final title=_dEsc(page.title);
+      return '''class VisualScreen${page.id} extends StatelessWidget {
+  const VisualScreen${page.id}({super.key});
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('$title')),
+    body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+$body
+    ])),
+  );
+}''';
+    }).join('\\n\\n');
     return '''
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -119,18 +132,10 @@ class VisualApp extends StatelessWidget {
   @override Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF2563EB)),
-    home: const VisualScreen(),
+    home: const VisualScreen${all.first.id}(),
   );
 }
-class VisualScreen extends StatelessWidget {
-  const VisualScreen({super.key});
-  @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('$title')),
-    body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
-$body
-    ])),
-  );
-}
+$screenCode
 ''';
   }
   String _webNode(_Node n){
@@ -138,7 +143,7 @@ $body
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), font=n.fontFamily;
     if(n.kind=='heading')return '<h1 style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;font-family:'+font+',sans-serif">'+t+'</h1>';
     if(n.kind=='text')return '<p style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;line-height:1.6;font-family:'+font+',sans-serif">'+t+'</p>';
-    if(n.kind=='button')return '<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>';
+    if(n.kind=='button')return n.actionTargetPageId==null?'<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>':'<button onclick="showScreen('+n.actionTargetPageId+')" style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:'+r+'px">';
     if(n.kind=='card')return '<article style="padding:'+p+'px;border-radius:'+r+'px;background:#F1F5F9;color:'+c+';font-family:'+font+',sans-serif">'+t+'</article>';
     if(n.kind=='input')return '<input placeholder="'+t+'" style="width:100%;padding:12px;border:1px solid #CBD5E1;border-radius:'+r+'px">';
@@ -147,20 +152,19 @@ $body
     return '<div style="height:18px"></div>';
   }
   String _htmlCode(){
-    final title=_esc(screenTitle), body=nodes.map(_webNode).join('\n');
+    final all=_exportPages();
+    final screens=all.map((page){final body=page.nodes.map(_webNode).join('\\n');return '<section id="screen_${page.id}" class="screen" style="display:${page.id==all.first.id?'block':'none'}"><h2>${_esc(page.title)}</h2>$body</section>';}).join('\\n');
     return '''<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>$title</title><style>*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:system-ui}main{max-width:520px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}</style></head>
-<body><main>
-$body
-</main></body></html>''';
+<title>${_esc(all.first.title)}</title><style>*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}</style></head>
+<body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script></body></html>''';
   }
   String _reactNode(_Node n){
     final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString();
     if(n.kind=='heading')return '<h1 style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'"}}>'+t+'</h1>';
     if(n.kind=='text')return '<p style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'"}}>'+t+'</p>';
-    if(n.kind=='button')return '<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>';
+    if(n.kind=='button')return n.actionTargetPageId==null?'<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>':'<button onClick={() => setActiveScreen('+n.actionTargetPageId+')} style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style={{width:"100%",height:170,objectFit:"cover",borderRadius:'+r+'}} />';
     if(n.kind=='card')return '<article style={{padding:'+p+',borderRadius:'+r+',background:"#F1F5F9",color:"'+c+'",fontFamily:"'+n.fontFamily+'"}}>'+t+'</article>';
     if(n.kind=='input')return '<input placeholder="'+t+'" style={{width:"100%",padding:12,borderRadius:'+r+'}} />';
@@ -169,15 +173,14 @@ $body
     return '<div style={{height:18}} />';
   }
   String _reactCode(){
-    final title=_esc(screenTitle), body=nodes.map(_reactNode).join('\n      ');
+    final all=_exportPages();
+    final screens=all.map((page){final body=page.nodes.map(_reactNode).join('\\n      ');return '<section style={{display:activeScreen==='+page.id+'?"block":"none"}}><h2>${_esc(page.title)}</h2>$body</section>';}).join('\\n      ');
     return '''import React from 'react';
 export default function App() {
-  return (
-    <main dir="rtl" style={{maxWidth:520,minHeight:'100vh',margin:'0 auto',padding:24,background:'#fff',fontFamily:'system-ui'}}>
-      <h2>$title</h2>
-      $body
-    </main>
-  );
+  const [activeScreen, setActiveScreen] = React.useState(${all.first.id});
+  return <main dir="rtl" style={{maxWidth:768,minHeight:'100vh',margin:'0 auto',padding:24,background:'#fff',fontFamily:'system-ui'}}>
+      $screens
+  </main>;
 }
 ''';
   }
@@ -187,7 +190,7 @@ export default function App() {
     switch(n.kind){
       case 'heading': return '<h1 style="font-size:${sz}px;color:${c};padding:${p}px;font-family:${n.fontFamily},sans-serif">${t}</h1>';
       case 'text': return '<p style="font-size:${sz}px;color:${c};padding:${p}px;font-family:${n.fontFamily},sans-serif">${t}</p>';
-      case 'button': return '<button style="background:${b};color:${c};border:0;border-radius:${r}px;padding:12px 20px">${t}</button>';
+      case 'button': return n.actionTargetPageId==null?'<button style="background:${b};color:${c};border:0;border-radius:${r}px;padding:12px 20px">${t}</button>':'<button @click="activeScreen = ${n.actionTargetPageId}" style="background:${b};color:${c};border:0;border-radius:${r}px;padding:12px 20px">${t}</button>';
       case 'image': return '<img src="${t}" alt="" style="width:100%;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${r}px">';
       case 'input': return '<input placeholder="${t}" />';
       case 'divider': return '<hr />';
@@ -195,35 +198,50 @@ export default function App() {
       default: return '<article style="padding:${p}px;border-radius:${r}px;background:${b};color:${c}">${t}</article>';
     }
   }
-  String _vueCode()=>'''<template>
+  String _vueCode(){
+    final all=_exportPages();
+    final screens=all.map((page)=>'<section v-show="activeScreen === ${page.id}"><h2>${_esc(page.title)}</h2>${page.nodes.map(_vueNode).join('\\n    ')}</section>').join('\\n    ');
+    return '''<template>
   <main dir="rtl" class="screen">
-    <h2>${_esc(screenTitle)}</h2>
-    ${nodes.map(_vueNode).join('\\n    ')}
+    $screens
   </main>
 </template>
 <script setup lang="ts">
-// Vue 3 Single File Component
+import { ref } from 'vue'
+const activeScreen = ref(${all.first.id})
 </script>
 <style scoped>
 .screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:#fff;font-family:system-ui}
 button,input{font:inherit}
 </style>
 ''';
+  }
 
   String _swiftCode(){
-    final body=nodes.map((n){
-      final t=n.text.replaceAll('\\','\\\\').replaceAll('"','\\"');
-      final c=_hex(n.color), b=_hex(n.background);
-      switch(n.kind){
-        case 'heading': return '            Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$c"))';
-        case 'text': return '            Text("$t").font(.system(size: ${n.size})).foregroundColor(Color(hex: "$c"))';
-        case 'button': return '            Button("$t") {}.padding(${n.padding}).background(Color(hex: "$b")).foregroundColor(Color(hex: "$c")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
-        case 'image': return '            AsyncImage(url: URL(string: "$t")).frame(maxWidth: .infinity).frame(height: ${n.height==0?160:n.height}).clipped()';
-        case 'input': return '            TextField("$t", text: .constant("")).textFieldStyle(.roundedBorder)';
-        case 'divider': return '            Divider()';
-        default: return '            Text("$t").padding(${n.padding}).background(Color(hex: "$b")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
-      }
-    }).join('\\n');
+    final all=_exportPages();
+    final screenCode=all.map((page){
+      final body=page.nodes.map((n){
+        final t=n.text.replaceAll('\\\\','\\\\\\\\').replaceAll('"','\\\\"');
+        final c=_hex(n.color), bg=_hex(n.background);
+        switch(n.kind){
+          case 'heading': return '            Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$c"))';
+          case 'text': return '            Text("$t").font(.system(size: ${n.size})).foregroundColor(Color(hex: "$c"))';
+          case 'button': return n.actionTargetPageId==null?'            Button("$t") {}':'            NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}())';
+          case 'image': return '            AsyncImage(url: URL(string: "$t")).frame(maxWidth: .infinity).frame(height: ${n.height==0?160:n.height}).clipped()';
+          case 'input': return '            TextField("$t", text: .constant("" )).textFieldStyle(.roundedBorder)';
+          case 'divider': return '            Divider()';
+          default: return '            Text("$t").padding(${n.padding}).background(Color(hex: "$bg")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+        }
+      }).join('\\n');
+      return '''struct VisualScreen${page.id}: View {
+    var body: some View {
+        ScrollView { VStack(alignment: .leading, spacing: 12) {
+$body
+        }.padding() }
+        .navigationTitle("${page.title.replaceAll('"','\\\\"')}")
+    }
+}''';
+    }).join('\\n\\n');
     return '''import SwiftUI
 extension Color {
     init(hex: String) {
@@ -231,48 +249,47 @@ extension Color {
         self.init(.sRGB, red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255, opacity: 1)
     }
 }
-struct VisualScreen: View {
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-$body
-                }.padding()
-            }
-            .navigationTitle("${screenTitle.replaceAll('"','\\"')}")
-        }
-    }
+struct VisualApp: App {
+    var body: some Scene { WindowGroup { NavigationStack { VisualScreen${all.first.id}() } } }
 }
+$screenCode
 ''';
   }
 
   String _composeCode(){
-    final body=nodes.map((n){
-      final t=n.text.replaceAll('"','\\"');
-      switch(n.kind){
-        case 'heading': return '        Text("$t", style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold))';
-        case 'text': return '        Text("$t", style = TextStyle(fontSize = ${n.size}.sp))';
-        case 'button': return '        Button(onClick = {}) { Text("$t") }';
-        case 'image': return '        // Add image asset for: $t';
-        case 'input': return '        OutlinedTextField(value = "", onValueChange = {}, label = { Text("$t") })';
-        case 'divider': return '        HorizontalDivider()';
-        default: return '        Card { Text("$t", modifier = Modifier.padding(${n.padding}.dp)) }';
-      }
+    final all=_exportPages();
+    final branches=all.map((page){
+      final body=page.nodes.map((n){
+        final t=n.text.replaceAll('"','\\\\"');
+        switch(n.kind){
+          case 'heading': return '            Text("$t", style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold))';
+          case 'text': return '            Text("$t", style = TextStyle(fontSize = ${n.size}.sp))';
+          case 'button': return n.actionTargetPageId==null?'            Button(onClick = {}) { Text("$t") }':'            Button(onClick = { activeScreen = ${n.actionTargetPageId} }) { Text("$t") }';
+          case 'image': return '            // Add image asset for: $t';
+          case 'input': return '            OutlinedTextField(value = "", onValueChange = {}, label = { Text("$t") })';
+          case 'divider': return '            HorizontalDivider()';
+          default: return '            Card { Text("$t", modifier = Modifier.padding(${n.padding}.dp)) }';
+        }
+      }).join('\\n');
+      return '        ${page.id} -> {\\n            Text(" ${page.title}", style = MaterialTheme.typography.titleLarge)\\n$body\\n        }';
     }).join('\\n');
     return '''import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
 fun VisualScreen() {
+    var activeScreen by remember { mutableIntStateOf(${all.first.id}) }
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-$body
+        when (activeScreen) {
+$branches
+            else -> { activeScreen = ${all.first.id} }
+        }
     }
 }
 ''';
