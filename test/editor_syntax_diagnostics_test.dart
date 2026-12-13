@@ -37,7 +37,7 @@ void main() {
 
     test('maps multiple diagnostics to lines and UTF-16 columns efficiently', () {
       final result = EditorSyntaxDiagnostics.analyze(
-        '😀\\nvalue)\\nother]',
+        '😀\nvalue)\nother]',
         'Dart',
       );
       expect(result, hasLength(2));
