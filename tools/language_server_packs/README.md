@@ -12,7 +12,7 @@ The application installer accepts only ARM64 Linux packages built for Alpine/mus
 
 ## Staging layout
 
-Each package staging directory represents the contents of one immutable version directory. It must contain only regular files and directories; symbolic links, hard links represented as links, device nodes, sockets, and other special entries are rejected. The fixed server executable paths are:
+Each package staging directory represents the contents of one immutable version directory. The generated TAR entries are rooted at `opt/bisho/language-servers/<package-id>/<version>/` (the exact prefix expected by the Android installer), even though the staging directory itself contains only the version directory's contents. It must contain only regular files and directories; symbolic links, hard links represented as links, device nodes, sockets, and other special entries are rejected. The fixed server executable paths are:
 
 | Package | Required executable | Shared runtime dependency |
 |---|---|---|
