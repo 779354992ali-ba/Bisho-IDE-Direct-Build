@@ -101,11 +101,13 @@ class EditorWorkspaceSymbolIndex {
   /// SAF callers already provide trusted paths; this guard keeps the pure
   /// index safe when reused by other project loaders or tests.
   static bool _isSafeRelativePath(String path) {
-    if (path.isEmpty || RegExp(r'[\\x00-\\x1F\\x7F]').hasMatch(path)) {
+    if (path.isEmpty ||
+        path.codeUnits.any((unit) => unit < 0x20 || unit == 0x7F)) {
       return false;
     }
-    final normalized = path.replaceAll('\\\\', '/');
-    if (normalized.startsWith('/') || RegExp(r'^[A-Za-z]:').hasMatch(normalized)) {
+    final normalized = path.replaceAll(String.fromCharCode(92), '/');
+    if (normalized.startsWith('/') ||
+        RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:').hasMatch(normalized)) {
       return false;
     }
     final segments = normalized.split('/');
