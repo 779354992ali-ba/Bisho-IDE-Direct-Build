@@ -80,11 +80,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     switch(n.kind){
       case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font'))),";
       case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font'))),";
-      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: () {}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t'))),";
+      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: () {}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font')))),";
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
-      case 'card':return "      Card(child: Padding(padding: EdgeInsets.all($p), child: Text('$t'))),";
+      case 'card':return "      Card(child: Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontFamily: '$font')))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t'))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
@@ -121,9 +121,9 @@ $body
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), font=n.fontFamily;
     if(n.kind=='heading')return '<h1 style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;font-family:'+font+',sans-serif">'+t+'</h1>';
     if(n.kind=='text')return '<p style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;line-height:1.6;font-family:'+font+',sans-serif">'+t+'</p>';
-    if(n.kind=='button')return '<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px">'+t+'</button>';
+    if(n.kind=='button')return '<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:'+r+'px">';
-    if(n.kind=='card')return '<article style="padding:'+p+'px;border-radius:'+r+'px;background:#F1F5F9;color:'+c+'">'+t+'</article>';
+    if(n.kind=='card')return '<article style="padding:'+p+'px;border-radius:'+r+'px;background:#F1F5F9;color:'+c+';font-family:'+font+',sans-serif">'+t+'</article>';
     if(n.kind=='input')return '<input placeholder="'+t+'" style="width:100%;padding:12px;border:1px solid #CBD5E1;border-radius:'+r+'px">';
     if(n.kind=='icon')return '<span style="font-size:30px;color:'+c+'">★</span>';
     if(n.kind=='divider')return '<hr>';
@@ -143,9 +143,9 @@ $body
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString();
     if(n.kind=='heading')return '<h1 style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'"}}>'+t+'</h1>';
     if(n.kind=='text')return '<p style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'"}}>'+t+'</p>';
-    if(n.kind=='button')return '<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12}}>'+t+'</button>';
+    if(n.kind=='button')return '<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style={{width:"100%",height:170,objectFit:"cover",borderRadius:'+r+'}} />';
-    if(n.kind=='card')return '<article style={{padding:'+p+',borderRadius:'+r+',background:"#F1F5F9",color:"'+c+'"}}>'+t+'</article>';
+    if(n.kind=='card')return '<article style={{padding:'+p+',borderRadius:'+r+',background:"#F1F5F9",color:"'+c+'",fontFamily:"'+n.fontFamily+'"}}>'+t+'</article>';
     if(n.kind=='input')return '<input placeholder="'+t+'" style={{width:"100%",padding:12,borderRadius:'+r+'}} />';
     if(n.kind=='icon')return '<span style={{fontSize:30,color:"'+c+'"}}>★</span>';
     if(n.kind=='divider')return '<hr />';
@@ -359,9 +359,9 @@ $body
     switch(n.kind){
       case 'heading':child=Text(n.text,style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:c,fontFamily:n.fontFamily));break;
       case 'text':child=Text(n.text,style:TextStyle(fontSize:n.size,color:c,height:1.45,fontFamily:n.fontFamily));break;
-      case 'button':child=FilledButton(onPressed:(){},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(n.text));break;
+      case 'button':child=FilledButton(onPressed:(){},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(n.text,style:TextStyle(fontFamily:n.fontFamily)));break;
       case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?140:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?140:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
-      case 'card':child=Container(width:double.infinity,padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:const Color(0xFFF1F5F9),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size)));break;
+      case 'card':child=Container(width:double.infinity,padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:const Color(0xFFF1F5F9),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily)));break;
       case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
       case 'icon':child=Icon(Icons.star,color:c,size:32);break;
       case 'divider':child=const Divider();break;
@@ -389,8 +389,8 @@ $body
     final file=result.files.first;
     final bytes=file.bytes;
     if(bytes==null||bytes.isEmpty)return;
-    if(bytes.length>8*1024*1024){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حجم الصورة أكبر من 8 ميغابايت. اختر صورة أصغر لتجنب استهلاك الذاكرة.')));
+    if(bytes.length>3*1024*1024){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حجم الصورة أكبر من 3 ميغابايت. اختر صورة أصغر لتجنب استهلاك الذاكرة.')));
       return;
     }
     final ext=file.extension?.toLowerCase()??'png';
