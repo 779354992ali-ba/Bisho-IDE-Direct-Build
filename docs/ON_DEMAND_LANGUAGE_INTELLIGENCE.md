@@ -40,6 +40,16 @@
 - LSP formatting edits are validated before touching the editor: malformed positions, out-of-range UTF-16 offsets, and overlapping or duplicate edits are rejected as a whole rather than clamped or partially applied. The validation is covered by focused unit tests.
 - Unit tests cover UTF-8 lengths, partial frames, concatenated frames, frame-size limits, catalog selection, resource policy, and LSP diagnostic version/position validation. The no-APK static validation workflow runs Flutter analysis and tests only.
 
+## Optional language-server installer and UI (implemented; packages not yet published)
+
+- Added an independent native installer under `/opt/bisho/language-servers/<id>/<version>`; it does not reuse or modify the 20 runtime-pack IDs or their install policy.
+- The installer revalidates package identity, ARM64/musl ABI, pinned release URL, exact archive size, SHA-256, measured expanded size, fixed executable path, and exact runtime dependencies before extraction.
+- TAR extraction is bounded by archive metadata, expanded bytes, entry count, and available inodes; it rejects traversal, duplicate paths, links, and special files. It stages into a versioned directory, preserves the previous version for rollback, and activates only after the manifest smoke test succeeds inside the existing PRoot rootfs.
+- The native bridge exposes explicit install/update/verify operations. Package replacement is serialized against server startup and refused while that same server process is active. The LSP process manager launches optional servers only from the active version marker and fixed executable paths, never by resolving an arbitrary command from PATH.
+- Added a Dart download service that checks required runtime packs before downloading, validates the immutable catalog, performs byte/inode preflight, streams to a temporary file, verifies SHA-256, and only then calls the native installer. Cancellation closes the active HTTP client; native extraction is not advertised as cancellable.
+- Added a dedicated optional-server panel to the Language Runtimes screen. Each package is installed explicitly by the user; there is no background download or automatic server startup.
+- These are implementation capabilities, not proof of package availability: the immutable release catalog and the five ARM64 archives have not yet been published. Until real artifacts exist, install requests report the package as unavailable and no fabricated URL/hash is accepted.
+
 ## Optional language-server package contract (implemented; delivery still pending)
 
 - Added `tools/language_server_packs/language-server-pack.schema.json` for immutable, versioned ARM64 Alpine/musl server archives. It pins the GitHub repository and release-tag shape, limits archive/expanded sizes, requires SHA-256, executable path, runtime dependencies, smoke-test arguments, license, and upstream source.
@@ -59,7 +69,7 @@
 
 The editor-side implementation, SAF WorkspaceEdit transaction, bounded workspace index, process lifecycle guards, and no-APK validation are implemented in this branch. The following are separate release gates and must not be claimed as complete until their artifacts or device evidence exist:
 
-1. **Optional language-server package delivery:** publish pinned, ARM64-compatible Pyright, TypeScript Language Server, gopls, clangd, and rust-analyzer packages with verified checksums and measured archive/expanded sizes. The runtime-pack manager currently manages the 20 language runtime packs; it does not yet publish or install these six server packages. No server package is installed automatically.
+1. **Optional language-server package delivery:** publish pinned, ARM64-compatible Pyright, TypeScript Language Server, gopls, clangd, and rust-analyzer packages with verified checksums and measured archive/expanded sizes. The separate LSP installer now supports verified installation and activation of the five optional server packages without mixing them into the 20 runtime packs. However, the immutable catalog and real ARM64 artifacts are not yet published, so these servers cannot yet be installed. No server package is installed automatically.
 2. **End-to-end server verification:** test Dart Analysis Server against the installed Dart runtime first, then each optional server only after its signed/pinned package is published. Verify initialize, document sync, diagnostics, completion, hover, signature help, definition, references, rename, and formatting against real server processes.
 3. **Android SAF/device verification:** exercise nested project files, unopened-file WorkspaceEdits, rollback behavior, open-buffer synchronization, cross-file navigation, and UTF-16 cursor placement against the target Android SAF provider and ARM64 phone. Unit tests and static CI do not replace this device test.
 4. **Final release:** after the above gates, run the final APK build and install/launch validation on ARM64. No APK build is part of the current development validation.
@@ -72,7 +82,7 @@ The editor-side implementation, SAF WorkspaceEdit transaction, bounded workspace
 
 ## Important boundary
 
-The editor launches a server only after the user explicitly enables IntelliSense. Dart Analysis Server is the first target because it can use the existing shared Dart runtime. Flutter SDK package resolution still needs a verified SDK bind into the runtime PRoot; until then, Dart syntax and local analysis can work while Flutter SDK imports may remain unresolved. Other catalog entries remain unavailable until their optional packages are installed through the verified package manager. No server binaries have been downloaded, no Alpine packages or rootfs files have been changed, and no APK build has been started. Existing lexical completion and structural diagnostics remain active as the fallback.
+The editor launches a server only after the user explicitly enables IntelliSense. Dart Analysis Server is the first target because it can use the existing shared Dart runtime. Flutter SDK package resolution still needs a verified SDK bind into the runtime PRoot; until then, Dart syntax and local analysis can work while Flutter SDK imports may remain unresolved. Other catalog entries remain unavailable until their optional packages are published and installed through the verified package manager. No server binaries have been downloaded and no Alpine runtime files have been changed in this development session; no APK build has been started. Existing lexical completion and structural diagnostics remain active as the fallback.
 
 
 ### Transaction safety note
