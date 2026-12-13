@@ -150,7 +150,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _flutterCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
-      final body=page.nodes.map((n)=>"      Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():'double.infinity'}, child: ${_flutterNode(n)})) ,").join('\n');
+      final body=page.nodes.map((n)=>"      Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, child: ${_flutterNode(n)})) ,").join('\n');
       final title=_dEsc(page.title);
       return '''class VisualScreen${page.id} extends StatelessWidget {
   const VisualScreen${page.id}({super.key});
@@ -592,7 +592,7 @@ class MainActivity : ComponentActivity() {
       default:child=const SizedBox(height:18);
     }
     final active=n.id==selectedId||selectedIds.contains(n.id);
-    return GestureDetector(onLongPress:()=>_toggleGroupNode(n),onTap:()=>_selectNode(n),child:Container(margin:const EdgeInsets.symmetric(vertical:3),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:null,child:child)))),ReorderableDragStartListener(
+    return GestureDetector(onLongPress:()=>_toggleGroupNode(n),onTap:()=>_selectNode(n),child:Container(margin:const EdgeInsets.symmetric(vertical:3),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,child:child)))),ReorderableDragStartListener(
       index:index,
       child:Tooltip(
         message:'اسحب لإعادة الترتيب',
