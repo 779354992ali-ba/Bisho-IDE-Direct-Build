@@ -14,6 +14,7 @@ class _LanguageServerPackagesPanelState
     extends State<LanguageServerPackagesPanel> {
   final LanguageServerPackageService _service = LanguageServerPackageService();
   final Map<String, bool> _installed = <String, bool>{};
+  final Set<String> _available = <String>{};
   String? _busyId;
   String _status = 'خوادم IntelliSense اختيارية؛ لا يتم تنزيلها أو تشغيلها تلقائياً.';
   String? _progressMessage;
@@ -77,6 +78,26 @@ class _LanguageServerPackagesPanelState
   }
 
   Future<void> _refresh() async {
+    try {
+      final available = await _service.fetchAvailablePackageIds();
+      if (!mounted) return;
+      setState(() {
+        _available
+          ..clear()
+          ..addAll(available);
+        if (available.isEmpty) {
+          _status = 'لا توجد حزم منشورة للتنزيل حالياً؛ لن يظهر زر تثبيت لحزمة غير متاحة.';
+        } else {
+          _status = 'تم تحديث فهرس الحزم: ${available.length} خادم/خوادم متاحة للتنزيل.';
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _available.clear();
+        _status = 'تعذر التحقق من فهرس الحزم المنشور: $error';
+      });
+    }
     for (final package in _packages) {
       try {
         final result = await _service.manage(package.id, 'verify');
@@ -91,6 +112,10 @@ class _LanguageServerPackagesPanelState
 
   Future<void> _perform(String packageId, String action) async {
     if (_busyId != null) return;
+    if (action != 'verify' && !_available.contains(packageId)) {
+      setState(() => _status = 'حزمة $packageId غير منشورة للتنزيل بعد.');
+      return;
+    }
     setState(() {
       _busyId = packageId;
       _status = action == 'verify'
@@ -405,7 +430,9 @@ class _LanguageServerPackagesPanelState
             )
           else
             FilledButton(
-              onPressed: active ? null : () => _perform(package.id, 'install'),
+              onPressed: active || !_available.contains(package.id)
+                  ? null
+                  : () => _perform(package.id, 'install'),
               style: FilledButton.styleFrom(
                 backgroundColor: package.color.withValues(alpha: .18),
                 foregroundColor: Colors.white,
@@ -421,9 +448,9 @@ class _LanguageServerPackagesPanelState
                       height: 13,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text(
-                      'تثبيت',
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800),
+                  : Text(
+                      _available.contains(package.id) ? 'تثبيت' : 'غير منشور',
+                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800),
                     ),
             ),
         ],
