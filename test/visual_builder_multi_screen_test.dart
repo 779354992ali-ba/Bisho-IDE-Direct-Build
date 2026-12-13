@@ -267,14 +267,31 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    expect(find.text('مرحباً بك 👋'), findsOneWidget);
+    Future<VisualBuilderExport?>? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () {
+            exported = Navigator.of(context).push<VisualBuilderExport>(
+              MaterialPageRoute(builder: (_) => const VisualAppBuilderScreen()),
+            );
+          },
+          child: const Text('فتح المصمم'),
+        ),
+      )),
+    ));
+    await tester.tap(find.text('فتح المصمم'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('تكرار العنصر المحدد'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
 
-    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
+    final result = await exported;
+    expect(result, isNotNull);
+    expect('مرحباً بك 👋'.allMatches(result!.source).length, 2);
     expect(tester.takeException(), isNull);
   });
 
