@@ -258,6 +258,7 @@ void main() {
     final result = await exported;
     expect(result, isNotNull);
     expect(result!.source, contains('AlignmentDirectional.center'));
+    expect(result.source, contains('EdgeInsets.symmetric(vertical: 6.0)'));
   });
 
   testWidgets('group selection applies alignment and equal spacing to all selected elements', (tester) async {
@@ -273,6 +274,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
+    expect(find.text('المسافة الخارجية'), findsOneWidget);
     await tester.tap(find.text('توسيط').last);
     await tester.pumpAndSettle();
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
