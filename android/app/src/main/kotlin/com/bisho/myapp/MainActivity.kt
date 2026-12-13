@@ -138,6 +138,9 @@ class MainActivity : FlutterActivity() {
     private val languageServerProcesses by lazy {
         LanguageServerProcessManager(languageRuntimeHost)
     }
+    private val languageServerPackageInstaller by lazy {
+        LanguageServerPackageInstaller(this, languageRuntimeHost)
+    }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         try { languageServerProcesses.shutdown() } catch (_: Exception) { }
@@ -447,6 +450,51 @@ class MainActivity : FlutterActivity() {
                                 runOnUiThread { result.success(installed) }
                             } catch (error: Exception) {
                                 runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشل تجهيز بيئة اللغات."))) }
+                            }
+                        }
+                    }
+                    "manageLanguageServerPack" -> {
+                        val packageId = call.argument<String>("packageId")
+                        val action = call.argument<String>("action")
+                        val archivePath = call.argument<String>("archivePath")
+                        val manifestJson = call.argument<String>("manifestJson")
+                        executeBackgroundTask {
+                            try {
+                                if (packageId.isNullOrBlank() || action.isNullOrBlank()) {
+                                    throw IllegalArgumentException("بيانات حزمة خادم اللغة غير مكتملة.")
+                                }
+                                val operation = when (action) {
+                                    "install", "update" -> {
+                                        if (archivePath.isNullOrBlank() || manifestJson.isNullOrBlank()) {
+                                            throw IllegalArgumentException("ملف الأرشيف أو تعريف حزمة خادم اللغة مفقود.")
+                                        }
+                                        languageServerPackageInstaller.install(
+                                            archivePath, manifestJson, packageId
+                                        )
+                                    }
+                                    "verify" -> {
+                                        val executable = languageRuntimeHost.languageServerExecutable(packageId)
+                                        mapOf(
+                                            "success" to (executable != null),
+                                            "packageId" to packageId,
+                                            "executable" to (executable ?: ""),
+                                            "message" to if (executable != null)
+                                                "حزمة خادم اللغة مثبتة وصالحة."
+                                            else "حزمة خادم اللغة غير مثبتة أو غير صالحة."
+                                        )
+                                    }
+                                    else -> throw IllegalArgumentException("عملية حزمة خادم اللغة غير مدعومة.")
+                                }
+                                runOnUiThread { result.success(operation) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.success(
+                                        mapOf(
+                                            "success" to false,
+                                            "message" to (error.message ?: "فشل تثبيت حزمة خادم اللغة.")
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
