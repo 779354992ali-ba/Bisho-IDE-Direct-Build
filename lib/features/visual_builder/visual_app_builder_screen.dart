@@ -473,7 +473,7 @@ $branches
       final width=image.width,height=image.height;
       final raw=await image.toByteData(format:ui.ImageByteFormat.rawRgba);
       codec.dispose();image.dispose();
-      if(raw==null||width==0||height==0)return;
+      if(!mounted||raw==null||width==0||height==0)return;
       final pixels=raw.buffer.asUint8List();
       final density=List<double>.filled(height,0);
       final colors=List<int>.filled(height,0xFFF8FAFC);
@@ -491,9 +491,9 @@ $branches
       int? start,lastInk;
       for(var y=0;y<height;y++){
         if(density[y]>.018){start??=y;lastInk=y;}
-        else if(start!=null&&y-(lastInk??y)>5){if((lastInk??start)-start!>=3)bands.add((top:start!,bottom:lastInk!));start=null;lastInk=null;}
+        else if(start!=null&&y-(lastInk??y)>5){final top=start,end=lastInk;if(top!=null&&end!=null&&end-top>=3)bands.add((top:top,bottom:end));start=null;lastInk=null;}
       }
-      if(start!=null&&lastInk!=null&&lastInk-start>=3)bands.add((top:start,bottom:lastInk));
+      final tailStart=start,tailEnd=lastInk;if(tailStart!=null&&tailEnd!=null&&tailEnd-tailStart>=3)bands.add((top:tailStart,bottom:tailEnd));
       final chosen=bands.where((b)=>b.bottom-b.top>=4).take(12).toList();
       _snapshot();
       setState((){
@@ -501,7 +501,7 @@ $branches
         nodes.add(_addModel('heading','واجهة مستخرجة من لقطة الشاشة',size:22));
         for(var index=0;index<chosen.length;index++){
           final band=chosen[index],h=band.bottom-band.top+1,ratio=h/height;
-          final sample=colors[((band.top+band.bottom)~/2).clamp(0,height-1)];
+          final sample=colors[((band.top+band.bottom)~/2).clamp(0,height-1).toInt()];
           final kind=ratio<.035?'text':ratio<.085&&density.sublist(band.top,band.bottom+1).any((v)=>v>.16)?'button':ratio>.16?'card':'text';
           final label=kind=='button'?'زر مستخرج ${index+1}':kind=='card'?'بطاقة مستخرجة ${index+1}':'نص مستخرج ${index+1}';
           final node=_addModel(kind,label,color:kind=='button'?0xFFFFFFFF:0xFF334155,size:kind=='button'?14:kind=='card'?15:13);
