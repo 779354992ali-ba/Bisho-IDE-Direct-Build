@@ -75,6 +75,7 @@ import 'core/services/project_run_target_resolver.dart';
 import 'core/services/run_error_advisor.dart';
 import 'features/runtimes/language_runtimes_screen.dart';
 import 'core/services/editor_editing_assist.dart';
+import 'core/services/editor_completion_insertion.dart';
 import 'core/services/editor_line_actions.dart';
 import 'core/services/editor_text_navigation.dart';
 import 'core/services/editor_syntax_diagnostics.dart';
@@ -11468,18 +11469,17 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     final controller = widget.tab.controller;
     final source = controller.text;
     final selection = controller.selection;
-    final caret = selection.isValid
-        ? selection.extentOffset.clamp(0, source.length).toInt()
-        : source.length;
-    final prefixText = source.substring(0, caret);
-    final match = RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').firstMatch(prefixText);
-    final start = match?.start ?? caret;
-    final updated = source.replaceRange(start, caret, suggestion);
-    final insideCall = suggestion.endsWith('()');
-    final nextCaret = start + suggestion.length - (insideCall ? 1 : 0);
+    final insertion = EditorCompletionInsertion.apply(
+      source: source,
+      suggestion: suggestion,
+      selectionBaseOffset: selection.baseOffset,
+      selectionExtentOffset: selection.extentOffset,
+      selectionIsValid: selection.isValid,
+    );
+    if (insertion == null) return;
     controller.value = TextEditingValue(
-      text: updated,
-      selection: TextSelection.collapsed(offset: nextCaret),
+      text: insertion.text,
+      selection: TextSelection.collapsed(offset: insertion.cursorOffset),
     );
   }
 
