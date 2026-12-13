@@ -109,10 +109,16 @@ class LanguageServerPackageManifest {
     final executable = executables['server'];
     if (prefix != expectedPrefix ||
         executable is! String ||
-        !executable.startsWith('$expectedPrefix/') ||
-        executable.contains('..') ||
-        executable.contains('\\') ||
-        executable.split('/').any((part) => part.isEmpty || part == '.' || part == '..')) {
+        !executable.startsWith('$expectedPrefix/')) {
+      return null;
+    }
+    final executableRelativePath =
+        executable.substring(expectedPrefix.length + 1);
+    if (executableRelativePath.isEmpty ||
+        executableRelativePath.contains(r'\') ||
+        executableRelativePath.split('/').any(
+          (part) => part.isEmpty || part == '.' || part == '..',
+        )) {
       return null;
     }
 
