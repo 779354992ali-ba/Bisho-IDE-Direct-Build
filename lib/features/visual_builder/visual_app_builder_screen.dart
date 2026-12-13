@@ -1,0 +1,202 @@
+import 'package:flutter/material.dart';
+
+class VisualBuilderExport {
+  const VisualBuilderExport({required this.fileName, required this.language, required this.source});
+  final String fileName;
+  final String language;
+  final String source;
+}
+
+class _Node {
+  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0});
+  final int id;
+  final String kind;
+  String text;
+  int color, background;
+  double size, padding, radius, height;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height);
+}
+
+class VisualAppBuilderScreen extends StatefulWidget {
+  const VisualAppBuilderScreen({super.key});
+  @override State<VisualAppBuilderScreen> createState()=>_VisualAppBuilderScreenState();
+}
+
+class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
+  static const bg=Color(0xFF0B1220), panel=Color(0xFF172235), cyan=Color(0xFF38BDF8), violet=Color(0xFF8B5CF6);
+  final nodes=< _Node >[];
+  final undoStack=<List<_Node>>[], redoStack=<List<_Node>>[];
+  int nextId=1, target=0;
+  int? selectedId;
+  bool phone=true, showGrid=true;
+  String screenTitle='شاشتي الجديدة';
+  _Node? get selected=>nodes.where((n)=>n.id==selectedId).firstOrNull;
+
+  @override void initState(){
+    super.initState();
+    nodes.addAll([_addModel('heading','مرحباً بك 👋',size:25),_addModel('text','ابدأ ببناء تطبيقك بطريقة مرئية وسهلة.',color:0xFF64748B,size:14),_addModel('button','ابدأ الآن',color:0xFFFFFFFF)]);
+    selectedId=nodes.first.id;
+  }
+  _Node _addModel(String kind,String text,{int color=0xFF1F2937,double size=16})=>_Node(nextId++,kind,text,color:color,size:size);
+  void _snapshot(){undoStack.add(nodes.map((n)=>n.copy()).toList());if(undoStack.length>30)undoStack.removeAt(0);redoStack.clear();}
+  void _restore(List<_Node> list)=>setState((){nodes..clear()..addAll(list.map((n)=>n.copy()));if(!nodes.any((n)=>n.id==selectedId))selectedId=nodes.isEmpty?null:nodes.last.id;});
+  void _undo(){if(undoStack.isEmpty)return;redoStack.add(nodes.map((n)=>n.copy()).toList());_restore(undoStack.removeLast());}
+  void _redo(){if(redoStack.isEmpty)return;undoStack.add(nodes.map((n)=>n.copy()).toList());_restore(redoStack.removeLast());}
+  void _add(String kind){
+    _snapshot();
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','divider':'','spacer':''};
+    final n=_addModel(kind,labels[kind]??'عنصر جديد');
+    setState(()=>{nodes.add(n);selectedId=n.id;});
+  }
+  void _delete(){if(selected==null)return;_snapshot();setState(()=>{nodes.removeWhere((n)=>n.id==selectedId);selectedId=nodes.isEmpty?null:nodes.last.id;});}
+  void _move(int delta){final i=nodes.indexWhere((n)=>n.id==selectedId);if(i<0||i+delta<0||i+delta>=nodes.length)return;_snapshot();setState(()=>{final n=nodes.removeAt(i);nodes.insert(i+delta,n);});}
+  String get language=>target==0?'Dart':target==1?'HTML':'JavaScript';
+  String get fileName=>target==0?'visual_screen.dart':target==1?'index.html':'App.jsx';
+  String _hex(int c)=>'#'+(c&0xFFFFFF).toRadixString(16).padLeft(6,'0');
+  String _esc(String s)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+  String _dEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll("'", "\\'").replaceAll('\n',r'\n');
+
+  String _flutterNode(_Node n){
+    final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
+    final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString();
+    switch(n.kind){
+      case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c)))),";
+      case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c)))),";
+      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: () {}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t'))),";
+      case 'image':return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: Image.network('$t', height: 160, width: double.infinity, fit: BoxFit.cover)),";
+      case 'card':return "      Card(child: Padding(padding: EdgeInsets.all($p), child: Text('$t'))),";
+      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t'))),";
+      case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
+      case 'divider':return '      const Divider(),';
+      default:return '      const SizedBox(height: 18),';
+    }
+  }
+  String _flutterCode(){
+    final body=nodes.map(_flutterNode).join('\n'), title=_dEsc(screenTitle);
+    return '''
+import 'package:flutter/material.dart';
+void main() => runApp(const VisualApp());
+class VisualApp extends StatelessWidget {
+  const VisualApp({super.key});
+  @override Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF2563EB)),
+    home: const VisualScreen(),
+  );
+}
+class VisualScreen extends StatelessWidget {
+  const VisualScreen({super.key});
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('$title')),
+    body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+$body
+    ])),
+  );
+}
+''';
+  }
+  String _webNode(_Node n){
+    final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
+    final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString();
+    if(n.kind=='heading')return '<h1 style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px">'+t+'</h1>';
+    if(n.kind=='text')return '<p style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;line-height:1.6">'+t+'</p>';
+    if(n.kind=='button')return '<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px">'+t+'</button>';
+    if(n.kind=='image')return '<img src="'+t+'" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:'+r+'px">';
+    if(n.kind=='card')return '<article style="padding:'+p+'px;border-radius:'+r+'px;background:#F1F5F9;color:'+c+'">'+t+'</article>';
+    if(n.kind=='input')return '<input placeholder="'+t+'" style="width:100%;padding:12px;border:1px solid #CBD5E1;border-radius:'+r+'px">';
+    if(n.kind=='icon')return '<span style="font-size:30px;color:'+c+'">★</span>';
+    if(n.kind=='divider')return '<hr>';
+    return '<div style="height:18px"></div>';
+  }
+  String _htmlCode(){
+    final title=_esc(screenTitle), body=nodes.map(_webNode).join('\n');
+    return '''<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>$title</title><style>*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:system-ui}main{max-width:520px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}</style></head>
+<body><main>
+$body
+</main></body></html>''';
+  }
+  String _reactNode(_Node n){
+    final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
+    final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString();
+    if(n.kind=='heading')return '<h1 style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+'}}>'+t+'</h1>';
+    if(n.kind=='text')return '<p style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+'}}>'+t+'</p>';
+    if(n.kind=='button')return '<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12}}>'+t+'</button>';
+    if(n.kind=='image')return '<img src="'+t+'" alt="" style={{width:"100%",height:170,objectFit:"cover",borderRadius:'+r+'}} />';
+    if(n.kind=='card')return '<article style={{padding:'+p+',borderRadius:'+r+',background:"#F1F5F9",color:"'+c+'"}}>'+t+'</article>';
+    if(n.kind=='input')return '<input placeholder="'+t+'" style={{width:"100%",padding:12,borderRadius:'+r+'}} />';
+    if(n.kind=='icon')return '<span style={{fontSize:30,color:"'+c+'"}}>★</span>';
+    if(n.kind=='divider')return '<hr />';
+    return '<div style={{height:18}} />';
+  }
+  String _reactCode(){
+    final title=_esc(screenTitle), body=nodes.map(_reactNode).join('\n      ');
+    return '''import React from 'react';
+export default function App() {
+  return (
+    <main dir="rtl" style={{maxWidth:520,minHeight:'100vh',margin:'0 auto',padding:24,background:'#fff',fontFamily:'system-ui'}}>
+      <h2>$title</h2>
+      $body
+    </main>
+  );
+}
+''';
+  }
+  String _generate()=>target==0?_flutterCode():target==1?_htmlCode():_reactCode();
+  void _export()=>Navigator.of(context).pop(VisualBuilderExport(fileName:fileName,language:language,source:_generate()));
+
+  Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
+  Widget _top()=>_panel(Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:5,children:[
+    const Icon(Icons.dashboard_customize,color:cyan),const Text('المصمم المرئي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+    DropdownButton<int>(value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React'))],onChanged:(v)=>setState(()=>target=v??target)),
+    IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
+    IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
+    OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.code,size:16),label:const Text('توليد الكود'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:violet))),
+  ]));
+  Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
+  Widget _palette({bool horizontal=false}){
+    const items=<(String,IconData,String)>[('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),('icon',Icons.star,'أيقونة'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة')];
+    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('العناصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),const SizedBox(height:8),
+      if(horizontal)SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:items.map((e)=>Padding(padding:const EdgeInsetsDirectional.only(end:7),child:_paletteItem(e.$1,e.$2,e.$3))).toList()))
+      else Expanded(child:ListView.separated(itemCount:items.length,separatorBuilder:(_,__)=>const SizedBox(height:7),itemBuilder:(_,i)=>_paletteItem(items[i].$1,items[i].$2,items[i].$3))),
+      const SizedBox(height:7),const Text('اضغط للإضافة أو اسحب إلى المعاينة',style:TextStyle(color:Colors.white54,fontSize:9))]));
+  }
+  Widget _previewNode(_Node n){
+    final c=Color(n.color);Widget child;
+    switch(n.kind){
+      case 'heading':child=Text(n.text,style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:c));break;
+      case 'text':child=Text(n.text,style:TextStyle(fontSize:n.size,color:c,height:1.45));break;
+      case 'button':child=FilledButton(onPressed:(){},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(n.text));break;
+      case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:Image.network(n.text,height:140,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
+      case 'card':child=Container(width:double.infinity,padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:const Color(0xFFF1F5F9),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size)));break;
+      case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
+      case 'icon':child=Icon(Icons.star,color:c,size:32);break;
+      case 'divider':child=const Divider();break;
+      default:child=const SizedBox(height:18);
+    }
+    final active=n.id==selectedId;
+    return GestureDetector(onTap:()=>setState(()=>selectedId=n.id),child:Container(margin:const EdgeInsets.symmetric(vertical:3),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:child)),if(active)const Icon(Icons.drag_indicator,color:violet,size:16)])));
+  }
+  Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
+    Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),child:Row(children:[const Icon(Icons.phone_iphone,color:cyan,size:17),const SizedBox(width:7),const Expanded(child:Text('المعاينة الفورية',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),IconButton(tooltip:'إطار الجهاز',onPressed:()=>setState(()=>phone=!phone),icon:Icon(phone?Icons.smartphone:Icons.crop_free,color:Colors.white70,size:18)),IconButton(tooltip:'شبكة المحاذاة',onPressed:()=>setState(()=>showGrid=!showGrid),icon:Icon(Icons.grid_4x4,color:showGrid?cyan:Colors.white38,size:18))])),
+    Expanded(child:LayoutBuilder(builder:(context,box){final w=phone?(box.maxWidth-22).clamp(180.0,330.0):box.maxWidth-16;final h=phone?(box.maxHeight-18).clamp(280.0,590.0):box.maxHeight-12;return Center(child:Container(width:w,height:h,padding:EdgeInsets.all(phone?7:0),decoration:BoxDecoration(color:phone?const Color(0xFF020617):Colors.white,borderRadius:BorderRadius.circular(phone?30:8),border:phone?Border.all(color:Colors.blueGrey,width:2):null),child:ClipRRect(borderRadius:BorderRadius.circular(phone?23:7),child:Container(color:Colors.white,child:Stack(children:[
+      if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
+      Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ListView(padding:const EdgeInsets.fromLTRB(13,12,13,20),children:[for(final n in nodes)_previewNode(n),if(nodes.isEmpty)const Padding(padding:EdgeInsets.only(top:110),child:Center(child:Text('اسحب عنصراً إلى هنا')))])))])
+    ]))))); })),const Padding(padding:EdgeInsets.only(bottom:7),child:Text('اختر أي عنصر لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:9)))])));
+  Widget _colors(ValueChanged<int> tap,int current){const colors=<int>[0xFF111827,0xFF2563EB,0xFF7C3AED,0xFF059669,0xFFEA580C,0xFFDB2777,0xFFFFFFFF,0xFF64748B];return Wrap(spacing:6,runSpacing:6,children:colors.map((v)=>InkWell(onTap:()=>tap(v),child:Container(width:24,height:24,decoration:BoxDecoration(color:Color(v),shape:BoxShape.circle,border:Border.all(color:current==v?cyan:Colors.white24,width:current==v?2.5:1))))).toList());}
+  Widget _slider(String label,double value,double min,double max,ValueChanged<double> change)=>Column(children:[Row(children:[Expanded(child:Text(label,style:const TextStyle(color:Colors.white70,fontSize:10))),Text(value.round().toString(),style:const TextStyle(color:cyan,fontSize:10))]),Slider(value:value.clamp(min,max),min:min,max:max,onChanged:change)]);
+  Widget _properties(){final n=selected;return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[const Expanded(child:Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:17)),IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:17)),IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:18))]),
+    if(n==null)const Expanded(child:Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11))))
+    else Expanded(child:ListView(children:[Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_'+n.text.hashCode.toString()),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onChanged:(v)=>setState(()=>n.text=v)),const SizedBox(height:8),_slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),if(n.kind=='image')_slider('ارتفاع الصورة',n.height==0?140:n.height,60,300,(v)=>setState(()=>n.height=v)),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(n.kind=='button'||n.kind=='card')... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.background=v),n.background)]]))
+  ]));}
+  Future<void> _rename()async{final c=TextEditingController(text:screenTitle);final v=await showDialog<String>(context:context,builder:(context)=>AlertDialog(title:const Text('اسم الشاشة'),content:TextField(controller:c,autofocus:true),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(context,c.text.trim()),child:const Text('حفظ'))]));if(v!=null&&v.isNotEmpty)setState(()=>screenTitle=v);}
+  void _export()=>Navigator.of(context).pop(VisualBuilderExport(fileName:fileName,language:language,source:_generate()));
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:const Text('مصمم التطبيقات المرئي',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:65,child:_palette(horizontal:true)),const SizedBox(height:8),Expanded(child:_canvas()),const SizedBox(height:8),SizedBox(height:205,child:_properties())]))]);})))));
+}
+
+class _GridPainter extends CustomPainter{
+  @override void paint(Canvas canvas,Size size){final p=Paint()..color=const Color(0x0F64748B)..strokeWidth=.6;for(double x=0;x<size.width;x+=18){canvas.drawLine(Offset(x,0),Offset(x,size.height),p);}for(double y=0;y<size.height;y+=18){canvas.drawLine(Offset(0,y),Offset(size.width,y),p);}}
+  @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
+}
