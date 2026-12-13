@@ -205,6 +205,35 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     }
 
     fun rootfsInstalled(): Boolean = File(root, "etc/alpine-release").let { it.isFile && it.readText().trim() == "3.23.8" } && File(root, "sbin/apk").exists() && File(root, "bin/sh").exists()
+    /** Host-side rootfs path for the isolated optional LSP package installer. */
+    fun rootfsDirectory(): File = root
+
+    /**
+     * Resolve only the fixed executable belonging to the active, installed server package.
+     * The version marker is app-private metadata written only after verified installation.
+     */
+    fun languageServerExecutable(serverId: String): String? {
+        val relativeExecutable = when (serverId) {
+            "pyright" -> "bin/pyright-langserver"
+            "typescript-language-server" -> "bin/typescript-language-server"
+            "gopls" -> "bin/gopls"
+            "clangd" -> "bin/clangd"
+            "rust-analyzer" -> "bin/rust-analyzer"
+            else -> return null
+        }
+        val serverBase = File(root, "opt/bisho/language-servers/$serverId").canonicalFile
+        val marker = File(serverBase, ".active-version")
+        if (!marker.isFile || !marker.path.startsWith(root.path + File.separator)) return null
+        val version = try { marker.readText().trim() } catch (_: Exception) { return null }
+        if (!version.matches(Regex("^[0-9][A-Za-z0-9.+_-]{0,63}$"))) return null
+        val versionRoot = File(serverBase, version).canonicalFile
+        val executable = File(versionRoot, relativeExecutable).canonicalFile
+        if (!versionRoot.path.startsWith(serverBase.path + File.separator) ||
+            !executable.path.startsWith(versionRoot.path + File.separator) ||
+            !executable.isFile || !executable.canExecute()) return null
+        return "/opt/bisho/language-servers/$serverId/$version/$relativeExecutable"
+    }
+
 
     fun manage(id: String, action: String): Map<String, Any> {
         val spec = specs[id] ?: throw IllegalArgumentException("هذا المحرك غير متاح حالياً على ARM64.")
