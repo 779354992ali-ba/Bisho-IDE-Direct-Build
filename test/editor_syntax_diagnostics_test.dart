@@ -35,6 +35,16 @@ void main() {
       expect(result.single.column, 9);
     });
 
+    test('maps multiple diagnostics to lines and UTF-16 columns efficiently', () {
+      final result = EditorSyntaxDiagnostics.analyze(
+        '😀\\nvalue)\\nother]',
+        'Dart',
+      );
+      expect(result, hasLength(2));
+      expect((result[0].line, result[0].column), (2, 6));
+      expect((result[1].line, result[1].column), (3, 6));
+    });
+
     test('reports mismatched delimiter types', () {
       final result = EditorSyntaxDiagnostics.analyze('([)]', 'JavaScript');
       expect(result, isNotEmpty);
