@@ -215,8 +215,10 @@ class LanguageServerPackageService {
         throw const FormatException('فشلت مطابقة SHA-256؛ تم رفض حزمة خادم اللغة.');
       }
       _throwIfCancelled();
-      await partial.rename(archive.path);
+      // Close the cancellation window before the first asynchronous commit step.
+      // From this point the verified archive is handed to the atomic native installer.
       _nativeInstallActive = true;
+      await partial.rename(archive.path);
       onProgress?.call('تثبيت حزمة $packageId داخل محرك Linux الحالي...', total, total);
       final result = await _channel.invokeMapMethod<Object?, Object?>(
         'manageLanguageServerPack',
