@@ -8,7 +8,7 @@ internal data class LanguageServerPackageMetadata(
     val archiveSizeBytes: Long, val expandedSizeBytes: Long, val sha256: String,
     val installPrefix: String, val executable: String,
     val runtimeDependencies: Set<String>, val smokeArguments: List<String>,
-    val license: String, val source: String, val releaseTag: String
+    val smokeTimeoutSeconds: Int, val license: String, val source: String, val releaseTag: String
 )
 
 internal object LanguageServerPackagePolicy {
@@ -126,7 +126,7 @@ internal object LanguageServerPackagePolicy {
         }
         return LanguageServerPackageMetadata(
             id, version, archiveUrl, archiveSize, expandedSize, sha, prefix,
-            executable, actualDependencies.toSet(), smokeArguments, license,
+            executable, actualDependencies.toSet(), smokeArguments, smoke.optInt("timeout_seconds"), license,
             source, releaseMatch.groupValues[1]
         )
     }
