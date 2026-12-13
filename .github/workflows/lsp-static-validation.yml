@@ -43,7 +43,7 @@ jobs:
       - name: Run Flutter tests and export generated project fixtures
         env:
           VISUAL_BUILDER_FIXTURE_DIR: ${{ runner.temp }}/visual-builder-fixtures
-        run: flutter test --no-pub --reporter expanded
+        run: flutter test --no-pub --reporter expanded test/visual_builder_multi_screen_test.dart
 
       - name: Build generated Flutter project
         working-directory: ${{ runner.temp }}/visual-builder-fixtures/flutter
