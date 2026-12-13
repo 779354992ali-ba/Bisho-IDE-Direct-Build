@@ -7966,6 +7966,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
     final folderName = 'VisualApp_${DateTime.now().millisecondsSinceEpoch}';
     String? generatedRootUri;
+    var tabsAdded = false;
     final generatedTabs = <EditorTab>[];
     try {
       final root = await safFiles.createFolder(
@@ -8024,6 +8025,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       setState(() {
         tabs.addAll(generatedTabs);
+        tabsAdded = true;
         activeIndex = tabs.length - 1;
         _showEditorWorkspace = true;
         _bottomNavigationIndex = 1;
@@ -8034,16 +8036,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       await saveTabStateSilently();
       if (mounted) _openEditorFullScreen();
     } catch (error) {
-      for (final tab in generatedTabs) {
-        _undoHistory.remove(tab.id);
-        _redoHistory.remove(tab.id);
-        _lastObservedEditorText.remove(tab.id);
-        tab.controller.dispose();
+      if (!tabsAdded) {
+        for (final tab in generatedTabs) {
+          _undoHistory.remove(tab.id);
+          _redoHistory.remove(tab.id);
+          _lastObservedEditorText.remove(tab.id);
+          tab.controller.dispose();
+        }
+        if (generatedRootUri != null) {
+          try { await safFiles.deleteTree(generatedRootUri); } catch (_) {}
+        }
+        if (mounted) showMessage('تعذر إنشاء ملفات المشروع: $error');
+      } else if (mounted) {
+        showMessage('تم إنشاء ملفات المشروع، لكن تعذر حفظ حالة التبويبات: $error');
+        _openEditorFullScreen();
       }
-      if (generatedRootUri != null) {
-        try { await safFiles.deleteTree(generatedRootUri); } catch (_) {}
-      }
-      if (mounted) showMessage('تعذر إنشاء ملفات المشروع: $error');
     }
   }
 
