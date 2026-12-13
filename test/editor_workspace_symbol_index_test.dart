@@ -82,6 +82,7 @@ void main() {
         'file:///workspace/project/main.dart',
         '../outside.dart',
         'lib/../../outside.dart',
+        r'lib\\..\\outside.dart',
         'lib//main.dart',
       ]) {
         expect(
