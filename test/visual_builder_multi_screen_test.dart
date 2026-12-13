@@ -227,4 +227,37 @@ void main() {
     expect(find.text(original!), findsWidgets);
   });
 
+  testWidgets('Flutter canvas alignment is reflected in generated layout code', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Future<VisualBuilderExport?>? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () {
+            exported = Navigator.of(context).push<VisualBuilderExport>(
+              MaterialPageRoute(builder: (_) => const VisualAppBuilderScreen()),
+            );
+          },
+          child: const Text('فتح المصمم'),
+        ),
+      )),
+    ));
+    await tester.tap(find.text('فتح المصمم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تمدد بعرض المساحة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('توسيط').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    final result = await exported;
+    expect(result, isNotNull);
+    expect(result!.source, contains('AlignmentDirectional.center'));
+  });
+
 }
