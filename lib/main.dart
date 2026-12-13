@@ -10895,6 +10895,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       return;
     }
     final sequence = ++_workspaceCompletionIndexSequence;
+    _workspaceCompletionCandidates = const <String>[];
     _workspaceCompletionLoadingKey = key;
     try {
       final candidates = await widget.onLoadWorkspaceCompletionCandidates(
