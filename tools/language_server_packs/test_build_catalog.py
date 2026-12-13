@@ -44,6 +44,21 @@ class BuildCatalogTests(unittest.TestCase):
                     "expanded_size_bytes": 128,
                     "sha256": hashlib.sha256(archive_bytes).hexdigest(),
                 },
+                "install": {
+                    "prefix": f"/opt/bisho/language-servers/{package_id}/{version}"
+                },
+                "executables": {
+                    "server": (
+                        f"/opt/bisho/language-servers/{package_id}/{version}/bin/"
+                        + {
+                            "pyright": "pyright-langserver",
+                            "typescript-language-server": "typescript-language-server",
+                            "gopls": "gopls",
+                            "clangd": "clangd",
+                            "rust-analyzer": "rust-analyzer",
+                        }[package_id]
+                    )
+                },
                 "runtime_dependencies": self.dependencies[package_id],
             }
             (self.root / f"{package_id}-{version}.json").write_text(
@@ -70,6 +85,34 @@ class BuildCatalogTests(unittest.TestCase):
         original_size = path.stat().st_size
         path.write_bytes(b"x" * original_size)
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            assemble_catalog(self.root, self.tag)
+
+    def test_rejects_wrong_runtime_dependency_even_when_archive_is_valid(self):
+        manifest_path = self.root / "gopls-1.0.0.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["runtime_dependencies"] = ["node"]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "runtime dependencies"):
+            assemble_catalog(self.root, self.tag)
+
+    def test_rejects_wrong_server_executable_path(self):
+        manifest_path = self.root / "clangd-1.0.0.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["executables"]["server"] = (
+            "/opt/bisho/language-servers/clangd/1.0.0/bin/other"
+        )
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "server executable"):
+            assemble_catalog(self.root, self.tag)
+
+    def test_rejects_archive_filename_for_another_package(self):
+        manifest_path = self.root / "rust-analyzer-1.0.0.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["archive"]["url"] = manifest["archive"]["url"].replace(
+            "rust-analyzer-1.0.0.tar.gz", "gopls-1.0.0.tar.gz"
+        )
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "archive filename"):
             assemble_catalog(self.root, self.tag)
 
     def test_rejects_mixed_release_tags(self):
