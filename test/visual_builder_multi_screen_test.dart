@@ -80,6 +80,8 @@ void main() {
     expect(result!.language, 'Dart');
     expect(RegExp(r'class VisualScreen\d+').allMatches(result.source).length, 3);
     expect(result.source, contains('Navigator.of(context).push'));
+    expect(result.files.keys, contains('lib/main.dart'));
+    expect(result.files.keys, contains('pubspec.yaml'));
   });
 
   testWidgets('all supported targets export multi-screen navigation', (tester) async {
@@ -89,11 +91,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     const targets = <(int, String, String)>[
-      (1, 'HTML / CSS', 'showScreen('),
-      (2, 'React', 'setActiveScreen'),
-      (3, 'Vue 3', 'activeScreen ='),
-      (4, 'SwiftUI', 'NavigationLink'),
-      (5, 'Jetpack Compose', 'activeScreen ='),
+      (1, 'HTML / CSS', 'showScreen(', 'index.html'),
+      (2, 'React', 'setActiveScreen', 'package.json'),
+      (3, 'Vue 3', 'activeScreen =', 'package.json'),
+      (4, 'SwiftUI', 'NavigationLink', 'Package.swift'),
+      (5, 'Jetpack Compose', 'activeScreen =', 'settings.gradle.kts'),
     ];
     for (final target in targets) {
       Future<VisualBuilderExport?>? exported;
@@ -126,6 +128,7 @@ void main() {
       expect(result, isNotNull);
       expect(result!.language, isNotEmpty);
       expect(result.source, contains(target.$3), reason: target.$2);
+      expect(result.files.keys, contains(target.$4), reason: target.$2);
     }
   });
 
