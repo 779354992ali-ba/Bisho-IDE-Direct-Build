@@ -151,7 +151,63 @@ class LanguageServerPackageManifest {
 
     final archiveUri = Uri.tryParse(archiveUrlText);
     final releasePattern = RegExp(
-      '^/$_repository/releases/download/$_releasePrefix[a-f0-9]{40}/[A-Za-z0-9._+-]+\\.tar\\.gz$',
+      '^/$_repository/releases/download/$_releasePrefix[a-f0-9]{40}/[A-Za-z0-9._+-]+\\.tar\\.gz\\
+    );
+    if (archiveUri == null ||
+        archiveUri.scheme != 'https' ||
+        archiveUri.host != 'github.com' ||
+        archiveUri.userInfo.isNotEmpty ||
+        archiveUri.hasQuery ||
+        archiveUri.hasFragment ||
+        !releasePattern.hasMatch(archiveUri.path)) {
+      return null;
+    }
+
+    final smokeArguments = smoke['arguments'];
+    if (smoke['expected_exit_code'] != 0 ||
+        smoke['timeout_seconds'] is! int ||
+        (smoke['timeout_seconds'] as int) < 1 ||
+        (smoke['timeout_seconds'] as int) > 60 ||
+        smokeArguments is! List ||
+        smokeArguments.any((item) => item is! String)) {
+      return null;
+    }
+
+    final license = data['license'];
+    final sourceText = data['source'];
+    final sourceUri = sourceText is String ? Uri.tryParse(sourceText) : null;
+    if (license is! String ||
+        license.trim().isEmpty ||
+        license.length > 120 ||
+        sourceUri == null ||
+        sourceUri.scheme != 'https' ||
+        sourceUri.host.isEmpty) {
+      return null;
+    }
+
+    return LanguageServerPackageManifest(
+      packageId: expectedPackageId,
+      displayName: displayName,
+      version: version,
+      archiveUrl: archiveUri,
+      archiveSizeBytes: archiveSize,
+      expandedSizeBytes: expandedSize,
+      sha256: digest,
+      installPrefix: expectedPrefix,
+      serverExecutable: executable,
+      runtimeDependencies: Set<String>.unmodifiable(dependencySet),
+      smokeTestArguments: List<String>.unmodifiable(
+        smokeArguments.cast<String>(),
+      ),
+      license: license,
+      source: sourceUri,
+    );
+  }
+
+  static bool _sameSet(Set<String> left, Set<String> right) =>
+      left.length == right.length && left.containsAll(right);
+}
+,
     );
     if (archiveUri == null ||
         archiveUri.scheme != 'https' ||
