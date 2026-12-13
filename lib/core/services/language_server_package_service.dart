@@ -37,24 +37,24 @@ class LanguageServerPackageService {
     if (!supportedPackageIds.contains(packageId)) {
       throw ArgumentError.value(packageId, 'packageId', 'Unsupported language server package');
     }
-    if (action == 'verify') {
-      final result = await _channel.invokeMapMethod<Object?, Object?>(
-        'manageLanguageServerPack',
-        <String, Object?>{'packageId': packageId, 'action': 'verify'},
-      );
-      if (result?['success'] != true) {
-        throw StateError(result?['message']?.toString() ?? 'حزمة خادم اللغة غير مثبتة.');
-      }
-      return result ?? const <Object?, Object?>{};
-    }
-    if (action != 'install' && action != 'update') {
+    if (action != 'install' && action != 'update' && action != 'verify') {
       throw ArgumentError.value(action, 'action', 'Unsupported language server package action');
     }
     if (_operationActive) {
-      throw StateError('هناك عملية تنزيل أو تثبيت لخادم لغة آخر قيد التنفيذ.');
+      throw StateError('هناك عملية إدارة لخادم لغة آخر قيد التنفيذ.');
     }
     _operationActive = true;
     try {
+      if (action == 'verify') {
+        final result = await _channel.invokeMapMethod<Object?, Object?>(
+          'manageLanguageServerPack',
+          <String, Object?>{'packageId': packageId, 'action': 'verify'},
+        );
+        if (result?['success'] != true) {
+          throw StateError(result?['message']?.toString() ?? 'حزمة خادم اللغة غير مثبتة.');
+        }
+        return result ?? const <Object?, Object?>{};
+      }
       return await _downloadAndInstall(packageId, action, onProgress: onProgress);
     } finally {
       _operationActive = false;
