@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
@@ -417,6 +418,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 2 شاشات'), findsOneWidget);
     expect(find.text('شاشة قابلة للاستعادة'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('saved design restores element edits', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    final textField = find.byType(TextFormField).first;
+    await tester.enterText(textField, 'محتوى محفوظ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).first, 'تغيير مؤقت');
+    await tester.pumpAndSettle();
+    expect(find.text('تغيير مؤقت'), findsWidgets);
+
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    expect(find.text('محتوى محفوظ'), findsWidgets);
+    expect(find.text('تغيير مؤقت'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reusable component groups can be saved and inserted', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.longPress(find.text('مرحباً بك 👋').first);
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('حفظ كمكوّن قابل لإعادة الاستخدام'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'بطاقة ترحيب');
+    await tester.tap(find.text('حفظ').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بطاقة ترحيب'));
+    await tester.pumpAndSettle();
+
+    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
+    expect(find.text('ابدأ الآن'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
