@@ -7,6 +7,7 @@ on:
       - feature/runtime-packs-architecture
       - redesign/seven-core-ide-workspace
       - feat/on-demand-language-intelligence
+      - feature/runtime-packs-eight-language-rollout
     paths:
       - "lib/core/services/language_runtime_*.dart"
       - "lib/core/services/runtime_pack_*.dart"
