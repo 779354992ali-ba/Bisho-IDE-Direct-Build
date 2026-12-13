@@ -40,6 +40,13 @@
 - LSP formatting edits are validated before touching the editor: malformed positions, out-of-range UTF-16 offsets, and overlapping or duplicate edits are rejected as a whole rather than clamped or partially applied. The validation is covered by focused unit tests.
 - Unit tests cover UTF-8 lengths, partial frames, concatenated frames, frame-size limits, catalog selection, resource policy, and LSP diagnostic version/position validation. The no-APK static validation workflow runs Flutter analysis and tests only.
 
+## Optional language-server package contract (implemented; delivery still pending)
+
+- Added `tools/language_server_packs/language-server-pack.schema.json` for immutable, versioned ARM64 Alpine/musl server archives. It pins the GitHub repository and release-tag shape, limits archive/expanded sizes, requires SHA-256, executable path, runtime dependencies, smoke-test arguments, license, and upstream source.
+- Added `LanguageServerPackageManifest` as a strict Dart trust-boundary parser. It rejects unknown fields, package-ID mismatches, non-ARM64/non-musl artifacts, non-HTTPS or unpinned hosts/paths, invalid hashes/sizes, dependency mismatches, path traversal, mutable install prefixes, malformed smoke tests, and missing license/source metadata.
+- Added focused unit tests for valid metadata and each rejection class. The no-APK validation workflow now triggers on the new parser, tests, schema, and tooling paths and validates the JSON Schema itself.
+- This is the package contract and validation foundation only. It does not fetch, install, activate, or execute server packages. No artifact URL, version, checksum, or binary is fabricated. Server delivery remains blocked until reproducible ARM64 builds and upstream license/source review produce real release artifacts.
+
 ## Remaining release gates (not represented as completed)
 
 The editor-side implementation, SAF WorkspaceEdit transaction, bounded workspace index, process lifecycle guards, and no-APK validation are implemented in this branch. The following are separate release gates and must not be claimed as complete until their artifacts or device evidence exist:
