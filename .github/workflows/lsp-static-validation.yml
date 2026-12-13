@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/on-demand-language-intelligence
+      - feat/visual-app-builder
   workflow_dispatch:
 
 permissions:
