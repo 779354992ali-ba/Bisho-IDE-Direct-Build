@@ -451,7 +451,7 @@ void main() {
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
     expect(find.text('محتوى محفوظ'), findsWidgets);
-    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'تغيير مؤقت'), findsNothing);
+    expect(find.text('تغيير مؤقت'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
