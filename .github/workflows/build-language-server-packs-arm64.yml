@@ -127,8 +127,8 @@ jobs:
                 --source https://github.com/golang/tools --output-dir "$OUT"
 
               # Alpine-provided binaries are accepted only after architecture and ABI checks.
-              CLANGD="$(command -v clangd)"
-              RUST_ANALYZER="$(command -v rust-analyzer)"
+              CLANGD="$(readlink -f "$(command -v clangd)")"
+              RUST_ANALYZER="$(readlink -f "$(command -v rust-analyzer)")"
               test -x "$CLANGD"
               test -x "$RUST_ANALYZER"
               file "$CLANGD" "$RUST_ANALYZER"
