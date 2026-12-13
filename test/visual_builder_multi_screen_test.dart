@@ -90,12 +90,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    const targets = <(int, String, String, String)>[
-      (1, 'HTML / CSS', 'showScreen(', 'index.html'),
-      (2, 'React', 'setActiveScreen', 'package.json'),
-      (3, 'Vue 3', 'activeScreen =', 'package.json'),
-      (4, 'SwiftUI', 'NavigationLink', 'Package.swift'),
-      (5, 'Jetpack Compose', 'activeScreen =', 'settings.gradle.kts'),
+    const targets = <(int, String, String, String, String)>[
+      (0, 'Flutter', 'Navigator.of(context).push', 'lib/main.dart', 'EdgeInsets.symmetric(vertical: 6.0)'),
+      (1, 'HTML / CSS', 'showScreen(', 'index.html', 'width:100%'),
+      (2, 'React', 'setActiveScreen', 'package.json', 'width:"100%"'),
+      (3, 'Vue 3', 'activeScreen =', 'package.json', 'width:100%'),
+      (4, 'SwiftUI', 'NavigationLink', 'Package.swift', '.padding(.vertical, 6.0)'),
+      (5, 'Jetpack Compose', 'activeScreen =', 'settings.gradle.kts', '.fillMaxWidth()'),
     ];
     for (final target in targets) {
       Future<VisualBuilderExport?>? exported;
@@ -129,6 +130,7 @@ void main() {
       expect(result!.language, isNotEmpty);
       expect(result.source, contains(target.$3), reason: target.$2);
       expect(result.files.keys, contains(target.$4), reason: target.$2);
+      expect(result.source, contains(target.$5), reason: '${target.$2} layout styling');
     }
   });
 
@@ -384,4 +386,38 @@ void main() {
     expect(widths[0], widths[2]);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('undo and redo restore complete screen creation and deletion', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byTooltip('إضافة شاشة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'شاشة قابلة للاستعادة');
+    await tester.tap(find.text('إنشاء'));
+    await tester.pumpAndSettle();
+    expect(find.text('مصمم التطبيقات · 2 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('تراجع'));
+    await tester.pumpAndSettle();
+    expect(find.text('مصمم التطبيقات · 1 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('إعادة'));
+    await tester.pumpAndSettle();
+    expect(find.text('مصمم التطبيقات · 2 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('حذف الشاشة الحالية'));
+    await tester.pumpAndSettle();
+    expect(find.text('مصمم التطبيقات · 1 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('تراجع'));
+    await tester.pumpAndSettle();
+    expect(find.text('مصمم التطبيقات · 2 شاشات'), findsOneWidget);
+    expect(find.text('شاشة قابلة للاستعادة'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
 }
