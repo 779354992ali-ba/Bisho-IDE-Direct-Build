@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
@@ -1972,6 +1973,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       final existingIndex = tabs.indexWhere((tab) => tab.fileUri == file.uri);
       if (existingIndex != -1) {
+        if (explorerVisible) {
+          setState(() => explorerVisible = false);
+          await _saveEditorPreferences();
+        }
         selectTab(existingIndex);
         if (Navigator.of(context).canPop()) Navigator.of(context).pop();
         _openEditorAfterFileSelection();
@@ -1990,8 +1995,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           fileUri: file.uri, parentUri: null, isSaved: true,
         ));
         activeIndex = tabs.length - 1;
+        explorerVisible = false;
         status = 'تم فتح الملف';
       });
+      await _saveEditorPreferences();
       await _snapshotTabVersion(tabs.last, label: 'عند الفتح');
       await saveTabStateSilently();
       _openEditorAfterFileSelection();
@@ -2702,6 +2709,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         (tab) => tab.fileUri == file.uri,
       );
       if (existingIndex != -1) {
+        if (explorerVisible) {
+          setState(() => explorerVisible = false);
+          await _saveEditorPreferences();
+        }
         selectTab(existingIndex);
         if (closeOverlay && Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
@@ -2733,8 +2744,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         );
 
         activeIndex = tabs.length - 1;
+        explorerVisible = false;
         status = 'تم فتح ${file.name}';
       });
+      await _saveEditorPreferences();
 
       await _snapshotTabVersion(tabs.last, label: 'عند الفتح');
       await saveTabStateSilently();
@@ -6910,14 +6923,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 child: Column(
                   children: [
                     const SizedBox(height: 8),
-                    _explorerRailButton(
-                      explorerVisible ? Icons.folder_copy_rounded : Icons.folder_outlined,
-                      explorerVisible ? 'إخفاء مستكشف الملفات' : 'فتح مستكشف الملفات',
-                      explorerVisible,
-                      () {
-                        setState(() => explorerVisible = !explorerVisible);
-                        _saveEditorPreferences();
-                      },
+                    Tooltip(
+                      message: 'اسحب داخل المحرر لليمين لفتح المستكشف ولليسار لإغلاقه',
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Icon(Icons.swipe_rounded, color: Color(0xFF38BDF8), size: 21),
+                      ),
                     ),
                     _explorerRailButton(Icons.search_rounded, 'بحث في المشروع', false, searchCode),
                     _explorerRailButton(Icons.extension_rounded, 'محركات اللغات', false, _openLanguageRuntimes),
@@ -10729,6 +10740,8 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   bool _wordWrap = false;
   bool _showMinimap = true;
   late bool _explorerVisible;
+  Offset? _explorerSwipeStart;
+  int? _explorerSwipePointer;
   Timer? _editorAssistTimer;
   List<String> _workspaceCompletionCandidates = const <String>[];
   String? _workspaceCompletionIndexKey;
@@ -10766,6 +10779,10 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   @override
   void didUpdateWidget(covariant EditorFullScreenScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.explorerInitiallyVisible != widget.explorerInitiallyVisible &&
+        _explorerVisible != widget.explorerInitiallyVisible) {
+      setState(() => _explorerVisible = widget.explorerInitiallyVisible);
+    }
     if (oldWidget.onApplyWorkspaceEdit != widget.onApplyWorkspaceEdit) {
       _languageServer.workspaceEditHandler = _applyWorkspaceEditAndInvalidate;
     }
@@ -11827,10 +11844,37 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     }
   }
 
-  void _toggleExplorer() {
-    final nextValue = !_explorerVisible;
-    setState(() => _explorerVisible = nextValue);
-    widget.onExplorerVisibilityChanged(nextValue);
+  void _setExplorerVisible(bool visible) {
+    if (_explorerVisible == visible) return;
+    setState(() => _explorerVisible = visible);
+    widget.onExplorerVisibilityChanged(visible);
+  }
+
+  void _handleExplorerPointerDown(PointerDownEvent event) {
+    if (_explorerSwipePointer != null) return;
+    _explorerSwipePointer = event.pointer;
+    _explorerSwipeStart = event.position;
+  }
+
+  void _handleExplorerPointerUp(PointerUpEvent event) {
+    if (_explorerSwipePointer != event.pointer) return;
+    final start = _explorerSwipeStart;
+    _explorerSwipePointer = null;
+    _explorerSwipeStart = null;
+    if (start == null) return;
+    final delta = event.position - start;
+    if (delta.dx.abs() < 76 || delta.dy.abs() > 64) return;
+    if (delta.dx > 0 && !_explorerVisible) {
+      _setExplorerVisible(true);
+    } else if (delta.dx < 0 && _explorerVisible) {
+      _setExplorerVisible(false);
+    }
+  }
+
+  void _handleExplorerPointerCancel(PointerCancelEvent event) {
+    if (_explorerSwipePointer != event.pointer) return;
+    _explorerSwipePointer = null;
+    _explorerSwipeStart = null;
   }
 
   Future<void> _toggleWordWrap() async {
@@ -12224,12 +12268,14 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
           ),
           actions: [
             if (widget.hasProject)
-              IconButton(
-                tooltip: _explorerVisible ? 'إخفاء ملفات المشروع' : 'إظهار ملفات المشروع',
-                onPressed: _toggleExplorer,
-                icon: Icon(
-                  _explorerVisible ? Icons.folder_open_rounded : Icons.folder_outlined,
+              Tooltip(
+                message: _explorerVisible
+                    ? 'اسحب لليسار لإخفاء مستكشف الملفات'
+                    : 'اسحب لليمين لإظهار مستكشف الملفات',
+                child: Icon(
+                  Icons.swipe_rounded,
                   color: const Color(0xFF38BDF8),
+                  size: 21,
                 ),
               ),
             IconButton(
@@ -12493,9 +12539,39 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                 data: CodeThemeData(styles: monokaiSublimeTheme),
                 child: Directionality(
                   textDirection: TextDirection.ltr,
-                  child: Row(children: [
+                  child: Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerDown: _handleExplorerPointerDown,
+                    onPointerUp: _handleExplorerPointerUp,
+                    onPointerCancel: _handleExplorerPointerCancel,
+                    child: Row(children: [
                   if (_explorerVisible)
                     widget.buildExplorer(),
+                  Tooltip(
+                    message: _explorerVisible
+                        ? 'اسحب لليسار لإغلاق المستكشف'
+                        : 'اسحب لليمين لفتح المستكشف',
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      width: 24,
+                      height: double.infinity,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF17243A),
+                        border: Border(
+                          left: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.35)),
+                          right: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.18)),
+                        ),
+                      ),
+                      child: Center(
+                        child: Icon(
+                          _explorerVisible ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                          color: const Color(0xFF38BDF8),
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
                   Expanded(child: Directionality(
                     textDirection: TextDirection.ltr,
                     child: CodeField(
@@ -12519,6 +12595,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                   )),
                   if (_showMinimap) _buildMinimap(tab),
                  ]),
+                  ),
                 ),
               ),
             ),
