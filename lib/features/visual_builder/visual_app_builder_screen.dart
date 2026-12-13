@@ -72,7 +72,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   void _syncActivePage(){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}}
   List<_BuilderPage> _exportPages(){_syncActivePage();return pages;}
   void _openPage(int id){if(id==activePageId)return;_syncActivePage();final i=pages.indexWhere((p)=>p.id==id);if(i<0)return;final p=pages[i];setState((){activePageId=id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
-  Future<void> _createPage() async {final c=TextEditingController(text:'شاشة ${pages.length+1}');final title=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('إنشاء شاشة جديدة'),content:TextField(controller:c,autofocus:true,decoration:const InputDecoration(labelText:'اسم الشاشة')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()),child:const Text('إنشاء'))]));c.dispose();if(title==null||title.isEmpty)return;_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
+  Future<void> _createPage() async {final c=TextEditingController(text:'شاشة ${pages.length+1}');final title=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('إنشاء شاشة جديدة'),content:TextField(controller:c,autofocus:true,decoration:const InputDecoration(labelText:'اسم الشاشة')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()),child:const Text('إنشاء'))]));c.dispose();if(!mounted||title==null||title.isEmpty)return;_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
   void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_syncActivePage();final removedId=activePageId;final i=pages.indexWhere((p)=>p.id==removedId);for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId==removedId)node.actionTargetPageId=null;}}setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1).toInt()];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
   _Node _addModel(String kind,String text,{int color=0xFF1F2937,double size=16})=>_Node(nextId++,kind,text,color:color,size:size);
   void _snapshot(){undoStack.add(nodes.map((n)=>n.copy()).toList());if(undoStack.length>30)undoStack.removeAt(0);redoStack.clear();}
@@ -290,7 +290,7 @@ fun VisualScreen() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (activeScreen) {
 $branches
-            else -> { activeScreen = ${all.first.id} }
+            else -> { Text("الشاشة غير موجودة") }
         }
     }
 }
@@ -323,6 +323,7 @@ $branches
       selectedId=nodes.isEmpty?null:nodes.first.id;
       screenTitle=key=='login'?'تسجيل الدخول':key=='store'?'المتجر':key=='dashboard'?'لوحة التحكم':key=='profile'?'الملف الشخصي':key=='products'?'المنتجات':key=='navigation'?'التنقل السفلي':'الصفحة الرئيسية';
     });
+    _syncActivePage();
   }
 
   void _applyMultiScreenTemplate(String key){
@@ -442,7 +443,7 @@ $branches
   ]));}
   Future<void> _pickImage() async {
     final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
-    if(result==null||result.files.isEmpty)return;
+    if(!mounted||result==null||result.files.isEmpty)return;
     final file=result.files.first;
     final bytes=file.bytes;
     if(bytes==null||bytes.isEmpty)return;
@@ -455,7 +456,7 @@ $branches
       content:const Text('يمكنك إضافتها كصورة مرجعية، أو تحليل مناطقها وتحويلها إلى عناصر واجهة أولية قابلة للتعديل.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إضافة كصورة')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تحويل إلى عناصر'))],
     ));
-    if(convert==null)return;
+    if(!mounted||convert==null)return;
     if(convert){await _convertScreenshotToLayout(bytes);return;}
     final ext=file.extension?.toLowerCase()??'png';
     final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':ext=='gif'?'gif':'png';
@@ -662,7 +663,7 @@ $branches
     });
   }
 
-  Future<void> _rename()async{final c=TextEditingController(text:screenTitle);final v=await showDialog<String>(context:context,builder:(context)=>AlertDialog(title:const Text('اسم الشاشة'),content:TextField(controller:c,autofocus:true),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(context,c.text.trim()),child:const Text('حفظ'))]));if(v!=null&&v.isNotEmpty){setState(()=>screenTitle=v);_syncActivePage();}}
+  Future<void> _rename()async{final c=TextEditingController(text:screenTitle);final v=await showDialog<String>(context:context,builder:(context)=>AlertDialog(title:const Text('اسم الشاشة'),content:TextField(controller:c,autofocus:true),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(context,c.text.trim()),child:const Text('حفظ'))]));c.dispose();if(!mounted||v==null||v.isEmpty)return;setState(()=>screenTitle=v);_syncActivePage();}
   @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:c.maxHeight<560?48:58,child:_palette(horizontal:true)),const SizedBox(height:6),Expanded(child:_canvas()),if(c.maxHeight>=390)...[const SizedBox(height:6),SizedBox(height:c.maxHeight<560?125:205,child:_properties())]]))]);})))));
 }
 
