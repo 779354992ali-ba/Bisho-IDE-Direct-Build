@@ -271,7 +271,7 @@ $screenCode
     final branches=all.map((page){
       final body=page.nodes.map((n){
         final t=n.text.replaceAll('"','\\\\"');
-        final navItems=n.text.split('|').map((label)=>'Text("${label.replaceAll('"','\\\\"')}")').join('\\n                ');
+        final navItems=n.text.split('|').map((label)=>'Text("${label.replaceAll('"','\\\\"')}")').join('\n                ');
         switch(n.kind){
           case 'heading': return '            Text("$t", style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold))';
           case 'text': return '            Text("$t", style = TextStyle(fontSize = ${n.size}.sp))';
