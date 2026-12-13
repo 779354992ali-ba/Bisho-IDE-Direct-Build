@@ -492,9 +492,11 @@ class MainActivity : FlutterActivity() {
                                         if (archivePath.isNullOrBlank() || manifestJson.isNullOrBlank()) {
                                             throw IllegalArgumentException("ملف الأرشيف أو تعريف حزمة خادم اللغة مفقود.")
                                         }
-                                        languageServerPackageInstaller.install(
-                                            archivePath, manifestJson, packageId
-                                        )
+                                        languageServerProcesses.installPackageSafely(packageId) {
+                                            languageServerPackageInstaller.install(
+                                                archivePath, manifestJson, packageId
+                                            )
+                                        }
                                     }
                                     "verify" -> {
                                         val executable = languageRuntimeHost.languageServerExecutable(packageId)
