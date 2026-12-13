@@ -592,6 +592,17 @@ class MainActivity : ComponentActivity() {
     setState((){for(final node in group){node.spacing=average;}});
   }
 
+  void _deleteSelectedGroup(){
+    final ids=selectedIds.toSet();
+    if(ids.length<2)return;
+    _snapshot();
+    setState((){
+      nodes.removeWhere((node)=>ids.contains(node.id));
+      selectedIds.clear();
+      selectedId=nodes.isEmpty?null:nodes.first.id;
+    });
+  }
+
   void _duplicateSelected(){
     final chosen=nodes.where((node)=>selectedIds.contains(node.id)).toList();
     final source=chosen.isEmpty?nodes.where((node)=>node.id==selectedId).toList():chosen;
@@ -677,6 +688,8 @@ class MainActivity : ComponentActivity() {
         for(final option in const [('بداية','start'),('توسيط','center'),('نهاية','end')])
           OutlinedButton(onPressed:()=>_alignSelected(option.$2),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5)),child:Text(option.$1,style:const TextStyle(fontSize:10))),
         OutlinedButton.icon(onPressed:_normalizeSelectedSpacing,icon:const Icon(Icons.space_bar,size:14),label:const Text('توحيد المسافات',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,size:14),label:const Text('تكرار المجموعة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:_deleteSelectedGroup,icon:const Icon(Icons.delete_outline,size:14),label:const Text('حذف المجموعة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFFF87171),visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
       ]),
       const Divider(color:Colors.white12,height:14),
     ]);
