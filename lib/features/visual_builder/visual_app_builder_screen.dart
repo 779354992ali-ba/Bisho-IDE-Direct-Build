@@ -35,7 +35,8 @@ class _Node {
     padding:(value['padding'] as num?)?.toDouble()??12,
     radius:(value['radius'] as num?)?.toDouble()??12,
     height:(value['height'] as num?)?.toDouble()??0,
-    width:(value['width'] as num?)?.toDouble()??0,\n    spacing:(value['spacing'] as num?)?.toDouble()??6,
+    width:(value['width'] as num?)?.toDouble()??0,
+    spacing:(value['spacing'] as num?)?.toDouble()??6,
     alignment:value['alignment']?.toString()??'stretch',
     fontFamily:value['fontFamily']?.toString()??'Cairo',
   )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt();
