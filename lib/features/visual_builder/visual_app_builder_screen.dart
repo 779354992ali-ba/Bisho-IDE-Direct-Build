@@ -603,6 +603,35 @@ class MainActivity : ComponentActivity() {
     });
   }
 
+  void _moveSelectedGroupLayer({required bool forward}){
+    final ids=selectedIds.toSet();
+    if(ids.length<2)return;
+    final reordered=List<_Node>.from(nodes);
+    var changed=false;
+    if(forward){
+      for(var i=reordered.length-2;i>=0;i--){
+        if(ids.contains(reordered[i].id)&&!ids.contains(reordered[i+1].id)){
+          final item=reordered.removeAt(i);
+          reordered.insert(i+1,item);
+          changed=true;
+        }
+      }
+    }else{
+      for(var i=1;i<reordered.length;i++){
+        if(ids.contains(reordered[i].id)&&!ids.contains(reordered[i-1].id)){
+          final item=reordered.removeAt(i);
+          reordered.insert(i-1,item);
+          changed=true;
+        }
+      }
+    }
+    if(!changed)return;
+    _snapshot();
+    setState((){
+      nodes..clear()..addAll(reordered);
+    });
+  }
+
   void _duplicateSelected(){
     final chosen=nodes.where((node)=>selectedIds.contains(node.id)).toList();
     final source=chosen.isEmpty?nodes.where((node)=>node.id==selectedId).toList():chosen;
@@ -690,6 +719,8 @@ class MainActivity : ComponentActivity() {
         OutlinedButton.icon(onPressed:_normalizeSelectedSpacing,icon:const Icon(Icons.space_bar,size:14),label:const Text('توحيد المسافات',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
         OutlinedButton.icon(onPressed:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,size:14),label:const Text('تكرار المجموعة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
         OutlinedButton.icon(onPressed:_deleteSelectedGroup,icon:const Icon(Icons.delete_outline,size:14),label:const Text('حذف المجموعة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFFF87171),visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:()=>_moveSelectedGroupLayer(forward:true),icon:const Icon(Icons.flip_to_front,size:14),label:const Text('رفع طبقة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:()=>_moveSelectedGroupLayer(forward:false),icon:const Icon(Icons.flip_to_back,size:14),label:const Text('خفض طبقة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
       ]),
       const Divider(color:Colors.white12,height:14),
     ]);
