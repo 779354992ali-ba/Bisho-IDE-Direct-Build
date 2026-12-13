@@ -306,8 +306,9 @@ $screenCode
 
   String _composeCode(){
     final all=_exportPages();
+    final allNodes=all.expand((page)=>page.nodes).toList();
+    final pageSpacing=allNodes.isEmpty?0:allNodes.map((n)=>n.spacing).reduce((a,b)=>a+b)/allNodes.length;
     final branches=all.map((page){
-      final spacing=page.nodes.isEmpty?0:page.nodes.map((n)=>n.spacing).reduce((a,b)=>a+b)/page.nodes.length;
       final body=page.nodes.map((n){
         final t=_kotlinEsc(n.text);
         final navItems=n.text.split('|').map((label)=>'Text("${_kotlinEsc(label)}")').join('\n                ');
@@ -340,7 +341,7 @@ import androidx.compose.ui.unit.sp
 fun VisualScreen() {
     var activeScreen by remember { mutableIntStateOf(${all.first.id}) }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(${spacing}.dp)) {
+        Column(modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(${pageSpacing}.dp)) {
             when (activeScreen) {
 $branches
                 else -> { Text("الشاشة غير موجودة") }
