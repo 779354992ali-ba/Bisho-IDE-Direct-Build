@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 import re
 import tarfile
 from typing import Iterable
+from urllib.parse import urlsplit
 
 REPOSITORY = "779354992ali-ba/Bisho-IDE-Direct-Build"
 PACKAGE_DEPENDENCIES = {
@@ -104,14 +105,28 @@ def build_manifest(args: argparse.Namespace, archive: Path, expanded: int) -> di
         raise ValueError("server executable path does not match package policy")
     if not args.license.strip() or len(args.license) > 120:
         raise ValueError("license identifier is missing or too long")
-    if not args.source.startswith("https://") or "?" in args.source or "#" in args.source:
+    source = urlsplit(args.source)
+    if (
+        source.scheme != "https"
+        or not source.hostname
+        or source.username is not None
+        or source.password is not None
+        or source.query
+        or source.fragment
+    ):
         raise ValueError("source must be a stable HTTPS URL")
+    if not args.display_name.strip() or len(args.display_name) > 80:
+        raise ValueError("display name is missing or too long")
     if not args.smoke_arg or len(args.smoke_arg) > 16:
         raise ValueError("provide 1 to 16 smoke-test arguments")
     if any(len(value) > 256 or "\x00" in value for value in args.smoke_arg):
         raise ValueError("invalid smoke-test argument")
 
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    hasher = hashlib.sha256()
+    with archive.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    digest = hasher.hexdigest()
     prefix = f"/opt/bisho/language-servers/{package_id}/{version}"
     base = f"https://github.com/{REPOSITORY}/releases/download/{args.release_tag}"
     return {
