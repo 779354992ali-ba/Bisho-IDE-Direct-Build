@@ -126,8 +126,20 @@ jobs:
               test -x "$CLANGD"
               test -x "$RUST_ANALYZER"
               file "$CLANGD" "$RUST_ANALYZER"
-              ldd "$CLANGD"
-              ldd "$RUST_ANALYZER"
+              ldd "$CLANGD" | tee "$OUT/clangd-ldd.txt"
+              ldd "$RUST_ANALYZER" | tee "$OUT/rust-analyzer-ldd.txt"
+              if grep -q "not found" "$OUT/clangd-ldd.txt" "$OUT/rust-analyzer-ldd.txt"; then
+                echo "A language-server binary has unresolved shared-library dependencies." >&2
+                exit 1
+              fi
+              if ! file "$CLANGD" | grep -Eqi "ARM aarch64|aarch64"; then
+                echo "clangd is not an ARM64 executable." >&2
+                exit 1
+              fi
+              if ! file "$RUST_ANALYZER" | grep -Eqi "ARM aarch64|aarch64"; then
+                echo "rust-analyzer is not an ARM64 executable." >&2
+                exit 1
+              fi
 
               CLANGD_VERSION="$(clangd --version | sed -n "s/.*version \([0-9][0-9.]*\).*/\1/p" | head -n1)"
               CLANGD_STAGE="$OUT/staging/clangd"
@@ -195,4 +207,24 @@ jobs:
           gh release create "$RELEASE_TAG" dist/language-server-packs/*.tar.gz \
             dist/language-server-packs/*.json \
             --title "Bisho ARM64 language server packs" \
-            --notes "Reproducible ARM64 Alpine/musl package candidate built from commit ${GITHUB_SHA}. Each artifact passed its package smoke test and SHA-256/catalog validation."
+            --notes "ARM64 Alpine/musl package release built from commit ${GITHUB_SHA}. Package smoke tests, archive sizes, SHA-256 hashes, and catalog validation passed."
+
+      - name: Update mutable latest catalog pointer (explicit opt-in)
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST_TAG: language-server-packs-latest
+        run: |
+          set -euo pipefail
+          CATALOG=dist/language-server-packs/server-catalog.json
+          test -s "$CATALOG"
+          if gh release view "$LATEST_TAG" >/dev/null 2>&1; then
+            gh release upload "$LATEST_TAG" "$CATALOG" --clobber
+          else
+            gh release create "$LATEST_TAG" "$CATALOG" \
+              --target "$GITHUB_SHA" \
+              --title "Bisho language server catalog" \
+              --notes "Mutable catalog pointer only. All package archives and manifests remain pinned to immutable language-server-packs-<commit-sha> releases."
+          fi
+          gh release download "$LATEST_TAG" --pattern server-catalog.json --dir dist/catalog-pointer-check
+          cmp "$CATALOG" dist/catalog-pointer-check/server-catalog.json
