@@ -101,14 +101,25 @@ def assemble_catalog(input_dir: Path, release_tag: str) -> dict:
         expected_filename = f"{package_id}-{version}.tar.gz"
         if filename != expected_filename:
             raise ValueError(f"archive filename does not match package identity: {package_id}")
+        declared_size = archive.get("size_bytes")
+        expanded_size = archive.get("expanded_size_bytes")
+        declared_digest = archive.get("sha256")
+        if type(declared_size) is not int or not 1 <= declared_size <= 512 * 1024 * 1024:
+            raise ValueError(f"invalid archive size metadata: {package_id}")
+        if type(expanded_size) is not int or not 1 <= expanded_size <= 1024 * 1024 * 1024:
+            raise ValueError(f"invalid expanded size metadata: {package_id}")
+        if not isinstance(declared_digest, str) or not re.fullmatch(
+            r"[a-f0-9]{64}", declared_digest
+        ):
+            raise ValueError(f"invalid archive SHA-256 metadata: {package_id}")
         archive_path = input_dir / filename
         if not archive_path.is_file():
             raise ValueError(f"archive asset missing: {filename}")
         actual_size = archive_path.stat().st_size
-        if actual_size != archive.get("size_bytes"):
+        if actual_size != declared_size:
             raise ValueError(f"archive size mismatch: {package_id}")
         actual_digest = sha256_file(archive_path)
-        if actual_digest != archive.get("sha256"):
+        if actual_digest != declared_digest:
             raise ValueError(f"archive SHA-256 mismatch: {package_id}")
         if archive.get("format") != "tar.gz":
             raise ValueError(f"unsupported archive format: {package_id}")
