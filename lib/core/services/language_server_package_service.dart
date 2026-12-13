@@ -33,6 +33,34 @@ class LanguageServerPackageService {
   /// Native extraction/activation is atomic and cannot be cancelled mid-flight.
   bool get canCancel => _activeClient != null && !_nativeInstallActive;
 
+  /// Reads the currently published immutable package catalog without installing anything.
+  /// An empty result means no downloadable package release is currently published.
+  Future<Set<String>> fetchAvailablePackageIds() async {
+    if (_operationActive) {
+      throw StateError('هناك عملية إدارة لخادم لغة آخر قيد التنفيذ.');
+    }
+    _operationActive = true;
+    _cancelRequested = false;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20)
+      ..idleTimeout = const Duration(seconds: 30)
+      ..maxConnectionsPerHost = 1;
+    _activeClient = client;
+    try {
+      final catalogJson = await _getText(client, _catalogUrl, _maxCatalogBytes);
+      final decoded = jsonDecode(catalogJson);
+      final catalog = LanguageServerPackageCatalog.tryParse(decoded);
+      if (catalog == null) {
+        throw const FormatException('فهرس خوادم اللغات غير صالح أو لا يطابق ARM64/Alpine.');
+      }
+      return Set<String>.unmodifiable(catalog.packages.keys);
+    } finally {
+      if (identical(_activeClient, client)) _activeClient = null;
+      client.close(force: true);
+      _operationActive = false;
+    }
+  }
+
   Future<Map<Object?, Object?>> manage(
     String packageId,
     String action, {
