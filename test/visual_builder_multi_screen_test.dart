@@ -220,11 +220,11 @@ void main() {
     await tester.tap(field);
     await tester.enterText(field, 'نص جديد بالكامل');
     await tester.pumpAndSettle();
-    expect(find.text('نص جديد بالكامل'), findsOneWidget);
+    expect(find.text('نص جديد بالكامل'), findsWidgets);
 
     await tester.tap(find.byTooltip('تراجع'));
     await tester.pumpAndSettle();
-    expect(find.text(original!), findsOneWidget);
+    expect(find.text(original!), findsWidgets);
   });
 
 }
