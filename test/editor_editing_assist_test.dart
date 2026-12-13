@@ -148,15 +148,15 @@ void main() {
       expect(result.cursorOffset, 6);
     });
 
-    test('keeps adjacent nested pairs independent during deletion', () {
+    test('deletes only the matching inner pair in nested delimiters', () {
       final result = EditorEditingAssist.deletePairedOpeningDelimiter(
         previousText: '([])',
-        currentText: '[])',
-        cursorOffset: 0,
+        currentText: '(])',
+        cursorOffset: 1,
       );
       expect(result, isNotNull);
-      expect(result!.text, '])');
-      expect(result.cursorOffset, 0);
+      expect(result!.text, '()');
+      expect(result.cursorOffset, 1);
     });
   });
 }
