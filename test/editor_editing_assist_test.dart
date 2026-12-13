@@ -88,5 +88,75 @@ void main() {
       );
       expect(result, isNull);
     });
+
+    test('skips paired quote closers without duplicating them', () {
+      final result = EditorEditingAssist.skipExistingClosingDelimiter(
+        previousText: '""',
+        currentText: '"""',
+        cursorOffset: 2,
+      );
+      expect(result, isNotNull);
+      expect(result!.text, '""');
+      expect(result.cursorOffset, 2);
+    });
+
+    test('does not skip a closer when the following character differs', () {
+      final result = EditorEditingAssist.skipExistingClosingDelimiter(
+        previousText: '(x',
+        currentText: '(x)',
+        cursorOffset: 3,
+      );
+      expect(result, isNull);
+    });
+
+    test('does not delete a non-matching closer on backspace', () {
+      final result = EditorEditingAssist.deletePairedOpeningDelimiter(
+        previousText: '(]',
+        currentText: ']',
+        cursorOffset: 0,
+      );
+      expect(result, isNull);
+    });
+
+    test('rejects invalid cursor offsets without changing text', () {
+      expect(
+        EditorEditingAssist.skipExistingClosingDelimiter(
+          previousText: '()',
+          currentText: '())',
+          cursorOffset: 99,
+        ),
+        isNull,
+      );
+      expect(
+        EditorEditingAssist.autoIndentNewline(
+          previousText: '{}',
+          currentText: '{\n}',
+          cursorOffset: -1,
+        ),
+        isNull,
+      );
+    });
+
+    test('does not auto-indent after a closing delimiter', () {
+      final result = EditorEditingAssist.autoIndentNewline(
+        previousText: '  }',
+        currentText: '  }\n',
+        cursorOffset: 4,
+      );
+      expect(result, isNotNull);
+      expect(result!.text, '  }\n  ');
+      expect(result.cursorOffset, 6);
+    });
+
+    test('keeps adjacent nested pairs independent during deletion', () {
+      final result = EditorEditingAssist.deletePairedOpeningDelimiter(
+        previousText: '([])',
+        currentText: '[])',
+        cursorOffset: 0,
+      );
+      expect(result, isNotNull);
+      expect(result!.text, '])');
+      expect(result.cursorOffset, 0);
+    });
   });
 }
