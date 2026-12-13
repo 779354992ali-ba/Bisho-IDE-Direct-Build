@@ -91,13 +91,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    const targets = <(int, String, String, String, String)>[
-      (0, 'Flutter', 'Navigator.of(context).push', 'lib/main.dart', 'EdgeInsets.symmetric(vertical: 6.0)'),
-      (1, 'HTML / CSS', 'showScreen(', 'index.html', 'width:100%'),
-      (2, 'React', 'setActiveScreen', 'package.json', 'width:"100%"'),
-      (3, 'Vue 3', 'activeScreen =', 'package.json', 'width:100%'),
-      (4, 'SwiftUI', 'NavigationLink', 'Package.swift', '.padding(.vertical, 6.0)'),
-      (5, 'Jetpack Compose', 'activeScreen =', 'settings.gradle.kts', '.fillMaxWidth()'),
+    const targets = <(int, String, String, String, String, String, String)>[
+      (0, 'Flutter', 'Navigator.of(context).push', 'lib/main.dart', 'EdgeInsets.symmetric(vertical: 6.0)', 'AlignmentDirectional.center', 'SizedBox(width: 340.0'),
+      (1, 'HTML / CSS', 'showScreen(', 'index.html', 'width:340.0px', 'justify-content:center', 'height:'),
+      (2, 'React', 'setActiveScreen', 'package.json', 'width:"340.0px"', 'justifyContent:"center"', 'fontSize:'),
+      (3, 'Vue 3', 'activeScreen =', 'package.json', 'width:340.0px', 'justify-content:center', 'font-size:'),
+      (4, 'SwiftUI', 'NavigationLink', 'Package.swift', '.padding(.vertical, 6.0)', '.center', '.frame(width: 340.0'),
+      (5, 'Jetpack Compose', 'activeScreen =', 'settings.gradle.kts', '.width(340.0.dp)', 'Arrangement.Center', 'RoundedCornerShape'),
     ];
     for (final target in targets) {
       Future<VisualBuilderExport?>? exported;
@@ -119,6 +119,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('توسيط').last);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Slider).at(4), const Offset(320, 0));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButton<int>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text(target.$2).last);
@@ -132,6 +138,8 @@ void main() {
       expect(result.source, contains(target.$3), reason: target.$2);
       expect(result.files.keys, contains(target.$4), reason: target.$2);
       expect(result.source, contains(target.$5), reason: '${target.$2} layout styling');
+      expect(result.source, contains(target.$6), reason: '${target.$2} alignment');
+      expect(result.source, contains(target.$7), reason: '${target.$2} custom width and styling');
     }
   });
 
