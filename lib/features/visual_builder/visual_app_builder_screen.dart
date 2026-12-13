@@ -201,26 +201,43 @@ $screenCode
 <body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script></body></html>''';
   }
   String _reactNode(_Node n){
-    final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
-    final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), gap=n.spacing.toString();
-    if(n.kind=='nav')return '<nav style={{display:"flex",justifyContent:"space-around",padding:14,background:"#F8FAFC"}}>'+n.text.split('|').map((label)=>'<span>'+_esc(label)+'</span>').join('')+'</nav>';
-    if(n.kind=='heading')return '<h1 style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'",margin:"'+gap+'px 0"}}>'+t+'</h1>';
-    if(n.kind=='text')return '<p style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'",margin:"'+gap+'px 0"}}>'+t+'</p>';
-    if(n.kind=='button')return n.actionTargetPageId==null?'<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'",margin:"'+gap+'px 0"}}>'+t+'</button>':'<button onClick={() => setActiveScreen('+n.actionTargetPageId.toString()+')} style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'",margin:"'+gap+'px 0"}}>'+t+'</button>';
-    if(n.kind=='image')return '<img src="'+t+'" alt="" style={{width:"100%",height:170,objectFit:"cover",borderRadius:'+r+',margin:"'+gap+'px 0"}} />';
-    if(n.kind=='card')return '<article style={{padding:'+p+',borderRadius:'+r+',background:"#F1F5F9",color:"'+c+'",fontFamily:"'+n.fontFamily+'"}}>'+t+'</article>';
-    if(n.kind=='input')return '<input placeholder="'+t+'" style={{width:"100%",padding:12,borderRadius:'+r+',margin:"'+gap+'px 0"}} />';
-    if(n.kind=='icon')return '<span style={{fontSize:30,color:"'+c+'",margin:"'+gap+'px 0"}}>★</span>';
-    if(n.kind=='divider')return '<hr style={{margin:"'+gap+'px 0"}} />';
-    return '<div style={{height:18,margin:"'+gap+'px 0"}} />';
+    final t=_esc(n.text), color=_hex(n.color), background=_hex(n.background);
+    final common='margin:"${n.spacing}px 0",padding:${n.padding},borderRadius:${n.radius},width:${n.width>0?"${n.width}px":n.alignment=="stretch"?"100%":"auto"},alignSelf:"${n.alignment=="start"?"flex-start":n.alignment=="end"?"flex-end":n.alignment=="center"?"center":"stretch"}"';
+    switch(n.kind){
+      case 'nav':
+        final labels=jsonEncode(n.text.split('|'));
+        return '<nav style={{display:"flex",justifyContent:"space-around",alignItems:"center",${common}}}>{${labels}.map((label)=><span key={label}>{label}</span>)}</nav>';
+      case 'heading':
+        return '<h1 style={{fontSize:${n.size},color:"${color}",fontFamily:"${n.fontFamily}",${common}}}>${t}</h1>';
+      case 'text':
+        return '<p style={{fontSize:${n.size},lineHeight:1.6,color:"${color}",fontFamily:"${n.fontFamily}",${common}}}>${t}</p>';
+      case 'button':
+        final click=n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
+        return '<button${click} style={{background:"${background}",color:"${color}",border:0,cursor:"pointer",fontFamily:"${n.fontFamily}",${common}}}>${t}</button>';
+      case 'image':
+        return '<img src={${jsonEncode(n.text)}} alt="" style={{display:"block",objectFit:"cover",height:${n.height==0?170:n.height},${common}}} />';
+      case 'card':
+        return '<article style={{background:"${background}",color:"${color}",fontFamily:"${n.fontFamily}",${common}}}>${t}</article>';
+      case 'input':
+        return '<input placeholder={${jsonEncode(n.text)}} style={{boxSizing:"border-box",padding:12,border:"1px solid #CBD5E1",${common}}} />';
+      case 'icon':
+        return '<span style={{fontSize:30,color:"${color}",${common}}}>★</span>';
+      case 'divider':
+        return '<hr style={{border:0,borderTop:"1px solid #CBD5E1",${common}}} />';
+      default:
+        return '<div style={{height:18,${common}}} />';
+    }
   }
   String _reactCode(){
     final all=_exportPages();
-    final screens=all.map((page){final body=page.nodes.map(_reactNode).join('\n      ');return '<section style={{display:activeScreen===${page.id}?"block":"none"}}><h2>${_esc(page.title)}</h2>$body</section>';}).join('\n      ');
-    return '''import React from 'react';
+    final screens=all.map((page){
+      final body=page.nodes.map(_reactNode).join('\\n      ');
+      return '<section style={{display:activeScreen===${page.id}?"block":"none"}}><h2>${_esc(page.title)}</h2>\\n      $body\\n      </section>';
+    }).join('\\n      ');
+    return '''import React from "react";
 export default function App() {
   const [activeScreen, setActiveScreen] = React.useState(${all.first.id});
-  return <main dir="rtl" style={{maxWidth:768,minHeight:'100vh',margin:'0 auto',padding:24,background:'#fff',fontFamily:'system-ui'}}>
+  return <main dir="rtl" style={{maxWidth:768,minHeight:"100vh",margin:"0 auto",padding:24,background:"#fff",fontFamily:"system-ui"}}>
       $screens
   </main>;
 }
