@@ -521,6 +521,7 @@ class MainActivity : ComponentActivity() {
     DropdownButton<int>(value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue 3')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Jetpack Compose'))],onChanged:(v)=>setState(()=>target=v??target)),
     IconButton(tooltip:'استيراد صورة / لقطة شاشة',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
     IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
+    IconButton(tooltip:'تكرار العنصر المحدد',onPressed:selectedId==null?null:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,color:cyan)),
     IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
     IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
     PopupMenuButton<String>(tooltip:'لوحات ألوان جاهزة',icon:const Icon(Icons.color_lens_outlined,color:cyan),onSelected:_applyPalette,itemBuilder:(_)=>const [PopupMenuItem(value:'ocean',child:Text('محيط أزرق')),PopupMenuItem(value:'violet',child:Text('بنفسجي')),PopupMenuItem(value:'emerald',child:Text('زمردي')),PopupMenuItem(value:'sunset',child:Text('غروب'))]),
@@ -589,6 +590,23 @@ class MainActivity : ComponentActivity() {
     final average=group.map((node)=>node.spacing).reduce((a,b)=>a+b)/group.length;
     _snapshot();
     setState((){for(final node in group){node.spacing=average;}});
+  }
+
+  void _duplicateSelected(){
+    final chosen=nodes.where((node)=>selectedIds.contains(node.id)).toList();
+    final source=chosen.isEmpty?nodes.where((node)=>node.id==selectedId).toList():chosen;
+    if(source.isEmpty)return;
+    final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
+    _snapshot();
+    final copies=source.map((node){
+      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily)..actionTargetPageId=node.actionTargetPageId;
+      return copy;
+    }).toList();
+    setState((){
+      nodes.insertAll(lastIndex+1,copies);
+      selectedIds..clear()..addAll(copies.map((node)=>node.id));
+      selectedId=copies.last.id;
+    });
   }
 
   void _toggleGroupNode(_Node n){
