@@ -43,6 +43,7 @@ class RuntimePackToolTests(unittest.TestCase):
             manifest = json.loads((output_a / "runtime-manifest.json").read_text())
             self.assertEqual(manifest["platform"]["architecture"], "aarch64")
             self.assertEqual(manifest["install"]["prefix"], "/opt/bisho/runtimes/lua/5.4.8")
+            self.assertEqual(manifest["archive"]["expanded_size_bytes"], binary.stat().st_size)
 
     def test_python_profile_is_included_in_pack_matrix(self):
         profiles = json.loads((TOOLS / "runtime-profiles.json").read_text())

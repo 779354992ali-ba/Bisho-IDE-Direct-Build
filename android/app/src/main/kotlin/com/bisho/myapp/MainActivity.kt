@@ -420,6 +420,23 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/language_runtimes")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "runtimePackStorage" -> {
+                        try {
+                            val stat = StatFs(filesDir.absolutePath)
+                            val availableInodes = Os.statvfs(filesDir.absolutePath).f_favail
+                            result.success(mapOf(
+                                "availableBytes" to stat.availableBytes,
+                                "availableInodes" to availableInodes,
+                                "storagePath" to filesDir.absolutePath
+                            ))
+                        } catch (error: Exception) {
+                            result.error(
+                                "RUNTIME_STORAGE_UNAVAILABLE",
+                                error.message ?: "تعذر فحص مساحة تخزين حزم اللغات.",
+                                null
+                            )
+                        }
+                    }
                     "installRootfs" -> {
                         val archivePath = call.argument<String>("archivePath")
                         val sha256 = call.argument<String>("sha256")
@@ -1313,6 +1330,11 @@ class MainActivity : FlutterActivity() {
         }
         val archiveMeta = manifest.optJSONObject("archive") ?: throw IllegalArgumentException("بيانات الأرشيف مفقودة.")
         val expectedSize = archiveMeta.optLong("size_bytes", -1L)
+        val declaredExpandedSize = archiveMeta.optLong("expanded_size_bytes", -1L)
+        if (declaredExpandedSize != -1L &&
+            (declaredExpandedSize <= 0L || declaredExpandedSize > 3L * 1024L * 1024L * 1024L)) {
+            throw SecurityException("الحجم المفكوك المعلن في Manifest غير صالح.")
+        }
         val expectedSha = archiveMeta.optString("sha256")
         val archiveUrl = archiveMeta.optString("url")
         if (archiveMeta.optString("format") != "tar.gz" || expectedSize <= 0L ||
@@ -1413,6 +1435,11 @@ class MainActivity : FlutterActivity() {
                     destination.toFile().setWritable(mode and 0x092 != 0, false)
                     destination.toFile().setExecutable(mode and 0x049 != 0, false)
                 }
+            }
+            if (declaredExpandedSize != -1L && expanded != declaredExpandedSize) {
+                throw SecurityException(
+                    "الحجم المفكوك الفعلي ($expanded) لا يطابق الحجم المعلن ($declaredExpandedSize)."
+                )
             }
             for ((entry, linkPath) in links) {
                 val linkName = entry.linkName.replace('\\', '/')

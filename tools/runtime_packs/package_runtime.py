@@ -102,6 +102,11 @@ def main():
                 add_tree(tar, prefix, archive_root)
 
     archive_size = archive_path.stat().st_size
+    expanded_size = sum(
+        item.stat().st_size
+        for item in prefix.rglob("*")
+        if item.is_file() and not item.is_symlink()
+    )
     archive_sha = digest(archive_path)
     absolute_command = "/" + (archive_root / command_relative).as_posix()
     manifest = {
@@ -116,6 +121,7 @@ def main():
             "format": "tar.gz",
             "url": args.release_url,
             "size_bytes": archive_size,
+            "expanded_size_bytes": expanded_size,
             "sha256": archive_sha
         },
         "install": {"prefix": "/" + archive_root.as_posix(), "strip_components": 0},
