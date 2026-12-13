@@ -90,11 +90,11 @@ class EditorWorkspaceSymbolIndex {
   }
 
   static bool _hasSupportedExtension(String path, Set<String> extensions) {
-    final name = path.replaceAll('\\\\', '/').split('/').last.toLowerCase();
+    final name = path.replaceAll('\\', '/').split('/').last.toLowerCase();
     final dot = name.lastIndexOf('.');
     return dot >= 0 && extensions.contains(name.substring(dot));
   }
 
   static String _normalizePath(String path) =>
-      path.replaceAll('\\\\', '/').replaceAll(RegExp(r'/+'), '/');
+      path.replaceAll('\\', '/').replaceAll(RegExp(r'/+'), '/');
 }
