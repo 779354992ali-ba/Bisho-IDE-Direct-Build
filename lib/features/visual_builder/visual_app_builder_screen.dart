@@ -129,8 +129,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   String _flutterNode(_Node n){
     final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
-    final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=n.fontFamily;
-    final navItems=n.text.split('|').map((label)=>"NavigationDestination(icon: const Icon(Icons.circle_outlined), label: '${_dEsc(label)}')").join(', ');
+    final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
+    final navItems=n.text.split('|').asMap().entries.map((entry){
+      final page=entry.key<pages.length?pages[entry.key]:null;
+      final action=page==null?'null':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${page.id}()))';
+      return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
+    }).join(', ');
     switch(n.kind){
       case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font'))),";
       case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font'))),";
@@ -142,7 +146,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t'))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
-      case 'nav':return '      NavigationBar(selectedIndex: 0, onDestinationSelected: (_) {}, destinations: [$navItems]),';
+      case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
       default:return '      const SizedBox(height: 18),';
     }
   }
