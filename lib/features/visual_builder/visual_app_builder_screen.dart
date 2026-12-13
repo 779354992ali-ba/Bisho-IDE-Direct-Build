@@ -54,8 +54,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _delete(){if(selected==null)return;_snapshot();setState(() { nodes.removeWhere((n)=>n.id==selectedId); selectedId=nodes.isEmpty?null:nodes.last.id; });}
   void _move(int delta){final i=nodes.indexWhere((n)=>n.id==selectedId);if(i<0||i+delta<0||i+delta>=nodes.length)return;_snapshot();setState(() { final n=nodes.removeAt(i); nodes.insert(i+delta,n); });}
-  String get language=>const ['Dart','HTML','JavaScript','Vue','Swift','Kotlin'][target.clamp(0,5)];
-  String get fileName=>const ['visual_screen.dart','index.html','App.jsx','VisualScreen.vue','VisualScreen.swift','VisualScreen.kt'][target.clamp(0,5)];
+  String get language=>const ['Dart','HTML','JavaScript','Vue','Swift','Kotlin'][target.clamp(0,5).toInt()];
+  String get fileName=>const ['visual_screen.dart','index.html','App.jsx','VisualScreen.vue','VisualScreen.swift','VisualScreen.kt'][target.clamp(0,5).toInt()];
   String _hex(int c)=>'#'+(c&0xFFFFFF).toRadixString(16).padLeft(6,'0');
   String _esc(String s)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
   String _dEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll("'", "\\'").replaceAll('\n',r'\n');
@@ -147,7 +147,89 @@ export default function App() {
 }
 ''';
   }
-  String _generate()=>target==0?_flutterCode():target==1?_htmlCode():_reactCode();
+  String _vueNode(_Node n){
+    final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
+    final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString();
+    switch(n.kind){
+      case 'heading': return '<h1 style="font-size:${sz}px;color:${c};padding:${p}px;font-family:${n.fontFamily},sans-serif">${t}</h1>';
+      case 'text': return '<p style="font-size:${sz}px;color:${c};padding:${p}px;font-family:${n.fontFamily},sans-serif">${t}</p>';
+      case 'button': return '<button style="background:${b};color:${c};border:0;border-radius:${r}px;padding:12px 20px">${t}</button>';
+      case 'image': return '<img src="${t}" alt="" style="width:100%;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${r}px">';
+      case 'input': return '<input placeholder="${t}" />';
+      case 'divider': return '<hr />';
+      case 'icon': return '<span style="font-size:30px;color:${c}">★</span>';
+      default: return '<article style="padding:${p}px;border-radius:${r}px;background:${b};color:${c}">${t}</article>';
+    }
+  }
+  String _vueCode()=>'''<template>
+  <main dir="rtl" class="screen">
+    <h2>${_esc(screenTitle)}</h2>
+    ${nodes.map(_vueNode).join('\\n    ')}
+  </main>
+</template>
+<script setup lang="ts">
+// Vue 3 Single File Component
+</script>
+<style scoped>
+.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:#fff;font-family:system-ui}
+button,input{font:inherit}
+</style>
+''';
+
+  String _swiftCode(){
+    final body=nodes.map((n){
+      final t=n.text.replaceAll('\\','\\\\').replaceAll('"','\\"');
+      final c=_hex(n.color), b=_hex(n.background);
+      switch(n.kind){
+        case 'heading': return '            Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$c"))';
+        case 'text': return '            Text("$t").font(.system(size: ${n.size})).foregroundColor(Color(hex: "$c"))';
+        case 'button': return '            Button("$t") {}.padding(${n.padding}).background(Color(hex: "$b")).foregroundColor(Color(hex: "$c")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+        case 'image': return '            AsyncImage(url: URL(string: "$t")).frame(maxWidth: .infinity).frame(height: ${n.height==0?160:n.height}).clipped()';
+        case 'input': return '            TextField("$t", text: .constant("")).textFieldStyle(.roundedBorder)';
+        case 'divider': return '            Divider()';
+        default: return '            Text("$t").padding(${n.padding}).background(Color(hex: "$b")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+      }
+    }).join('\\n');
+    return '''import SwiftUI
+struct VisualScreen: View {
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+$body
+                }.padding()
+            }
+            .navigationTitle("${screenTitle.replaceAll('"','\\"')}")
+        }
+    }
+}
+''';
+  }
+
+  String _composeCode(){
+    final body=nodes.map((n){
+      final t=n.text.replaceAll('"','\\"');
+      switch(n.kind){
+        case 'heading': return '        Text("$t", fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold)';
+        case 'text': return '        Text("$t", fontSize = ${n.size}.sp)';
+        case 'button': return '        Button(onClick = {}) { Text("$t") }';
+        case 'image': return '        // Add image asset for: $t';
+        case 'input': return '        OutlinedTextField(value = "", onValueChange = {}, label = { Text("$t") })';
+        case 'divider': return '        HorizontalDivider()';
+        default: return '        Card { Text("$t", modifier = Modifier.padding(${n.padding}.dp)) }';
+      }
+    }).join('\\n');
+    return '''// Jetpack Compose screen. Add the standard Compose UI imports.
+@Composable
+fun VisualScreen() {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+$body
+    }
+}
+''';
+  }
+
+  String _generate()=>switch(target){0=>_flutterCode(),1=>_htmlCode(),2=>_reactCode(),3=>_vueCode(),4=>_swiftCode(),_=>_composeCode()};
   void _export()=>Navigator.of(context).pop(VisualBuilderExport(fileName:fileName,language:language,source:_generate()));
 
   Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
