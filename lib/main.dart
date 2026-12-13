@@ -10925,6 +10925,12 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
 
   void _refreshEditorAssist() {
     if (!mounted) return;
+    final workspaceKey = '${widget.projectUri}|'
+        '${widget.tab.language}|'
+        '${widget.tab.fileUri ?? ''}';
+    if (_workspaceCompletionIndexKey != workspaceKey) {
+      _workspaceCompletionCandidates = const <String>[];
+    }
     final controller = widget.tab.controller;
     final source = controller.text;
     final selection = controller.selection;
