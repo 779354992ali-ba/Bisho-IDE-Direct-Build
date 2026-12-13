@@ -10773,9 +10773,8 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       _refreshEditorAssist();
     }
     if (_languageServer.isRunning && workspaceContextChanged) {
-      if (oldWidget.projectUri != widget.projectUri) {
-        unawaited(_stopLanguageIntelligence());
-      } else if (oldWidget.tab.language != widget.tab.language) {
+      if (oldWidget.tab.language != widget.tab.language &&
+          oldWidget.projectUri == widget.projectUri) {
         unawaited(_restartLanguageServerForLanguageChange());
       } else {
         unawaited(_switchLanguageServerDocument(oldWidget));
