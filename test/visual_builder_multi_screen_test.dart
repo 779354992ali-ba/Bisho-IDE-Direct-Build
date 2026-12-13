@@ -90,7 +90,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    const targets = <(int, String, String)>[
+    const targets = <(int, String, String, String)>[
       (1, 'HTML / CSS', 'showScreen(', 'index.html'),
       (2, 'React', 'setActiveScreen', 'package.json'),
       (3, 'Vue 3', 'activeScreen =', 'package.json'),
