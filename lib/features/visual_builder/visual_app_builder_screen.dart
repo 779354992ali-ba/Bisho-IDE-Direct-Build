@@ -30,7 +30,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int? selectedId;
   bool phone=true, showGrid=true;
   String screenTitle='شاشتي الجديدة';
-  _Node? get selected=>nodes.where((n)=>n.id==selectedId).firstOrNull;
+  _Node? get selected { for (final n in nodes) { if (n.id == selectedId) return n; } return null; }
 
   @override void initState(){
     super.initState();
@@ -46,10 +46,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _snapshot();
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','divider':'','spacer':''};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
-    setState(()=>{nodes.add(n);selectedId=n.id;});
+    setState(() { nodes.add(n); selectedId=n.id; });
   }
-  void _delete(){if(selected==null)return;_snapshot();setState(()=>{nodes.removeWhere((n)=>n.id==selectedId);selectedId=nodes.isEmpty?null:nodes.last.id;});}
-  void _move(int delta){final i=nodes.indexWhere((n)=>n.id==selectedId);if(i<0||i+delta<0||i+delta>=nodes.length)return;_snapshot();setState(()=>{final n=nodes.removeAt(i);nodes.insert(i+delta,n);});}
+  void _delete(){if(selected==null)return;_snapshot();setState(() { nodes.removeWhere((n)=>n.id==selectedId); selectedId=nodes.isEmpty?null:nodes.last.id; });}
+  void _move(int delta){final i=nodes.indexWhere((n)=>n.id==selectedId);if(i<0||i+delta<0||i+delta>=nodes.length)return;_snapshot();setState(() { final n=nodes.removeAt(i); nodes.insert(i+delta,n); });}
   String get language=>target==0?'Dart':target==1?'HTML':'JavaScript';
   String get fileName=>target==0?'visual_screen.dart':target==1?'index.html':'App.jsx';
   String _hex(int c)=>'#'+(c&0xFFFFFF).toRadixString(16).padLeft(6,'0');
