@@ -196,18 +196,34 @@ internal class LanguageServerPackageInstaller(
                 throw IllegalStateException("تعذر تفعيل ملفات خادم اللغة بعد فكها.")
             }
 
+            val smokeResult = try {
+                runtimeHost.verifyLanguageServerPackage(metadata)
+            } catch (error: Exception) {
+                target.deleteRecursively()
+                if (hadTarget && previous.exists()) previous.renameTo(target)
+                throw error
+            }
+
             val activeVersion = File(serverBase, ".active-version")
             val activeTemp = File(serverBase, ".active-version.tmp")
+            val activeBackup = File(serverBase, ".active-version.previous")
+            val hadActiveMarker = activeVersion.exists()
             try {
                 serverBase.mkdirs()
-                activeTemp.writeText(metadata.version, Charsets.UTF_8)
-                if (activeVersion.exists() && !activeVersion.delete()) {
-                    throw IllegalStateException("تعذر تحديث مؤشر إصدار خادم اللغة.")
+                if (activeBackup.exists() && !activeBackup.delete()) {
+                    throw IllegalStateException("تعذر تنظيف مؤشر الإصدار الاحتياطي.")
                 }
+                if (hadActiveMarker && !activeVersion.renameTo(activeBackup)) {
+                    throw IllegalStateException("تعذر حفظ مؤشر الإصدار السابق.")
+                }
+                activeTemp.writeText(metadata.version, Charsets.UTF_8)
                 if (!activeTemp.renameTo(activeVersion)) {
                     throw IllegalStateException("تعذر تفعيل إصدار خادم اللغة.")
                 }
+                if (activeBackup.exists()) activeBackup.delete()
             } catch (error: Exception) {
+                if (activeVersion.exists()) activeVersion.delete()
+                if (hadActiveMarker && activeBackup.exists()) activeBackup.renameTo(activeVersion)
                 target.deleteRecursively()
                 if (hadTarget && previous.exists()) previous.renameTo(target)
                 throw error
@@ -220,6 +236,7 @@ internal class LanguageServerPackageInstaller(
                 "executable" to metadata.executable,
                 "expandedBytes" to expanded,
                 "entries" to entryCount,
+                "smokeTest" to smokeResult,
                 "message" to "تم التحقق من حزمة خادم اللغة وتثبيتها داخل محرك Alpine الحالي."
             )
         } catch (error: Exception) {
