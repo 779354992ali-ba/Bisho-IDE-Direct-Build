@@ -3,7 +3,7 @@ name: Build optional LSP packages (ARM64 Alpine, no APK)
 on:
   pull_request:
     branches:
-      - feat/on-demand-language-intelligence
+      - feature/runtime-packs-eight-language-rollout
     paths:
       - ".github/workflows/build-language-server-packs-arm64.yml"
       - "tools/language_server_packs/**"
