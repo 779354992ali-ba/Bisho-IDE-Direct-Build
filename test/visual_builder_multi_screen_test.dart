@@ -155,8 +155,8 @@ void main() {
     await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
 
-    final handle = find.byTooltip('اسحب لإعادة الترتيب');
-    expect(handle, findsOneWidget);
+    final handle = find.byTooltip('اسحب لإعادة الترتيب').first;
+    expect(find.byTooltip('اسحب لإعادة الترتيب'), findsNWidgets(3));
     await tester.dragFrom(
       tester.getCenter(handle),
       tester.getCenter(find.text('ابدأ الآن')),
