@@ -102,19 +102,23 @@ internal class LanguageServerProcessManager(
         }
         // Reuse the validated existing PRoot mounts, user identity and runtime PATH.
         val config = runtimeHost.terminalPtyConfig(workspacePath, workingDirectory)
-        val executable = config["executable"] as? String
-            ?: throw IllegalStateException("مشغل PRoot غير متاح.")
-        val arguments = (config["arguments"] as? List<*>)?.map { it.toString() }?.toMutableList()
-            ?: throw IllegalStateException("وسائط PRoot غير متاحة.")
-        if (arguments.size < 4 || arguments.takeLast(4) != listOf("-w", workingDirectory, "/bin/sh", "-i")) {
-            throw IllegalStateException("تعذر التحقق من أمر تشغيل خادم اللغة.")
-        }
-        repeat(4) { arguments.removeAt(arguments.lastIndex) }
         val sessionTempDir = config["sessionTempDir"] as? String
             ?: throw IllegalStateException("مجلد جلسة خادم اللغة غير متاح.")
+        fun rejectSetup(message: String): Nothing {
+            try { runtimeHost.cleanupTerminalPty(sessionTempDir) } catch (_: Exception) { }
+            throw IllegalStateException(message)
+        }
+        val executable = config["executable"] as? String
+            ?: rejectSetup("مشغل PRoot غير متاح.")
+        val arguments = (config["arguments"] as? List<*>)?.map { it.toString() }?.toMutableList()
+            ?: rejectSetup("وسائط PRoot غير متاحة.")
+        if (arguments.size < 4 || arguments.takeLast(4) != listOf("-w", workingDirectory, "/bin/sh", "-i")) {
+            rejectSetup("تعذر التحقق من أمر تشغيل خادم اللغة.")
+        }
+        repeat(4) { arguments.removeAt(arguments.lastIndex) }
         val environment = (config["environment"] as? Map<*, *>)?.entries?.associate {
             it.key.toString() to it.value.toString()
-        }?.toMutableMap() ?: throw IllegalStateException("بيئة تشغيل PRoot غير متاحة.")
+        }?.toMutableMap() ?: rejectSetup("بيئة تشغيل PRoot غير متاحة.")
         when (serverId) {
             "pyright", "typescript-language-server" ->
                 environment["NODE_OPTIONS"] = "--max-old-space-size=384"
@@ -252,7 +256,8 @@ internal class LanguageServerProcessManager(
                     val count = stream.read(buffer)
                     if (count < 0) break
                     if (count == 0) continue
-                    sessions[sessionId]?.lastActivityMillis?.set(System.currentTimeMillis())
+                    // Only editor-to-server traffic counts as activity. Background
+                    // diagnostics/log output must not keep an unused server alive.
                     emit(mapOf(
                         "sessionId" to sessionId,
                         "type" to channel,
