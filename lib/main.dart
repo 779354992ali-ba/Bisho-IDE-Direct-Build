@@ -636,6 +636,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   bool isRestoring = false;
   bool explorerVisible = true;
   final Set<String> _openingProjectFileUris = <String>{};
+  final ValueNotifier<EditorTab?> _fullScreenEditorTab =
+      ValueNotifier<EditorTab?>(null);
   bool _editorFullScreen = false;
   String? _splitTabId;
   bool _terminalFullScreen = false;
@@ -10755,8 +10757,6 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   bool _showMinimap = true;
   late bool _explorerVisible;
   double _explorerDragDelta = 0;
-  final ValueNotifier<EditorTab?> _fullScreenEditorTab =
-      ValueNotifier<EditorTab?>(null);
   Timer? _editorAssistTimer;
   List<String> _workspaceCompletionCandidates = const <String>[];
   String? _workspaceCompletionIndexKey;
