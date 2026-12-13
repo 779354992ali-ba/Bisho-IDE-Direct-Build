@@ -235,7 +235,10 @@ internal class LanguageServerProcessManager(
 
     @Synchronized
     fun stop(sessionId: String): Boolean {
-        val session = sessions.remove(sessionId) ?: return true
+        // Keep the session registered until the process has actually exited.
+        // Runtime-pack removal consults this map, so removing it before the
+        // asynchronous destroy/wait completed could delete binaries still in use.
+        val session = sessions[sessionId] ?: return true
         if (!session.closed.compareAndSet(false, true)) return true
         session.idleTask?.cancel(false)
         try { session.process.outputStream.close() } catch (_: Exception) { }
@@ -249,7 +252,10 @@ internal class LanguageServerProcessManager(
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
                 session.process.destroyForcibly()
+                try { session.process.waitFor(1500, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                catch (_: InterruptedException) { Thread.currentThread().interrupt() }
             } finally {
+                sessions.remove(sessionId, session)
                 try { runtimeHost.cleanupTerminalPty(session.sessionTempDir) } catch (_: Exception) { }
             }
         }
