@@ -121,9 +121,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   const VisualScreen${page.id}({super.key});
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('$title')),
-    body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+    body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
 $body
-    ])),
+    ])))),
   );
 }''';
     }).join('\n\n');
@@ -246,7 +246,8 @@ button,input{font:inherit}
     var body: some View {
         ScrollView { VStack(alignment: .leading, spacing: 12) {
 $body
-        }.padding() }
+        }.padding().frame(maxWidth: 768) }
+        .frame(maxWidth: .infinity)
         .navigationTitle("${page.title.replaceAll('"','\\\\"')}")
     }
 }''';
@@ -289,6 +290,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -296,10 +298,12 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun VisualScreen() {
     var activeScreen by remember { mutableIntStateOf(${all.first.id}) }
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        when (activeScreen) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (activeScreen) {
 $branches
-            else -> { Text("الشاشة غير موجودة") }
+                else -> { Text("الشاشة غير موجودة") }
+            }
         }
     }
 }
