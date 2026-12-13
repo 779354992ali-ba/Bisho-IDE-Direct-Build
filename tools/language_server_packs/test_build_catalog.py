@@ -67,7 +67,8 @@ class BuildCatalogTests(unittest.TestCase):
 
     def test_rejects_wrong_archive_digest(self):
         path = self.assets["pyright"]
-        path.write_bytes(b"tampered")
+        original_size = path.stat().st_size
+        path.write_bytes(b"x" * original_size)
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
             assemble_catalog(self.root, self.tag)
 
