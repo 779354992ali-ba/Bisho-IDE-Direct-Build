@@ -223,12 +223,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final title=_dEsc(page.title);
       return '''class VisualScreen${page.id} extends StatelessWidget {
   const VisualScreen${page.id}({super.key});
-  @override Widget build(BuildContext context) => Scaffold(
+  @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('$title')),
     body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
 $body
     ])))),
-  );
+  ));
 }''';
     }).join('\n\n');
     return '''
@@ -554,6 +554,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -565,13 +567,15 @@ import coil.compose.AsyncImage
 fun VisualScreen() {
     var activeScreen by remember { mutableIntStateOf(${all.first.id}) }
 $inputs
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+      Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
             when (activeScreen) {
 $branches
                 else -> { Text("الشاشة غير موجودة") }
             }
         }
+      }
     }
 }
 ''';
