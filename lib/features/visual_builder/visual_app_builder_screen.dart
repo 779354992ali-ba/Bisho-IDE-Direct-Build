@@ -654,6 +654,7 @@ class MainActivity : ComponentActivity() {
 
   Future<void> _saveDesign() async {
     final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
     _syncActivePage();
     await prefs.setString('bisho_visual_builder_draft',jsonEncode({
       'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
@@ -665,6 +666,7 @@ class MainActivity : ComponentActivity() {
 
   Future<void> _loadDesign() async {
     final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
     final raw=prefs.getString('bisho_visual_builder_draft');
     if(raw==null){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تصميم محفوظ بعد.')));return;}
     try{
@@ -702,10 +704,11 @@ class MainActivity : ComponentActivity() {
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:const Text('حفظ'))],
     ));
     controller.dispose();
-    if(name==null||name.isEmpty)return;
+    if(!mounted||name==null||name.isEmpty)return;
     final chosen=selectedIds.isEmpty?nodes.where((n)=>n.id==selectedId).toList():nodes.where((n)=>selectedIds.contains(n.id)).toList();
     if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
     final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
     final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
     all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList()});
     await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
@@ -723,7 +726,7 @@ class MainActivity : ComponentActivity() {
         child:Text((entry as Map)['name']?.toString()??'مكوّن محفوظ'),
       )).toList(),
     ));
-    if(choice==null)return;
+    if(!mounted||choice==null)return;
     final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
     _snapshot();
     setState((){
@@ -775,7 +778,7 @@ class MainActivity : ComponentActivity() {
         ],
       ));
     });
-    if(result==null||result.isEmpty)return;
+    if(!mounted||result==null||result.isEmpty)return;
     final ordered=result.where((stroke)=>stroke.length>1).toList()
       ..sort((a,b)=>a.map((p)=>p.dy).reduce((x,y)=>x<y?x:y).compareTo(b.map((p)=>p.dy).reduce((x,y)=>x<y?x:y)));
     _snapshot();
