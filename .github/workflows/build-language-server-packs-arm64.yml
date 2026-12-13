@@ -67,11 +67,15 @@ jobs:
               cat > "$PYRIGHT/bin/pyright-langserver" <<'"'"'WRAPPER'"'"'
           #!/bin/sh
           HERE="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+          if [ "${1-}" = "--version" ]; then
+            exec node "$HERE/node_modules/pyright/index.js" --version
+          fi
           exec node "$HERE/node_modules/pyright/langserver.index.js" "$@"
           WRAPPER
               chmod 755 "$PYRIGHT/bin/pyright-langserver"
               rm -rf "$PYRIGHT/node_modules/.bin"
               test -s "$PYRIGHT/node_modules/pyright/langserver.index.js"
+              "$PYRIGHT/bin/pyright-langserver" --version
               python3 tools/language_server_packs/package_language_server.py \
                 --package-id pyright --version "$PYRIGHT_VERSION" \
                 --staging-dir "$PYRIGHT" --release-tag "$RELEASE_TAG" \
@@ -93,6 +97,7 @@ jobs:
               chmod 755 "$TYPESCRIPT/bin/typescript-language-server"
               rm -rf "$TYPESCRIPT/node_modules/.bin"
               test -s "$TYPESCRIPT/node_modules/typescript-language-server/lib/cli.mjs"
+              "$TYPESCRIPT/bin/typescript-language-server" --version
               python3 tools/language_server_packs/package_language_server.py \
                 --package-id typescript-language-server --version "$TYPESCRIPT_VERSION" \
                 --staging-dir "$TYPESCRIPT" --release-tag "$RELEASE_TAG" \
