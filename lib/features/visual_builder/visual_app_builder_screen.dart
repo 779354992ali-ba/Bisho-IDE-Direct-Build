@@ -260,6 +260,7 @@ extension Color {
         self.init(.sRGB, red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255, opacity: 1)
     }
 }
+@main
 struct VisualApp: App {
     var body: some Scene { WindowGroup { NavigationStack { VisualScreen${all.first.id}() } } }
 }
