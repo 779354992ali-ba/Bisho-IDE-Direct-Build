@@ -184,7 +184,7 @@ $screenCode
     if(n.kind=='nav')return '<nav style="display:flex;justify-content:space-around;align-items:center;padding:14px;background:#F8FAFC;border-top:1px solid #E2E8F0;margin:'+gap+'px 0">'+n.text.split('|').map((label)=>'<span>'+_esc(label)+'</span>').join('')+'</nav>';
     if(n.kind=='heading')return '<h1 style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</h1>';
     if(n.kind=='text')return '<p style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;line-height:1.6;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</p>';
-    if(n.kind=='button')return n.actionTargetPageId==null?'<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</button>':'<button onclick="showScreen('+n.actionTargetPageId.toString()+')" style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>';
+    if(n.kind=='button')return n.actionTargetPageId==null?'<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</button>':'<button onclick="showScreen('+n.actionTargetPageId.toString()+')" style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:'+r+'px;margin:'+gap+'px 0">';
     if(n.kind=='card')return '<article style="padding:'+p+'px;border-radius:'+r+'px;background:#F1F5F9;color:'+c+';font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</article>';
     if(n.kind=='input')return '<input placeholder="'+t+'" style="width:100%;padding:12px;border:1px solid #CBD5E1;border-radius:'+r+'px;margin:'+gap+'px 0">';
@@ -280,7 +280,7 @@ button,input{font:inherit}
       }).join('\n');
       return '''struct VisualScreen${page.id}: View {
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 12) {
+        ScrollView { VStack(alignment: .leading, spacing: ${spacing}) {
 $body
         }.padding().frame(maxWidth: 768) }
         .frame(maxWidth: .infinity)
@@ -338,7 +338,7 @@ import androidx.compose.ui.unit.sp
 fun VisualScreen() {
     var activeScreen by remember { mutableIntStateOf(${all.first.id}) }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(${spacing}.dp)) {
             when (activeScreen) {
 $branches
                 else -> { Text("الشاشة غير موجودة") }
