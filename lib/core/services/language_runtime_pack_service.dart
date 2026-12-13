@@ -209,13 +209,63 @@ class LanguageRuntimePackService {
       }
 
       final sizeValue = archiveMeta['size_bytes'];
-      if (sizeValue is! num) {
+      if (sizeValue is! int) {
         throw const FormatException('حجم الأرشيف غير صالح.');
       }
-      final total = sizeValue.toInt();
+      final total = sizeValue;
       if (total <= 0 ||
           total > _maxArchiveBytes ||
-          !RegExp(r'^[a-f0-9]{64}
+          !RegExp(r'^[a-f0-9]{64}$').hasMatch(expectedSha)) {
+        throw const FormatException('حجم الأرشيف أو SHA-256 غير صالح.');
+      }
+
+      final declaredExpanded = archiveMeta['expanded_size_bytes'];
+      if (declaredExpanded != null &&
+          (declaredExpanded is! int ||
+              declaredExpanded <= 0 ||
+              declaredExpanded > 3 * 1024 * 1024 * 1024)) {
+        throw const FormatException('الحجم المفكوك المعلن في Manifest غير صالح.');
+      }
+      final requiredBytes = RuntimePackStorageBudget.requiredBytes(
+        downloadBytes: total,
+        expandedBytes: declaredExpanded as int?,
+      );
+      final storage = await _channel.invokeMapMethod<Object?, Object?>(
+        'runtimePackStorage',
+      );
+      final availableValue = storage?['availableBytes'];
+      final inodeValue = storage?['availableInodes'];
+      if (availableValue is! num || inodeValue is! num) {
+        throw StateError('تعذر قراءة المساحة الداخلية المتاحة قبل تنزيل الحزمة.');
+      }
+      final availableBytes = availableValue.toInt();
+      final availableInodes = inodeValue.toInt();
+      if (availableBytes < requiredBytes) {
+        throw StateError(
+          'المساحة غير كافية لتثبيت $runtimeId. '
+          'التنزيل: ${RuntimePackStorageBudget.formatBytes(total)}؛ '
+          'المساحة المطلوبة مع فك الضغط والاحتياطي: '
+          '${RuntimePackStorageBudget.formatBytes(requiredBytes)}؛ '
+          'المتاح: ${RuntimePackStorageBudget.formatBytes(availableBytes)}. '
+          'حرّر مساحة داخلية ثم أعد المحاولة.',
+        );
+      }
+      if (availableInodes < RuntimePackStorageBudget.minimumAvailableInodes) {
+        throw StateError(
+          'عدد موارد الملفات المتاحة منخفض جداً لتثبيت $runtimeId '
+          '($availableInodes متاح؛ المطلوب احتياطياً '
+          '${RuntimePackStorageBudget.minimumAvailableInodes}).',
+        );
+      }
+      onProgress?.call(
+        'المساحة كافية: التنزيل ${RuntimePackStorageBudget.formatBytes(total)}، '
+        'المطلوب إجمالاً ${RuntimePackStorageBudget.formatBytes(requiredBytes)}، '
+        'المتاح ${RuntimePackStorageBudget.formatBytes(availableBytes)}.',
+        0,
+        total,
+      );
+
+      final fileName = archiveUrl.pathSegments.last;
       if (fileName.isEmpty ||
           fileName.contains('/') ||
           fileName.contains('..')) {
