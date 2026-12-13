@@ -48,6 +48,8 @@
 - The native bridge exposes explicit install/update/verify operations. Package replacement is serialized against server startup and refused while that same server process is active. The LSP process manager launches optional servers only from the active version marker and fixed executable paths, never by resolving an arbitrary command from PATH.
 - Added a Dart download service that checks required runtime packs before downloading, validates the immutable catalog, performs byte/inode preflight, streams to a temporary file, verifies SHA-256, and only then calls the native installer. Cancellation closes the active HTTP client; native extraction is not advertised as cancellable.
 - Added a dedicated optional-server panel to the Language Runtimes screen. Each package is installed explicitly by the user; there is no background download or automatic server startup.
+- All five downloadable server profiles (Pyright, TypeScript Language Server, gopls, clangd, and rust-analyzer) are now consistently classified as optional packages, matching the installer and package panel; a regression test covers the full set.
+- The Dart manifest trust-boundary parser rejects actual NUL code units in smoke-test arguments (not merely the two-character text `\\x00`), with a focused regression test.
 - These are implementation capabilities, not proof of package availability: the immutable release catalog and the five ARM64 archives have not yet been published. Until real artifacts exist, install requests report the package as unavailable and no fabricated URL/hash is accepted.
 
 ## Optional language-server package contract (implemented; delivery still pending)
