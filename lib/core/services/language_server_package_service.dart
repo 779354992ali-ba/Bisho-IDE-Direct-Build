@@ -20,7 +20,7 @@ class LanguageServerPackageService {
   };
 
   static const _catalogUrl =
-      'https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/language-server-packs-latest/server-catalog.json';
+      'https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/latest/download/server-catalog.json';
   static const _channel = MethodChannel('com.bisho.ide/language_runtimes');
   static const _maxCatalogBytes = 256 * 1024;
   static const _maxArchiveBytes = 512 * 1024 * 1024;
