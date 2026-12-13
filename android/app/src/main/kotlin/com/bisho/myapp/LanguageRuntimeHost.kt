@@ -235,6 +235,36 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     }
 
 
+    /** Run the package's bounded manifest smoke test through the existing PRoot runtime. */
+    fun verifyLanguageServerPackage(
+        metadata: LanguageServerPackageMetadata
+    ): Map<String, Any> {
+        val executable = File(root, metadata.executable.removePrefix("/")).canonicalFile
+        if (!executable.path.startsWith(root.path + File.separator) ||
+            !executable.isFile || !executable.canExecute()) {
+            throw SecurityException("ملف خادم اللغة غير موجود أو غير قابل للتنفيذ.")
+        }
+        val command = buildString {
+            append(quote(metadata.executable))
+            metadata.smokeArguments.forEach { argument ->
+                append(" ").append(quote(argument))
+            }
+        }
+        val timeoutMinutes = maxOf(1L, (15L + 59L) / 60L)
+        val result = run(command, timeoutMinutes, ensureApkState = false)
+        if (result.first != 0) {
+            throw IllegalStateException(
+                "فشل اختبار تشغيل خادم ${metadata.packageId} داخل Alpine " +
+                    "(رمز ${result.first}). ${result.second.takeLast(2000)}"
+            )
+        }
+        return mapOf(
+            "success" to true,
+            "exitCode" to result.first,
+            "output" to result.second.takeLast(2000)
+        )
+    }
+
     fun manage(id: String, action: String): Map<String, Any> {
         val spec = specs[id] ?: throw IllegalArgumentException("هذا المحرك غير متاح حالياً على ARM64.")
         if (!rootfsInstalled()) throw IllegalStateException("يجب تجهيز بيئة محركات اللغات أولاً.")
