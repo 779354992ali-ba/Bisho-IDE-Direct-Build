@@ -60,7 +60,7 @@ def assemble_catalog(input_dir: Path, release_tag: str) -> dict:
             or uri.password is not None
             or uri.query
             or uri.fragment
-            or not re.fullmatch(re.escape(expected_prefix) + r"[A-Za-z0-9._+-]+\\.tar\\.gz", uri.path)
+            or not re.fullmatch(re.escape(expected_prefix) + r"[A-Za-z0-9._+-]+\.tar\.gz", uri.path)
         ):
             raise ValueError(f"archive is not pinned to this release: {package_id}")
 
