@@ -49,4 +49,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('منتج مميز · 49 ر.س'), findsOneWidget);
   });
+  testWidgets('Flutter export contains every screen and cross-screen routes', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Future<VisualBuilderExport?>? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () {
+            exported = Navigator.of(context).push<VisualBuilderExport>(
+              MaterialPageRoute(builder: (_) => const VisualAppBuilderScreen()),
+            );
+          },
+          child: const Text('فتح المصمم'),
+        ),
+      )),
+    ));
+    await tester.tap(find.text('فتح المصمم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('قوالب جاهزة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    final result = await exported;
+    expect(result, isNotNull);
+    expect(result!.language, 'Dart');
+    expect(RegExp(r'class VisualScreen\\d+').allMatches(result.source).length, 3);
+    expect(result.source, contains('Navigator.of(context).push'));
+  });
+
 }
