@@ -216,6 +216,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout repository for GitHub release creation
+        uses: actions/checkout@v5
+
       - name: Download validated ARM64 package candidate
         uses: actions/download-artifact@v5
         with:
