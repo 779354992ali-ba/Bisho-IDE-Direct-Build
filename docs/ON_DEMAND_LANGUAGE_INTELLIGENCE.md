@@ -40,12 +40,20 @@
 - LSP formatting edits are validated before touching the editor: malformed positions, out-of-range UTF-16 offsets, and overlapping or duplicate edits are rejected as a whole rather than clamped or partially applied. The validation is covered by focused unit tests.
 - Unit tests cover UTF-8 lengths, partial frames, concatenated frames, frame-size limits, catalog selection, resource policy, and LSP diagnostic version/position validation. The no-APK static validation workflow runs Flutter analysis and tests only.
 
-## Remaining work before this is user-ready
+## Remaining release gates (not represented as completed)
 
-1. Add the verified optional package manager with pinned versions, ARM64 checksums, accurate download-size/free-space checks, cancellation, shared storage, and safe uninstall.
-2. Validate Dart Analysis Server through the existing Dart runtime; validate optional servers individually only after their packages are available.
-3. Add integration tests for SAF URI mapping, unopened-file loading, rollback, and editor-buffer synchronization; synchronize successful WorkspaceEdit results back to open LSP documents; validate cross-file navigation and UTF-16 cursor placement on a real Android SAF provider. Validate the new bounded workspace completion index on device-sized SAF projects.
-4. Run static analysis and unit tests, then the final Android build and real ARM64 device tests only after all development work is complete.
+The editor-side implementation, SAF WorkspaceEdit transaction, bounded workspace index, process lifecycle guards, and no-APK validation are implemented in this branch. The following are separate release gates and must not be claimed as complete until their artifacts or device evidence exist:
+
+1. **Optional language-server package delivery:** publish pinned, ARM64-compatible Pyright, TypeScript Language Server, gopls, clangd, and rust-analyzer packages with verified checksums and measured archive/expanded sizes. The runtime-pack manager currently manages the 20 language runtime packs; it does not yet publish or install these six server packages. No server package is installed automatically.
+2. **End-to-end server verification:** test Dart Analysis Server against the installed Dart runtime first, then each optional server only after its signed/pinned package is published. Verify initialize, document sync, diagnostics, completion, hover, signature help, definition, references, rename, and formatting against real server processes.
+3. **Android SAF/device verification:** exercise nested project files, unopened-file WorkspaceEdits, rollback behavior, open-buffer synchronization, cross-file navigation, and UTF-16 cursor placement against the target Android SAF provider and ARM64 phone. Unit tests and static CI do not replace this device test.
+4. **Final release:** after the above gates, run the final APK build and install/launch validation on ARM64. No APK build is part of the current development validation.
+
+## Latest process-lifecycle hardening
+
+- A stopping LSP session remains registered as an active runtime dependency until its process has actually exited. This closes the window in which a runtime pack could be removed while the process was still terminating.
+- Session cleanup is idempotent across the process-exit watcher and explicit-stop waiter, so the temporary PRoot session directory is cleaned at most once even when both paths complete concurrently.
+- Runtime-pack removal, process start, and executable probing are serialized at the native process-manager boundary.
 
 ## Important boundary
 
