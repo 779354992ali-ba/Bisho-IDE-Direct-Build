@@ -108,7 +108,9 @@ class LanguageServerPackagerTests(unittest.TestCase):
     def test_rejects_invalid_source_and_nul_smoke_argument(self):
         files, expanded = PACKAGER.inventory(self.stage)
         archive = self.root / "package.tar.gz"
-        PACKAGER.deterministic_archive(self.stage, files, archive)
+        PACKAGER.deterministic_archive(
+            self.stage, files, archive, "opt/bisho/language-servers/pyright/1.1.400"
+        )
         with self.assertRaisesRegex(ValueError, "source"):
             PACKAGER.build_manifest(
                 self.args(source="https://user@example.com/source?token=secret"),
