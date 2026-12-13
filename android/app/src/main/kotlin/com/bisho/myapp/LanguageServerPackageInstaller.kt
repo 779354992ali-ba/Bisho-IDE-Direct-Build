@@ -25,11 +25,11 @@ internal class LanguageServerPackageInstaller(
         private const val SAFETY_RESERVE_INODES = 4096L
     }
 
-    fun install(archivePath: String, manifestJson: String): Map<String, Any> {
+    fun install(archivePath: String, manifestJson: String, expectedPackageId: String): Map<String, Any> {
         if (!runtimeHost.rootfsInstalled()) {
             throw IllegalStateException("يجب تجهيز محرك Alpine الحالي أولاً.")
         }
-        val metadata = LanguageServerPackagePolicy.parse(manifestJson)
+        val metadata = LanguageServerPackagePolicy.parse(manifestJson, expectedPackageId)
         for (dependency in metadata.runtimeDependencies) {
             if (!runtimeHost.isRuntimePackInstalled(dependency)) {
                 throw IllegalStateException(
