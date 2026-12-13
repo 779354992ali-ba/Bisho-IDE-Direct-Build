@@ -28,6 +28,10 @@ class LanguageServerPackageService {
   HttpClient? _activeClient;
   bool _operationActive = false;
   bool _cancelRequested = false;
+  bool _nativeInstallActive = false;
+
+  /// Native extraction/activation is atomic and cannot be cancelled mid-flight.
+  bool get canCancel => _activeClient != null && !_nativeInstallActive;
 
   Future<Map<Object?, Object?>> manage(
     String packageId,
@@ -212,6 +216,7 @@ class LanguageServerPackageService {
       }
       _throwIfCancelled();
       await partial.rename(archive.path);
+      _nativeInstallActive = true;
       onProgress?.call('تثبيت حزمة $packageId داخل محرك Linux الحالي...', total, total);
       final result = await _channel.invokeMapMethod<Object?, Object?>(
         'manageLanguageServerPack',
@@ -228,6 +233,7 @@ class LanguageServerPackageService {
       return result ?? const <Object?, Object?>{};
     } finally {
       if (identical(_activeClient, client)) _activeClient = null;
+      _nativeInstallActive = false;
       client.close(force: true);
       if (partialFile != null && await partialFile.exists()) {
         await partialFile.delete();
@@ -239,6 +245,7 @@ class LanguageServerPackageService {
   }
 
   Future<void> cancel() async {
+    if (!canCancel) return;
     _cancelRequested = true;
     _activeClient?.close(force: true);
   }
