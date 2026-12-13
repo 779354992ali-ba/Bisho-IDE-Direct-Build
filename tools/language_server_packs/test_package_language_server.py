@@ -69,9 +69,13 @@ class LanguageServerPackagerTests(unittest.TestCase):
         files, expanded = PACKAGER.inventory(self.stage)
         first = self.root / "first.tar.gz"
         second = self.root / "second.tar.gz"
-        PACKAGER.deterministic_archive(self.stage, files, first)
-        PACKAGER.deterministic_archive(self.stage, files, second)
+        PACKAGER.deterministic_archive(self.stage, files, first, "opt/bisho/language-servers/pyright/1.1.400")
+        PACKAGER.deterministic_archive(self.stage, files, second, "opt/bisho/language-servers/pyright/1.1.400")
         self.assertEqual(first.read_bytes(), second.read_bytes())
+        import tarfile
+        with tarfile.open(first, "r:gz") as packaged:
+            names = packaged.getnames()
+        self.assertIn("opt/bisho/language-servers/pyright/1.1.400/bin/pyright-langserver", names)
 
         manifest = PACKAGER.build_manifest(self.args(), first, expanded)
         self.assertEqual(manifest["package_id"], "pyright")
@@ -89,7 +93,7 @@ class LanguageServerPackagerTests(unittest.TestCase):
     def test_rejects_wrong_executable_path_and_unpinned_release(self):
         files, expanded = PACKAGER.inventory(self.stage)
         archive = self.root / "package.tar.gz"
-        PACKAGER.deterministic_archive(self.stage, files, archive)
+        PACKAGER.deterministic_archive(self.stage, files, archive, "opt/bisho/language-servers/pyright/1.1.400")
         with self.assertRaisesRegex(ValueError, "executable path"):
             PACKAGER.build_manifest(
                 self.args(server_path="bin/not-pyright"), archive, expanded
