@@ -302,27 +302,37 @@ $screenCode
     final common='boxSizing:"border-box",maxWidth:"100%",width:"$width",padding:${n.padding},borderRadius:${n.radius},fontFamily:${jsonEncode(n.fontFamily)}';
     String child;
     switch(n.kind){
+        break;
       case 'nav':
         final labels=jsonEncode(n.text.split('|'));
         final ids=jsonEncode((exportPages??pages).map((page)=>page.id).toList());
         child='<nav style={{display:"flex",justifyContent:"space-around",width:"100%",background:"#F8FAFC"}}>{${labels}.map((label,index)=><button key={index} onClick={() => index < ${ids}.length && setActiveScreen(${ids}[index])} style={{border:0,background:"transparent",padding:8}}>{label}</button>)}</nav>';
+        break;
       case 'heading':
         child='<h1 style={{${common},fontSize:${n.size},color:"$color",fontWeight:800,margin:0}}>{${text}}</h1>';
+        break;
       case 'text':
         child='<p style={{${common},fontSize:${n.size},lineHeight:1.6,color:"$color",margin:0}}>{${text}}</p>';
+        break;
       case 'button':
         final click=n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
         child='<button${click} style={{${common},background:"$background",color:"$color",border:0,cursor:"pointer"}}>{${text}}</button>';
+        break;
       case 'image':
         child='<img src={${text}} alt="" style={{${common},display:"block",height:${n.height==0?170:n.height},objectFit:"cover"}} />';
+        break;
       case 'card':
         child='<article style={{${common},background:"$background",color:"$color"}}>{${text}}</article>';
+        break;
       case 'input':
         child='<input placeholder={${text}} style={{${common},border:"1px solid #CBD5E1"}} />';
+        break;
       case 'icon':
         child='<span style={{${common},fontSize:30,color:"$color"}}>★</span>';
+        break;
       case 'divider':
         child='<hr style={{${common},border:0,borderTop:"1px solid #CBD5E1"}} />';
+        break;
       default:
         child='<div style={{${common},height:18}} />';
     }
@@ -408,12 +418,16 @@ button,input{font:inherit}img{display:block}
         final font=_swiftEsc(n.fontFamily);
         String element;
         switch(n.kind){
+            break;
           case 'heading':
             element='Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$color")).fontDesign(.rounded)';
+            break;
           case 'text':
             element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color"))';
+            break;
           case 'button':
             element=n.actionTargetPageId==null?'Button("$t") {}':'NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}())';
+            break;
           case 'image':
             if(n.text.startsWith('data:image/')){
               final encoded=n.text.split(',').last;
@@ -421,10 +435,13 @@ button,input{font:inherit}img{display:block}
             }else{
               element='AsyncImage(url: URL(string: "$t")) { phase in if let image = phase.image { image.resizable().scaledToFill() } else { ProgressView() } }.frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
             }
+            break;
           case 'input':
             element='TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)';
+            break;
           case 'divider':
             element='Divider()';
+            break;
           case 'nav':
             final labels=n.text.split('|');
             final links=labels.asMap().entries.map((entry){
@@ -432,10 +449,13 @@ button,input{font:inherit}img{display:block}
               return target==null?'Text("${_swiftEsc(entry.value)}")':'NavigationLink("${_swiftEsc(entry.value)}", destination: VisualScreen${target.id}())';
             }).join(' , ');
             element='HStack(spacing: 12) { $links }.frame(maxWidth: .infinity).padding(8).background(Color(hex: "#F8FAFC"))';
+            break;
           case 'icon':
             element='Image(systemName: "star.fill").font(.system(size: 30)).foregroundColor(Color(hex: "$color"))';
+            break;
           case 'spacer':
             element='Color.clear.frame(height: 18)';
+            break;
           default:
             element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color")).padding(${n.padding}).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "$bg")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
         }
