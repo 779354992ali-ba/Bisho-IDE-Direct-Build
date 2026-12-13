@@ -511,7 +511,7 @@ $screenCode
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Card(modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color($background))) { Text("$text", modifier = Modifier.padding(${n.padding}.dp), color = Color($color), fontSize = ${n.size}.sp) } }';
         }
       }).join('\n');
-      return '                ${page.id} -> {\\n                    Text("${_kotlinEsc(page.title)}", style = MaterialTheme.typography.titleLarge)\\n$body\\n                }';
+      return '                ${page.id} -> {\n                    Text("${_kotlinEsc(page.title)}", style = MaterialTheme.typography.titleLarge)\n$body\n                }';
     }).join('\n');
     return '''package com.example.visualapp
 
