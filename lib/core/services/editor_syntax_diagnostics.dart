@@ -204,8 +204,16 @@ class EditorSyntaxDiagnostics {
       }
       if (ch == '"' || ch == "'" || ch == '`') {
         quote = ch;
-        tripleQuote = (language.toLowerCase() == 'python' &&
-            (ch == '"' || ch == "'") && next == ch && third == ch);
+        const bothQuoteTripleLanguages = <String>{'python', 'dart'};
+        const doubleQuoteTripleLanguages = <String>{
+          'kotlin', 'swift', 'java', 'c#', 'csharp',
+        };
+        final supportsTripleQuote =
+            bothQuoteTripleLanguages.contains(normalizedLanguage) ||
+            (ch == '"' &&
+                doubleQuoteTripleLanguages.contains(normalizedLanguage));
+        tripleQuote =
+            supportsTripleQuote && next == ch && third == ch;
         if (tripleQuote) i += 2;
         continue;
       }
