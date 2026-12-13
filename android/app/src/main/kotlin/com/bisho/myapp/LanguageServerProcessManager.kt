@@ -240,6 +240,17 @@ internal class LanguageServerProcessManager(
         return true
     }
 
+    /** Serialize package replacement with server start/stop for the same server ID. */
+    @Synchronized
+    fun <T> installPackageSafely(serverId: String, installAction: () -> T): T {
+        if (sessions.values.any { it.serverId == serverId && it.process.isAlive }) {
+            throw IllegalStateException(
+                "أوقف خادم $serverId قبل تحديث حزمته حتى لا تتغير ملفاته أثناء التشغيل."
+            )
+        }
+        return installAction()
+    }
+
     /**
      * Serialize runtime-pack removal with probes and server starts. A pack is
      * never removed while a live LSP process depends on it.
