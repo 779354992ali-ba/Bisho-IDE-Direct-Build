@@ -203,6 +203,21 @@ export default function App() {
       const Text('اضغط للإضافة أو اسحب إلى المعاينة',style:TextStyle(color:Colors.white54,fontSize:9)),
     ]));
   }
+  void _selectNode(_Node n){
+    setState(()=>selectedId=n.id);
+    if(MediaQuery.sizeOf(context).height<430){
+      showModalBottomSheet<void>(
+        context:context,
+        isScrollControlled:true,
+        backgroundColor:bg,
+        builder:(_)=>SizedBox(
+          height:280,
+          child:Padding(padding:const EdgeInsets.all(10),child:_properties()),
+        ),
+      );
+    }
+  }
+
   Widget _previewNode(_Node n){
     final c=Color(n.color);Widget child;
     switch(n.kind){
@@ -217,7 +232,7 @@ export default function App() {
       default:child=const SizedBox(height:18);
     }
     final active=n.id==selectedId;
-    return GestureDetector(onTap:()=>setState(()=>selectedId=n.id),child:Container(margin:const EdgeInsets.symmetric(vertical:3),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:child)),if(active)const Icon(Icons.drag_indicator,color:violet,size:16)])));
+    return GestureDetector(onTap:()=>_selectNode(n),child:Container(margin:const EdgeInsets.symmetric(vertical:3),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:child)),if(active)const Icon(Icons.drag_indicator,color:violet,size:16)])));
   }
   Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
     Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),child:Row(children:[const Icon(Icons.phone_iphone,color:cyan,size:17),const SizedBox(width:7),const Expanded(child:Text('المعاينة الفورية',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),IconButton(tooltip:'إطار الجهاز',onPressed:()=>setState(()=>phone=!phone),icon:Icon(phone?Icons.smartphone:Icons.crop_free,color:Colors.white70,size:18)),IconButton(tooltip:'شبكة المحاذاة',onPressed:()=>setState(()=>showGrid=!showGrid),icon:Icon(Icons.grid_4x4,color:showGrid?cyan:Colors.white38,size:18))])),
