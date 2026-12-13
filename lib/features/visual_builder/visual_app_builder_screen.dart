@@ -56,19 +56,13 @@ class _BuilderSnapshot {
     required this.activePageId,
     required this.nextPageId,
     required this.nextId,
-    required this.screenTitle,
     required this.selectedId,
     required this.selectedIds,
-    required this.target,
-    required this.devicePreset,
-    required this.showGrid,
   });
   final List<_BuilderPage> pages;
-  final int activePageId, nextPageId, nextId, target, devicePreset;
-  final String screenTitle;
+  final int activePageId, nextPageId, nextId;
   final int? selectedId;
   final Set<int> selectedIds;
-  final bool showGrid;
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
@@ -137,12 +131,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       activePageId:activePageId,
       nextPageId:nextPageId,
       nextId:nextId,
-      screenTitle:screenTitle,
       selectedId:selectedId,
       selectedIds:Set<int>.from(selectedIds),
-      target:target,
-      devicePreset:devicePreset,
-      showGrid:showGrid,
     );
   }
   void _snapshot(){
@@ -155,10 +145,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     activePageId=snapshot.activePageId;
     nextPageId=snapshot.nextPageId;
     nextId=snapshot.nextId;
-    screenTitle=snapshot.screenTitle;
-    target=snapshot.target;
-    devicePreset=snapshot.devicePreset;
-    showGrid=snapshot.showGrid;
     final active=pages.firstWhere((page)=>page.id==activePageId,orElse:()=>pages.first);
     activePageId=active.id;
     screenTitle=active.title;
