@@ -268,7 +268,7 @@ $screenCode
     else if(n.kind=='text') element='<p style="$common;font-size:${sz}px;color:$c;padding:${p}px;line-height:1.6;font-family:${_esc(n.fontFamily)},sans-serif;margin:0">$t</p>';
     else if(n.kind=='button'){
       final action=n.actionTargetPageId==null?'':' onclick="showScreen(${n.actionTargetPageId})"';
-      element='<button$action type="button" style="$common;background:$b;color:$c;border:0;border-radius:${r}px;padding:${p}px 20px;font-family:${_esc(n.fontFamily)},sans-serif">$t</button>';
+      element='<button$action type="button" style="$common;background:$b;color:$c;border:0;border-radius:${r}px;padding:${p}px 20px;font-size:${sz}px;font-family:${_esc(n.fontFamily)},sans-serif">$t</button>';
     }else if(n.kind=='image'){
       element='<img src="$t" alt="" style="$common;height:${n.height==0?170:n.height}px;object-fit:cover;border-radius:${r}px">';
     }else if(n.kind=='card'){
@@ -316,7 +316,7 @@ $screenCode
         break;
       case 'button':
         final click=n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
-        child='<button${click} style={{${common},background:"$background",color:"$color",border:0,cursor:"pointer"}}>{${text}}</button>';
+        child='<button${click} style={{${common},fontSize:${n.size},background:"$background",color:"$color",border:0,cursor:"pointer"}}>{${text}}</button>';
         break;
       case 'image':
         child='<img src={${text}} alt="" style={{${common},display:"block",height:${n.height==0?170:n.height},objectFit:"cover"}} />';
@@ -374,7 +374,7 @@ export default function App() {
     else if(n.kind=='text') element='<p style="$common;font-size:${n.size}px;line-height:1.6;color:$color;padding:${padding}px;font-family:${_esc(n.fontFamily)},sans-serif;margin:0">$t</p>';
     else if(n.kind=='button'){
       final action=n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
-      element='<button$action style="$common;background:$background;color:$color;border:0;border-radius:${radius}px;padding:${padding}px 20px">$t</button>';
+      element='<button$action style="$common;background:$background;color:$color;border:0;border-radius:${radius}px;padding:${padding}px 20px;font-size:${n.size}px;font-family:${_esc(n.fontFamily)},sans-serif">$t</button>';
     }else if(n.kind=='image'){
       element='<img src="$t" alt="" style="$common;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${radius}px">';
     }else if(n.kind=='input'){
@@ -419,13 +419,13 @@ button,input{font:inherit}img{display:block}
         String element;
         switch(n.kind){
           case 'heading':
-            element='Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$color")).fontDesign(.rounded)';
+            element='Text("$t").font(.custom("$font", size: ${n.size})).fontWeight(.bold).foregroundColor(Color(hex: "$color"))';
             break;
           case 'text':
             element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color"))';
             break;
           case 'button':
-            element=n.actionTargetPageId==null?'Button("$t") {}':'NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}())';
+            element=n.actionTargetPageId==null?'Button("$t") {}.buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))':'NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}()).buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
             break;
           case 'image':
             if(n.text.startsWith('data:image/')){
@@ -513,7 +513,7 @@ $screenCode
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, color = Color($color))) }';
           case 'button':
             final action=n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
-            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common) { Text("$text") } }';
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = ButtonDefaults.buttonColors(containerColor = Color($background), contentColor = Color($color))) { Text("$text", fontSize = ${n.size}.sp) } }';
           case 'image':
             final image=n.text.startsWith('data:image/')
               ? 'Image(bitmap = BitmapFactory.decodeByteArray(Base64.decode("${n.text.split(',').last}", Base64.DEFAULT), 0, Base64.decode("${n.text.split(',').last}", Base64.DEFAULT).size).asImageBitmap(), contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)'
