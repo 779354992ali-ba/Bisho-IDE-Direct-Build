@@ -27,8 +27,14 @@ class EditorSyntaxDiagnostics {
     'groovy', 'objective-c', 'objc', 'ruby', 'perl', 'r', 'yaml', 'yml',
   };
 
-  static List<EditorSyntaxDiagnostic> analyze(String source, String language) {
-    if (!_supported.contains(language.toLowerCase())) return const [];
+  static List<EditorSyntaxDiagnostic> analyze(
+    String source,
+    String language, {
+    int maximumDiagnostics = 100,
+  }) {
+    if (maximumDiagnostics <= 0 || !_supported.contains(language.toLowerCase())) {
+      return const [];
+    }
 
     final stack = <({String char, int offset})>[];
     final diagnostics = <EditorSyntaxDiagnostic>[];
@@ -78,6 +84,7 @@ class EditorSyntaxDiagnostics {
     int columnAt(int offset) => offset - lineStarts[lineIndexAt(offset)] + 1;
 
     void report(int offset, String message) {
+      if (diagnostics.length >= maximumDiagnostics) return;
       diagnostics.add(EditorSyntaxDiagnostic(
         offset: offset,
         line: lineAt(offset),
