@@ -75,6 +75,33 @@ void main() {
       expect(EditorWorkspaceSymbolIndex.supportsPath('src/App.tsx', 'TypeScript'), isTrue);
     });
 
+    test('rejects absolute, URI-like, and traversal source paths', () {
+      for (final path in [
+        '/workspace/project/lib/main.dart',
+        'C:\\project\\main.dart',
+        'file:///workspace/project/main.dart',
+        '../outside.dart',
+        'lib/../../outside.dart',
+        'lib//main.dart',
+      ]) {
+        expect(
+          EditorWorkspaceSymbolIndex.supportsPath(path, 'Dart'),
+          isFalse,
+          reason: path,
+        );
+      }
+      expect(
+        EditorWorkspaceSymbolIndex.candidates(
+          language: 'Dart',
+          sources: {
+            '../outside.dart': 'class OutsideProject {}',
+            'lib/inside.dart': 'class InsideProject {}',
+          },
+        ),
+        ['InsideProject'],
+      );
+    });
+
     test('returns no symbols for unknown languages or disabled limits', () {
       expect(
         EditorWorkspaceSymbolIndex.candidates(
