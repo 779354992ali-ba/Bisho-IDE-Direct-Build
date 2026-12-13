@@ -275,55 +275,6 @@ export default function App() {
 }
 ''';
   }
-  String _reactNode(_Node n,{List<_BuilderPage>? exportPages}){
-    final text=jsonEncode(n.text), color=_hex(n.color), background=_hex(n.background);
-    final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
-    final justify=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
-    final wrapper='display:"flex",justifyContent:"$justify",width:"100%",margin:"${n.spacing}px 0"';
-    final common='boxSizing:"border-box",maxWidth:"100%",width:"$width",padding:${n.padding},borderRadius:${n.radius},fontFamily:${jsonEncode(n.fontFamily)}';
-    String child;
-    switch(n.kind){
-      case 'nav':
-        final labels=jsonEncode(n.text.split('|'));
-        final ids=jsonEncode((exportPages??pages).map((page)=>page.id).toList());
-        child='<nav style={{display:"flex",justifyContent:"space-around",width:"100%",background:"#F8FAFC"}}>{${labels}.map((label,index)=><button key={index} onClick={() => index < ${ids}.length && setActiveScreen(${ids}[index])} style={{border:0,background:"transparent",padding:8}}>{label}</button>)}</nav>';
-      case 'heading':
-        child='<h1 style={{${common},fontSize:${n.size},color:"$color",fontWeight:800,margin:0}}>{${text}}</h1>';
-      case 'text':
-        child='<p style={{${common},fontSize:${n.size},lineHeight:1.6,color:"$color",margin:0}}>{${text}}</p>';
-      case 'button':
-        final click=n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
-        child='<button${click} style={{${common},background:"$background",color:"$color",border:0,cursor:"pointer"}}>{${text}}</button>';
-      case 'image':
-        child='<img src={${text}} alt="" style={{${common},display:"block",height:${n.height==0?170:n.height},objectFit:"cover"}} />';
-      case 'card':
-        child='<article style={{${common},background:"$background",color:"$color"}}>{${text}}</article>';
-      case 'input':
-        child='<input placeholder={${text}} style={{${common},border:"1px solid #CBD5E1"}} />';
-      case 'icon':
-        child='<span style={{${common},fontSize:30,color:"$color"}}>★</span>';
-      case 'divider':
-        child='<hr style={{${common},border:0,borderTop:"1px solid #CBD5E1"}} />';
-      default:
-        child='<div style={{${common},height:18}} />';
-    }
-    return '<div style={{${wrapper}}}>$child</div>';
-  }
-  String _reactCode(){
-    final all=_exportPages();
-    final screens=all.map((page){
-      final body=page.nodes.map((node)=>_reactNode(node,exportPages:all)).join('\n      ');
-      return '<section style={{display:activeScreen===${page.id}?"block":"none"}}><h2>${jsonEncode(page.title)}</h2>\n      $body\n      </section>';
-    }).join('\n      ');
-    return '''import React from "react";
-export default function App() {
-  const [activeScreen, setActiveScreen] = React.useState(${all.first.id});
-  return <main dir="rtl" style={{maxWidth:768,minHeight:"100vh",margin:"0 auto",padding:24,background:"#fff",fontFamily:"system-ui"}}>
-      $screens
-  </main>;
-}
-''';
-  }
   String _vueNode(_Node n){
     final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), gap=n.spacing.toString();
