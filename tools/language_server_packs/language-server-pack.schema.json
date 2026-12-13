@@ -16,7 +16,9 @@
     "install",
     "executables",
     "runtime_dependencies",
-    "smoke_test"
+    "smoke_test",
+    "license",
+    "source"
   ],
   "properties": {
     "schema_version": {
