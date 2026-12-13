@@ -97,7 +97,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     switch(n.kind){
       case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font'))),";
       case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font'))),";
-      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${n.actionTargetPageId==null?'null':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen'+n.actionTargetPageId+'()))'}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font')))),";
+      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${n.actionTargetPageId==null?'null':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()))'}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font')))),";
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
@@ -143,7 +143,7 @@ $screenCode
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), font=n.fontFamily;
     if(n.kind=='heading')return '<h1 style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;font-family:'+font+',sans-serif">'+t+'</h1>';
     if(n.kind=='text')return '<p style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;line-height:1.6;font-family:'+font+',sans-serif">'+t+'</p>';
-    if(n.kind=='button')return n.actionTargetPageId==null?'<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>':'<button onclick="showScreen('+n.actionTargetPageId+')" style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>';
+    if(n.kind=='button')return n.actionTargetPageId==null?'<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>':'<button onclick="showScreen('+n.actionTargetPageId.toString()+')" style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:'+r+'px">';
     if(n.kind=='card')return '<article style="padding:'+p+'px;border-radius:'+r+'px;background:#F1F5F9;color:'+c+';font-family:'+font+',sans-serif">'+t+'</article>';
     if(n.kind=='input')return '<input placeholder="'+t+'" style="width:100%;padding:12px;border:1px solid #CBD5E1;border-radius:'+r+'px">';
@@ -164,7 +164,7 @@ $screenCode
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString();
     if(n.kind=='heading')return '<h1 style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'"}}>'+t+'</h1>';
     if(n.kind=='text')return '<p style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'"}}>'+t+'</p>';
-    if(n.kind=='button')return n.actionTargetPageId==null?'<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>':'<button onClick={() => setActiveScreen('+n.actionTargetPageId+')} style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>';
+    if(n.kind=='button')return n.actionTargetPageId==null?'<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>':'<button onClick={() => setActiveScreen('+n.actionTargetPageId.toString()+')} style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style={{width:"100%",height:170,objectFit:"cover",borderRadius:'+r+'}} />';
     if(n.kind=='card')return '<article style={{padding:'+p+',borderRadius:'+r+',background:"#F1F5F9",color:"'+c+'",fontFamily:"'+n.fontFamily+'"}}>'+t+'</article>';
     if(n.kind=='input')return '<input placeholder="'+t+'" style={{width:"100%",padding:12,borderRadius:'+r+'}} />';
@@ -174,7 +174,7 @@ $screenCode
   }
   String _reactCode(){
     final all=_exportPages();
-    final screens=all.map((page){final body=page.nodes.map(_reactNode).join('\n      ');return '<section style={{display:activeScreen==='+page.id+'?"block":"none"}}><h2>${_esc(page.title)}</h2>$body</section>';}).join('\n      ');
+    final screens=all.map((page){final body=page.nodes.map(_reactNode).join('\n      ');return '<section style={{display:activeScreen===${page.id}?"block":"none"}}><h2>${_esc(page.title)}</h2>$body</section>';}).join('\n      ');
     return '''import React from 'react';
 export default function App() {
   const [activeScreen, setActiveScreen] = React.useState(${all.first.id});
