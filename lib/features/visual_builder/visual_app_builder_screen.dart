@@ -1131,7 +1131,7 @@ class MainActivity : ComponentActivity() {
     setState((){
       for(final old in saved){
         final n=old.copy();
-        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily));
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily)..actionTargetPageId=n.actionTargetPageId);
       }
       selectedId=nodes.isEmpty?null:nodes.last.id;
       selectedIds.clear();
