@@ -119,7 +119,7 @@ class _LanguageServerPackagesPanelState
 
   Future<void> _perform(String packageId, String action) async {
     if (_busyId != null || _refreshing) return;
-    if (action != 'verify' && !_available.contains(packageId)) {
+    if (action != 'verify' && action != 'remove' && !_available.contains(packageId)) {
       setState(() => _status = 'حزمة $packageId غير منشورة للتنزيل بعد.');
       return;
     }
@@ -159,6 +159,40 @@ class _LanguageServerPackagesPanelState
       });
     } finally {
       if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _confirmRemove(
+    ({
+      String id,
+      String name,
+      String description,
+      String runtime,
+      IconData icon,
+      Color color,
+    }) package,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('إزالة خادم اللغة؟'),
+        content: Text(
+          'سيتم حذف ملفات ${package.name} الاختيارية وتحرير مساحتها. لن تُحذف بيئة اللغة المشتركة أو ملفات المشروع.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('إزالة'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _perform(package.id, 'remove');
     }
   }
 
@@ -426,14 +460,28 @@ class _LanguageServerPackagesPanelState
           ),
           const SizedBox(width: 5),
           if (installed)
-            IconButton(
-              tooltip: 'التحقق من التثبيت',
-              onPressed: active ? null : () => _perform(package.id, 'verify'),
-              icon: const Icon(
-                Icons.verified_rounded,
-                color: Color(0xFF6EE7B7),
-                size: 20,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                IconButton(
+                  tooltip: 'التحقق من التثبيت',
+                  onPressed: active ? null : () => _perform(package.id, 'verify'),
+                  icon: const Icon(
+                    Icons.verified_rounded,
+                    color: Color(0xFF6EE7B7),
+                    size: 20,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'إزالة وتحرير المساحة',
+                  onPressed: active ? null : () => _confirmRemove(package),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Color(0xFFFDA4AF),
+                    size: 20,
+                  ),
+                ),
+              ],
             )
           else
             FilledButton(
