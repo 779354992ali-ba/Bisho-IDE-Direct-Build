@@ -111,7 +111,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _flutterCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
-      final body=page.nodes.map(_flutterNode).join('\\n');
+      final body=page.nodes.map(_flutterNode).join('\n');
       final title=_dEsc(page.title);
       return '''class VisualScreen${page.id} extends StatelessWidget {
   const VisualScreen${page.id}({super.key});
@@ -122,7 +122,7 @@ $body
     ])),
   );
 }''';
-    }).join('\\n\\n');
+    }).join('\n\n');
     return '''
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -153,7 +153,7 @@ $screenCode
   }
   String _htmlCode(){
     final all=_exportPages();
-    final screens=all.map((page){final body=page.nodes.map(_webNode).join('\\n');return '<section id="screen_${page.id}" class="screen" style="display:${page.id==all.first.id?'block':'none'}"><h2>${_esc(page.title)}</h2>$body</section>';}).join('\\n');
+    final screens=all.map((page){final body=page.nodes.map(_webNode).join('\n');return '<section id="screen_${page.id}" class="screen" style="display:${page.id==all.first.id?'block':'none'}"><h2>${_esc(page.title)}</h2>$body</section>';}).join('\n');
     return '''<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${_esc(all.first.title)}</title><style>*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}</style></head>
@@ -174,7 +174,7 @@ $screenCode
   }
   String _reactCode(){
     final all=_exportPages();
-    final screens=all.map((page){final body=page.nodes.map(_reactNode).join('\\n      ');return '<section style={{display:activeScreen==='+page.id+'?"block":"none"}}><h2>${_esc(page.title)}</h2>$body</section>';}).join('\\n      ');
+    final screens=all.map((page){final body=page.nodes.map(_reactNode).join('\n      ');return '<section style={{display:activeScreen==='+page.id+'?"block":"none"}}><h2>${_esc(page.title)}</h2>$body</section>';}).join('\n      ');
     return '''import React from 'react';
 export default function App() {
   const [activeScreen, setActiveScreen] = React.useState(${all.first.id});
@@ -200,7 +200,7 @@ export default function App() {
   }
   String _vueCode(){
     final all=_exportPages();
-    final screens=all.map((page)=>'<section v-show="activeScreen === ${page.id}"><h2>${_esc(page.title)}</h2>${page.nodes.map(_vueNode).join('\\n    ')}</section>').join('\\n    ');
+    final screens=all.map((page)=>'<section v-show="activeScreen === ${page.id}"><h2>${_esc(page.title)}</h2>${page.nodes.map(_vueNode).join('\n    ')}</section>').join('\n    ');
     return '''<template>
   <main dir="rtl" class="screen">
     $screens
@@ -232,7 +232,7 @@ button,input{font:inherit}
           case 'divider': return '            Divider()';
           default: return '            Text("$t").padding(${n.padding}).background(Color(hex: "$bg")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
         }
-      }).join('\\n');
+      }).join('\n');
       return '''struct VisualScreen${page.id}: View {
     var body: some View {
         ScrollView { VStack(alignment: .leading, spacing: 12) {
@@ -241,7 +241,7 @@ $body
         .navigationTitle("${page.title.replaceAll('"','\\\\"')}")
     }
 }''';
-    }).join('\\n\\n');
+    }).join('\n\n');
     return '''import SwiftUI
 extension Color {
     init(hex: String) {
@@ -270,9 +270,9 @@ $screenCode
           case 'divider': return '            HorizontalDivider()';
           default: return '            Card { Text("$t", modifier = Modifier.padding(${n.padding}.dp)) }';
         }
-      }).join('\\n');
-      return '        ${page.id} -> {\\n            Text(" ${page.title}", style = MaterialTheme.typography.titleLarge)\\n$body\\n        }';
-    }).join('\\n');
+      }).join('\n');
+      return '        ${page.id} -> {\n            Text(" ${page.title}", style = MaterialTheme.typography.titleLarge)\n$body\n        }';
+    }).join('\n');
     return '''import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
