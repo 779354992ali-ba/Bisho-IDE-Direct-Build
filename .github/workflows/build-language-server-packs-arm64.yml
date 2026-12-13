@@ -1,6 +1,12 @@
 name: Build optional LSP packages (ARM64 Alpine, no APK)
 
 on:
+  pull_request:
+    branches:
+      - feat/on-demand-language-intelligence
+    paths:
+      - ".github/workflows/build-language-server-packs-arm64.yml"
+      - "tools/language_server_packs/**"
   workflow_dispatch:
     inputs:
       publish_release:
@@ -17,7 +23,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-workflow:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Lint GitHub Actions workflow
+        uses: reviewdog/action-actionlint@v1
+
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     # Native ARM64 runner: avoids QEMU and ensures the output ABI is genuinely ARM64.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
