@@ -131,6 +131,7 @@ class _LanguageServerPackagesPanelState
   }
 
   Future<void> _cancel() async {
+    if (!_service.canCancel) return;
     await _service.cancel();
     if (mounted) {
       setState(() => _status = 'أُرسل طلب إلغاء تنزيل حزمة خادم اللغة.');
@@ -286,14 +287,26 @@ class _LanguageServerPackagesPanelState
                     ),
                   ),
                 ),
-                if (active)
+                if (active && _service.canCancel)
                   TextButton(
                     onPressed: _cancel,
                     child: const Text(
-                      'إلغاء',
+                      'إلغاء التنزيل',
                       style: TextStyle(
                         color: Color(0xFFFDA4AF),
                         fontSize: 10,
+                      ),
+                    ),
+                  )
+                else if (active)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      'تثبيت آمن...',
+                      style: TextStyle(
+                        color: Color(0xFF6EE7B7),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
