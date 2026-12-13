@@ -39,7 +39,7 @@ internal class LanguageServerPackageInstaller(
         if (!serversRoot.path.startsWith(root.path + File.separator)) {
             throw SecurityException("مسار حزم خوادم اللغات غير صالح.")
         }
-        val expectedPackageDirectory = File(serversRoot, packageId).absoluteFile.normalize()
+        val expectedPackageDirectory = File(serversRoot, packageId).absoluteFile.toPath().normalize().toFile()
         val packageDirectory = File(serversRoot, packageId).canonicalFile
         if (packageDirectory.path != expectedPackageDirectory.path) {
             throw SecurityException("تم رفض رابط رمزي لمسار حزمة خادم اللغة.")
@@ -124,7 +124,7 @@ internal class LanguageServerPackageInstaller(
         if (!serversRoot.path.startsWith(root.path + File.separator)) {
             throw SecurityException("جذر حزم خوادم اللغات غير صالح.")
         }
-        val expectedServerBase = File(serversRoot, metadata.packageId).absoluteFile.normalize()
+        val expectedServerBase = File(serversRoot, metadata.packageId).absoluteFile.toPath().normalize().toFile()
         val serverBase = File(serversRoot, metadata.packageId).canonicalFile
         if (serverBase.path != expectedServerBase.path) {
             throw SecurityException("تم رفض رابط رمزي لمسار حزمة خادم اللغة.")
