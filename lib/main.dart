@@ -10983,7 +10983,47 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     final documentVersion = _lspDocumentVersion;
     final sequence = ++_lspCompletionSequence;
     final hasIdentifierPrefix =
-        RegExp(r'[A-Za-z_][A-Za-z0-9_]*
+        RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').hasMatch(before);
+    final hasMemberTrigger = RegExp(r'\.[A-Za-z_0-9]*$').hasMatch(before);
+    bool snapshotIsCurrent() {
+      final currentSelection = controller.selection;
+      final currentCaret = currentSelection.isValid
+          ? currentSelection.extentOffset.clamp(0, controller.text.length).toInt()
+          : controller.text.length;
+      return mounted &&
+          sequence == _lspCompletionSequence &&
+          uri == _lspDocumentUri &&
+          _languageServer.isRunning &&
+          identical(controller, widget.tab.controller) &&
+          controller.text == source &&
+          currentCaret == caret &&
+          _lspDocumentVersion == documentVersion;
+    }
+
+    if (before.isEmpty || (!hasIdentifierPrefix && !hasMemberTrigger)) {
+      if (snapshotIsCurrent()) {
+        setState(() => _lspSuggestions = const <String>[]);
+      }
+      return;
+    }
+    try {
+      final result = await _languageServer.completion(
+        uri: uri,
+        line: line,
+        character: character,
+      );
+      if (!snapshotIsCurrent()) return;
+      final suggestions = EditorLspCompletion.candidates(
+        result,
+        maximumResults: 8,
+      );
+      setState(() => _lspSuggestions = suggestions);
+    } catch (_) {
+      if (snapshotIsCurrent()) {
+        setState(() => _lspSuggestions = const <String>[]);
+      }
+    }
+  }
 
   (int, int)? _currentLanguageServerPosition() {
     final uri = _lspDocumentUri;
