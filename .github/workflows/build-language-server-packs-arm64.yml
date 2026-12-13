@@ -228,9 +228,9 @@ jobs:
           set -euo pipefail
           test -s dist/language-server-packs/server-catalog.json
           compgen -G 'dist/language-server-packs/*.tar.gz' >/dev/null
-          gh release create "$RELEASE_TAG" dist/language-server-packs/*.tar.gz \\
-            dist/language-server-packs/*.json \\
-            --title "Bisho ARM64 language server packs" \\
+          gh release create "$RELEASE_TAG" dist/language-server-packs/*.tar.gz \
+            dist/language-server-packs/*.json \
+            --title "Bisho ARM64 language server packs" \
             --notes "ARM64 Alpine/musl package release built from commit ${GITHUB_SHA}. Package smoke tests, archive sizes, SHA-256 hashes, and catalog validation passed."
 
       - name: Update mutable latest catalog pointer
@@ -244,9 +244,9 @@ jobs:
           if gh release view "$LATEST_TAG" >/dev/null 2>&1; then
             gh release upload "$LATEST_TAG" "$CATALOG" --clobber
           else
-            gh release create "$LATEST_TAG" "$CATALOG" \\
-              --target "$GITHUB_SHA" \\
-              --title "Bisho language server catalog" \\
+            gh release create "$LATEST_TAG" "$CATALOG" \
+              --target "$GITHUB_SHA" \
+              --title "Bisho language server catalog" \
               --notes "Mutable catalog pointer only. All package archives and manifests remain pinned to immutable language-server-packs-<commit-sha> releases."
           fi
           mkdir -p dist/catalog-pointer-check
