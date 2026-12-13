@@ -453,6 +453,30 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "checkLanguageServerDependencies" -> {
+                        val packageId = call.argument<String>("packageId")
+                        if (packageId.isNullOrBlank()) {
+                            result.error("INVALID_ARGUMENT", "معرّف حزمة خادم اللغة مفقود.", null)
+                        } else {
+                            val required = when (packageId) {
+                                "pyright", "typescript-language-server" -> listOf("node")
+                                "gopls" -> listOf("go")
+                                "clangd" -> listOf("clang")
+                                "rust-analyzer" -> listOf("rust")
+                                else -> null
+                            }
+                            if (required == null) {
+                                result.error("UNSUPPORTED_SERVER", "خادم اللغة غير معتمد.", null)
+                            } else {
+                                val missing = required.filterNot { languageRuntimeHost.isRuntimePackInstalled(it) }
+                                result.success(mapOf(
+                                    "ready" to missing.isEmpty(),
+                                    "required" to required,
+                                    "missing" to missing
+                                ))
+                            }
+                        }
+                    }
                     "manageLanguageServerPack" -> {
                         val packageId = call.argument<String>("packageId")
                         val action = call.argument<String>("action")
