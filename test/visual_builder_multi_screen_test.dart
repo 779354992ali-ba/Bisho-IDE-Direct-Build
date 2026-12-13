@@ -205,4 +205,26 @@ void main() {
     expect(result!.source, contains(r'السعر \$25\n' + '"عرض"'));
   });
 
+
+  testWidgets('typing into a property field is one undoable edit', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    final field = find.byType(TextFormField).first;
+    final original = tester.widget<TextFormField>(field).initialValue;
+    expect(original, isNotNull);
+
+    await tester.tap(field);
+    await tester.enterText(field, 'نص جديد بالكامل');
+    await tester.pumpAndSettle();
+    expect(find.text('نص جديد بالكامل'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('تراجع'));
+    await tester.pumpAndSettle();
+    expect(find.text(original!), findsOneWidget);
+  });
+
 }
