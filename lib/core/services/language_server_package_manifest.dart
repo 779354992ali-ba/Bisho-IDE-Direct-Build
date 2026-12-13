@@ -185,7 +185,7 @@ class LanguageServerPackageManifest {
         smokeArguments is! List ||
         smokeArguments.length > 16 ||
         smokeArguments.any(
-          (item) => item is! String || item.length > 256 || item.contains(r'\x00'),
+          (item) => item is! String || item.length > 256 || item.codeUnits.contains(0),
         )) {
       return null;
     }
