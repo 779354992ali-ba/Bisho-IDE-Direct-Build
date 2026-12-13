@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 void main() {
-  setUp(() {});
-
   testWidgets('visual builder creates and switches between screens', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
@@ -80,7 +78,7 @@ void main() {
     final result = await exported;
     expect(result, isNotNull);
     expect(result!.language, 'Dart');
-    expect(RegExp(r'class VisualScreen\\d+').allMatches(result.source).length, 3);
+    expect(RegExp(r'class VisualScreen\d+').allMatches(result.source).length, 3);
     expect(result.source, contains('Navigator.of(context).push'));
   });
 
