@@ -71,14 +71,17 @@ def inventory(root: Path) -> tuple[list[Path], int]:
     return files, expanded
 
 
-def deterministic_archive(root: Path, files: Iterable[Path], output: Path) -> None:
+def deterministic_archive(\n    root: Path, files: Iterable[Path], output: Path, archive_prefix: str\n) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("wb") as raw:
         with gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0, compresslevel=9) as gz:
             with tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as archive:
                 for path in files:
                     relative = path.relative_to(root).as_posix()
-                    info = archive.gettarinfo(str(path), arcname=relative)
+                    safe_prefix = safe_relative_path(archive_prefix)
+                    info = archive.gettarinfo(
+                        str(path), arcname=f"{safe_prefix.as_posix()}/{relative}"
+                    )
                     info.uid = 0
                     info.gid = 0
                     info.uname = ""
@@ -186,7 +189,8 @@ def main() -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     archive = args.output_dir / f"{args.package_id}-{args.version}.tar.gz"
     manifest_path = args.output_dir / f"{args.package_id}-{args.version}.json"
-    deterministic_archive(args.staging_dir, files, archive)
+    archive_prefix = f"opt/bisho/language-servers/{args.package_id}/{args.version}"
+    deterministic_archive(args.staging_dir, files, archive, archive_prefix)
     manifest = build_manifest(args, archive, expanded)
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
