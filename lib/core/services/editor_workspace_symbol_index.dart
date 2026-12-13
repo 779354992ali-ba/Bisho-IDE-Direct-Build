@@ -60,6 +60,7 @@ class EditorWorkspaceSymbolIndex {
       if (indexedFiles >= maximumFiles ||
           result.length >= maximumResults ||
           _normalizePath(path) == excluded ||
+          !_isSafeRelativePath(path) ||
           !_hasSupportedExtension(path, extensions)) {
         continue;
       }
@@ -91,7 +92,25 @@ class EditorWorkspaceSymbolIndex {
 
   static bool supportsPath(String path, String language) {
     final extensions = _extensions[language];
-    return extensions != null && _hasSupportedExtension(path, extensions);
+    return extensions != null &&
+        _isSafeRelativePath(path) &&
+        _hasSupportedExtension(path, extensions);
+  }
+
+  /// Rejects absolute, URI-like, traversal, and malformed relative paths.
+  /// SAF callers already provide trusted paths; this guard keeps the pure
+  /// index safe when reused by other project loaders or tests.
+  static bool _isSafeRelativePath(String path) {
+    if (path.isEmpty || RegExp(r'[\\x00-\\x1F\\x7F]').hasMatch(path)) {
+      return false;
+    }
+    final normalized = path.replaceAll('\\\\', '/');
+    if (normalized.startsWith('/') || RegExp(r'^[A-Za-z]:').hasMatch(normalized)) {
+      return false;
+    }
+    final segments = normalized.split('/');
+    return segments.every((segment) =>
+        segment.isNotEmpty && segment != '.' && segment != '..');
   }
 
   static bool _hasSupportedExtension(String path, Set<String> extensions) {
