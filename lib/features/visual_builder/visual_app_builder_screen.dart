@@ -576,7 +576,7 @@ class MainActivity : ComponentActivity() {
     final group=_selectedGroup;
     if(group.length<2)return;
     _snapshot();
-    setState(()=>{for(final node in group){node.alignment=alignment;}});
+    setState((){for(final node in group){node.alignment=alignment;}});
   }
 
   void _normalizeSelectedSpacing(){
@@ -584,7 +584,7 @@ class MainActivity : ComponentActivity() {
     if(group.length<2)return;
     final average=group.map((node)=>node.padding).reduce((a,b)=>a+b)/group.length;
     _snapshot();
-    setState(()=>{for(final node in group){node.padding=average;}});
+    setState((){for(final node in group){node.padding=average;}});
   }
 
   void _toggleGroupNode(_Node n){
