@@ -244,7 +244,22 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             !executable.isFile || !executable.canExecute()) {
             throw SecurityException("ملف خادم اللغة غير موجود أو غير قابل للتنفيذ.")
         }
+        val dependencyPacks = metadata.runtimeDependencies.mapNotNull { id ->
+            packSpecs[id]?.let { id to it }
+        }
+        if (dependencyPacks.size != metadata.runtimeDependencies.size) {
+            throw SecurityException("تعذر حل إحدى بيئات التشغيل المطلوبة لخادم اللغة.")
+        }
+        val runtimePath = dependencyPacks.flatMap { (id, pack) ->
+            val base = "/opt/bisho/runtimes/$id/${pack.version}"
+            listOf("$base/usr/bin", "$base/bin", "$base/usr/lib/go/bin")
+        }.joinToString(":")
+        val libraryPath = dependencyPacks.joinToString(":") { (id, pack) ->
+            "/opt/bisho/runtimes/$id/${pack.version}/usr/lib"
+        }
         val command = buildString {
+            append("export PATH=").append(quote(runtimePath)).append(":\\$PATH; ")
+            append("export LD_LIBRARY_PATH=").append(quote(libraryPath)).append(":\\$LD_LIBRARY_PATH; ")
             append(quote(metadata.executable))
             metadata.smokeArguments.forEach { argument ->
                 append(" ").append(quote(argument))
