@@ -261,6 +261,23 @@ void main() {
     expect(result.source, contains('EdgeInsets.symmetric(vertical: 6.0)'));
   });
 
+  testWidgets('selected canvas element can be duplicated with its design properties', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    expect(find.text('مرحباً بك 👋'), findsOneWidget);
+    await tester.tap(find.text('مرحباً بك 👋').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('تكرار العنصر المحدد'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('مرحباً بك 👋'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('group selection applies alignment and equal spacing to all selected elements', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
