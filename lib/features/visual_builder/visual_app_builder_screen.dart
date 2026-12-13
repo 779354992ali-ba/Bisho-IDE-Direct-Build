@@ -71,9 +71,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _syncActivePage(){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}}
   List<_BuilderPage> _exportPages(){_syncActivePage();return pages;}
-  void _openPage(int id){if(id==activePageId)return;_syncActivePage();final i=pages.indexWhere((p)=>p.id==id);if(i<0)return;final p=pages[i];setState((){activePageId=id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
-  Future<void> _createPage() async {final c=TextEditingController(text:'شاشة ${pages.length+1}');final title=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('إنشاء شاشة جديدة'),content:TextField(controller:c,autofocus:true,decoration:const InputDecoration(labelText:'اسم الشاشة')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()),child:const Text('إنشاء'))]));c.dispose();if(!mounted||title==null||title.isEmpty)return;_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
-  void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_syncActivePage();final removedId=activePageId;final i=pages.indexWhere((p)=>p.id==removedId);for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId==removedId)node.actionTargetPageId=null;}}setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1).toInt()];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
+  void _openPage(int id){if(id==activePageId)return;_syncActivePage();final i=pages.indexWhere((p)=>p.id==id);if(i<0)return;final p=pages[i];setState((){activePageId=id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();undoStack.clear();redoStack.clear();});}
+  Future<void> _createPage() async {final c=TextEditingController(text:'شاشة ${pages.length+1}');final title=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('إنشاء شاشة جديدة'),content:TextField(controller:c,autofocus:true,decoration:const InputDecoration(labelText:'اسم الشاشة')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()),child:const Text('إنشاء'))]));c.dispose();if(!mounted||title==null||title.isEmpty)return;_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();undoStack.clear();redoStack.clear();});}
+  void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_syncActivePage();final removedId=activePageId;final i=pages.indexWhere((p)=>p.id==removedId);for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId==removedId)node.actionTargetPageId=null;}}setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1).toInt()];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();undoStack.clear();redoStack.clear();});}
   _Node _addModel(String kind,String text,{int color=0xFF1F2937,double size=16})=>_Node(nextId++,kind,text,color:color,size:size);
   void _snapshot(){undoStack.add(nodes.map((n)=>n.copy()).toList());if(undoStack.length>30)undoStack.removeAt(0);redoStack.clear();}
   void _restore(List<_Node> list)=>setState((){nodes..clear()..addAll(list.map((n)=>n.copy()));if(!nodes.any((n)=>n.id==selectedId))selectedId=nodes.isEmpty?null:nodes.last.id;});
@@ -343,7 +343,7 @@ $branches
       final profileNodes=make([('heading','الإعدادات'),('text','إعدادات الحساب والتطبيق'),('button','العودة للوحة التحكم')]);profileNodes.last.actionTargetPageId=homeId;
       home=_BuilderPage(homeId,'لوحة التحكم',homeNodes);catalog=_BuilderPage(catalogId,'التقارير',catalogNodes);profile=_BuilderPage(profileId,'الإعدادات',profileNodes);
     }
-    setState((){pages..clear()..addAll([home,catalog,profile]);activePageId=home.id;screenTitle=home.title;nodes..clear()..addAll(home.nodes.map((n)=>n.copy()));selectedId=nodes.first.id;selectedIds.clear();});
+    setState((){pages..clear()..addAll([home,catalog,profile]);activePageId=home.id;screenTitle=home.title;nodes..clear()..addAll(home.nodes.map((n)=>n.copy()));selectedId=nodes.first.id;selectedIds.clear();undoStack.clear();redoStack.clear();});
   }
 
   Widget _top()=>_panel(Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:5,children:[
@@ -555,6 +555,7 @@ $branches
         devicePreset=((data['devicePreset'] as num?)?.toInt()??1).clamp(0,2).toInt();
         selectedId=nodes.isEmpty?null:nodes.first.id;
         selectedIds.clear();
+        undoStack.clear();redoStack.clear();
       });
     }catch(_){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر قراءة التصميم المحفوظ.')));
