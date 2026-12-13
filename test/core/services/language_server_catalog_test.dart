@@ -25,6 +25,20 @@ void main() {
       );
     });
 
+    test('marks every downloadable semantic server as an optional package', () {
+      final packageProfiles = LanguageServerCatalog.profiles.where(
+        (profile) => profile.id != 'dart-analysis-server',
+      );
+      expect(packageProfiles, hasLength(5));
+      for (final profile in packageProfiles) {
+        expect(
+          profile.installKind,
+          LanguageServerInstallKind.optionalPackage,
+          reason: '${profile.id} is distributed by the optional package installer',
+        );
+      }
+    });
+
     test('does not bundle server binaries in catalog metadata', () {
       for (final profile in LanguageServerCatalog.profiles) {
         expect(profile.probeCommand, isNotEmpty);
