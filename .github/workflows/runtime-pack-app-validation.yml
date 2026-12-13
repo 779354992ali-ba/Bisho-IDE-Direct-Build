@@ -10,6 +10,9 @@ on:
     paths:
       - "lib/core/services/language_runtime_*.dart"
       - "lib/core/services/runtime_pack_*.dart"
+      - "lib/core/services/language_server_*.dart"
+      - "tools/language_server_packs/**"
+      - "test/core/services/language_server_package_manifest_test.dart"
       - "lib/features/runtimes/**"
       - "tools/runtime_packs/**"
       - "test/runtime_pack_*.dart"
@@ -76,6 +79,7 @@ jobs:
           python -m pip install jsonschema
           python -c "import json, jsonschema; schema=json.load(open('tools/runtime_packs/runtime-pack.schema.json')); data=json.load(open('tools/runtime_packs/runtime-pack.example.json')); jsonschema.validate(data, schema)"
           python -m unittest discover -s tools/runtime_packs -p "test_*.py" -v
+          python -c "import json, jsonschema; schema=json.load(open('tools/language_server_packs/language-server-pack.schema.json')); jsonschema.Draft202012Validator.check_schema(schema)"
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
