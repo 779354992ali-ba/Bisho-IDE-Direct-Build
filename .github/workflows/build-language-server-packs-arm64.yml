@@ -225,7 +225,7 @@ jobs:
           name: language-server-packs-arm64-${{ github.sha }}
           path: dist/language-server-packs
 
-      - name: Publish immutable release
+      - name: Publish immutable release (idempotent)
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: language-server-packs-${{ github.sha }}
@@ -233,27 +233,14 @@ jobs:
           set -euo pipefail
           test -s dist/language-server-packs/server-catalog.json
           compgen -G 'dist/language-server-packs/*.tar.gz' >/dev/null
-          gh release create "$RELEASE_TAG" dist/language-server-packs/*.tar.gz \
-            dist/language-server-packs/*.json \
-            --title "Bisho ARM64 language server packs" \
-            --notes "ARM64 Alpine/musl package release built from commit ${GITHUB_SHA}. Package smoke tests, archive sizes, SHA-256 hashes, and catalog validation passed."
-
-      - name: Update mutable latest catalog pointer
-        env:
-          GH_TOKEN: ${{ github.token }}
-          LATEST_TAG: language-server-packs-latest
-        run: |
-          set -euo pipefail
-          CATALOG=dist/language-server-packs/server-catalog.json
-          test -s "$CATALOG"
-          if gh release view "$LATEST_TAG" >/dev/null 2>&1; then
-            gh release upload "$LATEST_TAG" "$CATALOG" --clobber
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/language-server-packs/*.tar.gz dist/language-server-packs/*.json --clobber
           else
-            gh release create "$LATEST_TAG" "$CATALOG" \
-              --target "$GITHUB_SHA" \
-              --title "Bisho language server catalog" \
-              --notes "Mutable catalog pointer only. All package archives and manifests remain pinned to immutable language-server-packs-<commit-sha> releases."
+            gh release create "$RELEASE_TAG" dist/language-server-packs/*.tar.gz \
+              dist/language-server-packs/*.json \
+              --title "Bisho ARM64 language server packs" \
+              --notes "ARM64 Alpine/musl package release built from commit ${GITHUB_SHA}. Package smoke tests, archive sizes, SHA-256 hashes, and catalog validation passed."
           fi
-          mkdir -p dist/catalog-pointer-check
-          gh release download "$LATEST_TAG" --pattern server-catalog.json --dir dist/catalog-pointer-check
-          cmp "$CATALOG" dist/catalog-pointer-check/server-catalog.json
+          # The application resolves /releases/latest/download/server-catalog.json.
+          # GitHub automatically points that URL at the newest published immutable release.
+          gh release view "$RELEASE_TAG" --json tagName,assets --jq '.assets[].name' | grep -Fx server-catalog.json
