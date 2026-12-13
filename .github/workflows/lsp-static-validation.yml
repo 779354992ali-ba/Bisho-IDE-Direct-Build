@@ -35,5 +35,74 @@ jobs:
       - name: Analyze Flutter project
         run: flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos
 
-      - name: Run Flutter tests
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Flutter tests and export generated project fixtures
+        env:
+          VISUAL_BUILDER_FIXTURE_DIR: ${{ runner.temp }}/visual-builder-fixtures
         run: flutter test --no-pub --reporter expanded
+
+      - name: Build generated Flutter project
+        working-directory: ${{ runner.temp }}/visual-builder-fixtures/flutter
+        run: |
+          flutter pub get
+          flutter build web --release
+
+      - name: Build generated React and Vue projects
+        working-directory: ${{ runner.temp }}/visual-builder-fixtures
+        run: |
+          for project in react vue; do
+            cd "$project"
+            npm install --no-audit --no-fund
+            npm run build
+            cd ..
+          done
+
+      - name: Verify generated HTML project
+        run: test -s "${{ runner.temp }}/visual-builder-fixtures/html/index.html"
+
+      - name: Set up Java for generated Compose project
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 35 SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Compile generated Jetpack Compose project
+        working-directory: ${{ runner.temp }}/visual-builder-fixtures/compose
+        run: gradle --no-daemon :app:compileDebugKotlin
+
+      - name: Upload generated SwiftUI project
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-builder-swiftui-project
+          path: ${{ runner.temp }}/visual-builder-fixtures/swiftui
+          if-no-files-found: error
+
+  swiftui-build:
+    needs: flutter-static
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: Download generated SwiftUI project
+        uses: actions/download-artifact@v4
+        with:
+          name: visual-builder-swiftui-project
+          path: ${{ runner.temp }}/visual-builder-swiftui
+
+      - name: Compile generated SwiftUI macOS project
+        working-directory: ${{ runner.temp }}/visual-builder-swiftui
+        run: swift build
