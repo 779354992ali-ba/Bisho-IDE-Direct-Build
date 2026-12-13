@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Lint GitHub Actions workflow
         uses: reviewdog/action-actionlint@v1
 
@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Build packages in Alpine 3.23 ARM64
         id: package
@@ -132,11 +132,13 @@ jobs:
                 echo "A language-server binary has unresolved shared-library dependencies." >&2
                 exit 1
               fi
-              if ! file "$CLANGD" | grep -Eqi "ARM aarch64|aarch64"; then
+              file "$CLANGD" > "$OUT/clangd-file.txt"
+              if ! grep -Eqi "ARM aarch64|aarch64" "$OUT/clangd-file.txt"; then
                 echo "clangd is not an ARM64 executable." >&2
                 exit 1
               fi
-              if ! file "$RUST_ANALYZER" | grep -Eqi "ARM aarch64|aarch64"; then
+              file "$RUST_ANALYZER" > "$OUT/rust-analyzer-file.txt"
+              if ! grep -Eqi "ARM aarch64|aarch64" "$OUT/rust-analyzer-file.txt"; then
                 echo "rust-analyzer is not an ARM64 executable." >&2
                 exit 1
               fi
@@ -190,7 +192,7 @@ jobs:
           PY
 
       - name: Upload un-published ARM64 package candidate
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: language-server-packs-arm64-${{ github.sha }}
           path: dist/language-server-packs/*
