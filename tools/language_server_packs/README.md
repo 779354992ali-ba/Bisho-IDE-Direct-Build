@@ -53,7 +53,7 @@ Use the actual upstream version and license for every package. The example versi
 - SHA-256 is streamed from the finished archive; it is never guessed or copied from upstream metadata.
 - The generated manifest pins the repository and immutable 40-character commit release tag, fixed executable path, exact runtime dependency set, smoke-test arguments, source, and license.
 - Run the packager and catalog-builder tests and both JSON Schema validators before publishing. After upload, place the five manifests and archives together and run `python3 tools/language_server_packs/build_catalog.py --input-dir dist/language-server-packs --release-tag "$RELEASE_TAG" --output dist/language-server-packs/server-catalog.json`. The catalog builder requires all five IDs, verifies each local archive size and SHA-256, rejects mixed release tags, and validates every manifest plus the complete catalog against the checked-in JSON Schemas. Fetch each published asset and verify its size and SHA-256 again before switching the app's catalog pointer.
-- Publish the five archives, five manifests, and `server-catalog.json` under one immutable `language-server-packs-<commit-sha>` release. Only then update the mutable `language-server-packs-latest` catalog pointer.
+- Publish the five archives, five manifests, and `server-catalog.json` under one immutable `language-server-packs-<commit-sha>` release. The opt-in workflow then uploads only `server-catalog.json` to the mutable `language-server-packs-latest` release (creating it when absent) and downloads it again for a byte-for-byte verification. The application reads this latest pointer, while every archive URL inside the catalog remains pinned to the immutable release.
 
 The packager is a packaging and metadata-validation step, not proof that an upstream executable is compatible. Release publication remains blocked until all five ARM64/musl builds pass their real smoke tests and license/source review.
 
@@ -64,6 +64,6 @@ The repository includes `.github/workflows/build-language-server-packs-arm64.yml
 - installs pinned npm packages and builds `gopls` for the runner's ARM64 architecture;
 - obtains `clangd` and `rust-analyzer` from the Alpine ARM64 repositories, then checks their executable format and dynamic-library requirements;
 - runs version/smoke commands before packaging, validates the complete five-package catalog, and uploads a 14-day candidate artifact;
-- does not build the Android APK and does not publish a GitHub release by default.
+- does not build the Android APK and does not publish a GitHub release by default. When publication is explicitly enabled, it first creates the immutable package release and then updates and verifies the mutable `language-server-packs-latest` catalog asset.
 
 Run it manually from GitHub Actions after reviewing the pinned tool versions and Alpine package availability. The `publish_release` input defaults to `false`; enable it only after reviewing the candidate artifact, licenses, linked-library requirements, and on-device compatibility. A successful packaging workflow is not a substitute for testing the installed packages inside the app's actual PRoot runtime.
