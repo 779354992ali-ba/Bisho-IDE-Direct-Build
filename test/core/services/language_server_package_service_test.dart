@@ -47,6 +47,29 @@ void main() {
     expect(calls, 1);
   });
 
+  test('removes an installed optional package without fetching a catalog', () async {
+    var calls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls++;
+      expect(call.method, 'manageLanguageServerPack');
+      expect(call.arguments, <String, Object?>{
+        'packageId': 'pyright',
+        'action': 'remove',
+      });
+      return <String, Object?>{
+        'success': true,
+        'packageId': 'pyright',
+        'removed': true,
+      };
+    });
+
+    final service = LanguageServerPackageService();
+    final result = await service.manage('pyright', 'remove');
+    expect(result['removed'], isTrue);
+    expect(calls, 1);
+  });
+
   test('rejects unsupported package ids and actions before platform calls',
       () async {
     final service = LanguageServerPackageService();
@@ -55,7 +78,7 @@ void main() {
       throwsA(isA<ArgumentError>()),
     );
     await expectLater(
-      service.manage('pyright', 'remove'),
+      service.manage('pyright', 'purge'),
       throwsA(isA<ArgumentError>()),
     );
   });
