@@ -16,6 +16,7 @@ class _LanguageServerPackagesPanelState
   final Map<String, bool> _installed = <String, bool>{};
   final Set<String> _available = <String>{};
   String? _busyId;
+  bool _refreshing = false;
   String _status = 'خوادم IntelliSense اختيارية؛ لا يتم تنزيلها أو تشغيلها تلقائياً.';
   String? _progressMessage;
   int _received = 0;
@@ -78,6 +79,8 @@ class _LanguageServerPackagesPanelState
   }
 
   Future<void> _refresh() async {
+    if (_refreshing || _busyId != null) return;
+    setState(() => _refreshing = true);
     try {
       final available = await _service.fetchAvailablePackageIds();
       if (!mounted) return;
@@ -108,10 +111,13 @@ class _LanguageServerPackagesPanelState
         setState(() => _installed[package.id] = false);
       }
     }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 
   Future<void> _perform(String packageId, String action) async {
-    if (_busyId != null) return;
+    if (_busyId != null || _refreshing) return;
     if (action != 'verify' && !_available.contains(packageId)) {
       setState(() => _status = 'حزمة $packageId غير منشورة للتنزيل بعد.');
       return;
@@ -165,7 +171,7 @@ class _LanguageServerPackagesPanelState
 
   @override
   Widget build(BuildContext context) {
-    final active = _busyId != null;
+    final active = _busyId != null || _refreshing;
     return Container(
       margin: const EdgeInsets.only(top: 18, bottom: 18),
       padding: const EdgeInsets.all(15),
