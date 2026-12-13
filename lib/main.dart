@@ -11244,6 +11244,16 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     final before = controller.text;
     try {
       final result = await _languageServer.formatting(uri: uri);
+      // A formatter response belongs to the exact document snapshot and tab
+      // that initiated it. Never apply it after the user has continued typing
+      // or switched to another file while the server was responding.
+      if (!mounted ||
+          controller.text != before ||
+          uri != _lspDocumentUri ||
+          !_languageServer.isRunning ||
+          !identical(controller, widget.tab.controller)) {
+        return;
+      }
       final rawEdits = result['value'] ?? result['edits'];
       if (rawEdits is! List || rawEdits.isEmpty) {
         _showLspMessage('لا توجد تغييرات تنسيق من خادم اللغة.');
@@ -12051,7 +12061,13 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             ),
             IconButton(
               tooltip: 'تنسيق الكود بضغطة واحدة',
-              onPressed: widget.onFormat,
+              onPressed: () {
+                if (_languageServer.isRunning && _lspDocumentUri != null) {
+                  unawaited(_formatWithLanguageServer());
+                } else {
+                  widget.onFormat();
+                }
+              },
               icon: const Icon(Icons.format_align_left_rounded, color: Color(0xFFA78BFA)),
             ),
             PopupMenuButton<String>(
