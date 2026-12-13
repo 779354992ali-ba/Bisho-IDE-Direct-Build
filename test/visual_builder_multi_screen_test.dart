@@ -15,7 +15,7 @@ void main() {
     await tester.tap(find.byTooltip('إضافة شاشة'));
     await tester.pumpAndSettle();
     expect(find.text('إنشاء شاشة جديدة'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'تفاصيل المنتج');
+    await tester.enterText(find.byType(TextFormField).last, 'تفاصيل المنتج');
     await tester.tap(find.text('إنشاء'));
     await tester.pumpAndSettle();
 
