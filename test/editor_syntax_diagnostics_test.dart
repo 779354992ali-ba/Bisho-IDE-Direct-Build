@@ -3,6 +3,19 @@ import 'package:bisho_ide/core/services/editor_syntax_diagnostics.dart';
 
 void main() {
   group('EditorSyntaxDiagnostics', () {
+    test('caps diagnostics to keep malformed buffers memory bounded', () {
+      final result = EditorSyntaxDiagnostics.analyze(
+        '))))))))))))))))',
+        'Dart',
+        maximumDiagnostics: 3,
+      );
+      expect(result, hasLength(3));
+      expect(
+        EditorSyntaxDiagnostics.analyze(')', 'Dart', maximumDiagnostics: 0),
+        isEmpty,
+      );
+    });
+
     test('reports an unmatched opening delimiter with its location', () {
       final result = EditorSyntaxDiagnostics.analyze(
         'void main() {\n  print(1);',
