@@ -81,7 +81,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   void _redo(){if(redoStack.isEmpty)return;undoStack.add(nodes.map((n)=>n.copy()).toList());_restore(redoStack.removeLast());}
   void _add(String kind){
     _snapshot();
-    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','divider':'','spacer':''};
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':''};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
     setState(() { nodes.add(n); selectedId=n.id; });
   }
@@ -96,6 +96,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _flutterNode(_Node n){
     final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
     final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=n.fontFamily;
+    final navItems=n.text.split('|').map((label)=>"NavigationDestination(icon: const Icon(Icons.circle_outlined), label: '${_dEsc(label)}')").join(', ');
     switch(n.kind){
       case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font'))),";
       case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font'))),";
@@ -107,6 +108,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t'))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
+      case 'nav':return '      NavigationBar(selectedIndex: 0, onDestinationSelected: (_) {}, destinations: [$navItems]),';
       default:return '      const SizedBox(height: 18),';
     }
   }
@@ -143,6 +145,7 @@ $screenCode
   String _webNode(_Node n){
     final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), font=n.fontFamily;
+    if(n.kind=='nav')return '<nav style="display:flex;justify-content:space-around;align-items:center;padding:14px;background:#F8FAFC;border-top:1px solid #E2E8F0">'+n.text.split('|').map((label)=>'<span>'+_esc(label)+'</span>').join('')+'</nav>';
     if(n.kind=='heading')return '<h1 style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;font-family:'+font+',sans-serif">'+t+'</h1>';
     if(n.kind=='text')return '<p style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;line-height:1.6;font-family:'+font+',sans-serif">'+t+'</p>';
     if(n.kind=='button')return n.actionTargetPageId==null?'<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>':'<button onclick="showScreen('+n.actionTargetPageId.toString()+')" style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif">'+t+'</button>';
@@ -164,6 +167,7 @@ $screenCode
   String _reactNode(_Node n){
     final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString();
+    if(n.kind=='nav')return '<nav style={{display:"flex",justifyContent:"space-around",padding:14,background:"#F8FAFC"}}>'+n.text.split('|').map((label)=>'<span>'+_esc(label)+'</span>').join('')+'</nav>';
     if(n.kind=='heading')return '<h1 style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'"}}>'+t+'</h1>';
     if(n.kind=='text')return '<p style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'"}}>'+t+'</p>';
     if(n.kind=='button')return n.actionTargetPageId==null?'<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>':'<button onClick={() => setActiveScreen('+n.actionTargetPageId.toString()+')} style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12,fontFamily:"'+n.fontFamily+'"}}>'+t+'</button>';
@@ -189,6 +193,7 @@ export default function App() {
   String _vueNode(_Node n){
     final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString();
+    if(n.kind=='nav')return '<nav style="display:flex;justify-content:space-around;padding:14px;background:#F8FAFC">'+n.text.split('|').map((label)=>'<span>'+_esc(label)+'</span>').join('')+'</nav>';
     switch(n.kind){
       case 'heading': return '<h1 style="font-size:${sz}px;color:${c};padding:${p}px;font-family:${n.fontFamily},sans-serif">${t}</h1>';
       case 'text': return '<p style="font-size:${sz}px;color:${c};padding:${p}px;font-family:${n.fontFamily},sans-serif">${t}</p>';
@@ -225,6 +230,7 @@ button,input{font:inherit}
       final body=page.nodes.map((n){
         final t=n.text.replaceAll('\\\\','\\\\\\\\').replaceAll('"','\\\\"');
         final c=_hex(n.color), bg=_hex(n.background);
+        final navItems=n.text.split('|').map((label)=>'Text("${label.replaceAll('"','\\\\"')}")').join(', ');
         switch(n.kind){
           case 'heading': return '            Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$c"))';
           case 'text': return '            Text("$t").font(.system(size: ${n.size})).foregroundColor(Color(hex: "$c"))';
@@ -232,6 +238,7 @@ button,input{font:inherit}
           case 'image': return '            AsyncImage(url: URL(string: "$t")).frame(maxWidth: .infinity).frame(height: ${n.height==0?160:n.height}).clipped()';
           case 'input': return '            TextField("$t", text: .constant("" )).textFieldStyle(.roundedBorder)';
           case 'divider': return '            Divider()';
+          case 'nav': return '            HStack { $navItems }.frame(maxWidth: .infinity).padding().background(Color(hex: "#F8FAFC"))';
           default: return '            Text("$t").padding(${n.padding}).background(Color(hex: "$bg")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
         }
       }).join('\n');
@@ -263,6 +270,7 @@ $screenCode
     final branches=all.map((page){
       final body=page.nodes.map((n){
         final t=n.text.replaceAll('"','\\\\"');
+        final navItems=n.text.split('|').map((label)=>'Text("${label.replaceAll('"','\\\\"')}")').join(', ');
         switch(n.kind){
           case 'heading': return '            Text("$t", style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold))';
           case 'text': return '            Text("$t", style = TextStyle(fontSize = ${n.size}.sp))';
@@ -270,6 +278,7 @@ $screenCode
           case 'image': return '            // Add image asset for: $t';
           case 'input': return '            OutlinedTextField(value = "", onValueChange = {}, label = { Text("$t") })';
           case 'divider': return '            HorizontalDivider()';
+          case 'nav': return '            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { $navItems }';
           default: return '            Card { Text("$t", modifier = Modifier.padding(${n.padding}.dp)) }';
         }
       }).join('\n');
@@ -315,7 +324,7 @@ $branches
       : key=='products'
       ? <List<String>>[['heading','منتجاتنا'],['text','اكتشف المنتجات الأكثر طلباً'],['image','https://picsum.photos/640/360'],['card','اسم المنتج — السعر'],['button','أضف إلى السلة'],['card','منتج آخر — السعر']]
       : key=='navigation'
-      ? <List<String>>[['heading','الرئيسية'],['text','محتوى الشاشة'],['divider',''],['button','الرئيسية   ·   بحث   ·   حسابي']]
+      ? <List<String>>[['heading','الرئيسية'],['text','محتوى الشاشة'],['divider',''],['nav','الرئيسية|بحث|حسابي']]
       : <List<String>>[['heading','أنشئ شيئاً رائعاً'],['text','واجهة بسيطة لعرض فكرتك أو منتجك'],['image','https://picsum.photos/640/360'],['button','ابدأ الآن']];
     setState((){
       nodes..clear();
@@ -364,7 +373,7 @@ $branches
     const items=<(String,IconData,String)>[
       ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
-      ('icon',Icons.star,'أيقونة'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
+      ('icon',Icons.star,'أيقونة'),('nav',Icons.bottom_navigation,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
     ];
     if(horizontal){
       return _panel(
@@ -420,6 +429,7 @@ $branches
       case 'button':child=FilledButton(onPressed:n.actionTargetPageId==null?null:()=>_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(n.text,style:TextStyle(fontFamily:n.fontFamily)));break;
       case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?140:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?140:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
       case 'card':child=Container(width:double.infinity,padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:const Color(0xFFF1F5F9),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily)));break;
+      case 'nav':child=Container(padding:const EdgeInsets.all(10),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(children:n.text.split('|').map((label)=>Expanded(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.circle_outlined,color:c,size:17),Text(label,style:const TextStyle(fontSize:10,color:Color(0xFF334155)))]))).toList()));break;
       case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
       case 'icon':child=Icon(Icons.star,color:c,size:32);break;
       case 'divider':child=const Divider();break;
