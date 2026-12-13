@@ -275,24 +275,46 @@ export default function App() {
 }
 ''';
   }
-  String _vueNode(_Node n){
-    final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
-    final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), gap=n.spacing.toString();
-    if(n.kind=='nav')return '<nav style="display:flex;justify-content:space-around;padding:14px;background:#F8FAFC">'+n.text.split('|').map((label)=>'<span>'+_esc(label)+'</span>').join('')+'</nav>';
-    switch(n.kind){
-      case 'heading': return '<h1 style="font-size:${sz}px;color:${c};padding:${p}px;font-family:${n.fontFamily},sans-serif;margin:${gap}px 0">${t}</h1>';
-      case 'text': return '<p style="font-size:${sz}px;color:${c};padding:${p}px;font-family:${n.fontFamily},sans-serif;margin:${gap}px 0">${t}</p>';
-      case 'button': return n.actionTargetPageId==null?'<button style="background:${b};color:${c};border:0;border-radius:${r}px;padding:12px 20px;margin:${gap}px 0">${t}</button>':'<button @click="activeScreen = ${n.actionTargetPageId}" style="background:${b};color:${c};border:0;border-radius:${r}px;padding:12px 20px">${t}</button>';
-      case 'image': return '<img src="${t}" alt="" style="width:100%;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${r}px;margin:${gap}px 0">';
-      case 'input': return '<input placeholder="${t}" style="margin:${gap}px 0" />';
-      case 'divider': return '<hr style="margin:${gap}px 0" />';
-      case 'icon': return '<span style="font-size:30px;color:${c};margin:${gap}px 0">★</span>';
-      default: return '<article style="padding:${p}px;border-radius:${r}px;background:${b};color:${c};margin:${gap}px 0">${t}</article>';
+  String _vueNode(_Node n,{List<_BuilderPage>? exportPages}){
+    final t=_esc(n.text), color=_hex(n.color), background=_hex(n.background);
+    final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
+    final justify=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
+    final gap=n.spacing.toString(), padding=n.padding.toString(), radius=n.radius.toString();
+    final wrapper='display:flex;justify-content:$justify;width:100%;margin:$gap 0';
+    final common='box-sizing:border-box;max-width:100%;width:$width';
+    if(n.kind=='nav'){
+      final labels=n.text.split('|');
+      final items=labels.asMap().entries.map((entry){
+        final page=exportPages!=null&&entry.key<exportPages.length?exportPages[entry.key]:null;
+        final action=page==null?'':' @click="activeScreen = ${page.id}"';
+        return '<button$action type="button" style="border:0;background:transparent;padding:8px 12px">${_esc(entry.value)}</button>';
+      }).join('');
+      return '<div style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;background:#F8FAFC">$items</nav></div>';
     }
+    String element;
+    if(n.kind=='heading') element='<h1 style="$common;font-size:${n.size}px;color:$color;padding:${padding}px;font-family:${_esc(n.fontFamily)},sans-serif;margin:0">$t</h1>';
+    else if(n.kind=='text') element='<p style="$common;font-size:${n.size}px;line-height:1.6;color:$color;padding:${padding}px;font-family:${_esc(n.fontFamily)},sans-serif;margin:0">$t</p>';
+    else if(n.kind=='button'){
+      final action=n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
+      element='<button$action style="$common;background:$background;color:$color;border:0;border-radius:${radius}px;padding:${padding}px 20px">$t</button>';
+    }else if(n.kind=='image'){
+      element='<img src="$t" alt="" style="$common;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${radius}px">';
+    }else if(n.kind=='input'){
+      element='<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${radius}px">';
+    }else if(n.kind=='divider'){
+      element='<hr style="$common;border:0;border-top:1px solid #CBD5E1">';
+    }else if(n.kind=='icon'){
+      element='<span style="$common;font-size:30px;color:$color">★</span>';
+    }else if(n.kind=='spacer'){
+      element='<div style="$common;height:18px"></div>';
+    }else{
+      element='<article style="$common;padding:${padding}px;border-radius:${radius}px;background:$background;color:$color;font-family:${_esc(n.fontFamily)},sans-serif">$t</article>';
+    }
+    return '<div style="$wrapper">$element</div>';
   }
   String _vueCode(){
     final all=_exportPages();
-    final screens=all.map((page)=>'<section v-show="activeScreen === ${page.id}"><h2>${_esc(page.title)}</h2>${page.nodes.map(_vueNode).join('\n    ')}</section>').join('\n    ');
+    final screens=all.map((page)=>'<section v-show="activeScreen === ${page.id}"><h2>${_esc(page.title)}</h2>${page.nodes.map((node)=>_vueNode(node,exportPages:all)).join('\n    ')}</section>').join('\n    ');
     return '''<template>
   <main dir="rtl" class="screen">
     $screens
@@ -304,7 +326,7 @@ const activeScreen = ref(${all.first.id})
 </script>
 <style scoped>
 .screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:#fff;font-family:system-ui}
-button,input{font:inherit}
+button,input{font:inherit}img{display:block}
 </style>
 ''';
   }
