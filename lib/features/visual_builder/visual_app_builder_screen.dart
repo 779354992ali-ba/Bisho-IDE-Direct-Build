@@ -147,8 +147,26 @@ export default function App() {
   void _export()=>Navigator.of(context).pop(VisualBuilderExport(fileName:fileName,language:language,source:_generate()));
 
   Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
+  void _applyTemplate(String key){
+    _snapshot();
+    final specs = key=='login'
+      ? <List<String>>[['heading','تسجيل الدخول'],['text','مرحباً بعودتك، أدخل بياناتك للمتابعة'],['input','البريد الإلكتروني'],['input','كلمة المرور'],['button','تسجيل الدخول'],['text','ليس لديك حساب؟ أنشئ حساباً']]
+      : key=='store'
+      ? <List<String>>[['heading','متجري الإلكتروني'],['text','اكتشف أحدث المنتجات والعروض'],['image','https://picsum.photos/640/360'],['card','منتج مميز — أضف وصف المنتج والسعر'],['button','أضف إلى السلة']]
+      : key=='dashboard'
+      ? <List<String>>[['heading','لوحة التحكم'],['text','ملخص سريع لنشاطك اليوم'],['card','إجمالي الطلبات: 128'],['card','المبيعات هذا الشهر: 4,820'],['button','عرض التقارير']]
+      : <List<String>>[['heading','أنشئ شيئاً رائعاً'],['text','واجهة بسيطة لعرض فكرتك أو منتجك'],['image','https://picsum.photos/640/360'],['button','ابدأ الآن']];
+    setState((){
+      nodes..clear();
+      for(final item in specs){nodes.add(_addModel(item[0],item[1]));}
+      selectedId=nodes.isEmpty?null:nodes.first.id;
+      screenTitle=key=='login'?'تسجيل الدخول':key=='store'?'المتجر':key=='dashboard'?'لوحة التحكم':'الصفحة الرئيسية';
+    });
+  }
+
   Widget _top()=>_panel(Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:5,children:[
     const Icon(Icons.dashboard_customize,color:cyan),const Text('المصمم المرئي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+    PopupMenuButton<String>(tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan),onSelected:_applyTemplate,itemBuilder:(_)=>const [PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),PopupMenuItem(value:'store',child:Text('متجر إلكتروني')),PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم'))]),
     DropdownButton<int>(value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React'))],onChanged:(v)=>setState(()=>target=v??target)),
     IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
     IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
@@ -156,11 +174,34 @@ export default function App() {
   ]));
   Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
   Widget _palette({bool horizontal=false}){
-    const items=<(String,IconData,String)>[('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),('icon',Icons.star,'أيقونة'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة')];
-    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('العناصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),const SizedBox(height:8),
-      if(horizontal)SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:items.map((e)=>Padding(padding:const EdgeInsetsDirectional.only(end:7),child:_paletteItem(e.$1,e.$2,e.$3))).toList()))
-      else Expanded(child:ListView.separated(itemCount:items.length,separatorBuilder:(_,__)=>const SizedBox(height:7),itemBuilder:(_,i)=>_paletteItem(items[i].$1,items[i].$2,items[i].$3))),
-      const SizedBox(height:7),const Text('اضغط للإضافة أو اسحب إلى المعاينة',style:TextStyle(color:Colors.white54,fontSize:9))]));
+    const items=<(String,IconData,String)>[
+      ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
+      ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
+      ('icon',Icons.star,'أيقونة'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
+    ];
+    if(horizontal){
+      return _panel(
+        SingleChildScrollView(
+          scrollDirection:Axis.horizontal,
+          child:Row(children:items.map((e)=>Padding(
+            padding:const EdgeInsetsDirectional.only(end:7),
+            child:_paletteItem(e.$1,e.$2,e.$3),
+          )).toList()),
+        ),
+        padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),
+      );
+    }
+    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('العناصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      const SizedBox(height:8),
+      Expanded(child:ListView.separated(
+        itemCount:items.length,
+        separatorBuilder:(_,__)=>const SizedBox(height:7),
+        itemBuilder:(_,i)=>_paletteItem(items[i].$1,items[i].$2,items[i].$3),
+      )),
+      const SizedBox(height:7),
+      const Text('اضغط للإضافة أو اسحب إلى المعاينة',style:TextStyle(color:Colors.white54,fontSize:9)),
+    ]));
   }
   Widget _previewNode(_Node n){
     final c=Color(n.color);Widget child;
@@ -193,7 +234,7 @@ export default function App() {
   ]));}
   Future<void> _rename()async{final c=TextEditingController(text:screenTitle);final v=await showDialog<String>(context:context,builder:(context)=>AlertDialog(title:const Text('اسم الشاشة'),content:TextField(controller:c,autofocus:true),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(context,c.text.trim()),child:const Text('حفظ'))]));if(v!=null&&v.isNotEmpty)setState(()=>screenTitle=v);}
   void _export()=>Navigator.of(context).pop(VisualBuilderExport(fileName:fileName,language:language,source:_generate()));
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:const Text('مصمم التطبيقات المرئي',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:65,child:_palette(horizontal:true)),const SizedBox(height:8),Expanded(child:_canvas()),const SizedBox(height:8),SizedBox(height:205,child:_properties())]))]);})))));
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:const Text('مصمم التطبيقات المرئي',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:c.maxHeight<560?48:58,child:_palette(horizontal:true)),const SizedBox(height:6),Expanded(child:_canvas()),if(c.maxHeight>=390)...[const SizedBox(height:6),SizedBox(height:c.maxHeight<560?125:205,child:_properties())]]))]);})))));
 }
 
 class _GridPainter extends CustomPainter{
