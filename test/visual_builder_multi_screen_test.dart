@@ -297,11 +297,23 @@ void main() {
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
     await tester.tap(find.text('توحيد المسافات'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('رفع طبقة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خفض طبقة'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('تكرار المجموعة'));
     await tester.pumpAndSettle();
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
+    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
     await tester.tap(find.text('حذف المجموعة'));
     await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsOneWidget);
+    await tester.tap(find.byTooltip('تراجع'));
+    await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
+    await tester.tap(find.byTooltip('إعادة'));
+    await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
