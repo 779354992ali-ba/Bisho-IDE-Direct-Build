@@ -27,8 +27,8 @@ concurrency:
 jobs:
   # Reuse the previously verified PRoot artifact; do not build or replace the engine.
   build-proot:
-    # actionlint: disable=if-cond
-    if: false
+    # This workflow validates the existing PRoot artifact; it never rebuilds PRoot.
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     name: Build verified Android ARM64 PRoot
     uses: ./.github/workflows/build-proot-android-arm64.yml
     permissions:
@@ -41,10 +41,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        uses: actions/checkout@v5.1.0
+        uses: actions/checkout@v6
 
       - name: Download previously verified PRoot artifact (no rebuild)
-        uses: actions/download-artifact@v4.3.0
+        uses: actions/download-artifact@v6
         with:
           name: bisho-proot-android-arm64-termux-v5.1.107.80
           path: build/proot-artifact
@@ -161,7 +161,7 @@ jobs:
           ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Upload installable Debug APK
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v6
         with:
           name: Bisho-IDE-debug-APK-validation-only
           path: build/app/outputs/flutter-apk/app-debug.apk
