@@ -19,6 +19,19 @@ class _Node {
   double size, padding, radius, height;
   String fontFamily;
   _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,fontFamily:fontFamily);
+  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'fontFamily':fontFamily};
+  factory _Node.fromJson(Map<String,dynamic> value)=>_Node(
+    (value['id'] as num?)?.toInt()??0,
+    value['kind']?.toString()??'text',
+    value['text']?.toString()??'',
+    color:(value['color'] as num?)?.toInt()??0xFF1F2937,
+    background:(value['background'] as num?)?.toInt()??0xFF2563EB,
+    size:(value['size'] as num?)?.toDouble()??16,
+    padding:(value['padding'] as num?)?.toDouble()??12,
+    radius:(value['radius'] as num?)?.toDouble()??12,
+    height:(value['height'] as num?)?.toDouble()??0,
+    fontFamily:value['fontFamily']?.toString()??'Cairo',
+  );
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
@@ -32,6 +45,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final undoStack=<List<_Node>>[], redoStack=<List<_Node>>[];
   int nextId=1, target=0, devicePreset=1;
   int? selectedId;
+  final Set<int> selectedIds=<int>{};
   bool showGrid=true;
   String screenTitle='شاشتي الجديدة';
   _Node? get selected { for (final n in nodes) { if (n.id == selectedId) return n; } return null; }
@@ -67,7 +81,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font'))),";
       case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font'))),";
       case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: () {}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t'))),";
-      case 'image':return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: Image.network('$t', height: 160, width: double.infinity, fit: BoxFit.cover)),";
+      case 'image':
+        final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
+        return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
       case 'card':return "      Card(child: Padding(padding: EdgeInsets.all($p), child: Text('$t'))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t'))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
@@ -78,6 +94,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _flutterCode(){
     final body=nodes.map(_flutterNode).join('\n'), title=_dEsc(screenTitle);
     return '''
+import 'dart:convert';
 import 'package:flutter/material.dart';
 void main() => runApp(const VisualApp());
 class VisualApp extends StatelessWidget {
@@ -257,6 +274,8 @@ $body
     IconButton(tooltip:'استيراد صورة / لقطة شاشة',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
     IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
     IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
+    IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
+    PopupMenuButton<String>(tooltip:'لوحات ألوان جاهزة',icon:const Icon(Icons.color_lens_outlined,color:cyan),onSelected:_applyPalette,itemBuilder:(_)=>const [PopupMenuItem(value:'ocean',child:Text('محيط أزرق')),PopupMenuItem(value:'violet',child:Text('بنفسجي')),PopupMenuItem(value:'emerald',child:Text('زمردي')),PopupMenuItem(value:'sunset',child:Text('غروب'))]),
     IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
     IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
     OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.code,size:16),label:const Text('توليد الكود'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:violet))),
@@ -293,7 +312,7 @@ $body
     ]));
   }
   void _selectNode(_Node n){
-    setState(()=>selectedId=n.id);
+    setState((){selectedId=n.id;selectedIds.clear();});
     if(MediaQuery.sizeOf(context).height<430){
       showModalBottomSheet<void>(
         context:context,
@@ -307,21 +326,28 @@ $body
     }
   }
 
+  void _toggleGroupNode(_Node n){
+    setState((){
+      if(selectedIds.contains(n.id)){selectedIds.remove(n.id);}else{selectedIds.add(n.id);}
+      selectedId=n.id;
+    });
+  }
+
   Widget _previewNode(_Node n){
     final c=Color(n.color);Widget child;
     switch(n.kind){
       case 'heading':child=Text(n.text,style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:c,fontFamily:n.fontFamily));break;
       case 'text':child=Text(n.text,style:TextStyle(fontSize:n.size,color:c,height:1.45,fontFamily:n.fontFamily));break;
       case 'button':child=FilledButton(onPressed:(){},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(n.text));break;
-      case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:Image.network(n.text,height:140,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
+      case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?140:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?140:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
       case 'card':child=Container(width:double.infinity,padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:const Color(0xFFF1F5F9),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size)));break;
       case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
       case 'icon':child=Icon(Icons.star,color:c,size:32);break;
       case 'divider':child=const Divider();break;
       default:child=const SizedBox(height:18);
     }
-    final active=n.id==selectedId;
-    return GestureDetector(onTap:()=>_selectNode(n),child:Container(margin:const EdgeInsets.symmetric(vertical:3),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:child)),if(active)const Icon(Icons.drag_indicator,color:violet,size:16)])));
+    final active=n.id==selectedId||selectedIds.contains(n.id);
+    return GestureDetector(onLongPress:()=>_toggleGroupNode(n),onTap:()=>_selectNode(n),child:Container(margin:const EdgeInsets.symmetric(vertical:3),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:child)),if(active)const Icon(Icons.drag_indicator,color:violet,size:16)])));
   }
   Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
     Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),child:Row(children:[const Icon(Icons.phone_iphone,color:cyan,size:17),const SizedBox(width:7),const Expanded(child:Text('المعاينة الفورية',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset,onSelected:(v)=>setState(()=>devicePreset=v),icon:const Icon(Icons.devices_rounded,color:Colors.white70,size:18),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('هاتف صغير · 320px')),PopupMenuItem(value:1,child:Text('هاتف كبير · 390px')),PopupMenuItem(value:2,child:Text('جهاز لوحي · 768px'))]),IconButton(tooltip:'شبكة المحاذاة',onPressed:()=>setState(()=>showGrid=!showGrid),icon:Icon(Icons.grid_4x4,color:showGrid?cyan:Colors.white38,size:18))])),
@@ -336,11 +362,178 @@ $body
     if(n==null)const Expanded(child:Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11))))
     else Expanded(child:ListView(children:[Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onChanged:(v){_snapshot();setState(()=>n.text=v);}),const SizedBox(height:8),_slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),if(n.kind=='image')_slider('ارتفاع الصورة',n.height==0?140:n.height,60,300,(v)=>setState(()=>n.height=v)),const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(n.kind=='button'||n.kind=='card')... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.background=v),n.background)]]))
   ]));}
+  Future<void> _pickImage() async {
+    final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
+    if(result==null||result.files.isEmpty)return;
+    final file=result.files.first;
+    final bytes=file.bytes;
+    if(bytes==null||bytes.isEmpty)return;
+    if(bytes.length>8*1024*1024){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حجم الصورة أكبر من 8 ميغابايت. اختر صورة أصغر لتجنب استهلاك الذاكرة.')));
+      return;
+    }
+    final ext=file.extension?.toLowerCase()??'png';
+    final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':ext=='gif'?'gif':'png';
+    _snapshot();
+    final node=_addModel('image','data:image/$mime;base64,${base64Encode(bytes)}');
+    node.height=160;
+    setState((){nodes.add(node);selectedId=node.id;selectedIds.clear();});
+  }
+
+  Future<void> _saveDesign() async {
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft',jsonEncode({
+      'title':screenTitle,'target':target,'devicePreset':devicePreset,
+      'nodes':nodes.map((n)=>n.toJson()).toList(),
+    }));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ التصميم محلياً على الجهاز.')));
+  }
+
+  Future<void> _loadDesign() async {
+    final prefs=await SharedPreferences.getInstance();
+    final raw=prefs.getString('bisho_visual_builder_draft');
+    if(raw==null){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تصميم محفوظ بعد.')));return;}
+    try{
+      final data=jsonDecode(raw) as Map<String,dynamic>;
+      final saved=(data['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+      _snapshot();
+      setState((){
+        nodes..clear()..addAll(saved);
+        nextId=(nodes.isEmpty?0:nodes.map((n)=>n.id).reduce((a,b)=>a>b?a:b))+1;
+        screenTitle=data['title']?.toString()??'شاشتي الجديدة';
+        target=((data['target'] as num?)?.toInt()??0).clamp(0,5).toInt();
+        devicePreset=((data['devicePreset'] as num?)?.toInt()??1).clamp(0,2).toInt();
+        selectedId=nodes.isEmpty?null:nodes.first.id;
+        selectedIds.clear();
+      });
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر قراءة التصميم المحفوظ.')));
+    }
+  }
+
+  Future<void> _saveAsCustomWidget() async {
+    final controller=TextEditingController();
+    final name=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('حفظ كمكوّن قابل لإعادة الاستخدام'),
+      content:TextField(controller:controller,autofocus:true,decoration:const InputDecoration(labelText:'اسم المكوّن',hintText:'بطاقة المنتج')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:const Text('حفظ'))],
+    ));
+    controller.dispose();
+    if(name==null||name.isEmpty)return;
+    final chosen=selectedIds.isEmpty?nodes.where((n)=>n.id==selectedId).toList():nodes.where((n)=>selectedIds.contains(n.id)).toList();
+    if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
+    final prefs=await SharedPreferences.getInstance();
+    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList()});
+    await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
+  }
+
+  Future<void> _loadCustomWidget() async {
+    final prefs=await SharedPreferences.getInstance();
+    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    if(all.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم تحفظ أي مكوّن بعد. اضغط مطولاً لتحديد مجموعة ثم احفظها.')));return;}
+    final choice=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('المكونات المحفوظة'),
+      children:all.map((entry)=>SimpleDialogOption(
+        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry as Map)),
+        child:Text((entry as Map)['name']?.toString()??'مكوّن محفوظ'),
+      )).toList(),
+    ));
+    if(choice==null)return;
+    final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+    _snapshot();
+    setState((){
+      for(final old in saved){
+        final n=old.copy();
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,fontFamily:n.fontFamily));
+      }
+      selectedId=nodes.isEmpty?null:nodes.last.id;
+      selectedIds.clear();
+    });
+  }
+
+  void _applyPalette(String key){
+    final pair=switch(key){
+      'violet'=>(0xFF6D28D9,0xFFF5F3FF),
+      'emerald'=>(0xFF047857,0xFFECFDF5),
+      'sunset'=>(0xFFEA580C,0xFFFFF7ED),
+      _=>(0xFF0369A1,0xFFF0F9FF),
+    };
+    _snapshot();
+    setState((){
+      for(final n in nodes){
+        if(n.kind=='button'||n.kind=='card'){n.background=pair.$1;n.color=pair.$2;}
+        else if(n.kind=='heading'||n.kind=='text'){n.color=pair.$1;}
+      }
+    });
+  }
+
+  Future<void> _openSketchImporter() async {
+    final result=await showDialog<List<List<Offset>>>(context:context,builder:(dialogContext){
+      final strokes=<List<Offset>>[];
+      var current=<Offset>[];
+      return StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+        title:const Text('ارسم تخطيط الشاشة'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('ارسم خطوطاً ومستطيلات تقريبية. سيحوّلها المصمم إلى عناصر قابلة للتعديل.',style:TextStyle(fontSize:12)),
+          const SizedBox(height:10),
+          SizedBox(width:300,height:300,child:GestureDetector(
+            onPanStart:(d)=>setDialogState((){current=[d.localPosition];}),
+            onPanUpdate:(d)=>setDialogState((){current.add(d.localPosition);}),
+            onPanEnd:(_)=>setDialogState((){if(current.isNotEmpty)strokes.add(List<Offset>.from(current));current=<Offset>[];}),
+            child:CustomPaint(painter:_SketchPainter(strokes,current),child:Container(color:Colors.white,width:300,height:300)),
+          )),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>setDialogState(()=>strokes.clear()),child:const Text('مسح')),
+          TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(dialogContext,strokes),child:const Text('تحويل إلى عناصر')),
+        ],
+      ));
+    });
+    if(result==null||result.isEmpty)return;
+    final ordered=result.where((stroke)=>stroke.length>1).toList()
+      ..sort((a,b)=>a.map((p)=>p.dy).reduce((x,y)=>x<y?x:y).compareTo(b.map((p)=>p.dy).reduce((x,y)=>x<y?x:y)));
+    _snapshot();
+    setState((){
+      nodes.clear();
+      for(final stroke in ordered){
+        final xs=stroke.map((p)=>p.dx),ys=stroke.map((p)=>p.dy);
+        final width=xs.reduce((a,b)=>a>b?a:b)-xs.reduce((a,b)=>a<b?a:b);
+        final height=ys.reduce((a,b)=>a>b?a:b)-ys.reduce((a,b)=>a<b?a:b);
+        final kind=width>105&&height>24?'card':width>100?'heading':'button';
+        final label=kind=='card'?'بطاقة من الرسم':kind=='heading'?'عنوان من الرسم':'زر من الرسم';
+        nodes.add(_addModel(kind,label,size:kind=='heading'?22:15));
+      }
+      if(nodes.isEmpty)nodes.add(_addModel('heading','واجهة مستخرجة من الرسم'));
+      selectedId=nodes.first.id;
+      selectedIds.clear();
+      screenTitle='تصميم من رسم يدوي';
+    });
+  }
+
   Future<void> _rename()async{final c=TextEditingController(text:screenTitle);final v=await showDialog<String>(context:context,builder:(context)=>AlertDialog(title:const Text('اسم الشاشة'),content:TextField(controller:c,autofocus:true),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(context,c.text.trim()),child:const Text('حفظ'))]));if(v!=null&&v.isNotEmpty)setState(()=>screenTitle=v);}
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:const Text('مصمم التطبيقات المرئي',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:c.maxHeight<560?48:58,child:_palette(horizontal:true)),const SizedBox(height:6),Expanded(child:_canvas()),if(c.maxHeight>=390)...[const SizedBox(height:6),SizedBox(height:c.maxHeight<560?125:205,child:_properties())]]))]);})))));
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:const Text('مصمم التطبيقات المرئي',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:c.maxHeight<560?48:58,child:_palette(horizontal:true)),const SizedBox(height:6),Expanded(child:_canvas()),if(c.maxHeight>=390)...[const SizedBox(height:6),SizedBox(height:c.maxHeight<560?125:205,child:_properties())]]))]);})))));
 }
 
 class _GridPainter extends CustomPainter{
   @override void paint(Canvas canvas,Size size){final p=Paint()..color=const Color(0x0F64748B)..strokeWidth=.6;for(double x=0;x<size.width;x+=18){canvas.drawLine(Offset(x,0),Offset(x,size.height),p);}for(double y=0;y<size.height;y+=18){canvas.drawLine(Offset(0,y),Offset(size.width,y),p);}}
   @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
+}
+
+class _SketchPainter extends CustomPainter {
+  const _SketchPainter(this.strokes,this.current);
+  final List<List<Offset>> strokes;
+  final List<Offset> current;
+  @override void paint(Canvas canvas,Size size){
+    final paint=Paint()..color=const Color(0xFF1E293B)..strokeWidth=3..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+    for(final stroke in [...strokes,current]){
+      if(stroke.length<2)continue;
+      final path=Path()..moveTo(stroke.first.dx,stroke.first.dy);
+      for(final point in stroke.skip(1)){path.lineTo(point.dx,point.dy);}
+      canvas.drawPath(path,paint);
+    }
+  }
+  @override bool shouldRepaint(covariant _SketchPainter oldDelegate)=>true;
 }
