@@ -8016,11 +8016,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         throw StateError('لم يتم إنشاء أي ملف للمشروع.');
       }
       if (projectUri == null || projectUri!.isEmpty) {
-        projectUri = root.uri;
-        projectName = folderName;
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('bisho_project_uri', root.uri);
         await prefs.setString('bisho_project_name', folderName);
+        projectUri = root.uri;
+        projectName = folderName;
       }
       setState(() {
         tabs.addAll(generatedTabs);
@@ -8034,6 +8034,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       await saveTabStateSilently();
       if (mounted) _openEditorFullScreen();
     } catch (error) {
+      for (final tab in generatedTabs) {
+        _undoHistory.remove(tab.id);
+        _redoHistory.remove(tab.id);
+        _lastObservedEditorText.remove(tab.id);
+        tab.controller.dispose();
+      }
       if (generatedRootUri != null) {
         try { await safFiles.deleteTree(generatedRootUri); } catch (_) {}
       }
