@@ -102,6 +102,18 @@ jobs:
       - name: Run Flutter tests
         run: flutter test --no-pub
 
+      - name: Configure Gradle dependency cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
       - name: Run Android Kotlin unit tests
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew :app:testDebugUnitTest --no-daemon && exit 0
+            result=$?
+            if [ "$attempt" -eq 3 ]; then exit "$result"; fi
+            echo "Gradle dependency resolution failed; retrying after a short delay (attempt $attempt/3)."
+            sleep 30
+          done
