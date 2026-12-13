@@ -41,7 +41,7 @@ class _LanguageServerPackagesPanelState
       name: 'TypeScript Language Server',
       description: 'تحليل JavaScript وTypeScript والإكمال الذكي والتشخيص.',
       runtime: 'يتطلب Node.js',
-      icon: Icons.javascript_rounded,
+      icon: Icons.code_rounded,
       color: Color(0xFFFACC15),
     ),
     (
@@ -249,7 +249,7 @@ class _LanguageServerPackagesPanelState
               ClipRRect(
                 borderRadius: BorderRadius.circular(9),
                 child: LinearProgressIndicator(
-                  value: (_received / _total).clamp(0.0, 1.0),
+                  value: (_received / _total).clamp(0.0, 1.0).toDouble(),
                   minHeight: 5,
                   backgroundColor: const Color(0xFF0A1323),
                   valueColor: const AlwaysStoppedAnimation<Color>(
