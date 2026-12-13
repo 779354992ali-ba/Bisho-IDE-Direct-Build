@@ -25,6 +25,43 @@ internal class LanguageServerPackageInstaller(
         private const val SAFETY_RESERVE_INODES = 4096L
     }
 
+    /** Remove only an allow-listed optional server package from the shared rootfs. */
+    fun remove(packageId: String): Map<String, Any> {
+        val allowed = setOf("pyright", "typescript-language-server", "gopls", "clangd", "rust-analyzer")
+        if (packageId !in allowed) {
+            throw IllegalArgumentException("معرّف حزمة خادم اللغة غير معتمد.")
+        }
+        if (!runtimeHost.rootfsInstalled()) {
+            throw IllegalStateException("محرك Alpine الحالي غير جاهز.")
+        }
+        val root = runtimeHost.rootfsDirectory().canonicalFile
+        val serversRoot = File(root, "opt/bisho/language-servers").canonicalFile
+        if (!serversRoot.path.startsWith(root.path + File.separator)) {
+            throw SecurityException("مسار حزم خوادم اللغات غير صالح.")
+        }
+        val packageDirectory = File(serversRoot, packageId).canonicalFile
+        if (!packageDirectory.path.startsWith(serversRoot.path + File.separator)) {
+            throw SecurityException("مسار إزالة حزمة خادم اللغة خارج المجلد المعتمد.")
+        }
+        if (!packageDirectory.exists()) {
+            return mapOf(
+                "success" to true,
+                "packageId" to packageId,
+                "removed" to false,
+                "message" to "حزمة خادم اللغة غير مثبتة بالفعل."
+            )
+        }
+        if (!packageDirectory.deleteRecursively()) {
+            throw IllegalStateException("تعذر إزالة ملفات خادم اللغة؛ لم يتم تغيير حزم المحركات المشتركة.")
+        }
+        return mapOf(
+            "success" to true,
+            "packageId" to packageId,
+            "removed" to true,
+            "message" to "تمت إزالة خادم اللغة الاختياري وتحرير مساحته من محرك Alpine الحالي."
+        )
+    }
+
     fun install(archivePath: String, manifestJson: String, expectedPackageId: String): Map<String, Any> {
         if (!runtimeHost.rootfsInstalled()) {
             throw IllegalStateException("يجب تجهيز محرك Alpine الحالي أولاً.")
