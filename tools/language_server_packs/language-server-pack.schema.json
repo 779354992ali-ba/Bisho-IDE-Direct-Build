@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bisho-ide.example/schemas/language-server-pack-v1.json",
+  "title": "Bisho Optional Language Server Pack Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "package_id",
+    "display_name",
+    "version",
+    "platform",
+    "libc",
+    "abi",
+    "archive",
+    "install",
+    "executables",
+    "runtime_dependencies",
+    "smoke_test"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "package_id": {
+      "enum": [
+        "pyright",
+        "typescript-language-server",
+        "gopls",
+        "clangd",
+        "rust-analyzer"
+      ]
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9][A-Za-z0-9.+_-]{0,63}$"
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os",
+        "architecture"
+      ],
+      "properties": {
+        "os": {
+          "const": "android-linux"
+        },
+        "architecture": {
+          "const": "aarch64"
+        }
+      }
+    },
+    "libc": {
+      "const": "musl"
+    },
+    "abi": {
+      "const": "alpine-musl-aarch64"
+    },
+    "archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "url",
+        "size_bytes",
+        "expanded_size_bytes",
+        "sha256"
+      ],
+      "properties": {
+        "format": {
+          "const": "tar.gz"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/language-server-packs-[a-f0-9]{40}/[A-Za-z0-9._+-]+\\.tar\\.gz$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 536870912
+        },
+        "expanded_size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "install": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prefix"
+      ],
+      "properties": {
+        "prefix": {
+          "type": "string",
+          "pattern": "^/opt/bisho/language-servers/[a-z0-9-]+/[A-Za-z0-9.+_-]+$"
+        }
+      }
+    },
+    "executables": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "server"
+      ],
+      "properties": {
+        "server": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "runtime_dependencies": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "node",
+          "go",
+          "clang",
+          "rust",
+          "python",
+          "dart"
+        ]
+      }
+    },
+    "smoke_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arguments",
+        "expected_exit_code",
+        "timeout_seconds"
+      ],
+      "properties": {
+        "arguments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "expected_exit_code": {
+          "const": 0
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        }
+      }
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^https://"
+    }
+  }
+}
