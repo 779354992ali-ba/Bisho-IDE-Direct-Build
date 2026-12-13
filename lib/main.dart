@@ -7931,6 +7931,23 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return _buildHomeSection(tab);
   }
 
+  String _visualBuilderLanguageForPath(String path, String fallback) {
+    final extension = path.split('.').last.toLowerCase();
+    return switch (extension) {
+      'dart' => 'Dart',
+      'html' => 'HTML',
+      'js' || 'jsx' || 'mjs' => 'JavaScript',
+      'vue' => 'Vue',
+      'swift' => 'Swift',
+      'kt' || 'kts' => 'Kotlin',
+      'json' => 'JSON',
+      'yaml' || 'yml' => 'YAML',
+      'md' => 'Markdown',
+      'xml' => 'XML',
+      _ => fallback,
+    };
+  }
+
   Future<void> _openVisualAppBuilder() async {
     final generated = await Navigator.of(context).push<VisualBuilderExport>(
       MaterialPageRoute<VisualBuilderExport>(
@@ -7938,18 +7955,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       ),
     );
     if (!mounted || generated == null) return;
-    final tab = createTab(
-      fileName: generated.fileName,
-      language: generated.language,
-      code: generated.source,
+    final files = generated.files.isEmpty
+        ? <String, String>{generated.fileName: generated.source}
+        : generated.files;
+    final generatedTabs = files.entries.map((entry) => createTab(
+      fileName: entry.key,
+      language: _visualBuilderLanguageForPath(entry.key, generated.language),
+      code: entry.value,
       isSaved: false,
-    );
+    )).toList();
     setState(() {
-      tabs.add(tab);
+      tabs.addAll(generatedTabs);
       activeIndex = tabs.length - 1;
       _showEditorWorkspace = true;
       _bottomNavigationIndex = 1;
-      status = 'تم توليد ${generated.fileName} — احفظه داخل المشروع';
+      status = 'تم إنشاء مشروع ${generated.language} في ${generatedTabs.length} ملفات؛ احفظها داخل مجلد المشروع';
     });
     await saveTabStateSilently();
     if (mounted) _openEditorFullScreen();
