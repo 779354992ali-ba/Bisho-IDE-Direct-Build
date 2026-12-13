@@ -272,7 +272,7 @@ $screenCode
     }else if(n.kind=='image'){
       element='<img src="$t" alt="" style="$common;height:${n.height==0?170:n.height}px;object-fit:cover;border-radius:${r}px">';
     }else if(n.kind=='card'){
-      element='<article style="$common;padding:${p}px;border-radius:${r}px;background:$b;color:$c;font-family:${_esc(n.fontFamily)},sans-serif">$t</article>';
+      element='<article style="$common;padding:${p}px;border-radius:${r}px;background:$b;color:$c;font-size:${sz}px;font-family:${_esc(n.fontFamily)},sans-serif">$t</article>';
     }else if(n.kind=='input'){
       element='<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">';
     }else if(n.kind=='icon'){
@@ -322,7 +322,7 @@ $screenCode
         child='<img src={${text}} alt="" style={{${common},display:"block",height:${n.height==0?170:n.height},objectFit:"cover"}} />';
         break;
       case 'card':
-        child='<article style={{${common},background:"$background",color:"$color"}}>{${text}}</article>';
+        child='<article style={{${common},fontSize:${n.size},background:"$background",color:"$color"}}>{${text}}</article>';
         break;
       case 'input':
         child='<input placeholder={${text}} style={{${common},border:"1px solid #CBD5E1"}} />';
@@ -386,7 +386,7 @@ export default function App() {
     }else if(n.kind=='spacer'){
       element='<div style="$common;height:18px"></div>';
     }else{
-      element='<article style="$common;padding:${padding}px;border-radius:${radius}px;background:$background;color:$color;font-family:${_esc(n.fontFamily)},sans-serif">$t</article>';
+      element='<article style="$common;padding:${padding}px;border-radius:${radius}px;background:$background;color:$color;font-size:${n.size}px;font-family:${_esc(n.fontFamily)},sans-serif">$t</article>';
     }
     return '<div style="$wrapper">$element</div>';
   }
