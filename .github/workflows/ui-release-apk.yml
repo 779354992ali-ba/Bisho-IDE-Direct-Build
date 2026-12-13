@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout reviewed UI source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
         with:
           ref: ${{ github.ref }}
 
@@ -57,7 +57,7 @@ jobs:
           print(f"version_code={version_code}")
           PY
       - name: Download previously verified PRoot artifact (no rebuild)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: bisho-proot-android-arm64-termux-v5.1.107.80
           path: build/proot-artifact
@@ -181,7 +181,7 @@ jobs:
           ls -lh app-release.apk SHA256SUMS.txt BUILD_INFO.txt
 
       - name: Upload signed release APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Bisho-IDE-Release-APK-${{ steps.release-version.outputs.version_name }}
           path: |
