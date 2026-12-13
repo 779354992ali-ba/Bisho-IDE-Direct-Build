@@ -268,7 +268,7 @@ $screenCode
     final all=_exportPages();
     final screens=all.map((page){
       final body=page.nodes.map((node)=>_reactNode(node,exportPages:all)).join('\n      ');
-      return '<section style={{display:activeScreen===${page.id}?"block":"none"}}><h2>${jsonEncode(page.title)}</h2>\n      $body\n      </section>';
+      return '<section style={{display:activeScreen===${page.id}?"block":"none"}}><h2>{${jsonEncode(page.title)}}</h2>\n      $body\n      </section>';
     }).join('\n      ');
     return '''import React from "react";
 export default function App() {
