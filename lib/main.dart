@@ -80,6 +80,7 @@ import 'core/services/editor_text_navigation.dart';
 import 'core/services/editor_syntax_diagnostics.dart';
 import 'core/services/editor_lsp_completion.dart';
 import 'core/services/editor_lsp_diagnostics.dart';
+import 'core/services/editor_lsp_formatting.dart';
 import 'core/services/editor_diagnostic_navigation.dart';
 import 'core/services/editor_extension_manifest.dart';
 import 'core/services/editor_bracket_matcher.dart';
@@ -11223,20 +11224,6 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     }
   }
 
-  int _lspOffsetForPosition(String source, Object? position) {
-    if (position is! Map) return 0;
-    final lines = source.split('\n');
-    final line = ((position['line'] as num?)?.toInt() ?? 0)
-        .clamp(0, lines.length - 1).toInt();
-    final character = ((position['character'] as num?)?.toInt() ?? 0)
-        .clamp(0, lines[line].length).toInt();
-    var offset = 0;
-    for (var i = 0; i < line; i++) {
-      offset += lines[i].length + 1;
-    }
-    return offset + character;
-  }
-
   Future<void> _formatWithLanguageServer() async {
     final uri = _lspDocumentUri;
     if (uri == null || !_languageServer.isRunning) return;
@@ -11255,23 +11242,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         return;
       }
       final rawEdits = result['value'] ?? result['edits'];
-      if (rawEdits is! List || rawEdits.isEmpty) {
-        _showLspMessage('لا توجد تغييرات تنسيق من خادم اللغة.');
-        return;
-      }
-      final edits = <({int start, int end, String text})>[];
-      for (final raw in rawEdits) {
-        if (raw is! Map) continue;
-        final range = raw['range'];
-        if (range is! Map) continue;
-        final start = _lspOffsetForPosition(before, range['start']);
-        final end = _lspOffsetForPosition(before, range['end']);
-        final text = raw['newText']?.toString();
-        if (text == null || end < start) continue;
-        edits.add((start: start, end: end, text: text));
-      }
-      if (edits.isEmpty) {
-        _showLspMessage('لم يُرجع خادم اللغة تعديلات تنسيق قابلة للتطبيق.');
+      final edits = EditorLspFormatting.parse(before, rawEdits);
+      if (edits == null) {
+        _showLspMessage('رفضت تعديلات التنسيق لأنها غير صالحة أو متداخلة.');
         return;
       }
       final selection = controller.selection;
