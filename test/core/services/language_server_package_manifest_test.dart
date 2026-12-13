@@ -28,7 +28,7 @@ void main() {
       'archive': <String, Object?>{
         'format': 'tar.gz',
         'url': archiveUrl ??
-            'https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/language-server-packs-NaN/pyright.tar.gz',
+            'https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/language-server-packs-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/pyright.tar.gz',
         'size_bytes': archiveSize,
         'expanded_size_bytes': expandedSize,
         'sha256': sha,
@@ -89,7 +89,7 @@ void main() {
         expectedPackageId: 'pyright',
       ), isNull);
       expect(LanguageServerPackageManifest.tryParse(
-        manifest(archiveUrl: 'http://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/language-server-packs-NaN/pyright.tar.gz'),
+        manifest(archiveUrl: 'http://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/language-server-packs-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/pyright.tar.gz'),
         expectedPackageId: 'pyright',
       ), isNull);
     });
