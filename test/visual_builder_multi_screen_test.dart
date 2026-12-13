@@ -274,7 +274,7 @@ void main() {
     await tester.tap(find.byTooltip('تكرار العنصر المحدد'));
     await tester.pumpAndSettle();
 
-    expect(find.text('مرحباً بك 👋'), findsNWidgets(2));
+    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
