@@ -314,6 +314,9 @@ void main() {
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
     await tester.tap(find.text('توحيد المسافات'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('توحيد العرض'));
+    await tester.pumpAndSettle();
+    expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
     await tester.tap(find.text('رفع طبقة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('خفض طبقة'));
