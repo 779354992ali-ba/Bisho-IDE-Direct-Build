@@ -2704,6 +2704,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   ) async {
     if (_openingProjectFileUris.contains(file.uri)) return;
     _openingProjectFileUris.add(file.uri);
+    final wasExplorerVisible = explorerVisible;
     try {
       // Re-select an already-open file without reading its bytes again.
       final existingIndex = tabs.indexWhere(
@@ -2718,6 +2719,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         return;
       }
 
+      // Hide the tree immediately while SAF reads the selected document.
+      if (wasExplorerVisible) {
+        setState(() {
+          explorerVisible = false;
+          status = 'جار فتح ${file.name}...';
+        });
+        unawaited(_saveEditorPreferences());
+      }
       final bytes = await safFiles.readFile(file.uri);
       if (!mounted) return;
       final content = bytes.length >= _editorIsolateThreshold
@@ -2741,7 +2750,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         );
 
         activeIndex = tabs.length - 1;
-        explorerVisible = false;
         status = 'تم فتح ${file.name}';
       });
       // Keep the current editor route mounted. Popping it and pushing it again
@@ -2750,6 +2758,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       unawaited(_snapshotTabVersion(tabs.last, label: 'عند الفتح'));
       unawaited(saveTabStateSilently());
     } catch (e) {
+      if (mounted && wasExplorerVisible && !explorerVisible) {
+        setState(() => explorerVisible = true);
+        unawaited(_saveEditorPreferences());
+      }
       showMessage('تعذر قراءة الملف: $e');
     } finally {
       _openingProjectFileUris.remove(file.uri);
