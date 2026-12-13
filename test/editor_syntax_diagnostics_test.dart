@@ -75,11 +75,11 @@ void main() {
 
     test('ignores delimiters inside multiline triple-quoted strings', () {
       const examples = <String, String>{
-        'Dart': 'final text = """\\n{ [ ( ] }\\n""";\\nvoid main() {}',
-        'Kotlin': 'val text = """\\n{ [ ( ] }\\n"""\\nfun main() {}',
-        'Swift': 'let text = """\\n{ [ ( ] }\\n"""\\nprint(text)',
-        'Java': 'String text = """\\n{ [ ( ] }\\n""";\\nclass Main {}',
-        'C#': 'var text = """\\n{ [ ( ] }\\n""";\\nclass Main {}',
+        'Dart': 'final text = """\n{ [ ( ] }\n""";\nvoid main() {}',
+        'Kotlin': 'val text = """\n{ [ ( ] }\n"""\nfun main() {}',
+        'Swift': 'let text = """\n{ [ ( ] }\n"""\nprint(text)',
+        'Java': 'String text = """\n{ [ ( ] }\n""";\nclass Main {}',
+        'C#': 'var text = """\n{ [ ( ] }\n""";\nclass Main {}',
       };
       for (final example in examples.entries) {
         expect(
@@ -90,7 +90,7 @@ void main() {
       }
       expect(
         EditorSyntaxDiagnostics.analyze(
-          "final text = '''\\n{ [ ( ] }\\n''';",
+          "final text = '''\n{ [ ( ] }\n''';",
           'Dart',
         ),
         isEmpty,
