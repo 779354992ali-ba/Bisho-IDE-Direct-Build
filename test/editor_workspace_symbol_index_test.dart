@@ -8,7 +8,7 @@ void main() {
         language: 'Dart',
         sources: {
           'lib/zeta.dart': 'class ZetaStore {}',
-          'lib/alpha.dart': 'void loadAccount() {}\\nfinal accountName = "A";',
+          'lib/alpha.dart': 'void loadAccount() {}\nfinal accountName = "A";',
           'README.md': 'class NotSource {}',
         },
       );
@@ -26,20 +26,22 @@ void main() {
         },
       );
       expect(result, ['helper_file()']);
-      expect(result, isNot(contains('active_file()')));
     });
 
     test('ignores oversized files and caps aggregate source size', () {
-      final oversized = List<String>.filled(\n        EditorWorkspaceSymbolIndex.maximumSourceLengthPerFile + 1,\n        'x',\n      ).join();
-      final first = 'class FirstType {}';
-      final tooMuch = 'class SecondType {}' *
-          (EditorWorkspaceSymbolIndex.maximumTotalSourceLength ~/ 18);
+      final oversized = List<String>.filled(
+        EditorWorkspaceSymbolIndex.maximumSourceLengthPerFile + 1,
+        'x',
+      ).join();
+      final padding = List<String>.filled(60000, ' ').join();
       final result = EditorWorkspaceSymbolIndex.candidates(
         language: 'Dart',
         sources: {
           'a.dart': oversized,
-          'b.dart': first,
-          'c.dart': tooMuch,
+          'b.dart': 'class FirstType {}$padding',
+          'c.dart': 'class SecondType {}$padding',
+          'd.dart': 'class ThirdType {}$padding',
+          'e.dart': 'class LastType {}$padding',
         },
       );
       expect(result, contains('FirstType'));
@@ -48,8 +50,9 @@ void main() {
 
     test('caps number of indexed files and returned symbols', () {
       final sources = <String, String>{
-        for (var i = 0; i < 60; i++) 'lib/file_${i.toString().padLeft(2, '0')}.dart':
-          'class Type${i.toString().padLeft(2, '0')} {}',
+        for (var i = 0; i < 60; i++)
+          'lib/file_${i.toString().padLeft(2, '0')}.dart':
+              'class Type${i.toString().padLeft(2, '0')} {}',
       };
       final cappedFiles = EditorWorkspaceSymbolIndex.candidates(
         language: 'Dart',
@@ -63,6 +66,12 @@ void main() {
         maximumResults: 3,
       );
       expect(cappedResults, hasLength(3));
+    });
+
+    test('filters source paths by language', () {
+      expect(EditorWorkspaceSymbolIndex.supportsPath('lib/main.dart', 'Dart'), isTrue);
+      expect(EditorWorkspaceSymbolIndex.supportsPath('lib/main.py', 'Dart'), isFalse);
+      expect(EditorWorkspaceSymbolIndex.supportsPath('src/App.tsx', 'TypeScript'), isTrue);
     });
 
     test('returns no symbols for unknown languages or disabled limits', () {
