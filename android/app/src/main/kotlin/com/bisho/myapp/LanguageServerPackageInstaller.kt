@@ -39,9 +39,10 @@ internal class LanguageServerPackageInstaller(
         if (!serversRoot.path.startsWith(root.path + File.separator)) {
             throw SecurityException("مسار حزم خوادم اللغات غير صالح.")
         }
+        val expectedPackageDirectory = File(serversRoot, packageId).absoluteFile.normalize()
         val packageDirectory = File(serversRoot, packageId).canonicalFile
-        if (!packageDirectory.path.startsWith(serversRoot.path + File.separator)) {
-            throw SecurityException("مسار إزالة حزمة خادم اللغة خارج المجلد المعتمد.")
+        if (packageDirectory.path != expectedPackageDirectory.path) {
+            throw SecurityException("تم رفض رابط رمزي لمسار حزمة خادم اللغة.")
         }
         if (!packageDirectory.exists()) {
             return mapOf(
@@ -119,7 +120,15 @@ internal class LanguageServerPackageInstaller(
         val parent = target.parentFile ?: throw SecurityException("مسار حزمة خادم اللغة غير صالح.")
         val staging = File(parent, metadata.version + ".installing").canonicalFile
         val previous = File(parent, metadata.version + ".previous").canonicalFile
-        val serverBase = File(root, "opt/bisho/language-servers/" + metadata.packageId).canonicalFile
+        val serversRoot = File(root, "opt/bisho/language-servers").canonicalFile
+        if (!serversRoot.path.startsWith(root.path + File.separator)) {
+            throw SecurityException("جذر حزم خوادم اللغات غير صالح.")
+        }
+        val expectedServerBase = File(serversRoot, metadata.packageId).absoluteFile.normalize()
+        val serverBase = File(serversRoot, metadata.packageId).canonicalFile
+        if (serverBase.path != expectedServerBase.path) {
+            throw SecurityException("تم رفض رابط رمزي لمسار حزمة خادم اللغة.")
+        }
         if (!target.path.startsWith(serverBase.path + File.separator) ||
             !staging.path.startsWith(serverBase.path + File.separator) ||
             !previous.path.startsWith(serverBase.path + File.separator)) {
