@@ -22,6 +22,7 @@ internal class LanguageServerProcessManager(
 ) {
     private data class Session(
         val id: String,
+        val serverId: String,
         val process: Process,
         val sessionTempDir: String,
         val writerLock: Any = Any(),
@@ -40,6 +41,7 @@ internal class LanguageServerProcessManager(
 
     fun setEventSink(sink: EventChannel.EventSink?) { eventSink = sink }
 
+    @Synchronized
     fun probe(serverId: String, workspacePath: String, workingDirectory: String): Map<String, Any> {
         val binary = when (serverId) {
             "dart-analysis-server" -> "dart"
@@ -173,7 +175,7 @@ internal class LanguageServerProcessManager(
             throw error
         }
         val id = UUID.randomUUID().toString()
-        val session = Session(id, process, sessionTempDir)
+        val session = Session(id, serverId, process, sessionTempDir)
         sessions[id] = session
         session.idleTask = idleScheduler.scheduleWithFixedDelay({
             val idleMillis = System.currentTimeMillis() - session.lastActivityMillis.get()
@@ -212,6 +214,29 @@ internal class LanguageServerProcessManager(
             session.lastActivityMillis.set(System.currentTimeMillis())
         }
         return true
+    }
+
+    /**
+     * Serialize runtime-pack removal with probes and server starts. A pack is
+     * never removed while a live LSP process depends on it.
+     */
+    @Synchronized
+    fun removeRuntimePackSafely(
+        runtimeId: String,
+        removeAction: () -> Map<String, Any>
+    ): Map<String, Any> {
+        val activeServerIds = sessions.values.map { it.serverId }.toSet()
+        val dependents = LanguageServerRuntimeDependencies.activeDependents(
+            runtimeId,
+            activeServerIds
+        )
+        if (dependents.isNotEmpty()) {
+            throw IllegalStateException(
+                "لا يمكن إزالة حزمة $runtimeId أثناء تشغيل خادم ${dependents.joinToString()}؛ " +
+                    "أوقف خادم IntelliSense أولاً ثم أعد المحاولة."
+            )
+        }
+        return removeAction()
     }
 
     @Synchronized

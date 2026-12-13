@@ -17,6 +17,7 @@
 - Native process launch inside the existing validated PRoot workspace, reusing current rootfs, user overlay, mounts, and runtime PATH.
 - Separate binary stdio bridge for LSP; it does not use terminal PTY rendering, ANSI parsing, or line-oriented shell commands.
 - Executable preflight, 90-second idle shutdown measured from editor-to-server traffic (server output alone does not reset the timer), cleanup of failed startup staging, and process cleanup when the Flutter engine detaches.
+- Runtime-pack removal is serialized with LSP probes and server starts; a pack required by an active server (for example Node while Pyright or TypeScript LS is running) cannot be removed until that server stops.
 - Runtime-pack downloads now query Android's app-private free bytes/inodes before network transfer, reject concurrent installs, and calculate a conservative archive + expanded-tree + safety-reserve budget. New pack manifests include measured `expanded_size_bytes`; native extraction checks the declared size against the bytes actually written before activating the pack. Older manifests without that field use a conservative estimate and retain per-file extraction capacity checks.
 - Dart JSON-RPC client with strict single `Content-Length` framing, UTF-8 byte lengths, bounded frames, malformed-frame buffer reset, initialize/shutdown, document open/change/save/close, completion, hover, signature help, definition, references, rename, document symbols, formatting, and diagnostics notifications.
 

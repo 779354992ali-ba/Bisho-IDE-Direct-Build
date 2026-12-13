@@ -26,7 +26,10 @@ on:
       - feat/on-demand-language-intelligence
     paths:
       - "lib/core/services/language_runtime_*.dart"
+      - "lib/core/services/runtime_pack_*.dart"
       - "lib/features/runtimes/**"
+      - "tools/runtime_packs/**"
+      - "test/runtime_pack_*.dart"
       - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
       - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
       - "pubspec.yaml"
@@ -91,4 +94,4 @@ jobs:
 
       - name: Run Android Kotlin unit tests
         working-directory: android
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon

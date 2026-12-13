@@ -467,7 +467,7 @@ class MainActivity : FlutterActivity() {
                                         installLanguageRuntimePack(archivePath, manifestJson.orEmpty())
                                     }
                                     "verify" -> languageRuntimeHost.verifyRuntimePack("", runtimeId)
-                                    "remove" -> languageRuntimeHost.removeRuntimePack(runtimeId)
+                                    "remove" -> languageServerProcesses.removeRuntimePackSafely(runtimeId) { languageRuntimeHost.removeRuntimePack(runtimeId) }
                                     else -> throw IllegalArgumentException("عملية حزمة المحرك غير مدعومة.")
                                 }
                                 runOnUiThread { result.success(operation) }
