@@ -250,7 +250,7 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
                 append(" ").append(quote(argument))
             }
         }
-        val timeoutMinutes = maxOf(1L, (15L + 59L) / 60L)
+        val timeoutMinutes = maxOf(1L, (metadata.smokeTimeoutSeconds.toLong() + 59L) / 60L)
         val result = run(command, timeoutMinutes, ensureApkState = false)
         if (result.first != 0) {
             throw IllegalStateException(
