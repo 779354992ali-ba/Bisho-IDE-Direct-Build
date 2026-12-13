@@ -531,6 +531,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     'C++': cpp_lang.cpp,
     'CSS': css_lang.css,
     'HTML': xml_lang.xml,
+    'Vue': xml_lang.xml,
     'XML': xml_lang.xml,
     'JSON': json_lang.json,
     'SQL': sql_lang.sql,
