@@ -6,6 +6,38 @@ import org.junit.Test
 
 class LanguageServerRuntimeDependenciesTest {
     @Test
+    fun activeDependencyPreventsRemovalActionFromRunning() {
+        var removalExecuted = false
+        try {
+            LanguageServerRuntimeDependencies.removeIfUnused(
+                "node",
+                listOf("pyright")
+            ) {
+                removalExecuted = true
+                "removed"
+            }
+            throw AssertionError("Expected active dependency to block removal")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message!!.contains("node"))
+        }
+        assertTrue(!removalExecuted)
+    }
+
+    @Test
+    fun unusedPackRunsRemovalAction() {
+        var removalExecuted = false
+        val result = LanguageServerRuntimeDependencies.removeIfUnused(
+            "python",
+            listOf("clangd")
+        ) {
+            removalExecuted = true
+            "removed"
+        }
+        assertEquals("removed", result)
+        assertTrue(removalExecuted)
+    }
+
+    @Test
     fun nodePackIsProtectedByPyrightAndTypeScriptServers() {
         assertEquals(setOf("pyright"),
             LanguageServerRuntimeDependencies.activeDependents("node", listOf("pyright")))

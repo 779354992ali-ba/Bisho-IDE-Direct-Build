@@ -18,4 +18,23 @@ internal object LanguageServerRuntimeDependencies {
         runtimeId: String,
         activeServerIds: Collection<String>
     ): Set<String> = requiredServerIds(runtimeId).intersect(activeServerIds.toSet())
+
+    /**
+     * Executes removal only after proving no active server depends on the pack.
+     * Kept pure apart from the supplied action so the safety boundary is testable.
+     */
+    fun <T> removeIfUnused(
+        runtimeId: String,
+        activeServerIds: Collection<String>,
+        removeAction: () -> T
+    ): T {
+        val dependents = activeDependents(runtimeId, activeServerIds)
+        if (dependents.isNotEmpty()) {
+            throw IllegalStateException(
+                "لا يمكن إزالة حزمة $runtimeId أثناء تشغيل خادم ${dependents.joinToString()}؛ " +
+                    "أوقف خادم IntelliSense أولاً ثم أعد المحاولة."
+            )
+        }
+        return removeAction()
+    }
 }

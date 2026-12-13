@@ -226,17 +226,11 @@ internal class LanguageServerProcessManager(
         removeAction: () -> Map<String, Any>
     ): Map<String, Any> {
         val activeServerIds = sessions.values.map { it.serverId }.toSet()
-        val dependents = LanguageServerRuntimeDependencies.activeDependents(
+        return LanguageServerRuntimeDependencies.removeIfUnused(
             runtimeId,
-            activeServerIds
+            activeServerIds,
+            removeAction
         )
-        if (dependents.isNotEmpty()) {
-            throw IllegalStateException(
-                "لا يمكن إزالة حزمة $runtimeId أثناء تشغيل خادم ${dependents.joinToString()}؛ " +
-                    "أوقف خادم IntelliSense أولاً ثم أعد المحاولة."
-            )
-        }
-        return removeAction()
     }
 
     @Synchronized
