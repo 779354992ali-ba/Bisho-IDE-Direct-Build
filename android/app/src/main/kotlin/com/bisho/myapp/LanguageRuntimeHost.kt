@@ -258,8 +258,8 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
             "/opt/bisho/runtimes/$id/${pack.version}/usr/lib"
         }
         val command = buildString {
-            append("export PATH=").append(quote(runtimePath)).append(":\\$PATH; ")
-            append("export LD_LIBRARY_PATH=").append(quote(libraryPath)).append(":\\$LD_LIBRARY_PATH; ")
+            append("export PATH=").append(quote(runtimePath)).append(":\$PATH; ")
+            append("export LD_LIBRARY_PATH=").append(quote(libraryPath)).append(":\$LD_LIBRARY_PATH; ")
             append(quote(metadata.executable))
             metadata.smokeArguments.forEach { argument ->
                 append(" ").append(quote(argument))
