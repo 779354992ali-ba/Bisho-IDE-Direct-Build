@@ -119,8 +119,8 @@ $body
   String _webNode(_Node n){
     final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), font=n.fontFamily;
-    if(n.kind=='heading')return '<h1 style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px">'+t+'</h1>';
-    if(n.kind=='text')return '<p style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;line-height:1.6">'+t+'</p>';
+    if(n.kind=='heading')return '<h1 style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;font-family:'+font+',sans-serif">'+t+'</h1>';
+    if(n.kind=='text')return '<p style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;line-height:1.6;font-family:'+font+',sans-serif">'+t+'</p>';
     if(n.kind=='button')return '<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px">'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:'+r+'px">';
     if(n.kind=='card')return '<article style="padding:'+p+'px;border-radius:'+r+'px;background:#F1F5F9;color:'+c+'">'+t+'</article>';
@@ -141,8 +141,8 @@ $body
   String _reactNode(_Node n){
     final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString();
-    if(n.kind=='heading')return '<h1 style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+'}}>'+t+'</h1>';
-    if(n.kind=='text')return '<p style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+'}}>'+t+'</p>';
+    if(n.kind=='heading')return '<h1 style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'"}}>'+t+'</h1>';
+    if(n.kind=='text')return '<p style={{fontSize:'+sz+',color:"'+c+'",padding:'+p+',fontFamily:"'+n.fontFamily+'"}}>'+t+'</p>';
     if(n.kind=='button')return '<button style={{background:"'+b+'",color:"'+c+'",border:0,borderRadius:'+r+',padding:12}}>'+t+'</button>';
     if(n.kind=='image')return '<img src="'+t+'" alt="" style={{width:"100%",height:170,objectFit:"cover",borderRadius:'+r+'}} />';
     if(n.kind=='card')return '<article style={{padding:'+p+',borderRadius:'+r+',background:"#F1F5F9",color:"'+c+'"}}>'+t+'</article>';
@@ -208,6 +208,12 @@ button,input{font:inherit}
       }
     }).join('\\n');
     return '''import SwiftUI
+extension Color {
+    init(hex: String) {
+        let value = UInt64(hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted), radix: 16) ?? 0
+        self.init(.sRGB, red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255, opacity: 1)
+    }
+}
 struct VisualScreen: View {
     var body: some View {
         NavigationStack {
@@ -227,8 +233,8 @@ $body
     final body=nodes.map((n){
       final t=n.text.replaceAll('"','\\"');
       switch(n.kind){
-        case 'heading': return '        Text("$t", fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold)';
-        case 'text': return '        Text("$t", fontSize = ${n.size}.sp)';
+        case 'heading': return '        Text("$t", style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold))';
+        case 'text': return '        Text("$t", style = TextStyle(fontSize = ${n.size}.sp))';
         case 'button': return '        Button(onClick = {}) { Text("$t") }';
         case 'image': return '        // Add image asset for: $t';
         case 'input': return '        OutlinedTextField(value = "", onValueChange = {}, label = { Text("$t") })';
@@ -236,7 +242,16 @@ $body
         default: return '        Card { Text("$t", modifier = Modifier.padding(${n.padding}.dp)) }';
       }
     }).join('\\n');
-    return '''// Jetpack Compose screen. Add the standard Compose UI imports.
+    return '''import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
 @Composable
 fun VisualScreen() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -258,18 +273,24 @@ $body
       ? <List<String>>[['heading','متجري الإلكتروني'],['text','اكتشف أحدث المنتجات والعروض'],['image','https://picsum.photos/640/360'],['card','منتج مميز — أضف وصف المنتج والسعر'],['button','أضف إلى السلة']]
       : key=='dashboard'
       ? <List<String>>[['heading','لوحة التحكم'],['text','ملخص سريع لنشاطك اليوم'],['card','إجمالي الطلبات: 128'],['card','المبيعات هذا الشهر: 4,820'],['button','عرض التقارير']]
+      : key=='profile'
+      ? <List<String>>[['heading','الملف الشخصي'],['image','https://picsum.photos/300/300'],['text','الاسم الكامل'],['text','نبذة قصيرة عن المستخدم'],['button','تعديل الملف']]
+      : key=='products'
+      ? <List<String>>[['heading','منتجاتنا'],['text','اكتشف المنتجات الأكثر طلباً'],['image','https://picsum.photos/640/360'],['card','اسم المنتج — السعر'],['button','أضف إلى السلة'],['card','منتج آخر — السعر']]
+      : key=='navigation'
+      ? <List<String>>[['heading','الرئيسية'],['text','محتوى الشاشة'],['divider',''],['button','الرئيسية   ·   بحث   ·   حسابي']]
       : <List<String>>[['heading','أنشئ شيئاً رائعاً'],['text','واجهة بسيطة لعرض فكرتك أو منتجك'],['image','https://picsum.photos/640/360'],['button','ابدأ الآن']];
     setState((){
       nodes..clear();
       for(final item in specs){nodes.add(_addModel(item[0],item[1]));}
       selectedId=nodes.isEmpty?null:nodes.first.id;
-      screenTitle=key=='login'?'تسجيل الدخول':key=='store'?'المتجر':key=='dashboard'?'لوحة التحكم':'الصفحة الرئيسية';
+      screenTitle=key=='login'?'تسجيل الدخول':key=='store'?'المتجر':key=='dashboard'?'لوحة التحكم':key=='profile'?'الملف الشخصي':key=='products'?'المنتجات':key=='navigation'?'التنقل السفلي':'الصفحة الرئيسية';
     });
   }
 
   Widget _top()=>_panel(Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:5,children:[
     const Icon(Icons.dashboard_customize,color:cyan),const Text('المصمم المرئي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
-    PopupMenuButton<String>(tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan),onSelected:_applyTemplate,itemBuilder:(_)=>const [PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),PopupMenuItem(value:'store',child:Text('متجر إلكتروني')),PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم'))]),
+    PopupMenuButton<String>(tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan),onSelected:_applyTemplate,itemBuilder:(_)=>const [PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),PopupMenuItem(value:'store',child:Text('متجر إلكتروني')),PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم')),PopupMenuItem(value:'profile',child:Text('ملف شخصي')),PopupMenuItem(value:'products',child:Text('قائمة منتجات')),PopupMenuItem(value:'navigation',child:Text('تنقل سفلي'))]),
     DropdownButton<int>(value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue 3')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Jetpack Compose'))],onChanged:(v)=>setState(()=>target=v??target)),
     IconButton(tooltip:'استيراد صورة / لقطة شاشة',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
     IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
