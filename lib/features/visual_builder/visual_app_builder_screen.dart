@@ -543,6 +543,43 @@ class MainActivity : ComponentActivity() {
     });
   }
 
+  void _reorderNode(int draggedId,int targetId){
+    if(draggedId==targetId)return;
+    final from=nodes.indexWhere((n)=>n.id==draggedId);
+    if(from<0||!nodes.any((n)=>n.id==targetId))return;
+    _snapshot();
+    setState((){
+      final moving=nodes.removeAt(from);
+      final targetIndex=nodes.indexWhere((n)=>n.id==targetId);
+      nodes.insert(targetIndex<0?nodes.length:targetIndex,moving);
+    });
+  }
+
+  void _moveNodeToEnd(int draggedId){
+    final from=nodes.indexWhere((n)=>n.id==draggedId);
+    if(from<0||from==nodes.length-1)return;
+    _snapshot();
+    setState((){
+      final moving=nodes.removeAt(from);
+      nodes.add(moving);
+    });
+  }
+
+  Widget _reorderDropTarget(_Node node)=>DragTarget<int>(
+    onWillAcceptWithDetails:(details)=>details.data!=node.id,
+    onAcceptWithDetails:(details)=>_reorderNode(details.data,node.id),
+    builder:(context,candidates,rejected)=>AnimatedContainer(
+      duration:const Duration(milliseconds:120),
+      decoration:BoxDecoration(
+        border:Border(top:BorderSide(
+          color:candidates.isNotEmpty?cyan:Colors.transparent,
+          width:candidates.isNotEmpty?3:0,
+        )),
+      ),
+      child:_previewNode(node),
+    ),
+  );
+
   Widget _previewNode(_Node n){
     final c=Color(n.color);Widget child;
     switch(n.kind){
@@ -558,13 +595,22 @@ class MainActivity : ComponentActivity() {
       default:child=const SizedBox(height:18);
     }
     final active=n.id==selectedId||selectedIds.contains(n.id);
-    return GestureDetector(onLongPress:()=>_toggleGroupNode(n),onTap:()=>_selectNode(n),child:Container(margin:const EdgeInsets.symmetric(vertical:3),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:child)),if(active)const Icon(Icons.drag_indicator,color:violet,size:16)])));
+    return GestureDetector(onLongPress:()=>_toggleGroupNode(n),onTap:()=>_selectNode(n),child:Container(margin:const EdgeInsets.symmetric(vertical:3),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:child)),if(active)Tooltip(
+      message:'اسحب لإعادة الترتيب',
+      child:Draggable<int>(
+        data:n.id,
+        maxSimultaneousDrags:1,
+        feedback:const Material(color:Colors.transparent,child:Icon(Icons.drag_indicator,color:cyan,size:24)),
+        childWhenDragging:const Icon(Icons.drag_indicator,color:Colors.white24,size:16),
+        child:const Icon(Icons.drag_indicator,color:violet,size:16),
+      ),
+    )])));
   }
   Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
     Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),child:Row(children:[const Icon(Icons.phone_iphone,color:cyan,size:17),const SizedBox(width:7),const Expanded(child:Text('المعاينة الفورية',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset,onSelected:(v)=>setState(()=>devicePreset=v),icon:const Icon(Icons.devices_rounded,color:Colors.white70,size:18),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('هاتف صغير · 320px')),PopupMenuItem(value:1,child:Text('هاتف كبير · 390px')),PopupMenuItem(value:2,child:Text('جهاز لوحي · 768px'))]),IconButton(tooltip:'شبكة المحاذاة',onPressed:()=>setState(()=>showGrid=!showGrid),icon:Icon(Icons.grid_4x4,color:showGrid?cyan:Colors.white38,size:18))])),
     Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?320.0:devicePreset==1?390.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=tablet?box.maxHeight-12:(box.maxHeight-18).clamp(280.0,590.0);return Center(child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(color:Colors.white,child:Stack(children:[
       if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
-      Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ListView(padding:const EdgeInsets.fromLTRB(13,12,13,20),children:[for(final n in nodes)_previewNode(n),if(nodes.isEmpty)const Padding(padding:EdgeInsets.only(top:110),child:Center(child:Text('اسحب عنصراً إلى هنا')))])))])
+      Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ListView(padding:const EdgeInsets.fromLTRB(13,12,13,20),children:[for(final n in nodes)_reorderDropTarget(n),DragTarget<int>(onAcceptWithDetails:(d)=>_moveNodeToEnd(d.data),builder:(context,candidates,rejected)=>AnimatedContainer(duration:const Duration(milliseconds:120),height:24,alignment:Alignment.center,decoration:BoxDecoration(color:candidates.isNotEmpty?cyan.withValues(alpha:.12):Colors.transparent,borderRadius:BorderRadius.circular(8)),child:candidates.isNotEmpty?const Text('إفلات لإضافة العنصر في النهاية',style:TextStyle(color:cyan,fontSize:10)):const SizedBox.shrink())),if(nodes.isEmpty)const Padding(padding:EdgeInsets.only(top:110),child:Center(child:Text('اسحب عنصراً إلى هنا')))])))])
     ]))))); })),const Padding(padding:EdgeInsets.only(bottom:7),child:Text('اضغط لاختيار عنصر، واضغط مطولاً لتحديد مجموعة وحفظها كمكوّن',style:TextStyle(color:Colors.white54,fontSize:9)))])));
   Widget _colors(ValueChanged<int> tap,int current){const colors=<int>[0xFF111827,0xFF2563EB,0xFF7C3AED,0xFF059669,0xFFEA580C,0xFFDB2777,0xFFFFFFFF,0xFF64748B];return Wrap(spacing:6,runSpacing:6,children:colors.map((v)=>InkWell(onTap:(){_snapshot();tap(v);},child:Container(width:24,height:24,decoration:BoxDecoration(color:Color(v),shape:BoxShape.circle,border:Border.all(color:current==v?cyan:Colors.white24,width:current==v?2.5:1))))).toList());}
   Widget _slider(String label,double value,double min,double max,ValueChanged<double> change)=>Column(children:[Row(children:[Expanded(child:Text(label,style:const TextStyle(color:Colors.white70,fontSize:10))),Text(value.round().toString(),style:const TextStyle(color:cyan,fontSize:10))]),Slider(value:value.clamp(min,max),min:min,max:max,onChangeStart:(_)=>_snapshot(),onChanged:change)]);
