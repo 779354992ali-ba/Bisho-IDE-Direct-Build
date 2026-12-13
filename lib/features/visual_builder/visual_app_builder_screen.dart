@@ -415,7 +415,12 @@ button,input{font:inherit}img{display:block}
           case 'button':
             element=n.actionTargetPageId==null?'Button("$t") {}':'NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}())';
           case 'image':
-            element='AsyncImage(url: URL(string: "$t")) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }.frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+            if(n.text.startsWith('data:image/')){
+              final encoded=n.text.split(',').last;
+              element='if let data = Data(base64Encoded: "$encoded"), let image = NSImage(data: data) { Image(nsImage: image).resizable().scaledToFill().frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius})) } else { ProgressView() }';
+            }else{
+              element='AsyncImage(url: URL(string: "$t")) { phase in if let image = phase.image { image.resizable().scaledToFill() } else { ProgressView() } }.frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+            }
           case 'input':
             element='TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)';
           case 'divider':
@@ -455,6 +460,7 @@ $body
 }''';
     }).join('\n\n');
     return '''import SwiftUI
+import AppKit
 extension Color {
     init(hex: String) {
         let value = UInt64(hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted), radix: 16) ?? 0
