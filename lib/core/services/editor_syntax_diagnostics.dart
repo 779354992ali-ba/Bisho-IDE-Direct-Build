@@ -68,7 +68,10 @@ class EditorSyntaxDiagnostics {
           high = middle;
         }
       }
-      return (low - 1).clamp(0, lineStarts.length - 1);
+      final index = low - 1;
+      if (index < 0) return 0;
+      if (index >= lineStarts.length) return lineStarts.length - 1;
+      return index;
     }
 
     int lineAt(int offset) => lineIndexAt(offset) + 1;
