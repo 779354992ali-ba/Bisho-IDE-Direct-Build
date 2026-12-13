@@ -10,13 +10,21 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
-EXPECTED_IDS = {
-    "pyright",
-    "typescript-language-server",
-    "gopls",
-    "clangd",
-    "rust-analyzer",
+EXPECTED_DEPENDENCIES = {
+    "pyright": {"node"},
+    "typescript-language-server": {"node"},
+    "gopls": {"go"},
+    "clangd": {"clang"},
+    "rust-analyzer": {"rust"},
 }
+EXPECTED_EXECUTABLES = {
+    "pyright": "bin/pyright-langserver",
+    "typescript-language-server": "bin/typescript-language-server",
+    "gopls": "bin/gopls",
+    "clangd": "bin/clangd",
+    "rust-analyzer": "bin/rust-analyzer",
+}
+EXPECTED_IDS = set(EXPECTED_DEPENDENCIES)
 REPOSITORY = "779354992ali-ba/Bisho-IDE-Direct-Build"
 
 
@@ -46,6 +54,31 @@ def assemble_catalog(input_dir: Path, release_tag: str) -> dict:
         archive = data.get("archive")
         if not isinstance(archive, dict):
             raise ValueError(f"archive metadata missing: {package_id}")
+        version = data.get("version")
+        if not isinstance(version, str) or not re.fullmatch(
+            r"[0-9][A-Za-z0-9.+_-]{0,63}", version
+        ):
+            raise ValueError(f"invalid package version: {package_id}")
+        if data.get("install") != {
+            "prefix": f"/opt/bisho/language-servers/{package_id}/{version}"
+        }:
+            raise ValueError(f"install prefix does not match package identity: {package_id}")
+        if data.get("executables") != {
+            "server": (
+                f"/opt/bisho/language-servers/{package_id}/{version}/"
+                f"{EXPECTED_EXECUTABLES[package_id]}"
+            )
+        }:
+            raise ValueError(f"server executable does not match package policy: {package_id}")
+        dependencies = data.get("runtime_dependencies")
+        if (
+            not isinstance(dependencies, list)
+            or any(not isinstance(item, str) for item in dependencies)
+            or len(dependencies) != len(set(dependencies))
+            or set(dependencies) != EXPECTED_DEPENDENCIES[package_id]
+        ):
+            raise ValueError(f"runtime dependencies do not match package policy: {package_id}")
+
         archive_url = archive.get("url")
         if not isinstance(archive_url, str):
             raise ValueError(f"archive URL missing: {package_id}")
@@ -65,6 +98,9 @@ def assemble_catalog(input_dir: Path, release_tag: str) -> dict:
             raise ValueError(f"archive is not pinned to this release: {package_id}")
 
         filename = uri.path.rsplit("/", 1)[-1]
+        expected_filename = f"{package_id}-{version}.tar.gz"
+        if filename != expected_filename:
+            raise ValueError(f"archive filename does not match package identity: {package_id}")
         archive_path = input_dir / filename
         if not archive_path.is_file():
             raise ValueError(f"archive asset missing: {filename}")
