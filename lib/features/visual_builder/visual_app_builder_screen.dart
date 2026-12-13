@@ -230,7 +230,7 @@ button,input{font:inherit}
       final body=page.nodes.map((n){
         final t=n.text.replaceAll('\\\\','\\\\\\\\').replaceAll('"','\\\\"');
         final c=_hex(n.color), bg=_hex(n.background);
-        final navItems=n.text.split('|').map((label)=>'Text("${label.replaceAll('"','\\\\"')}")').join(', ');
+        final navItems=n.text.split('|').map((label)=>'Text("${label.replaceAll('"','\\\\"')}")').join('\\n                ');
         switch(n.kind){
           case 'heading': return '            Text("$t").font(.system(size: ${n.size}, weight: .bold, design: .rounded)).foregroundColor(Color(hex: "$c"))';
           case 'text': return '            Text("$t").font(.system(size: ${n.size})).foregroundColor(Color(hex: "$c"))';
@@ -377,7 +377,7 @@ $branches
     const items=<(String,IconData,String)>[
       ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
-      ('icon',Icons.star,'أيقونة'),('nav',Icons.bottom_navigation,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
+      ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
     ];
     if(horizontal){
       return _panel(
