@@ -86,6 +86,7 @@ import 'core/services/editor_diagnostic_navigation.dart';
 import 'core/services/editor_extension_manifest.dart';
 import 'core/services/editor_bracket_matcher.dart';
 import 'core/services/editor_completion_engine.dart';
+import 'core/services/editor_workspace_symbol_index.dart';
 import 'core/services/editor_code_formatter.dart';
 import 'core/services/on_demand_language_server_client.dart';
 import 'core/services/lsp_workspace_edit_plan.dart';
@@ -7271,6 +7272,93 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     });
   }
 
+  Future<List<String>> _loadWorkspaceCompletionCandidates({
+    required String language,
+    required String? currentFileUri,
+  }) async {
+    final rootUri = projectUri;
+    if (rootUri == null || rootUri.isEmpty) return const <String>[];
+    try {
+      final root = await safFiles.getItem(rootUri);
+      if (root == null || !root.isDir) return const <String>[];
+      final entries = await collectSubtree(
+        root,
+        ignoredDirectories: const <String>{
+          '.git', '.venv', 'venv', '__pycache__', 'node_modules',
+          'build', '.dart_tool', '.gradle', '.idea', '.vscode',
+          'dist', 'target', 'coverage',
+        },
+        maxEntries: 600,
+      );
+      final openTabsByUri = <String, EditorTab>{
+        for (final tab in tabs)
+          if (tab.fileUri != null) tab.fileUri!: tab,
+      };
+      final sources = <String, String>{};
+      var totalBytes = 0;
+      var loadedFiles = 0;
+      String? activeRelativePath;
+
+      for (final entry in entries) {
+        if (entry.uri == currentFileUri) {
+          activeRelativePath = entry.relativePath;
+          continue;
+        }
+        if (entry.isDir ||
+            loadedFiles >= EditorWorkspaceSymbolIndex.maximumFiles ||
+            !EditorWorkspaceSymbolIndex.supportsPath(
+              entry.relativePath,
+              language,
+            )) {
+          continue;
+        }
+
+        final openTab = openTabsByUri[entry.uri];
+        String source;
+        if (openTab != null) {
+          source = openTab.controller.text;
+          if (source.length >
+              EditorWorkspaceSymbolIndex.maximumSourceLengthPerFile) {
+            continue;
+          }
+          final byteLength = utf8.encode(source).length;
+          if (totalBytes + byteLength >
+              EditorWorkspaceSymbolIndex.maximumTotalSourceLength) {
+            continue;
+          }
+          totalBytes += byteLength;
+        } else {
+          final bytes = await safFiles.readFile(entry.uri);
+          if (bytes.length >
+                  EditorWorkspaceSymbolIndex.maximumSourceLengthPerFile ||
+              totalBytes + bytes.length >
+                  EditorWorkspaceSymbolIndex.maximumTotalSourceLength) {
+            continue;
+          }
+          try {
+            source = utf8.decode(bytes, allowMalformed: false);
+          } on FormatException {
+            continue;
+          }
+          totalBytes += bytes.length;
+        }
+        sources[entry.relativePath] = source;
+        loadedFiles++;
+      }
+
+      return EditorWorkspaceSymbolIndex.candidates(
+        sources: sources,
+        language: language,
+        excludePath: activeRelativePath,
+        maximumResults: 100,
+      );
+    } catch (_) {
+      // Workspace suggestions are optional; SAF/provider failures must never
+      // interrupt typing or disable file-local completion.
+      return const <String>[];
+    }
+  }
+
   void _openEditorFullScreen() {
     if (_editorFullScreen || tabs.isEmpty) return;
 
@@ -7297,6 +7385,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 hasProject: projectUri != null,
                 projectUri: projectUri,
                 onApplyWorkspaceEdit: _applyLspWorkspaceEditToOpenTabs,
+                onLoadWorkspaceCompletionCandidates: _loadWorkspaceCompletionCandidates,
                 onNavigateToLspLocation: _navigateToLspLocation,
                 projectName: projectName,
                 explorerInitiallyVisible: explorerVisible,
@@ -10586,6 +10675,7 @@ class EditorFullScreenScreen extends StatefulWidget {
     required this.hasProject,
     required this.projectUri,
     required this.onApplyWorkspaceEdit,
+    required this.onLoadWorkspaceCompletionCandidates,
     required this.onNavigateToLspLocation,
     required this.projectName,
     required this.explorerInitiallyVisible,
@@ -10607,6 +10697,10 @@ class EditorFullScreenScreen extends StatefulWidget {
   final String? projectUri;
   final Future<bool> Function(Map<String, Object?> workspaceEdit)
       onApplyWorkspaceEdit;
+  final Future<List<String>> Function({
+    required String language,
+    required String? currentFileUri,
+  }) onLoadWorkspaceCompletionCandidates;
   final Future<void> Function(String uri, int line, int character)
       onNavigateToLspLocation;
   final String projectName;
@@ -10627,6 +10721,10 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   bool _showMinimap = true;
   late bool _explorerVisible;
   Timer? _editorAssistTimer;
+  List<String> _workspaceCompletionCandidates = const <String>[];
+  String? _workspaceCompletionIndexKey;
+  String? _workspaceCompletionLoadingKey;
+  int _workspaceCompletionIndexSequence = 0;
   List<EditorSyntaxDiagnostic> _liveDiagnostics = const [];
   List<EditorSyntaxDiagnostic> _lspDiagnostics = const [];
   List<String> _inlineSuggestions = const [];
@@ -10787,6 +10885,43 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     );
   }
 
+  Future<void> _ensureWorkspaceCompletionIndex() async {
+    if (!widget.hasProject || widget.projectUri == null) return;
+    final key = '${widget.projectUri}|'
+        '${widget.tab.language}|'
+        '${widget.tab.fileUri ?? ''}';
+    if (_workspaceCompletionIndexKey == key ||
+        _workspaceCompletionLoadingKey == key) {
+      return;
+    }
+    final sequence = ++_workspaceCompletionIndexSequence;
+    _workspaceCompletionLoadingKey = key;
+    try {
+      final candidates = await widget.onLoadWorkspaceCompletionCandidates(
+        language: widget.tab.language,
+        currentFileUri: widget.tab.fileUri,
+      );
+      if (!mounted ||
+          sequence != _workspaceCompletionIndexSequence ||
+          key != '${widget.projectUri}|${widget.tab.language}|'
+              '${widget.tab.fileUri ?? ''}') {
+        return;
+      }
+      _workspaceCompletionIndexKey = key;
+      _workspaceCompletionCandidates = candidates;
+      if (candidates.isNotEmpty) _refreshEditorAssist();
+    } catch (_) {
+      if (mounted && sequence == _workspaceCompletionIndexSequence) {
+        _workspaceCompletionIndexKey = key;
+        _workspaceCompletionCandidates = const <String>[];
+      }
+    } finally {
+      if (sequence == _workspaceCompletionIndexSequence) {
+        _workspaceCompletionLoadingKey = null;
+      }
+    }
+  }
+
   void _refreshEditorAssist() {
     if (!mounted) return;
     final controller = widget.tab.controller;
@@ -10827,7 +10962,12 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
         : EditorCompletionEngine.rank(
             language: widget.tab.language,
             prefix: prefix,
-            snippets: <String>[...contextual, ...declarations, ...identifiers],
+            snippets: <String>[
+              ...contextual,
+              ...declarations,
+              ...identifiers,
+              ..._workspaceCompletionCandidates,
+            ],
             maximumResults: 8,
           );
     final diagnostics = localAssistAllowed
@@ -10838,6 +10978,9 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
       _liveDiagnostics = diagnostics;
       _inlineSuggestions = suggestions;
     });
+    if (prefix.isNotEmpty && localAssistAllowed && widget.hasProject) {
+      unawaited(_ensureWorkspaceCompletionIndex());
+    }
     if (_languageServer.isRunning && _lspDocumentUri != null) {
       unawaited(_syncLanguageServerDocument(source));
     }
