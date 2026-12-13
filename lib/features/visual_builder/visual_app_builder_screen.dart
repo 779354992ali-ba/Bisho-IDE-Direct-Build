@@ -226,43 +226,49 @@ $screenCode
 <title>\${_esc(all.first.title)}</title><style>*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}img{display:block}</style></head>
 <body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script></body></html>''';
   }
-  String _reactNode(_Node n){
-    final t=_esc(n.text), color=_hex(n.color), background=_hex(n.background);
-    final common='margin:"${n.spacing}px 0",padding:${n.padding},borderRadius:${n.radius},width:${n.width>0?"${n.width}px":n.alignment=="stretch"?"100%":"auto"},alignSelf:"${n.alignment=="start"?"flex-start":n.alignment=="end"?"flex-end":n.alignment=="center"?"center":"stretch"}"';
+  String _reactNode(_Node n,{List<_BuilderPage>? exportPages}){
+    final text=jsonEncode(n.text), color=_hex(n.color), background=_hex(n.background);
+    final width=n.width>0?'\${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
+    final justify=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
+    final wrapper='display:"flex",justifyContent:"$justify",width:"100%",margin:"\${n.spacing}px 0"';
+    final common='boxSizing:"border-box",maxWidth:"100%",width:"$width",padding:\${n.padding},borderRadius:\${n.radius},fontFamily:\${jsonEncode(n.fontFamily)}';
+    String child;
     switch(n.kind){
       case 'nav':
         final labels=jsonEncode(n.text.split('|'));
-        return '<nav style={{display:"flex",justifyContent:"space-around",alignItems:"center",${common}}}>{${labels}.map((label)=><span key={label}>{label}</span>)}</nav>';
+        final ids=jsonEncode((exportPages??pages).map((page)=>page.id).toList());
+        child='<nav style={{display:"flex",justifyContent:"space-around",width:"100%",background:"#F8FAFC"}}>{\${labels}.map((label,index)=><button key={index} onClick={() => index < \${ids}.length && setActiveScreen(\${ids}[index])} style={{border:0,background:"transparent",padding:8}}>{label}</button>)}</nav>';
       case 'heading':
-        return '<h1 style={{fontSize:${n.size},color:"${color}",fontFamily:"${n.fontFamily}",${common}}}>${t}</h1>';
+        child='<h1 style={{\${common},fontSize:\${n.size},color:"$color",fontWeight:800,margin:0}}>{\${text}}</h1>';
       case 'text':
-        return '<p style={{fontSize:${n.size},lineHeight:1.6,color:"${color}",fontFamily:"${n.fontFamily}",${common}}}>${t}</p>';
+        child='<p style={{\${common},fontSize:\${n.size},lineHeight:1.6,color:"$color",margin:0}}>{\${text}}</p>';
       case 'button':
-        final click=n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
-        return '<button${click} style={{background:"${background}",color:"${color}",border:0,cursor:"pointer",fontFamily:"${n.fontFamily}",${common}}}>${t}</button>';
+        final click=n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(\${n.actionTargetPageId})}';
+        child='<button\${click} style={{\${common},background:"$background",color:"$color",border:0,cursor:"pointer"}}>{\${text}}</button>';
       case 'image':
-        return '<img src={${jsonEncode(n.text)}} alt="" style={{display:"block",objectFit:"cover",height:${n.height==0?170:n.height},${common}}} />';
+        child='<img src={\${text}} alt="" style={{\${common},display:"block",height:\${n.height==0?170:n.height},objectFit:"cover"}} />';
       case 'card':
-        return '<article style={{background:"${background}",color:"${color}",fontFamily:"${n.fontFamily}",${common}}}>${t}</article>';
+        child='<article style={{\${common},background:"$background",color:"$color"}}>{\${text}}</article>';
       case 'input':
-        return '<input placeholder={${jsonEncode(n.text)}} style={{boxSizing:"border-box",padding:12,border:"1px solid #CBD5E1",${common}}} />';
+        child='<input placeholder={\${text}} style={{\${common},border:"1px solid #CBD5E1"}} />';
       case 'icon':
-        return '<span style={{fontSize:30,color:"${color}",${common}}}>★</span>';
+        child='<span style={{\${common},fontSize:30,color:"$color"}}>★</span>';
       case 'divider':
-        return '<hr style={{border:0,borderTop:"1px solid #CBD5E1",${common}}} />';
+        child='<hr style={{\${common},border:0,borderTop:"1px solid #CBD5E1"}} />';
       default:
-        return '<div style={{height:18,${common}}} />';
+        child='<div style={{\${common},height:18}} />';
     }
+    return '<div style={{\${wrapper}}}>$child</div>';
   }
   String _reactCode(){
     final all=_exportPages();
     final screens=all.map((page){
-      final body=page.nodes.map(_reactNode).join('\n      ');
-      return '<section style={{display:activeScreen===${page.id}?"block":"none"}}><h2>${_esc(page.title)}</h2>\n      $body\n      </section>';
+      final body=page.nodes.map((node)=>_reactNode(node,exportPages:all)).join('\n      ');
+      return '<section style={{display:activeScreen===\${page.id}?"block":"none"}}><h2>\${jsonEncode(page.title)}</h2>\n      $body\n      </section>';
     }).join('\n      ');
     return '''import React from "react";
 export default function App() {
-  const [activeScreen, setActiveScreen] = React.useState(${all.first.id});
+  const [activeScreen, setActiveScreen] = React.useState(\${all.first.id});
   return <main dir="rtl" style={{maxWidth:768,minHeight:"100vh",margin:"0 auto",padding:24,background:"#fff",fontFamily:"system-ui"}}>
       $screens
   </main>;
