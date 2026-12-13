@@ -596,9 +596,8 @@ class MainActivity : ComponentActivity() {
   Widget _reorderDropTarget(_Node node)=>DragTarget<int>(
     onWillAcceptWithDetails:(details)=>details.data!=node.id,
     onAcceptWithDetails:(details)=>_reorderNode(details.data,node.id),
-    builder:(context,candidates,rejected)=>AnimatedContainer(
-      duration:const Duration(milliseconds:120),
-      decoration:BoxDecoration(border:Border(top:BorderSide(color:candidates.isNotEmpty?cyan:Colors.transparent,width:candidates.isNotEmpty?3:0))),
+    builder:(context,candidates,rejected)=>Container(
+      decoration:BoxDecoration(border:candidates.isNotEmpty?const Border(top:BorderSide(color:cyan,width:3)):null),
       child:_previewNode(node),
     ),
   );
