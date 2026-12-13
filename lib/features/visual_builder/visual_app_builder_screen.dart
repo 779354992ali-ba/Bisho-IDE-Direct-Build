@@ -18,8 +18,9 @@ class _Node {
   int color, background;
   double size, padding, radius, height;
   String fontFamily;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,fontFamily:fontFamily);
-  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'fontFamily':fontFamily};
+  int? actionTargetPageId;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,fontFamily:fontFamily)..actionTargetPageId=actionTargetPageId;
+  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId};
   factory _Node.fromJson(Map<String,dynamic> value)=>_Node(
     (value['id'] as num?)?.toInt()??0,
     value['kind']?.toString()??'text',
@@ -31,7 +32,15 @@ class _Node {
     radius:(value['radius'] as num?)?.toDouble()??12,
     height:(value['height'] as num?)?.toDouble()??0,
     fontFamily:value['fontFamily']?.toString()??'Cairo',
-  );
+  )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt();
+}
+
+class _BuilderPage {
+  _BuilderPage(this.id,this.title,this.nodes);
+  final int id;
+  String title;
+  List<_Node> nodes;
+  Map<String,dynamic> toJson()=>{'id':id,'title':title,'nodes':nodes.map((n)=>n.toJson()).toList()};
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
@@ -42,6 +51,8 @@ class VisualAppBuilderScreen extends StatefulWidget {
 class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   static const bg=Color(0xFF0B1220), panel=Color(0xFF172235), cyan=Color(0xFF38BDF8), violet=Color(0xFF8B5CF6);
   final nodes=< _Node >[];
+  final pages=< _BuilderPage>[];
+  int nextPageId=1, activePageId=1;
   final undoStack=<List<_Node>>[], redoStack=<List<_Node>>[];
   int nextId=1, target=0, devicePreset=1;
   int? selectedId;
@@ -54,7 +65,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     super.initState();
     nodes.addAll([_addModel('heading','مرحباً بك 👋',size:25),_addModel('text','ابدأ ببناء تطبيقك بطريقة مرئية وسهلة.',color:0xFF64748B,size:14),_addModel('button','ابدأ الآن',color:0xFFFFFFFF)]);
     selectedId=nodes.first.id;
+    pages.add(_BuilderPage(nextPageId++,screenTitle,nodes.map((n)=>n.copy()).toList()));
   }
+  void _syncActivePage(){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}}
+  List<_BuilderPage> _exportPages(){_syncActivePage();return pages;}
+  void _openPage(int id){if(id==activePageId)return;_syncActivePage();final i=pages.indexWhere((p)=>p.id==id);if(i<0)return;final p=pages[i];setState((){activePageId=id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
+  Future<void> _createPage() async {final c=TextEditingController(text:'شاشة ${pages.length+1}');final title=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('إنشاء شاشة جديدة'),content:TextField(controller:c,autofocus:true,decoration:const InputDecoration(labelText:'اسم الشاشة')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()),child:const Text('إنشاء'))]));c.dispose();if(title==null||title.isEmpty)return;_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
+  void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_syncActivePage();final i=pages.indexWhere((p)=>p.id==activePageId);setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1)];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
   _Node _addModel(String kind,String text,{int color=0xFF1F2937,double size=16})=>_Node(nextId++,kind,text,color:color,size:size);
   void _snapshot(){undoStack.add(nodes.map((n)=>n.copy()).toList());if(undoStack.length>30)undoStack.removeAt(0);redoStack.clear();}
   void _restore(List<_Node> list)=>setState((){nodes..clear()..addAll(list.map((n)=>n.copy()));if(!nodes.any((n)=>n.id==selectedId))selectedId=nodes.isEmpty?null:nodes.last.id;});
