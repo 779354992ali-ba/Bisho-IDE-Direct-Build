@@ -147,14 +147,15 @@ class _LanguageServerPackagesPanelState
       );
       if (!mounted) return;
       setState(() {
-        _installed[packageId] = result['success'] == true;
+        _installed[packageId] =
+            action == 'remove' ? false : result['success'] == true;
         _status = result['message']?.toString() ??
             'اكتملت عملية $packageId بنجاح.';
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _installed[packageId] = false;
+        if (action != 'remove') _installed[packageId] = false;
         _status = error.toString();
       });
     } finally {
