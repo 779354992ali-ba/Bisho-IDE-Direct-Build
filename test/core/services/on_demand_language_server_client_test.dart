@@ -74,6 +74,34 @@ void main() {
       expect(decoder.add(<int>[...first.sublist(9), ...second]), hasLength(2));
     });
 
+    test('rejects duplicate Content-Length headers', () {
+      final decoder = LspMessageFramer();
+      final frame = ascii.encode(
+        'Content-Length: 2\r\nContent-Length: 2\r\n\r\n{}',
+      );
+      expect(() => decoder.add(frame), throwsFormatException);
+    });
+
+    test('clears a malformed frame before accepting the next valid frame', () {
+      final decoder = LspMessageFramer();
+      final malformed = ascii.encode('Content-Length: 1\r\n\r\n{');
+      expect(() => decoder.add(malformed), throwsFormatException);
+
+      final valid = LspMessageFramer.encode(<String, Object?>{
+        'jsonrpc': '2.0',
+        'id': 7,
+        'result': true,
+      });
+      expect(decoder.add(valid).single['id'], 7);
+    });
+
+    test('requires a positive maximum message size', () {
+      expect(
+        () => LspMessageFramer(maxMessageBytes: 0),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects frames larger than configured safety limit', () {
       final decoder = LspMessageFramer(maxMessageBytes: 8);
       final frame = ascii.encode('Content-Length: 9\r\n\r\n123456789');

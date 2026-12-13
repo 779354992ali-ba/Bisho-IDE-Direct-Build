@@ -8,7 +8,15 @@ import 'language_server_catalog.dart';
 
 /// Encodes and incrementally decodes Language Server Protocol JSON-RPC frames.
 class LspMessageFramer {
-  LspMessageFramer({this.maxMessageBytes = 4 * 1024 * 1024});
+  LspMessageFramer({this.maxMessageBytes = 4 * 1024 * 1024}) {
+    if (maxMessageBytes <= 0) {
+      throw ArgumentError.value(
+        maxMessageBytes,
+        'maxMessageBytes',
+        'Must be greater than zero.',
+      );
+    }
+  }
 
   final int maxMessageBytes;
   final List<int> _buffer = <int>[];
@@ -32,13 +40,17 @@ class LspMessageFramer {
         break;
       }
       final header = ascii.decode(_buffer.sublist(0, headerEnd), allowInvalid: true);
-      final match = RegExp(r'(?:^|\r\n)Content-Length:\s*(\d+)', caseSensitive: false)
-          .firstMatch(header);
-      if (match == null) {
+      final contentLengths = RegExp(
+        r'(?:^|\r\n)Content-Length:\s*(\d+)',
+        caseSensitive: false,
+      ).allMatches(header).toList(growable: false);
+      if (contentLengths.length != 1) {
         _buffer.clear();
-        throw const FormatException('LSP frame has no Content-Length header.');
+        throw const FormatException(
+          'LSP frame must contain exactly one Content-Length header.',
+        );
       }
-      final length = int.tryParse(match.group(1)!);
+      final length = int.tryParse(contentLengths.single.group(1)!);
       if (length == null || length < 0 || length > maxMessageBytes) {
         _buffer.clear();
         throw const FormatException('LSP message length is outside the allowed limit.');
@@ -46,12 +58,20 @@ class LspMessageFramer {
       final bodyStart = headerEnd + 4;
       final frameEnd = bodyStart + length;
       if (_buffer.length < frameEnd) break;
-      final body = utf8.decode(_buffer.sublist(bodyStart, frameEnd));
-      final decoded = jsonDecode(body);
-      if (decoded is! Map) {
+      Object? decoded;
+      try {
+        final body = utf8.decode(_buffer.sublist(bodyStart, frameEnd));
+        decoded = jsonDecode(body);
+      } catch (_) {
+        // A malformed frame cannot be retried against the same stale bytes.
+        _buffer.clear();
+        rethrow;
+      }
+      if (decoded is! Map || decoded.keys.any((key) => key is! String)) {
+        _buffer.clear();
         throw const FormatException('LSP JSON-RPC message must be an object.');
       }
-      messages.add(decoded.cast<String, Object?>());
+      messages.add(Map<String, Object?>.from(decoded));
       _buffer.removeRange(0, frameEnd);
     }
     return messages;
