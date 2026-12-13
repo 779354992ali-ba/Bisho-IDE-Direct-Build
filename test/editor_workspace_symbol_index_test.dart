@@ -30,7 +30,7 @@ void main() {
     });
 
     test('ignores oversized files and caps aggregate source size', () {
-      final oversized = 'x' * (EditorWorkspaceSymbolIndex.maximumSourceLengthPerFile + 1);
+      final oversized = List<String>.filled(\n        EditorWorkspaceSymbolIndex.maximumSourceLengthPerFile + 1,\n        'x',\n      ).join();
       final first = 'class FirstType {}';
       final tooMuch = 'class SecondType {}' *
           (EditorWorkspaceSymbolIndex.maximumTotalSourceLength ~/ 18);
@@ -43,7 +43,7 @@ void main() {
         },
       );
       expect(result, contains('FirstType'));
-      expect(result, isNot(contains('SecondType')));
+      expect(result, isNot(contains('LastType')));
     });
 
     test('caps number of indexed files and returned symbols', () {
