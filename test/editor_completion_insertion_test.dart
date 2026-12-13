@@ -19,12 +19,12 @@ void main() {
       final result = EditorCompletionInsertion.apply(
         source: 'before oldName after',
         suggestion: 'newName',
-        selectionBaseOffset: 17,
-        selectionExtentOffset: 8,
+        selectionBaseOffset: 14,
+        selectionExtentOffset: 7,
         selectionIsValid: true,
       );
       expect(result?.text, 'before newName after');
-      expect(result?.cursorOffset, 15);
+      expect(result?.cursorOffset, 14);
     });
 
     test('places the caret inside inserted function parentheses', () {
