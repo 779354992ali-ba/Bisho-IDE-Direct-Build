@@ -16,7 +16,7 @@
 - Conservative one-server resource policy.
 - Native process launch inside the existing validated PRoot workspace, reusing current rootfs, user overlay, mounts, and runtime PATH.
 - Separate binary stdio bridge for LSP; it does not use terminal PTY rendering, ANSI parsing, or line-oriented shell commands.
-- Executable preflight, 90-second idle shutdown, and process cleanup when the Flutter engine detaches.
+- Executable preflight, 90-second idle shutdown measured from editor-to-server traffic (server output alone does not reset the timer), cleanup of failed startup staging, and process cleanup when the Flutter engine detaches.
 - Dart JSON-RPC client with Content-Length framing, UTF-8 byte lengths, bounded frames, initialize/shutdown, document open/change/save/close, completion, hover, signature help, definition, references, rename, document symbols, formatting, and diagnostics notifications.
 
 - The LSP client exposes a guarded `workspace/applyEdit` callback contract. It advertises `workspace.applyEdit` only while the editor registers a persistence handler, and returns `applied: true` only after the SAF transaction confirms success.
