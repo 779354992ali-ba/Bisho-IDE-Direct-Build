@@ -41,7 +41,8 @@ void main() {
           'b.dart': 'class FirstType {}$padding',
           'c.dart': 'class SecondType {}$padding',
           'd.dart': 'class ThirdType {}$padding',
-          'e.dart': 'class LastType {}$padding',
+          'e.dart': 'class FourthType {}$padding',
+          'f.dart': 'class LastType {}$padding',
         },
       );
       expect(result, contains('FirstType'));
