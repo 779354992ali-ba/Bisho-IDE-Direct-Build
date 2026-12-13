@@ -69,7 +69,7 @@ class LanguageServerPackageService {
     if (!supportedPackageIds.contains(packageId)) {
       throw ArgumentError.value(packageId, 'packageId', 'Unsupported language server package');
     }
-    if (action != 'install' && action != 'update' && action != 'verify') {
+    if (action != 'install' && action != 'update' && action != 'verify' && action != 'remove') {
       throw ArgumentError.value(action, 'action', 'Unsupported language server package action');
     }
     if (_operationActive) {
@@ -77,13 +77,18 @@ class LanguageServerPackageService {
     }
     _operationActive = true;
     try {
-      if (action == 'verify') {
+      if (action == 'verify' || action == 'remove') {
         final result = await _channel.invokeMapMethod<Object?, Object?>(
           'manageLanguageServerPack',
-          <String, Object?>{'packageId': packageId, 'action': 'verify'},
+          <String, Object?>{'packageId': packageId, 'action': action},
         );
         if (result?['success'] != true) {
-          throw StateError(result?['message']?.toString() ?? 'حزمة خادم اللغة غير مثبتة.');
+          throw StateError(
+            result?['message']?.toString() ??
+                (action == 'remove'
+                    ? 'تعذرت إزالة حزمة خادم اللغة.'
+                    : 'حزمة خادم اللغة غير مثبتة.'),
+          );
         }
         return result ?? const <Object?, Object?>{};
       }
