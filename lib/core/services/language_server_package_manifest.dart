@@ -151,7 +151,9 @@ class LanguageServerPackageManifest {
 
     final archiveUri = Uri.tryParse(archiveUrlText);
     final releasePattern = RegExp(
-      '^/$_repository/releases/download/$_releasePrefix[a-f0-9]{40}/[A-Za-z0-9._+-]+\\.tar\\.gz\\
+      r'^/' + _repository +
+          r'/releases/download/' + _releasePrefix +
+          r'[a-f0-9]{40}/[A-Za-z0-9._+-]+\.tar\.gz$',
     );
     if (archiveUri == null ||
         archiveUri.scheme != 'https' ||
