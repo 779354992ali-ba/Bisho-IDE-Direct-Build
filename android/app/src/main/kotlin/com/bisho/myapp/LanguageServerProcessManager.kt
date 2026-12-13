@@ -53,6 +53,13 @@ internal class LanguageServerProcessManager(
             "rust-analyzer" -> "rust-analyzer"
             else -> throw IllegalArgumentException("خادم اللغة غير مدعوم أو غير معتمد.")
         }
+        val installedExecutable = if (serverId == "dart-analysis-server") null
+            else runtimeHost.languageServerExecutable(serverId)
+                ?: throw IllegalStateException(
+                    "حزمة خادم $serverId غير مثبتة أو لم تجتز التحقق. ثبّتها اختيارياً أولاً."
+                )
+        val probeCommand = installedExecutable?.let { "test -x '$it' && printf '%s' '$it'" }
+            ?: "command -v $binary"
         val config = runtimeHost.terminalPtyConfig(workspacePath, workingDirectory)
         val sessionTempDir = config["sessionTempDir"] as? String
             ?: throw IllegalStateException("مجلد فحص خادم اللغة غير متاح.")
@@ -70,7 +77,7 @@ internal class LanguageServerProcessManager(
             } ?: throw IllegalStateException("بيئة تشغيل PRoot غير متاحة.")
             val process = ProcessBuilder(
                 listOf(executable) + arguments + listOf(
-                    "-w", workingDirectory, "/bin/sh", "-c", "command -v $binary"
+                    "-w", workingDirectory, "/bin/sh", "-c", "$probeCommand"
                 )
             ).apply { environment().putAll(environment) }
                 .redirectErrorStream(true).start()
@@ -94,15 +101,31 @@ internal class LanguageServerProcessManager(
         if (sessions.isNotEmpty()) {
             throw IllegalStateException("يعمل خادم تحليل آخر حالياً؛ أوقفه أولاً لتوفير الذاكرة.")
         }
-        val (binary, command) = when (serverId) {
-            "dart-analysis-server" -> "dart" to "exec dart language-server --protocol=lsp"
-            "pyright" -> "pyright-langserver" to "exec pyright-langserver --stdio"
-            "typescript-language-server" -> "typescript-language-server" to "exec typescript-language-server --stdio"
-            "gopls" -> "gopls" to "exec gopls"
-            "clangd" -> "clangd" to "exec clangd --background-index=false"
-            "rust-analyzer" -> "rust-analyzer" to "exec rust-analyzer"
+        val binary = when (serverId) {
+            "dart-analysis-server" -> "dart"
+            "pyright" -> "pyright-langserver"
+            "typescript-language-server" -> "typescript-language-server"
+            "gopls" -> "gopls"
+            "clangd" -> "clangd"
+            "rust-analyzer" -> "rust-analyzer"
             else -> throw IllegalArgumentException("خادم اللغة غير مدعوم أو غير معتمد.")
         }
+        val installedExecutable = if (serverId == "dart-analysis-server") null
+            else runtimeHost.languageServerExecutable(serverId)
+                ?: throw IllegalStateException(
+                    "حزمة خادم $serverId غير مثبتة أو لم تجتز التحقق. ثبّتها اختيارياً أولاً."
+                )
+        val command = when (serverId) {
+            "dart-analysis-server" -> "exec dart language-server --protocol=lsp"
+            "pyright" -> "exec '$installedExecutable' --stdio"
+            "typescript-language-server" -> "exec '$installedExecutable' --stdio"
+            "gopls" -> "exec '$installedExecutable'"
+            "clangd" -> "exec '$installedExecutable' --background-index=false"
+            "rust-analyzer" -> "exec '$installedExecutable'"
+            else -> throw IllegalArgumentException("خادم اللغة غير مدعوم أو غير معتمد.")
+        }
+        val probeCommand = installedExecutable?.let { "test -x '$it' && printf '%s' '$it'" }
+            ?: "command -v $binary"
         // Reuse the validated existing PRoot mounts, user identity and runtime PATH.
         val config = runtimeHost.terminalPtyConfig(workspacePath, workingDirectory)
         val sessionTempDir = config["sessionTempDir"] as? String
@@ -137,7 +160,7 @@ internal class LanguageServerProcessManager(
         val probe = try {
             ProcessBuilder(
                 listOf(executable) + arguments + listOf(
-                    "-w", workingDirectory, "/bin/sh", "-c", "command -v $binary"
+                    "-w", workingDirectory, "/bin/sh", "-c", "$probeCommand"
                 )
             ).apply { environment().putAll(environment) }
                 .redirectErrorStream(true).start()
