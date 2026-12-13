@@ -7,6 +7,12 @@ on:
     paths:
       - ".github/workflows/build-language-server-packs-arm64.yml"
       - "tools/language_server_packs/**"
+  push:
+    branches:
+      - feat/on-demand-language-intelligence
+    paths:
+      - ".github/workflows/build-language-server-packs-arm64.yml"
+      - "tools/language_server_packs/**"
   workflow_dispatch:
     inputs:
       publish_release:
@@ -33,7 +39,7 @@ jobs:
         uses: reviewdog/action-actionlint@v1
 
   build:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
     # Native ARM64 runner: avoids QEMU and ensures the output ABI is genuinely ARM64.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
