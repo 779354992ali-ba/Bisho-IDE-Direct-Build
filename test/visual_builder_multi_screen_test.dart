@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,6 +150,17 @@ void main() {
         expect(result.source, contains('#if os(macOS)'));
         expect(result.source, contains('#endif'));
         expect(result.files['README.md'], contains('first generated VisualScreen<ID>'));
+      }
+
+      final fixtureRoot = Platform.environment['VISUAL_BUILDER_FIXTURE_DIR'];
+      if (fixtureRoot != null && fixtureRoot.isNotEmpty) {
+        const fixtureNames = ['flutter', 'html', 'react', 'vue', 'swiftui', 'compose'];
+        final projectDirectory = Directory('$fixtureRoot/${fixtureNames[target.$1]}');
+        for (final entry in result.files.entries) {
+          final output = File('${projectDirectory.path}/${entry.key}');
+          await output.parent.create(recursive: true);
+          await output.writeAsString(entry.value);
+        }
       }
     }
   });
