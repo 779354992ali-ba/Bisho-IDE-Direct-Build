@@ -47,6 +47,14 @@
 - Added focused unit tests for valid metadata and each rejection class. The no-APK validation workflow now triggers on the new parser, tests, schema, and tooling paths and validates the JSON Schema itself.
 - This is the package contract and validation foundation only. It does not fetch, install, activate, or execute server packages. No artifact URL, version, checksum, or binary is fabricated. Server delivery remains blocked until reproducible ARM64 builds and upstream license/source review produce real release artifacts.
 
+### Immutable language-server catalog validation (implemented)
+
+- Added `language-server-catalog.schema.json` and a Dart catalog parser. The catalog is pinned to one immutable `language-server-packs-<40-char-commit>` release tag; every package archive must belong to that exact release.
+- Catalog parsing rejects unsupported IDs, duplicate/empty/oversized package sets, wrong ABI/platform, unknown fields, malformed package manifests, and mixed release tags.
+- The package manifest parser now also rejects unknown nested fields and unbounded smoke-test arguments, and validates the upstream source URL without credentials, query strings, or fragments.
+- CI validates both JSON Schema definitions and runs the focused catalog/manifest tests as part of the existing no-APK workflow.
+- This still does not imply that a catalog or binary artifact has been published. There are no real server-package URLs, hashes, or executables to install yet.
+
 ## Remaining release gates (not represented as completed)
 
 The editor-side implementation, SAF WorkspaceEdit transaction, bounded workspace index, process lifecycle guards, and no-APK validation are implemented in this branch. The following are separate release gates and must not be claimed as complete until their artifacts or device evidence exist:
