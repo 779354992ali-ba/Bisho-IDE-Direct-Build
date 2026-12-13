@@ -96,6 +96,18 @@ class LanguageServerPackageManifest {
       return null;
     }
 
+    if (!_hasOnlyKeys(platform, <String>{'os', 'architecture'}) ||
+        !_hasOnlyKeys(archive, <String>{
+          'format', 'url', 'size_bytes', 'expanded_size_bytes', 'sha256',
+        }) ||
+        !_hasOnlyKeys(install, <String>{'prefix'}) ||
+        !_hasOnlyKeys(executables, <String>{'server'}) ||
+        !_hasOnlyKeys(smoke, <String>{
+          'arguments', 'expected_exit_code', 'timeout_seconds',
+        })) {
+      return null;
+    }
+
     if (platform['os'] != 'android-linux' ||
         platform['architecture'] != 'aarch64' ||
         data['libc'] != 'musl' ||
@@ -171,7 +183,10 @@ class LanguageServerPackageManifest {
         (smoke['timeout_seconds'] as int) < 1 ||
         (smoke['timeout_seconds'] as int) > 60 ||
         smokeArguments is! List ||
-        smokeArguments.any((item) => item is! String)) {
+        smokeArguments.length > 16 ||
+        smokeArguments.any(
+          (item) => item is! String || item.length > 256 || item.contains(r'\x00'),
+        )) {
       return null;
     }
 
@@ -183,7 +198,10 @@ class LanguageServerPackageManifest {
         license.length > 120 ||
         sourceUri == null ||
         sourceUri.scheme != 'https' ||
-        sourceUri.host.isEmpty) {
+        sourceUri.host.isEmpty ||
+        sourceUri.userInfo.isNotEmpty ||
+        sourceUri.hasQuery ||
+        sourceUri.hasFragment) {
       return null;
     }
 
@@ -205,6 +223,9 @@ class LanguageServerPackageManifest {
       source: sourceUri,
     );
   }
+
+  static bool _hasOnlyKeys(Map value, Set<String> allowed) =>
+      value.keys.every((key) => key is String && allowed.contains(key));
 
   static bool _sameSet(Set<String> left, Set<String> right) =>
       left.length == right.length && left.containsAll(right);
