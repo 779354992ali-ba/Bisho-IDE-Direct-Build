@@ -82,7 +82,8 @@ class _LanguageServerPackagesPanelState
     if (_refreshing || _busyId != null) return;
     setState(() => _refreshing = true);
     try {
-      final available = await _service.fetchAvailablePackageIds();
+      try {
+        final available = await _service.fetchAvailablePackageIds();
       if (!mounted) return;
       setState(() {
         _available
