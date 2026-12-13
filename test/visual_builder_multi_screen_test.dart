@@ -337,4 +337,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-}
+
+  testWidgets('group width matching applies the widest selected width', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Future<VisualBuilderExport?>? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () {
+            exported = Navigator.of(context).push<VisualBuilderExport>(
+              MaterialPageRoute(builder: (_) => const VisualAppBuilderScreen()),
+            );
+          },
+          child: const Text('فتح المصمم'),
+        ),
+      )),
+    ));
+    await tester.tap(find.text('فتح المصمم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرحباً بك 👋').first);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(Slider).at(4), const Offset(220, 0));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('مرحباً بك 👋').first);
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('توحيد العرض'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    final result = await exported;
+    expect(result, isNotNull);
+    final widths = RegExp(r'SizedBox\\(width: ([^,]+), child:')
+        .allMatches(result!.source)
+        .map((match) => match.group(1))
+        .toList();
+    expect(widths.length, 3);
+    expect(widths.toSet().length, 1);
+    expect(tester.takeException(), isNull);
+  });
+\n}\n
