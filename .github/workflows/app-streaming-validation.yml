@@ -27,6 +27,7 @@ concurrency:
 jobs:
   # Reuse the previously verified PRoot artifact; do not build or replace the engine.
   build-proot:
+    # actionlint: disable=if-cond
     if: false
     name: Build verified Android ARM64 PRoot
     uses: ./.github/workflows/build-proot-android-arm64.yml
