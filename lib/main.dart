@@ -12545,15 +12545,15 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                 data: CodeThemeData(styles: monokaiSublimeTheme),
                 child: Directionality(
                   textDirection: TextDirection.ltr,
-                  child: Listener(
-                    behavior: HitTestBehavior.translucent,
+                  child: Row(children: [
+                  if (_explorerVisible)
+                    widget.buildExplorer(),
+                  Listener(
+                    behavior: HitTestBehavior.opaque,
                     onPointerDown: _handleExplorerPointerDown,
                     onPointerUp: _handleExplorerPointerUp,
                     onPointerCancel: _handleExplorerPointerCancel,
-                    child: Row(children: [
-                  if (_explorerVisible)
-                    widget.buildExplorer(),
-                  Tooltip(
+                    child: Tooltip(
                     message: _explorerVisible
                         ? 'اسحب لليسار لإغلاق المستكشف'
                         : 'اسحب لليمين لفتح المستكشف',
@@ -12576,6 +12576,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                           size: 20,
                         ),
                       ),
+                    ),
                     ),
                   ),
                   Expanded(child: Directionality(
@@ -12601,7 +12602,6 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                   )),
                   if (_showMinimap) _buildMinimap(tab),
                  ]),
-                  ),
                 ),
               ),
             ),
