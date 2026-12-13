@@ -496,7 +496,10 @@ $screenCode
             final action=n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common) { Text("$text") } }';
           case 'image':
-            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { AsyncImage(model = "$text", contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop) }';
+            final image=n.text.startsWith('data:image/')
+              ? 'Image(bitmap = BitmapFactory.decodeByteArray(Base64.decode("${n.text.split(',').last}", Base64.DEFAULT), 0, Base64.decode("${n.text.split(',').last}", Base64.DEFAULT).size).asImageBitmap(), contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)'
+              : 'AsyncImage(model = "$text", contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)';
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { $image }';
           case 'input':
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, modifier = $common) }';
           case 'divider':
@@ -522,6 +525,8 @@ $screenCode
     return '''package com.example.visualapp
 
 import androidx.compose.foundation.Image
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -533,6 +538,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
