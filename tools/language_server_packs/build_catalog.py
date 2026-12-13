@@ -60,7 +60,7 @@ def assemble_catalog(input_dir: Path, release_tag: str) -> dict:
             or uri.password is not None
             or uri.query
             or uri.fragment
-            or not uri.path.startswith(expected_prefix)
+            or not re.fullmatch(re.escape(expected_prefix) + r"[A-Za-z0-9._+-]+\\.tar\\.gz", uri.path)
         ):
             raise ValueError(f"archive is not pinned to this release: {package_id}")
 
@@ -110,6 +110,20 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("server-catalog.json"))
     args = parser.parse_args()
     catalog = assemble_catalog(args.input_dir, args.release_tag)
+    try:
+        import jsonschema
+    except ImportError as error:
+        raise SystemExit("install jsonschema before catalog publication") from error
+    schema_dir = Path(__file__).resolve().parent
+    package_schema = json.loads(
+        (schema_dir / "language-server-pack.schema.json").read_text(encoding="utf-8")
+    )
+    catalog_schema = json.loads(
+        (schema_dir / "language-server-catalog.schema.json").read_text(encoding="utf-8")
+    )
+    for package_id, manifest in catalog["packages"].items():
+        jsonschema.validate(manifest, package_schema)
+    jsonschema.validate(catalog, catalog_schema)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
     print(f"CATALOG_READY {len(catalog['packages'])} packages -> {args.output}")
