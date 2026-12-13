@@ -158,6 +158,18 @@ void main() {
       ), isNull);
     });
 
+    test('rejects actual NUL characters in smoke-test arguments', () {
+      final invalid = manifest();
+      (invalid['smoke_test'] as Map)['arguments'] = <String>['--version\u0000;id'];
+      expect(
+        LanguageServerPackageManifest.tryParse(
+          invalid,
+          expectedPackageId: 'pyright',
+        ),
+        isNull,
+      );
+    });
+
     test('maps exact runtime dependencies for every optional server', () {
       final cases = <String, List<String>>{
         'pyright': <String>['node'],
