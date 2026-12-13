@@ -36,7 +36,7 @@ jobs:
             -e RELEASE_TAG="$RELEASE_TAG" \
             -v "$GITHUB_WORKSPACE:/work" -w /work \
             alpine:3.23 sh -euc '
-              apk add --no-cache ca-certificates python3 py3-pip nodejs npm go clang-extra-tools rust-analyzer pax-utils
+              apk add --no-cache ca-certificates python3 py3-pip nodejs npm go clang-extra-tools rust-analyzer pax-utils file
               python3 -m pip install --break-system-packages jsonschema
               test "$(uname -m)" = "aarch64"
 
@@ -54,6 +54,7 @@ jobs:
           exec node "$HERE/node_modules/pyright/langserver.index.js" "$@"
           WRAPPER
               chmod 755 "$PYRIGHT/bin/pyright-langserver"
+              rm -rf "$PYRIGHT/node_modules/.bin"
               test -s "$PYRIGHT/node_modules/pyright/langserver.index.js"
               python3 tools/language_server_packs/package_language_server.py \
                 --package-id pyright --version "$PYRIGHT_VERSION" \
@@ -74,6 +75,7 @@ jobs:
           exec node "$HERE/node_modules/typescript-language-server/lib/cli.mjs" "$@"
           WRAPPER
               chmod 755 "$TYPESCRIPT/bin/typescript-language-server"
+              rm -rf "$TYPESCRIPT/node_modules/.bin"
               test -s "$TYPESCRIPT/node_modules/typescript-language-server/lib/cli.mjs"
               python3 tools/language_server_packs/package_language_server.py \
                 --package-id typescript-language-server --version "$TYPESCRIPT_VERSION" \
@@ -127,7 +129,7 @@ jobs:
                 --package-id rust-analyzer --version "$RUST_ANALYZER_VERSION" \
                 --staging-dir "$RUST_STAGE" --release-tag "$RELEASE_TAG" \
                 --display-name "rust-analyzer" --server-path bin/rust-analyzer \
-                --smoke-arg=--version --license MIT-Apache-2.0 \
+                --smoke-arg=--version --license "MIT OR Apache-2.0" \
                 --source https://github.com/rust-lang/rust-analyzer --output-dir "$OUT"
 
               python3 tools/language_server_packs/build_catalog.py \
