@@ -178,26 +178,52 @@ class VisualApp extends StatelessWidget {
 $screenCode
 ''';
   }
-  String _webNode(_Node n){
+  String _webNode(_Node n,{List<_BuilderPage>? exportPages}){
     final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
-    final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), font=n.fontFamily, gap=n.spacing.toString();
-    if(n.kind=='nav')return '<nav style="display:flex;justify-content:space-around;align-items:center;padding:14px;background:#F8FAFC;border-top:1px solid #E2E8F0;margin:'+gap+'px 0">'+n.text.split('|').map((label)=>'<span>'+_esc(label)+'</span>').join('')+'</nav>';
-    if(n.kind=='heading')return '<h1 style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</h1>';
-    if(n.kind=='text')return '<p style="font-size:'+sz+'px;color:'+c+';padding:'+p+'px;line-height:1.6;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</p>';
-    if(n.kind=='button')return n.actionTargetPageId==null?'<button style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</button>':'<button onclick="showScreen('+n.actionTargetPageId.toString()+')" style="background:'+b+';color:'+c+';border:0;border-radius:'+r+'px;padding:12px 20px;font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</button>';
-    if(n.kind=='image')return '<img src="'+t+'" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:'+r+'px;margin:'+gap+'px 0">';
-    if(n.kind=='card')return '<article style="padding:'+p+'px;border-radius:'+r+'px;background:#F1F5F9;color:'+c+';font-family:'+font+',sans-serif;margin:'+gap+'px 0">'+t+'</article>';
-    if(n.kind=='input')return '<input placeholder="'+t+'" style="width:100%;padding:12px;border:1px solid #CBD5E1;border-radius:'+r+'px;margin:'+gap+'px 0">';
-    if(n.kind=='icon')return '<span style="font-size:30px;color:'+c+';margin:'+gap+'px 0">★</span>';
-    if(n.kind=='divider')return '<hr style="margin:'+gap+'px 0">';
-    return '<div style="height:18px;margin:'+gap+'px 0"></div>';
+    final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), gap=n.spacing.toString();
+    final width=n.width>0?'\${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
+    final align=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
+    final wrapper='display:flex;justify-content:$align;width:100%;margin:$gap 0';
+    final common='box-sizing:border-box;max-width:100%;width:$width';
+    if(n.kind=='nav'){
+      final labels=n.text.split('|');
+      final items=labels.asMap().entries.map((entry){
+        final page=exportPages!=null&&entry.key<exportPages.length?exportPages[entry.key]:null;
+        final action=page==null?'':' onclick="showScreen(\${page.id})"';
+        return '<button$action type="button" style="border:0;background:transparent;padding:8px 12px">\${_esc(entry.value)}</button>';
+      }).join('');
+      return '<div style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;align-items:center;padding:8px;background:#F8FAFC;border-top:1px solid #E2E8F0">$items</nav></div>';
+    }
+    String element;
+    if(n.kind=='heading') element='<h1 style="$common;font-size:\${sz}px;color:$c;padding:\${p}px;font-family:\${_esc(n.fontFamily)},sans-serif;margin:0">$t</h1>';
+    else if(n.kind=='text') element='<p style="$common;font-size:\${sz}px;color:$c;padding:\${p}px;line-height:1.6;font-family:\${_esc(n.fontFamily)},sans-serif;margin:0">$t</p>';
+    else if(n.kind=='button'){
+      final action=n.actionTargetPageId==null?'':' onclick="showScreen(\${n.actionTargetPageId})"';
+      element='<button$action type="button" style="$common;background:$b;color:$c;border:0;border-radius:\${r}px;padding:\${p}px 20px;font-family:\${_esc(n.fontFamily)},sans-serif">$t</button>';
+    }else if(n.kind=='image'){
+      element='<img src="$t" alt="" style="$common;height:\${n.height==0?170:n.height}px;object-fit:cover;border-radius:\${r}px">';
+    }else if(n.kind=='card'){
+      element='<article style="$common;padding:\${p}px;border-radius:\${r}px;background:$b;color:$c;font-family:\${_esc(n.fontFamily)},sans-serif">$t</article>';
+    }else if(n.kind=='input'){
+      element='<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:\${r}px">';
+    }else if(n.kind=='icon'){
+      element='<span style="$common;font-size:30px;color:$c">★</span>';
+    }else if(n.kind=='divider'){
+      element='<hr style="$common;border:0;border-top:1px solid #CBD5E1">';
+    }else{
+      element='<div style="$common;height:18px"></div>';
+    }
+    return '<div style="$wrapper">$element</div>';
   }
   String _htmlCode(){
     final all=_exportPages();
-    final screens=all.map((page){final body=page.nodes.map(_webNode).join('\n');return '<section id="screen_${page.id}" class="screen" style="display:${page.id==all.first.id?'block':'none'}"><h2>${_esc(page.title)}</h2>$body</section>';}).join('\n');
+    final screens=all.map((page){
+      final body=page.nodes.map((node)=>_webNode(node,exportPages:all)).join('\n');
+      return '<section id="screen_\${page.id}" class="screen" style="display:\${page.id==all.first.id?'block':'none'}"><h2>\${_esc(page.title)}</h2>$body</section>';
+    }).join('\n');
     return '''<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${_esc(all.first.title)}</title><style>*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}</style></head>
+<title>\${_esc(all.first.title)}</title><style>*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}img{display:block}</style></head>
 <body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script></body></html>''';
   }
   String _reactNode(_Node n){
