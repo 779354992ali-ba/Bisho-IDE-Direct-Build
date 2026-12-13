@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Assemble the complete immutable catalog from locally verified package assets."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+from urllib.parse import urlsplit
+
+EXPECTED_IDS = {
+    "pyright",
+    "typescript-language-server",
+    "gopls",
+    "clangd",
+    "rust-analyzer",
+}
+REPOSITORY = "779354992ali-ba/Bisho-IDE-Direct-Build"
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def assemble_catalog(input_dir: Path, release_tag: str) -> dict:
+    if not re.fullmatch(r"language-server-packs-[a-f0-9]{40}", release_tag):
+        raise ValueError("release tag must pin a 40-character commit SHA")
+
+    manifests: dict[str, dict] = {}
+    for path in sorted(input_dir.glob("*.json")):
+        if path.name == "server-catalog.json":
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        package_id = data.get("package_id")
+        if package_id not in EXPECTED_IDS or package_id in manifests:
+            raise ValueError(f"unexpected or duplicate package manifest: {path.name}")
+        if path.name != f"{package_id}-{data.get('version')}.json":
+            raise ValueError(f"manifest filename does not match package identity: {path.name}")
+
+        archive = data.get("archive")
+        if not isinstance(archive, dict):
+            raise ValueError(f"archive metadata missing: {package_id}")
+        archive_url = archive.get("url")
+        if not isinstance(archive_url, str):
+            raise ValueError(f"archive URL missing: {package_id}")
+        uri = urlsplit(archive_url)
+        expected_prefix = (
+            f"/{REPOSITORY}/releases/download/{release_tag}/"
+        )
+        if (
+            uri.scheme != "https"
+            or uri.netloc != "github.com"
+            or uri.username is not None
+            or uri.password is not None
+            or uri.query
+            or uri.fragment
+            or not uri.path.startswith(expected_prefix)
+        ):
+            raise ValueError(f"archive is not pinned to this release: {package_id}")
+
+        filename = uri.path.rsplit("/", 1)[-1]
+        archive_path = input_dir / filename
+        if not archive_path.is_file():
+            raise ValueError(f"archive asset missing: {filename}")
+        actual_size = archive_path.stat().st_size
+        if actual_size != archive.get("size_bytes"):
+            raise ValueError(f"archive size mismatch: {package_id}")
+        actual_digest = sha256_file(archive_path)
+        if actual_digest != archive.get("sha256"):
+            raise ValueError(f"archive SHA-256 mismatch: {package_id}")
+        if archive.get("format") != "tar.gz":
+            raise ValueError(f"unsupported archive format: {package_id}")
+        if data.get("schema_version") != 1:
+            raise ValueError(f"unsupported manifest schema: {package_id}")
+        if data.get("platform") != {"os": "android-linux", "architecture": "aarch64"}:
+            raise ValueError(f"unsupported platform: {package_id}")
+        if data.get("libc") != "musl" or data.get("abi") != "alpine-musl-aarch64":
+            raise ValueError(f"unsupported ABI: {package_id}")
+        manifests[package_id] = data
+        print(
+            f"VERIFIED {package_id} {data.get('version')} "
+            f"{actual_size} bytes SHA256={actual_digest}"
+        )
+
+    if set(manifests) != EXPECTED_IDS:
+        missing = sorted(EXPECTED_IDS - set(manifests))
+        extra = sorted(set(manifests) - EXPECTED_IDS)
+        raise ValueError(f"package set incomplete: missing={missing}, extra={extra}")
+
+    return {
+        "schema_version": 1,
+        "release_tag": release_tag,
+        "platform": {"os": "android-linux", "architecture": "aarch64"},
+        "libc": "musl",
+        "abi": "alpine-musl-aarch64",
+        "packages": {package_id: manifests[package_id] for package_id in sorted(manifests)},
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", type=Path, required=True)
+    parser.add_argument("--release-tag", required=True)
+    parser.add_argument("--output", type=Path, default=Path("server-catalog.json"))
+    args = parser.parse_args()
+    catalog = assemble_catalog(args.input_dir, args.release_tag)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
+    print(f"CATALOG_READY {len(catalog['packages'])} packages -> {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
