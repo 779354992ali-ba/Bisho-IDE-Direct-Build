@@ -72,9 +72,6 @@ jobs:
           readelf -lW android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -F "/system/bin/linker64"
           echo "REUSED_VERIFIED_PROOT_WITHOUT_REBUILD"
 
-      - name: Build test-only Android APK
-        run: flutter build apk --debug
-
       - name: Install Alpine, Node runtime and real TypeScript LSP; exercise JSON-RPC in PRoot
         uses: reactivecircus/android-emulator-runner@v2
         env:
