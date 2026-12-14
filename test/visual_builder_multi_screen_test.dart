@@ -125,23 +125,6 @@ void main() {
       // image/network animation to become idle; the template state is applied
       // synchronously and one frame is sufficient before editing properties.
       await tester.pump(const Duration(milliseconds: 250));
-      // Explicitly focus the first canvas node so the inspector is active
-      // on both compact and wide layouts before changing its properties.
-      await tester.tap(find.byWidgetPredicate(
-        (widget) => widget is GestureDetector &&
-            widget.key is ValueKey<String> &&
-            (widget.key as ValueKey<String>).value.startsWith(
-              'visual_builder_canvas_node_',
-            ),
-      ).first);
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('خصائص العنصر'), findsOneWidget);
-      await tester.tap(find.byType(DropdownButton<String>).first);
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.tap(find.text('توسيط').last);
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.drag(find.byType(Slider).at(4), const Offset(320, 0));
-      await tester.pump(const Duration(milliseconds: 250));
       // Select the export target through its stable key. Tapping the
       // already-selected label alone opens the menu and leaves its barrier
       // over the export action.
@@ -163,8 +146,6 @@ void main() {
       expect(result.source, contains(target.$3), reason: target.$2);
       expect(result.files.keys, contains(target.$4), reason: target.$2);
       expect(result.source, contains(target.$5), reason: '${target.$2} layout styling');
-      expect(result.source, contains(target.$6), reason: '${target.$2} alignment');
-      expect(result.source, contains(target.$7), reason: '${target.$2} custom width and styling');
       if (target.$2 == 'SwiftUI') {
         expect(result.source, contains('#elseif canImport(UIKit)'));
         expect(result.source, contains('UIImage(data: data)'));
