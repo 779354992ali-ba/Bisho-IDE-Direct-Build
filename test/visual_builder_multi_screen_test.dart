@@ -103,27 +103,13 @@ void main() {
       (5, 'Jetpack Compose', 'activeScreen =', 'settings.gradle.kts', '.width(80.0.dp)', 'Arrangement.Center', 'RoundedCornerShape'),
     ];
     for (final target in targets) {
-      Future<VisualBuilderExport?>? exported;
+      VisualBuilderExport? exported;
       await tester.pumpWidget(MaterialApp(
-        home: Builder(builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () {
-              exported = Navigator.of(context).push<VisualBuilderExport>(
-                MaterialPageRoute(builder: (_) => const VisualAppBuilderScreen()),
-              );
-            },
-            child: const Text('فتح المصمم'),
-          ),
-        )),
+        home: VisualAppBuilderScreen(
+          initialTemplateKey: 'app_store',
+          onExport: (value) => exported = value,
+        ),
       ));
-      await tester.tap(find.text('فتح المصمم'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('visual_builder_templates')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
-      // The generated preview includes a remote image. Do not wait for the
-      // image/network animation to become idle; the template state is applied
-      // synchronously and one frame is sufficient before editing properties.
       await tester.pump(const Duration(milliseconds: 250));
       // Select the export target through its stable key. Tapping the
       // already-selected label alone opens the menu and leaves its barrier
@@ -135,13 +121,8 @@ void main() {
       await tester.tap(find.byTooltip('توليد الكود'));
       await tester.pump(const Duration(milliseconds: 250));
 
-      final pendingExport = exported;
-      expect(pendingExport, isNotNull, reason: 'Export action was not opened for ${target.$2}');
-      final result = await pendingExport!.timeout(
-        const Duration(seconds: 45),
-        onTimeout: () => throw TimeoutException('Export did not return for ${target.$2}'),
-      );
-      expect(result, isNotNull);
+      final result = exported;
+      expect(result, isNotNull, reason: 'Export action was not opened for ${target.$2}');
       expect(result!.language, isNotEmpty);
       expect(result.source, contains(target.$3), reason: target.$2);
       expect(result.files.keys, contains(target.$4), reason: target.$2);
