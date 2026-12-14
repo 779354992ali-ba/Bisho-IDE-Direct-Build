@@ -299,6 +299,39 @@ jobs:
           cd "$APP"
           flutter pub get
 
+      - name: Configure Maven Central mirror for OCR Android build
+        shell: bash
+        run: |
+          mkdir -p "$GRADLE_USER_HOME/init.d"
+          cat > "$GRADLE_USER_HOME/init.d/maven-central-mirror.gradle" <<'GRADLE_INIT'
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2'
+
+          def redirectCentral = { repositories ->
+            repositories.all { repository ->
+              if (repository instanceof MavenArtifactRepository &&
+                  repository.url.toString().startsWith('https://repo.maven.apache.org/maven2')) {
+                repository.setUrl(mirrorUrl)
+              }
+            }
+          }
+
+          gradle.settingsEvaluated { settings ->
+            redirectCentral(settings.pluginManagement.repositories)
+            try {
+              redirectCentral(settings.dependencyResolutionManagement.repositories)
+            } catch (ignored) {
+              // Older Gradle settings may not declare dependencyResolutionManagement.
+            }
+          }
+
+          gradle.beforeProject { project ->
+            redirectCentral(project.repositories)
+          }
+          GRADLE_INIT
+          echo "Configured Google-hosted Maven Central mirror for OCR Android build."
+ 
       - name: Run Arabic OCR on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
