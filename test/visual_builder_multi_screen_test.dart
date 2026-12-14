@@ -89,7 +89,7 @@ void main() {
   });
 
   testWidgets('all supported targets export multi-screen navigation', (tester) async {
-    tester.view.physicalSize = const Size(753, 1600);
+    tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
