@@ -28,6 +28,7 @@ concurrency:
 
 jobs:
   validate-and-build:
+    if: github.event_name == 'workflow_dispatch'
     name: Validate and build signed update APK
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -51,8 +52,8 @@ jobs:
           if not match:
               raise SystemExit("pubspec.yaml must contain version: MAJOR.MINOR.PATCH+BUILD")
           version_name, version_code = match.groups()
-          if int(version_code) <= 1000351:
-              raise SystemExit(f"Refusing non-upgrade release versionCode {version_code}; must exceed 1000351")
+          if int(version_code) <= 1000409:
+              raise SystemExit(f"Refusing non-upgrade release versionCode {version_code}; must exceed the published 1.0.409 build 1000409")
           print(f"version_name={version_name}")
           print(f"version_code={version_code}")
           PY
