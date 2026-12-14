@@ -660,6 +660,10 @@ include(":app")
     id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
 }
 ''',
+        'gradle.properties':'''android.useAndroidX=true
+kotlin.code.style=official
+org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+''',
         'app/build.gradle.kts':'''plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
