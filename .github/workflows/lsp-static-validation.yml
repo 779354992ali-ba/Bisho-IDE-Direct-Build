@@ -299,10 +299,15 @@ jobs:
 
       - name: Run Arabic OCR on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub hosted Linux VMs may not expose KVM. Explicitly allow QEMU TCG
+          # instead of letting the emulator exit before the OCR test can run.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-boot-timeout: 900
           script: cd "$OCR_SMOKE_APP" && flutter test integration_test/arabic_ocr_test.dart -d emulator-5554
