@@ -551,4 +551,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('saved multi-screen design restores every page and its navigation before export', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Future<VisualBuilderExport?>? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () {
+            exported = Navigator.of(context).push<VisualBuilderExport>(
+              MaterialPageRoute(
+                builder: (_) => const VisualAppBuilderScreen(initialTemplateKey: 'app_store'),
+              ),
+            );
+          },
+          child: const Text('فتح المصمم'),
+        ),
+      )),
+    ));
+    await tester.tap(find.text('فتح المصمم'));
+    await tester.pumpAndSettle();
+    expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إضافة شاشة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'شاشة مؤقتة');
+    await tester.tap(find.text('إنشاء'));
+    await tester.pumpAndSettle();
+    expect(find.text('مصمم التطبيقات · 4 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
+    expect(find.text('شاشة مؤقتة'), findsNothing);
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    final result = await exported;
+    expect(result, isNotNull);
+    expect(RegExp(r'class VisualScreen\\d+').allMatches(result!.source).length, 3);
+    expect(result.source, contains('Navigator.of(context).push'));
+    expect(result.source, contains('المنتجات'));
+    expect(result.source, contains('الملف الشخصي'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
