@@ -121,13 +121,16 @@ void main() {
       await tester.tap(find.byTooltip('قوالب جاهزة'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
-      await tester.pumpAndSettle();
+      // The generated preview includes a remote image. Do not wait for the
+      // image/network animation to become idle; the template state is applied
+      // synchronously and one frame is sufficient before editing properties.
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.tap(find.byType(DropdownButton<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('توسيط').last);
       await tester.pumpAndSettle();
       await tester.drag(find.byType(Slider).at(4), const Offset(320, 0));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
       // Select the export target through its stable key. Tapping the
       // already-selected label alone opens the menu and leaves its barrier
       // over the export action.
@@ -136,8 +139,7 @@ void main() {
       await tester.tap(find.text(target.$2).last);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('توليد الكود'));
-      await tester.pumpAndSettle();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
 
       final pendingExport = exported;
       expect(pendingExport, isNotNull, reason: 'Export action was not opened for ${target.$2}');
