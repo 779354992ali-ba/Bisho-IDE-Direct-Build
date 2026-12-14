@@ -2,11 +2,19 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 void main() {
+  test('Arabic OCR model and Cairo font are bundled as real binary assets', () async {
+    final arabicModel = await rootBundle.load('assets/tessdata/ara.traineddata');
+    final cairoFont = await rootBundle.load('assets/fonts/Cairo.ttf');
+    expect(arabicModel.lengthInBytes, greaterThan(1000000));
+    expect(cairoFont.lengthInBytes, greaterThan(100000));
+  });
+
   testWidgets('visual builder creates and switches between screens', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;

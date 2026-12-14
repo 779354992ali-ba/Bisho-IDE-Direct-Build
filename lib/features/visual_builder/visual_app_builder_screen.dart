@@ -1,16 +1,22 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tesseract_ocr/ocr_engine_config.dart';
+import 'package:tesseract_ocr/tesseract_ocr.dart';
 
 class VisualBuilderExport {
-  const VisualBuilderExport({required this.fileName, required this.language, required this.source, this.files=const {}});
+  const VisualBuilderExport({required this.fileName, required this.language, required this.source, this.files=const {}, this.binaryFiles=const {}});
   final String fileName;
   final String language;
   final String source;
   final Map<String,String> files;
+  final Map<String,Uint8List> binaryFiles;
 }
 
 class _Node {
@@ -85,6 +91,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final Set<int> selectedIds=<int>{};
   int? _editingNodeId;
   int _propertyFieldRevision=0;
+  bool _isRecognizingImage=false;
   bool showGrid=true;
   String screenTitle='شاشتي الجديدة';
   _Node? get selected { for (final n in nodes) { if (n.id == selectedId) return n; } return null; }
@@ -236,7 +243,7 @@ class VisualApp extends StatelessWidget {
   const VisualApp({super.key});
   @override Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF2563EB)),
+    theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF2563EB), fontFamily: 'Cairo'),
     home: const VisualScreen${all.first.id}(),
   );
 }
@@ -288,7 +295,7 @@ $screenCode
     }).join('\n');
     return '''<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${_esc(all.first.title)}</title><style>*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}img{display:block}</style></head>
+<title>${_esc(all.first.title)}</title><style>@font-face{font-family:Cairo;src:url('./fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:Cairo,system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}img{display:block}</style></head>
 <body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script></body></html>''';
   }
   String _reactNode(_Node n,{List<_BuilderPage>? exportPages}){
@@ -343,7 +350,7 @@ $screenCode
     return '''import React from "react";
 export default function App() {
   const [activeScreen, setActiveScreen] = React.useState(${all.first.id});
-  return <main dir="rtl" style={{maxWidth:768,minHeight:"100vh",margin:"0 auto",padding:24,background:"#fff",fontFamily:"system-ui"}}>
+  return <main dir="rtl" style={{maxWidth:768,minHeight:"100vh",margin:"0 auto",padding:24,background:"#fff",fontFamily:"Cairo, system-ui"}}><style>{`@font-face{font-family:Cairo;src:url('/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}`}</style>
       $screens
   </main>;
 }
@@ -398,8 +405,9 @@ export default function App() {
 import { ref } from 'vue'
 const activeScreen = ref(${all.first.id})
 </script>
-<style scoped>
-.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:#fff;font-family:system-ui}
+<style>
+@font-face{font-family:Cairo;src:url('/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}
+.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:#fff;font-family:Cairo,system-ui}
 button,input{font:inherit}img{display:block}
 </style>
 ''';
@@ -475,6 +483,17 @@ $body
 }''';
     }).join('\n\n');
     return '''import SwiftUI
+import CoreText
+private func registerVisualBuilderFont() {
+    #if SWIFT_PACKAGE
+    let bundle = Bundle.module
+    #else
+    let bundle = Bundle.main
+    #endif
+    if let url = bundle.url(forResource: "Cairo", withExtension: "ttf") {
+        CTFontManagerRegisterFontsForURL(url as CFURL, nil)
+    }
+}
 #if os(macOS)
 import AppKit
 private func visualImage(from data: Data) -> Image? {
@@ -497,6 +516,7 @@ extension Color {
 #if os(macOS)
 @main
 struct VisualApp: App {
+    init() { registerVisualBuilderFont() }
     var body: some Scene { WindowGroup { NavigationStack { VisualScreen${all.first.id}() } } }
 }
 #endif
@@ -518,12 +538,12 @@ $screenCode
         final common='Modifier${width}.padding(${n.padding}.dp)';
         switch(n.kind){
           case 'heading':
-            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color($color), fontFamily = FontFamily.SansSerif)) }';
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color($color), fontFamily = FontFamily(Font(R.font.cairo)))) }';
           case 'text':
-            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, color = Color($color), fontFamily = FontFamily.SansSerif)) }';
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, color = Color($color), fontFamily = FontFamily(Font(R.font.cairo)))) }';
           case 'button':
             final action=n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
-            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = ButtonDefaults.buttonColors(containerColor = Color($background), contentColor = Color($color))) { Text("$text", fontSize = ${n.size}.sp, fontFamily = FontFamily.SansSerif) } }';
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = ButtonDefaults.buttonColors(containerColor = Color($background), contentColor = Color($color))) { Text("$text", fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }';
           case 'image':
             final image=n.text.startsWith('data:image/')
               ? 'Image(bitmap = BitmapFactory.decodeByteArray(Base64.decode("${n.text.split(',').last}", Base64.DEFAULT), 0, Base64.decode("${n.text.split(',').last}", Base64.DEFAULT).size).asImageBitmap(), contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)'
@@ -546,7 +566,7 @@ $screenCode
           case 'spacer':
             return '            Spacer(modifier = Modifier.height(18.dp).padding(vertical = ${n.spacing}.dp))';
           default:
-            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Card(modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color($background))) { Text("$text", modifier = Modifier.padding(${n.padding}.dp), color = Color($color), fontSize = ${n.size}.sp, fontFamily = FontFamily.SansSerif) } }';
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Card(modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color($background))) { Text("$text", modifier = Modifier.padding(${n.padding}.dp), color = Color($color), fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }';
         }
       }).join('\n');
       return '                ${page.id} -> {\n                    Text("${_kotlinEsc(page.title)}", style = MaterialTheme.typography.titleLarge)\n$body\n                }';
@@ -572,6 +592,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -610,21 +631,27 @@ dependencies:
     sdk: flutter
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo.ttf
+  assets:
+    - assets/fonts/Cairo.ttf
 ''',
         'README.md': '''# Flutter visual app
 
-Run flutter pub get, then flutter run. Main entry: lib/main.dart.
+Run `flutter pub get`, then `flutter run`. Main entry: `lib/main.dart`. The Cairo Arabic font is bundled locally in `assets/fonts/`.
 ''',
         'lib/main.dart':source,
       };
       case 1:return {
-        'README.md':'# HTML visual app\n\nOpen index.html in a modern browser. The generated page is responsive and uses right-to-left layout for Arabic content.\n',
+        'README.md':'# HTML visual app\n\nOpen `index.html` in a modern browser. The generated page is responsive, uses right-to-left layout, and loads the bundled Cairo Arabic font from `fonts/`.\n',
         'index.html':source,
       };
       case 2:return {
         'package.json':jsonEncode({'name':'bisho-visual-app','private':true,'version':'1.0.0','type':'module','scripts':{'dev':'vite','build':'vite build','preview':'vite preview'},'dependencies':{'react':'^18.3.1','react-dom':'^18.3.1'},'devDependencies':{'vite':'^5.4.0'}}),
         'index.html':'''<!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bisho Visual App</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bisho Visual App</title><style>@font-face{font-family:Cairo;src:url('/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}body{font-family:Cairo,system-ui}</style></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
 ''',
         'src/main.jsx':'''import React from "react";
 import { createRoot } from "react-dom/client";
@@ -633,7 +660,7 @@ createRoot(document.getElementById("root")).render(<React.StrictMode><App /></Re
 ''',
         'vite.config.js':'import { defineConfig } from "vite";\nexport default defineConfig({});\n',
         'src/App.jsx':source,
-        'README.md':'# React visual app\n\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`.\n',
+        'README.md':'# React visual app\n\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`. The Cairo Arabic font is bundled in `public/fonts/`.\n',
       };
       case 3:return {
         'package.json':jsonEncode({'name':'bisho-visual-vue-app','private':true,'version':'1.0.0','type':'module','scripts':{'dev':'vite','build':'vite build','preview':'vite preview'},'dependencies':{'vue':'^3.5.0'},'devDependencies':{'vite':'^6.0.0','@vitejs/plugin-vue':'^5.2.0'}}),
@@ -643,16 +670,16 @@ createRoot(document.getElementById("root")).render(<React.StrictMode><App /></Re
         'src/main.js':'import { createApp } from "vue";\nimport App from "./App.vue";\ncreateApp(App).mount("#app");\n',
         'vite.config.js':'import { defineConfig } from "vite";\nimport vue from "@vitejs/plugin-vue";\nexport default defineConfig({ plugins: [vue()] });\n',
         'src/App.vue':source,
-        'README.md':'# Vue 3 visual app\n\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`.\n',
+        'README.md':'# Vue 3 visual app\n\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`. The Cairo Arabic font is bundled in `public/fonts/`.\n',
       };
       case 4:return {
         'Package.swift':'''// swift-tools-version: 5.9
 import PackageDescription
-let package = Package(name: "VisualApp", platforms: [.macOS(.v13)], products: [.executable(name: "VisualApp", targets: ["VisualApp"])], targets: [.executableTarget(name: "VisualApp", path: "Sources/VisualApp")])
+let package = Package(name: "VisualApp", platforms: [.macOS(.v13)], products: [.executable(name: "VisualApp", targets: ["VisualApp"])], targets: [.executableTarget(name: "VisualApp", path: "Sources/VisualApp", resources: [.process("Resources")])])
 ''',
         'README.md':'''# SwiftUI visual app
 
-Open Package.swift on macOS to run the generated SwiftUI app. For iOS, add VisualScreen.swift to your Xcode App target and use the first generated VisualScreen<ID> view as the app's root view; the generated macOS @main entry point is conditionally excluded on iOS.
+Open `Package.swift` on macOS to run the generated SwiftUI app. Cairo is bundled in `Sources/VisualApp/Resources/Cairo.ttf` and registered at launch. For iOS, add `VisualScreen.swift` and the `Resources/Cairo.ttf` font to your Xcode App target, then call `registerVisualBuilderFont()` from the app initializer and use the first generated `VisualScreen<ID>` view as the root view.
 ''',
         'Sources/VisualApp/VisualScreen.swift':source,
       };
@@ -707,7 +734,7 @@ dependencies {
     </application>
 </manifest>
 ''',
-        'README.md':'# Jetpack Compose visual app\n\nOpen this folder in Android Studio and allow Gradle sync to finish. Run the `app` configuration on an Android device or emulator. Build a debug APK with `./gradlew assembleDebug`.\n',
+        'README.md':'# Jetpack Compose visual app\n\nOpen this folder in Android Studio and allow Gradle sync to finish. Run the `app` configuration on an Android device or emulator. Build a debug APK with `./gradlew assembleDebug`. Cairo is bundled as `app/src/main/res/font/cairo.ttf`.\n',
         'app/src/main/java/com/example/visualapp/MainActivity.kt':'''package com.example.visualapp
 
 import android.os.Bundle
@@ -806,7 +833,29 @@ class MainActivity : ComponentActivity() {
     );
   }
 
-  void _export(){final files=_projectFiles();final result=VisualBuilderExport(fileName:fileName,language:language,source:files[fileName]??_generate(),files:files);final callback=widget.onExport;if(callback!=null){callback(result);return;}Navigator.of(context).pop(result);}
+  String get _exportedFontPath=>switch(target){
+    0=>'assets/fonts/Cairo.ttf',
+    1=>'fonts/Cairo.ttf',
+    2||3=>'public/fonts/Cairo.ttf',
+    4=>'Sources/VisualApp/Resources/Cairo.ttf',
+    _=>'app/src/main/res/font/cairo.ttf',
+  };
+  Future<void> _export() async {
+    final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
+    final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
+    final files=_projectFiles();
+    final binaryFiles=<String,Uint8List>{_exportedFontPath:fontBytes};
+    final result=VisualBuilderExport(
+      fileName:fileName,
+      language:language,
+      source:files[fileName]??_generate(),
+      files:files,
+      binaryFiles:binaryFiles,
+    );
+    final callback=widget.onExport;
+    if(callback!=null){callback(result);return;}
+    if(mounted)Navigator.of(context).pop(result);
+  }
 
   Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
   void _applyTemplate(String key){
@@ -1093,12 +1142,12 @@ class MainActivity : ComponentActivity() {
       return;
     }
     final convert=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('استيراد لقطة الشاشة'),
-      content:const Text('يمكنك إضافتها كصورة مرجعية، أو تحليل مناطقها وتحويلها إلى عناصر واجهة أولية قابلة للتعديل.'),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إضافة كصورة')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تحويل إلى عناصر'))],
+      title:const Text('استيراد صورة واستخراج النصوص'),
+      content:const Text('يمكنك حفظ الصورة كعنصر مرئي، أو تشغيل Tesseract OCR محلياً لاستخراج النصوص العربية وتحويل كل سطر إلى عنصر نصي قابل للتحرير.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إضافة كصورة')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('استخراج النصوص OCR'))],
     ));
     if(!mounted||convert==null)return;
-    if(convert){await _convertScreenshotToLayout(bytes);return;}
+    if(convert){await _extractTextWithOcr(bytes);return;}
     final ext=file.extension?.toLowerCase()??'png';
     final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':ext=='gif'?'gif':'png';
     _snapshot();
@@ -1107,57 +1156,62 @@ class MainActivity : ComponentActivity() {
     setState((){nodes.add(node);selectedId=node.id;selectedIds.clear();});
   }
 
-  Future<void> _convertScreenshotToLayout(Uint8List bytes) async {
-    try{
-      final codec=await ui.instantiateImageCodec(bytes,targetWidth:96);
-      final frame=await codec.getNextFrame();
-      final image=frame.image;
-      final width=image.width,height=image.height;
-      final raw=await image.toByteData(format:ui.ImageByteFormat.rawRgba);
-      codec.dispose();image.dispose();
-      if(!mounted||raw==null||width==0||height==0)return;
-      final pixels=raw.buffer.asUint8List();
-      final density=List<double>.filled(height,0);
-      final colors=List<int>.filled(height,0xFFF8FAFC);
-      for(var y=0;y<height;y++){
-        var ink=0,rr=0,gg=0,bb=0;
-        for(var x=0;x<width;x++){
-          final i=(y*width+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];
-          rr+=r;gg+=g;bb+=b;
-          if(r<238||g<238||b<238)ink++;
-        }
-        density[y]=ink/width;
-        colors[y]=0xFF000000|((rr~/width)<<16)|((gg~/width)<<8)|(bb~/width);
+  Future<void> _extractTextWithOcr(Uint8List bytes) async {
+    if(_isRecognizingImage)return;
+    setState(()=>_isRecognizingImage=true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content:Text('جاري استخراج النصوص العربية باستخدام Tesseract OCR...')),
+    );
+    String? temporaryPath;
+    try {
+      final temporaryDirectory=await getTemporaryDirectory();
+      temporaryPath='${temporaryDirectory.path}/bisho_visual_ocr_${DateTime.now().microsecondsSinceEpoch}.png';
+      await File(temporaryPath).writeAsBytes(bytes,flush:true);
+      final recognized=await TesseractOcr.extractText(
+        temporaryPath,
+        config:OCRConfig(
+          language:'ara',
+          engine:OCREngine.tesseract,
+          options:{
+            'preserve_interword_spaces':'1',
+            'tessedit_pageseg_mode':'6',
+          },
+        ),
+      );
+      if(!mounted)return;
+      final normalized=recognized.replaceAll('\r\n','\n').replaceAll('\r','\n').trim();
+      if(normalized.isEmpty){
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content:Text('لم يعثر OCR على نص واضح. جرّب صورة أوضح وبإضاءة أفضل.')),
+        );
+        return;
       }
-      final bands=<({int top,int bottom})>[];
-      int? start,lastInk;
-      for(var y=0;y<height;y++){
-        if(density[y]>.018){start??=y;lastInk=y;}
-        else if(start!=null&&y-(lastInk??y)>5){final top=start,end=lastInk;if(top!=null&&end!=null&&end-top>=3)bands.add((top:top,bottom:end));start=null;lastInk=null;}
-      }
-      final tailStart=start,tailEnd=lastInk;if(tailStart!=null&&tailEnd!=null&&tailEnd-tailStart>=3)bands.add((top:tailStart,bottom:tailEnd));
-      final chosen=bands.where((b)=>b.bottom-b.top>=4).take(12).toList();
+      final lines=normalized.split('\n').map((line)=>line.trim()).where((line)=>line.isNotEmpty).toList();
       _snapshot();
       setState((){
         nodes.clear();
-        nodes.add(_addModel('heading','واجهة مستخرجة من لقطة الشاشة',size:22));
-        for(var index=0;index<chosen.length;index++){
-          final band=chosen[index],h=band.bottom-band.top+1,ratio=h/height;
-          final sample=colors[((band.top+band.bottom)~/2).clamp(0,height-1).toInt()];
-          final kind=ratio<.035?'text':ratio<.085&&density.sublist(band.top,band.bottom+1).any((v)=>v>.16)?'button':ratio>.16?'card':'text';
-          final label=kind=='button'?'زر مستخرج ${index+1}':kind=='card'?'بطاقة مستخرجة ${index+1}':'نص مستخرج ${index+1}';
-          final node=_addModel(kind,label,color:kind=='button'?0xFFFFFFFF:0xFF334155,size:kind=='button'?14:kind=='card'?15:13);
-          if(kind=='button')node.background=(sample&0x00FFFFFF)==0x00FFFFFF?0xFF2563EB:sample;
-          if(kind=='card')node.background=sample;
-          node.padding=kind=='text'?5:10;
-          nodes.add(node);
+        nodes.add(_addModel('heading','النص المستخرج من الصورة',size:22));
+        for(final line in lines){
+          nodes.add(_addModel('text',line,color:0xFF334155,size:15));
         }
-        if(chosen.isEmpty){nodes.add(_addModel('card','منطقة محتوى مستخرجة · عدّلها يدوياً'));nodes.add(_addModel('button','زر جديد'));}
-        selectedId=nodes.first.id;selectedIds.clear();screenTitle='تصميم مستخرج من صورة';
+        selectedId=nodes.length>1?nodes[1].id:nodes.first.id;
+        selectedIds.clear();
+        screenTitle='نص مستخرج بتقنية OCR';
       });
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم إنشاء ${nodes.length} عناصر تقريبية. راجع النصوص والأحجام يدوياً.')));
-    }catch(_){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تحليل الصورة. جرّب إضافتها كصورة مرجعية أو استخدم الرسم اليدوي.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('اكتمل OCR الحقيقي: تم استخراج ${lines.length} سطراً عربياً. يمكنك تعديل النصوص الآن.')),
+      );
+    } catch(error) {
+      if(mounted){
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content:Text('تعذر تشغيل OCR: ${error.toString().replaceFirst('Exception: ','')}')),
+        );
+      }
+    } finally {
+      if(temporaryPath!=null){
+        try{await File(temporaryPath).delete();}catch(_){}
+      }
+      if(mounted)setState(()=>_isRecognizingImage=false);
     }
   }
 

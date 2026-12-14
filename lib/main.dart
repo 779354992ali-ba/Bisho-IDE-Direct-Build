@@ -8013,6 +8013,29 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           isSaved: true,
         ));
       }
+      for (final entry in generated.binaryFiles.entries) {
+        final segments = entry.key.split('/').where((part) => part.isNotEmpty).toList();
+        if (segments.isEmpty) continue;
+        var targetParentUri = root.uri;
+        for (final directoryName in segments.take(segments.length - 1)) {
+          final existing = await safFiles.findChild(parentUri: targetParentUri, name: directoryName);
+          if (existing != null) {
+            if (!existing.isDir) throw StateError('يوجد ملف باسم $directoryName في مسار التصدير.');
+            targetParentUri = existing.uri;
+          } else {
+            final directory = await safFiles.createFolder(parentUri: targetParentUri, folderName: directoryName);
+            targetParentUri = directory.uri;
+          }
+        }
+        final fileName = segments.last;
+        await safFiles.saveFile(
+          parentUri: targetParentUri,
+          fileName: fileName,
+          mimeType: fileName.toLowerCase().endsWith('.ttf') ? 'font/ttf' : _mimeType(fileName),
+          bytes: entry.value,
+          overwrite: false,
+        );
+      }
       if (generatedTabs.isEmpty) {
         throw StateError('لم يتم إنشاء أي ملف للمشروع.');
       }
