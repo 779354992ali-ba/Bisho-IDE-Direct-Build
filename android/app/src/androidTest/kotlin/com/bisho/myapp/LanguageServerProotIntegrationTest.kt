@@ -176,10 +176,8 @@ class LanguageServerProotIntegrationTest {
                 assertNotNull("Formatting must return TextEdits", formatEdits)
                 assertTrue("Formatting must return at least one edit", formatEdits!!.length() > 0)
 
-                val diagnostics = wire.awaitNotification("textDocument/publishDiagnostics", 45_000)
-                assertTrue("Diagnostics must refer to the open main.ts document",
-                    diagnostics.optJSONObject("params")?.optJSONObject("textDocument")?.optString("uri") == mainUri ||
-                    diagnostics.toString().contains(mainUri))
+                val diagnostics = wire.awaitNotification("textDocument/publishDiagnostics", 45_000, mainUri)
+                assertTrue("Diagnostics must refer to the open main.ts document", diagnostics.toString().contains(mainUri))
                 wire.request(7, "shutdown", JSONObject())
                 wire.notify("exit", JSONObject())
             } finally {
@@ -252,11 +250,11 @@ class LanguageServerProotIntegrationTest {
             send(JSONObject().put("jsonrpc", "2.0").put("method", method).put("params", params))
         }
 
-        fun awaitNotification(method: String, timeoutMillis: Long): JSONObject {
+        fun awaitNotification(method: String, timeoutMillis: Long, expectedText: String? = null): JSONObject {
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
             while (System.nanoTime() < deadline) {
                 val message = nextMessage(deadline)
-                if (message.optString("method") == method) return message
+                if (message.optString("method") == method && (expectedText == null || message.toString().contains(expectedText))) return message
             }
             throw AssertionError("Timed out waiting for LSP notification: $method")
         }
