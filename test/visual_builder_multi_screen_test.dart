@@ -363,9 +363,12 @@ void main() {
     await tester.tap(find.text('توسيط').last);
     await tester.pumpAndSettle();
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
-    await tester.tap(find.text('توحيد المسافات'));
+    await tester.tap(find.text('توزيع رأسي متساوٍ'));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('توحيد العرض'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('توحيد الارتفاع'));
     await tester.pumpAndSettle();
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
     await tester.tap(find.text('رفع طبقة'));
