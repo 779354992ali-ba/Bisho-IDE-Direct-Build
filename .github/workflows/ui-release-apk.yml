@@ -186,12 +186,16 @@ jobs:
           "$APKSIGNER" verify "$OLD_APK"
           "$APKSIGNER" verify --print-certs "$OLD_APK" | grep -F 'af64065501b4b1c8ae7db5c04ea6a10d68efab496d88f77b345e3fda76edc27f'
 
-      - name: Install 1.0.406 and verify in-place upgrade on Android 11 emulator
+      - name: Install 1.0.406 and verify in-place upgrade on Android 11 ARM64 emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # The release APK ships ARM64 native libraries only. Use an ARM64
+          # Android 11 image under QEMU TCG on hosted x86_64 runners.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 30
           target: google_apis
-          arch: x86_64
+          arch: arm64-v8a
           profile: pixel_2
           cores: 2
           ram-size: 4096M
@@ -207,7 +211,7 @@ jobs:
             adb shell dumpsys package com.bisho.myapp | grep -F 'versionCode=1000410'
             adb shell pm path com.bisho.myapp | grep -F 'package:'
             adb shell monkey -p com.bisho.myapp 1
-            echo "BISHO_406_TO_410_IN_PLACE_UPGRADE_AND_LAUNCH_VERIFIED"
+            echo "BISHO_406_TO_410_ARM64_IN_PLACE_UPGRADE_AND_LAUNCH_VERIFIED"
 
       - name: Prepare release artifact and checksum
         shell: bash
