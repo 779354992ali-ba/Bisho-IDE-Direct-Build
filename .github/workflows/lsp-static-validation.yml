@@ -1,3 +1,4 @@
+# Includes an Android-emulator smoke test that recognizes a rendered Arabic word with Tesseract.
 name: LSP Flutter Static Validation
 
 on:
