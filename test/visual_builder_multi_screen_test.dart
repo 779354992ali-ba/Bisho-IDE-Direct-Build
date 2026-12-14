@@ -458,7 +458,7 @@ void main() {
       VisualBuilderExport? exported;
       await tester.pumpWidget(MaterialApp(
         home: VisualAppBuilderScreen(
-          key: ValueKey('visual-builder-target-\u0024{target.\u00241}'),
+          key: ValueKey('visual-builder-target-' + target.$1.toString()),
           initialTarget: target.$1,
           onExport: (value) => exported = value,
         ),
