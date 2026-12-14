@@ -491,7 +491,7 @@ func registerVisualBuilderFont() {
     let bundle = Bundle.main
     #endif
     if let url = bundle.url(forResource: "Cairo", withExtension: "ttf") {
-        CTFontManagerRegisterFontsForURL(url as CFURL, nil)
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
     }
 }
 #if os(macOS)

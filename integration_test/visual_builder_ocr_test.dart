@@ -41,6 +41,7 @@ void main() {
     final imageFile = File('${temporaryDirectory.path}/bisho_arabic_ocr_fixture.png');
     await imageFile.writeAsBytes(png!.buffer.asUint8List(), flush: true);
     try {
+      print('Starting native Arabic Tesseract OCR smoke test.');
       final recognized = await TesseractOcr.extractText(
         imageFile.path,
         config: OCRConfig(
@@ -51,7 +52,8 @@ void main() {
             'preserve_interword_spaces': '1',
           },
         ),
-      );
+      ).timeout(const Duration(seconds: 90));
+      print('Native Arabic Tesseract OCR returned: $recognized');
       expect(recognized.trim(), isNotEmpty);
       expect(recognized, contains(sample));
     } finally {
