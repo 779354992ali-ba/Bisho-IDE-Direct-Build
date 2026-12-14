@@ -21,16 +21,12 @@ android {
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
-    // Keep PRoot in Android's immutable APK native-library area (/data/app).
-    // Android 10+ SELinux blocks execve() from writable app filesDir.
     packaging {
         jniLibs {
             useLegacyPackaging = true
         }
     }
 
-    // This app intentionally targets API 28 for the PRoot SELinux execution domain.
-    // Suppress the Play Store policy lint check; distribution is handled outside Play.
     lint {
         disable += "ExpiredTargetSdkVersion"
     }
@@ -47,13 +43,10 @@ android {
     defaultConfig {
         applicationId = "com.bisho.myapp"
         minSdk = 24
-        // Android 10+ blocks execve() from writable app_data_file for targetSdk >= 29.
-        // PRoot must execute Linux guest binaries from the writable private RootFS.
-        // Keep targetSdk at 28 (Android 11+ still accepts it) for the legacy
-        // untrusted_app_27 execution policy required by this on-device runtime.
         targetSdk = 28
         versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -73,7 +66,6 @@ android {
 
     buildTypes {
         debug {
-            // Keep the test build installable beside the existing production app.
             applicationIdSuffix = ".test"
             versionNameSuffix = "-test"
         }
@@ -82,19 +74,18 @@ android {
                 System.getenv('BISHO_RELEASE_STORE_PASSWORD') &&
                 System.getenv('BISHO_RELEASE_KEY_ALIAS') &&
                 System.getenv('BISHO_RELEASE_KEY_PASSWORD')
-            // Cloud release workflow enforces the persistent key before Gradle runs.
-            // Keep on-device project builds usable when no cloud signing secrets exist.
             signingConfig = signingReady ? signingConfigs.release : signingConfigs.debug
         }
     }
 }
 
 dependencies {
-    // Audited TAR/PAX/GZIP reader; extraction is additionally path- and size-bounded below.
     implementation "org.apache.commons:commons-compress:1.28.0"
     testImplementation "junit:junit:4.13.2"
-    // Use the real JSON implementation in local JVM tests; android.jar JSON methods are stubs.
     testImplementation "org.json:json:20240303"
+    androidTestImplementation "androidx.test:runner:1.6.2"
+    androidTestImplementation "androidx.test:core:1.6.1"
+    androidTestImplementation "androidx.test.ext:junit:1.2.1"
 }
 
 flutter {
