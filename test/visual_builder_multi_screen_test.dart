@@ -127,7 +127,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       // Explicitly focus the first canvas node so the inspector is active
       // on both compact and wide layouts before changing its properties.
-      await tester.tap(find.text('متجري'));
+      await tester.tap(find.byWidgetPredicate(
+        (widget) => widget is Text && widget.data == 'متجري',
+      ));
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('خصائص العنصر'), findsOneWidget);
       await tester.tap(find.byType(DropdownButton<String>).first);
