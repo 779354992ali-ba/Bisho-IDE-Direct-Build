@@ -165,11 +165,31 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | grep -F 'af64065501b4b1c8ae7db5c04ea6a10d68efab496d88f77b345e3fda76edc27f'
           echo "BISHO_RELEASE_APK_VERIFIED"
 
-      - name: Best-effort install and launch APK on Android emulator
-        continue-on-error: true
+      - name: Download the installed 1.0.406 APK as an upgrade baseline
+        uses: actions/download-artifact@v6
+        with:
+          name: Bisho-IDE-Release-APK-1.0.406
+          path: build/previous-release
+          repository: ${{ github.repository }}
+          run-id: 49137011253
+          github-token: ${{ github.token }}
+
+      - name: Verify 1.0.406 upgrade baseline and signing identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          OLD_APK=build/previous-release/app-release.apk
+          test -s "$OLD_APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$OLD_APK" | grep -F "package: name='com.bisho.myapp' versionCode='1000406' versionName='1.0.406'"
+          "$APKSIGNER" verify "$OLD_APK"
+          "$APKSIGNER" verify --print-certs "$OLD_APK" | grep -F 'af64065501b4b1c8ae7db5c04ea6a10d68efab496d88f77b345e3fda76edc27f'
+
+      - name: Install 1.0.406 and verify in-place upgrade on Android 11 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 30
           target: google_apis
           arch: x86_64
           profile: pixel_2
@@ -181,10 +201,13 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics
           script: |
             set -euo pipefail
+            adb install build/previous-release/app-release.apk
+            adb shell dumpsys package com.bisho.myapp | grep -F 'versionCode=1000406'
             adb install -r build/app/outputs/flutter-apk/app-release.apk
+            adb shell dumpsys package com.bisho.myapp | grep -F 'versionCode=1000410'
             adb shell pm path com.bisho.myapp | grep -F 'package:'
             adb shell monkey -p com.bisho.myapp 1
-            echo "BISHO_RELEASE_APK_INSTALL_AND_LAUNCH_VERIFIED"
+            echo "BISHO_406_TO_410_IN_PLACE_UPGRADE_AND_LAUNCH_VERIFIED"
 
       - name: Prepare release artifact and checksum
         shell: bash
