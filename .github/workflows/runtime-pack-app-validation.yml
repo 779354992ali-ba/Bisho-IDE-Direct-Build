@@ -110,6 +110,30 @@ jobs:
         with:
           cache-read-only: false
 
+      - name: Repair and verify Android NDK installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -n "$SDKMANAGER"
+          NDK_VERSION="28.2.13676358"
+          NDK_DIR="$SDK_ROOT/ndk/$NDK_VERSION"
+
+          # Hosted runner images can contain a partially provisioned NDK directory.
+          # Gradle accepts the directory name but fails later when source.properties is absent.
+          if [ ! -s "$NDK_DIR/source.properties" ]; then
+            echo "Repairing incomplete NDK $NDK_VERSION at $NDK_DIR"
+            rm -rf "$NDK_DIR"
+            yes | "$SDKMANAGER" --licenses >/dev/null
+            "$SDKMANAGER" --install "ndk;$NDK_VERSION"
+          fi
+
+          test -s "$NDK_DIR/source.properties"
+          grep -q "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties"
+          test -x "$NDK_DIR/ndk-build"
+          echo "Verified NDK $NDK_VERSION at $NDK_DIR"
+
       - name: Run Android Kotlin unit tests
         working-directory: android
         run: |
