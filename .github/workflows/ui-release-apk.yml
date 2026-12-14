@@ -58,7 +58,7 @@ jobs:
           print(f"version_code={version_code}")
           PY
       - name: Download previously verified PRoot artifact (no rebuild)
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: bisho-proot-android-arm64-termux-v5.1.107.80
           path: build/proot-artifact
@@ -167,7 +167,7 @@ jobs:
           echo "BISHO_RELEASE_APK_VERIFIED"
 
       - name: Download the installed 1.0.406 APK as an upgrade baseline
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: Bisho-IDE-Release-APK-1.0.406
           path: build/previous-release
