@@ -66,9 +66,11 @@ class _BuilderSnapshot {
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
-  const VisualAppBuilderScreen({super.key, this.initialTemplateKey, this.onExport});
+  const VisualAppBuilderScreen({super.key, this.initialTemplateKey, this.initialTarget=0, this.onExport, this.exportOnInit=false});
   final String? initialTemplateKey;
+  final int initialTarget;
   final ValueChanged<VisualBuilderExport>? onExport;
+  final bool exportOnInit;
   @override State<VisualAppBuilderScreen> createState()=>_VisualAppBuilderScreenState();
 }
 
@@ -89,11 +91,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   @override void initState(){
     super.initState();
+    target=widget.initialTarget.clamp(0,5);
     nodes.addAll([_addModel('heading','مرحباً بك 👋',size:25),_addModel('text','ابدأ ببناء تطبيقك بطريقة مرئية وسهلة.',color:0xFF64748B,size:14),_addModel('button','ابدأ الآن',color:0xFFFFFFFF)]);
     selectedId=nodes.first.id;
     pages.add(_BuilderPage(nextPageId++,screenTitle,nodes.map((n)=>n.copy()).toList()));
     final template=widget.initialTemplateKey;
     if(template!=null){_applyTemplate(template);undoStack.clear();redoStack.clear();}
+    if(widget.exportOnInit){WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_export();});}
   }
   void _syncActivePage(){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}}
   void _sanitizePageLinks(){final ids=pages.map((page)=>page.id).toSet();for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId!=null&&!ids.contains(node.actionTargetPageId))node.actionTargetPageId=null;}}}
