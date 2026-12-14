@@ -91,7 +91,23 @@ jobs:
 
       - name: Compile generated Jetpack Compose project
         working-directory: ${{ runner.temp }}/visual-builder-fixtures/compose
-        run: gradle --no-daemon :app:compileDebugKotlin
+        run: |
+          # Maven Central can temporarily throttle GitHub-hosted runners (HTTP 429).
+          # Retry the same compile with bounded backoff; real Kotlin/Gradle errors
+          # still fail after the final attempt.
+          for attempt in 1 2 3 4; do
+            echo "Compose compile attempt $attempt/4"
+            if gradle --no-daemon --stacktrace :app:compileDebugKotlin; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle failed; retrying after ${delay}s to recover from transient repository throttling."
+              sleep "$delay"
+            fi
+          done
+          echo "Compose compilation failed after 4 attempts."
+          exit 1
 
       - name: Upload generated SwiftUI project
         uses: actions/upload-artifact@v4
