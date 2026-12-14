@@ -643,7 +643,7 @@ void main() {
     await tester.pumpAndSettle();
     final result = await exported;
     expect(result, isNotNull);
-    final spacing = RegExp(r'EdgeInsets.symmetric\\(vertical: ([0-9.]+)\\)')
+    final spacing = RegExp(r'EdgeInsets.symmetric\(vertical: ([0-9.]+)\)')
         .allMatches(result!.source)
         .map((match) => match.group(1))
         .toList();
