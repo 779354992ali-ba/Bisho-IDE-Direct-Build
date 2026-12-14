@@ -355,4 +355,29 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: cd "$OCR_SMOKE_APP" && flutter test integration_test/arabic_ocr_test.dart -d emulator-5554
+          script: |
+            set -euo pipefail
+            adb -s emulator-5554 wait-for-device
+
+            # API 30 emulator images can report boot-complete before PackageManagerInternal
+            # is ready. A clean reboot plus a successful package-manager query prevents
+            # PackageInstaller from crashing in StorageManagerService.allocateBytes().
+            adb -s emulator-5554 reboot
+            adb -s emulator-5554 wait-for-device
+            for attempt in $(seq 1 180); do
+              booted="$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')"
+              if [ "$booted" = "1" ] && adb -s emulator-5554 shell pm list packages >/dev/null 2>&1; then
+                break
+              fi
+              if [ "$attempt" -eq 180 ]; then
+                echo "Android PackageManager did not become ready after reboot."
+                adb -s emulator-5554 logcat -d -t 400
+                exit 1
+              fi
+              sleep 5
+            done
+
+            adb -s emulator-5554 shell cmd package list packages >/dev/null
+            adb -s emulator-5554 shell df -h /data
+            cd "$OCR_SMOKE_APP"
+            flutter test integration_test/arabic_ocr_test.dart -d emulator-5554
