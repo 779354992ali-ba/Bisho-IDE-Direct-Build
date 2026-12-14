@@ -48,6 +48,7 @@ jobs:
       - name: Build generated Flutter project
         working-directory: ${{ runner.temp }}/visual-builder-fixtures/flutter
         run: |
+          flutter create . --platforms web --project-name visual_app
           flutter pub get
           flutter build web --release
 
