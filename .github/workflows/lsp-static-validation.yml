@@ -150,14 +150,27 @@ jobs:
 
   swiftui-build:
     needs: flutter-static
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
+      - name: Report macOS runner environment
+        run: |
+          echo "Runner: $RUNNER_OS / $RUNNER_ARCH"
+          sw_vers
+          xcodebuild -version
+          swift --version
+
       - name: Download generated SwiftUI project
         uses: actions/download-artifact@v4
         with:
           name: visual-builder-swiftui-project
           path: ${{ runner.temp }}/visual-builder-swiftui
+
+      - name: Inspect generated SwiftUI project
+        working-directory: ${{ runner.temp }}/visual-builder-swiftui
+        run: |
+          find . -maxdepth 3 -type f -print | sort
+          test -s Package.swift
 
       - name: Compile generated SwiftUI macOS project
         working-directory: ${{ runner.temp }}/visual-builder-swiftui
