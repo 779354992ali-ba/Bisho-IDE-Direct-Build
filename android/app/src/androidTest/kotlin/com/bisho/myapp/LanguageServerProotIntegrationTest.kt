@@ -47,15 +47,14 @@ class LanguageServerProotIntegrationTest {
 
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         try {
-            scenario.onActivity { activity ->
-                val install = MainActivity::class.java.getDeclaredMethod(
-                    "installLanguageRuntimeRootfs", String::class.java, String::class.java
-                )
-                install.isAccessible = true
-                val result = install.invoke(activity, rootArchive.absolutePath, rootSha) as Map<*, *>
-                assertEquals(true, result["success"])
-                assertEquals("3.23.8", result["release"])
-            }
+            val activityRef = java.util.concurrent.atomic.AtomicReference<MainActivity>()
+            scenario.onActivity { activityRef.set(it) }
+            val rootfsInstall = MainActivity::class.java.getDeclaredMethod(
+                "installLanguageRuntimeRootfs", String::class.java, String::class.java
+            ).apply { isAccessible = true }
+            val rootfsResult = rootfsInstall.invoke(activityRef.get(), rootArchive.absolutePath, rootSha) as Map<*, *>
+            assertEquals(true, rootfsResult["success"])
+            assertEquals("3.23.8", rootfsResult["release"])
 
             val host = LanguageRuntimeHost(context)
             assertTrue("Alpine rootfs must be installed by the production extractor", host.rootfsInstalled())
@@ -65,15 +64,12 @@ class LanguageServerProotIntegrationTest {
             val runtimeArchiveName = "node-3.23-android-linux-aarch64-musl.tar.gz"
             val runtimeArchiveUrl = "https://github.com/779354992ali-ba/Bisho-IDE-Direct-Build/releases/download/$runtimeTag/$runtimeArchiveName"
             val runtimeArchive = download(runtimeArchiveUrl, File(downloads, runtimeArchiveName))
-            scenario.onActivity { activity ->
-                val install = MainActivity::class.java.getDeclaredMethod(
-                    "installLanguageRuntimePack", String::class.java, String::class.java
-                )
-                install.isAccessible = true
-                val result = install.invoke(activity, runtimeArchive.absolutePath, runtimeManifest) as Map<*, *>
-                assertEquals(true, result["success"])
-                assertEquals("node", result["runtimeId"])
-            }
+            val runtimeInstall = MainActivity::class.java.getDeclaredMethod(
+                "installLanguageRuntimePack", String::class.java, String::class.java
+            ).apply { isAccessible = true }
+            val runtimeResult = runtimeInstall.invoke(activityRef.get(), runtimeArchive.absolutePath, runtimeManifest) as Map<*, *>
+            assertEquals(true, runtimeResult["success"])
+            assertEquals("node", runtimeResult["runtimeId"])
             assertTrue("Pinned Node runtime pack must be active", host.isRuntimePackInstalled("node"))
 
             val serverDownloads = File(context.filesDir, "bisho-language-server-downloads").apply { mkdirs() }
