@@ -117,9 +117,9 @@ void main() {
         )),
       ));
       await tester.tap(find.text('فتح المصمم'));
-      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('قوالب جاهزة'));
-      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
       // The generated preview includes a remote image. Do not wait for the
       // image/network animation to become idle; the template state is applied
