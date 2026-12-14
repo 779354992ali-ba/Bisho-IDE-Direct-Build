@@ -600,7 +600,7 @@ void main() {
     expect(RegExp(r'class VisualScreen\d+').allMatches(result!.source).length, 3);
     expect(result.source, contains('Navigator.of(context).push'));
     expect(result.source, contains('المنتجات'));
-    expect(result.source, contains('الملف الشخصي'));
+    expect(result.source, contains('حسابي'));
     expect(tester.takeException(), isNull);
   });
 
