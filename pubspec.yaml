@@ -47,6 +47,7 @@ flutter:
         - asset: assets/fonts/Cairo.ttf
   assets:
     - assets/fonts/Cairo.ttf
+    - assets/fonts/OFL.txt
     - assets/tessdata_config.json
     - assets/tessdata/ara.traineddata
     - assets/templates/android/gradle/wrapper/gradle-wrapper.jar

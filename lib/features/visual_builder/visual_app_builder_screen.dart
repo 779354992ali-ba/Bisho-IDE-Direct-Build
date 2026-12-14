@@ -484,7 +484,7 @@ $body
     }).join('\n\n');
     return '''import SwiftUI
 import CoreText
-private func registerVisualBuilderFont() {
+func registerVisualBuilderFont() {
     #if SWIFT_PACKAGE
     let bundle = Bundle.module
     #else
@@ -842,9 +842,14 @@ class MainActivity : ComponentActivity() {
   };
   Future<void> _export() async {
     final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
+    final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
     final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
+    final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
     final files=_projectFiles();
-    final binaryFiles=<String,Uint8List>{_exportedFontPath:fontBytes};
+    final binaryFiles=<String,Uint8List>{
+      _exportedFontPath:fontBytes,
+      'LICENSES/Cairo-OFL.txt':licenseBytes,
+    };
     final result=VisualBuilderExport(
       fileName:fileName,
       language:language,

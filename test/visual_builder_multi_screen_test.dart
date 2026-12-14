@@ -128,6 +128,10 @@ void main() {
       expect(result.source, contains(target.$3), reason: target.$2);
       expect(result.files.keys, contains(target.$4), reason: target.$2);
       expect(result.files['README.md'], isNotEmpty, reason: '${target.$2} project setup instructions');
+      const fontPaths = <String>['assets/fonts/Cairo.ttf', 'fonts/Cairo.ttf', 'public/fonts/Cairo.ttf', 'public/fonts/Cairo.ttf', 'Sources/VisualApp/Resources/Cairo.ttf', 'app/src/main/res/font/cairo.ttf'];
+      expect(result.binaryFiles.keys, contains(fontPaths[target.$1]), reason: '${target.$2} bundled Arabic font');
+      expect(result.binaryFiles[fontPaths[target.$1]]!.length, greaterThan(100000));
+      expect(result.binaryFiles.keys, contains('LICENSES/Cairo-OFL.txt'), reason: '${target.$2} font license');
       expect(result.source, contains(target.$5), reason: '${target.$2} layout styling');
       if (target.$1 == 5) {
         expect(result.files['gradle.properties'], contains('android.useAndroidX=true'));
@@ -138,7 +142,7 @@ void main() {
         expect(result.source, contains('import androidx.compose.ui.text.TextStyle'));
         expect(result.source, contains('import androidx.compose.ui.text.font.FontWeight'));
         expect(result.source, contains('import androidx.compose.ui.text.font.FontFamily'));
-        expect(result.source, contains('FontFamily.SansSerif'));
+        expect(result.source, contains('FontFamily(Font(R.font.cairo))'));
       }
       if (target.$1 == 0) {
         expect(result.source, contains('fontFamilyFallback: const ['));
@@ -166,6 +170,11 @@ void main() {
             final output = File('${projectDirectory.path}/${entry.key}');
             await output.parent.create(recursive: true);
             await output.writeAsString(entry.value);
+          }
+          for (final entry in result.binaryFiles.entries) {
+            final output = File('${projectDirectory.path}/${entry.key}');
+            await output.parent.create(recursive: true);
+            await output.writeAsBytes(entry.value);
           }
         });
       }
