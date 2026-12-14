@@ -1,5 +1,6 @@
 # Includes an Android-emulator smoke test that recognizes a rendered Arabic word with Tesseract.
 # The Arabic traineddata and font are bundled locally; OCR recognition itself runs offline.
+# The emulator smoke test has a bounded native-recognition wait to surface plugin failures promptly.
 name: LSP Flutter Static Validation
 
 on:
