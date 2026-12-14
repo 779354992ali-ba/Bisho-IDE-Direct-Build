@@ -120,6 +120,10 @@ void main() {
       expect(result.source, contains(target.$3), reason: target.$2);
       expect(result.files.keys, contains(target.$4), reason: target.$2);
       expect(result.source, contains(target.$5), reason: '${target.$2} layout styling');
+      if (target.$1 == 5) {
+        expect(result.files['gradle.properties'], contains('android.useAndroidX=true'));
+        expect(result.files['gradle.properties'], contains('org.gradle.jvmargs='));
+      }
       if (target.$2 == 'SwiftUI') {
         expect(result.source, contains('#elseif canImport(UIKit)'));
         expect(result.source, contains('UIImage(data: data)'));
