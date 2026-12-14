@@ -477,13 +477,14 @@ void main() {
 
       await tester.longPress(find.text('مرحباً بك 👋').first);
       await tester.pumpAndSettle();
-      final secondNode = find.ancestor(
-        of: find.text('ابدأ الآن').first,
-        matching: find.byType(GestureDetector),
-      ).first;
-      await tester.ensureVisible(secondNode);
+      final secondNodeText = find.text('ابدأ الآن').first;
+      await tester.scrollUntilVisible(
+        secondNodeText,
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
-      await tester.longPress(secondNode);
+      await tester.longPress(secondNodeText);
       await tester.pumpAndSettle();
       expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
 
