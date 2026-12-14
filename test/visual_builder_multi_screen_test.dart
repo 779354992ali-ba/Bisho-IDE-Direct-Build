@@ -504,4 +504,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('design validation reports a clean design and empty screens', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+
+    await tester.tap(find.byTooltip('فحص التصميم قبل التصدير'));
+    await tester.pumpAndSettle();
+    expect(find.text('فحص التصميم: سليم'), findsOneWidget);
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إضافة شاشة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'شاشة فارغة');
+    await tester.tap(find.text('إنشاء'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('فحص التصميم قبل التصدير'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('الشاشة "شاشة فارغة" فارغة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
