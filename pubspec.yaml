@@ -50,6 +50,7 @@ flutter:
     - assets/fonts/OFL.txt
     - assets/tessdata_config.json
     - assets/tessdata/ara.traineddata
+    - assets/tessdata/
     - assets/templates/android/gradle/wrapper/gradle-wrapper.jar
     - assets/templates/android/gradlew
     - assets/templates/android/gradlew.bat
