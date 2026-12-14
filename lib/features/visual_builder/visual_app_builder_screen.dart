@@ -720,6 +720,86 @@ class MainActivity : ComponentActivity() {
       };
     }
   }
+  List<String> _designIssues() {
+    _syncActivePage();
+    final issues=<String>[];
+    final pageIds=pages.map((page)=>page.id).toList();
+    if(pageIds.toSet().length!=pageIds.length) {
+      issues.add('توجد معرفات مكررة للشاشات؛ أعد إنشاء الشاشات المتأثرة.');
+    }
+    final names=<String>{};
+    for(final page in pages) {
+      final title=page.title.trim();
+      if(title.isEmpty) {
+        issues.add('هناك شاشة بلا اسم.');
+      } else if(!names.add(title.toLowerCase())) {
+        issues.add('اسم الشاشة "${title}" مكرر؛ استخدم أسماء مختلفة لتسهيل التنقل.');
+      }
+      if(page.nodes.isEmpty) {
+        issues.add('الشاشة "${title}" فارغة؛ أضف إليها عناصر قبل التصدير.');
+      }
+    }
+    final validPageIds=pageIds.toSet();
+    final nodeIds=<int>{};
+    for(final page in pages) {
+      for(final node in page.nodes) {
+        if(!nodeIds.add(node.id)) {
+          issues.add('يوجد عنصر بمعرف مكرر داخل الشاشة "${page.title}".');
+        }
+        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer'}.contains(node.kind)) {
+          issues.add('العنصر "${node.text}" يستخدم نوعاً غير مدعوم.');
+        }
+        if(const {'heading','text','button','card','input'}.contains(node.kind)&&node.text.trim().isEmpty) {
+          issues.add('يوجد عنصر بلا محتوى في "${page.title}".');
+        }
+        if(node.kind=='image'&&node.text.trim().isEmpty) {
+          issues.add('توجد صورة بلا رابط أو بيانات في "${page.title}".');
+        }
+        if(node.actionTargetPageId!=null&&!validPageIds.contains(node.actionTargetPageId)) {
+          issues.add('يوجد زر في "${page.title}" يشير إلى شاشة غير موجودة.');
+        }
+        final dimensions=<double>[node.size,node.padding,node.spacing,node.radius,node.width,node.height];
+        if(dimensions.any((value)=>!value.isFinite||value<0)) {
+          issues.add('توجد قيمة حجم أو مسافة غير صالحة في "${page.title}".');
+        }
+      }
+    }
+    return issues;
+  }
+
+  Future<void> _showDesignReport() async {
+    final issues=_designIssues();
+    if(!mounted)return;
+    await showDialog<void>(
+      context:context,
+      builder:(dialogContext)=>AlertDialog(
+        title:Row(children:[
+          Icon(issues.isEmpty?Icons.verified_rounded:Icons.rule_rounded,color:issues.isEmpty?Colors.green:Colors.orange),
+          const SizedBox(width:9),
+          Expanded(child:Text(issues.isEmpty?'فحص التصميم: سليم':'فحص التصميم: ${issues.length} ملاحظات')),
+        ]),
+        content:SizedBox(
+          width:420,
+          child:issues.isEmpty
+            ?const Text('لم نعثر على مشكلات بنيوية. يمكنك متابعة توليد المشروع. تذكّر مراجعة الصور والنصوص داخل المعاينة.')
+            :SingleChildScrollView(child:Column(
+              mainAxisSize:MainAxisSize.min,
+              crossAxisAlignment:CrossAxisAlignment.start,
+              children:issues.map((issue)=>Padding(
+                padding:const EdgeInsets.only(bottom:10),
+                child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  const Icon(Icons.warning_amber_rounded,color:Colors.orange,size:18),
+                  const SizedBox(width:8),
+                  Expanded(child:Text(issue,style:const TextStyle(fontSize:13))),
+                ]),
+              )).toList(),
+            )),
+        ),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
+      ),
+    );
+  }
+
   void _export(){final files=_projectFiles();final result=VisualBuilderExport(fileName:fileName,language:language,source:files[fileName]??_generate(),files:files);final callback=widget.onExport;if(callback!=null){callback(result);return;}Navigator.of(context).pop(result);}
 
   Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
@@ -781,6 +861,7 @@ class MainActivity : ComponentActivity() {
     PopupMenuButton<String>(tooltip:'لوحات ألوان جاهزة',icon:const Icon(Icons.color_lens_outlined,color:cyan),onSelected:_applyPalette,itemBuilder:(_)=>const [PopupMenuItem(value:'ocean',child:Text('محيط أزرق')),PopupMenuItem(value:'violet',child:Text('بنفسجي')),PopupMenuItem(value:'emerald',child:Text('زمردي')),PopupMenuItem(value:'sunset',child:Text('غروب'))]),
     IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
     IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
+    IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
     OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.code,size:16),label:const Text('توليد الكود'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:violet))),
   ]));
   Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
