@@ -104,26 +104,34 @@ jobs:
 
           def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2'
 
-          def redirectCentral = { repositories ->
-            repositories.all { repository ->
-              if (repository instanceof MavenArtifactRepository &&
-                  repository.url.toString().startsWith('https://repo.maven.apache.org/maven2')) {
-                repository.setUrl(mirrorUrl)
-              }
+          // Add the mirror ahead of Maven Central and the Plugin Portal. The Plugin
+          // Portal redirects many Kotlin artifacts to repo.maven.apache.org, which
+          // is rate-limited on hosted runners. Keep the original repositories as
+          // fallbacks for plugin-marker artifacts that are not mirrored.
+          def addMirrorFirst = { repositories ->
+            def alreadyAdded = repositories.any { repository ->
+              repository instanceof MavenArtifactRepository &&
+                  repository.url.toString() == mirrorUrl
+            }
+            if (!alreadyAdded) {
+              repositories.maven { url = uri(mirrorUrl) }
             }
           }
 
           gradle.settingsEvaluated { settings ->
-            redirectCentral(settings.pluginManagement.repositories)
+            addMirrorFirst(settings.pluginManagement.repositories)
             try {
-              redirectCentral(settings.dependencyResolutionManagement.repositories)
+              addMirrorFirst(settings.dependencyResolutionManagement.repositories)
             } catch (ignored) {
               // Older Gradle settings may not declare dependencyResolutionManagement.
             }
           }
 
           gradle.beforeProject { project ->
-            redirectCentral(project.repositories)
+            addMirrorFirst(project.repositories)
+            project.buildscript.repositories {
+              maven { url = uri(mirrorUrl) }
+            }
           }
           GRADLE_INIT
           echo "Configured Maven Central mirror fallback for Gradle resolution."
@@ -312,26 +320,34 @@ jobs:
 
           def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2'
 
-          def redirectCentral = { repositories ->
-            repositories.all { repository ->
-              if (repository instanceof MavenArtifactRepository &&
-                  repository.url.toString().startsWith('https://repo.maven.apache.org/maven2')) {
-                repository.setUrl(mirrorUrl)
-              }
+          // Add the mirror ahead of Maven Central and the Plugin Portal. The Plugin
+          // Portal redirects many Kotlin artifacts to repo.maven.apache.org, which
+          // is rate-limited on hosted runners. Keep the original repositories as
+          // fallbacks for plugin-marker artifacts that are not mirrored.
+          def addMirrorFirst = { repositories ->
+            def alreadyAdded = repositories.any { repository ->
+              repository instanceof MavenArtifactRepository &&
+                  repository.url.toString() == mirrorUrl
+            }
+            if (!alreadyAdded) {
+              repositories.maven { url = uri(mirrorUrl) }
             }
           }
 
           gradle.settingsEvaluated { settings ->
-            redirectCentral(settings.pluginManagement.repositories)
+            addMirrorFirst(settings.pluginManagement.repositories)
             try {
-              redirectCentral(settings.dependencyResolutionManagement.repositories)
+              addMirrorFirst(settings.dependencyResolutionManagement.repositories)
             } catch (ignored) {
               // Older Gradle settings may not declare dependencyResolutionManagement.
             }
           }
 
           gradle.beforeProject { project ->
-            redirectCentral(project.repositories)
+            addMirrorFirst(project.repositories)
+            project.buildscript.repositories {
+              maven { url = uri(mirrorUrl) }
+            }
           }
           GRADLE_INIT
           test -s "$GRADLE_HOME/init.d/maven-central-mirror.gradle"
@@ -356,7 +372,9 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: |
-            set -euo pipefail
+            # The emulator action executes this script with /bin/sh, not bash.
+            # POSIX sh supports -e/-u but not the bash-only pipefail option.
+            set -eu
             adb -s emulator-5554 wait-for-device
 
             # API 30 emulator images can report boot-complete before PackageManagerInternal
