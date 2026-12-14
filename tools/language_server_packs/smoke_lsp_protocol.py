@@ -22,7 +22,7 @@ class LspReader:
         self.selector = selectors.DefaultSelector()
         self.selector.register(stream, selectors.EVENT_READ)
 
-    def read_message(self, timeout=20):
+    def read_message(self, timeout=30):
         deadline = time.monotonic() + timeout
         while True:
             marker = self.buffer.find(b"\r\n\r\n")
@@ -39,14 +39,24 @@ class LspReader:
                     del self.buffer[:end]
                     return json.loads(payload.decode("utf-8"))
             remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError("timed out waiting for LSP response")
-            if not self.selector.select(remaining):
+            if remaining <= 0 or not self.selector.select(remaining):
                 raise TimeoutError("timed out waiting for LSP response")
             chunk = os.read(self.stream.fileno(), 65536)
             if not chunk:
                 raise RuntimeError("LSP server closed stdout before replying")
             self.buffer.extend(chunk)
+
+    def response(self, request_id, timeout=45):
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"timed out waiting for JSON-RPC response id {request_id}")
+            message = self.read_message(remaining)
+            # Servers may emit logMessage, diagnostics, progress and other
+            # notifications before answering a request. They are not responses.
+            if message.get("id") == request_id and ("result" in message or "error" in message):
+                return message
 
 
 def send(process, message):
@@ -89,9 +99,9 @@ def main():
                 "workspaceFolders": [{"uri": uri, "name": "bisho-smoke"}],
             },
         })
-        initialize_response = reader.read_message()
-        if initialize_response.get("id") != 1 or "error" in initialize_response:
-            raise RuntimeError(f"initialize request failed: {initialize_response}")
+        initialize_response = reader.response(1)
+        if "error" in initialize_response:
+            raise RuntimeError(f"initialize request failed: {initialize_response['error']}")
         capabilities = initialize_response.get("result", {}).get("capabilities")
         if not isinstance(capabilities, dict):
             raise RuntimeError("initialize response omitted server capabilities")
@@ -105,9 +115,9 @@ def main():
             }},
         })
         send(process, {"jsonrpc": "2.0", "id": 2, "method": "shutdown", "params": None})
-        shutdown_response = reader.read_message()
-        if shutdown_response.get("id") != 2 or "error" in shutdown_response:
-            raise RuntimeError(f"shutdown request failed: {shutdown_response}")
+        shutdown_response = reader.response(2)
+        if "error" in shutdown_response:
+            raise RuntimeError(f"shutdown request failed: {shutdown_response['error']}")
         send(process, {"jsonrpc": "2.0", "method": "exit", "params": None})
         process.stdin.close()
         try:
