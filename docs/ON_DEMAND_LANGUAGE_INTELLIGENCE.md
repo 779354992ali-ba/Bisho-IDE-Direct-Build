@@ -40,7 +40,7 @@
 - LSP formatting edits are validated before touching the editor: malformed positions, out-of-range UTF-16 offsets, and overlapping or duplicate edits are rejected as a whole rather than clamped or partially applied. The validation is covered by focused unit tests.
 - Unit tests cover UTF-8 lengths, partial frames, concatenated frames, frame-size limits, catalog selection, resource policy, and LSP diagnostic version/position validation. The no-APK static validation workflow runs Flutter analysis and tests only.
 
-## Optional language-server installer and UI (implemented; packages not yet published)
+## Optional language-server installer and UI (implemented; ARM64 packages published)
 
 - Added an independent native installer under `/opt/bisho/language-servers/<id>/<version>`; it does not reuse or modify the 20 runtime-pack IDs or their install policy.
 - The installer revalidates package identity, ARM64/musl ABI, pinned release URL, exact archive size, SHA-256, measured expanded size, fixed executable path, and exact runtime dependencies before extraction.
@@ -51,14 +51,14 @@
 - The panel now fetches and validates the published catalog before enabling installation. Packages absent from the current immutable catalog are visibly marked as not published and cannot be installed from a misleading button; a catalog/network failure is surfaced as status text. This keeps UI availability aligned with real release assets.
 - All five downloadable server profiles (Pyright, TypeScript Language Server, gopls, clangd, and rust-analyzer) are now consistently classified as optional packages, matching the installer and package panel; a regression test covers the full set.
 - The Dart manifest trust-boundary parser rejects actual NUL code units in smoke-test arguments (not merely the two-character text `\\x00`), with a focused regression test.
-- These are implementation capabilities, not proof of package availability: the immutable release catalog and the five ARM64 archives have not yet been published. Until real artifacts exist, install requests report the package as unavailable and no fabricated URL/hash is accepted.
+- These are implementation capabilities. The immutable ARM64 catalog and all five server archives are now published in the immutable GitHub release `language-server-packs-d5b2dc21e01de39827c204407d5c80e59553d258`. The package build workflow verified the archive sizes, SHA-256 values, catalog membership, and real-server JSON-RPC initialize/shutdown smoke tests before publication. The app still requires the user to install each optional server explicitly.
 
-## Optional language-server package contract (implemented; delivery still pending)
+## Optional language-server package contract (implemented; delivery verified)
 
 - Added `tools/language_server_packs/language-server-pack.schema.json` for immutable, versioned ARM64 Alpine/musl server archives. It pins the GitHub repository and release-tag shape, limits archive/expanded sizes, requires SHA-256, executable path, runtime dependencies, smoke-test arguments, license, and upstream source.
 - Added `LanguageServerPackageManifest` as a strict Dart trust-boundary parser. It rejects unknown fields, package-ID mismatches, non-ARM64/non-musl artifacts, non-HTTPS or unpinned hosts/paths, invalid hashes/sizes, dependency mismatches, path traversal, mutable install prefixes, malformed smoke tests, and missing license/source metadata.
 - Added focused unit tests for valid metadata and each rejection class. The no-APK validation workflow now triggers on the new parser, tests, schema, and tooling paths and validates the JSON Schema itself.
-- This is the package contract and validation foundation only. It does not fetch, install, activate, or execute server packages. No artifact URL, version, checksum, or binary is fabricated. Server delivery remains blocked until reproducible ARM64 builds and upstream license/source review produce real release artifacts.
+- This is the package contract and validation foundation. Reproducible ARM64/musl packages have now been built and published for all five supported servers. The published catalog pins the immutable release tag and archive checksums. Publication does not by itself prove installation or execution on the target Android device.
 
 ### Immutable language-server catalog validation (implemented)
 
@@ -72,10 +72,10 @@
 
 The editor-side implementation, SAF WorkspaceEdit transaction, bounded workspace index, process lifecycle guards, and no-APK validation are implemented in this branch. The following are separate release gates and must not be claimed as complete until their artifacts or device evidence exist:
 
-1. **Optional language-server package delivery:** publish pinned, ARM64-compatible Pyright, TypeScript Language Server, gopls, clangd, and rust-analyzer packages with verified checksums and measured archive/expanded sizes. The separate LSP installer now supports verified installation and activation of the five optional server packages without mixing them into the 20 runtime packs. However, the immutable catalog and real ARM64 artifacts are not yet published, so these servers cannot yet be installed. No server package is installed automatically.
-2. **End-to-end server verification:** test Dart Analysis Server against the installed Dart runtime first, then each optional server only after its signed/pinned package is published. Verify initialize, document sync, diagnostics, completion, hover, signature help, definition, references, rename, and formatting against real server processes.
-3. **Android SAF/device verification:** exercise nested project files, unopened-file WorkspaceEdits, rollback behavior, open-buffer synchronization, cross-file navigation, and UTF-16 cursor placement against the target Android SAF provider and ARM64 phone. Unit tests and static CI do not replace this device test.
-4. **Final release:** after the above gates, run the final APK build and install/launch validation on ARM64. No APK build is part of the current development validation.
+1. **Optional language-server package delivery: completed.** The immutable catalog and five pinned ARM64/musl archives are published under `language-server-packs-d5b2dc21e01de39827c204407d5c80e59553d258`; package build, manifest/catalog validation, archive checksums/sizes, and real-process JSON-RPC initialize/shutdown smoke tests passed. Packages remain opt-in and are not bundled in the APK.
+2. **Full language-server feature verification: partially complete.** The five real server processes pass protocol initialize/shutdown smoke tests. Full document synchronization, diagnostics, completion, hover, signature help, definition, references, rename, and formatting still need end-to-end execution against installed servers; Dart Analysis Server also needs verification against the installed Dart runtime.
+3. **Android SAF/device verification: pending.** Exercise optional package download/install/activation and server launch inside the app's existing PRoot rootfs, then nested project files, unopened-file WorkspaceEdits, rollback behavior, open-buffer synchronization, cross-file navigation, and UTF-16 cursor placement against Android SAF on the target ARM64 device. Unit tests and hosted protocol smoke tests do not replace this device test.
+4. **Final release: pending.** After the above gates, run the single final APK build and verify signature continuity plus install/launch upgrade over version 406 without deleting app data. No APK build is part of the current development validation.
 
 ## Latest process-lifecycle hardening
 
