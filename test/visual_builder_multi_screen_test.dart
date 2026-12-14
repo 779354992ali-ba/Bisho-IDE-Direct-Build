@@ -127,14 +127,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.drag(find.byType(Slider).at(4), const Offset(320, 0));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(DropdownButton<int>).first);
-      await tester.pumpAndSettle();
+      // The selected heading exposes the shared layout controls. The
+      // page-navigation dropdown is only rendered for button nodes, so do
+      // not query it while validating layout export for every target.
       await tester.tap(find.text(target.$2).last);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('توليد الكود'));
+      await tester.tap(find.text('توليد الكود').last);
       await tester.pumpAndSettle();
 
-      final result = await exported;
+      final pendingExport = exported;
+      expect(pendingExport, isNotNull, reason: 'Export action was not opened for ${target.$2}');
+      final result = await pendingExport!.timeout(
+        const Duration(seconds: 45),
+        onTimeout: () => throw TimeoutException('Export did not return for ${target.$2}'),
+      );
       expect(result, isNotNull);
       expect(result!.language, isNotEmpty);
       expect(result.source, contains(target.$3), reason: target.$2);
