@@ -303,8 +303,11 @@ jobs:
       - name: Configure Maven Central mirror for OCR Android build
         shell: bash
         run: |
-          mkdir -p "$GRADLE_USER_HOME/init.d"
-          cat > "$GRADLE_USER_HOME/init.d/maven-central-mirror.gradle" <<'GRADLE_INIT'
+          # Gradle does not guarantee GRADLE_USER_HOME is exported in GitHub Actions.
+          # Resolve the same effective location Gradle itself uses, then verify the init script.
+          GRADLE_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_HOME/init.d"
+          cat > "$GRADLE_HOME/init.d/maven-central-mirror.gradle" <<'GRADLE_INIT'
           import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 
           def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2'
@@ -331,7 +334,8 @@ jobs:
             redirectCentral(project.repositories)
           }
           GRADLE_INIT
-          echo "Configured Google-hosted Maven Central mirror for OCR Android build."
+          test -s "$GRADLE_HOME/init.d/maven-central-mirror.gradle"
+          echo "Configured Google-hosted Maven Central mirror for OCR Android build at $GRADLE_HOME/init.d/maven-central-mirror.gradle."
  
       - name: Run Arabic OCR on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
