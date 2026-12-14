@@ -16,7 +16,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: lsp-android-proot-integration-${{ github.ref }}
+  group: lsp-android-proot-integration-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
