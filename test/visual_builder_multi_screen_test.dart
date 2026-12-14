@@ -126,6 +126,8 @@ void main() {
         expect(result.files['app/build.gradle.kts'], contains('sourceCompatibility = JavaVersion.VERSION_17'));
         expect(result.files['app/build.gradle.kts'], contains('targetCompatibility = JavaVersion.VERSION_17'));
         expect(result.files['app/build.gradle.kts'], contains('kotlinOptions { jvmTarget = "17" }'));
+        expect(result.source, contains('import androidx.compose.ui.text.TextStyle'));
+        expect(result.source, contains('import androidx.compose.ui.text.font.FontWeight'));
       }
       if (target.$2 == 'SwiftUI') {
         expect(result.source, contains('#elseif canImport(UIKit)'));
