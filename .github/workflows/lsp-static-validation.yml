@@ -331,9 +331,17 @@ jobs:
           }
 
           gradle.settingsEvaluated { settings ->
+            // Plugin marker artifacts (including org.gradle.kotlin.kotlin-dsl) are
+            // published through the Gradle Plugin Portal, not Maven Central alone.
+            // Keep Google's repository for Android/Google-hosted plugin artifacts.
             addMirrorFirst(settings.pluginManagement.repositories)
+            settings.pluginManagement.repositories.maven {
+              url = uri('https://plugins.gradle.org/m2')
+            }
+            settings.pluginManagement.repositories.google()
             try {
               addMirrorFirst(settings.dependencyResolutionManagement.repositories)
+              settings.dependencyResolutionManagement.repositories.google()
             } catch (ignored) {
               // Older Gradle settings may not declare dependencyResolutionManagement.
             }
