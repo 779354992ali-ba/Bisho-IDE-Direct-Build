@@ -133,12 +133,14 @@ void main() {
       final fixtureRoot = Platform.environment['VISUAL_BUILDER_FIXTURE_DIR'];
       if (fixtureRoot != null && fixtureRoot.isNotEmpty) {
         const fixtureNames = ['flutter', 'html', 'react', 'vue', 'swiftui', 'compose'];
-        final projectDirectory = Directory('$fixtureRoot/${fixtureNames[target.$1]}');
-        for (final entry in result.files.entries) {
-          final output = File('${projectDirectory.path}/${entry.key}');
-          await output.parent.create(recursive: true);
-          await output.writeAsString(entry.value);
-        }
+        await tester.runAsync(() async {
+          final projectDirectory = Directory('$fixtureRoot/${fixtureNames[target.$1]}');
+          for (final entry in result.files.entries) {
+            final output = File('${projectDirectory.path}/${entry.key}');
+            await output.parent.create(recursive: true);
+            await output.writeAsString(entry.value);
+          }
+        });
       }
     }
   });
