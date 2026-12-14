@@ -125,6 +125,11 @@ void main() {
       // image/network animation to become idle; the template state is applied
       // synchronously and one frame is sufficient before editing properties.
       await tester.pump(const Duration(milliseconds: 250));
+      // Explicitly focus the first canvas node so the inspector is active
+      // on both compact and wide layouts before changing its properties.
+      await tester.tap(find.text('متجري'));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('خصائص العنصر'), findsOneWidget);
       await tester.tap(find.byType(DropdownButton<String>).first);
       await tester.pump(const Duration(milliseconds: 250));
       await tester.tap(find.text('توسيط').last);
