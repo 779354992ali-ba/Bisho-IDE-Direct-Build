@@ -43,9 +43,9 @@ class LanguageServerProotIntegrationTest {
         val rootBase = "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/"
         val checksumText = URL(rootBase + "sha256sums.txt").readText()
         val checksumLine = checksumText.lineSequence().firstOrNull { it.contains(rootName) }
-            ?: fail("Official Alpine SHA-256 entry was not found for $rootName")
+            ?: throw AssertionError("Official Alpine SHA-256 entry was not found for $rootName")
         val rootSha = Regex("([a-fA-F0-9]{64})").find(checksumLine)?.groupValues?.get(1)
-            ?: fail("Official Alpine SHA-256 entry is malformed")
+            ?: throw AssertionError("Official Alpine SHA-256 entry is malformed")
         val rootArchive = download(rootBase + rootName, File(downloads, rootName))
         val rootDigest = sha256(rootArchive)
         assertEquals(rootSha.lowercase(), rootDigest)
