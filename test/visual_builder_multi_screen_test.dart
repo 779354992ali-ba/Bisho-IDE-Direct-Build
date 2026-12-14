@@ -445,55 +445,55 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final targets = <(String, String)>[
-      ('Flutter', 'height: 320.0'),
-      ('HTML / CSS', 'height:320.0px'),
-      ('React', 'height:320.0'),
-      ('Vue 3', 'height:320.0px'),
-      ('SwiftUI', '.frame(height: 320.0)'),
-      ('Jetpack Compose', '.height(320.0.dp)'),
+    final targets = <(int, String, String)>[
+      (0, 'Flutter', 'height: 320.0'),
+      (1, 'HTML / CSS', 'height:320.0px'),
+      (2, 'React', 'height:320.0'),
+      (3, 'Vue 3', 'height:320.0px'),
+      (4, 'SwiftUI', '.frame(height: 320.0)'),
+      (5, 'Jetpack Compose', '.height(320.0.dp)'),
     ];
 
     for (final target in targets) {
-      Future<VisualBuilderExport?>? exported;
+      VisualBuilderExport? exported;
       await tester.pumpWidget(MaterialApp(
-        home: Builder(builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () {
-              exported = Navigator.of(context).push<VisualBuilderExport>(
-                MaterialPageRoute(builder: (_) => const VisualAppBuilderScreen()),
-              );
-            },
-            child: const Text('فتح المصمم'),
-          ),
-        )),
+        home: VisualAppBuilderScreen(
+          initialTarget: target.$1,
+          onExport: (value) => exported = value,
+        ),
       ));
-      await tester.tap(find.text('فتح المصمم'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('visual_builder_target')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(target.$1).last);
-      await tester.pumpAndSettle();
-
+      // Give the heading a large height and the button a small height.
       await tester.tap(find.text('مرحباً بك 👋').first);
       await tester.pumpAndSettle();
       await tester.drag(find.byType(Slider).at(5), const Offset(1000, 0));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ابدأ الآن').first);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Slider).at(5), const Offset(-1000, 0));
       await tester.pumpAndSettle();
 
       await tester.longPress(find.text('مرحباً بك 👋').first);
       await tester.pumpAndSettle();
       await tester.longPress(find.text('ابدأ الآن').first);
       await tester.pumpAndSettle();
+      expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
+
       await tester.tap(find.text('توحيد الارتفاع'));
       await tester.pumpAndSettle();
-
-      await tester.tap(find.byTooltip('توليد الكود'));
+      await tester.tap(find.text('توليد الكود'));
       await tester.pumpAndSettle();
-      final result = await exported;
-      expect(result, isNotNull, reason: target.$1);
-      expect(result!.source, contains(target.$2), reason: target.$1);
-      expect(tester.takeException(), isNull, reason: target.$1);
+
+      expect(exported, isNotNull, reason: target.$2);
+      final generated = exported!.source;
+      expect(
+        target.$3.allMatches(generated).length,
+        greaterThanOrEqualTo(2),
+        reason: 'Both selected nodes must export the matched height for ' + target.$2,
+      );
+      expect(tester.takeException(), isNull, reason: target.$2);
     }
   });
 
