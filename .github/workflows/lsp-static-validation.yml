@@ -127,12 +127,8 @@ jobs:
             }
           }
 
-          gradle.beforeProject { project ->
-            addMirrorFirst(project.repositories)
-            project.buildscript.repositories {
-              maven { url = uri(mirrorUrl) }
-            }
-          }
+          // Do not mutate project.repositories: generated Compose uses
+          // PREFER_SETTINGS and correctly rejects project-level repositories.
           GRADLE_INIT
           echo "Configured Maven Central mirror fallback for Gradle resolution."
 
@@ -343,12 +339,8 @@ jobs:
             }
           }
 
-          gradle.beforeProject { project ->
-            addMirrorFirst(project.repositories)
-            project.buildscript.repositories {
-              maven { url = uri(mirrorUrl) }
-            }
-          }
+          // Do not mutate project.repositories: generated Compose uses
+          // PREFER_SETTINGS and correctly rejects project-level repositories.
           GRADLE_INIT
           test -s "$GRADLE_HOME/init.d/maven-central-mirror.gradle"
           echo "Configured Google-hosted Maven Central mirror for OCR Android build at $GRADLE_HOME/init.d/maven-central-mirror.gradle."
