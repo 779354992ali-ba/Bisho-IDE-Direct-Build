@@ -304,10 +304,15 @@ jobs:
           # instead of letting the emulator exit before the OCR test can run.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 35
-          target: google_apis
+          # A lean Android 11 image is more stable under QEMU TCG on hosted Linux.
+          api-level: 30
+          target: default
           arch: x86_64
-          profile: pixel_6
-          disable-animations: true
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          disable-animations: false
           emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: cd "$OCR_SMOKE_APP" && flutter test integration_test/arabic_ocr_test.dart -d emulator-5554
