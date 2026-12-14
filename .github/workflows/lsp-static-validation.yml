@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: lsp-static-validation-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   flutter-static:
