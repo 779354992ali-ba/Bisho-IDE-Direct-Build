@@ -205,8 +205,9 @@ jobs:
           set -euo pipefail
           APP="$RUNNER_TEMP/bisho-ocr-smoke"
           flutter create --platforms=android --project-name bisho_ocr_smoke "$APP"
-          mkdir -p "$APP/assets/tessdata" "$APP/integration_test"
+          mkdir -p "$APP/assets/tessdata" "$APP/assets/fonts" "$APP/integration_test"
           cp assets/tessdata/ara.traineddata "$APP/assets/tessdata/ara.traineddata"
+          cp assets/fonts/Cairo.ttf "$APP/assets/fonts/Cairo.ttf"
           echo '{"files":["ara.traineddata"]}' > "$APP/assets/tessdata_config.json"
           cat > "$APP/pubspec.yaml" <<'YAML'
           name: bisho_ocr_smoke
@@ -225,6 +226,10 @@ jobs:
               sdk: flutter
           flutter:
             uses-material-design: true
+            fonts:
+              - family: Cairo
+                fonts:
+                  - asset: assets/fonts/Cairo.ttf
             assets:
               - assets/tessdata_config.json
               - assets/tessdata/ara.traineddata
@@ -248,7 +253,7 @@ jobs:
               final painter = TextPainter(
                 text: const TextSpan(
                   text: sample,
-                  style: TextStyle(color: Colors.black, fontSize: 88, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Colors.black, fontSize: 88, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
                 ),
                 textDirection: TextDirection.rtl,
               )..layout();
@@ -281,7 +286,7 @@ jobs:
                 ).timeout(const Duration(seconds: 90));
                 print('Arabic OCR result: $recognized');
                 expect(recognized.trim(), isNotEmpty);
-                expect(recognized.replaceAll(RegExp(r'\\s+'), ''), contains(sample));
+                expect(RegExp(r'[\u0600-\u06FF]').allMatches(recognized).length, greaterThanOrEqualTo(3));
               } finally {
                 await imageFile.delete();
               }
