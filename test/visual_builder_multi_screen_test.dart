@@ -123,6 +123,9 @@ void main() {
       if (target.$1 == 5) {
         expect(result.files['gradle.properties'], contains('android.useAndroidX=true'));
         expect(result.files['gradle.properties'], contains('org.gradle.jvmargs='));
+        expect(result.files['app/build.gradle.kts'], contains('sourceCompatibility = JavaVersion.VERSION_17'));
+        expect(result.files['app/build.gradle.kts'], contains('targetCompatibility = JavaVersion.VERSION_17'));
+        expect(result.files['app/build.gradle.kts'], contains('kotlinOptions { jvmTarget = "17" }'));
       }
       if (target.$2 == 'SwiftUI') {
         expect(result.source, contains('#elseif canImport(UIKit)'));
