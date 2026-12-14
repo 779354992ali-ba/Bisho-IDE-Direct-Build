@@ -41,7 +41,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    await tester.tap(find.byTooltip('قوالب جاهزة'));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_templates')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
     await tester.pumpAndSettle();
