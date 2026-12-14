@@ -495,6 +495,10 @@ void main() {
 
       expect(exported, isNotNull, reason: target.$2);
       final generated = exported!.source;
+      // Keep the generated fragment in CI logs so target-specific export
+      // regressions are diagnosable without weakening the assertion.
+      // ignore: avoid_print
+      print('VISUAL_BUILDER_EXPORT ${target.$2}: $generated');
       expect(
         target.$3.allMatches(generated).length,
         greaterThanOrEqualTo(2),
