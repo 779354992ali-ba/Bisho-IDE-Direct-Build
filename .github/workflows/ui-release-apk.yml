@@ -164,6 +164,25 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | grep -F 'af64065501b4b1c8ae7db5c04ea6a10d68efab496d88f77b345e3fda76edc27f'
           echo "BISHO_RELEASE_APK_VERIFIED"
 
+      - name: Install release APK on Android 11 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          script: |
+            set -euo pipefail
+            adb install -r build/app/outputs/flutter-apk/app-release.apk
+            adb shell pm path com.bisho.myapp | grep -F 'package:'
+            adb shell monkey -p com.bisho.myapp 1
+            echo "BISHO_RELEASE_APK_INSTALL_AND_LAUNCH_VERIFIED"
+
       - name: Prepare release artifact and checksum
         shell: bash
         run: |
