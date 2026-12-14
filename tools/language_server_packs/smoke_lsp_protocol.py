@@ -2,8 +2,11 @@
 """Exercise real Language Server Protocol startup and shutdown for a packaged server."""
 import argparse
 import json
+import os
+import selectors
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -12,25 +15,43 @@ def frame(message):
     return b"Content-Length: " + str(len(payload)).encode("ascii") + b"\r\n\r\n" + payload
 
 
-def parse_frames(data):
-    messages = []
-    while data:
-        marker = data.find(b"\r\n\r\n")
-        if marker < 0:
-            raise ValueError("incomplete LSP header")
-        header = data[:marker].decode("ascii", errors="strict")
-        lengths = [line.split(":", 1)[1].strip() for line in header.split("\r\n")
-                   if line.lower().startswith("content-length:")]
-        if len(lengths) != 1:
-            raise ValueError("missing or duplicate Content-Length")
-        length = int(lengths[0])
-        start = marker + 4
-        end = start + length
-        if length < 0 or end > len(data):
-            raise ValueError("incomplete LSP payload")
-        messages.append(json.loads(data[start:end].decode("utf-8")))
-        data = data[end:]
-    return messages
+class LspReader:
+    def __init__(self, stream):
+        self.stream = stream
+        self.buffer = bytearray()
+        self.selector = selectors.DefaultSelector()
+        self.selector.register(stream, selectors.EVENT_READ)
+
+    def read_message(self, timeout=20):
+        deadline = time.monotonic() + timeout
+        while True:
+            marker = self.buffer.find(b"\r\n\r\n")
+            if marker >= 0:
+                header = self.buffer[:marker].decode("ascii", errors="strict")
+                lengths = [line.split(":", 1)[1].strip() for line in header.split("\r\n")
+                           if line.lower().startswith("content-length:")]
+                if len(lengths) != 1:
+                    raise RuntimeError("missing or duplicate Content-Length in server response")
+                length = int(lengths[0])
+                end = marker + 4 + length
+                if len(self.buffer) >= end:
+                    payload = bytes(self.buffer[marker + 4:end])
+                    del self.buffer[:end]
+                    return json.loads(payload.decode("utf-8"))
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("timed out waiting for LSP response")
+            if not self.selector.select(remaining):
+                raise TimeoutError("timed out waiting for LSP response")
+            chunk = os.read(self.stream.fileno(), 65536)
+            if not chunk:
+                raise RuntimeError("LSP server closed stdout before replying")
+            self.buffer.extend(chunk)
+
+
+def send(process, message):
+    process.stdin.write(frame(message))
+    process.stdin.flush()
 
 
 def main():
@@ -47,60 +68,67 @@ def main():
     root = Path("/tmp/bisho-lsp-protocol-smoke")
     root.mkdir(parents=True, exist_ok=True)
     uri = root.as_uri()
-    initialize = {
-        "jsonrpc": "2.0", "id": 1, "method": "initialize",
-        "params": {
-            "processId": None, "rootUri": uri,
-            "clientInfo": {"name": "Bisho-LSP-package-smoke", "version": "1"},
-            "capabilities": {
-                "workspace": {"applyEdit": True, "workspaceFolders": True},
-                "textDocument": {
-                    "completion": {"completionItem": {"snippetSupport": False}},
-                    "publishDiagnostics": {"relatedInformation": True},
-                    "documentFormatting": {"dynamicRegistration": False},
-                },
-            },
-            "workspaceFolders": [{"uri": uri, "name": "bisho-smoke"}],
-        },
-    }
-    initialized = {"jsonrpc": "2.0", "method": "initialized", "params": {}}
-    did_open = {
-        "jsonrpc": "2.0", "method": "textDocument/didOpen",
-        "params": {"textDocument": {
-            "uri": (root / "smoke.txt").as_uri(),
-            "languageId": "plaintext", "version": 1, "text": "Bisho LSP smoke test\n",
-        }},
-    }
-    shutdown = {"jsonrpc": "2.0", "id": 2, "method": "shutdown", "params": None}
-    exit_notification = {"jsonrpc": "2.0", "method": "exit", "params": None}
-    payload = b"".join(frame(item) for item in
-                       (initialize, initialized, did_open, shutdown, exit_notification))
     command = [str(server), *args.arg]
+    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, bufsize=0)
+    reader = LspReader(process.stdout)
     try:
-        result = subprocess.run(command, input=payload, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, timeout=45, check=False)
-    except subprocess.TimeoutExpired:
-        raise SystemExit(f"LSP protocol smoke timed out: {command}")
-    if result.returncode != 0:
-        sys.stderr.write(result.stderr.decode("utf-8", errors="replace")[-6000:])
-        raise SystemExit(f"LSP server exited with status {result.returncode}: {command}")
-    try:
-        messages = parse_frames(result.stdout)
+        send(process, {
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {
+                "processId": None, "rootUri": uri,
+                "clientInfo": {"name": "Bisho-LSP-package-smoke", "version": "1"},
+                "capabilities": {
+                    "workspace": {"applyEdit": True, "workspaceFolders": True},
+                    "textDocument": {
+                        "completion": {"completionItem": {"snippetSupport": False}},
+                        "publishDiagnostics": {"relatedInformation": True},
+                        "documentFormatting": {"dynamicRegistration": False},
+                    },
+                },
+                "workspaceFolders": [{"uri": uri, "name": "bisho-smoke"}],
+            },
+        })
+        initialize_response = reader.read_message()
+        if initialize_response.get("id") != 1 or "error" in initialize_response:
+            raise RuntimeError(f"initialize request failed: {initialize_response}")
+        capabilities = initialize_response.get("result", {}).get("capabilities")
+        if not isinstance(capabilities, dict):
+            raise RuntimeError("initialize response omitted server capabilities")
+
+        send(process, {"jsonrpc": "2.0", "method": "initialized", "params": {}})
+        send(process, {
+            "jsonrpc": "2.0", "method": "textDocument/didOpen",
+            "params": {"textDocument": {
+                "uri": (root / "smoke.txt").as_uri(),
+                "languageId": "plaintext", "version": 1, "text": "Bisho LSP smoke test\n",
+            }},
+        })
+        send(process, {"jsonrpc": "2.0", "id": 2, "method": "shutdown", "params": None})
+        shutdown_response = reader.read_message()
+        if shutdown_response.get("id") != 2 or "error" in shutdown_response:
+            raise RuntimeError(f"shutdown request failed: {shutdown_response}")
+        send(process, {"jsonrpc": "2.0", "method": "exit", "params": None})
+        process.stdin.close()
+        try:
+            return_code = process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            raise RuntimeError(f"LSP server did not exit after shutdown: {command}")
+        if return_code != 0:
+            stderr = process.stderr.read().decode("utf-8", errors="replace")[-6000:]
+            raise RuntimeError(f"LSP server exited with status {return_code}: {stderr}")
+        print(f"LSP_PROTOCOL_OK {server.name}: initialize + didOpen + shutdown")
     except Exception as error:
-        sys.stderr.write(result.stderr.decode("utf-8", errors="replace")[-6000:])
-        raise SystemExit(f"invalid LSP response framing: {error}")
-    by_id = {message.get("id"): message for message in messages if "id" in message}
-    for request_id in (1, 2):
-        response = by_id.get(request_id)
-        if response is None:
-            sys.stderr.write(result.stderr.decode("utf-8", errors="replace")[-6000:])
-            raise SystemExit(f"LSP server did not answer request id {request_id}")
-        if "error" in response:
-            raise SystemExit(f"LSP request {request_id} failed: {response['error']}")
-    capabilities = by_id[1].get("result", {}).get("capabilities")
-    if not isinstance(capabilities, dict):
-        raise SystemExit("initialize response omitted server capabilities")
-    print(f"LSP_PROTOCOL_OK {server.name}: initialize + didOpen + shutdown")
+        if process.poll() is None:
+            process.kill()
+        process.wait()
+        stderr = process.stderr.read().decode("utf-8", errors="replace")[-6000:]
+        if stderr:
+            sys.stderr.write(stderr)
+        raise SystemExit(str(error)) from error
+    finally:
+        reader.selector.close()
 
 
 if __name__ == "__main__":
