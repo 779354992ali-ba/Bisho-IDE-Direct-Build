@@ -679,7 +679,7 @@ let package = Package(name: "VisualApp", platforms: [.macOS(.v13)], products: [.
 ''',
         'README.md':'''# SwiftUI visual app
 
-Open `Package.swift` on macOS to run the generated SwiftUI app. Cairo is bundled in `Sources/VisualApp/Resources/Cairo.ttf` and registered at launch. For iOS, add `VisualScreen.swift` and the `Resources/Cairo.ttf` font to your Xcode App target, then call `registerVisualBuilderFont()` from the app initializer and use the first generated `VisualScreen<ID>` view as the root view.
+Open `Package.swift` on macOS to run the generated SwiftUI app. Cairo is bundled in `Sources/VisualApp/Resources/Cairo.ttf` and registered at launch. For iOS, add `VisualScreen.swift` and the `Resources/Cairo.ttf` font to your Xcode App target, then call `registerVisualBuilderFont()` from the app initializer and use the first generated VisualScreen<ID> view as the root view.
 ''',
         'Sources/VisualApp/VisualScreen.swift':source,
       };

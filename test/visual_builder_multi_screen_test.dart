@@ -11,8 +11,10 @@ void main() {
   test('Arabic OCR model and Cairo font are bundled as real binary assets', () async {
     final arabicModel = await rootBundle.load('assets/tessdata/ara.traineddata');
     final cairoFont = await rootBundle.load('assets/fonts/Cairo.ttf');
+    final fontLicense = await rootBundle.load('assets/fonts/OFL.txt');
     expect(arabicModel.lengthInBytes, greaterThan(1000000));
     expect(cairoFont.lengthInBytes, greaterThan(100000));
+    expect(fontLicense.lengthInBytes, greaterThan(1000));
   });
 
   testWidgets('visual builder creates and switches between screens', (tester) async {
