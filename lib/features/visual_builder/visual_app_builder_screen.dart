@@ -618,7 +618,7 @@ Run flutter pub get, then flutter run. Main entry: lib/main.dart.
         'lib/main.dart':source,
       };
       case 1:return {
-        'README.md':'# HTML visual app\\n\\nOpen index.html in a modern browser. The generated page is responsive and uses right-to-left layout for Arabic content.\\n',
+        'README.md':'# HTML visual app\n\nOpen index.html in a modern browser. The generated page is responsive and uses right-to-left layout for Arabic content.\n',
         'index.html':source,
       };
       case 2:return {
@@ -633,7 +633,7 @@ createRoot(document.getElementById("root")).render(<React.StrictMode><App /></Re
 ''',
         'vite.config.js':'import { defineConfig } from "vite";\nexport default defineConfig({});\n',
         'src/App.jsx':source,
-        'README.md':'# React visual app\\n\\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`.\\n',
+        'README.md':'# React visual app\n\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`.\n',
       };
       case 3:return {
         'package.json':jsonEncode({'name':'bisho-visual-vue-app','private':true,'version':'1.0.0','type':'module','scripts':{'dev':'vite','build':'vite build','preview':'vite preview'},'dependencies':{'vue':'^3.5.0'},'devDependencies':{'vite':'^6.0.0','@vitejs/plugin-vue':'^5.2.0'}}),
@@ -643,7 +643,7 @@ createRoot(document.getElementById("root")).render(<React.StrictMode><App /></Re
         'src/main.js':'import { createApp } from "vue";\nimport App from "./App.vue";\ncreateApp(App).mount("#app");\n',
         'vite.config.js':'import { defineConfig } from "vite";\nimport vue from "@vitejs/plugin-vue";\nexport default defineConfig({ plugins: [vue()] });\n',
         'src/App.vue':source,
-        'README.md':'# Vue 3 visual app\\n\\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`.\\n',
+        'README.md':'# Vue 3 visual app\n\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`.\n',
       };
       case 4:return {
         'Package.swift':'''// swift-tools-version: 5.9
@@ -707,7 +707,7 @@ dependencies {
     </application>
 </manifest>
 ''',
-        'README.md':'# Jetpack Compose visual app\\n\\nOpen this folder in Android Studio and allow Gradle sync to finish. Run the `app` configuration on an Android device or emulator. Build a debug APK with `./gradlew assembleDebug`.\\n',
+        'README.md':'# Jetpack Compose visual app\n\nOpen this folder in Android Studio and allow Gradle sync to finish. Run the `app` configuration on an Android device or emulator. Build a debug APK with `./gradlew assembleDebug`.\n',
         'app/src/main/java/com/example/visualapp/MainActivity.kt':'''package com.example.visualapp
 
 import android.os.Bundle
