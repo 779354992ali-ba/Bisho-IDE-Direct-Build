@@ -175,6 +175,19 @@ jobs:
                 --smoke-arg=--version --license "MIT OR Apache-2.0" \
                 --source https://github.com/rust-lang/rust-analyzer --output-dir "$OUT"
 
+              # A --version check only proves the binary starts. Exercise the actual
+              # JSON-RPC/LSP initialize, didOpen, and shutdown lifecycle before publishing.
+              python3 tools/language_server_packs/smoke_lsp_protocol.py \
+                --server "$PYRIGHT/bin/pyright-langserver" --arg=--stdio
+              python3 tools/language_server_packs/smoke_lsp_protocol.py \
+                --server "$TYPESCRIPT/bin/typescript-language-server" --arg=--stdio
+              python3 tools/language_server_packs/smoke_lsp_protocol.py \
+                --server "$GOPLS/bin/gopls" --arg=serve
+              python3 tools/language_server_packs/smoke_lsp_protocol.py \
+                --server "$CLANGD_STAGE/bin/clangd" --arg=--background-index=false --arg=--log=error
+              python3 tools/language_server_packs/smoke_lsp_protocol.py \
+                --server "$RUST_STAGE/bin/rust-analyzer"
+
               python3 tools/language_server_packs/build_catalog.py \
                 --input-dir "$OUT" --release-tag "$RELEASE_TAG" \
                 --output "$OUT/server-catalog.json"
