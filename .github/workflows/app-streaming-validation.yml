@@ -60,7 +60,8 @@ jobs:
           (cd build/proot-artifact && sha256sum -c SHA256SUMS)
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           install -m 0755 build/proot-artifact/proot android/app/src/main/jniLibs/arm64-v8a/libproot.so
-          file android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -Eqi 'ARM aarch64|ARM64'
+          file android/app/src/main/jniLibs/arm64-v8a/libproot.so > /tmp/bisho-proot-file.txt
+          grep -Eqi 'ARM aarch64|ARM64' /tmp/bisho-proot-file.txt
           readelf -h android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -E 'Machine:.*AArch64'
           readelf -lW android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -F '/system/bin/linker64'
           echo "Verified PRoot staged at jniLibs/arm64-v8a/libproot.so"
@@ -197,7 +198,8 @@ jobs:
           (cd build/proot-artifact && sha256sum -c SHA256SUMS)
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           install -m 0755 build/proot-artifact/proot android/app/src/main/jniLibs/arm64-v8a/libproot.so
-          file android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -Eqi 'ARM aarch64|ARM64'
+          file android/app/src/main/jniLibs/arm64-v8a/libproot.so > /tmp/bisho-proot-file.txt
+          grep -Eqi 'ARM aarch64|ARM64' /tmp/bisho-proot-file.txt
           readelf -h android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -E 'Machine:.*AArch64'
           readelf -lW android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -F '/system/bin/linker64'
           echo "Verified PRoot staged at jniLibs/arm64-v8a/libproot.so"
