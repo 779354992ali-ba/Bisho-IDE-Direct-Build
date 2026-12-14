@@ -604,4 +604,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('equal spacing distributes selected vertical elements consistently in export', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Future<VisualBuilderExport?>? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () {
+            exported = Navigator.of(context).push<VisualBuilderExport>(
+              MaterialPageRoute(builder: (_) => const VisualAppBuilderScreen()),
+            );
+          },
+          child: const Text('فتح المصمم'),
+        ),
+      )),
+    ));
+    await tester.tap(find.text('فتح المصمم'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('مرحباً بك 👋').first);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Slider).at(2), const Offset(100, 0));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('مرحباً بك 👋').first);
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('توحيد المسافات'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    final result = await exported;
+    expect(result, isNotNull);
+    final spacing = RegExp(r'EdgeInsets.symmetric\\(vertical: ([0-9.]+)\\)')
+        .allMatches(result!.source)
+        .map((match) => match.group(1))
+        .toList();
+    expect(spacing, hasLength(3));
+    expect(spacing[0], spacing[2]);
+    expect(spacing[1], '6.0');
+    expect(tester.takeException(), isNull);
+  });
+
 }
