@@ -119,6 +119,7 @@ void main() {
       expect(result!.language, isNotEmpty);
       expect(result.source, contains(target.$3), reason: target.$2);
       expect(result.files.keys, contains(target.$4), reason: target.$2);
+      expect(result.files['README.md'], isNotEmpty, reason: '${target.$2} project setup instructions');
       expect(result.source, contains(target.$5), reason: '${target.$2} layout styling');
       if (target.$1 == 5) {
         expect(result.files['gradle.properties'], contains('android.useAndroidX=true'));
