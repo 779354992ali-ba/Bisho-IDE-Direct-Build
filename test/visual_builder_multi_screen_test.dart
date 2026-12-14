@@ -128,6 +128,15 @@ void main() {
         expect(result.files['app/build.gradle.kts'], contains('kotlinOptions { jvmTarget = "17" }'));
         expect(result.source, contains('import androidx.compose.ui.text.TextStyle'));
         expect(result.source, contains('import androidx.compose.ui.text.font.FontWeight'));
+        expect(result.source, contains('import androidx.compose.ui.text.font.FontFamily'));
+        expect(result.source, contains('FontFamily.SansSerif'));
+      }
+      if (target.$1 == 0) {
+        expect(result.source, contains('fontFamilyFallback: const ['));
+        expect(result.source, contains('Noto Sans Arabic'));
+      }
+      if (target.$2 == 'HTML / CSS' || target.$2 == 'Vue 3') {
+        expect(result.source, contains('Noto Naskh Arabic'));
       }
       if (target.$2 == 'SwiftUI') {
         expect(result.source, contains('#elseif canImport(UIKit)'));
