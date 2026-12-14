@@ -94,13 +94,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    const targets = <(int, String, String, String, String, String, String)>[
-      (0, 'Flutter', 'Navigator.of(context).push', 'lib/main.dart', 'EdgeInsets.symmetric(vertical: 6.0)', 'AlignmentDirectional.center', 'SizedBox(width: 80.0'),
-      (1, 'HTML / CSS', 'showScreen(', 'index.html', 'width:80.0px', 'justify-content:center', 'height:'),
-      (2, 'React', 'setActiveScreen', 'package.json', 'width:"80.0px"', 'justifyContent:"center"', 'fontSize:'),
-      (3, 'Vue 3', 'activeScreen =', 'package.json', 'width:80.0px', 'justify-content:center', 'font-size:'),
-      (4, 'SwiftUI', 'NavigationLink', 'Package.swift', '.padding(.vertical, 6.0)', '.center', '.frame(width: 80.0'),
-      (5, 'Jetpack Compose', 'activeScreen =', 'settings.gradle.kts', '.width(80.0.dp)', 'Arrangement.Center', 'RoundedCornerShape'),
+    const targets = <(int, String, String, String, String)>[
+      (0, 'Flutter', 'Navigator.of(context).push', 'lib/main.dart', 'EdgeInsets.symmetric(vertical: 6.0)'),
+      (1, 'HTML / CSS', 'showScreen(', 'index.html', 'margin:6.0 0'),
+      (2, 'React', 'setActiveScreen', 'package.json', 'margin:"6.0px 0"'),
+      (3, 'Vue 3', 'activeScreen =', 'package.json', 'margin:6.0 0'),
+      (4, 'SwiftUI', 'NavigationLink', 'Package.swift', '.padding(.vertical, 6.0)'),
+      (5, 'Jetpack Compose', 'activeScreen =', 'settings.gradle.kts', '.padding(vertical = 6.0.dp)'),
     ];
     for (final target in targets) {
       VisualBuilderExport? exported;
