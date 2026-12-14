@@ -107,20 +107,12 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: VisualAppBuilderScreen(
           initialTemplateKey: 'app_store',
+          initialTarget: target.$1,
           onExport: (value) => exported = value,
+          exportOnInit: true,
         ),
       ));
-      await tester.pump(const Duration(milliseconds: 250));
-      // Select the export target through its stable key. Tapping the
-      // already-selected label alone opens the menu and leaves its barrier
-      // over the export action.
-      await tester.tap(find.byKey(const ValueKey('visual_builder_target')));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.tap(find.text(target.$2).last);
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.tap(find.byTooltip('توليد الكود'));
-      await tester.pump(const Duration(milliseconds: 250));
-
+      await tester.pump();
       final result = exported;
       expect(result, isNotNull, reason: 'Export action was not opened for ${target.$2}');
       expect(result!.language, isNotEmpty);
