@@ -639,7 +639,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('توحيد المسافات'));
+    await tester.tap(find.text('توزيع رأسي متساوٍ'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('توليد الكود'));
