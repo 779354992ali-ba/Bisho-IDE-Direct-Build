@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: lsp-static-validation-${{ github.ref }}
+  group: lsp-static-validation-${{ github.ref }}-${{ github.sha }}
   # Keep an active validation run alive when follow-up commits are pushed.
   cancel-in-progress: false
 
