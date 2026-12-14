@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: lsp-static-validation-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep an active validation run alive when follow-up commits are pushed.
+  cancel-in-progress: false
 
 jobs:
   flutter-static:
