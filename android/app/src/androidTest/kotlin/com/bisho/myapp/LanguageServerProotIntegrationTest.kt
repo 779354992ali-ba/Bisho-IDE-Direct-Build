@@ -1,9 +1,14 @@
 package com.bisho.myapp
 
 import android.content.Context
+import android.content.Intent
+import android.provider.DocumentsContract
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.flutter.plugin.common.EventChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -186,6 +191,82 @@ class LanguageServerProotIntegrationTest {
             }
         } finally {
             scenario.close()
+        }
+    }
+
+
+    @Test
+    fun realSafTreeGrantPersistsAndResolvesNestedProjectFile() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        SafTreePickerTestActivity.grantedTreeUri = null
+        val picker = ActivityScenario.launch(SafTreePickerTestActivity::class.java)
+        try {
+            val device = UiDevice.getInstance(instrumentation)
+            device.findObject(By.text("Choose test folder")).click()
+            assertTrue("DocumentsUI did not open its storage roots",
+                device.wait(Until.hasObject(By.descContains("Show roots")), 15_000) ||
+                    device.wait(Until.hasObject(By.textContains("Internal storage")), 5_000))
+            val rootsButton = device.findObject(By.descContains("Show roots"))
+            if (rootsButton != null) rootsButton.click()
+            val internal = device.findObject(By.textContains("Internal storage"))
+                ?: device.findObject(By.textContains("Pixel 2"))
+                ?: throw AssertionError("Internal storage root is not visible in DocumentsUI")
+            internal.click()
+            val downloadsRow = device.wait(Until.findObject(By.text("Download")), 10_000)
+                ?: device.wait(Until.findObject(By.text("Downloads")), 5_000)
+                ?: throw AssertionError("Downloads folder is not visible in DocumentsUI")
+            downloadsRow.click()
+            val useFolder = device.wait(Until.findObject(By.textContains("Use this folder")), 10_000)
+                ?: throw AssertionError("DocumentsUI did not offer the selected folder")
+            useFolder.click()
+            val allow = device.wait(Until.findObject(By.textContains("Allow")), 10_000)
+            allow?.click()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+            var treeUri = SafTreePickerTestActivity.grantedTreeUri
+            while (treeUri == null && System.nanoTime() < deadline) {
+                Thread.sleep(100)
+                treeUri = SafTreePickerTestActivity.grantedTreeUri
+            }
+            assertNotNull("SAF picker must return a tree URI", treeUri)
+            val tree = treeUri!!
+            val permission = context.contentResolver.persistedUriPermissions.firstOrNull {
+                it.uri == tree && it.isReadPermission && it.isWritePermission
+            }
+            assertNotNull("Both read and write SAF grants must be persisted", permission)
+
+            val rootId = DocumentsContract.getTreeDocumentId(tree)
+            val rootDocument = DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
+            val project = DocumentsContract.createDocument(
+                context.contentResolver, rootDocument, DocumentsContract.Document.MIME_TYPE_DIR,
+                "Bisho-SAF-Integration"
+            ) ?: throw AssertionError("SAF provider refused to create project directory")
+            val source = DocumentsContract.createDocument(
+                context.contentResolver, project, DocumentsContract.Document.MIME_TYPE_DIR, "src"
+            ) ?: throw AssertionError("SAF provider refused to create nested src directory")
+            val sourceFile = DocumentsContract.createDocument(
+                context.contentResolver, source, "text/plain", "main.ts"
+            ) ?: throw AssertionError("SAF provider refused to create nested source file")
+            context.contentResolver.openOutputStream(sourceFile, "wt")!!.use {
+                it.write("export const safReady = true;".toByteArray(Charsets.UTF_8))
+            }
+
+            val mainActivity = ActivityScenario.launch(MainActivity::class.java)
+            try {
+                val activityRef = java.util.concurrent.atomic.AtomicReference<MainActivity>()
+                mainActivity.onActivity { activityRef.set(it) }
+                val resolve = MainActivity::class.java.getDeclaredMethod(
+                    "resolveLspDocumentRelativePath", String::class.java, String::class.java
+                ).apply { isAccessible = true }
+                val relative = resolve.invoke(activityRef.get(), tree.toString(), sourceFile.toString()) as String
+                assertEquals("Bisho-SAF-Integration/src/main.ts", relative)
+                assertTrue("The persisted tree grant must still be available after reopening the IDE",
+                    context.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && it.isWritePermission })
+            } finally {
+                mainActivity.close()
+            }
+        } finally {
+            picker.close()
         }
     }
 
