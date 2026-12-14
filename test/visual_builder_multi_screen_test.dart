@@ -597,7 +597,7 @@ void main() {
     await tester.pumpAndSettle();
     final result = await exported;
     expect(result, isNotNull);
-    expect(RegExp(r'class VisualScreen\\d+').allMatches(result!.source).length, 3);
+    expect(RegExp(r'class VisualScreen\d+').allMatches(result!.source).length, 3);
     expect(result.source, contains('Navigator.of(context).push'));
     expect(result.source, contains('المنتجات'));
     expect(result.source, contains('الملف الشخصي'));
