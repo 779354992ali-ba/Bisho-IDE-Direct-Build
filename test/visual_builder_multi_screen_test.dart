@@ -127,9 +127,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       // Explicitly focus the first canvas node so the inspector is active
       // on both compact and wide layouts before changing its properties.
-      await tester.tap(find.ancestor(
-        of: find.text('متجري').first,
-        matching: find.byType(GestureDetector),
+      await tester.tap(find.byWidgetPredicate(
+        (widget) => widget is GestureDetector &&
+            widget.key is ValueKey<String> &&
+            (widget.key as ValueKey<String>).value.startsWith(
+              'visual_builder_canvas_node_',
+            ),
       ).first);
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('خصائص العنصر'), findsOneWidget);
