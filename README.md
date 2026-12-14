@@ -1,3 +1,16 @@
+## Visual App Builder — Arabic OCR and bundled typography
+
+The visual app builder imports screenshots and can run **real, on-device Tesseract OCR** using the locally bundled Arabic model at `assets/tessdata/ara.traineddata`. Recognition does not require a cloud OCR service or network access. Recognized lines are inserted as editable text elements; users can also keep the original image as a visual reference.
+
+Every generated framework project includes the Cairo Arabic font binary and its OFL license:
+- Flutter: `assets/fonts/Cairo.ttf`
+- HTML: `fonts/Cairo.ttf`
+- React and Vue: `public/fonts/Cairo.ttf`
+- SwiftUI: `Sources/VisualApp/Resources/Cairo.ttf`
+- Jetpack Compose: `app/src/main/res/font/cairo.ttf`
+
+The Arabic OCR integration smoke test runs in an isolated Android test app so test-only integration tooling is not added to the production APK.
+
 ## Package 89 — In-app real ARM64 Debug smoke build
 
 Package 89 upgrades the on-device engine probe to create a disposable Flutter Android project inside PRoot, run a real ARM64 Debug APK build, verify the APK signature and ZIP alignment, retain the verified artifact, and write a proof bound to the engine manifest and APK SHA-256. Release/AOT remains a separate certification. See `PACKAGE89_CHANGELOG.md`, `README_PACKAGE89.md`, and `PACKAGE89_TEST_REPORT.md`. This source package does not contain the large runtime archive; the new smoke test must be run on a compatible device after installing a real engine bundle.

@@ -147,6 +147,9 @@ jobs:
           printf '%s\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='${{ steps.release-version.outputs.version_code }}' versionName='${{ steps.release-version.outputs.version_name }}'"
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libproot.so'
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libflutter.so'
+          unzip -l "$APK" | grep -F 'assets/flutter_assets/assets/tessdata/ara.traineddata'
+          unzip -l "$APK" | grep -F 'assets/flutter_assets/assets/fonts/Cairo.ttf'
+          unzip -l "$APK" | grep -F 'assets/flutter_assets/assets/fonts/OFL.txt'
           unzip -p "$APK" lib/arm64-v8a/libproot.so > build/apk-libproot.so
           readelf -h build/apk-libproot.so | grep -E 'Machine:.*AArch64'
           readelf -lW build/apk-libproot.so | grep -F '/system/bin/linker64'
@@ -177,6 +180,8 @@ jobs:
             echo "version_name=${{ steps.release-version.outputs.version_name }}"
             echo "version_code=${{ steps.release-version.outputs.version_code }}"
             echo "proot_source_run=47381772700 (latest verified existing artifact; not rebuilt)"
+            echo "ocr_engine=Tesseract Arabic (offline, ara.traineddata)"
+            echo "arabic_font=Cairo (bundled in generated projects and app)"
           } > BUILD_INFO.txt
           ls -lh app-release.apk SHA256SUMS.txt BUILD_INFO.txt
 

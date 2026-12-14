@@ -64,6 +64,7 @@ import 'core/services/saf_file_service.dart';
 import 'core/languages/language_identity.dart';
 import 'core/services/project_archive_validator.dart';
 import 'features/projects/new_project_wizard.dart';
+import 'features/visual_builder/visual_app_builder_screen.dart';
 import 'features/learning/programming_learning_screen.dart';
 import 'flutter_preview_screen.dart';
 import 'html_preview_screen.dart';
@@ -530,6 +531,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     'C++': cpp_lang.cpp,
     'CSS': css_lang.css,
     'HTML': xml_lang.xml,
+    'Vue': xml_lang.xml,
     'XML': xml_lang.xml,
     'JSON': json_lang.json,
     'SQL': sql_lang.sql,
@@ -7512,6 +7514,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           action(Icons.create_new_folder_rounded, 'إنشاء مشروع', createNewProject),
           action(Icons.folder_open_rounded, 'فتح مشروع', openProjectFolder),
           action(Icons.code_rounded, 'فتح المحرر', _openEditorFullScreen),
+          action(Icons.dashboard_customize_rounded, 'المصمم المرئي للتطبيقات', _openVisualAppBuilder),
           action(Icons.preview_rounded, 'معاينة جميع اللغات', openLanguagePreview),
           action(Icons.play_circle_fill_rounded, 'تشغيل المشروع', _runProject),
           action(Icons.language_rounded, 'معاينة الويب', _openWebPreview),
@@ -7928,6 +7931,152 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return _buildHomeSection(tab);
   }
 
+  String _visualBuilderLanguageForPath(String path, String fallback) {
+    final extension = path.split('.').last.toLowerCase();
+    return switch (extension) {
+      'dart' => 'Dart',
+      'html' => 'HTML',
+      'js' || 'jsx' || 'mjs' => 'JavaScript',
+      'vue' => 'Vue',
+      'swift' => 'Swift',
+      'kt' || 'kts' => 'Kotlin',
+      'json' => 'JSON',
+      'yaml' || 'yml' => 'YAML',
+      'md' => 'Markdown',
+      'xml' => 'XML',
+      _ => fallback,
+    };
+  }
+
+  Future<void> _openVisualAppBuilder() async {
+    final generated = await Navigator.of(context).push<VisualBuilderExport>(
+      MaterialPageRoute<VisualBuilderExport>(
+        builder: (_) => const VisualAppBuilderScreen(),
+      ),
+    );
+    if (!mounted || generated == null) return;
+    final files = generated.files.isEmpty
+        ? <String, String>{generated.fileName: generated.source}
+        : generated.files;
+    String? parentUri = projectUri;
+    if (parentUri == null || parentUri.isEmpty) {
+      final picked = await safFiles.pickProjectFolder();
+      if (!mounted || picked == null) return;
+      parentUri = picked.uri;
+    }
+    final folderName = 'VisualApp_${DateTime.now().millisecondsSinceEpoch}';
+    String? generatedRootUri;
+    var tabsAdded = false;
+    final generatedTabs = <EditorTab>[];
+    try {
+      final root = await safFiles.createFolder(
+        parentUri: parentUri,
+        folderName: folderName,
+      );
+      generatedRootUri = root.uri;
+      for (final entry in files.entries) {
+        final segments = entry.key.split('/').where((part) => part.isNotEmpty).toList();
+        if (segments.isEmpty) continue;
+        var targetParentUri = root.uri;
+        for (final directoryName in segments.take(segments.length - 1)) {
+          final existing = await safFiles.findChild(
+            parentUri: targetParentUri,
+            name: directoryName,
+          );
+          if (existing != null) {
+            if (!existing.isDir) {
+              throw StateError('يوجد ملف باسم $directoryName في مسار التصدير.');
+            }
+            targetParentUri = existing.uri;
+          } else {
+            final directory = await safFiles.createFolder(
+              parentUri: targetParentUri,
+              folderName: directoryName,
+            );
+            targetParentUri = directory.uri;
+          }
+        }
+        final fileName = segments.last;
+        final document = await safFiles.saveFile(
+          parentUri: targetParentUri,
+          fileName: fileName,
+          mimeType: _mimeType(fileName),
+          bytes: Uint8List.fromList(utf8.encode(entry.value)),
+          overwrite: false,
+        );
+        generatedTabs.add(createTab(
+          fileName: fileName,
+          language: _visualBuilderLanguageForPath(fileName, generated.language),
+          code: entry.value,
+          fileUri: document.uri,
+          parentUri: targetParentUri,
+          isSaved: true,
+        ));
+      }
+      for (final entry in generated.binaryFiles.entries) {
+        final segments = entry.key.split('/').where((part) => part.isNotEmpty).toList();
+        if (segments.isEmpty) continue;
+        var targetParentUri = root.uri;
+        for (final directoryName in segments.take(segments.length - 1)) {
+          final existing = await safFiles.findChild(parentUri: targetParentUri, name: directoryName);
+          if (existing != null) {
+            if (!existing.isDir) throw StateError('يوجد ملف باسم $directoryName في مسار التصدير.');
+            targetParentUri = existing.uri;
+          } else {
+            final directory = await safFiles.createFolder(parentUri: targetParentUri, folderName: directoryName);
+            targetParentUri = directory.uri;
+          }
+        }
+        final fileName = segments.last;
+        await safFiles.saveFile(
+          parentUri: targetParentUri,
+          fileName: fileName,
+          mimeType: fileName.toLowerCase().endsWith('.ttf') ? 'font/ttf' : _mimeType(fileName),
+          bytes: entry.value,
+          overwrite: false,
+        );
+      }
+      if (generatedTabs.isEmpty) {
+        throw StateError('لم يتم إنشاء أي ملف للمشروع.');
+      }
+      if (projectUri == null || projectUri!.isEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('bisho_project_uri', root.uri);
+        await prefs.setString('bisho_project_name', folderName);
+        projectUri = root.uri;
+        projectName = folderName;
+      }
+      setState(() {
+        tabs.addAll(generatedTabs);
+        tabsAdded = true;
+        activeIndex = tabs.length - 1;
+        _showEditorWorkspace = true;
+        _bottomNavigationIndex = 1;
+        _explorerVisibleCounts.clear();
+        _explorerRevision++;
+        status = 'تم إنشاء مشروع ${generated.language} داخل $folderName — ${generatedTabs.length} ملف';
+      });
+      await saveTabStateSilently();
+      if (mounted) _openEditorFullScreen();
+    } catch (error) {
+      if (!tabsAdded) {
+        for (final tab in generatedTabs) {
+          _undoHistory.remove(tab.id);
+          _redoHistory.remove(tab.id);
+          _lastObservedEditorText.remove(tab.id);
+          tab.controller.dispose();
+        }
+        if (generatedRootUri != null) {
+          try { await safFiles.deleteTree(generatedRootUri); } catch (_) {}
+        }
+        if (mounted) showMessage('تعذر إنشاء ملفات المشروع: $error');
+      } else if (mounted) {
+        showMessage('تم إنشاء ملفات المشروع، لكن تعذر حفظ حالة التبويبات: $error');
+        _openEditorFullScreen();
+      }
+    }
+  }
+
   void _openEditorWorkspace() {
     if (!mounted) return;
     setState(() {
@@ -7958,6 +8107,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _DashboardAction(Icons.web_rounded, 'معاينة الويب', _openWebPreview, cyan),
       _DashboardAction(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel, amber),
       _DashboardAction(Icons.code_rounded, 'المحرر', _openEditorFullScreen, violet),
+      _DashboardAction(Icons.dashboard_customize_rounded, 'المصمم المرئي للتطبيقات', _openVisualAppBuilder, cyan),
       _DashboardAction(Icons.memory_rounded, 'محركات ومترجمات اللغات', _openLanguageRuntimes, green),
     ];
     return Container(
@@ -8151,6 +8301,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final horizontal = width > 1040 ? (width - 1000) / 2 : width > 680 ? 28.0 : 12.0;
     final actions = <_DashboardAction>[
       _DashboardAction(Icons.code_rounded, 'فتح المحرر', _openEditorFullScreen, const Color(0xFFA78BFA)),
+      _DashboardAction(Icons.dashboard_customize_rounded, 'المصمم المرئي للتطبيقات', _openVisualAppBuilder, const Color(0xFF38BDF8)),
       _DashboardAction(Icons.preview_rounded, 'معاينة اللغة الحالية', openLanguagePreview, const Color(0xFF38BDF8)),
       _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', _runProject, const Color(0xFF34D399)),
       _DashboardAction(Icons.build_circle_rounded, 'بناء Flutter وAPK', openFlutterPreview, const Color(0xFF60A5FA)),
