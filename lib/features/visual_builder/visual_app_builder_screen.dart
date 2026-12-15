@@ -939,6 +939,7 @@ flutter:
         'README.md': '''# Flutter visual app
 
 Run `flutter pub get`, then `flutter run`. Main entry: `lib/main.dart`. The Cairo Arabic font is bundled locally in `assets/fonts/`.
+$firebaseSetup$cameraSetup
 ''',
         'lib/main.dart':source,
       };
