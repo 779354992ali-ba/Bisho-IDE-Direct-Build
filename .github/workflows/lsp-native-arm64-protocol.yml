@@ -81,7 +81,7 @@ jobs:
               const marker = buffer.indexOf('\r\n\r\n');
               if (marker < 0) break;
               const header = buffer.subarray(0, marker).toString('ascii');
-              const match = /Content-Length:\\s*(\\d+)/i.exec(header);
+              const match = /Content-Length:\s*(\d+)/i.exec(header);
               if (!match) throw new Error('Malformed LSP header: ' + header);
               const length = Number(match[1]);
               const start = marker + 4;
