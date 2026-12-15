@@ -316,14 +316,21 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final all=_exportPages();
     final validScreenIds=all.map((page)=>page.id).toSet();
     final blockImports=<String>{};
+    final blockDiagnostics=<String>[];
     for(final node in _walkNodes(all.expand((page)=>page.nodes))){
       final compiled=const VisualBlockDartCompiler().compile(
         _visualBlocks(node,'onPressed'),
         validScreenIds:validScreenIds,
       );
       blockImports.addAll(compiled.imports);
+      for(final diagnostic in compiled.diagnostics){
+        blockDiagnostics.add('العنصر ${node.text.isEmpty?node.kind:node.text}: $diagnostic');
+      }
     }
-    final extraImports=blockImports.map((value)=>"import '$value';").join('\\n');
+    if(blockDiagnostics.isNotEmpty){
+      throw ArgumentError('تعذر توليد كود آمن للكتل المرئية:\n${blockDiagnostics.join('\n')}');
+    }
+    final extraImports=blockImports.map((value)=>"import '$value';").join('\n');
     final screenCode=all.map((page){
       final body=page.nodes.map((n)=>"      Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),").join('\n');
       final title=_dEsc(page.title);
@@ -1030,6 +1037,7 @@ class MainActivity : ComponentActivity() {
     _=>'app/src/main/res/font/cairo.ttf',
   };
   Future<void> _export() async {
+    try {
     final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
     final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
     final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
@@ -1049,6 +1057,11 @@ class MainActivity : ComponentActivity() {
     final callback=widget.onExport;
     if(callback!=null){callback(result);return;}
     if(mounted)Navigator.of(context).pop(result);
+    } catch(error) {
+      if(mounted){
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر توليد المشروع: ${error.toString().replaceFirst('ArgumentError: ','')}')));
+      }
+    }
   }
 
   Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
