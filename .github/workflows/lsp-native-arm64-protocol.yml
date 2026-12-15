@@ -33,7 +33,6 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "22"
-          cache: npm
 
       - name: Install pinned TypeScript language server
         shell: bash
@@ -62,8 +61,8 @@ jobs:
           fs.mkdirSync(src);
           fs.writeFileSync(path.join(root, 'tsconfig.json'),
             JSON.stringify({ compilerOptions: { target: 'ES2020', module: 'commonjs', strict: true }, include: ['src/**/*.ts'] }));
-          const utilText = 'export const greet=(name:string)=>{return "Hello "+name}\\n';
-          const mainText = 'import { greet } from "./util";\\nconst message = greet("Bisho");\\nconst mathValue = Math.\\nconst invalid: number = "wrong";\\n';
+          const utilText = 'export const greet=(name:string)=>{return "Hello "+name}\n';
+          const mainText = 'import { greet } from "./util";\nconst message = greet("Bisho");\nconst mathValue = Math.\nconst invalid: number = "wrong";\n';
           fs.writeFileSync(path.join(src, 'util.ts'), utilText);
           fs.writeFileSync(path.join(src, 'main.ts'), mainText);
 
@@ -79,7 +78,7 @@ jobs:
           child.stdout.on('data', chunk => {
             buffer = Buffer.concat([buffer, chunk]);
             while (true) {
-              const marker = buffer.indexOf('\\r\\n\\r\\n');
+              const marker = buffer.indexOf('\r\n\r\n');
               if (marker < 0) break;
               const header = buffer.subarray(0, marker).toString('ascii');
               const match = /Content-Length:\\s*(\\d+)/i.exec(header);
@@ -98,20 +97,20 @@ jobs:
             }
           });
           child.on('exit', code => {
-            for (const waiter of pending.values()) waiter.reject(new Error('LSP exited: ' + code + '\\n' + stderr));
+            for (const waiter of pending.values()) waiter.reject(new Error('LSP exited: ' + code + '\n' + stderr));
             pending.clear();
           });
 
           function send(message) {
             const body = Buffer.from(JSON.stringify(message), 'utf8');
-            child.stdin.write(Buffer.concat([Buffer.from('Content-Length: ' + body.length + '\\r\\n\\r\\n'), body]));
+            child.stdin.write(Buffer.concat([Buffer.from('Content-Length: ' + body.length + '\r\n\r\n'), body]));
           }
           function request(method, params) {
             const id = nextId++;
             return new Promise((resolve, reject) => {
               const timer = setTimeout(() => {
                 pending.delete(id);
-                reject(new Error('Timed out: ' + method + '\\n' + stderr));
+                reject(new Error('Timed out: ' + method + '\n' + stderr));
               }, 30000);
               pending.set(id, {
                 resolve: value => { clearTimeout(timer); resolve(value); },
@@ -128,7 +127,7 @@ jobs:
               if (index >= 0) return notifications.splice(index, 1)[0];
               await new Promise(resolve => setTimeout(resolve, 100));
             }
-            throw new Error('Timed out waiting for ' + method + '\\n' + stderr);
+            throw new Error('Timed out waiting for ' + method + '\n' + stderr);
           }
 
           (async () => {
