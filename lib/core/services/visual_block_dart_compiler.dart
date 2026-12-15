@@ -379,6 +379,15 @@ class VisualBlockDartCompiler {
               diagnostics.add('كتلة Firestore تحتاج إلى اسم مجموعة ومعرّف مستند.');
               break;
             }
+            try {
+              if (jsonDecode(json) is! Map) {
+                diagnostics.add('بيانات Firestore يجب أن تكون كائن JSON.');
+                break;
+              }
+            } catch (_) {
+              diagnostics.add('صيغة JSON في كتلة Firestore غير صالحة.');
+              break;
+            }
             imports.add('package:firebase_core/firebase_core.dart');
             imports.add('package:cloud_firestore/cloud_firestore.dart');
             isAsync = true;
