@@ -203,7 +203,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final index=source.indexWhere((node)=>node.id==movingId);
     if(index<0)return;
     final moving=source[index];
-    if(identical(source,target.children))return;
     _snapshot();
     setState((){
       source.removeAt(index);
