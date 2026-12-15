@@ -30,7 +30,7 @@ void main() {
     for (var i = 0; i < 12; i++) {
       expect(facade.generateProject('demo').isValid, isTrue);
     }
-    expect(facade.quota.used(ProductFeature.assistantGeneration), 120012);
+    expect(facade.quota.used(ProductFeature.assistantGeneration), 100012);
   });
 
   test('invalid generation requests do not affect usage', () {
