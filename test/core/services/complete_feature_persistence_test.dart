@@ -142,8 +142,8 @@ void main() {
   test('does not prune when snapshot creation fails', () async {
     final adapter = _FakeBackupAdapter();
     final failing = _FailingBackupAdapter();
-    expect(
-      () => const AutomaticBackupCoordinator().run(
+    await expectLater(
+      const AutomaticBackupCoordinator().run(
         settings: const AutomaticBackupSettings(),
         now: DateTime(2026, 12, 15),
         adapter: failing,
