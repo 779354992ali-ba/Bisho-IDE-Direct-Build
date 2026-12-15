@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/core/services/visual_builder_ast.dart';
+import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -313,6 +314,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   String _flutterCode(){
     final all=_exportPages();
+    final validScreenIds=all.map((page)=>page.id).toSet();
+    final blockImports=<String>{};
+    for(final node in _walkNodes(all.expand((page)=>page.nodes))){
+      final compiled=const VisualBlockDartCompiler().compile(
+        _visualBlocks(node,'onPressed'),
+        validScreenIds:validScreenIds,
+      );
+      blockImports.addAll(compiled.imports);
+    }
+    final extraImports=blockImports.map((value)=>"import '$value;").join('\\n');
     final screenCode=all.map((page){
       final body=page.nodes.map((n)=>"      Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),").join('\n');
       final title=_dEsc(page.title);
@@ -959,6 +970,16 @@ class MainActivity : ComponentActivity() {
         final dimensions=<double>[node.size,node.padding,node.spacing,node.radius,node.width,node.height];
         if(dimensions.any((value)=>!value.isFinite||value<0)) {
           issues.add('توجد قيمة حجم أو مسافة غير صالحة في "${page.title}".');
+        }
+        final eventBlocks=_visualBlocks(node,'onPressed');
+        if(eventBlocks.isNotEmpty){
+          final compiled=const VisualBlockDartCompiler().compile(
+            eventBlocks,
+            validScreenIds:validPageIds,
+          );
+          for(final diagnostic in compiled.diagnostics){
+            issues.add('حدث العنصر "${node.text}" في "${page.title}": $diagnostic');
+          }
         }
       }
     }
@@ -1936,14 +1957,18 @@ class MainActivity : ComponentActivity() {
     }
   }
   String _buttonOnPressed(_Node node){
+    final compiled=const VisualBlockDartCompiler().compile(
+      _visualBlocks(node,'onPressed'),
+      validScreenIds:pages.map((page)=>page.id).toSet(),
+    );
     final statements=<String>[];
     final source=node.events['onPressed']?.trim()??'';
     if(source.isNotEmpty)statements.add(source);
-    for(final block in _visualBlocks(node,'onPressed')){
-      final generated=_visualBlockDart(block);
-      if(generated.isNotEmpty)statements.add(generated);
+    if(compiled.code.trim().isNotEmpty)statements.add(compiled.code);
+    if(statements.isNotEmpty){
+      final body=statements.join(' ');
+      return compiled.isAsync?'() async { $body }':'() { $body }';
     }
-    if(statements.isNotEmpty)return '() { ${statements.join(' ')} }';
     if(node.actionTargetPageId!=null)return '() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()))';
     return '() {}';
   }
