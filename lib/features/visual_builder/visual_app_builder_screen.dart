@@ -194,7 +194,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _canAcceptExistingNode(int movingId,_Node target){
     if(movingId==target.id)return false;
     final moving=_findNodeById(movingId);
-    if(moving==null||!const {'column','row','container','card'}.contains(target.kind))return false;
+    if(moving==null||!const {'column','row','container','card','listView'}.contains(target.kind))return false;
     return !_treeContainsId(moving,target.id);
   }
   void _moveExistingNodeInto(int movingId,_Node target){
@@ -295,7 +295,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _snapshot();
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':''};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
-    if(const {'column','row','container'}.contains(kind)){n.height=kind=='container'?120:72;}
+    if(const {'column','row','container','listView'}.contains(kind)){n.height=kind=='container'?120:72;}
     setState(() { nodes.add(n); selectedId=n.id; });
   }
   void _addChild(_Node parent,String kind){
@@ -414,7 +414,7 @@ $screenCode
     final align=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
     final wrapper='display:flex;justify-content:$align;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap 0';
     final common='box-sizing:border-box;max-width:100%;width:$width';
-    if(const {'column','row','container','card'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : n.children.map((child)=>_webNode(child,exportPages:exportPages)).join('');
@@ -1599,6 +1599,7 @@ class MainActivity : ComponentActivity() {
       'spacer' => VisualAstNodeType.spacer,
       'row' => VisualAstNodeType.row,
       'column' => VisualAstNodeType.column,
+      'listView' => VisualAstNodeType.listView,
       'container' => VisualAstNodeType.container,
       _ => VisualAstNodeType.custom,
     };
@@ -1676,6 +1677,7 @@ class MainActivity : ComponentActivity() {
         VisualAstNodeType.textField => 'input',
         VisualAstNodeType.row => 'row',
         VisualAstNodeType.column => 'column',
+        VisualAstNodeType.listView => 'listView',
         VisualAstNodeType.container => 'container',
         VisualAstNodeType.divider => 'divider',
         VisualAstNodeType.spacer => 'spacer',
