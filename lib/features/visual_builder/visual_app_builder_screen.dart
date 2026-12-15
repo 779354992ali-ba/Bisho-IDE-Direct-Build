@@ -19,8 +19,11 @@ class VisualBuilderExport {
   final Map<String,Uint8List> binaryFiles;
 }
 
+/// A JSON-tree node: each visual component owns its properties, events and children.
+/// The reader accepts the previous flat format so existing saved projects remain compatible.
 class _Node {
-  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.alignment='stretch',this.fontFamily='Cairo'});
+  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.alignment='stretch',this.fontFamily='Cairo',List<_Node>? children,Map<String,String>? events})
+      : children=children??< _Node >[], events=events??<String,String>{};
   final int id;
   final String kind;
   String text;
@@ -29,23 +32,41 @@ class _Node {
   String alignment;
   String fontFamily;
   int? actionTargetPageId;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily)..actionTargetPageId=actionTargetPageId;
-  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId};
-  factory _Node.fromJson(Map<String,dynamic> value)=>_Node(
-    (value['id'] as num?)?.toInt()??0,
-    value['kind']?.toString()??'text',
-    value['text']?.toString()??'',
-    color:(value['color'] as num?)?.toInt()??0xFF1F2937,
-    background:(value['background'] as num?)?.toInt()??0xFF2563EB,
-    size:(value['size'] as num?)?.toDouble()??16,
-    padding:(value['padding'] as num?)?.toDouble()??12,
-    radius:(value['radius'] as num?)?.toDouble()??12,
-    height:(value['height'] as num?)?.toDouble()??0,
-    width:(value['width'] as num?)?.toDouble()??0,
-    spacing:(value['spacing'] as num?)?.toDouble()??6,
-    alignment:value['alignment']?.toString()??'stretch',
-    fontFamily:value['fontFamily']?.toString()??'Cairo',
-  )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt();
+  final List<_Node> children;
+  final Map<String,String> events;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..actionTargetPageId=actionTargetPageId;
+  Map<String,dynamic> toJson()=>{
+    'schemaVersion':1,'id':id,'type':kind,
+    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId},
+    'events':events,
+    'children':children.map((node)=>node.toJson()).toList(),
+  };
+  factory _Node.fromJson(Map<String,dynamic> value){
+    final properties=value['properties'] is Map
+        ? Map<String,dynamic>.from(value['properties'] as Map)
+        : value;
+    final childValues=(value['children'] as List<dynamic>?)??const <dynamic>[];
+    final eventValues=value['events'] is Map?Map<String,dynamic>.from(value['events'] as Map):const <String,dynamic>{};
+    final node=_Node(
+      (value['id'] as num?)?.toInt()??0,
+      (value['type']??value['kind'])?.toString()??'text',
+      properties['text']?.toString()??'',
+      color:(properties['color'] as num?)?.toInt()??0xFF1F2937,
+      background:(properties['background'] as num?)?.toInt()??0xFF2563EB,
+      size:(properties['size'] as num?)?.toDouble()??16,
+      padding:(properties['padding'] as num?)?.toDouble()??12,
+      radius:(properties['radius'] as num?)?.toDouble()??12,
+      height:(properties['height'] as num?)?.toDouble()??0,
+      width:(properties['width'] as num?)?.toDouble()??0,
+      spacing:(properties['spacing'] as num?)?.toDouble()??6,
+      alignment:properties['alignment']?.toString()??'stretch',
+      fontFamily:properties['fontFamily']?.toString()??'Cairo',
+      children:childValues.whereType<Map>().map((child)=>_Node.fromJson(Map<String,dynamic>.from(child))).toList(),
+      events:eventValues.map((key,value)=>MapEntry(key,value.toString())),
+    );
+    node.actionTargetPageId=(properties['actionTargetPageId'] as num?)?.toInt();
+    return node;
+  }
 }
 
 class _BuilderPage {
