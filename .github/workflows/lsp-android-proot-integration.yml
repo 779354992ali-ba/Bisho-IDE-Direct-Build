@@ -13,6 +13,7 @@ on:
   pull_request:
     branches:
       - feat/on-demand-language-intelligence
+      - fix/lsp-arm64-native-runner
   workflow_dispatch:
 
 permissions:
