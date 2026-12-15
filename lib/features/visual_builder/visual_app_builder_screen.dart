@@ -239,9 +239,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
     }).join(', ');
     switch(n.kind){
+      case 'column': return "      Padding(padding: EdgeInsets.all($p), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
+
+      case 'row': return "      Padding(padding: EdgeInsets.all($p), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ]))),";
+
+      case 'container': return "      Container(width: ${n.width>0?n.width:'double.infinity'}, constraints: const BoxConstraints(minHeight: 64), padding: EdgeInsets.all($p), decoration: BoxDecoration(color: Color($b).withValues(alpha: .10), border: Border.all(color: const Color(0xFF93C5FD)), borderRadius: BorderRadius.circular($r)), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.isEmpty?"const Text('أفلت عنصراً هنا')":n.children.map(_flutterNode).join('\\n')} ])),";
+
       case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
       case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), height: 1.6, fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${n.actionTargetPageId==null?'() {}':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()))'}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${n.events['onPressed']?.trim().isNotEmpty==true?'() { ${n.events['onPressed']} }':n.actionTargetPageId==null?'() {}':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()))'}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
