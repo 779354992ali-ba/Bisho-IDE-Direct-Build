@@ -106,9 +106,10 @@ jobs:
           retention-days: 2
 
   android-proot-lsp:
-    name: Run ARM64 PRoot LSP tests with Android ARM translation
+    name: Run Android ARM64 PRoot integration on attached device
+    if: github.event_name == 'workflow_dispatch'
     needs: build-instrumentation-apks
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, ARM64, android-device]
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -120,38 +121,38 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Download prebuilt Android instrumentation APKs
+      - name: Download Android instrumentation APKs
         uses: actions/download-artifact@v7
         with:
           name: bisho-lsp-android-instrumentation-apks
           path: build/lsp-android-test-apks
 
-      - name: Install Alpine, Node runtime and real TypeScript LSP; exercise JSON-RPC in PRoot
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_5
-          cores: 2
-          ram-size: 4096M
-          heap-size: 1024M
-          emulator-boot-timeout: 600
-          force-avd-creation: true
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics
-          script: |
-            set -euo pipefail
-            adb shell df -h /data
-            adb install -r build/lsp-android-test-apks/app-debug.apk
-            adb install -r build/lsp-android-test-apks/app-debug-androidTest.apk
-            adb shell pm list instrumentation
-            INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrumentation:\([^ ]*\).*/\1/p' | grep 'AndroidJUnitRunner' | head -n 1)"
-            test -n "$INSTRUMENTATION"
-            echo "Running instrumentation: $INSTRUMENTATION"
-            adb shell am instrument -w -r "$INSTRUMENTATION"
+      - name: Verify attached physical Android ARM64 device
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb start-server
+          adb wait-for-device
+          adb devices -l
+          ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\\r')"
+          SDK="$(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
+          echo "Connected device ABI=$ABI SDK=$SDK"
+          test "$ABI" = "arm64-v8a"
+          test "$SDK" -ge 30
 
-      - name: Capture emulator diagnostics on failure
+      - name: Install app and run real PRoot LSP plus SAF instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb install -r build/lsp-android-test-apks/app-debug.apk
+          adb install -r build/lsp-android-test-apks/app-debug-androidTest.apk
+          adb shell pm list instrumentation
+          INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\\r' | sed -n 's/^instrumentation:\\([^ ]*\\).*/\\1/p' | grep 'AndroidJUnitRunner' | head -n 1)"
+          test -n "$INSTRUMENTATION"
+          echo "Running on physical ARM64 device: $INSTRUMENTATION"
+          adb shell am instrument -w -r "$INSTRUMENTATION"
+
+      - name: Capture physical device diagnostics on failure
         if: failure()
         shell: bash
         run: |
@@ -163,7 +164,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: lsp-android-proot-integration-diagnostics
-          path: |
-            ${{ runner.temp }}/lsp-android-proot-logcat.txt
+          path: ${{ runner.temp }}/lsp-android-proot-logcat.txt
           if-no-files-found: ignore
           retention-days: 7
