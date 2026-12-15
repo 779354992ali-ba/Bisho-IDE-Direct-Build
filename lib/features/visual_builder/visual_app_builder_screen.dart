@@ -1290,9 +1290,8 @@ class MainActivity : ComponentActivity() {
         default:content=SizedBox(height:n.height>0?n.height:18);
       }
     }
-    return LongPressDraggable<int>(
+    return Draggable<int>(
       data:n.id,
-      delay:const Duration(milliseconds:350),
       maxSimultaneousDrags:1,
       feedback:Material(
         color:Colors.transparent,
