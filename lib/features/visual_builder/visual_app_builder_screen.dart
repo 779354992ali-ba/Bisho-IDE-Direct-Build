@@ -202,9 +202,17 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _add(String kind){
     _snapshot();
-    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':''};
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':''};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
+    if(const {'column','row','container'}.contains(kind)){n.height=kind=='container'?96:72;}
     setState(() { nodes.add(n); selectedId=n.id; });
+  }
+  void _addChild(_Node parent,String kind){
+    _snapshot();
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':''};
+    final child=_addModel(kind,labels[kind]??'عنصر جديد');
+    if(const {'column','row','container'}.contains(kind)){child.height=kind=='container'?88:64;}
+    setState((){parent.children.add(child);selectedId=child.id;selectedIds.clear();});
   }
   void _delete(){if(selected==null)return;_snapshot();setState(() { if(selectedIds.isNotEmpty){nodes.removeWhere((n)=>selectedIds.contains(n.id));selectedIds.clear();}else{nodes.removeWhere((n)=>n.id==selectedId);} selectedId=nodes.isEmpty?null:nodes.last.id; });}
   void _move(int delta){final i=nodes.indexWhere((n)=>n.id==selectedId);if(i<0||i+delta<0||i+delta>=nodes.length)return;_snapshot();setState(() { final n=nodes.removeAt(i); nodes.insert(i+delta,n); });}
@@ -801,7 +809,7 @@ class MainActivity : ComponentActivity() {
         if(!nodeIds.add(node.id)) {
           issues.add('يوجد عنصر بمعرف مكرر داخل الشاشة "${page.title}".');
         }
-        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer'}.contains(node.kind)) {
+        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer','column','row','container'}.contains(node.kind)) {
           issues.add('العنصر "${node.text}" يستخدم نوعاً غير مدعوم.');
         }
         if(const {'heading','text','button','card','input'}.contains(node.kind)&&node.text.trim().isEmpty) {
@@ -949,6 +957,7 @@ class MainActivity : ComponentActivity() {
   Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
+      ('column',Icons.view_agenda,'عمود'),('row',Icons.view_week,'صف'),('container',Icons.crop_square,'حاوية'),
       ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
       ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
@@ -1092,28 +1101,76 @@ class MainActivity : ComponentActivity() {
     });
   }
 
-  Widget _previewNode(_Node n,{required int index}){
-    final c=Color(n.color);Widget child;
-    switch(n.kind){
-      case 'heading':child=Text(n.text,style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:c,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
-      case 'text':child=Text(n.text,style:TextStyle(fontSize:n.size,color:c,height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
-      case 'button':child=FilledButton(onPressed:(){if(n.actionTargetPageId!=null){_openPage(n.actionTargetPageId!);}},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(n.text,style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
-      case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
-      case 'card':child=Container(decoration:BoxDecoration(color:Color(n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
-      case 'nav':child=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
-      case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
-      case 'icon':child=Icon(Icons.star,color:c,size:32);break;
-      case 'divider':child=const Divider();break;
-      default:child=const SizedBox(height:18);
-    }
+  Widget _previewTreeNode(_Node n,{int? index,bool root=false}){
     final active=n.id==selectedId||selectedIds.contains(n.id);
-    return GestureDetector(key:ValueKey('visual_builder_canvas_node_${n.id}'),onLongPress:()=>_toggleGroupNode(n),onTap:()=>_selectNode(n),child:Container(margin:EdgeInsets.symmetric(vertical:n.spacing),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:child)))),ReorderableDragStartListener(
-      index:index,
-      child:Tooltip(
-        message:'اسحب لإعادة الترتيب',
-        child:Icon(Icons.drag_indicator,color:active?violet:Colors.white54,size:16),
+    Widget content;
+    if(const {'column','row','container'}.contains(n.kind)){
+      final children=n.children;
+      final empty=children.isEmpty;
+      final rendered=empty
+        ? <Widget>[Container(
+            constraints:const BoxConstraints(minHeight:54,minWidth:70),
+            alignment:Alignment.center,
+            decoration:BoxDecoration(border:Border.all(color:const Color(0xFF60A5FA)),borderRadius:BorderRadius.circular(7),color:const Color(0xFFEFF6FF)),
+            child:const Text('أفلت عنصراً هنا',style:TextStyle(color:Color(0xFF2563EB),fontSize:10)),
+          )]
+        : children.map((child)=>_previewTreeNode(child)).toList();
+      content=DragTarget<String>(
+        onWillAcceptWithDetails:(_)=>true,
+        onAcceptWithDetails:(details)=>_addChild(n,details.data),
+        builder:(context,candidates,rejected){
+          final border=candidates.isNotEmpty?const Color(0xFF2563EB):const Color(0xFF93C5FD);
+          final child=n.kind=='row'
+            ? SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:rendered))
+            : Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered);
+          return Container(
+            constraints:const BoxConstraints(minHeight:64,minWidth:84),
+            width:n.width>0?n.width:null,
+            padding:EdgeInsets.all(n.padding),
+            decoration:BoxDecoration(
+              color:n.kind=='container'?Color(n.background).withValues(alpha:.10):const Color(0xFFF8FAFC),
+              border:Border.all(color:border,width:candidates.isNotEmpty?2:1),
+              borderRadius:BorderRadius.circular(n.radius),
+            ),
+            child:child,
+          );
+        },
+      );
+    }else{
+      final c=Color(n.color);
+      switch(n.kind){
+        case 'heading':content=Text(n.text,style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:c,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+        case 'text':content=Text(n.text,style:TextStyle(fontSize:n.size,color:c,height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+        case 'button':content=FilledButton(onPressed:(){if(n.actionTargetPageId!=null){_openPage(n.actionTargetPageId!);}},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(n.text,style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+        case 'image':content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
+        case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+        case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
+        case 'input':content=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
+        case 'icon':content=Icon(Icons.star,color:c,size:32);break;
+        case 'divider':content=const Divider();break;
+        default:content=SizedBox(height:n.height>0?n.height:18);
+      }
+    }
+    return GestureDetector(
+      key:ValueKey('visual_builder_canvas_node_'+n.id.toString()),
+      onLongPress:()=>_toggleGroupNode(n),
+      onTap:()=>_selectNode(n),
+      child:Container(
+        margin:EdgeInsets.symmetric(vertical:n.spacing),
+        padding:EdgeInsets.all(active?3:1),
+        decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),
+        child:Row(children:[
+          Expanded(child:Padding(
+            padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container'}.contains(n.kind)?0:n.padding),
+            child:Align(
+              alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},
+              child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:content),
+            ),
+          )),
+          if(root&&index!=null)ReorderableDragStartListener(index:index,child:Tooltip(message:'اسحب لإعادة الترتيب',child:Icon(Icons.drag_indicator,color:active?violet:Colors.blueGrey,size:16))),
+        ]),
       ),
-    )])));
+    );
   }
   Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
     Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),child:Row(children:[const Icon(Icons.phone_iphone,color:cyan,size:17),const SizedBox(width:7),const Expanded(child:Text('المعاينة الفورية',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset,onSelected:(v)=>setState(()=>devicePreset=v),icon:const Icon(Icons.devices_rounded,color:Colors.white70,size:18),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('هاتف صغير · 320px')),PopupMenuItem(value:1,child:Text('هاتف كبير · 390px')),PopupMenuItem(value:2,child:Text('جهاز لوحي · 768px'))]),IconButton(tooltip:'شبكة المحاذاة',onPressed:()=>setState(()=>showGrid=!showGrid),icon:Icon(Icons.grid_4x4,color:showGrid?cyan:Colors.white38,size:18))])),
@@ -1135,7 +1192,7 @@ class MainActivity : ComponentActivity() {
           for(var index=0;index<nodes.length;index++)
             KeyedSubtree(
               key:ValueKey('visual_builder_node_${nodes[index].id}'),
-              child:_previewNode(nodes[index],index:index),
+              child:_previewTreeNode(nodes[index],index:index,root:true),
             ),
           if(nodes.isEmpty)
             const SizedBox(key:ValueKey('visual_builder_empty'),height:200,child:Center(child:Text('اسحب عنصراً إلى هنا'))),
