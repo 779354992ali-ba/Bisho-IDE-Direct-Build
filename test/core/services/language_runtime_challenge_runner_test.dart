@@ -19,7 +19,7 @@ void main() {
         calledRuntime = runtimeId;
         calledFile = fileName;
         expect(source, 'print(2 + 3)');
-        return {'success': true, 'exitCode': 0, 'output': '5\\n'};
+        return {'success': true, 'exitCode': 0, 'output': '5\n'};
       },
     );
 
@@ -32,7 +32,7 @@ void main() {
     expect(calledRuntime, 'python');
     expect(calledFile, 'main.py');
     expect(result.exitCode, 0);
-    expect(result.stdout, '5\\n');
+    expect(result.stdout, '5\n');
     expect(result.succeeded, isTrue);
   });
 
