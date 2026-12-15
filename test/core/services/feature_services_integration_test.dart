@@ -49,7 +49,7 @@ void main() {
     );
     expect(result.fileCount, template.files.length);
     expect(adapter.events.first, 'project:New Project');
-    expect(adapter.events.last, 'file:lib/main.dart');
+    expect(adapter.events.last, 'file:pubspec.yaml');
   });
 
   test('template installer rolls back its partial project on failure', () async {
