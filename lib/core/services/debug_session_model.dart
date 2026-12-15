@@ -97,7 +97,7 @@ class DebugSessionModel {
       _ => DebugMessageLevel.info,
     };
     final locationMatch =
-        RegExp(r'(.+):(\d+)(?::(\d+))?$').firstMatch(text);
+        RegExp(r'^(.+):(\d+)(?::(\d+))?(?::\s|$)').firstMatch(text);
     final location = locationMatch == null
         ? null
         : DebugLocation(
