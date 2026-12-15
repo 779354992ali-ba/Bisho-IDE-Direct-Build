@@ -1737,10 +1737,15 @@ class MainActivity : ComponentActivity() {
     if(!mounted||choice==null)return;
     final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
     _snapshot();
-    setState((){
+    setState(()=>{
       for(final old in saved){
-        final n=old.copy();
-        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily)..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+        final clone=_cloneWithFreshIds(old);
+        for(final nested in _walkNodes([clone])){
+          if(nested.actionTargetPageId!=null&&!pages.any((page)=>page.id==nested.actionTargetPageId)){
+            nested.actionTargetPageId=null;
+          }
+        }
+        nodes.add(clone);
       }
       selectedId=nodes.isEmpty?null:nodes.last.id;
       selectedIds.clear();
