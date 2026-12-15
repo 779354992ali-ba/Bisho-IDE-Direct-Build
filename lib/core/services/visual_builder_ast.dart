@@ -11,7 +11,7 @@ enum VisualAstNodeType {
 enum VisualAstBlockType {
   event, setVariable, getVariable, literal, ifElse, condition, compare,
   logical, loop, callFunction, setText, setColor, navigate, httpRequest,
-  saveLocal, readLocal, showMessage, returnValue,
+  saveLocal, readLocal, showMessage, showDialog, returnValue,
 }
 
 class VisualAstBlock {
