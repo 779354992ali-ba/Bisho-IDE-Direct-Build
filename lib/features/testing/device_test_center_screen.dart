@@ -90,11 +90,7 @@ class DeviceTestRunner {
       return 'Android ${Platform.operatingSystemVersion} · ${Platform.version.split(' ').first}';
     }),
     _DeviceCheck('binding', 'تهيئة واجهة Flutter', 'النظام', () async {
-      final binding = WidgetsFlutterBinding.ensureInitialized();
-      if (binding.rootElement == null) {
-        // A null root is valid in isolated startup contexts; binding existence is the check.
-        return 'تم تهيئة Flutter binding.';
-      }
+      WidgetsFlutterBinding.ensureInitialized();
       return 'Flutter binding جاهز.';
     }),
     _DeviceCheck('storage', 'الوصول إلى مساحة ملفات التطبيق', 'الملفات والتخزين', () async {
