@@ -1501,6 +1501,50 @@ class MainActivity : ComponentActivity() {
     );
   }
 
+  Widget _mobileDesignerTopBar()=>Container(
+    height:48,
+    padding:const EdgeInsets.symmetric(horizontal:7,vertical:3),
+    decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
+    child:ListView(scrollDirection:Axis.horizontal,children:[
+      PopupMenuButton<int>(
+        tooltip:'الشاشات',
+        icon:const Icon(Icons.layers_outlined,color:cyan),
+        onSelected:_openPage,
+        itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList(),
+      ),
+      IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),
+      PopupMenuButton<String>(
+        tooltip:'قوالب جاهزة',
+        icon:const Icon(Icons.auto_awesome,color:cyan),
+        onSelected:_applyTemplate,
+        itemBuilder:(_)=>const [
+          PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),
+          PopupMenuItem(value:'store',child:Text('متجر')),
+          PopupMenuItem(value:'profile',child:Text('ملف شخصي')),
+          PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم')),
+          PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متعدد الشاشات')),
+        ],
+      ),
+      DropdownButton<int>(
+        value:target,dropdownColor:panel,underline:const SizedBox.shrink(),
+        style:const TextStyle(color:Colors.white,fontSize:11),
+        items:const [
+          DropdownMenuItem(value:0,child:Text('Flutter')),
+          DropdownMenuItem(value:1,child:Text('HTML')),
+          DropdownMenuItem(value:2,child:Text('React')),
+          DropdownMenuItem(value:3,child:Text('Vue')),
+          DropdownMenuItem(value:4,child:Text('SwiftUI')),
+          DropdownMenuItem(value:5,child:Text('Compose')),
+        ],
+        onChanged:(value)=>setState(()=>target=value??target),
+      ),
+      IconButton(tooltip:'استيراد صورة / OCR',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
+      IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
+      IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
+      IconButton(tooltip:'فحص التصميم',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
+    ]),
+  );
+
   Widget _mobilePropertyBar(){
     final node=selected;
     if(node==null)return Container(
@@ -1620,7 +1664,7 @@ class MainActivity : ComponentActivity() {
       ),
     );
 
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[Expanded(child:_canvas()),_mobilePropertyBar(),const SizedBox(height:5),_mobileDesignerActions()]))]);})))));
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[if(wide)_top() else _mobileDesignerTopBar(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[Expanded(child:_canvas()),_mobilePropertyBar(),const SizedBox(height:5),_mobileDesignerActions()]))]);})))));
 }
 
 class _GridPainter extends CustomPainter{
