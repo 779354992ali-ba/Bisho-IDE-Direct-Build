@@ -45,7 +45,7 @@ void main() {
     final adapter = _InstallAdapter();
     final template = bundledProjectTemplates.first;
     final result = await installer.install(
-      template: template, projectName: 'New Project', adapter: adapter,
+      template: template, projectName: 'New Project', appVersion: '1.0.410', adapter: adapter,
     );
     expect(result.fileCount, template.files.length);
     expect(adapter.events.first, 'project:New Project');
@@ -59,6 +59,7 @@ void main() {
       installer.install(
         template: bundledProjectTemplates.first,
         projectName: 'Broken Project',
+        appVersion: '1.0.410',
         adapter: adapter,
       ),
       throwsStateError,
