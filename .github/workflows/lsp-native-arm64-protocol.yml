@@ -168,7 +168,7 @@ jobs:
               if (!JSON.stringify(references.result).includes('util.ts')) throw new Error('references omitted util.ts');
 
               const rename = await request('textDocument/rename', {
-                textDocument: { uri: mainUri }, position: { line: 1, character: 'const message = '.length + 2 }, newName: 'welcome'
+                textDocument: { uri: utilUri }, position: { line: 0, character: 'export const '.length + 2 }, newName: 'welcome'
               });
               const renameJson = JSON.stringify(rename.result);
               console.log('RENAME_RESULT=' + renameJson);
