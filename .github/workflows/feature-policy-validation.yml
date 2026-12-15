@@ -1,0 +1,41 @@
+name: Feature Policy and Generation Tests
+
+on:
+  pull_request:
+    branches:
+      - fix/pr83-feature-gates
+    paths:
+      - "lib/core/services/feature_entitlements.dart"
+      - "lib/core/services/feature_usage_quota.dart"
+      - "lib/core/services/ide_feature_facade.dart"
+      - "test/core/services/**"
+      - ".github/workflows/feature-policy-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feature-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  flutter-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze
+        # The existing repository contains legacy warnings/info; keep analyzer
+        # errors fatal while allowing this focused feature CI to proceed.
+        run: flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos
+      - name: Run Flutter tests
+        run: flutter test --no-pub --reporter expanded

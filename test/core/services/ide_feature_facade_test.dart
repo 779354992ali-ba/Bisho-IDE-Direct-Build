@@ -3,7 +3,7 @@ import 'package:bisho_ide/core/services/feature_entitlements.dart';
 import 'package:bisho_ide/core/services/ide_feature_facade.dart';
 
 void main() {
-  test('integrates project generation, quotas and readiness', () {
+  test('integrates project generation, usage accounting and readiness', () {
     final facade = IdeFeatureFacade(tier: SubscriptionTier.pro);
     final plan = facade.generateProject('مشروع Flutter مع README');
     expect(plan.isValid, isTrue);
@@ -19,9 +19,23 @@ void main() {
     expect(readiness.readyForDistribution, isFalse);
   });
 
-  test('blocks unavailable generation on free tier after quota', () {
+  test('free tier exposes every feature without usage caps', () {
     final facade = IdeFeatureFacade(tier: SubscriptionTier.free);
-    expect(() => facade.generateProject('demo'), throwsStateError);
-    expect(facade.canUse(ProductFeature.assistantGeneration), isFalse);
+    for (final feature in ProductFeature.values) {
+      expect(facade.canUse(feature), isTrue, reason: feature.name);
+      expect(facade.consume(feature, amount: 100000), isTrue,
+          reason: feature.name);
+      expect(facade.canUse(feature), isTrue, reason: feature.name);
+    }
+    for (var i = 0; i < 12; i++) {
+      expect(facade.generateProject('demo').isValid, isTrue);
+    }
+    expect(facade.quota.used(ProductFeature.assistantGeneration), 100012);
+  });
+
+  test('invalid generation requests do not affect usage', () {
+    final facade = IdeFeatureFacade(tier: SubscriptionTier.free);
+    expect(() => facade.generateProject('   '), throwsArgumentError);
+    expect(facade.quota.used(ProductFeature.assistantGeneration), 0);
   });
 }

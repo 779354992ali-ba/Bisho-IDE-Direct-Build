@@ -1,5 +1,9 @@
 import 'feature_entitlements.dart';
 
+/// Usage accounting kept separate from feature access.
+///
+/// Every feature is unlimited in the current free release. The nullable limit
+/// map is intentionally retained as the extension point for future plans.
 class FeatureUsageQuota {
   FeatureUsageQuota(SubscriptionTier tier)
       : limits = _limitsFor(tier);
@@ -24,21 +28,10 @@ class FeatureUsageQuota {
 
   void reset() => _used.clear();
 
-  static Map<ProductFeature, int?> _limitsFor(SubscriptionTier tier) {
-    final limits = <ProductFeature, int?>{
-      ProductFeature.smartCompletion: 100,
-      ProductFeature.assistantGeneration: 5,
-      ProductFeature.cloudBuild: 1,
-    };
-    if (tier == SubscriptionTier.pro) {
-      limits[ProductFeature.smartCompletion] = null;
-      limits[ProductFeature.assistantGeneration] = 100;
-      limits[ProductFeature.cloudBuild] = 20;
-    } else if (tier == SubscriptionTier.team) {
-      limits[ProductFeature.smartCompletion] = null;
-      limits[ProductFeature.assistantGeneration] = null;
-      limits[ProductFeature.cloudBuild] = null;
-    }
-    return limits;
-  }
+  /// Null means unlimited. Add plan-specific values here when subscriptions
+  /// are introduced; no feature implementation needs to change.
+  static Map<ProductFeature, int?> _limitsFor(SubscriptionTier tier) =>
+      <ProductFeature, int?>{
+        for (final feature in ProductFeature.values) feature: null,
+      };
 }
