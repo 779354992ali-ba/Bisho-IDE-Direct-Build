@@ -1510,18 +1510,28 @@ class MainActivity : ComponentActivity() {
       type: type,
       properties: properties,
       children: node.children.map(_toAstNode).toList(),
-      events: node.events.entries.map((entry) => VisualAstEvent(
-        id: 'event-${node.id}-${entry.key}',
-        name: entry.key,
-        trigger: entry.key,
-        blocks: [
-          VisualAstBlock(
-            id: 'source-${node.id}-${entry.key}',
-            type: VisualAstBlockType.callFunction,
-            inputs: {'source': entry.value, 'language': 'dart'},
-          ),
-        ],
-      )).toList(),
+      events: node.events.entries
+          .where((entry)=>!entry.key.startsWith('__visualBlocks_'))
+          .map((entry) {
+        final blocks=<VisualAstBlock>[];
+        final rawBlocks=_visualBlocks(node,entry.key);
+        for(final raw in rawBlocks){
+          try{blocks.add(VisualAstBlock.fromJson(Map<String,Object?>.from(raw)));}catch(_){}
+        }
+        if(entry.value.trim().isNotEmpty){
+          blocks.add(VisualAstBlock(
+            id:'source-${node.id}-${entry.key}',
+            type:VisualAstBlockType.callFunction,
+            inputs:{'source':entry.value,'language':'dart'},
+          ));
+        }
+        return VisualAstEvent(
+          id:'event-${node.id}-${entry.key}',
+          name:entry.key,
+          trigger:entry.key,
+          blocks:blocks,
+        );
+      }).toList(),
     );
   }
 
@@ -1529,9 +1539,14 @@ class MainActivity : ComponentActivity() {
     final properties = Map<String, Object?>.from(node.properties);
     final events = <String, String>{};
     for (final event in node.events) {
-      if (event.blocks.isNotEmpty) {
-        final source = event.blocks.first.inputs['source'];
-        if (source is String) events[event.name] = source;
+      final sourceBlocks=event.blocks.where((block)=>block.type==VisualAstBlockType.callFunction);
+      if(sourceBlocks.isNotEmpty){
+        final source=sourceBlocks.first.inputs['source'];
+        if(source is String)events[event.name]=source;
+      }
+      final visualBlocks=event.blocks.where((block)=>block.type!=VisualAstBlockType.callFunction).toList();
+      if(visualBlocks.isNotEmpty){
+        events['__visualBlocks_${event.name}']=jsonEncode(visualBlocks.map((block)=>block.toJson()).toList());
       }
     }
     return {
@@ -1955,7 +1970,8 @@ class MainActivity : ComponentActivity() {
         final block=entry.value;
         final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
         final isMessage=block['type']=='showMessage';
-        final page=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt()).firstOrNull;
+        final matchingPages=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt());
+        final page=matchingPages.isEmpty?null:matchingPages.first;
         final label=isMessage?'اعرض رسالة: ${inputs['message']??''}':'انتقل إلى: ${page?.title??'شاشة غير موجودة'}';
         return Card(color:const Color(0xFF1E293B),child:ListTile(
           dense:true,
