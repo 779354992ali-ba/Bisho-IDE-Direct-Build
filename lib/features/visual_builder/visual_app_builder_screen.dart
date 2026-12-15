@@ -1324,7 +1324,7 @@ class MainActivity : ComponentActivity() {
     final from=source.indexWhere((node)=>node.id==movingId);
     if(from<0)return;
     _snapshot();
-    setState(()=>{
+    setState((){
       final moving=source.removeAt(from);
       final targetIndex=source.indexWhere((node)=>node.id==targetId);
       if(targetIndex>=0)source.insert(targetIndex,moving);
