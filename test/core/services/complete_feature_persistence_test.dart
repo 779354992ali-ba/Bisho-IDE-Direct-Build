@@ -7,6 +7,7 @@ import 'package:bisho_ide/core/services/daily_challenge_engine.dart';
 import 'package:bisho_ide/core/services/challenge_execution_validator.dart';
 import 'package:bisho_ide/core/services/challenge_completion_service.dart';
 import 'package:bisho_ide/core/services/learning_achievements.dart';
+import 'package:bisho_ide/core/services/language_runtime_challenge_runner.dart';
 import 'package:bisho_ide/core/services/automatic_backup_coordinator.dart';
 import 'package:bisho_ide/core/services/automatic_backup_policy.dart';
 
@@ -81,6 +82,32 @@ void main() {
     );
     expect(again.progress.totalPoints, 25);
     expect((await store.readChallengeProgress()).totalPoints, 25);
+  });
+
+  test('submits daily challenges through the installed language runtime bridge', () async {
+    final store = LocalFeatureStore();
+    final service = ChallengeCompletionService(
+      store: store,
+      runtimeRunner: LanguageRuntimeChallengeRunner(
+        execute: ({required runtimeId, required source, required fileName}) async {
+          expect(runtimeId, 'python');
+          expect(fileName, 'main.py');
+          return {'success': true, 'exitCode': 0, 'output': '42\\n'};
+        },
+      ),
+    );
+    const challenge = DailyChallenge(
+      id: 'runtime-bridge', title: 'Runtime bridge', prompt: 'Return 42',
+      language: 'Python', points: 15, validatorId: 'runtime-tests',
+    );
+    final result = await service.submitWithInstalledRuntime(
+      challenge: challenge,
+      source: 'print(42)',
+      cases: const [ChallengeTestCase(name: 'answer', input: '', expectedOutput: '42')],
+      now: DateTime(2026, 12, 15),
+    );
+    expect(result.validation.passed, isTrue);
+    expect(result.progress.totalPoints, 15);
   });
 
   test('does not award points when any runtime test fails', () async {
