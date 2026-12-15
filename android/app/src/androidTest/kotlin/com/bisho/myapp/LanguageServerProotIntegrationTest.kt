@@ -16,7 +16,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
@@ -103,7 +103,7 @@ class LanguageServerProotIntegrationTest {
             File(sourceDir, "util.ts").writeText(utilText)
             File(sourceDir, "main.ts").writeText(mainText)
 
-            val events = ConcurrentLinkedQueue<Map<*, *>>()
+            val events = LinkedBlockingQueue<Map<*, *>>()
             val manager = LanguageServerProcessManager(host)
             manager.setEventSink(object : EventChannel.EventSink {
                 override fun success(event: Any?) {
@@ -310,7 +310,7 @@ class LanguageServerProotIntegrationTest {
     private class LspWire(
         private val manager: LanguageServerProcessManager,
         private val sessionId: String,
-        private val events: ConcurrentLinkedQueue<Map<*, *>>
+        private val events: LinkedBlockingQueue<Map<*, *>>
     ) {
         private val pending = ByteArrayOutputStream()
 
