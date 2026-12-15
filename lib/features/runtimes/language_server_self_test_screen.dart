@@ -70,8 +70,9 @@ class _LanguageServerSelfTestScreenState
         throw StateError('تبعيات Node.js غير جاهزة؛ لم يتم تثبيت أي شيء تلقائياً.');
       }
 
+      final support = await getApplicationSupportDirectory();
       workspace = Directory(
-        '${(await getTemporaryDirectory()).path}/bisho-lsp-self-test-${DateTime.now().microsecondsSinceEpoch}',
+        '${support.path}/bisho-local-builds/bisho-lsp-self-test-${DateTime.now().microsecondsSinceEpoch}',
       );
       await Directory('${workspace.path}/src').create(recursive: true);
       final mathFile = File('${workspace.path}/src/math.ts');
@@ -135,7 +136,7 @@ class _LanguageServerSelfTestScreenState
       final completion = await _client.completion(
         uri: mainUri,
         line: 1,
-        character: 18,
+        character: 17,
       );
       final completionItems = completion['items'] ?? completion['value'];
       final completionPassed = completionItems is List && completionItems.isNotEmpty;
