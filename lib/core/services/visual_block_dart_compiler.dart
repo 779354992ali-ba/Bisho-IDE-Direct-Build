@@ -24,6 +24,7 @@ class VisualBlockDartCompiler {
   VisualBlockCompileResult compile(
     List<Map<String, dynamic>> blocks, {
     required Set<int> validScreenIds,
+    Set<int>? validNodeIds,
   }) {
     final imports = <String>{};
     final diagnostics = <String>[];
@@ -246,9 +247,10 @@ class VisualBlockDartCompiler {
           case 'setText':
             final targetId = (inputs['targetNodeId'] as num?)?.toInt();
             final text = inputs['text']?.toString();
-            if (targetId == null || text == null) {
+            if (targetId == null || text == null ||
+                (validNodeIds != null && !validNodeIds.contains(targetId))) {
               diagnostics.add(
-                'كتلة تغيير النص تحتاج إلى عنصر مستهدف ونص جديد.',
+                'كتلة تغيير النص تحتاج إلى عنصر مستهدف موجود ونص جديد.',
               );
               break;
             }
@@ -264,7 +266,165 @@ class VisualBlockDartCompiler {
                 '';
             final property = inputs['property']?.toString() ?? 'background';
             if (targetId == null ||
-                !RegExp(r'^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$')
+                (validNodeIds != null && !validNodeIds.contains(targetId)) ||
+                !RegExp(r'^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})
+              diagnostics.add(
+                'كتلة تغيير اللون تحتاج إلى عنصر مستهدف ولون HEX صالح.',
+              );
+              break;
+            }
+            if (property != 'background' && property != 'text') {
+              diagnostics.add('خاصية اللون غير مدعومة: $property');
+              break;
+            }
+            final normalized =
+                rawColor.length == 6 ? '0xFF$rawColor' : '0x$rawColor';
+            final mapName = property == 'text'
+                ? '_visualTextColors'
+                : '_visualBackgroundColors';
+            output.add(
+              '${indent}setState(() { '
+              '$mapName[$targetId] = const Color($normalized); });',
+            );
+            break;
+          case 'openUrl':
+            final url = inputs['url']?.toString() ?? '';
+            if (url.isEmpty) {
+              diagnostics.add('كتلة فتح الرابط تحتاج إلى URL.');
+              break;
+            }
+            imports.add('package:url_launcher/url_launcher.dart');
+            isAsync = true;
+            output.add(
+              '${indent}await launchUrl(Uri.parse(${quote(url)}), '
+              'mode: LaunchMode.externalApplication);',
+            );
+            break;
+          case 'pickFile':
+            imports.add('package:file_picker/file_picker.dart');
+            isAsync = true;
+            final suffix = identifier(block['id'], 'file').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final resultName = 'fileResult_$suffix';
+            final variable = identifier(inputs['variable'] ?? 'pickedFile', 'pickedFile');
+            output.add('${indent}final $resultName = await FilePicker.platform.pickFiles();');
+            output.add('${indent}final $variable = $resultName == null || $resultName.files.isEmpty ? null : $resultName.files.first.path;');
+            break;
+          case 'pickImage':
+            imports.add('package:image_picker/image_picker.dart');
+            isAsync = true;
+            final suffix = identifier(block['id'], 'image').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final picker = 'imagePicker_$suffix';
+            final image = 'pickedImage_$suffix';
+            final variable = identifier(inputs['variable'] ?? 'pickedImagePath', 'pickedImagePath');
+            final source = inputs['source']?.toString() == 'gallery' ? 'gallery' : 'camera';
+            output.add('${indent}final $picker = ImagePicker();');
+            output.add('${indent}final $image = await $picker.pickImage(source: ImageSource.$source);');
+            output.add('${indent}final $variable = $image?.path;');
+            break;
+          case 'playAudio':
+            final url = inputs['url']?.toString() ?? '';
+            if (url.isEmpty) {
+              diagnostics.add('كتلة تشغيل الصوت تحتاج إلى رابط صوت.');
+              break;
+            }
+            imports.add('package:audioplayers/audioplayers.dart');
+            isAsync = true;
+            final playerKey = identifier(block['id'], 'player');
+            output.add('${indent}_visualAudioPlayers.putIfAbsent(${quote(playerKey)}, () => AudioPlayer());');
+            output.add('${indent}await _visualAudioPlayers[${quote(playerKey)}]!.play(UrlSource(${quote(url)}));');
+            break;
+          case 'hiveSave':
+          case 'hiveRead':
+            final boxName = inputs['box']?.toString() ?? 'app';
+            final key = inputs['key']?.toString() ?? '';
+            if (key.isEmpty) {
+              diagnostics.add('كتلة Hive تحتاج إلى مفتاح.');
+              break;
+            }
+            imports.add('package:hive_flutter/hive_flutter.dart');
+            isAsync = true;
+            final suffix = identifier(block['id'], 'hive').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final box = 'hiveBox_$suffix';
+            output.add('${indent}final $box = await Hive.openBox(${quote(boxName)});');
+            if (type == 'hiveSave') {
+              output.add('${indent}await $box.put(${quote(key)}, ${quote(inputs['value'])});');
+            } else {
+              final variable = identifier(inputs['variable'] ?? 'hiveValue_$suffix', 'hiveValue_$suffix');
+              output.add('${indent}final $variable = $box.get(${quote(key)});');
+            }
+            break;
+          case 'firebaseSignIn':
+            final emailNodeId = (inputs['emailNodeId'] as num?)?.toInt();
+            final passwordNodeId = (inputs['passwordNodeId'] as num?)?.toInt();
+            if (emailNodeId == null || passwordNodeId == null || emailNodeId == passwordNodeId ||
+                (validNodeIds != null &&
+                    (!validNodeIds.contains(emailNodeId) || !validNodeIds.contains(passwordNodeId)))) {
+              diagnostics.add('كتلة Firebase تحتاج إلى حقلي بريد وكلمة مرور منفصلين.');
+              break;
+            }
+            imports.add('package:firebase_core/firebase_core.dart');
+            imports.add('package:firebase_auth/firebase_auth.dart');
+            isAsync = true;
+            output.add(
+              '${indent}await FirebaseAuth.instance.signInWithEmailAndPassword('
+              'email: _visualInputValues[$emailNodeId] ?? "", '
+              'password: _visualInputValues[$passwordNodeId] ?? "");',
+            );
+            break;
+          case 'firestoreWrite':
+            final collection = inputs['collection']?.toString() ?? '';
+            final document = inputs['document']?.toString() ?? '';
+            final json = inputs['json']?.toString() ?? '{}';
+            if (collection.isEmpty || document.isEmpty) {
+              diagnostics.add('كتلة Firestore تحتاج إلى اسم مجموعة ومعرّف مستند.');
+              break;
+            }
+            imports.add('package:firebase_core/firebase_core.dart');
+            imports.add('package:cloud_firestore/cloud_firestore.dart');
+            isAsync = true;
+            output.add(
+              '${indent}await FirebaseFirestore.instance.collection(${quote(collection)}).doc(${quote(document)}).set('
+              'Map<String, dynamic>.from(jsonDecode(${quote(json)}) as Map));',
+            );
+            break;
+          case 'firestoreRead':
+            final collection = inputs['collection']?.toString() ?? '';
+            final document = inputs['document']?.toString() ?? '';
+            if (collection.isEmpty || document.isEmpty) {
+              diagnostics.add('كتلة Firestore تحتاج إلى اسم مجموعة ومعرّف مستند.');
+              break;
+            }
+            imports.add('package:firebase_core/firebase_core.dart');
+            imports.add('package:cloud_firestore/cloud_firestore.dart');
+            isAsync = true;
+            final variable = identifier(inputs['variable'] ?? 'documentData', 'documentData');
+            output.add(
+              '${indent}final $variable = (await FirebaseFirestore.instance.collection(${quote(collection)}).doc(${quote(document)}).get()).data();',
+            );
+            break;
+          case 'returnValue':
+            diagnostics.add(
+              'كتلة returnValue غير مدعومة داخل حدث واجهة.',
+            );
+            break;
+          default:
+            diagnostics.add(
+              'نوع كتلة غير معروف: ${type.isEmpty ? '(فارغ)' : type}.',
+            );
+        }
+      }
+      return output.join('\n');
+    }
+
+    return VisualBlockCompileResult(
+      code: compileList(blocks),
+      imports: Set.unmodifiable(imports),
+      isAsync: isAsync,
+      diagnostics: List.unmodifiable(diagnostics),
+    );
+  }
+}
+)
                     .hasMatch(rawColor)) {
               diagnostics.add(
                 'كتلة تغيير اللون تحتاج إلى عنصر مستهدف ولون HEX صالح.',
