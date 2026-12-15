@@ -55,48 +55,15 @@ class DailyChallengeProgress {
       final date = DateTime.tryParse(raw['completedAt']?.toString() ?? '');
       final dayDate = day is String ? DateTime.tryParse(day) : null;
       if (id is! String || id.trim().isEmpty || day is! String ||
-          !RegExp(r'^\d{4}-\d{2}-\d{2} {
+          !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day) ||
+          dayDate == null || dayDate.toIso8601String().substring(0, 10) != day ||
+          points is! int || points < 0 || date == null) {
         throw const FormatException('بيانات إنجاز غير صالحة.');
       }
       if (!keys.add('$day:$id')) throw const FormatException('إنجاز مكرر في سجل النقاط.');
-      records.add(ChallengeCompletion(challengeId: id, dayKey: day, pointsAwarded: points, completedAt: date));
-    }
-    return DailyChallengeProgress(completions: records);
-  }
-}
-
-class DailyChallengeEngine {
-  const DailyChallengeEngine();
-
-  DailyChallenge forDate(List<DailyChallenge> challenges, DateTime date) {
-    if (challenges.isEmpty) throw ArgumentError('يجب توفير تحدٍ واحد على الأقل.');
-    final ordered = [...challenges]..sort((a, b) => a.id.compareTo(b.id));
-    if (ordered.any((item) => item.id.trim().isEmpty || item.points < 0) ||
-        ordered.map((item) => item.id).toSet().length != ordered.length) {
-      throw const FormatException('قائمة التحديات تحتوي بيانات أو معرّفات غير صالحة.');
-    }
-    final day = DateTime(date.year, date.month, date.day);
-    final index = day.difference(DateTime(2020, 1, 1)).inDays % ordered.length;
-    return ordered[index];
-  }
-
-  DailyChallengeProgress submit({required DailyChallenge challenge, required DateTime now,
-    required bool validationPassed, required DailyChallengeProgress progress}) {
-    if (!validationPassed) return progress;
-    return progress.complete(challenge, now);
-  }
-}
-
-String _dayKey(DateTime date) =>
-    date.year.toString().padLeft(4, '0') + '-' +
-    date.month.toString().padLeft(2, '0') + '-' +
-    date.day.toString().padLeft(2, '0');
-).hasMatch(day) || dayDate == null ||
-          dayDate.toIso8601String().substring(0, 10) != day || points is! int || points < 0 || date == null) {
-        throw const FormatException('بيانات إنجاز غير صالحة.');
-      }
-      if (!keys.add('$day:$id')) throw const FormatException('إنجاز مكرر في سجل النقاط.');
-      records.add(ChallengeCompletion(challengeId: id, dayKey: day, pointsAwarded: points, completedAt: date));
+      records.add(ChallengeCompletion(
+        challengeId: id, dayKey: day, pointsAwarded: points, completedAt: date,
+      ));
     }
     return DailyChallengeProgress(completions: records);
   }
