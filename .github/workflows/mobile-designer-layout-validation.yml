@@ -1,6 +1,15 @@
 name: Mobile Designer and Editor Layout Validation
 
 on:
+  push:
+    branches:
+      - feat/sketchware-json-tree-designer
+    paths:
+      - "lib/features/visual_builder/**"
+      - "lib/core/services/visual_builder_ast.dart"
+      - "test/**"
+      - "pubspec.yaml"
+      - ".github/workflows/mobile-designer-layout-validation.yml"
   pull_request:
     branches:
       - feat/on-demand-language-intelligence
