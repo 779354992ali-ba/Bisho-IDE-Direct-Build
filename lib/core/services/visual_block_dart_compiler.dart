@@ -72,6 +72,9 @@ class VisualBlockDartCompiler {
           case 'showMessage':
             out.add("${indent}ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(${quote(inputs['message'])})));");
             break;
+          case 'showDialog':
+            out.add("${indent}await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text(${quote(inputs['title'])}), content: Text(${quote(inputs['message'])}), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('حسناً'))]));");
+            break;
           case 'navigate':
             final id = (inputs['screenId'] as num?)?.toInt();
             if (id == null || !validScreenIds.contains(id)) {
