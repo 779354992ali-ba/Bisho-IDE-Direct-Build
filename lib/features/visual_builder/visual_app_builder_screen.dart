@@ -908,10 +908,10 @@ $branches
       if(source.contains("package:cloud_firestore/"))'  cloud_firestore: ^6.10.0',
     ].join('\n');
     final firebaseSetup=source.contains('package:firebase_core/')
-        ?'\\nFirebase setup: configure your own Firebase project, add google-services.json and the Google Services Gradle plugin for Android, or GoogleService-Info.plist for iOS. The generated entry point calls Firebase.initializeApp() and reads the native platform configuration.\\n'
+        ?'\nFirebase setup: configure your own Firebase project, add google-services.json and the Google Services Gradle plugin for Android, or GoogleService-Info.plist for iOS. The generated entry point calls Firebase.initializeApp() and reads the native platform configuration.\n'
         :'';
     final cameraSetup=source.contains('package:image_picker/')
-        ?'\\nCamera permissions: add android.permission.CAMERA to the Android manifest and the appropriate camera usage description to iOS Info.plist.\\n'
+        ?'\nCamera permissions: add android.permission.CAMERA to the Android manifest and the appropriate camera usage description to iOS Info.plist.\n'
         :'';
     switch(target){
       case 0:return {
