@@ -2283,11 +2283,23 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'box':box,'key':key,'variable':variable};
       }
     }else if(type=='firebaseSignIn'){
-      final emailVariable=await _requestText(title:'متغير البريد الإلكتروني',initialValue:'email',label:'اسم متغير البريد (لا تكتب البريد نفسه)',confirmLabel:'التالي');
-      if(!mounted||emailVariable==null||emailVariable.isEmpty)return;
-      final passwordVariable=await _requestText(title:'متغير كلمة المرور',initialValue:'password',label:'اسم متغير كلمة المرور (لا تكتب كلمة المرور نفسها)',confirmLabel:'إضافة');
-      if(!mounted||passwordVariable==null||passwordVariable.isEmpty)return;
-      block['inputs']={'emailVariable':emailVariable,'passwordVariable':passwordVariable};
+      final inputNodes=_walkNodes(nodes).where((item)=>item.kind=='input').toList();
+      if(inputNodes.length<2){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أضف حقلي إدخال للبريد وكلمة المرور أولاً.')));
+        return;
+      }
+      final emailNodeId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('اختر حقل البريد الإلكتروني'),
+        children:inputNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList(),
+      ));
+      if(!mounted||emailNodeId==null)return;
+      final passwordNodes=inputNodes.where((item)=>item.id!=emailNodeId).toList();
+      final passwordNodeId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('اختر حقل كلمة المرور'),
+        children:passwordNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList(),
+      ));
+      if(!mounted||passwordNodeId==null)return;
+      block['inputs']={'emailNodeId':emailNodeId,'passwordNodeId':passwordNodeId};
     }else if(type=='firestoreWrite'||type=='firestoreRead'){
       final collection=await _requestText(title:'Firestore',initialValue:'users',label:'اسم المجموعة Collection',confirmLabel:'التالي');
       if(!mounted||collection==null||collection.isEmpty)return;
@@ -2441,7 +2453,7 @@ class MainActivity : ComponentActivity() {
           'playAudio'=>'تشغيل صوت: ${inputs['url']??''}',
           'hiveSave'=>'Hive حفظ: ${inputs['box']??''}/${inputs['key']??''}',
           'hiveRead'=>'Hive قراءة: ${inputs['box']??''}/${inputs['key']??''}',
-          'firebaseSignIn'=>'Firebase دخول باستخدام ${inputs['emailVariable']??'email'}',
+          'firebaseSignIn'=>'Firebase دخول من حقلي ${inputs['emailNodeId']??''} و${inputs['passwordNodeId']??''}',
           'firestoreWrite'=>'Firestore حفظ: ${inputs['collection']??''}',
           'firestoreRead'=>'Firestore قراءة: ${inputs['collection']??''}',
           _=>'كتلة غير معروفة: $type',
