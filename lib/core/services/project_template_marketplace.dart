@@ -39,12 +39,13 @@ class ProjectTemplateMarketplace {
   final int maxFiles, maxBytes;
 
   List<ProjectTemplate> search(Iterable<ProjectTemplate> templates, {
-    String query = '', String? category, bool offlineOnly = false,
+    String query = '', String? category, bool offlineOnly = false, String? appVersion,
   }) {
     final q = query.trim().toLowerCase();
     return List.unmodifiable(templates.where((item) {
       if (category != null && item.category != category) return false;
       if (offlineOnly && !item.offline) return false;
+      if (appVersion != null && !isCompatible(item, appVersion)) return false;
       return q.isEmpty || <String>[item.title, item.description, item.category, ...item.tags]
           .join(' ').toLowerCase().contains(q);
     }));
