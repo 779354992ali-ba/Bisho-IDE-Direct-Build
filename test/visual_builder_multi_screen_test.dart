@@ -725,7 +725,7 @@ void main() {
 
 
   testWidgets('nested container children export recursively to all six targets', (tester) async {
-    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.physicalSize = const Size(1200, 2200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
