@@ -12,18 +12,18 @@ enum ProductFeature {
 
 class FeatureEntitlements {
   const FeatureEntitlements(this.tier);
-
   final SubscriptionTier tier;
 
   bool allows(ProductFeature feature) {
     switch (feature) {
       case ProductFeature.smartCompletion:
+      case ProductFeature.assistantGeneration:
       case ProductFeature.learningCatalog:
+        // Free-tier assistant generation is limited by FeatureUsageQuota.
         return true;
       case ProductFeature.visualBuilder:
       case ProductFeature.multiDevicePreview:
         return tier != SubscriptionTier.free;
-      case ProductFeature.assistantGeneration:
       case ProductFeature.cloudBuild:
         return tier == SubscriptionTier.pro || tier == SubscriptionTier.team;
       case ProductFeature.teamSharing:
