@@ -92,7 +92,7 @@ class SafAutomaticBackupAdapter implements AutomaticBackupAdapter {
     if (retentionCount < 1) throw ArgumentError.value(retentionCount);
     final repositoryUri = await _ensureRepository();
     final current = await _readCatalog();
-    final keepCount = retentionCount.clamp(1, ProjectBackupRepository.maxSnapshots);
+    final keepCount = retentionCount.clamp(1, ProjectBackupRepository.maxSnapshots).toInt();
     final retained = current.take(keepCount).toList();
     final expired = <ProjectBackupSnapshot>[
       ..._expiredAfterWrite,
