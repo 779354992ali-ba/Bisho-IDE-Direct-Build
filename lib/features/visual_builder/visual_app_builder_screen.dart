@@ -480,11 +480,51 @@ button,input{font:inherit}img{display:block}
 ''';
   }
 
+  String _swiftTreeNode(_Node n){
+    final t=_swiftEsc(n.text), fg=_hex(n.color), bg=_hex(n.background);
+    if(const {'column','row','container'}.contains(n.kind)){
+      final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا").foregroundColor(.secondary)' : n.children.map(_swiftTreeNode).join(', ');
+      final stack=n.kind=='row' ? 'HStack(alignment: .center, spacing: ${n.spacing}) { ${children} }' : 'VStack(alignment: .leading, spacing: ${n.spacing}) { ${children} }';
+      if(n.kind=='container') return '${stack}.padding(${n.padding}).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "${bg}").opacity(0.10)).overlay(RoundedRectangle(cornerRadius: ${n.radius}).stroke(Color(hex: "#93C5FD"), style: StrokeStyle(lineWidth: 1, dash: [5, 3]))).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+      return '${stack}.padding(${n.padding})';
+    }
+    switch(n.kind){
+      case 'heading': return 'Text("${t}").font(.system(size: ${n.size}, weight: .bold)).foregroundColor(Color(hex: "${fg}")).padding(${n.padding})';
+      case 'text': return 'Text("${t}").foregroundColor(Color(hex: "${fg}")).padding(${n.padding})';
+      case 'button': return 'Button("${t}") { }.buttonStyle(.borderedProminent).tint(Color(hex: "${bg}")).padding(${n.padding})';
+      case 'input': return 'TextField("${t}", text: .constant("")).textFieldStyle(.roundedBorder).padding(${n.padding})';
+      case 'divider': return 'Divider().padding(.vertical, ${n.spacing})';
+      case 'spacer': return 'Color.clear.frame(height: 18)';
+      default: return 'Text("${t}").padding(${n.padding}).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "${bg}").opacity(0.12))';
+    }
+  }
+
+  String _composeTreeNode(_Node n){
+    final t=_kotlinEsc(n.text);
+    final fg='0xFF${n.color.toRadixString(16).substring(2).toUpperCase()}';
+    final bg='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
+    if(const {'column','row','container'}.contains(n.kind)){
+      final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا", color = Color(0xFF64748B))' : n.children.map(_composeTreeNode).join('\n');
+      final stack=n.kind=='row' ? 'Row(horizontalArrangement = Arrangement.spacedBy(${n.spacing}.dp), verticalAlignment = Alignment.CenterVertically) { ${children} }' : 'Column(verticalArrangement = Arrangement.spacedBy(${n.spacing}.dp), horizontalAlignment = Alignment.Start) { ${children} }';
+      if(n.kind=='container') return 'Card(modifier = Modifier.fillMaxWidth().padding(${n.padding}.dp), shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color(${bg}).copy(alpha = 0.10f))) { ${stack} }';
+      return stack;
+    }
+    switch(n.kind){
+      case 'heading': return 'Text("${t}", modifier = Modifier.padding(${n.padding}.dp), style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color(${fg})))';
+      case 'text': return 'Text("${t}", modifier = Modifier.padding(${n.padding}.dp), style = TextStyle(fontSize = ${n.size}.sp, color = Color(${fg})))';
+      case 'button': return 'Button(onClick = { }, modifier = Modifier.padding(${n.padding}.dp)) { Text("${t}") }';
+      case 'input': return 'OutlinedTextField(value = "", onValueChange = { }, label = { Text("${t}") })';
+      case 'divider': return 'HorizontalDivider(modifier = Modifier.padding(vertical = ${n.spacing}.dp))';
+      case 'spacer': return 'Spacer(modifier = Modifier.height(18.dp))';
+      default: return 'Text("${t}", modifier = Modifier.fillMaxWidth().padding(${n.padding}.dp), color = Color(${fg}))';
+    }
+  }
   String _swiftCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
       final inputState=page.nodes.where((n)=>n.kind=='input').map((n)=>'    @State private var input${n.id} = ""').join('\n');
       final body=page.nodes.map((n){
+        if(const {'column','row','container'}.contains(n.kind)) return '            '+_swiftTreeNode(n);
         final t=_swiftEsc(n.text), color=_hex(n.color), bg=_hex(n.background);
         final font=_swiftEsc(n.fontFamily);
         String element;
@@ -597,6 +637,7 @@ $screenCode
       .map((n)=>'    var input${n.id} by remember { mutableStateOf("") }').join('\n');
     final branches=all.map((page){
       final body=page.nodes.map((n){
+        if(const {'column','row','container'}.contains(n.kind)) return '            '+_composeTreeNode(n);
         final text=_kotlinEsc(n.text);
         final color='0xFF${n.color.toRadixString(16).substring(2).toUpperCase()}';
         final background='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
