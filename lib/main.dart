@@ -6916,7 +6916,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Widget buildExplorer() {
     final screenWidth = MediaQuery.of(context).size.width;
-    final explorerWidth = screenWidth < 380 ? 224.0 : screenWidth < 600 ? 260.0 : 304.0;
+    final explorerWidth = screenWidth < 600 ? (screenWidth * 0.42).clamp(148.0, 184.0).toDouble() : screenWidth < 900 ? 248.0 : 304.0;
     return SizedBox(
       width: explorerVisible ? explorerWidth : 58.0,
       child: Material(
@@ -12759,7 +12759,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                       ),
                     ),
                   )),
-                  if (_showMinimap) _buildMinimap(tab),
+                  if (_showMinimap && MediaQuery.sizeOf(context).width >= 600) _buildMinimap(tab),
                  ]),
                 ),
               ),
