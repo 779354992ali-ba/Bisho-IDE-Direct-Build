@@ -29,9 +29,13 @@ class ProjectTemplateInstaller {
   Future<ProjectTemplateInstallResult> install({
     required ProjectTemplate template,
     required String projectName,
+    required String appVersion,
     required ProjectTemplateInstallAdapter adapter,
   }) async {
     marketplace.validate(template);
+    if (!marketplace.isCompatible(template, appVersion)) {
+      throw const FormatException('هذا القالب يتطلب إصداراً أحدث من Bisho IDE.');
+    }
     final safeName = projectName.trim();
     if (safeName.isEmpty || safeName == '.' || safeName == '..' ||
         safeName.contains('/') || safeName.contains(r'\')) {
