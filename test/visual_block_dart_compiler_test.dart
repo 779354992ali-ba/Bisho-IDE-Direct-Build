@@ -159,6 +159,15 @@ void main() {
     expect(result.code, contains('body:'));
   });
 
+  test('rejects visual blocks that reference deleted widgets', () {
+    final result = compiler.compile([
+      {'id': 'text', 'type': 'setText', 'inputs': {'targetNodeId': 99, 'text': 'Hi'}},
+      {'id': 'auth', 'type': 'firebaseSignIn', 'inputs': {'emailNodeId': 1, 'passwordNodeId': 99}},
+    ], validScreenIds: {}, validNodeIds: {1, 2});
+    expect(result.isValid, isFalse);
+    expect(result.diagnostics, hasLength(2));
+  });
+
   test('reports invalid navigation and blocks not yet wired to widget state', () {
     final result = compiler.compile([
       {'id': 'nav', 'type': 'navigate', 'inputs': {'screenId': 99}},
