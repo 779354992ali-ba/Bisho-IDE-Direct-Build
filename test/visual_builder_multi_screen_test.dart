@@ -806,9 +806,9 @@ void main() {
             {
               'schemaVersion': 1,
               'id': 900,
-              'type': 'card',
+              'type': 'listView',
               'properties': {
-                'text': 'بطاقة محفوظة',
+                'text': '',
                 'color': 0xFF1F2937,
                 'background': 0xFF2563EB,
                 'padding': 12,
@@ -820,25 +820,41 @@ void main() {
                 {
                   'schemaVersion': 1,
                   'id': 901,
-                  'type': 'button',
+                  'type': 'card',
                   'properties': {
-                    'text': 'زر المكوّن المحفوظ',
-                    'color': 0xFFFFFFFF,
+                    'text': 'بطاقة محفوظة',
+                    'color': 0xFF1F2937,
                     'background': 0xFF2563EB,
                     'padding': 12,
                     'spacing': 6,
                     'alignment': 'stretch',
                   },
-                  'events': {
-                    '__visualBlocks_onPressed': jsonEncode([
-                      {
-                        'id': 'saved-message',
-                        'type': 'showMessage',
-                        'inputs': {'message': 'تم الحفاظ على الحدث'},
+                  'events': {},
+                  'children': [
+                    {
+                      'schemaVersion': 1,
+                      'id': 902,
+                      'type': 'button',
+                      'properties': {
+                        'text': 'زر المكوّن المحفوظ',
+                        'color': 0xFFFFFFFF,
+                        'background': 0xFF2563EB,
+                        'padding': 12,
+                        'spacing': 6,
+                        'alignment': 'stretch',
                       },
-                    ]),
-                  },
-                  'children': [],
+                      'events': {
+                        '__visualBlocks_onPressed': jsonEncode([
+                          {
+                            'id': 'saved-message',
+                            'type': 'showMessage',
+                            'inputs': {'message': 'تم الحفاظ على الحدث'},
+                          },
+                        ]),
+                      },
+                      'children': [],
+                    },
+                  ],
                 },
               ],
             },
