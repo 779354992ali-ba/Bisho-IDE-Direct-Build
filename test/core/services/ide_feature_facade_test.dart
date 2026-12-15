@@ -19,9 +19,19 @@ void main() {
     expect(readiness.readyForDistribution, isFalse);
   });
 
-  test('blocks unavailable generation on free tier after quota', () {
+  test('free tier can generate within its configured quota', () {
     final facade = IdeFeatureFacade(tier: SubscriptionTier.free);
+    expect(facade.canUse(ProductFeature.assistantGeneration), isTrue);
+    for (var i = 0; i < 5; i++) {
+      expect(facade.generateProject('demo').isValid, isTrue);
+    }
+    expect(facade.quota.used(ProductFeature.assistantGeneration), 5);
     expect(() => facade.generateProject('demo'), throwsStateError);
-    expect(facade.canUse(ProductFeature.assistantGeneration), isFalse);
+  });
+
+  test('invalid generation requests do not consume quota', () {
+    final facade = IdeFeatureFacade(tier: SubscriptionTier.free);
+    expect(() => facade.generateProject('   '), throwsArgumentError);
+    expect(facade.quota.used(ProductFeature.assistantGeneration), 0);
   });
 }
