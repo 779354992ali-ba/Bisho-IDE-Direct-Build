@@ -159,6 +159,18 @@ void main() {
     expect(result.code, contains('body:'));
   });
 
+  test('rejects invalid Firestore JSON payloads before export', () {
+    final result = compiler.compile([
+      {'id': 'write', 'type': 'firestoreWrite', 'inputs': {
+        'collection': 'users',
+        'document': 'user1',
+        'json': '{invalid json}',
+      }},
+    ], validScreenIds: {});
+    expect(result.isValid, isFalse);
+    expect(result.diagnostics, contains('صيغة JSON في كتلة Firestore غير صالحة.'));
+  });
+
   test('rejects visual blocks that reference deleted widgets', () {
     final result = compiler.compile([
       {'id': 'text', 'type': 'setText', 'inputs': {'targetNodeId': 99, 'text': 'Hi'}},
