@@ -1317,7 +1317,33 @@ class MainActivity : ComponentActivity() {
     });
   }
 
+  void _moveExistingNodeBefore(int movingId,int targetId){
+    final source=_siblingsForNode(movingId);
+    final targetSource=_siblingsForNode(targetId);
+    if(source==null||!identical(source,targetSource)||movingId==targetId)return;
+    final from=source.indexWhere((node)=>node.id==movingId);
+    if(from<0)return;
+    _snapshot();
+    setState(()=>{
+      final moving=source.removeAt(from);
+      final targetIndex=source.indexWhere((node)=>node.id==targetId);
+      if(targetIndex>=0)source.insert(targetIndex,moving);
+      else source.add(moving);
+    });
+  }
+  Widget _previewNestedDropTarget(_Node child,List<_Node> siblings){
+    return DragTarget<int>(
+      onWillAcceptWithDetails:(details)=>details.data!=child.id&&identical(_siblingsForNode(details.data),siblings),
+      onAcceptWithDetails:(details)=>_moveExistingNodeBefore(details.data,child.id),
+      builder:(context,candidates,rejected)=>AnimatedContainer(
+        duration:const Duration(milliseconds:100),
+        decoration:BoxDecoration(border:Border(top:BorderSide(color:candidates.isNotEmpty?const Color(0xFF2563EB):Colors.transparent,width:candidates.isNotEmpty?3:0))),
+        child:_previewTreeNode(child),
+      ),
+    );
+  }
   Widget _previewTreeNode(_Node n,{int? index,bool root=false}){
+
     final active=n.id==selectedId||selectedIds.contains(n.id);
     Widget content;
     if(const {'column','row','container'}.contains(n.kind)){
@@ -1330,7 +1356,7 @@ class MainActivity : ComponentActivity() {
             decoration:BoxDecoration(border:Border.all(color:const Color(0xFF60A5FA)),borderRadius:BorderRadius.circular(7),color:const Color(0xFFEFF6FF)),
             child:const Text('أفلت عنصراً هنا',style:TextStyle(color:Color(0xFF2563EB),fontSize:10)),
           )]
-        : children.map((child)=>_previewTreeNode(child)).toList();
+        : children.map((child)=>_previewNestedDropTarget(child,children)).toList();
       if(n.kind=='card'&&n.text.trim().isNotEmpty){
         rendered.insert(0,Text(n.text,style:TextStyle(color:Color(n.color),fontSize:n.size,fontFamily:n.fontFamily)));
       }
