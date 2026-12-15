@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -788,6 +789,81 @@ void main() {
       expect(result.source, contains(target.$3), reason: 'Missing nested child in ${target.$1}');
 
     }
+  });
+
+
+  testWidgets('reusable component insertion preserves nested children and event blocks', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_widgets': jsonEncode([
+        {
+          'name': 'بطاقة مركبة',
+          'nodes': [
+            {
+              'schemaVersion': 1,
+              'id': 900,
+              'type': 'column',
+              'properties': {
+                'text': '',
+                'color': 0xFF1F2937,
+                'background': 0xFF2563EB,
+                'padding': 12,
+                'spacing': 6,
+                'alignment': 'stretch',
+              },
+              'events': {},
+              'children': [
+                {
+                  'schemaVersion': 1,
+                  'id': 901,
+                  'type': 'button',
+                  'properties': {
+                    'text': 'زر المكوّن المحفوظ',
+                    'color': 0xFFFFFFFF,
+                    'background': 0xFF2563EB,
+                    'padding': 12,
+                    'spacing': 6,
+                    'alignment': 'stretch',
+                  },
+                  'events': {
+                    '__visualBlocks_onPressed': jsonEncode([
+                      {
+                        'id': 'saved-message',
+                        'type': 'showMessage',
+                        'inputs': {'message': 'تم الحفاظ على الحدث'},
+                      },
+                    ]),
+                  },
+                  'children': [],
+                },
+              ],
+            },
+          ],
+        },
+      ]),
+    });
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+
+    await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بطاقة مركبة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('زر المكوّن المحفوظ'), findsOneWidget);
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('زر المكوّن المحفوظ'));
+    expect(exported!.source, contains('تم الحفاظ على الحدث'));
   });
 
 }
