@@ -194,7 +194,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _canAcceptExistingNode(int movingId,_Node target){
     if(movingId==target.id)return false;
     final moving=_findNodeById(movingId);
-    if(moving==null||!const {'column','row','container'}.contains(target.kind))return false;
+    if(moving==null||!const {'column','row','container','card'}.contains(target.kind))return false;
     return !_treeContainsId(moving,target.id);
   }
   void _moveExistingNodeInto(int movingId,_Node target){
@@ -337,7 +337,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
-      case 'card':return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text(_visualText[${n.id}] ?? '$t', style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'card': {
+        final cardChildren=<String>[];
+        if(n.text.trim().isNotEmpty){cardChildren.add("Text(_visualText[${n.id}] ?? '$t', style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])),");}
+        cardChildren.addAll(n.children.map(_flutterNode));
+        final cardBody=cardChildren.isEmpty?'const SizedBox.shrink()':'Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [${cardChildren.join('\\n')}])';
+        return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: $cardBody)),";
+      };
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
@@ -408,7 +414,7 @@ $screenCode
     final align=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
     final wrapper='display:flex;justify-content:$align;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap 0';
     final common='box-sizing:border-box;max-width:100%;width:$width';
-    if(const {'column','row','container'}.contains(n.kind)){
+    if(const {'column','row','container','card'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : n.children.map((child)=>_webNode(child,exportPages:exportPages)).join('');
@@ -1343,7 +1349,7 @@ class MainActivity : ComponentActivity() {
               width:n.width>0?n.width:null,
               padding:EdgeInsets.all(n.padding),
               decoration:BoxDecoration(
-                color:n.kind=='container'?Color(n.background):const Color(0xFFF8FAFC),
+                color:n.kind=='container'||n.kind=='card'?Color(n.background):const Color(0xFFF8FAFC),
                 border:Border.all(color:border,width:isHovering?2.5:1),
                 borderRadius:BorderRadius.circular(n.radius),
                 boxShadow:isHovering?const [BoxShadow(color:Color(0x553B82F6),blurRadius:9,spreadRadius:1)]:const [],
