@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/on-demand-language-intelligence
+      - fix/lsp-arm64-native-runner
     paths:
       - "android/**"
       - "lib/core/services/lsp_workspace_edit_*.dart"
