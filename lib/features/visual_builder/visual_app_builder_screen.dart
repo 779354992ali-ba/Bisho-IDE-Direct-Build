@@ -1935,6 +1935,42 @@ class MainActivity : ComponentActivity() {
       ));
       if(!mounted||pageId==null)return;
       block['inputs']={'screenId':pageId};
+    }else if(type=='setVariable'){
+      final name=await _requestText(title:'إنشاء متغير',initialValue:'counter',label:'اسم المتغير',confirmLabel:'التالي');
+      if(!mounted||name==null||name.isEmpty)return;
+      final expression=await _requestText(title:'قيمة المتغير',initialValue:'0',label:'قيمة Dart أو نص',confirmLabel:'إضافة');
+      if(!mounted||expression==null)return;
+      block['inputs']={'name':name,'expression':expression};
+    }else if(type=='ifElse'){
+      final condition=await _requestText(title:'شرط If / Else',initialValue:'true',label:'تعبير Dart منطقي',confirmLabel:'التالي');
+      if(!mounted||condition==null||condition.isEmpty)return;
+      final message=await _requestText(title:'إجراء عند تحقق الشرط',initialValue:'الشرط تحقق',label:'رسالة فرع If',confirmLabel:'إضافة');
+      if(!mounted||message==null)return;
+      block['inputs']={'expression':condition};
+      block['children']=[{'id':'${block['id']}-child','type':'showMessage','inputs':{'message':message}}];
+    }else if(type=='loop'){
+      final rawCount=await _requestText(title:'حلقة تكرار',initialValue:'3',label:'عدد التكرارات (0 - 10000)',confirmLabel:'التالي');
+      if(!mounted||rawCount==null)return;
+      final count=int.tryParse(rawCount);
+      if(count==null||count<0||count>10000){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل عدداً بين 0 و10000.')));return;}
+      final message=await _requestText(title:'محتوى الحلقة',initialValue:'التكرار يعمل',label:'رسالة داخل الحلقة',confirmLabel:'إضافة');
+      if(!mounted||message==null)return;
+      block['inputs']={'count':count,'index':'index_${node.id}'};
+      block['children']=[{'id':'${block['id']}-child','type':'showMessage','inputs':{'message':message}}];
+    }else if(type=='httpRequest'){
+      final url=await _requestText(title:'طلب HTTP',initialValue:'https://example.com/api',label:'رابط API',confirmLabel:'إضافة');
+      if(!mounted||url==null||url.isEmpty)return;
+      block['inputs']={'url':url,'method':'GET','responseVariable':'response_${node.id}'};
+    }else if(type=='saveLocal'||type=='readLocal'){
+      final key=await _requestText(title:type=='saveLocal'?'حفظ محلي':'قراءة محلية',initialValue:'user_value',label:'مفتاح التخزين',confirmLabel:'التالي');
+      if(!mounted||key==null||key.isEmpty)return;
+      if(type=='saveLocal'){
+        final value=await _requestText(title:'قيمة التخزين',initialValue:'hello',label:'النص المراد حفظه',confirmLabel:'إضافة');
+        if(!mounted||value==null)return;
+        block['inputs']={'key':key,'value':value};
+      }else{
+        block['inputs']={'key':key,'variable':'saved_${node.id}'};
+      }
     }
     final blocks=_visualBlocks(node,'onPressed')..add(block);
     _snapshot();
@@ -1993,20 +2029,36 @@ class MainActivity : ComponentActivity() {
       const Text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
       Wrap(spacing:7,runSpacing:7,children:[
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showMessage'),icon:const Icon(Icons.message_outlined,size:16),label:const Text('عرض رسالة')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'navigate'),icon:const Icon(Icons.navigation_outlined,size:16),label:const Text('انتقال لشاشة')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showMessage'),icon:const Icon(Icons.message_outlined,size:16),label:const Text('رسالة')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'navigate'),icon:const Icon(Icons.navigation_outlined,size:16),label:const Text('انتقال')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setVariable'),icon:const Icon(Icons.data_object,size:16),label:const Text('متغير')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'ifElse'),icon:const Icon(Icons.call_split,size:16),label:const Text('شرط')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'loop'),icon:const Icon(Icons.repeat,size:16),label:const Text('تكرار')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'httpRequest'),icon:const Icon(Icons.cloud_outlined,size:16),label:const Text('HTTP')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'saveLocal'),icon:const Icon(Icons.save_outlined,size:16),label:const Text('حفظ')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'readLocal'),icon:const Icon(Icons.folder_open,size:16),label:const Text('قراءة')),
       ]),
       const SizedBox(height:8),
       ..._visualBlocks(node,'onPressed').asMap().entries.map((entry){
         final block=entry.value;
         final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
-        final isMessage=block['type']=='showMessage';
+        final type=block['type']?.toString()??'unknown';
         final matchingPages=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt());
         final page=matchingPages.isEmpty?null:matchingPages.first;
-        final label=isMessage?'اعرض رسالة: ${inputs['message']??''}':'انتقل إلى: ${page?.title??'شاشة غير موجودة'}';
+        final label=switch(type){
+          'showMessage'=>'رسالة: ${inputs['message']??''}',
+          'navigate'=>'انتقال إلى: ${page?.title??'شاشة غير موجودة'}',
+          'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
+          'ifElse'=>'إذا ${inputs['expression']??''}',
+          'loop'=>'تكرار ${inputs['count']??0} مرة',
+          'httpRequest'=>'طلب ${inputs['method']??'GET'}: ${inputs['url']??''}',
+          'saveLocal'=>'حفظ: ${inputs['key']??''}',
+          'readLocal'=>'قراءة: ${inputs['key']??''}',
+          _=>'كتلة غير معروفة: $type',
+        };
         return Card(color:const Color(0xFF1E293B),child:ListTile(
           dense:true,
-          leading:Icon(isMessage?Icons.message_outlined:Icons.navigation_outlined,color:cyan),
+          leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
           subtitle:Text('كتلة ${entry.key+1} · onPressed',style:const TextStyle(color:Colors.white54,fontSize:10)),
           trailing:IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(node,entry.key),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
