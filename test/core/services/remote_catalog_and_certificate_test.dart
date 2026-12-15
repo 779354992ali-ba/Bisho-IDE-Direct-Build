@@ -57,10 +57,11 @@ void main() {
     ));
     final store = LocalFeatureStore();
     final service = RemoteTemplateCatalogService(store: store, client: client);
-    await expectLater(
-      service.load(catalogUri: Uri.parse('http://example.test/catalog.json'), allowNetwork: true),
-      throwsFormatException,
+    final rejected = await service.load(
+      catalogUri: Uri.parse('http://example.test/catalog.json'), allowNetwork: true,
     );
+    expect(rejected.updatedFromNetwork, isFalse);
+    expect(rejected.updateError, contains('HTTPS'));
     final result = await service.load(
       catalogUri: Uri.parse('https://example.test/catalog.json'), allowNetwork: true,
     );
