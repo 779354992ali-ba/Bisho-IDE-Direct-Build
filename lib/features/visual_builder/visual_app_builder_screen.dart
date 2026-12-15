@@ -2346,6 +2346,16 @@ class MainActivity : ComponentActivity() {
     blocks.insert(next,moving);
     setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
   }
+  void _reorderVisualBlock(_Node node,int oldIndex,int newIndex,{String eventName='onPressed'}){
+    final blocks=_visualBlocks(node,eventName);
+    if(oldIndex<0||oldIndex>=blocks.length)return;
+    if(newIndex>oldIndex)newIndex--;
+    if(newIndex<0||newIndex>=blocks.length)return;
+    _snapshot();
+    final moving=blocks.removeAt(oldIndex);
+    blocks.insert(newIndex,moving);
+    setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
+  }
   String _visualBlockDart(Map<String,dynamic> block){
     final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
     switch(block['type']){
@@ -2429,8 +2439,15 @@ class MainActivity : ComponentActivity() {
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'firestoreRead',eventName:_activeEventName),icon:const Icon(Icons.cloud_download_outlined,size:16),label:const Text('Firestore قراءة')),
       ]),
       const SizedBox(height:8),
-      ..._visualBlocks(node,_activeEventName).asMap().entries.map((entry){
-        final block=entry.value;
+      ConstrainedBox(
+        constraints:const BoxConstraints(maxHeight:260),
+        child:ReorderableListView.builder(
+          shrinkWrap:true,
+          physics:const NeverScrollableScrollPhysics(),
+          itemCount:_visualBlocks(node,_activeEventName).length,
+          onReorder:(oldIndex,newIndex)=>_reorderVisualBlock(node,oldIndex,newIndex,eventName:_activeEventName),
+          itemBuilder:(context,index){
+        final block=_visualBlocks(node,_activeEventName)[index];
         final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
         final type=block['type']?.toString()??'unknown';
         final matchingPages=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt());
@@ -2459,18 +2476,20 @@ class MainActivity : ComponentActivity() {
           'firestoreRead'=>'Firestore قراءة: ${inputs['collection']??''}',
           _=>'كتلة غير معروفة: $type',
         };
-        return Card(color:const Color(0xFF1E293B),child:ListTile(
+        return Card(key:ValueKey(block['id']??'block-$index'),color:const Color(0xFF1E293B),child:ListTile(
           dense:true,
           leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'showDialog'=>Icons.chat_bubble_outline,'callFunction'=>Icons.functions,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,'openUrl'=>Icons.open_in_new,'pickFile'=>Icons.attach_file,'pickImage'=>Icons.camera_alt_outlined,'playAudio'=>Icons.volume_up_outlined,'hiveSave'=>Icons.storage,'hiveRead'=>Icons.storage_outlined,'firebaseSignIn'=>Icons.verified_user_outlined,'firestoreWrite'=>Icons.cloud_upload_outlined,'firestoreRead'=>Icons.cloud_download_outlined,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
-          subtitle:Text('كتلة ${entry.key+1} · $_activeEventName',style:const TextStyle(color:Colors.white54,fontSize:10)),
+          subtitle:Text('كتلة ${index+1} · $_activeEventName',style:const TextStyle(color:Colors.white54,fontSize:10)),
           trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-            IconButton(tooltip:'تحريك لأعلى',onPressed:entry.key==0?null:()=>_moveVisualBlock(node,entry.key,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
-            IconButton(tooltip:'تحريك لأسفل',onPressed:entry.key==_visualBlocks(node,_activeEventName).length-1?null:()=>_moveVisualBlock(node,entry.key,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18)),
-            IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(node,entry.key,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
+            IconButton(tooltip:'تحريك لأعلى',onPressed:index==0?null:()=>_moveVisualBlock(node,index,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
+            IconButton(tooltip:'تحريك لأسفل',onPressed:index==_visualBlocks(node,_activeEventName).length-1?null:()=>_moveVisualBlock(node,index,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18)),
+            IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(node,index,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
           ]),
         ));
-      }),
+          },
+        ),
+      ),
       ],
     ],
   );
