@@ -122,13 +122,31 @@ jobs:
 
           # Hosted runner images can contain a partially provisioned NDK directory.
           # Gradle accepts the directory name but fails later when source.properties is absent.
-          if [ ! -s "$NDK_DIR/source.properties" ]; then
+          if [ ! -s "$NDK_DIR/source.properties" ] || ! grep -q "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties" 2>/dev/null; then
             echo "Repairing incomplete NDK $NDK_VERSION at $NDK_DIR"
             rm -rf "$NDK_DIR"
             # sdkmanager may close stdin as soon as it has enough license input;
             # with pipefail, the resulting yes/SIGPIPE must not abort provisioning.
             yes | "$SDKMANAGER" --licenses >/dev/null || true
-            "$SDKMANAGER" --install "ndk;$NDK_VERSION"
+
+            # Hosted SDK mirrors occasionally return a truncated NDK ZIP. Retry
+            # from a clean destination instead of failing the entire validation job.
+            installed=0
+            for attempt in 1 2 3; do
+              rm -rf "$NDK_DIR"
+              echo "Installing NDK $NDK_VERSION (attempt $attempt/3)"
+              if "$SDKMANAGER" --install "ndk;$NDK_VERSION" &&
+                 [ -s "$NDK_DIR/source.properties" ] &&
+                 grep -q "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties" &&
+                 [ -x "$NDK_DIR/ndk-build" ]; then
+                installed=1
+                break
+              fi
+              echo "NDK installation attempt $attempt failed; clearing partial install before retry."
+              rm -rf "$NDK_DIR"
+              sleep $((attempt * 15))
+            done
+            test "$installed" -eq 1
           fi
 
           test -s "$NDK_DIR/source.properties"

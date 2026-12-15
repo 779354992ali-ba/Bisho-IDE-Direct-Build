@@ -4,11 +4,15 @@ on:
   push:
     branches:
       - feat/on-demand-language-intelligence
+      - fix/lsp-arm64-native-runner
     paths:
       - "android/**"
       - "lib/core/services/lsp_workspace_edit_*.dart"
       - "test/core/services/lsp_workspace_edit_*.dart"
       - ".github/workflows/lsp-android-proot-integration.yml"
+  pull_request:
+    branches:
+      - feat/on-demand-language-intelligence
   workflow_dispatch:
 
 permissions:
@@ -20,9 +24,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  android-proot-lsp:
+  build-instrumentation-apks:
+    name: Build Android instrumentation APKs on x86_64
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -72,28 +77,82 @@ jobs:
           readelf -lW android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -F "/system/bin/linker64"
           echo "REUSED_VERIFIED_PROOT_WITHOUT_REBUILD"
 
-      - name: Install Alpine, Node runtime and real TypeScript LSP; exercise JSON-RPC in PRoot
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 30
-          target: google_apis
-          arch: arm64-v8a
-          profile: pixel_2
-          cores: 2
-          ram-size: 4096M
-          heap-size: 1024M
-          emulator-boot-timeout: 900
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics
-          script: |
-            set -euo pipefail
-            adb shell df -h /data
-            cd android
-            ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+      - name: Build app and instrumentation APKs
+        working-directory: android
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace
 
-      - name: Capture emulator diagnostics on failure
+      - name: Verify and stage instrumentation APK artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_APK=build/app/outputs/flutter-apk/app-debug.apk
+          TEST_APK=build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          test -s "$APP_APK"
+          test -s "$TEST_APK"
+          mkdir -p build/lsp-android-test-apks
+          cp "$APP_APK" build/lsp-android-test-apks/app-debug.apk
+          cp "$TEST_APK" build/lsp-android-test-apks/app-debug-androidTest.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APP_APK" | grep -F "package: name='com.bisho.myapp.test'"
+          "$AAPT" dump badging "$TEST_APK" | grep -F "package:"
+          echo "BISHO_ANDROID_INSTRUMENTATION_APKS_READY"
+
+      - name: Upload app and instrumentation APKs
+        uses: actions/upload-artifact@v6
+        with:
+          name: bisho-lsp-android-instrumentation-apks
+          path: build/lsp-android-test-apks/*.apk
+          if-no-files-found: error
+          retention-days: 2
+
+  android-proot-lsp:
+    name: Run Android ARM64 PRoot integration on attached device
+    if: github.event_name == 'workflow_dispatch'
+    needs: build-instrumentation-apks
+    runs-on: [self-hosted, linux, ARM64, android-device]
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download Android instrumentation APKs
+        uses: actions/download-artifact@v7
+        with:
+          name: bisho-lsp-android-instrumentation-apks
+          path: build/lsp-android-test-apks
+
+      - name: Verify attached physical Android ARM64 device
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb start-server
+          adb wait-for-device
+          adb devices -l
+          ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+          SDK="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+          echo "Connected device ABI=$ABI SDK=$SDK"
+          test "$ABI" = "arm64-v8a"
+          test "$SDK" -ge 30
+
+      - name: Install app and run real PRoot LSP plus SAF instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb install -r build/lsp-android-test-apks/app-debug.apk
+          adb install -r build/lsp-android-test-apks/app-debug-androidTest.apk
+          adb shell pm list instrumentation
+          INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\r' | awk '/AndroidJUnitRunner/ { sub(/^instrumentation:/, ""); sub(/ .*/, ""); print; exit }')"
+          test -n "$INSTRUMENTATION"
+          echo "Running on physical ARM64 device: $INSTRUMENTATION"
+          adb shell am instrument -w -r "$INSTRUMENTATION"
+
+      - name: Capture physical device diagnostics on failure
         if: failure()
         shell: bash
         run: |
@@ -105,9 +164,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: lsp-android-proot-integration-diagnostics
-          path: |
-            ${{ runner.temp }}/lsp-android-proot-logcat.txt
-            android/app/build/outputs/androidTest-results/
-            android/app/build/reports/androidTests/
+          path: ${{ runner.temp }}/lsp-android-proot-logcat.txt
           if-no-files-found: ignore
           retention-days: 7
