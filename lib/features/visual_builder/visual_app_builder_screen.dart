@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -1415,11 +1416,121 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  VisualAstNode _toAstNode(_Node node) {
+    final type = switch (node.kind) {
+      'heading' || 'text' => VisualAstNodeType.text,
+      'button' => VisualAstNodeType.button,
+      'image' => VisualAstNodeType.image,
+      'card' => VisualAstNodeType.card,
+      'input' => VisualAstNodeType.textField,
+      'icon' => VisualAstNodeType.icon,
+      'divider' => VisualAstNodeType.divider,
+      'spacer' => VisualAstNodeType.spacer,
+      'row' => VisualAstNodeType.row,
+      'column' => VisualAstNodeType.column,
+      'container' => VisualAstNodeType.container,
+      _ => VisualAstNodeType.custom,
+    };
+    final properties = <String, Object?>{
+      'legacyKind': node.kind,
+      'text': node.text,
+      'color': node.color,
+      'background': node.background,
+      'size': node.size,
+      'padding': node.padding,
+      'radius': node.radius,
+      'height': node.height,
+      'width': node.width,
+      'spacing': node.spacing,
+      'alignment': node.alignment,
+      'fontFamily': node.fontFamily,
+      'actionTargetPageId': node.actionTargetPageId,
+    };
+    return VisualAstNode(
+      id: node.id.toString(),
+      type: type,
+      properties: properties,
+      children: node.children.map(_toAstNode).toList(),
+      events: node.events.entries.map((entry) => VisualAstEvent(
+        id: 'event-${node.id}-${entry.key}',
+        name: entry.key,
+        trigger: entry.key,
+        blocks: [
+          VisualAstBlock(
+            id: 'source-${node.id}-${entry.key}',
+            type: VisualAstBlockType.callFunction,
+            inputs: {'source': entry.value, 'language': 'dart'},
+          ),
+        ],
+      )).toList(),
+    );
+  }
+
+  Map<String, dynamic> _fromAstNode(VisualAstNode node) {
+    final properties = Map<String, Object?>.from(node.properties);
+    final events = <String, String>{};
+    for (final event in node.events) {
+      if (event.blocks.isNotEmpty) {
+        final source = event.blocks.first.inputs['source'];
+        if (source is String) events[event.name] = source;
+      }
+    }
+    return {
+      'id': int.tryParse(node.id) ?? 0,
+      'type': properties['legacyKind']?.toString() ?? switch (node.type) {
+        VisualAstNodeType.text => 'text',
+        VisualAstNodeType.button => 'button',
+        VisualAstNodeType.image => 'image',
+        VisualAstNodeType.icon => 'icon',
+        VisualAstNodeType.card => 'card',
+        VisualAstNodeType.textField => 'input',
+        VisualAstNodeType.row => 'row',
+        VisualAstNodeType.column => 'column',
+        VisualAstNodeType.container => 'container',
+        VisualAstNodeType.divider => 'divider',
+        VisualAstNodeType.spacer => 'spacer',
+        _ => 'container',
+      },
+      'properties': properties,
+      'events': events,
+      'children': node.children.map(_fromAstNode).toList(),
+    };
+  }
+
+  VisualBuilderAst _buildAstDocument() {
+    _syncActivePage();
+    return VisualBuilderAst(
+      id: 'bisho-visual-${pages.first.id}',
+      name: screenTitle,
+      target: language.toLowerCase(),
+      screens: pages.map((page) => VisualAstScreen(
+        id: page.id.toString(),
+        name: page.title,
+        initial: page.id == pages.first.id,
+        nodes: page.nodes.map(_toAstNode).toList(),
+      )).toList(),
+    );
+  }
+
   Future<void> _saveDesign() async {
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
     _syncActivePage();
+    final ast = _buildAstDocument();
+    final astIssues = ast.validate();
+    if (astIssues.isNotEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر حفظ بنية التصميم: ${astIssues.first}')),
+        );
+      }
+      return;
+    }
     await prefs.setString('bisho_visual_builder_draft',jsonEncode({
+      'format':'bisho-visual-builder-draft',
+      'schemaVersion':VisualBuilderAst.currentSchemaVersion,
+      'ast':ast.toJson(),
+      // Keep legacy fields for older installed app versions.
       'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
       'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList()}).toList(),
       'nodes':nodes.map((n)=>n.toJson()).toList(),
@@ -1434,8 +1545,27 @@ class MainActivity : ComponentActivity() {
     if(raw==null){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تصميم محفوظ بعد.')));return;}
     try{
       final data=jsonDecode(raw) as Map<String,dynamic>;
-      final saved=(data['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
-      final savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList());}).toList()??<_BuilderPage>[];
+      List<_Node> saved;
+      List<_BuilderPage> savedPages;
+      if (data['ast'] is Map) {
+        final ast = VisualBuilderAst.fromJson(
+          Map<String, Object?>.from(data['ast'] as Map),
+        );
+        final astIssues = ast.validate();
+        if (astIssues.isNotEmpty) {
+          throw FormatException('Invalid visual AST: ${astIssues.first}');
+        }
+        savedPages = ast.screens.map((page) => _BuilderPage(
+          int.tryParse(page.id) ?? 0,
+          page.name,
+          page.nodes.map((node) => _Node.fromJson(_fromAstNode(node))).toList(),
+        )).toList();
+        saved = savedPages.first.nodes.map((node) => node.copy()).toList();
+      } else {
+        // Backward compatibility with drafts saved before the AST format.
+        saved=(data['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+        savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList());}).toList()??<_BuilderPage>[];
+      }
       _snapshot();
       setState((){
         _propertyFieldRevision++;
