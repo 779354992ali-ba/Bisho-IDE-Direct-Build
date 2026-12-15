@@ -18,7 +18,6 @@ class OfflineCapabilityRegistry {
     BishoCapability.codeEditor: 'المحرر المحلي متاح دون اتصال.',
     BishoCapability.localProjectFiles: 'ملفات المشروع المحلية متاحة دون اتصال.',
     BishoCapability.visualDesigner: 'مصمم الواجهات المحلي متاح دون اتصال.',
-    BishoCapability.installedLanguageRuntimes: 'تعمل فقط اللغات المثبتة محلياً.',
     BishoCapability.bundledLessons: 'الدروس المضمّنة متاحة دون اتصال.',
     BishoCapability.bundledTemplates: 'القوالب المحفوظة محلياً متاحة دون اتصال.',
     BishoCapability.savedComponents: 'مكتبة المكونات المحلية متاحة دون اتصال.',
@@ -30,15 +29,38 @@ class OfflineCapabilityRegistry {
     BishoCapability.remoteTemplateUpdates: 'تحديثات السوق البعيدة تحتاج إلى اتصال بالإنترنت.',
   };
 
-  CapabilityAvailability status(BishoCapability capability, {required bool connected}) {
+  CapabilityAvailability status(
+    BishoCapability capability, {
+    required bool connected,
+    bool hasInstalledLanguageRuntime = false,
+  }) {
+    if (capability == BishoCapability.installedLanguageRuntimes) {
+      return CapabilityAvailability(
+        capability: capability,
+        availableOffline: hasInstalledLanguageRuntime,
+        reason: hasInstalledLanguageRuntime
+            ? 'تعمل حزم اللغات المثبتة محلياً دون اتصال.'
+            : 'لا توجد حزمة تشغيل مثبتة؛ يلزم تثبيتها أولاً.',
+      );
+    }
     final offlineReason = _offlineReasons[capability];
-    if (offlineReason != null) return CapabilityAvailability(
-      capability: capability, availableOffline: true, reason: offlineReason);
+    if (offlineReason != null) {
+      return CapabilityAvailability(
+        capability: capability, availableOffline: true, reason: offlineReason,
+      );
+    }
     final reason = _onlineReasons[capability]!;
-    return CapabilityAvailability(capability: capability, availableOffline: false,
-      reason: connected ? 'متاح الآن. $reason' : reason);
+    return CapabilityAvailability(
+      capability: capability, availableOffline: false,
+      reason: connected ? 'متصل بالإنترنت. $reason' : reason,
+    );
   }
 
-  List<CapabilityAvailability> all({required bool connected}) =>
-      BishoCapability.values.map((item) => status(item, connected: connected)).toList();
+  List<CapabilityAvailability> all({
+    required bool connected,
+    bool hasInstalledLanguageRuntime = false,
+  }) => BishoCapability.values.map((item) => status(
+    item, connected: connected,
+    hasInstalledLanguageRuntime: hasInstalledLanguageRuntime,
+  )).toList();
 }
