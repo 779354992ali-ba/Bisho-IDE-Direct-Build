@@ -64,6 +64,56 @@ void main() {
     expect(result.code, contains('_visualBackgroundColors[12] = const Color(0xFF12ABEF)'));
   });
 
+  test('compiles nested comparison and logical condition blocks with an else branch', () {
+    final result = compiler.compile([
+      {
+        'id': 'if-advanced',
+        'type': 'ifElse',
+        'inputs': {
+          'condition': {
+            'id': 'condition',
+            'type': 'logical',
+            'inputs': {
+              'left': 'counter >= 2',
+              'operator': '&&',
+              'right': 'isReady',
+            },
+          },
+          'elseBlocks': [
+            {'id': 'else-message', 'type': 'showMessage', 'inputs': {'message': 'غير جاهز'}},
+          ],
+        },
+        'children': [
+          {'id': 'if-message', 'type': 'showMessage', 'inputs': {'message': 'جاهز'}},
+        ],
+      },
+    ], validScreenIds: {});
+    expect(result.isValid, isTrue);
+    expect(result.code, contains('if ((counter >= 2 && isReady))'));
+    expect(result.code, contains('} else {'));
+    expect(result.code, contains('غير جاهز'));
+  });
+
+  test('supports POST and PUT requests with JSON bodies', () {
+    final result = compiler.compile([
+      {'id': 'post', 'type': 'httpRequest', 'inputs': {
+        'url': 'https://example.com/items',
+        'method': 'POST',
+        'body': '{"name":"item"}',
+      }},
+      {'id': 'put', 'type': 'httpRequest', 'inputs': {
+        'url': 'https://example.com/items/1',
+        'method': 'PUT',
+        'body': '{"name":"updated"}',
+      }},
+    ], validScreenIds: {});
+    expect(result.isValid, isTrue);
+    expect(result.isAsync, isTrue);
+    expect(result.code, contains('await http.post'));
+    expect(result.code, contains('await http.put'));
+    expect(result.code, contains('body:'));
+  });
+
   test('reports invalid navigation and blocks not yet wired to widget state', () {
     final result = compiler.compile([
       {'id': 'nav', 'type': 'navigate', 'inputs': {'screenId': 99}},
