@@ -21,9 +21,7 @@ void main() {
 
   test('blocks unavailable generation on free tier after quota', () {
     final facade = IdeFeatureFacade(tier: SubscriptionTier.free);
-    for (var i = 0; i < 5; i++) {
-      expect(facade.generateProject('demo').isValid, isTrue);
-    }
-    expect(() => facade.generateProject('sixth'), throwsStateError);
+    expect(() => facade.generateProject('demo'), throwsStateError);
+    expect(facade.canUse(ProductFeature.assistantGeneration), isFalse);
   });
 }
