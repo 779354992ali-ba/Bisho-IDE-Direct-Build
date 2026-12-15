@@ -323,7 +323,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       );
       blockImports.addAll(compiled.imports);
     }
-    final extraImports=blockImports.map((value)=>"import '$value;").join('\\n');
+    final extraImports=blockImports.map((value)=>"import '$value';").join('\\n');
     final screenCode=all.map((page){
       final body=page.nodes.map((n)=>"      Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),").join('\n');
       final title=_dEsc(page.title);
@@ -340,6 +340,7 @@ $body
     return '''
 import 'dart:convert';
 import 'package:flutter/material.dart';
+$extraImports
 void main() => runApp(const VisualApp());
 class VisualApp extends StatelessWidget {
   const VisualApp({super.key});
@@ -805,6 +806,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
 flutter:
   uses-material-design: true
   fonts:
