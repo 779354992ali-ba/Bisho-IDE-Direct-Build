@@ -2214,6 +2214,61 @@ class MainActivity : ComponentActivity() {
         if(!mounted||color==null)return;
         block['inputs']={'targetNodeId':targetId,'property':property,'color':color};
       }
+    }else if(type=='openUrl'){
+      final url=await _requestText(title:'فتح رابط خارجي',initialValue:'https://example.com',label:'الرابط URL',confirmLabel:'إضافة');
+      if(!mounted||url==null||url.isEmpty)return;
+      block['inputs']={'url':url};
+    }else if(type=='pickFile'){
+      final variable=await _requestText(title:'اختيار ملف',initialValue:'selectedFilePath',label:'اسم متغير مسار الملف',confirmLabel:'إضافة');
+      if(!mounted||variable==null||variable.isEmpty)return;
+      block['inputs']={'variable':variable};
+    }else if(type=='pickImage'){
+      final source=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('مصدر الصورة'),
+        children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'camera'),child:const Text('الكاميرا')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'gallery'),child:const Text('المعرض'))],
+      ));
+      if(!mounted||source==null)return;
+      final variable=await _requestText(title:'مسار الصورة',initialValue:'selectedImagePath',label:'اسم متغير مسار الصورة',confirmLabel:'إضافة');
+      if(!mounted||variable==null||variable.isEmpty)return;
+      block['inputs']={'source':source,'variable':variable};
+    }else if(type=='playAudio'){
+      final url=await _requestText(title:'تشغيل ملف صوتي',initialValue:'https://example.com/audio.mp3',label:'رابط الملف الصوتي',confirmLabel:'إضافة');
+      if(!mounted||url==null||url.isEmpty)return;
+      block['inputs']={'url':url};
+    }else if(type=='hiveSave'||type=='hiveRead'){
+      final box=await _requestText(title:'قاعدة Hive',initialValue:'app',label:'اسم صندوق التخزين',confirmLabel:'التالي');
+      if(!mounted||box==null||box.isEmpty)return;
+      final key=await _requestText(title:'مفتاح Hive',initialValue:'user_value',label:'المفتاح',confirmLabel:'التالي');
+      if(!mounted||key==null||key.isEmpty)return;
+      if(type=='hiveSave'){
+        final value=await _requestText(title:'قيمة Hive',initialValue:'hello',label:'القيمة النصية',confirmLabel:'إضافة');
+        if(!mounted||value==null)return;
+        block['inputs']={'box':box,'key':key,'value':value};
+      }else{
+        final variable=await _requestText(title:'قراءة Hive',initialValue:'storedValue',label:'اسم المتغير الناتج',confirmLabel:'إضافة');
+        if(!mounted||variable==null||variable.isEmpty)return;
+        block['inputs']={'box':box,'key':key,'variable':variable};
+      }
+    }else if(type=='firebaseSignIn'){
+      final email=await _requestText(title:'Firebase Authentication',initialValue:'user@example.com',label:'البريد الإلكتروني',confirmLabel:'التالي');
+      if(!mounted||email==null||email.isEmpty)return;
+      final password=await _requestText(title:'كلمة مرور Firebase',initialValue:'',label:'كلمة المرور',confirmLabel:'إضافة');
+      if(!mounted||password==null||password.isEmpty)return;
+      block['inputs']={'email':email,'password':password};
+    }else if(type=='firestoreWrite'||type=='firestoreRead'){
+      final collection=await _requestText(title:'Firestore',initialValue:'users',label:'اسم المجموعة Collection',confirmLabel:'التالي');
+      if(!mounted||collection==null||collection.isEmpty)return;
+      final document=await _requestText(title:'مستند Firestore',initialValue:'user_1',label:'معرّف المستند Document ID',confirmLabel:'التالي');
+      if(!mounted||document==null||document.isEmpty)return;
+      if(type=='firestoreWrite'){
+        final json=await _requestText(title:'بيانات المستند',initialValue:'{"name":"User"}',label:'كائن JSON صالح',confirmLabel:'إضافة');
+        if(!mounted||json==null)return;
+        block['inputs']={'collection':collection,'document':document,'json':json};
+      }else{
+        final variable=await _requestText(title:'قراءة المستند',initialValue:'userData',label:'اسم متغير البيانات',confirmLabel:'إضافة');
+        if(!mounted||variable==null||variable.isEmpty)return;
+        block['inputs']={'collection':collection,'document':document,'variable':variable};
+      }
     }else if(type=='saveLocal'||type=='readLocal'){
       final key=await _requestText(title:type=='saveLocal'?'حفظ محلي':'قراءة محلية',initialValue:'user_value',label:'مفتاح التخزين',confirmLabel:'التالي');
       if(!mounted||key==null||key.isEmpty)return;
@@ -2314,6 +2369,20 @@ class MainActivity : ComponentActivity() {
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setColor',eventName:_activeEventName),icon:const Icon(Icons.palette_outlined,size:16),label:const Text('تغيير لون')),
       ]),
       const SizedBox(height:8),
+      const Text('التكاملات والخدمات',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+      const SizedBox(height:7),
+      Wrap(spacing:7,runSpacing:7,children:[
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'openUrl',eventName:_activeEventName),icon:const Icon(Icons.open_in_new,size:16),label:const Text('رابط')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'pickFile',eventName:_activeEventName),icon:const Icon(Icons.attach_file,size:16),label:const Text('ملف')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'pickImage',eventName:_activeEventName),icon:const Icon(Icons.camera_alt_outlined,size:16),label:const Text('صورة/كاميرا')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'playAudio',eventName:_activeEventName),icon:const Icon(Icons.volume_up_outlined,size:16),label:const Text('صوت')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'hiveSave',eventName:_activeEventName),icon:const Icon(Icons.storage,size:16),label:const Text('Hive حفظ')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'hiveRead',eventName:_activeEventName),icon:const Icon(Icons.storage_outlined,size:16),label:const Text('Hive قراءة')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'firebaseSignIn',eventName:_activeEventName),icon:const Icon(Icons.verified_user_outlined,size:16),label:const Text('Firebase دخول')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'firestoreWrite',eventName:_activeEventName),icon:const Icon(Icons.cloud_upload_outlined,size:16),label:const Text('Firestore حفظ')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'firestoreRead',eventName:_activeEventName),icon:const Icon(Icons.cloud_download_outlined,size:16),label:const Text('Firestore قراءة')),
+      ]),
+      const SizedBox(height:8),
       ..._visualBlocks(node,_activeEventName).asMap().entries.map((entry){
         final block=entry.value;
         final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
@@ -2333,13 +2402,22 @@ class MainActivity : ComponentActivity() {
           'readLocal'=>'قراءة: ${inputs['key']??''}',
           'setText'=>'تغيير النص للعنصر ${inputs['targetNodeId']??''}',
           'setColor'=>'تغيير اللون للعنصر ${inputs['targetNodeId']??''}',
+          'openUrl'=>'فتح: ${inputs['url']??''}',
+          'pickFile'=>'اختيار ملف → ${inputs['variable']??''}',
+          'pickImage'=>'اختيار صورة من ${inputs['source']??''}',
+          'playAudio'=>'تشغيل صوت: ${inputs['url']??''}',
+          'hiveSave'=>'Hive حفظ: ${inputs['box']??''}/${inputs['key']??''}',
+          'hiveRead'=>'Hive قراءة: ${inputs['box']??''}/${inputs['key']??''}',
+          'firebaseSignIn'=>'Firebase دخول: ${inputs['email']??''}',
+          'firestoreWrite'=>'Firestore حفظ: ${inputs['collection']??''}',
+          'firestoreRead'=>'Firestore قراءة: ${inputs['collection']??''}',
           _=>'كتلة غير معروفة: $type',
         };
         return Card(color:const Color(0xFF1E293B),child:ListTile(
           dense:true,
-          leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'showDialog'=>Icons.chat_bubble_outline,'callFunction'=>Icons.functions,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,_=>Icons.widgets_outlined},color:cyan),
+          leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'showDialog'=>Icons.chat_bubble_outline,'callFunction'=>Icons.functions,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,'openUrl'=>Icons.open_in_new,'pickFile'=>Icons.attach_file,'pickImage'=>Icons.camera_alt_outlined,'playAudio'=>Icons.volume_up_outlined,'hiveSave'=>Icons.storage,'hiveRead'=>Icons.storage_outlined,'firebaseSignIn'=>Icons.verified_user_outlined,'firestoreWrite'=>Icons.cloud_upload_outlined,'firestoreRead'=>Icons.cloud_download_outlined,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
-          subtitle:Text('كتلة ${entry.key+1} · onPressed',style:const TextStyle(color:Colors.white54,fontSize:10)),
+          subtitle:Text('كتلة ${entry.key+1} · $_activeEventName',style:const TextStyle(color:Colors.white54,fontSize:10)),
           trailing:Row(mainAxisSize:MainAxisSize.min,children:[
             IconButton(tooltip:'تحريك لأعلى',onPressed:entry.key==0?null:()=>_moveVisualBlock(node,entry.key,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
             IconButton(tooltip:'تحريك لأسفل',onPressed:entry.key==_visualBlocks(node,_activeEventName).length-1?null:()=>_moveVisualBlock(node,entry.key,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18)),
