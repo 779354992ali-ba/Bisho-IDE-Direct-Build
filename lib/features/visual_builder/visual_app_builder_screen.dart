@@ -1169,16 +1169,24 @@ class MainActivity : ComponentActivity() {
         margin:EdgeInsets.symmetric(vertical:n.spacing),
         padding:EdgeInsets.all(active?3:1),
         decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),
-        child:Row(children:[
-          Expanded(child:Padding(
-            padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container'}.contains(n.kind)?0:n.padding),
-            child:Align(
-              alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},
-              child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:content),
+        child:root
+          ? Row(children:[
+              Expanded(child:Padding(
+                padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container'}.contains(n.kind)?0:n.padding),
+                child:Align(
+                  alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},
+                  child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:content),
+                ),
+              )),
+              if(index!=null)ReorderableDragStartListener(index:index,child:Tooltip(message:'اسحب لإعادة الترتيب',child:Icon(Icons.drag_indicator,color:active?violet:Colors.blueGrey,size:16))),
+            ])
+          : Padding(
+              padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container'}.contains(n.kind)?0:n.padding),
+              child:Align(
+                alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},
+                child:SizedBox(width:n.width>0?n.width:null,height:n.height>0?n.height:null,child:content),
+              ),
             ),
-          )),
-          if(root&&index!=null)ReorderableDragStartListener(index:index,child:Tooltip(message:'اسحب لإعادة الترتيب',child:Icon(Icons.drag_indicator,color:active?violet:Colors.blueGrey,size:16))),
-        ]),
       ),
     );
   }
