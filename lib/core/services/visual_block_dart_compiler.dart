@@ -1,0 +1,179 @@
+import 'dart:convert';
+
+class VisualBlockCompileResult {
+  const VisualBlockCompileResult({required this.code, required this.imports, required this.isAsync, required this.diagnostics});
+  final String code;
+  final Set<String> imports;
+  final bool isAsync;
+  final List<String> diagnostics;
+  bool get isValid => diagnostics.isEmpty;
+}
+
+/// Converts the persisted JSON block format to Dart statements.
+/// Unsupported blocks are surfaced as diagnostics, never silently dropped.
+class VisualBlockDartCompiler {
+  const VisualBlockDartCompiler();
+
+  VisualBlockCompileResult compile(List<Map<String, dynamic>> blocks, {required Set<int> validScreenIds}) {
+    final imports = <String>{};
+    final diagnostics = <String>[];
+    var isAsync = false;
+
+    String quote(Object? value) => jsonEncode(value?.toString() ?? '');
+    String identifier(Object? value, String fallback) {
+      final raw = value?.toString() ?? '';
+      final normalized = raw.replaceAll(RegExp(r'[^A-Za-z0-9_$]'), '_');
+      if (normalized.isEmpty) return fallback;
+      return RegExp(r'^[A-Za-z_$]').hasMatch(normalized) ? normalized : '_$normalized';
+    }
+
+    String expression(Map<String, dynamic> block) {
+      final inputs = Map<String, dynamic>.from((block['inputs'] as Map?) ?? const {});
+      switch (block['type']) {
+        case 'literal':
+          final value = inputs['value'] ?? block['value'];
+          if (value is num || value is bool) return value.toString();
+          return quote(value);
+        case 'getVariable':
+          return identifier(inputs['name'] ?? block['value'], 'value');
+        case 'compare':
+          final left = inputs['left']?.toString() ?? 'false';
+          final right = inputs['right']?.toString() ?? 'false';
+          final op = inputs['operator']?.toString() ?? '==';
+          if (!const {'==', '!=', '>', '<', '>=', '<='}.contains(op)) {
+            diagnostics.add('عامل مقارنة غير مدعوم: $op');
+            return 'false';
+          }
+          return '($left $op $right)';
+        case 'logical':
+          final left = inputs['left']?.toString() ?? 'false';
+          final right = inputs['right']?.toString() ?? 'false';
+          final op = inputs['operator']?.toString() ?? '&&';
+          if (op != '&&' && op != '||') {
+            diagnostics.add('عامل منطقي غير مدعوم: $op');
+            return 'false';
+          }
+          return '($left $op $right)';
+        case 'condition':
+          return inputs['expression']?.toString() ?? 'false';
+        default:
+          diagnostics.add('الكتلة ${block['type']} لا تصلح كتعبير شرطي.');
+          return 'false';
+      }
+    }
+
+    String compileList(List<Map<String, dynamic>> items, [int depth = 0]) {
+      final out = <String>[];
+      final indent = '  ' * depth;
+      for (final block in items) {
+        final type = block['type']?.toString() ?? '';
+        final inputs = Map<String, dynamic>.from((block['inputs'] as Map?) ?? const {});
+        switch (type) {
+          case 'showMessage':
+            out.add("${indent}ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(${quote(inputs['message'])})));");
+            break;
+          case 'navigate':
+            final id = (inputs['screenId'] as num?)?.toInt();
+            if (id == null || !validScreenIds.contains(id)) {
+              diagnostics.add('كتلة الانتقال تشير إلى شاشة غير موجودة.');
+            } else {
+              out.add("${indent}Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen$id()));");
+            }
+            break;
+          case 'setVariable':
+            final name = identifier(inputs['name'] ?? block['value'], 'value');
+            final value = inputs['expression']?.toString() ?? quote(inputs['value']);
+            out.add('${indent}var $name = $value;');
+            break;
+          case 'ifElse':
+            final conditionBlock = inputs['condition'];
+            final condition = conditionBlock is Map
+                ? expression(Map<String, dynamic>.from(conditionBlock))
+                : (inputs['expression']?.toString() ?? 'false');
+            final yesBlocks = (block['children'] as List? ?? const []).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+            final noBlocks = (inputs['elseBlocks'] as List? ?? const []).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+            out.add('${indent}if ($condition) {');
+            final yes = compileList(yesBlocks, depth + 1);
+            if (yes.isNotEmpty) out.add(yes);
+            if (noBlocks.isNotEmpty) {
+              out.add('${indent}} else {');
+              final no = compileList(noBlocks, depth + 1);
+              if (no.isNotEmpty) out.add(no);
+            }
+            out.add('${indent}}');
+            break;
+          case 'loop':
+            final count = (inputs['count'] as num?)?.toInt();
+            if (count == null || count < 0 || count > 10000) {
+              diagnostics.add('عدد التكرارات يجب أن يكون بين 0 و10000.');
+              break;
+            }
+            final index = identifier(inputs['index'] ?? 'index', 'index');
+            final children = (block['children'] as List? ?? const []).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+            out.add('${indent}for (var $index = 0; $index < $count; $index++) {');
+            final body = compileList(children, depth + 1);
+            if (body.isNotEmpty) out.add(body);
+            out.add('${indent}}');
+            break;
+          case 'callFunction':
+            final name = identifier(inputs['name'] ?? block['value'], 'runAction');
+            out.add('${indent}$name(${inputs['arguments']?.toString() ?? ''});');
+            break;
+          case 'httpRequest':
+            final method = (inputs['method']?.toString() ?? 'GET').toUpperCase();
+            final url = inputs['url']?.toString() ?? '';
+            if (!const {'GET', 'POST', 'PUT', 'DELETE'}.contains(method)) {
+              diagnostics.add('طريقة HTTP غير مدعومة: $method');
+              break;
+            }
+            if (url.isEmpty) {
+              diagnostics.add('كتلة HTTP تحتاج إلى رابط URL.');
+              break;
+            }
+            imports.add("package:http/http.dart' as http");
+            isAsync = true;
+            final variable = identifier(inputs['responseVariable'] ?? 'response', 'response');
+            final uri = 'Uri.parse(${quote(url)})';
+            if (method == 'GET' || method == 'DELETE') {
+              out.add('${indent}final $variable = await http.$method($uri);');
+            } else {
+              out.add('${indent}final $variable = await http.$method($uri, body: ${quote(inputs['body'])});');
+            }
+            break;
+          case 'saveLocal':
+          case 'readLocal':
+            final keyValue = inputs['key']?.toString() ?? '';
+            if (keyValue.isEmpty) {
+              diagnostics.add('كتلة التخزين المحلي تحتاج إلى مفتاح.');
+              break;
+            }
+            imports.add("package:shared_preferences/shared_preferences.dart");
+            isAsync = true;
+            out.add('${indent}final prefs = await SharedPreferences.getInstance();');
+            if (type == 'saveLocal') {
+              out.add('${indent}await prefs.setString(${quote(keyValue)}, ${quote(inputs['value'])});');
+            } else {
+              final variable = identifier(inputs['variable'] ?? 'savedValue', 'savedValue');
+              out.add('${indent}final $variable = prefs.getString(${quote(keyValue)});');
+            }
+            break;
+          case 'setText':
+          case 'setColor':
+          case 'returnValue':
+            diagnostics.add('الكتلة $type تحتاج ربطاً بعنصر/حالة غير متاح في مولّد الواجهة الحالي.');
+            break;
+          default:
+            diagnostics.add('نوع كتلة غير معروف: ${type.isEmpty ? '(فارغ)' : type}.');
+        }
+      }
+      return out.join('\n');
+    }
+
+    return VisualBlockCompileResult(
+      code: compileList(blocks),
+      imports: Set.unmodifiable(imports),
+      isAsync: isAsync,
+      diagnostics: List.unmodifiable(diagnostics),
+    );
+  }
+}
