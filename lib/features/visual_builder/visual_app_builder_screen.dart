@@ -1408,7 +1408,7 @@ class MainActivity : ComponentActivity() {
 
     final active=n.id==selectedId||selectedIds.contains(n.id);
     Widget content;
-    if(const {'column','row','container'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','drawer'}.contains(n.kind)){
       final children=n.children;
       final empty=children.isEmpty;
       final rendered=empty
@@ -1416,7 +1416,7 @@ class MainActivity : ComponentActivity() {
             constraints:const BoxConstraints(minHeight:54,minWidth:70),
             alignment:Alignment.center,
             decoration:BoxDecoration(border:Border.all(color:const Color(0xFF60A5FA)),borderRadius:BorderRadius.circular(7),color:const Color(0xFFEFF6FF)),
-            child:const Text('أفلت عنصراً هنا',style:TextStyle(color:Color(0xFF2563EB),fontSize:10)),
+            child:Text(n.kind=='drawer'?'قائمة جانبية':'أفلت عنصراً هنا',style:const TextStyle(color:Color(0xFF2563EB),fontSize:10)),
           )]
         : children.map((child)=>_previewNestedDropTarget(child,children)).toList();
       if(n.kind=='card'&&n.text.trim().isNotEmpty){
@@ -1440,7 +1440,7 @@ class MainActivity : ComponentActivity() {
               width:n.width>0?n.width:null,
               padding:EdgeInsets.all(n.padding),
               decoration:BoxDecoration(
-                color:n.kind=='container'||n.kind=='card'?Color(n.background):const Color(0xFFF8FAFC),
+                color:n.kind=='container'||n.kind=='card'||n.kind=='drawer'?Color(n.background):const Color(0xFFF8FAFC),
                 border:Border.all(color:border,width:isHovering?2.5:1),
                 borderRadius:BorderRadius.circular(n.radius),
                 boxShadow:isHovering?const [BoxShadow(color:Color(0x553B82F6),blurRadius:9,spreadRadius:1)]:const [],
