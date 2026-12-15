@@ -114,6 +114,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final Set<int> selectedIds=<int>{};
   int? _editingNodeId;
   int _propertyFieldRevision=0;
+  String _activeEventName='onPressed';
   bool _isRecognizingImage=false;
   bool showGrid=true;
   String screenTitle='شاشتي الجديدة';
@@ -346,7 +347,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         final cardBody=cardChildren.isEmpty?'const SizedBox.shrink()':'Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [${cardChildren.join('\n')}])';
         return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: $cardBody)),";
       }
-      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
+      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(onChanged: ${_eventCallback(n,'onChanged',argument:'value')}, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
@@ -2007,7 +2008,7 @@ class MainActivity : ComponentActivity() {
               OutlinedButton(onPressed:(){_snapshot();setState(()=>node.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1)),
           ]));
         }),
-        if(node.kind=='button')action('الأحداث',Icons.bolt,()=>_showMobileDesignerPanel('أحداث الزر',_eventEditor(node))),
+        if(node.kind=='button'||node.kind=='input')action('الأحداث',Icons.bolt,()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node))),
       ]),
     );
   }
@@ -2020,7 +2021,7 @@ class MainActivity : ComponentActivity() {
       return decoded.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
     }catch(_){return <Map<String,dynamic>>[];}
   }
-  Future<void> _addVisualBlock(_Node node,String type) async {
+  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed'}) async {
     final block=<String,dynamic>{'id':'block-${node.id}-${DateTime.now().microsecondsSinceEpoch}','type':type,'inputs':<String,dynamic>{}};
     if(type=='showMessage'){
       final message=await _requestText(title:'كتلة عرض رسالة',initialValue:'تم بنجاح',label:'نص الرسالة',confirmLabel:'إضافة');
@@ -2092,16 +2093,16 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'key':key,'variable':'saved_${node.id}'};
       }
     }
-    final blocks=_visualBlocks(node,'onPressed')..add(block);
+    final blocks=_visualBlocks(node,eventName)..add(block);
     _snapshot();
-    setState(()=>node.events[_visualBlocksKey('onPressed')]=jsonEncode(blocks));
+    setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
   }
-  void _removeVisualBlock(_Node node,int index){
-    final blocks=_visualBlocks(node,'onPressed');
+  void _removeVisualBlock(_Node node,int index,{String eventName='onPressed'}){
+    final blocks=_visualBlocks(node,eventName);
     if(index<0||index>=blocks.length)return;
     _snapshot();
     blocks.removeAt(index);
-    setState(()=>node.events[_visualBlocksKey('onPressed')]=jsonEncode(blocks));
+    setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
   }
   String _visualBlockDart(Map<String,dynamic> block){
     final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
@@ -2115,53 +2116,56 @@ class MainActivity : ComponentActivity() {
       default:return '';
     }
   }
-  String _buttonOnPressed(_Node node){
+  String _eventCallback(_Node node,String eventName,{String? argument}){
     final compiled=const VisualBlockDartCompiler().compile(
-      _visualBlocks(node,'onPressed'),
+      _visualBlocks(node,eventName),
       validScreenIds:pages.map((page)=>page.id).toSet(),
     );
     final statements=<String>[];
-    final source=node.events['onPressed']?.trim()??'';
+    final source=node.events[eventName]?.trim()??'';
     if(source.isNotEmpty)statements.add(source);
     if(compiled.code.trim().isNotEmpty)statements.add(compiled.code);
     if(statements.isNotEmpty){
       final body=statements.join(' ');
-      return compiled.isAsync?'() async { $body }':'() { $body }';
+      final signature=argument==null?'()':'($argument)';
+      return compiled.isAsync?'$signature async { $body }':'$signature { $body }';
     }
-    if(node.actionTargetPageId!=null)return '() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()))';
-    return '() {}';
+    if(eventName=='onPressed'&&node.actionTargetPageId!=null)return '() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()))';
+    return argument==null?'() {}':'($argument) {}';
   }
+  String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');
 
   Widget _eventEditor(_Node node)=>ListView(
     padding:const EdgeInsets.all(8),
     children:[
-      const Text('onPressed',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+      const Text('الحدث المستهدف',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+      DropdownButton<String>(isExpanded:true,value:_activeEventName,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'onPressed',child:Text('عند الضغط onPressed')),DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged'))],onChanged:(value){if(value!=null)setState(()=>_activeEventName=value);}),
       const SizedBox(height:6),
       TextFormField(
-        key:ValueKey('event_onPressed_${node.id}_$_propertyFieldRevision'),
-        initialValue:node.events['onPressed']??'',
+        key:ValueKey('event_${_activeEventName}_${node.id}_$_propertyFieldRevision'),
+        initialValue:node.events[_activeEventName]??'',
         minLines:3,maxLines:7,
         style:const TextStyle(color:Colors.white,fontFamily:'monospace',fontSize:12),
         decoration:const InputDecoration(hintText:'// اكتب أوامر Dart التي تنفذ عند الضغط',border:OutlineInputBorder()),
-        onChanged:(value){node.events['onPressed']=value;},
+        onChanged:(value){node.events[_activeEventName]=value;},
       ),
       const SizedBox(height:12),
       const Text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
       Wrap(spacing:7,runSpacing:7,children:[
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showMessage'),icon:const Icon(Icons.message_outlined,size:16),label:const Text('رسالة')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'navigate'),icon:const Icon(Icons.navigation_outlined,size:16),label:const Text('انتقال')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setVariable'),icon:const Icon(Icons.data_object,size:16),label:const Text('متغير')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'ifElse'),icon:const Icon(Icons.call_split,size:16),label:const Text('شرط')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'loop'),icon:const Icon(Icons.repeat,size:16),label:const Text('تكرار')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'httpRequest'),icon:const Icon(Icons.cloud_outlined,size:16),label:const Text('HTTP')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'saveLocal'),icon:const Icon(Icons.save_outlined,size:16),label:const Text('حفظ')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'readLocal'),icon:const Icon(Icons.folder_open,size:16),label:const Text('قراءة')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setText'),icon:const Icon(Icons.text_fields,size:16),label:const Text('تغيير نص')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setColor'),icon:const Icon(Icons.palette_outlined,size:16),label:const Text('تغيير لون')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showMessage',eventName:_activeEventName),icon:const Icon(Icons.message_outlined,size:16),label:const Text('رسالة')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'navigate',eventName:_activeEventName),icon:const Icon(Icons.navigation_outlined,size:16),label:const Text('انتقال')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setVariable',eventName:_activeEventName),icon:const Icon(Icons.data_object,size:16),label:const Text('متغير')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'ifElse',eventName:_activeEventName),icon:const Icon(Icons.call_split,size:16),label:const Text('شرط')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'loop',eventName:_activeEventName),icon:const Icon(Icons.repeat,size:16),label:const Text('تكرار')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'httpRequest',eventName:_activeEventName),icon:const Icon(Icons.cloud_outlined,size:16),label:const Text('HTTP')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'saveLocal',eventName:_activeEventName),icon:const Icon(Icons.save_outlined,size:16),label:const Text('حفظ')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'readLocal',eventName:_activeEventName),icon:const Icon(Icons.folder_open,size:16),label:const Text('قراءة')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setText',eventName:_activeEventName),icon:const Icon(Icons.text_fields,size:16),label:const Text('تغيير نص')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setColor',eventName:_activeEventName),icon:const Icon(Icons.palette_outlined,size:16),label:const Text('تغيير لون')),
       ]),
       const SizedBox(height:8),
-      ..._visualBlocks(node,'onPressed').asMap().entries.map((entry){
+      ..._visualBlocks(node,_activeEventName).asMap().entries.map((entry){
         final block=entry.value;
         final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
         final type=block['type']?.toString()??'unknown';
@@ -2185,7 +2189,7 @@ class MainActivity : ComponentActivity() {
           leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
           subtitle:Text('كتلة ${entry.key+1} · onPressed',style:const TextStyle(color:Colors.white54,fontSize:10)),
-          trailing:IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(node,entry.key),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
+          trailing:IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(node,entry.key,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
         ));
       }),
     ],
