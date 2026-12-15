@@ -142,7 +142,7 @@ jobs:
                 capabilities: {
                   workspace: { applyEdit: true, workspaceEdit: { documentChanges: true } },
                   textDocument: { completion: { completionItem: { snippetSupport: false } },
-                    definition: {}, references: {}, rename: {}, formatting: {} }
+                    definition: {}, references: {}, rename: {}, formatting: {},\n                    publishDiagnostics: { relatedInformation: true, tagSupport: { valueSet: [1, 2] } } }
                 }
               });
               if (!init.result) throw new Error('initialize returned no result');
