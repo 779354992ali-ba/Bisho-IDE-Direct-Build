@@ -497,7 +497,7 @@ button,input{font:inherit}img{display:block}
   String _swiftTreeNode(_Node n){
     final t=_swiftEsc(n.text), fg=_hex(n.color), bg=_hex(n.background);
     if(const {'column','row','container'}.contains(n.kind)){
-      final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا").foregroundColor(.secondary)' : n.children.map(_swiftTreeNode).join(', ');
+      final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا").foregroundColor(.secondary)' : n.children.map(_swiftTreeNode).join('\n        ');
       final stack=n.kind=='row' ? 'HStack(alignment: .center, spacing: ${n.spacing}) { ${children} }' : 'VStack(alignment: .leading, spacing: ${n.spacing}) { ${children} }';
       if(n.kind=='container') return '${stack}.padding(${n.padding}).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "${bg}").opacity(0.10)).overlay(RoundedRectangle(cornerRadius: ${n.radius}).stroke(Color(hex: "#93C5FD"), style: StrokeStyle(lineWidth: 1, dash: [5, 3]))).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
       return '${stack}.padding(${n.padding})';
