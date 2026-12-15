@@ -905,11 +905,11 @@ $branches
       if(source.contains("package:url_launcher/"))'  url_launcher: ^6.3.2',
       if(source.contains("package:file_picker/"))'  file_picker: ^10.3.3',
       if(source.contains("package:image_picker/"))'  image_picker: ^1.1.2',
-      if(source.contains("package:audioplayers/"))'  audioplayers: ^6.8.1',
+      if(source.contains("package:audioplayers/"))'  audioplayers: ^6.1.0',
       if(source.contains("package:hive_flutter/"))'  hive_flutter: ^1.1.0',
-      if(source.contains("package:firebase_core/"))'  firebase_core: ^4.15.0',
-      if(source.contains("package:firebase_auth/"))'  firebase_auth: ^6.7.0',
-      if(source.contains("package:cloud_firestore/"))'  cloud_firestore: ^6.10.0',
+      if(source.contains("package:firebase_core/"))'  firebase_core: ^3.8.1',
+      if(source.contains("package:firebase_auth/"))'  firebase_auth: ^5.3.4',
+      if(source.contains("package:cloud_firestore/"))'  cloud_firestore: ^5.5.1',
     ].join('\n');
     final firebaseSetup=source.contains('package:firebase_core/')
         ?'\nFirebase setup: configure your own Firebase project, add google-services.json and the Google Services Gradle plugin for Android, or GoogleService-Info.plist for iOS. The generated entry point calls Firebase.initializeApp() and reads the native platform configuration.\n'
