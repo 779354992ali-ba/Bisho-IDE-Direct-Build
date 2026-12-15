@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   android-proot-lsp:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -74,8 +74,6 @@ jobs:
 
       - name: Install Alpine, Node runtime and real TypeScript LSP; exercise JSON-RPC in PRoot
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 30
           target: google_apis
@@ -84,7 +82,7 @@ jobs:
           cores: 2
           ram-size: 4096M
           heap-size: 1024M
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 600
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics
           script: |
