@@ -117,6 +117,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _activeEventName='onPressed';
   bool _isRecognizingImage=false;
   bool showGrid=true;
+  int _paletteCategory=0;
   String screenTitle='شاشتي الجديدة';
   _Node? get selected { for (final n in _walkNodes(nodes)) { if (n.id == selectedId) return n; } return null; }
 
@@ -548,7 +549,7 @@ export default function App() {
     final gap=n.spacing.toString(), padding=n.padding.toString(), radius=n.radius.toString();
     final wrapper='display:flex;justify-content:$justify;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap 0';
     final common='box-sizing:border-box;max-width:100%;width:$width';
-    if(const {'column','row','container'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_vueNode(node,exportPages:exportPages)).join('');
@@ -1192,11 +1193,19 @@ class MainActivity : ComponentActivity() {
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
       ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
     ];
+    const categories=<String>['Layouts','Widgets','Lists','Material'];
+    bool belongsToCategory(String kind,int category)=>switch(category){
+      0=>const {'column','row','container'}.contains(kind),
+      1=>const {'heading','text','button','image','input','icon','divider','spacer'}.contains(kind),
+      2=>const {'listView','nav'}.contains(kind),
+      _=>const {'card','button','input','icon'}.contains(kind),
+    };
+    final visibleItems=items.where((item)=>belongsToCategory(item.$1,_paletteCategory)).toList();
     if(horizontal){
       return _panel(
         SingleChildScrollView(
           scrollDirection:Axis.horizontal,
-          child:Row(children:items.map((e)=>Padding(
+          child:Row(children:visibleItems.map((e)=>Padding(
             padding:const EdgeInsetsDirectional.only(end:7),
             child:_paletteItem(e.$1,e.$2,e.$3),
           )).toList()),
@@ -1206,11 +1215,31 @@ class MainActivity : ComponentActivity() {
     }
     return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('العناصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      const SizedBox(height:7),
+      SingleChildScrollView(
+        scrollDirection:Axis.horizontal,
+        child:Row(children:[
+          for(var i=0;i<categories.length;i++)
+            Padding(
+              padding:const EdgeInsetsDirectional.only(end:5),
+              child:ChoiceChip(
+                label:Text(categories[i],style:const TextStyle(fontSize:10)),
+                selected:_paletteCategory==i,
+                onSelected:(_)=>setState(()=>_paletteCategory=i),
+                selectedColor:violet,
+                backgroundColor:const Color(0xFF24334A),
+                labelStyle:TextStyle(color:_paletteCategory==i?Colors.white:Colors.white70),
+                visualDensity:VisualDensity.compact,
+                materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+        ]),
+      ),
       const SizedBox(height:8),
       Expanded(child:ListView.separated(
-        itemCount:items.length,
+        itemCount:visibleItems.length,
         separatorBuilder:(_,__)=>const SizedBox(height:7),
-        itemBuilder:(_,i)=>_paletteItem(items[i].$1,items[i].$2,items[i].$3),
+        itemBuilder:(_,i)=>_paletteItem(visibleItems[i].$1,visibleItems[i].$2,visibleItems[i].$3),
       )),
       const SizedBox(height:7),
       const Text('اضغط للإضافة أو اسحب إلى المعاينة',style:TextStyle(color:Colors.white54,fontSize:9)),
