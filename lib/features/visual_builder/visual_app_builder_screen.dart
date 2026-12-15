@@ -1737,7 +1737,7 @@ class MainActivity : ComponentActivity() {
     if(!mounted||choice==null)return;
     final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
     _snapshot();
-    setState(()=>{
+    setState((){
       for(final old in saved){
         final clone=_cloneWithFreshIds(old);
         for(final nested in _walkNodes([clone])){
