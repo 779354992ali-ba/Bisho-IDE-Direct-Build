@@ -2283,11 +2283,11 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'box':box,'key':key,'variable':variable};
       }
     }else if(type=='firebaseSignIn'){
-      final email=await _requestText(title:'Firebase Authentication',initialValue:'user@example.com',label:'البريد الإلكتروني',confirmLabel:'التالي');
-      if(!mounted||email==null||email.isEmpty)return;
-      final password=await _requestText(title:'كلمة مرور Firebase',initialValue:'',label:'كلمة المرور',confirmLabel:'إضافة');
-      if(!mounted||password==null||password.isEmpty)return;
-      block['inputs']={'email':email,'password':password};
+      final emailVariable=await _requestText(title:'متغير البريد الإلكتروني',initialValue:'email',label:'اسم متغير البريد (لا تكتب البريد نفسه)',confirmLabel:'التالي');
+      if(!mounted||emailVariable==null||emailVariable.isEmpty)return;
+      final passwordVariable=await _requestText(title:'متغير كلمة المرور',initialValue:'password',label:'اسم متغير كلمة المرور (لا تكتب كلمة المرور نفسها)',confirmLabel:'إضافة');
+      if(!mounted||passwordVariable==null||passwordVariable.isEmpty)return;
+      block['inputs']={'emailVariable':emailVariable,'passwordVariable':passwordVariable};
     }else if(type=='firestoreWrite'||type=='firestoreRead'){
       final collection=await _requestText(title:'Firestore',initialValue:'users',label:'اسم المجموعة Collection',confirmLabel:'التالي');
       if(!mounted||collection==null||collection.isEmpty)return;
@@ -2441,7 +2441,7 @@ class MainActivity : ComponentActivity() {
           'playAudio'=>'تشغيل صوت: ${inputs['url']??''}',
           'hiveSave'=>'Hive حفظ: ${inputs['box']??''}/${inputs['key']??''}',
           'hiveRead'=>'Hive قراءة: ${inputs['box']??''}/${inputs['key']??''}',
-          'firebaseSignIn'=>'Firebase دخول: ${inputs['email']??''}',
+          'firebaseSignIn'=>'Firebase دخول باستخدام ${inputs['emailVariable']??'email'}',
           'firestoreWrite'=>'Firestore حفظ: ${inputs['collection']??''}',
           'firestoreRead'=>'Firestore قراءة: ${inputs['collection']??''}',
           _=>'كتلة غير معروفة: $type',
