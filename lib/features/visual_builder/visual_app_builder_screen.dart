@@ -1381,7 +1381,78 @@ class MainActivity : ComponentActivity() {
   }
 
   Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:c.maxHeight<560?48:58,child:_palette(horizontal:true)),const SizedBox(height:6),Expanded(child:_canvas()),if(c.maxHeight>=390)...[const SizedBox(height:6),SizedBox(height:c.maxHeight<560?125:205,child:_properties())]]))]);})))));
+  Future<void> _showMobileDesignerPanel(String title, Widget child) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: bg,
+      useSafeArea: true,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * .52,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: Column(children: [
+            Row(children: [
+              Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white70)),
+            ]),
+            const Divider(color: Colors.white12, height: 1),
+            const SizedBox(height: 8),
+            Expanded(child: child),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _mobileDesignerActions() => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(8, 5, 8, 7),
+      child: Row(children: [
+        Expanded(child: _mobileAction(Icons.widgets_outlined, 'العناصر', () =>
+          _showMobileDesignerPanel('إضافة مكوّن', _palette()))),
+        const SizedBox(width: 7),
+        Expanded(child: _mobileAction(Icons.layers_outlined, 'الطبقات', () =>
+          _showMobileDesignerPanel('طبقات الشاشة', ListView.builder(
+            itemCount: nodes.length,
+            itemBuilder: (context, index) {
+              final node = nodes[index];
+              return ListTile(
+                dense: true,
+                leading: Icon(Icons.widgets_outlined, color: node.id == selectedId ? cyan : Colors.white54),
+                title: Text(node.text.isEmpty ? node.kind : node.text, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white)),
+                subtitle: Text(node.kind, style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                selected: node.id == selectedId,
+                onTap: () {
+                  _selectNode(node);
+                  Navigator.pop(context);
+                },
+              );
+            },
+          )))),
+        const SizedBox(width: 7),
+        Expanded(child: _mobileAction(Icons.tune_rounded, 'الخصائص', () =>
+          _showMobileDesignerPanel('خصائص العنصر', _properties()))),
+      ]),
+    ),
+  );
+
+  Widget _mobileAction(IconData icon, String label, VoidCallback onPressed) =>
+    OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 17),
+      label: Text(label, style: const TextStyle(fontSize: 11)),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: Color(0x558B5CF6)),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 5),
+        visualDensity: VisualDensity.compact,
+      ),
+    );
+
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[Expanded(child:_canvas()),_mobileDesignerActions()]))]);})))));
 }
 
 class _GridPainter extends CustomPainter{
