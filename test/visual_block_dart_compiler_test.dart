@@ -116,7 +116,7 @@ void main() {
       {'id': 'audio', 'type': 'playAudio', 'inputs': {'url': 'https://example.com/audio.mp3'}},
       {'id': 'hive-save', 'type': 'hiveSave', 'inputs': {'box': 'settings', 'key': 'theme', 'value': 'dark'}},
       {'id': 'hive-read', 'type': 'hiveRead', 'inputs': {'box': 'settings', 'key': 'theme', 'variable': 'savedTheme'}},
-      {'id': 'auth', 'type': 'firebaseSignIn', 'inputs': {'emailVariable': 'email', 'passwordVariable': 'password'}},
+      {'id': 'auth', 'type': 'firebaseSignIn', 'inputs': {'emailNodeId': 10, 'passwordNodeId': 11}},
       {'id': 'firestore-write', 'type': 'firestoreWrite', 'inputs': {'collection': 'users', 'document': 'user1', 'json': '{"name":"Ali"}'}},
       {'id': 'firestore-read', 'type': 'firestoreRead', 'inputs': {'collection': 'users', 'document': 'user1', 'variable': 'userData'}},
     ], validScreenIds: {});
@@ -134,6 +134,8 @@ void main() {
     expect(result.code, contains('ImageSource.camera'));
     expect(result.code, contains('Hive.openBox'));
     expect(result.code, contains('FirebaseAuth.instance.signInWithEmailAndPassword'));
+    expect(result.code, contains('_visualInputValues[10]'));
+    expect(result.code, contains('_visualInputValues[11]'));
     expect(result.code, contains('FirebaseFirestore.instance.collection'));
   });
 
