@@ -72,7 +72,7 @@ class VisualBlockDartCompiler {
         case 'condition':
           return inputs['expression']?.toString() ?? 'false';
         default:
-          diagnostics.add('الكتلة \${block['type']} لا تصلح كتعبير شرطي.');
+          diagnostics.add('الكتلة ${block['type']} لا تصلح كتعبير شرطي.');
           return 'false';
       }
     }
@@ -90,17 +90,17 @@ class VisualBlockDartCompiler {
         switch (type) {
           case 'showMessage':
             output.add(
-              "\${indent}ScaffoldMessenger.of(context).showSnackBar("
-              "SnackBar(content: Text(\${quote(inputs['message'])})));",
+              "${indent}ScaffoldMessenger.of(context).showSnackBar("
+              "SnackBar(content: Text(${quote(inputs['message'])})));",
             );
             break;
           case 'showDialog':
             isAsync = true;
             output.add(
-              "\${indent}await showDialog<void>(context: context, "
+              "${indent}await showDialog<void>(context: context, "
               "builder: (dialogContext) => AlertDialog("
-              "title: Text(\${quote(inputs['title'])}), "
-              "content: Text(\${quote(inputs['message'])}), "
+              "title: Text(${quote(inputs['title'])}), "
+              "content: Text(${quote(inputs['message'])}), "
               "actions: [TextButton("
               "onPressed: () => Navigator.of(dialogContext).pop(), "
               "child: const Text('حسناً'))]));",
@@ -112,7 +112,7 @@ class VisualBlockDartCompiler {
               diagnostics.add('كتلة الانتقال تشير إلى شاشة غير موجودة.');
             } else {
               output.add(
-                '\${indent}Navigator.of(context).push('
+                '${indent}Navigator.of(context).push('
                 'MaterialPageRoute(builder: (_) => VisualScreen$screenId()));',
               );
             }
@@ -124,7 +124,7 @@ class VisualBlockDartCompiler {
             );
             final value = inputs['expression']?.toString() ??
                 quote(inputs['value']);
-            output.add('\${indent}var $name = $value;');
+            output.add('${indent}var $name = $value;');
             break;
           case 'ifElse':
             final conditionBlock = inputs['condition'];
@@ -140,15 +140,15 @@ class VisualBlockDartCompiler {
                 .map((item) => Map<String, dynamic>.from(item))
                 .toList();
 
-            output.add('\${indent}if ($condition) {');
+            output.add('${indent}if ($condition) {');
             final yesCode = compileList(yesBlocks, depth + 1);
             if (yesCode.isNotEmpty) output.add(yesCode);
             if (noBlocks.isNotEmpty) {
-              output.add('\${indent}} else {');
+              output.add('${indent}} else {');
               final noCode = compileList(noBlocks, depth + 1);
               if (noCode.isNotEmpty) output.add(noCode);
             }
-            output.add('\${indent}}');
+            output.add('${indent}}');
             break;
           case 'loop':
             final count = (inputs['count'] as num?)?.toInt();
@@ -162,11 +162,11 @@ class VisualBlockDartCompiler {
                 .map((item) => Map<String, dynamic>.from(item))
                 .toList();
             output.add(
-              '\${indent}for (var $index = 0; $index < $count; $index++) {',
+              '${indent}for (var $index = 0; $index < $count; $index++) {',
             );
             final body = compileList(children, depth + 1);
             if (body.isNotEmpty) output.add(body);
-            output.add('\${indent}}');
+            output.add('${indent}}');
             break;
           case 'callFunction':
             final name = identifier(
@@ -174,7 +174,7 @@ class VisualBlockDartCompiler {
               'runAction',
             );
             output.add(
-              '\${indent}$name(\${inputs['arguments']?.toString() ?? ''});',
+              '${indent}$name(${inputs['arguments']?.toString() ?? ''});',
             );
             break;
           case 'httpRequest':
@@ -199,15 +199,15 @@ class VisualBlockDartCompiler {
               inputs['responseVariable'] ?? 'response_$suffix',
               'response_$suffix',
             );
-            final uri = 'Uri.parse(\${quote(url)})';
+            final uri = 'Uri.parse(${quote(url)})';
             if (method == 'get' || method == 'delete') {
               output.add(
-                '\${indent}final $variable = await http.$method($uri);',
+                '${indent}final $variable = await http.$method($uri);',
               );
             } else {
               output.add(
-                '\${indent}final $variable = await http.$method('
-                '$uri, body: \${quote(inputs['body'])});',
+                '${indent}final $variable = await http.$method('
+                '$uri, body: ${quote(inputs['body'])});',
               );
             }
             break;
@@ -226,12 +226,12 @@ class VisualBlockDartCompiler {
             ).replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
             final prefs = 'prefs_$suffix';
             output.add(
-              '\${indent}final $prefs = await SharedPreferences.getInstance();',
+              '${indent}final $prefs = await SharedPreferences.getInstance();',
             );
             if (type == 'saveLocal') {
               output.add(
-                '\${indent}await $prefs.setString('
-                '\${quote(key)}, \${quote(inputs['value'])});',
+                '${indent}await $prefs.setString('
+                '${quote(key)}, ${quote(inputs['value'])});',
               );
             } else {
               final variable = identifier(
@@ -239,7 +239,7 @@ class VisualBlockDartCompiler {
                 'savedValue_$suffix',
               );
               output.add(
-                '\${indent}final $variable = $prefs.getString(\${quote(key)});',
+                '${indent}final $variable = $prefs.getString(${quote(key)});',
               );
             }
             break;
@@ -253,8 +253,8 @@ class VisualBlockDartCompiler {
               break;
             }
             output.add(
-              '\${indent}setState(() { '
-              '_visualText[$targetId] = \${quote(text)}; });',
+              '${indent}setState(() { '
+              '_visualText[$targetId] = ${quote(text)}; });',
             );
             break;
           case 'setColor':
@@ -281,7 +281,7 @@ class VisualBlockDartCompiler {
                 ? '_visualTextColors'
                 : '_visualBackgroundColors';
             output.add(
-              '\${indent}setState(() { '
+              '${indent}setState(() { '
               '$mapName[$targetId] = const Color($normalized); });',
             );
             break;
@@ -292,7 +292,7 @@ class VisualBlockDartCompiler {
             break;
           default:
             diagnostics.add(
-              'نوع كتلة غير معروف: \${type.isEmpty ? '(فارغ)' : type}.',
+              'نوع كتلة غير معروف: ${type.isEmpty ? '(فارغ)' : type}.',
             );
         }
       }
