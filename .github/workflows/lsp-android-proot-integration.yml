@@ -134,8 +134,8 @@ jobs:
           adb start-server
           adb wait-for-device
           adb devices -l
-          ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\\r')"
-          SDK="$(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
+          ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+          SDK="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
           echo "Connected device ABI=$ABI SDK=$SDK"
           test "$ABI" = "arm64-v8a"
           test "$SDK" -ge 30
@@ -147,7 +147,7 @@ jobs:
           adb install -r build/lsp-android-test-apks/app-debug.apk
           adb install -r build/lsp-android-test-apks/app-debug-androidTest.apk
           adb shell pm list instrumentation
-          INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\\r' | sed -n 's/^instrumentation:\\([^ ]*\\).*/\\1/p' | grep 'AndroidJUnitRunner' | head -n 1)"
+          INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\r' | awk '/AndroidJUnitRunner/ { sub(/^instrumentation:/, ""); sub(/ .*/, ""); print; exit }')"
           test -n "$INSTRUMENTATION"
           echo "Running on physical ARM64 device: $INSTRUMENTATION"
           adb shell am instrument -w -r "$INSTRUMENTATION"
