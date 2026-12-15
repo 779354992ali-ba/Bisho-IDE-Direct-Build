@@ -85,7 +85,7 @@ class DebugSessionModel {
   void appendLog(String line) {
     final trimmed = line.trim();
     if (trimmed.isEmpty) return;
-    final match = RegExp(r'^(ERROR|WARN|WARNING|INFO|OUT)\\s*:?\\s*(.*)$',
+    final match = RegExp(r'^(ERROR|WARN|WARNING|INFO|OUT)\s*:?\s*(.*)$',
             caseSensitive: false)
         .firstMatch(trimmed);
     final tag = match?.group(1)?.toUpperCase();
@@ -97,7 +97,7 @@ class DebugSessionModel {
       _ => DebugMessageLevel.info,
     };
     final locationMatch =
-        RegExp(r'(.+):(\\d+)(?::(\\d+))?$').firstMatch(text);
+        RegExp(r'(.+):(\d+)(?::(\d+))?$').firstMatch(text);
     final location = locationMatch == null
         ? null
         : DebugLocation(
