@@ -11,7 +11,9 @@ enum VisualAstNodeType {
 enum VisualAstBlockType {
   event, setVariable, getVariable, literal, ifElse, condition, compare,
   logical, loop, callFunction, setText, setColor, navigate, httpRequest,
-  saveLocal, readLocal, showMessage, showDialog, returnValue,
+  saveLocal, readLocal, showMessage, showDialog, openUrl, pickFile,
+  pickImage, playAudio, hiveSave, hiveRead, firebaseSignIn,
+  firestoreWrite, firestoreRead, returnValue,
 }
 
 class VisualAstBlock {
