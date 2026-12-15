@@ -386,6 +386,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
     final extraImports=blockImports.map((value)=>"import '$value';").join('\n');
     final screenCode=all.map((page){
+      final initCode=_walkNodes(page.nodes).map((node)=>node.events['onInit']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
+      final disposeCode=_walkNodes(page.nodes).map((node)=>node.events['onDispose']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
       final body=page.nodes.map((n)=>"      Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}, horizontal: ${n.marginHorizontal}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),").join('\n');
       final title=_dEsc(page.title);
       return '''class VisualScreen${page.id} extends StatefulWidget {
@@ -396,6 +398,14 @@ class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
   final Map<int, String> _visualText = {};
   final Map<int, Color> _visualTextColors = {};
   final Map<int, Color> _visualBackgroundColors = {};
+  @override void initState() {
+    super.initState();
+    $initCode
+  }
+  @override void dispose() {
+    $disposeCode
+    super.dispose();
+  }
   @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('$title')),
     body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -2052,7 +2062,7 @@ class MainActivity : ComponentActivity() {
               OutlinedButton(onPressed:(){_snapshot();setState(()=>node.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1)),
           ]));
         }),
-        if(node.kind=='button'||node.kind=='input')action('الأحداث',Icons.bolt,()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node))),
+        action('الأحداث',Icons.bolt,()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node))),
       ]),
     );
   }
@@ -2071,6 +2081,12 @@ class MainActivity : ComponentActivity() {
       final message=await _requestText(title:'كتلة عرض رسالة',initialValue:'تم بنجاح',label:'نص الرسالة',confirmLabel:'إضافة');
       if(!mounted||message==null)return;
       block['inputs']={'message':message};
+    }else if(type=='callFunction'){
+      final name=await _requestText(title:'استدعاء دالة',initialValue:'refreshData',label:'اسم دالة Dart',confirmLabel:'التالي');
+      if(!mounted||name==null||name.trim().isEmpty)return;
+      final arguments=await _requestText(title:'وسائط الدالة',initialValue:'',label:'وسائط مفصولة بفواصل (اختياري)',confirmLabel:'إضافة');
+      if(!mounted||arguments==null)return;
+      block['inputs']={'name':name.trim(),'arguments':arguments.trim()};
     }else if(type=='showDialog'){
       final title=await _requestText(title:'عنوان مربع الحوار',initialValue:'تأكيد العملية',label:'العنوان',confirmLabel:'التالي');
       if(!mounted||title==null)return;
@@ -2252,7 +2268,12 @@ class MainActivity : ComponentActivity() {
     padding:const EdgeInsets.all(8),
     children:[
       const Text('الحدث المستهدف',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
-      DropdownButton<String>(isExpanded:true,value:_activeEventName,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'onPressed',child:Text('عند الضغط onPressed')),DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged'))],onChanged:(value){if(value!=null)setState(()=>_activeEventName=value);}),
+      DropdownButton<String>(isExpanded:true,value:_activeEventName,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [
+        DropdownMenuItem(value:'onPressed',child:Text('عند الضغط onPressed')),
+        DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged')),
+        DropdownMenuItem(value:'onInit',child:Text('عند بدء الشاشة initState')),
+        DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة dispose')),
+      ],onChanged:(value){if(value!=null)setState(()=>_activeEventName=value);}),
       const SizedBox(height:6),
       TextFormField(
         key:ValueKey('event_${_activeEventName}_${node.id}_$_propertyFieldRevision'),
@@ -2262,12 +2283,14 @@ class MainActivity : ComponentActivity() {
         decoration:const InputDecoration(hintText:'// اكتب أوامر Dart التي تنفذ عند الضغط',border:OutlineInputBorder()),
         onChanged:(value){node.events[_activeEventName]=value;},
       ),
+      if(_activeEventName=='onPressed'||_activeEventName=='onChanged') ...[
       const SizedBox(height:12),
       const Text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
       Wrap(spacing:7,runSpacing:7,children:[
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showMessage',eventName:_activeEventName),icon:const Icon(Icons.message_outlined,size:16),label:const Text('رسالة')),
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showDialog',eventName:_activeEventName),icon:const Icon(Icons.chat_bubble_outline,size:16),label:const Text('حوار')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'callFunction',eventName:_activeEventName),icon:const Icon(Icons.functions,size:16),label:const Text('دالة')),
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'navigate',eventName:_activeEventName),icon:const Icon(Icons.navigation_outlined,size:16),label:const Text('انتقال')),
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setVariable',eventName:_activeEventName),icon:const Icon(Icons.data_object,size:16),label:const Text('متغير')),
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'ifElse',eventName:_activeEventName),icon:const Icon(Icons.call_split,size:16),label:const Text('شرط')),
@@ -2288,6 +2311,7 @@ class MainActivity : ComponentActivity() {
         final label=switch(type){
           'showMessage'=>'رسالة: ${inputs['message']??''}',
           'showDialog'=>'حوار: ${inputs['title']??''}',
+          'callFunction'=>'استدعاء: ${inputs['name']??''}',
           'navigate'=>'انتقال إلى: ${page?.title??'شاشة غير موجودة'}',
           'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
           'ifElse'=>'إذا ${(inputs['condition'] is Map)?(inputs['condition'] as Map)['type']??'شرط':inputs['expression']??''}',
@@ -2301,7 +2325,7 @@ class MainActivity : ComponentActivity() {
         };
         return Card(color:const Color(0xFF1E293B),child:ListTile(
           dense:true,
-          leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'showDialog'=>Icons.chat_bubble_outline,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,_=>Icons.widgets_outlined},color:cyan),
+          leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'showDialog'=>Icons.chat_bubble_outline,'callFunction'=>Icons.functions,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
           subtitle:Text('كتلة ${entry.key+1} · onPressed',style:const TextStyle(color:Colors.white54,fontSize:10)),
           trailing:Row(mainAxisSize:MainAxisSize.min,children:[
@@ -2311,6 +2335,7 @@ class MainActivity : ComponentActivity() {
           ]),
         ));
       }),
+      ],
     ],
   );
 
