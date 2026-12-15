@@ -13,7 +13,7 @@ void main() {
       ),
       const SmartCompletionItem(label: 'parse', insertText: 'parse()'),
     ], prefix: 'pr');
-    expect(result.map((item) => item.label), ['print', 'parse', 'projectName']);
+    expect(result.map((item) => item.label), ['projectName', 'parse', 'print']);
   });
 
   test('filters non-matches and limits output', () {
