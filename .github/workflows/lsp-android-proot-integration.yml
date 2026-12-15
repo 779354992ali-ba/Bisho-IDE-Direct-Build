@@ -9,6 +9,9 @@ on:
       - "lib/core/services/lsp_workspace_edit_*.dart"
       - "test/core/services/lsp_workspace_edit_*.dart"
       - ".github/workflows/lsp-android-proot-integration.yml"
+  pull_request:
+    branches:
+      - feat/on-demand-language-intelligence
   workflow_dispatch:
 
 permissions:
