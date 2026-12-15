@@ -29,7 +29,7 @@ class AssistantAction {
 }
 
 class AssistantActionPlan {
-  const AssistantActionPlan(Iterable<AssistantAction> actions)
+  AssistantActionPlan(Iterable<AssistantAction> actions)
       : actions = List.unmodifiable(actions);
 
   final List<AssistantAction> actions;
