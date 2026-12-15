@@ -16,8 +16,14 @@ class IdeFeatureFacade {
   final ProjectGenerator generator;
 
   ProjectGenerationPlan generateProject(String description) {
+    // Validate before charging quota so invalid requests consume no allowance.
+    final plan = generator.fromDescription(description);
+    final validationErrors = plan.validate();
+    if (validationErrors.isNotEmpty) {
+      throw ArgumentError('Project generation request is invalid: ${validationErrors.join('; ')}');
+    }
     _consume(ProductFeature.assistantGeneration);
-    return generator.fromDescription(description);
+    return plan;
   }
 
   bool canUse(ProductFeature feature) =>
