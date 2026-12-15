@@ -1,0 +1,403 @@
+# Includes an Android-emulator smoke test that recognizes a rendered Arabic word with Tesseract.
+# Generated-project fixture checks also validate matched element heights for all six targets.
+# The Arabic traineddata and font are bundled locally; OCR recognition itself runs offline.
+# The OCR smoke app is generated separately so integration-test tooling never enters the release APK.
+name: LSP Flutter Static Validation
+
+on:
+  push:
+    branches:
+      - feat/on-demand-language-intelligence
+      - feat/visual-app-builder
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lsp-static-validation-${{ github.ref }}-${{ github.sha }}
+  # Keep an active validation run alive when follow-up commits are pushed.
+  cancel-in-progress: false
+
+jobs:
+  flutter-static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5.1.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze Flutter project
+        run: flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Run Flutter tests and export generated project fixtures
+        env:
+          VISUAL_BUILDER_FIXTURE_DIR: ${{ runner.temp }}/visual-builder-fixtures
+        run: flutter test --no-pub --reporter expanded test/visual_builder_multi_screen_test.dart
+
+      - name: Build generated Flutter project
+        working-directory: ${{ runner.temp }}/visual-builder-fixtures/flutter
+        run: |
+          flutter create . --platforms web --project-name visual_app
+          flutter pub get
+          flutter build web --release
+
+      - name: Build generated React and Vue projects
+        working-directory: ${{ runner.temp }}/visual-builder-fixtures
+        run: |
+          for project in react vue; do
+            cd "$project"
+            npm install --no-audit --no-fund
+            npm run build
+            cd ..
+          done
+
+      - name: Verify generated HTML project
+        run: test -s "${{ runner.temp }}/visual-builder-fixtures/html/index.html"
+
+      - name: Set up Java for generated Compose project
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure preinstalled Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -n "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          dirname "$SDKMANAGER" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+
+      - name: Install Android 35 SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Configure Maven Central mirror fallback
+        working-directory: ${{ runner.temp }}/visual-builder-fixtures/compose
+        run: |
+          GRADLE_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_HOME/init.d"
+          cat > "$GRADLE_HOME/init.d/maven-central-mirror.gradle" <<'GRADLE_INIT'
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2'
+
+          // Add the mirror ahead of Maven Central and the Plugin Portal. The Plugin
+          // Portal redirects many Kotlin artifacts to repo.maven.apache.org, which
+          // is rate-limited on hosted runners. Keep the original repositories as
+          // fallbacks for plugin-marker artifacts that are not mirrored.
+          def addMirrorFirst = { repositories ->
+            def alreadyAdded = repositories.any { repository ->
+              repository instanceof MavenArtifactRepository &&
+                  repository.url.toString() == mirrorUrl
+            }
+            if (!alreadyAdded) {
+              repositories.maven { url = uri(mirrorUrl) }
+            }
+          }
+
+          gradle.settingsEvaluated { settings ->
+            addMirrorFirst(settings.pluginManagement.repositories)
+            try {
+              addMirrorFirst(settings.dependencyResolutionManagement.repositories)
+            } catch (ignored) {
+              // Older Gradle settings may not declare dependencyResolutionManagement.
+            }
+          }
+
+          // Do not mutate project.repositories: generated Compose uses
+          // PREFER_SETTINGS and correctly rejects project-level repositories.
+          GRADLE_INIT
+          echo "Configured Maven Central mirror fallback for Gradle resolution."
+
+      - name: Compile generated Jetpack Compose project
+        working-directory: ${{ runner.temp }}/visual-builder-fixtures/compose
+        run: |
+          # Prefer the Google-hosted Maven Central mirror to avoid repeated
+          # HTTP 429 throttling from repo.maven.apache.org on hosted runners.
+          for attempt in 1 2 3; do
+            echo "Compose compile attempt $attempt/3"
+            if gradle --no-daemon --stacktrace :app:compileDebugKotlin; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 20))
+              echo "Gradle failed; retrying after ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "Compose compilation failed after mirror-enabled retries."
+          exit 1
+
+      - name: Upload generated SwiftUI project
+        uses: actions/upload-artifact@v6
+        with:
+          name: visual-builder-swiftui-project
+          path: ${{ runner.temp }}/visual-builder-fixtures/swiftui
+          if-no-files-found: error
+
+  swiftui-build:
+    needs: flutter-static
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Report macOS runner environment
+        run: |
+          echo "Runner: $RUNNER_OS / $RUNNER_ARCH"
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Download generated SwiftUI project
+        uses: actions/download-artifact@v7
+        with:
+          name: visual-builder-swiftui-project
+          path: ${{ runner.temp }}/visual-builder-swiftui
+
+      - name: Inspect generated SwiftUI project
+        working-directory: ${{ runner.temp }}/visual-builder-swiftui
+        run: |
+          find . -maxdepth 3 -type f -print | sort
+          test -s Package.swift
+
+      - name: Compile generated SwiftUI macOS project
+        working-directory: ${{ runner.temp }}/visual-builder-swiftui
+        run: swift build
+
+  arabic-ocr-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5.1.0
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Create isolated native OCR smoke app
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/bisho-ocr-smoke"
+          flutter create --platforms=android --project-name bisho_ocr_smoke "$APP"
+          mkdir -p "$APP/assets/tessdata" "$APP/assets/fonts" "$APP/integration_test"
+          cp assets/tessdata/ara.traineddata "$APP/assets/tessdata/ara.traineddata"
+          cp assets/fonts/Cairo.ttf "$APP/assets/fonts/Cairo.ttf"
+          echo '{"files":["ara.traineddata"]}' > "$APP/assets/tessdata_config.json"
+          cat > "$APP/pubspec.yaml" <<'YAML'
+          name: bisho_ocr_smoke
+          publish_to: none
+          environment:
+            sdk: '>=3.0.0 <4.0.0'
+          dependencies:
+            flutter:
+              sdk: flutter
+            path_provider: ^2.1.5
+            tesseract_ocr: ^0.6.0
+          dev_dependencies:
+            flutter_test:
+              sdk: flutter
+            integration_test:
+              sdk: flutter
+          flutter:
+            uses-material-design: true
+            fonts:
+              - family: Cairo
+                fonts:
+                  - asset: assets/fonts/Cairo.ttf
+            assets:
+              - assets/tessdata_config.json
+              - assets/tessdata/ara.traineddata
+          YAML
+          cat > "$APP/integration_test/arabic_ocr_test.dart" <<'DART'
+          import 'dart:io';
+          import 'dart:ui' as ui;
+
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:integration_test/integration_test.dart';
+          import 'package:path_provider/path_provider.dart';
+          import 'package:tesseract_ocr/ocr_engine_config.dart';
+          import 'package:tesseract_ocr/tesseract_ocr.dart';
+
+          void main() {
+            IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+            testWidgets('Tesseract extracts Arabic words from a rendered image', (tester) async {
+              const sample = 'اختبار';
+              final painter = TextPainter(
+                text: const TextSpan(
+                  text: sample,
+                  style: const TextStyle(color: Colors.black, fontSize: 88, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+                ),
+                textDirection: TextDirection.rtl,
+              )..layout();
+
+              final width = (painter.width + 100).ceil();
+              final height = (painter.height + 100).ceil();
+              final recorder = ui.PictureRecorder();
+              final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+              canvas.drawColor(Colors.white, BlendMode.src);
+              painter.paint(canvas, const Offset(50, 50));
+              final image = await recorder.endRecording().toImage(width, height);
+              final png = await image.toByteData(format: ui.ImageByteFormat.png);
+              image.dispose();
+              expect(png, isNotNull);
+
+              final directory = await getTemporaryDirectory();
+              final imageFile = File('${directory.path}/arabic_ocr_fixture.png');
+              await imageFile.writeAsBytes(png!.buffer.asUint8List(), flush: true);
+              try {
+                final recognized = await TesseractOcr.extractText(
+                  imageFile.path,
+                  config: OCRConfig(
+                    language: 'ara',
+                    engine: OCREngine.tesseract,
+                    options: const {
+                      'tessedit_pageseg_mode': '6',
+                      'preserve_interword_spaces': '1',
+                    },
+                  ),
+                ).timeout(const Duration(seconds: 90));
+                print('Arabic OCR result: $recognized');
+                expect(recognized.trim(), isNotEmpty);
+                expect(RegExp(r'[\u0600-\u06FF]').allMatches(recognized).length, greaterThanOrEqualTo(3));
+              } finally {
+                await imageFile.delete();
+              }
+            });
+          }
+          DART
+          echo "OCR_SMOKE_APP=$APP" >> "$GITHUB_ENV"
+          cd "$APP"
+          flutter pub get
+
+      - name: Configure Maven Central mirror for OCR Android build
+        shell: bash
+        run: |
+          # Gradle does not guarantee GRADLE_USER_HOME is exported in GitHub Actions.
+          # Resolve the same effective location Gradle itself uses, then verify the init script.
+          GRADLE_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_HOME/init.d"
+          cat > "$GRADLE_HOME/init.d/maven-central-mirror.gradle" <<'GRADLE_INIT'
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2'
+
+          // Add the mirror ahead of Maven Central and the Plugin Portal. The Plugin
+          // Portal redirects many Kotlin artifacts to repo.maven.apache.org, which
+          // is rate-limited on hosted runners. Keep the original repositories as
+          // fallbacks for plugin-marker artifacts that are not mirrored.
+          def addMirrorFirst = { repositories ->
+            def alreadyAdded = repositories.any { repository ->
+              repository instanceof MavenArtifactRepository &&
+                  repository.url.toString() == mirrorUrl
+            }
+            if (!alreadyAdded) {
+              repositories.maven { url = uri(mirrorUrl) }
+            }
+          }
+
+          gradle.settingsEvaluated { settings ->
+            // Plugin marker artifacts (including org.gradle.kotlin.kotlin-dsl) are
+            // published through the Gradle Plugin Portal, not Maven Central alone.
+            // Keep Google's repository for Android/Google-hosted plugin artifacts.
+            addMirrorFirst(settings.pluginManagement.repositories)
+            settings.pluginManagement.repositories.maven {
+              url = uri('https://plugins.gradle.org/m2')
+            }
+            settings.pluginManagement.repositories.google()
+            try {
+              addMirrorFirst(settings.dependencyResolutionManagement.repositories)
+              settings.dependencyResolutionManagement.repositories.google()
+            } catch (ignored) {
+              // Older Gradle settings may not declare dependencyResolutionManagement.
+            }
+          }
+
+          // Do not mutate project.repositories: generated Compose uses
+          // PREFER_SETTINGS and correctly rejects project-level repositories.
+          GRADLE_INIT
+          test -s "$GRADLE_HOME/init.d/maven-central-mirror.gradle"
+          echo "Configured Google-hosted Maven Central mirror for OCR Android build at $GRADLE_HOME/init.d/maven-central-mirror.gradle."
+ 
+      - name: Create POSIX OCR emulator test script
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/run-ocr-on-emulator.sh" <<'SH'
+          #!/bin/sh
+          set -eu
+          adb -s emulator-5554 wait-for-device
+
+          # Wait for a fully initialized Android package manager after emulator boot.
+          for attempt in $(seq 1 180); do
+            booted="$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
+            if [ "$booted" = "1" ] && adb -s emulator-5554 shell pm list packages >/dev/null 2>&1; then
+              break
+            fi
+            if [ "$attempt" -eq 180 ]; then
+              echo "Android PackageManager did not become ready."
+              adb -s emulator-5554 logcat -d -t 400
+              exit 1
+            fi
+            sleep 5
+          done
+
+          adb -s emulator-5554 shell cmd package list packages >/dev/null
+          adb -s emulator-5554 shell df -h /data
+          cd "$OCR_SMOKE_APP"
+          flutter test integration_test/arabic_ocr_test.dart -d emulator-5554
+          SH
+          chmod +x "$RUNNER_TEMP/run-ocr-on-emulator.sh"
+
+      - name: Run Arabic OCR on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub hosted Linux VMs may not expose KVM. Explicitly allow QEMU TCG
+          # instead of letting the emulator exit before the OCR test can run.
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          # A lean Android 11 image is more stable under QEMU TCG on hosted Linux.
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          disable-animations: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: sh "$RUNNER_TEMP/run-ocr-on-emulator.sh"

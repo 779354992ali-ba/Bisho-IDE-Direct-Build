@@ -8,7 +8,9 @@ import 'package:flutter/services.dart';
 import 'package:saf/saf.dart';
 
 import '../../core/services/saf_file_service.dart';
+import '../../core/services/linux_workspace_coordinator.dart';
 import 'terminal_command_parser.dart';
+import 'bisho_pty_terminal.dart';
 
 const MethodChannel _linuxShellChannel = MethodChannel('com.bisho.ide/terminal_shell');
 
@@ -35,6 +37,7 @@ class BishoTerminalPanel extends StatefulWidget {
 }
 
 class _BishoTerminalPanelState extends State<BishoTerminalPanel> {
+  final String _instanceId = UniqueKey().toString();
   final List<int> _sessions = [1];
   int _activeSession = 0;
   int _nextSessionId = 2;
@@ -75,7 +78,7 @@ class _BishoTerminalPanelState extends State<BishoTerminalPanel> {
       color: const Color(0xFF070812),
       child: Column(children: [
         Container(
-          height: 42,
+          height: 48,
           decoration: const BoxDecoration(
             color: Color(0xFF0E1022),
             border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
@@ -127,13 +130,21 @@ class _BishoTerminalPanelState extends State<BishoTerminalPanel> {
                 },
               ),
             ),
-            IconButton(
-              tooltip: _sessions.length >= 4 ? 'تم بلوغ حد الجلسات' : 'جلسة طرفية جديدة',
-              visualDensity: VisualDensity.compact,
-              onPressed: _sessions.length >= 4 ? null : _addSession,
-              icon: const Icon(Icons.add_rounded, color: Color(0xFF38BDF8)),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: _sessions.length >= 4 ? null : _addSession,
+                style: FilledButton.styleFrom(
+                  foregroundColor: const Color(0xFFBAE6FD),
+                  backgroundColor: const Color(0xFF18304A),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(0, 34),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 17),
+                label: const Text('فتح طرفية أخرى', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              ),
             ),
-            const SizedBox(width: 4),
           ]),
         ),
         Expanded(
@@ -144,6 +155,7 @@ class _BishoTerminalPanelState extends State<BishoTerminalPanel> {
               files: widget.files,
               projectUri: widget.projectUri,
               projectName: widget.projectName,
+              ownerId: '$_instanceId-terminal-$id',
               onOpenFile: widget.onOpenFile,
             )).toList(),
           ),
@@ -157,6 +169,7 @@ class _BishoTerminalSessionPanel extends StatefulWidget {
   final SafFileService files;
   final String? projectUri;
   final String projectName;
+  final String ownerId;
   final Future<void> Function(SafDocumentFile file, String parentUri) onOpenFile;
 
   const _BishoTerminalSessionPanel({
@@ -164,6 +177,7 @@ class _BishoTerminalSessionPanel extends StatefulWidget {
     required this.files,
     required this.projectUri,
     required this.projectName,
+    required this.ownerId,
     required this.onOpenFile,
   });
 
@@ -214,14 +228,35 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   String? _workspaceProjectUri;
   String _shellWorkingDirectory = '/workspace/project';
   bool _busy = false;
+  bool _ptyMode = false;
+  String? _ptyStartupError;
   int _historyIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _resetDirectory();
-    _write('Bisho Linux Shell · PRoot / Alpine ARM64 · اكتب help', _cyan);
+    _write('Bisho Linux PTY · PRoot / Alpine ARM64', _cyan);
     _write('المجلد: ${widget.projectName}', _muted);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPrimaryPty());
+  }
+
+  Future<void> _openPrimaryPty() async {
+    if (!mounted || _busy) return;
+    setState(() { _busy = true; _ptyMode = false; _ptyStartupError = null; });
+    try {
+      await _ensureLinuxWorkspace();
+      if (mounted) setState(() { _ptyMode = true; _busy = false; });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _ptyMode = false;
+          _ptyStartupError = error.toString();
+        });
+        _write('تعذر تجهيز الطرفية التفاعلية: $error', _red);
+      }
+    }
   }
 
   @override
@@ -805,16 +840,12 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     if (uri == null || uri.isEmpty) {
       throw const FormatException('افتح مشروعًا أولاً لتشغيل Linux Shell داخله.');
     }
-    _write('جارٍ تجهيز نسخة عمل Linux من المشروع (بما فيها .git)...', _yellow);
-    final response = await _linuxShellChannel.invokeMapMethod<String, dynamic>(
-      'prepareWorkspace',
-      {'projectUri': uri, 'projectName': widget.projectName},
+    _write('جارٍ تجهيز أو استعادة مساحة Linux المشتركة للمشروع...', _yellow);
+    final path = await LinuxWorkspaceCoordinator.instance.acquireTerminal(
+      projectUri: uri,
+      projectName: widget.projectName,
+      ownerId: widget.ownerId,
     );
-    if (response == null || response['success'] != true) {
-      throw StateError(response?['message']?.toString() ?? 'تعذر تجهيز مساحة Linux.');
-    }
-    final path = response['workspacePath']?.toString();
-    if (path == null || path.isEmpty) throw StateError('لم تُرجع بيئة Linux مسار مساحة العمل.');
     _workspacePath = path;
     _workspaceProjectUri = uri;
     _shellWorkingDirectory = '/workspace/project';
@@ -945,7 +976,13 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
           _write('تم فتح ${file.item.name} في محرر Bisho.', _green);
         }
         if (_workspacePath != null) {
-          await _linuxShellChannel.invokeMethod('releaseWorkspace', {'workspacePath': _workspacePath});
+          final projectUri = _workspaceProjectUri;
+          if (projectUri != null) {
+            await LinuxWorkspaceCoordinator.instance.releaseTerminal(
+              projectUri: projectUri,
+              ownerId: widget.ownerId,
+            );
+          }
           _workspacePath = null;
           _workspaceProjectUri = null;
           _shellWorkingDirectory = '/workspace/project';
@@ -960,7 +997,13 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
             'أي تغييرات لم تتم مزامنتها ستُفقد. نفّذ sync أولاً إذا أردت الاحتفاظ بها. هل تريد إغلاق مساحة العمل؟',
           );
           if (!confirmed) return;
-          await _linuxShellChannel.invokeMethod('releaseWorkspace', {'workspacePath': _workspacePath});
+          final projectUri = _workspaceProjectUri;
+          if (projectUri != null) {
+            await LinuxWorkspaceCoordinator.instance.releaseTerminal(
+              projectUri: projectUri,
+              ownerId: widget.ownerId,
+            );
+          }
           _workspacePath = null;
           _workspaceProjectUri = null;
           _resetDirectory();
@@ -1111,138 +1154,51 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   Widget build(BuildContext context) {
     return Container(
       color: const Color(0xFF070812),
-      child: Column(
-        children: [
-          Expanded(
-            child: _output.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Bisho3DIcon(icon: Icons.terminal_rounded, color: _cyan, size: 58),
-                          const SizedBox(height: 13),
-                          const Text('Linux Shell جاهزة',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
-                          const SizedBox(height: 6),
-                          const Text('اكتب أوامر Linux الحقيقية داخل بيئة PRoot.\nاكتب help لعرض الأدوات المتاحة.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: _muted, fontSize: 11, height: 1.6)),
-                        ],
+      child: _ptyMode && _workspacePath != null
+          ? BishoPtyTerminal(
+              key: ValueKey('pty-$_workspacePath'),
+              workspacePath: _workspacePath!,
+              workingDirectory: _shellWorkingDirectory,
+              onClose: () {
+                if (mounted) setState(() => _ptyMode = false);
+              },
+            )
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_busy)
+                      const CircularProgressIndicator()
+                    else
+                      const Icon(Icons.terminal_rounded, color: Color(0xFF7DD3FC), size: 48),
+                    const SizedBox(height: 14),
+                    Text(
+                      _busy ? 'جارٍ تجهيز طرفية Linux التفاعلية...' : (_ptyStartupError == null ? 'جلسة الطرفية غير نشطة' : 'تعذر تشغيل الطرفية'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                    ),
+                    if (!_busy && _ptyStartupError != null) ...[
+                      const SizedBox(height: 10),
+                      SelectableText(
+                        _ptyStartupError!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12),
                       ),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                    itemCount: _output.length,
-                    itemBuilder: (context, index) => SelectableText(
-                      _output[index].text,
-                      style: TextStyle(
-                        color: _output[index].color,
-                        fontSize: 12,
-                        height: 1.5,
-                        fontFamily: 'monospace',
+                    ],
+                    if (!_busy) ...[
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: _openPrimaryPty,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('إعادة فتح هذه الطرفية'),
                       ),
-                    ),
-                  ),
-          ),
-          const Divider(height: 1, color: Color(0x14FFFFFF)),
-          _quickBar(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 5, 6, 6),
-            child: Row(
-              children: [
-                const Icon(Icons.chevron_right, color: _green, size: 19),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF131629),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF202541)),
-                    ),
-                    child: Shortcuts(
-                    shortcuts: <ShortcutActivator, Intent>{
-                      const SingleActivator(LogicalKeyboardKey.arrowUp):
-                          const _TerminalHistoryIntent(-1),
-                      const SingleActivator(LogicalKeyboardKey.arrowDown):
-                          const _TerminalHistoryIntent(1),
-                      const SingleActivator(LogicalKeyboardKey.keyL, control: true):
-                          const _TerminalClearIntent(),
-                      const SingleActivator(LogicalKeyboardKey.tab):
-                          const _TerminalCompleteIntent(),
-                    },
-                    child: Actions(
-                      actions: <Type, Action<Intent>>{
-                        _TerminalHistoryIntent:
-                            CallbackAction<_TerminalHistoryIntent>(
-                          onInvoke: (intent) {
-                            _historyMove(intent.direction);
-                            return null;
-                          },
-                        ),
-                        _TerminalCompleteIntent:
-                            CallbackAction<_TerminalCompleteIntent>(
-                          onInvoke: (_) {
-                            _complete();
-                            return null;
-                          },
-                        ),
-                        _TerminalClearIntent:
-                            CallbackAction<_TerminalClearIntent>(
-                          onInvoke: (_) {
-                            _clearOutput();
-                            return null;
-                          },
-                        ),
-                      },
-                      child: TextField(
-                        controller: _commandController,
-                        focusNode: _commandFocus,
-                        enabled: !_busy,
-                        textDirection: TextDirection.ltr,
-                        // Preserve pasted multi-line shell scripts instead of
-                        // collapsing consecutive commands into one invalid line.
-                        keyboardType: TextInputType.multiline,
-                        minLines: 1,
-                        maxLines: 3,
-                        textInputAction: TextInputAction.go,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: _busy ? 'جاري تنفيذ Linux...' : 'اكتب أمر Linux... (help)',
-                          hintStyle: const TextStyle(color: _muted, fontSize: 11),
-                          border: InputBorder.none,
-                          isDense: true,
-                        ),
-                        onSubmitted: _execute,
-                      ),
-                    ),
-                    ),
-                  ),
+                    ],
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'تنفيذ الأمر',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _busy ? null : () => _execute(_commandController.text),
-                  icon: _busy
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.play_arrow_rounded, color: _green),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
-      ),
     );
   }
 }

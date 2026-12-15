@@ -71,6 +71,34 @@ void main() {
       expect(result, contains('CUSTOM'));
     });
 
+    test('offers language keywords for additional supported runtimes', () {
+      const expected = <String, List<String>>{
+        'Java': ['class', 'public', 'switch'],
+        'Kotlin': ['fun', 'val', 'when'],
+        'Swift': ['func', 'guard', 'struct'],
+        'C': ['int', 'typedef', 'while'],
+        'C++': ['template', 'constexpr', 'namespace'],
+        'C#': ['async', 'record', 'using'],
+        'Go': ['func', 'package', 'defer'],
+        'Rust': ['fn', 'match', 'impl'],
+        'PHP': ['function', 'namespace', 'echo'],
+        'Ruby': ['def', 'module', 'yield'],
+        'Bash': ['function', 'export', 'done'],
+        'PowerShell': ['param', 'foreach', 'function'],
+        'Lua': ['local', 'function', 'repeat'],
+        'Haskell': ['module', 'where', 'deriving'],
+      };
+      for (final entry in expected.entries) {
+        final result = EditorCompletionEngine.rank(
+          language: entry.key,
+          prefix: '',
+          snippets: const [],
+          maximumResults: 100,
+        );
+        expect(result, containsAll(entry.value), reason: entry.key);
+      }
+    });
+
     test('extracts project identifiers but skips strings and comments', () {
       final result = EditorCompletionEngine.identifiersIn(
         'final customerName = "hiddenString";\n// hiddenComment\nvoid greetCustomer() { print(customerName); }',
@@ -96,6 +124,19 @@ void main() {
       );
       expect(sql, contains('customer_id'));
       expect(sql, isNot(contains('hiddenColumn')));
+    });
+
+    test('suggests declared functions as calls and variables by name', () {
+      final result = EditorCompletionEngine.declarationCandidates(
+        'final customerName = "Bisho";\n'
+        'void greetCustomer() {}\n'
+        'class ProjectStore {}\n'
+        'def load_project():\n    pass\n',
+        language: 'Dart',
+      );
+      expect(result, contains('customerName'));
+      expect(result, contains('greetCustomer()'));
+      expect(result, contains('ProjectStore'));
     });
 
     test('suggests receiver members for common APIs', () {

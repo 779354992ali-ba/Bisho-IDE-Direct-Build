@@ -6,9 +6,19 @@ on:
       - feature/unified-language-preview
       - feature/runtime-packs-architecture
       - redesign/seven-core-ide-workspace
+      - feat/on-demand-language-intelligence
+      - feature/runtime-packs-eight-language-rollout
     paths:
       - "lib/core/services/language_runtime_*.dart"
+      - "lib/core/services/runtime_pack_*.dart"
+      - "lib/core/services/language_server_*.dart"
+      - "tools/language_server_packs/**"
+      - "test/core/services/language_server_package_manifest_test.dart"
+      - "test/core/services/language_server_package_catalog_test.dart"
+      - "test/core/services/language_server_package_service_test.dart"
       - "lib/features/runtimes/**"
+      - "tools/runtime_packs/**"
+      - "test/runtime_pack_*.dart"
       - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
       - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
       - "pubspec.yaml"
@@ -19,9 +29,18 @@ on:
   push:
     branches:
       - feature/runtime-packs-architecture
+      - feat/on-demand-language-intelligence
     paths:
-      - "lib/core/services/language_runtime_*.dart"
+      - "lib/core/services/language_server_*.dart"
       - "lib/features/runtimes/**"
+      - "android/app/src/test/kotlin/com/bisho/myapp/LanguageServerPackagePolicyTest.kt"
+      - "tools/language_server_packs/**"
+      - "test/core/services/language_server_package_manifest_test.dart"
+      - "lib/core/services/language_runtime_*.dart"
+      - "lib/core/services/runtime_pack_*.dart"
+      - "lib/features/runtimes/**"
+      - "tools/runtime_packs/**"
+      - "test/runtime_pack_*.dart"
       - "android/app/src/main/kotlin/com/bisho/myapp/LanguageRuntimeHost.kt"
       - "android/app/src/main/kotlin/com/bisho/myapp/MainActivity.kt"
       - "pubspec.yaml"
@@ -42,10 +61,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -56,6 +75,20 @@ jobs:
           flutter-version: "3.47.9"
           channel: stable
           cache: true
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Validate runtime-pack tooling
+        run: |
+          python -m py_compile tools/runtime_packs/*.py tools/language_server_packs/*.py
+          python -m unittest discover -s tools/language_server_packs -p "test_*.py" -v
+          python -m pip install jsonschema
+          python -c "import json, jsonschema; schema=json.load(open('tools/runtime_packs/runtime-pack.schema.json')); data=json.load(open('tools/runtime_packs/runtime-pack.example.json')); jsonschema.validate(data, schema)"
+          python -m unittest discover -s tools/runtime_packs -p "test_*.py" -v
+          python -c "import json, jsonschema; base='tools/language_server_packs/'; [jsonschema.Draft202012Validator.check_schema(json.load(open(base+name))) for name in ('language-server-pack.schema.json','language-server-catalog.schema.json')]"
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
@@ -72,6 +105,44 @@ jobs:
       - name: Run Flutter tests
         run: flutter test --no-pub
 
+      - name: Configure Gradle dependency cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Repair and verify Android NDK installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -n "$SDKMANAGER"
+          NDK_VERSION="28.2.13676358"
+          NDK_DIR="$SDK_ROOT/ndk/$NDK_VERSION"
+
+          # Hosted runner images can contain a partially provisioned NDK directory.
+          # Gradle accepts the directory name but fails later when source.properties is absent.
+          if [ ! -s "$NDK_DIR/source.properties" ]; then
+            echo "Repairing incomplete NDK $NDK_VERSION at $NDK_DIR"
+            rm -rf "$NDK_DIR"
+            # sdkmanager may close stdin as soon as it has enough license input;
+            # with pipefail, the resulting yes/SIGPIPE must not abort provisioning.
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" --install "ndk;$NDK_VERSION"
+          fi
+
+          test -s "$NDK_DIR/source.properties"
+          grep -q "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties"
+          test -x "$NDK_DIR/ndk-build"
+          echo "Verified NDK $NDK_VERSION at $NDK_DIR"
+
       - name: Run Android Kotlin unit tests
         working-directory: android
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew :app:testDebugUnitTest --no-daemon && exit 0
+            result=$?
+            if [ "$attempt" -eq 3 ]; then exit "$result"; fi
+            echo "Gradle dependency resolution failed; retrying after a short delay (attempt $attempt/3)."
+            sleep 30
+          done

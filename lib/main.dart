@@ -64,6 +64,7 @@ import 'core/services/saf_file_service.dart';
 import 'core/languages/language_identity.dart';
 import 'core/services/project_archive_validator.dart';
 import 'features/projects/new_project_wizard.dart';
+import 'features/visual_builder/visual_app_builder_screen.dart';
 import 'features/learning/programming_learning_screen.dart';
 import 'flutter_preview_screen.dart';
 import 'html_preview_screen.dart';
@@ -75,13 +76,25 @@ import 'core/services/project_run_target_resolver.dart';
 import 'core/services/run_error_advisor.dart';
 import 'features/runtimes/language_runtimes_screen.dart';
 import 'core/services/editor_editing_assist.dart';
+import 'core/services/editor_completion_insertion.dart';
 import 'core/services/editor_line_actions.dart';
 import 'core/services/editor_text_navigation.dart';
 import 'core/services/editor_syntax_diagnostics.dart';
+import 'core/services/editor_lsp_completion.dart';
+import 'core/services/editor_lsp_diagnostics.dart';
+import 'core/services/editor_lsp_formatting.dart';
 import 'core/services/editor_diagnostic_navigation.dart';
 import 'core/services/editor_extension_manifest.dart';
 import 'core/services/editor_bracket_matcher.dart';
 import 'core/services/editor_completion_engine.dart';
+import 'core/services/editor_workspace_symbol_index.dart';
+import 'core/services/editor_code_formatter.dart';
+import 'core/services/on_demand_language_server_client.dart';
+import 'core/services/lsp_workspace_edit_plan.dart';
+import 'core/services/lsp_workspace_edit_transaction.dart';
+import 'core/services/lsp_workspace_uri_resolver.dart';
+import 'core/services/language_server_catalog.dart';
+import 'core/services/linux_workspace_coordinator.dart';
 import 'core/services/editor_command_palette.dart';
 import 'core/services/editor_symbol_insert.dart';
 import 'core/services/workspace_metrics.dart';
@@ -518,6 +531,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     'C++': cpp_lang.cpp,
     'CSS': css_lang.css,
     'HTML': xml_lang.xml,
+    'Vue': xml_lang.xml,
     'XML': xml_lang.xml,
     'JSON': json_lang.json,
     'SQL': sql_lang.sql,
@@ -623,6 +637,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   bool isRestoring = false;
   bool explorerVisible = true;
+  final Set<String> _openingProjectFileUris = <String>{};
+  final ValueNotifier<EditorTab?> _fullScreenEditorTab =
+      ValueNotifier<EditorTab?>(null);
   bool _editorFullScreen = false;
   String? _splitTabId;
   bool _terminalFullScreen = false;
@@ -1471,6 +1488,254 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
   }
 
+  /// Applies server-initiated edits only to project files that are currently
+  /// open in editor tabs. Unopened targets are rejected by the planner rather
+  /// than being guessed or silently overwritten.
+  /// Applies server-initiated edits to trusted files in the active SAF project.
+  /// Open tabs use their in-memory text (including unsaved edits); unopened
+  /// targets are read lazily and only when the server actually requests them.
+  Future<void> _navigateToLspLocation(
+    String targetUri,
+    int line,
+    int character,
+  ) async {
+    try {
+      final rootUri = projectUri;
+      if (rootUri == null || targetUri.isEmpty) {
+        showMessage('لا يمكن فتح موقع خارج المشروع الحالي.');
+        return;
+      }
+      final root = await safFiles.getItem(rootUri);
+      if (root == null || !root.isDir) {
+        showMessage('تعذر الوصول إلى مجلد المشروع.');
+        return;
+      }
+      final tree = await collectSubtree(
+        root,
+        ignoredDirectories: const <String>{
+          '.git', '.dart_tool', '.idea', '.gradle', 'build',
+          'node_modules', '.venv', 'venv', '__pycache__',
+        },
+        maxEntries: 5000,
+      );
+      // Resolve the staged LSP URI only through the trusted project tree.
+      final relativePath = LspWorkspaceUriResolver.relativePathFor(targetUri);
+      if (relativePath == null) {
+        showMessage('رفض فتح موقع خارج مساحة عمل المشروع أو بمسار غير صالح.');
+        return;
+      }
+      _SafTreeEntry? entry;
+      for (final item in tree) {
+        if (item.relativePath == relativePath && !item.isDir) {
+          entry = item;
+          break;
+        }
+      }
+      if (entry == null) {
+        showMessage('رفض فتح موقع غير موجود داخل المشروع.');
+        return;
+      }
+
+      var tabIndex = tabs.indexWhere((tab) => tab.fileUri == entry!.uri);
+      if (tabIndex < 0) {
+        final bytes = await safFiles.readFile(entry.uri);
+        if (bytes.length > 1024 * 1024) {
+          showMessage('الملف أكبر من حد الفتح الآمن للتنقل الذكي (1 MB).');
+          return;
+        }
+        final source = utf8.decode(bytes, allowMalformed: false);
+        final extension = LanguageEngineManager.extensionOf(entry.name);
+        final tab = createTab(
+          fileName: entry.name,
+          language: detectLanguage(extension),
+          code: source,
+          fileUri: entry.uri,
+          parentUri: entry.parentUri,
+          isSaved: true,
+        );
+        setState(() {
+          tabs.add(tab);
+          tabIndex = tabs.length - 1;
+          activeIndex = tabIndex;
+        });
+      } else {
+        setState(() => activeIndex = tabIndex);
+      }
+
+      final tab = tabs[tabIndex];
+      final lines = tab.controller.text.split('\\n');
+      final safeLine = line.clamp(0, lines.length - 1).toInt();
+      final safeCharacter = character.clamp(0, lines[safeLine].length).toInt();
+      var offset = 0;
+      for (var i = 0; i < safeLine; i++) {
+        offset += lines[i].length + 1;
+      }
+      offset += safeCharacter;
+      tab.controller.selection = TextSelection.collapsed(offset: offset);
+      tab.selectionBaseOffset = offset;
+      tab.selectionExtentOffset = offset;
+      await saveTabStateSilently();
+
+      // Leave the old fullscreen editor before mounting the selected tab's
+      // controller in a new fullscreen route.
+      if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+      await Future<void>.delayed(const Duration(milliseconds: 420));
+      if (mounted && !_editorFullScreen && tabs.isNotEmpty) {
+        _openEditorFullScreen();
+      }
+    } catch (error) {
+      showMessage('تعذر فتح موضع الرمز: $error');
+    }
+  }
+
+  Future<bool> _applyLspWorkspaceEditToOpenTabs(
+    Map<String, Object?> workspaceEdit,
+  ) async {
+    final rootUri = projectUri;
+    if (rootUri == null || rootUri.isEmpty) return false;
+
+    try {
+      // Extract only the requested document URIs. The planner remains the
+      // authority for validating edit payload structure and text ranges.
+      final requestedUris = <String>{};
+      final rawChanges = workspaceEdit['changes'];
+      if (rawChanges is Map) {
+        for (final key in rawChanges.keys) {
+          if (key is String) requestedUris.add(key);
+        }
+      } else {
+        final rawDocumentChanges = workspaceEdit['documentChanges'];
+        if (rawDocumentChanges is List) {
+          for (final change in rawDocumentChanges) {
+            if (change is Map && change['textDocument'] is Map) {
+              final uri = (change['textDocument'] as Map)['uri'];
+              if (uri is String) requestedUris.add(uri);
+            }
+          }
+        }
+      }
+      if (requestedUris.isEmpty || requestedUris.length > 32) return false;
+
+      final root = await safFiles.getItem(rootUri);
+      if (root == null || !root.isDir) return false;
+      final tree = await collectSubtree(
+        root,
+        ignoredDirectories: const <String>{
+          '.git', '.venv', 'venv', '__pycache__', 'node_modules',
+          'build', '.dart_tool', '.gradle', '.idea', '.vscode',
+          'dist', 'target', 'coverage',
+        },
+        maxEntries: 5000,
+      );
+
+      final entriesByDocumentUri = <String, _SafTreeEntry>{};
+      for (final entry in tree) {
+        if (entry.isDir || entry.parentUri == null) continue;
+        final segments = entry.relativePath.split('/');
+        if (segments.any((part) =>
+            part.isEmpty || part == '.' || part == '..' || part.contains('\\'))) {
+          throw StateError('مسار ملف غير آمن داخل مشروع IntelliSense.');
+        }
+        final uri = Uri.file('/workspace/project/${entry.relativePath}').toString();
+        if (entriesByDocumentUri.containsKey(uri)) {
+          throw StateError('تعارض مسارات ملفات المشروع داخل IntelliSense.');
+        }
+        entriesByDocumentUri[uri] = entry;
+      }
+
+      final workspaceContents = <String, String>{};
+      final targets = <String, ({String parentUri, String fileName})>{};
+      final tabsByDocumentUri = <String, EditorTab>{};
+      final openTabsBySafUri = <String, EditorTab>{};
+      for (final tab in tabs) {
+        final safUri = tab.fileUri;
+        if (safUri == null) continue;
+        if (openTabsBySafUri.containsKey(safUri)) {
+          throw StateError('يوجد أكثر من تبويب مفتوح لنفس ملف المشروع.');
+        }
+        openTabsBySafUri[safUri] = tab;
+      }
+
+      var totalReadBytes = 0;
+      for (final documentUri in requestedUris) {
+        final parsedUri = Uri.tryParse(documentUri);
+        if (parsedUri == null || parsedUri.scheme != 'file') return false;
+        final entry = entriesByDocumentUri[documentUri];
+        if (entry == null || entry.parentUri == null) return false;
+
+        final openTab = openTabsBySafUri[entry.uri];
+        final String contents;
+        if (openTab != null) {
+          // Preserve unsaved editor contents as the authoritative snapshot.
+          contents = openTab.controller.text;
+          tabsByDocumentUri[documentUri] = openTab;
+        } else {
+          // Bound memory use: only requested files are read, with strict caps.
+          final bytes = await safFiles.readFile(entry.uri);
+          if (bytes.length > 1024 * 1024) {
+            throw StateError('ملف IntelliSense أكبر من الحد الآمن (1 MB).');
+          }
+          totalReadBytes += bytes.length;
+          if (totalReadBytes > 4 * 1024 * 1024) {
+            throw StateError('تجاوزت ملفات التعديل حد الذاكرة الآمن (4 MB).');
+          }
+          contents = utf8.decode(bytes, allowMalformed: false);
+        }
+
+        workspaceContents[documentUri] = contents;
+        targets[documentUri] = (
+          parentUri: entry.parentUri!,
+          fileName: entry.name,
+        );
+      }
+
+      final plan = LspWorkspaceEditPlan.create(
+        workspaceContents: workspaceContents,
+        workspaceEdit: workspaceEdit,
+      );
+      if (plan.updatedContents.isEmpty) return true;
+
+      final store = SafLspWorkspaceDocumentStore(
+        fileService: safFiles,
+        targets: targets,
+      );
+      await const LspWorkspaceEditTransaction().apply(
+        plan: plan,
+        originalContents: workspaceContents,
+        store: store,
+      );
+
+      for (final entry in plan.updatedContents.entries) {
+        final tab = tabsByDocumentUri[entry.key];
+        if (tab == null) continue;
+        final controller = tab.controller;
+        final oldSelection = controller.selection;
+        final updatedText = entry.value;
+        final maxOffset = updatedText.length;
+        controller.value = TextEditingValue(
+          text: updatedText,
+          selection: oldSelection.isValid
+              ? TextSelection(
+                  baseOffset: oldSelection.baseOffset.clamp(0, maxOffset).toInt(),
+                  extentOffset: oldSelection.extentOffset.clamp(0, maxOffset).toInt(),
+                )
+              : TextSelection.collapsed(offset: maxOffset),
+        );
+        tab.isSaved = true;
+      }
+      if (mounted) {
+        setState(() {
+          _explorerRevision++;
+          _explorerVisibleCounts.clear();
+        });
+      }
+      return true;
+    } catch (error) {
+      debugPrint('Bisho LSP WorkspaceEdit rejected: $error');
+      return false;
+    }
+  }
+
   Future<bool> saveTabToSAF(EditorTab tab) async {
     if (tab.parentUri == null || tab.parentUri!.isEmpty) {
       return false;
@@ -1649,6 +1914,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       status = 'تم فتح ${activeTab.fileName}';
     });
+    if (_editorFullScreen) _fullScreenEditorTab.value = activeTab;
     saveTabStateSilently();
   }
 
@@ -1712,6 +1978,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       final existingIndex = tabs.indexWhere((tab) => tab.fileUri == file.uri);
       if (existingIndex != -1) {
+        if (explorerVisible) {
+          setState(() => explorerVisible = false);
+          await _saveEditorPreferences();
+        }
         selectTab(existingIndex);
         if (Navigator.of(context).canPop()) Navigator.of(context).pop();
         _openEditorAfterFileSelection();
@@ -1730,8 +2000,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           fileUri: file.uri, parentUri: null, isSaved: true,
         ));
         activeIndex = tabs.length - 1;
+        explorerVisible = false;
         status = 'تم فتح الملف';
       });
+      await _saveEditorPreferences();
       await _snapshotTabVersion(tabs.last, label: 'عند الفتح');
       await saveTabStateSilently();
       _openEditorAfterFileSelection();
@@ -2395,7 +2667,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               await openProjectFile(
                 entryFile,
                 entryParentUri,
-                closeOverlay: false,
               );
             } else {
               showMessage(
@@ -2433,23 +2704,33 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<void> openProjectFile(
     SafDocumentFile file,
-    String parentUri, {
-    bool closeOverlay = true,
-  }) async {
+    String parentUri,
+  ) async {
+    if (_openingProjectFileUris.contains(file.uri)) return;
+    _openingProjectFileUris.add(file.uri);
+    final wasExplorerVisible = explorerVisible;
     try {
       // Re-select an already-open file without reading its bytes again.
       final existingIndex = tabs.indexWhere(
         (tab) => tab.fileUri == file.uri,
       );
       if (existingIndex != -1) {
-        selectTab(existingIndex);
-        if (closeOverlay && Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
+        if (explorerVisible) {
+          setState(() => explorerVisible = false);
+          unawaited(_saveEditorPreferences());
         }
-        _openEditorAfterFileSelection();
+        selectTab(existingIndex);
         return;
       }
 
+      // Hide the tree immediately while SAF reads the selected document.
+      if (wasExplorerVisible) {
+        setState(() {
+          explorerVisible = false;
+          status = 'جار فتح ${file.name}...';
+        });
+        unawaited(_saveEditorPreferences());
+      }
       final bytes = await safFiles.readFile(file.uri);
       if (!mounted) return;
       final content = bytes.length >= _editorIsolateThreshold
@@ -2475,16 +2756,20 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         activeIndex = tabs.length - 1;
         status = 'تم فتح ${file.name}';
       });
-
-      await _snapshotTabVersion(tabs.last, label: 'عند الفتح');
-      await saveTabStateSilently();
-      if (!mounted) return;
-      if (closeOverlay && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-      _openEditorAfterFileSelection();
+      if (_editorFullScreen) _fullScreenEditorTab.value = activeTab;
+      // Keep the current editor route mounted. Popping it and pushing it again
+      // caused a visible home-screen flash and discarded the active transition.
+      unawaited(_saveEditorPreferences());
+      unawaited(_snapshotTabVersion(tabs.last, label: 'عند الفتح'));
+      unawaited(saveTabStateSilently());
     } catch (e) {
+      if (mounted && wasExplorerVisible && !explorerVisible) {
+        setState(() => explorerVisible = true);
+        unawaited(_saveEditorPreferences());
+      }
       showMessage('تعذر قراءة الملف: $e');
+    } finally {
+      _openingProjectFileUris.remove(file.uri);
     }
   }
 
@@ -5401,7 +5686,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 if (Navigator.of(context).canPop()) {
                   Navigator.of(context).pop();
                 }
-                await openProjectFile(file, parentUri, closeOverlay: false);
+                await openProjectFile(file, parentUri);
               },
             ),
           ),
@@ -5621,7 +5906,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                         onOpenFile: (file, parentUri) => openProjectFile(
                           file,
                           parentUri,
-                          closeOverlay: false,
                         ),
                       ),
           ),
@@ -5789,6 +6073,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       snippets: [
         ...contextual,
         ...candidates,
+        ...EditorCompletionEngine.declarationCandidates(
+          source,
+          language: tab.language,
+        ),
         ...EditorCompletionEngine.identifiersIn(
           source,
           language: tab.language,
@@ -6630,7 +6918,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final screenWidth = MediaQuery.of(context).size.width;
     final explorerWidth = screenWidth < 380 ? 224.0 : screenWidth < 600 ? 260.0 : 304.0;
     return SizedBox(
-      width: explorerWidth,
+      width: explorerVisible ? explorerWidth : 58.0,
       child: Material(
         color: BishoColors.surface,
         child: Row(
@@ -6646,7 +6934,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 child: Column(
                   children: [
                     const SizedBox(height: 8),
-                    _explorerRailButton(Icons.folder_copy_rounded, 'الملفات', true, () {}),
+                    Tooltip(
+                      message: 'اسحب داخل المحرر لليمين لفتح المستكشف ولليسار لإغلاقه',
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Icon(Icons.swipe_rounded, color: Color(0xFF38BDF8), size: 21),
+                      ),
+                    ),
                     _explorerRailButton(Icons.search_rounded, 'بحث في المشروع', false, searchCode),
                     _explorerRailButton(Icons.extension_rounded, 'محركات اللغات', false, _openLanguageRuntimes),
                     _explorerRailButton(Icons.notifications_none_rounded, 'التشخيصات', false, _openDiagnosticsPanel),
@@ -6657,11 +6951,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ),
               ),
             ),
-            Expanded(
-              child: Directionality(
-                textDirection: TextDirection.rtl,
-                child: Column(
-                  children: [
+            if (explorerVisible)
+              Expanded(
+                child: Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Column(
+                    children: [
                     Container(
                       height: 54,
                       padding: const EdgeInsetsDirectional.only(start: 10, end: 5),
@@ -6863,10 +7158,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           ],
                         ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -7000,17 +7295,106 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void _openEditorAfterFileSelection() {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // Let the explorer drawer finish closing before pushing the editor route.
-      await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (_editorFullScreen || tabs.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _editorFullScreen || tabs.isEmpty) return;
       _openEditorFullScreen();
     });
   }
 
+  Future<List<String>> _loadWorkspaceCompletionCandidates({
+    required String language,
+    required String? currentFileUri,
+  }) async {
+    final rootUri = projectUri;
+    if (rootUri == null || rootUri.isEmpty) return const <String>[];
+    try {
+      final root = await safFiles.getItem(rootUri);
+      if (root == null || !root.isDir) return const <String>[];
+      final entries = await collectSubtree(
+        root,
+        ignoredDirectories: const <String>{
+          '.git', '.venv', 'venv', '__pycache__', 'node_modules',
+          'build', '.dart_tool', '.gradle', '.idea', '.vscode',
+          'dist', 'target', 'coverage',
+        },
+        maxEntries: 600,
+      );
+      final openTabsByUri = <String, EditorTab>{
+        for (final tab in tabs)
+          if (tab.fileUri != null) tab.fileUri!: tab,
+      };
+      final sources = <String, String>{};
+      var totalBytes = 0;
+      var loadedFiles = 0;
+      String? activeRelativePath;
+
+      for (final entry in entries) {
+        if (entry.uri == currentFileUri) {
+          activeRelativePath = entry.relativePath;
+          continue;
+        }
+        if (entry.isDir ||
+            loadedFiles >= EditorWorkspaceSymbolIndex.maximumFiles ||
+            !EditorWorkspaceSymbolIndex.supportsPath(
+              entry.relativePath,
+              language,
+            )) {
+          continue;
+        }
+
+        final openTab = openTabsByUri[entry.uri];
+        String source;
+        if (openTab != null) {
+          source = openTab.controller.text;
+          if (source.length >
+              EditorWorkspaceSymbolIndex.maximumSourceLengthPerFile) {
+            continue;
+          }
+          final byteLength = utf8.encode(source).length;
+          if (totalBytes + byteLength >
+              EditorWorkspaceSymbolIndex.maximumTotalSourceLength) {
+            continue;
+          }
+          totalBytes += byteLength;
+        } else {
+          final bytes = await safFiles.readFile(entry.uri);
+          if (bytes.length >
+                  EditorWorkspaceSymbolIndex.maximumSourceLengthPerFile ||
+              totalBytes + bytes.length >
+                  EditorWorkspaceSymbolIndex.maximumTotalSourceLength) {
+            continue;
+          }
+          try {
+            source = utf8.decode(bytes, allowMalformed: false);
+          } on FormatException {
+            continue;
+          }
+          totalBytes += bytes.length;
+        }
+        sources[entry.relativePath] = source;
+        loadedFiles++;
+      }
+
+      return EditorWorkspaceSymbolIndex.candidates(
+        sources: sources,
+        language: language,
+        excludePath: activeRelativePath,
+        maximumResults: 100,
+      );
+    } catch (_) {
+      // Workspace suggestions are optional; SAF/provider failures must never
+      // interrupt typing or disable file-local completion.
+      return const <String>[];
+    }
+  }
+
   void _openEditorFullScreen() {
     if (_editorFullScreen || tabs.isEmpty) return;
 
+    // Keep the fullscreen route bound to the active tab. File selections from
+    // the explorer update this notifier instead of popping/pushing routes.
+    _fullScreenEditorTab.value = activeTab;
     // Remove the embedded CodeField first. A CodeController should not be
     // attached to two CodeFields at the same time while the route animates.
     setState(() => _editorFullScreen = true);
@@ -7019,17 +7403,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       Navigator.of(context)
           .push(
             _DarkPageRoute<void>(
-              builder: (_) => EditorFullScreenScreen(
-                tab: activeTab,
+              builder: (_) => ValueListenableBuilder<EditorTab?>(
+                valueListenable: _fullScreenEditorTab,
+                builder: (context, selectedTab, child) =>
+                    EditorFullScreenScreen(
+                tab: selectedTab ?? activeTab,
                 fontSize: _editorFontSize,
                 onSave: saveCurrentToDisk,
                 onFontSizeChange: changeEditorFontSize,
                 onShowCompletions: showCodeCompletions,
+                onFormat: () => _formatCodeOneTap(activeTab),
+                onDiagnostics: _openDiagnosticsPanel,
                 onSearch: (replaceMode) =>
                     searchCode(startInReplaceMode: replaceMode),
                 onPreview: openLanguagePreview,
                 onFlutterPreview: openFlutterPreview,
                 hasProject: projectUri != null,
+                projectUri: projectUri,
+                onApplyWorkspaceEdit: _applyLspWorkspaceEditToOpenTabs,
+                onLoadWorkspaceCompletionCandidates: _loadWorkspaceCompletionCandidates,
+                onNavigateToLspLocation: _navigateToLspLocation,
+                projectName: projectName,
                 explorerInitiallyVisible: explorerVisible,
                 buildExplorer: buildExplorer,
                 onExplorerVisibilityChanged: (visible) {
@@ -7037,6 +7431,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   setState(() => explorerVisible = visible);
                   _saveEditorPreferences();
                 },
+              ),
               ),
             ),
           )
@@ -7049,6 +7444,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _fullScreenEditorTab.dispose();
     _explorerFilterController.dispose();
     _githubService.close();
     _packageCatalog.close();
@@ -7118,6 +7514,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           action(Icons.create_new_folder_rounded, 'إنشاء مشروع', createNewProject),
           action(Icons.folder_open_rounded, 'فتح مشروع', openProjectFolder),
           action(Icons.code_rounded, 'فتح المحرر', _openEditorFullScreen),
+          action(Icons.dashboard_customize_rounded, 'المصمم المرئي للتطبيقات', _openVisualAppBuilder),
           action(Icons.preview_rounded, 'معاينة جميع اللغات', openLanguagePreview),
           action(Icons.play_circle_fill_rounded, 'تشغيل المشروع', _runProject),
           action(Icons.language_rounded, 'معاينة الويب', _openWebPreview),
@@ -7534,6 +7931,152 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return _buildHomeSection(tab);
   }
 
+  String _visualBuilderLanguageForPath(String path, String fallback) {
+    final extension = path.split('.').last.toLowerCase();
+    return switch (extension) {
+      'dart' => 'Dart',
+      'html' => 'HTML',
+      'js' || 'jsx' || 'mjs' => 'JavaScript',
+      'vue' => 'Vue',
+      'swift' => 'Swift',
+      'kt' || 'kts' => 'Kotlin',
+      'json' => 'JSON',
+      'yaml' || 'yml' => 'YAML',
+      'md' => 'Markdown',
+      'xml' => 'XML',
+      _ => fallback,
+    };
+  }
+
+  Future<void> _openVisualAppBuilder() async {
+    final generated = await Navigator.of(context).push<VisualBuilderExport>(
+      MaterialPageRoute<VisualBuilderExport>(
+        builder: (_) => const VisualAppBuilderScreen(),
+      ),
+    );
+    if (!mounted || generated == null) return;
+    final files = generated.files.isEmpty
+        ? <String, String>{generated.fileName: generated.source}
+        : generated.files;
+    String? parentUri = projectUri;
+    if (parentUri == null || parentUri.isEmpty) {
+      final picked = await safFiles.pickProjectFolder();
+      if (!mounted || picked == null) return;
+      parentUri = picked.uri;
+    }
+    final folderName = 'VisualApp_${DateTime.now().millisecondsSinceEpoch}';
+    String? generatedRootUri;
+    var tabsAdded = false;
+    final generatedTabs = <EditorTab>[];
+    try {
+      final root = await safFiles.createFolder(
+        parentUri: parentUri,
+        folderName: folderName,
+      );
+      generatedRootUri = root.uri;
+      for (final entry in files.entries) {
+        final segments = entry.key.split('/').where((part) => part.isNotEmpty).toList();
+        if (segments.isEmpty) continue;
+        var targetParentUri = root.uri;
+        for (final directoryName in segments.take(segments.length - 1)) {
+          final existing = await safFiles.findChild(
+            parentUri: targetParentUri,
+            name: directoryName,
+          );
+          if (existing != null) {
+            if (!existing.isDir) {
+              throw StateError('يوجد ملف باسم $directoryName في مسار التصدير.');
+            }
+            targetParentUri = existing.uri;
+          } else {
+            final directory = await safFiles.createFolder(
+              parentUri: targetParentUri,
+              folderName: directoryName,
+            );
+            targetParentUri = directory.uri;
+          }
+        }
+        final fileName = segments.last;
+        final document = await safFiles.saveFile(
+          parentUri: targetParentUri,
+          fileName: fileName,
+          mimeType: _mimeType(fileName),
+          bytes: Uint8List.fromList(utf8.encode(entry.value)),
+          overwrite: false,
+        );
+        generatedTabs.add(createTab(
+          fileName: fileName,
+          language: _visualBuilderLanguageForPath(fileName, generated.language),
+          code: entry.value,
+          fileUri: document.uri,
+          parentUri: targetParentUri,
+          isSaved: true,
+        ));
+      }
+      for (final entry in generated.binaryFiles.entries) {
+        final segments = entry.key.split('/').where((part) => part.isNotEmpty).toList();
+        if (segments.isEmpty) continue;
+        var targetParentUri = root.uri;
+        for (final directoryName in segments.take(segments.length - 1)) {
+          final existing = await safFiles.findChild(parentUri: targetParentUri, name: directoryName);
+          if (existing != null) {
+            if (!existing.isDir) throw StateError('يوجد ملف باسم $directoryName في مسار التصدير.');
+            targetParentUri = existing.uri;
+          } else {
+            final directory = await safFiles.createFolder(parentUri: targetParentUri, folderName: directoryName);
+            targetParentUri = directory.uri;
+          }
+        }
+        final fileName = segments.last;
+        await safFiles.saveFile(
+          parentUri: targetParentUri,
+          fileName: fileName,
+          mimeType: fileName.toLowerCase().endsWith('.ttf') ? 'font/ttf' : _mimeType(fileName),
+          bytes: entry.value,
+          overwrite: false,
+        );
+      }
+      if (generatedTabs.isEmpty) {
+        throw StateError('لم يتم إنشاء أي ملف للمشروع.');
+      }
+      if (projectUri == null || projectUri!.isEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('bisho_project_uri', root.uri);
+        await prefs.setString('bisho_project_name', folderName);
+        projectUri = root.uri;
+        projectName = folderName;
+      }
+      setState(() {
+        tabs.addAll(generatedTabs);
+        tabsAdded = true;
+        activeIndex = tabs.length - 1;
+        _showEditorWorkspace = true;
+        _bottomNavigationIndex = 1;
+        _explorerVisibleCounts.clear();
+        _explorerRevision++;
+        status = 'تم إنشاء مشروع ${generated.language} داخل $folderName — ${generatedTabs.length} ملف';
+      });
+      await saveTabStateSilently();
+      if (mounted) _openEditorFullScreen();
+    } catch (error) {
+      if (!tabsAdded) {
+        for (final tab in generatedTabs) {
+          _undoHistory.remove(tab.id);
+          _redoHistory.remove(tab.id);
+          _lastObservedEditorText.remove(tab.id);
+          tab.controller.dispose();
+        }
+        if (generatedRootUri != null) {
+          try { await safFiles.deleteTree(generatedRootUri); } catch (_) {}
+        }
+        if (mounted) showMessage('تعذر إنشاء ملفات المشروع: $error');
+      } else if (mounted) {
+        showMessage('تم إنشاء ملفات المشروع، لكن تعذر حفظ حالة التبويبات: $error');
+        _openEditorFullScreen();
+      }
+    }
+  }
+
   void _openEditorWorkspace() {
     if (!mounted) return;
     setState(() {
@@ -7564,6 +8107,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _DashboardAction(Icons.web_rounded, 'معاينة الويب', _openWebPreview, cyan),
       _DashboardAction(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel, amber),
       _DashboardAction(Icons.code_rounded, 'المحرر', _openEditorFullScreen, violet),
+      _DashboardAction(Icons.dashboard_customize_rounded, 'المصمم المرئي للتطبيقات', _openVisualAppBuilder, cyan),
       _DashboardAction(Icons.memory_rounded, 'محركات ومترجمات اللغات', _openLanguageRuntimes, green),
     ];
     return Container(
@@ -7757,6 +8301,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final horizontal = width > 1040 ? (width - 1000) / 2 : width > 680 ? 28.0 : 12.0;
     final actions = <_DashboardAction>[
       _DashboardAction(Icons.code_rounded, 'فتح المحرر', _openEditorFullScreen, const Color(0xFFA78BFA)),
+      _DashboardAction(Icons.dashboard_customize_rounded, 'المصمم المرئي للتطبيقات', _openVisualAppBuilder, const Color(0xFF38BDF8)),
       _DashboardAction(Icons.preview_rounded, 'معاينة اللغة الحالية', openLanguagePreview, const Color(0xFF38BDF8)),
       _DashboardAction(Icons.play_circle_fill_rounded, 'تشغيل المشروع', _runProject, const Color(0xFF34D399)),
       _DashboardAction(Icons.build_circle_rounded, 'بناء Flutter وAPK', openFlutterPreview, const Color(0xFF60A5FA)),
@@ -8642,6 +9187,32 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       onApply: (value) =>
           _applyAssistantText(tab, value, 'تم تطبيق الإصلاحات المختارة'),
     );
+  }
+
+  void _formatCodeOneTap(EditorTab tab) {
+    final controller = tab.controller;
+    final before = controller.text;
+    final selection = controller.selection;
+    final result = EditorCodeFormatter.format(before, tab.language);
+    if (!result.changed) {
+      showMessage(result.message);
+      return;
+    }
+    int remapOffset(int offset) => EditorCodeFormatter.mapOffsetByLineColumn(
+      before, result.text, offset,
+    );
+    controller.value = TextEditingValue(
+      text: result.text,
+      selection: selection.isValid
+          ? TextSelection(
+              baseOffset: remapOffset(selection.baseOffset),
+              extentOffset: remapOffset(selection.extentOffset),
+            )
+          : TextSelection.collapsed(offset: result.text.length),
+    );
+    tab.isSaved = false;
+    setState(() => status = result.message);
+    _scheduleTabStateSave();
   }
 
   void _openFormatPreview() {
@@ -10283,10 +10854,17 @@ class EditorFullScreenScreen extends StatefulWidget {
     required this.onSave,
     required this.onFontSizeChange,
     required this.onShowCompletions,
+    required this.onFormat,
+    required this.onDiagnostics,
     required this.onSearch,
     required this.onPreview,
     required this.onFlutterPreview,
     required this.hasProject,
+    required this.projectUri,
+    required this.onApplyWorkspaceEdit,
+    required this.onLoadWorkspaceCompletionCandidates,
+    required this.onNavigateToLspLocation,
+    required this.projectName,
     required this.explorerInitiallyVisible,
     required this.buildExplorer,
     required this.onExplorerVisibilityChanged,
@@ -10297,10 +10875,22 @@ class EditorFullScreenScreen extends StatefulWidget {
   final Future<void> Function() onSave;
   final void Function(double delta) onFontSizeChange;
   final Future<void> Function() onShowCompletions;
+  final VoidCallback onFormat;
+  final VoidCallback onDiagnostics;
   final Future<void> Function(bool replaceMode) onSearch;
   final Future<void> Function() onPreview;
   final void Function() onFlutterPreview;
   final bool hasProject;
+  final String? projectUri;
+  final Future<bool> Function(Map<String, Object?> workspaceEdit)
+      onApplyWorkspaceEdit;
+  final Future<List<String>> Function({
+    required String language,
+    required String? currentFileUri,
+  }) onLoadWorkspaceCompletionCandidates;
+  final Future<void> Function(String uri, int line, int character)
+      onNavigateToLspLocation;
+  final String projectName;
   final bool explorerInitiallyVisible;
   final Widget Function() buildExplorer;
   final ValueChanged<bool> onExplorerVisibilityChanged;
@@ -10317,13 +10907,1092 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
   bool _wordWrap = false;
   bool _showMinimap = true;
   late bool _explorerVisible;
+  double _explorerDragDelta = 0;
+  Timer? _editorAssistTimer;
+  List<String> _workspaceCompletionCandidates = const <String>[];
+  String? _workspaceCompletionIndexKey;
+  String? _workspaceCompletionLoadingKey;
+  DateTime? _workspaceCompletionIndexedAt;
+  int _workspaceCompletionIndexSequence = 0;
+  List<EditorSyntaxDiagnostic> _liveDiagnostics = const [];
+  List<EditorSyntaxDiagnostic> _lspDiagnostics = const [];
+  List<String> _inlineSuggestions = const [];
+  List<String> _lspSuggestions = const [];
+  final OnDemandLanguageServerClient _languageServer = OnDemandLanguageServerClient();
+  StreamSubscription<Map<String, Object?>>? _lspNotificationSubscription;
+  String? _lspDocumentUri;
+  String? _lspLeaseProjectUri;
+  int _lspDocumentVersion = 1;
+  int _lspDocumentSyncSequence = 0;
+  Future<void> _lspDocumentSyncQueue = Future<void>.value();
+  int _lspCompletionSequence = 0;
+  int _lspDocumentSwitchSequence = 0;
+  bool _lspStarting = false;
+  bool _stoppingLanguageServer = false;
+  String? _lspStatus;
 
   @override
   void initState() {
     super.initState();
     _fontSize = widget.fontSize;
     _explorerVisible = widget.explorerInitiallyVisible;
+    _languageServer.workspaceEditHandler = _applyWorkspaceEditAndInvalidate;
+    widget.tab.controller.addListener(_onEditorValueChanged);
+    _refreshEditorAssist();
     _restoreWordWrapPreference();
+  }
+
+  @override
+  void didUpdateWidget(covariant EditorFullScreenScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.explorerInitiallyVisible != widget.explorerInitiallyVisible &&
+        _explorerVisible != widget.explorerInitiallyVisible) {
+      setState(() => _explorerVisible = widget.explorerInitiallyVisible);
+    }
+    if (oldWidget.onApplyWorkspaceEdit != widget.onApplyWorkspaceEdit) {
+      _languageServer.workspaceEditHandler = _applyWorkspaceEditAndInvalidate;
+    }
+    final workspaceContextChanged =
+        oldWidget.tab.fileUri != widget.tab.fileUri ||
+        oldWidget.tab.language != widget.tab.language ||
+        oldWidget.projectUri != widget.projectUri;
+    if (workspaceContextChanged) _invalidateWorkspaceCompletionIndex();
+    if (oldWidget.tab.controller != widget.tab.controller) {
+      oldWidget.tab.controller.removeListener(_onEditorValueChanged);
+      widget.tab.controller.addListener(_onEditorValueChanged);
+      _refreshEditorAssist();
+    } else if (workspaceContextChanged) {
+      _refreshEditorAssist();
+    }
+    if (_languageServer.isRunning && workspaceContextChanged) {
+      if (oldWidget.tab.language != widget.tab.language &&
+          oldWidget.projectUri == widget.projectUri) {
+        unawaited(_restartLanguageServerForLanguageChange());
+      } else {
+        unawaited(_switchLanguageServerDocument(oldWidget));
+      }
+    }
+  }
+
+  void _invalidateWorkspaceCompletionIndex() {
+    _workspaceCompletionIndexSequence++;
+    _workspaceCompletionIndexKey = null;
+    _workspaceCompletionLoadingKey = null;
+    _workspaceCompletionIndexedAt = null;
+    _workspaceCompletionCandidates = const <String>[];
+  }
+
+  Future<bool> _applyWorkspaceEditAndInvalidate(
+    Map<String, Object?> workspaceEdit,
+  ) async {
+    final applied = await widget.onApplyWorkspaceEdit(workspaceEdit);
+    if (applied && mounted) {
+      _invalidateWorkspaceCompletionIndex();
+      _refreshEditorAssist();
+    }
+    return applied;
+  }
+
+  /// Keeps the single on-demand LSP process attached to the currently selected
+  /// editor tab. A tab switch must never send edits for file B to file A's URI.
+  /// A running LSP process is language-specific. When the active tab changes
+  /// language, release the old process and workspace lease before starting the
+  /// matching server; never send a TypeScript document to Pyright (or vice versa).
+  Future<void> _restartLanguageServerForLanguageChange() async {
+    final sequence = ++_lspDocumentSwitchSequence;
+    await _stopLanguageIntelligence();
+    if (!mounted || sequence != _lspDocumentSwitchSequence) return;
+    if (LanguageServerCatalog.forLanguage(widget.tab.language) == null) {
+      setState(() => _lspStatus =
+          'لا يتوفر خادم IntelliSense للغة ${widget.tab.language}.');
+      return;
+    }
+    await _toggleLanguageIntelligence();
+  }
+
+  Future<void> _switchLanguageServerDocument(
+    EditorFullScreenScreen oldWidget,
+  ) async {
+    if (!_languageServer.isRunning) return;
+    final switchSequence = ++_lspDocumentSwitchSequence;
+    // Invalidate queued edits for the old tab and let an in-flight write finish
+    // before sending didClose or opening the next document.
+    ++_lspDocumentSyncSequence;
+    final previousUri = _lspDocumentUri;
+    try {
+      await _lspDocumentSyncQueue;
+    } catch (_) {
+      // A failed old-document write must not prevent switching tabs.
+    }
+    if (!mounted || switchSequence != _lspDocumentSwitchSequence) return;
+    if (oldWidget.projectUri != widget.projectUri ||
+        widget.projectUri == null ||
+        widget.tab.fileUri == null ||
+        LanguageServerCatalog.forLanguage(widget.tab.language) == null ||
+        widget.tab.controller.text.length > 1024 * 1024) {
+      if (previousUri != null) {
+        try {
+          await _languageServer.didClose(previousUri);
+        } catch (_) {}
+      }
+      _lspDocumentUri = null;
+      _lspSuggestions = const <String>[];
+      _lspDiagnostics = const <EditorSyntaxDiagnostic>[];
+      if (oldWidget.projectUri != widget.projectUri) {
+        await _stopLanguageIntelligence();
+      } else if (mounted) {
+        setState(() => _lspStatus =
+            'خادم IntelliSense يعمل؛ الملف الحالي غير مدعوم أو كبير جداً.');
+      }
+      return;
+    }
+
+    try {
+      final targetProjectUri = widget.projectUri!;
+      final targetFileUri = widget.tab.fileUri!;
+      final targetController = widget.tab.controller;
+      final relativePath = await _languageServer.resolveDocumentPath(
+        projectUri: targetProjectUri,
+        fileUri: targetFileUri,
+      );
+      if (!mounted ||
+          switchSequence != _lspDocumentSwitchSequence ||
+          widget.projectUri != targetProjectUri ||
+          widget.tab.fileUri != targetFileUri ||
+          widget.tab.controller != targetController) {
+        return;
+      }
+      final nextUri = Uri.file('/workspace/project/$relativePath').toString();
+      if (previousUri == nextUri && oldWidget.tab.language == widget.tab.language) return;
+      if (previousUri != null) {
+        await _languageServer.didClose(previousUri);
+      }
+      if (!mounted || switchSequence != _lspDocumentSwitchSequence ||
+          widget.tab.fileUri != targetFileUri ||
+          widget.tab.controller != targetController) {
+        return;
+      }
+      _lspDocumentUri = nextUri;
+      _lspDocumentVersion = 1;
+      _lspCompletionSequence++;
+      await _languageServer.didOpen(
+        uri: nextUri,
+        languageId: _languageServerLanguageId(widget.tab.language),
+        version: _lspDocumentVersion,
+        text: targetController.text,
+      );
+      if (!mounted || widget.tab.fileUri != targetFileUri) return;
+      setState(() {
+        _lspSuggestions = const <String>[];
+        _lspDiagnostics = const <EditorSyntaxDiagnostic>[];
+        _lspStatus = 'IntelliSense نشط · ${widget.tab.language}';
+      });
+      await _requestLanguageServerCompletion(targetController.text);
+    } catch (error) {
+      if (mounted) _showLspMessage('تعذر تبديل ملف IntelliSense: $error');
+    }
+  }
+
+  @override
+  void dispose() {
+    _editorAssistTimer?.cancel();
+    _languageServer.workspaceEditHandler = null;
+    widget.tab.controller.removeListener(_onEditorValueChanged);
+    unawaited(_disposeLanguageIntelligence());
+    super.dispose();
+  }
+
+  void _onEditorValueChanged() {
+    _editorAssistTimer?.cancel();
+    // Invalidate in-flight completions immediately, not after the debounce:
+    // an old response must never repopulate suggestions for newly typed text.
+    _lspCompletionSequence++;
+    // Diagnostics and completions describe a particular document snapshot.
+    // Hide the previous snapshot while the debounced didChange is being sent.
+    if ((_lspDiagnostics.isNotEmpty || _lspSuggestions.isNotEmpty) && mounted) {
+      setState(() {
+        _lspDiagnostics = const <EditorSyntaxDiagnostic>[];
+        _lspSuggestions = const <String>[];
+      });
+    }
+    _editorAssistTimer = Timer(
+      const Duration(milliseconds: 260),
+      _refreshEditorAssist,
+    );
+  }
+
+  Future<void> _ensureWorkspaceCompletionIndex() async {
+    if (!widget.hasProject || widget.projectUri == null) return;
+    final key = '${widget.projectUri}|'
+        '${widget.tab.language}|'
+        '${widget.tab.fileUri ?? ''}';
+    final indexedAt = _workspaceCompletionIndexedAt;
+    final cacheIsFresh = _workspaceCompletionIndexKey == key &&
+        indexedAt != null &&
+        DateTime.now().difference(indexedAt) < const Duration(seconds: 20);
+    if (cacheIsFresh || _workspaceCompletionLoadingKey == key) {
+      return;
+    }
+    final sequence = ++_workspaceCompletionIndexSequence;
+    _workspaceCompletionCandidates = const <String>[];
+    _workspaceCompletionLoadingKey = key;
+    try {
+      final candidates = await widget.onLoadWorkspaceCompletionCandidates(
+        language: widget.tab.language,
+        currentFileUri: widget.tab.fileUri,
+      );
+      if (!mounted ||
+          sequence != _workspaceCompletionIndexSequence ||
+          key != '${widget.projectUri}|${widget.tab.language}|'
+              '${widget.tab.fileUri ?? ''}') {
+        return;
+      }
+      _workspaceCompletionIndexKey = key;
+      _workspaceCompletionIndexedAt = DateTime.now();
+      _workspaceCompletionCandidates = candidates;
+      if (candidates.isNotEmpty) _refreshEditorAssist();
+    } catch (_) {
+      if (mounted && sequence == _workspaceCompletionIndexSequence) {
+        _workspaceCompletionIndexKey = key;
+        _workspaceCompletionIndexedAt = DateTime.now();
+        _workspaceCompletionCandidates = const <String>[];
+      }
+    } finally {
+      if (sequence == _workspaceCompletionIndexSequence) {
+        _workspaceCompletionLoadingKey = null;
+      }
+    }
+  }
+
+  void _refreshEditorAssist() {
+    if (!mounted) return;
+    final workspaceKey = '${widget.projectUri}|'
+        '${widget.tab.language}|'
+        '${widget.tab.fileUri ?? ''}';
+    if (_workspaceCompletionIndexKey != workspaceKey) {
+      _workspaceCompletionCandidates = const <String>[];
+    }
+    final controller = widget.tab.controller;
+    final source = controller.text;
+    final selection = controller.selection;
+    final caret = selection.isValid
+        ? selection.extentOffset.clamp(0, source.length).toInt()
+        : source.length;
+    final prefixText = source.substring(0, caret);
+    final wordMatch = RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').firstMatch(prefixText);
+    final memberMatch = RegExp(
+      r'([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?$',
+    ).firstMatch(prefixText);
+    final prefix = memberMatch?.group(2) ?? wordMatch?.group(0) ?? '';
+    final localAssistAllowed = source.length <= _editorIsolateThreshold;
+    final contextual = memberMatch == null
+        ? const <String>[]
+        : EditorCompletionEngine.contextualCandidates(
+            receiver: memberMatch.group(1)!,
+            language: widget.tab.language,
+          );
+    final declarations = localAssistAllowed
+        ? EditorCompletionEngine.declarationCandidates(
+            source,
+            language: widget.tab.language,
+            maximumResults: 100,
+          )
+        : const <String>[];
+    final identifiers = localAssistAllowed
+        ? EditorCompletionEngine.identifiersIn(
+            source,
+            language: widget.tab.language,
+            maximumResults: 100,
+          )
+        : const <String>[];
+    final suggestions = prefix.isEmpty
+        ? const <String>[]
+        : EditorCompletionEngine.rank(
+            language: widget.tab.language,
+            prefix: prefix,
+            snippets: <String>[
+              ...contextual,
+              ...declarations,
+              ...identifiers,
+              ..._workspaceCompletionCandidates,
+            ],
+            maximumResults: 8,
+          );
+    final diagnostics = localAssistAllowed
+        ? EditorSyntaxDiagnostics.analyze(source, widget.tab.language)
+        : const <EditorSyntaxDiagnostic>[];
+    if (!mounted) return;
+    setState(() {
+      _liveDiagnostics = diagnostics;
+      _inlineSuggestions = suggestions;
+    });
+    if (prefix.isNotEmpty && localAssistAllowed && widget.hasProject) {
+      unawaited(_ensureWorkspaceCompletionIndex());
+    }
+    if (_languageServer.isRunning && _lspDocumentUri != null) {
+      unawaited(_syncLanguageServerDocument(source));
+    }
+  }
+
+  Future<void> _toggleLanguageIntelligence() async {
+    if (_lspStarting) return;
+    if (_languageServer.isRunning) {
+      await _stopLanguageIntelligence();
+      return;
+    }
+    final projectUri = widget.projectUri;
+    final fileUri = widget.tab.fileUri;
+    if (!widget.hasProject || projectUri == null || projectUri.isEmpty || fileUri == null) {
+      _showLspMessage('افتح ملفاً من مستكشف المشروع لتشغيل IntelliSense.');
+      return;
+    }
+    if (widget.tab.controller.text.length > 1024 * 1024) {
+      _showLspMessage('تم إيقاف IntelliSense لهذا الملف لأنه يتجاوز 1 MB لحماية ذاكرة الهاتف.');
+      return;
+    }
+    if (LanguageServerCatalog.forLanguage(widget.tab.language) == null) {
+      _showLspMessage('لا يتوفر خادم تحليل ذكي لهذه اللغة في المرحلة الحالية.');
+      return;
+    }
+    setState(() {
+      _lspStarting = true;
+      _lspStatus = 'جارٍ تشغيل خادم التحليل...';
+    });
+    try {
+      final workspacePath = await LinuxWorkspaceCoordinator.instance.acquireLanguageServer(
+        projectUri: projectUri,
+        projectName: widget.projectName,
+      );
+      _lspLeaseProjectUri = projectUri;
+      if (!mounted) throw StateError('تم إغلاق المحرر أثناء تجهيز IntelliSense.');
+      final relativePath = await _languageServer.resolveDocumentPath(
+        projectUri: projectUri,
+        fileUri: fileUri,
+      );
+      if (!mounted) throw StateError('تم إغلاق المحرر أثناء تحديد مسار الملف.');
+      final guestPath = '/workspace/project/$relativePath';
+      final documentUri = Uri.file(guestPath).toString();
+      await _languageServer.startForLanguage(
+        language: widget.tab.language,
+        workspacePath: workspacePath,
+      );
+      if (!mounted) throw StateError('تم إغلاق المحرر أثناء تشغيل خادم اللغة.');
+      _lspDocumentUri = documentUri;
+      _lspDocumentVersion = 1;
+      _lspNotificationSubscription = _languageServer.notifications.listen(
+        _onLanguageServerNotification,
+      );
+      await _languageServer.didOpen(
+        uri: documentUri,
+        languageId: _languageServerLanguageId(widget.tab.language),
+        version: _lspDocumentVersion,
+        text: widget.tab.controller.text,
+      );
+      if (!mounted) throw StateError('تم إغلاق المحرر أثناء فتح الملف في خادم اللغة.');
+      setState(() => _lspStatus = 'IntelliSense نشط · ${widget.tab.language}');
+      await _requestLanguageServerCompletion(widget.tab.controller.text);
+      _showLspMessage('تم تشغيل IntelliSense باستخدام خادم ${widget.tab.language}.');
+    } catch (error) {
+      await _stopLanguageIntelligence();
+      _showLspMessage('تعذر تشغيل IntelliSense: $error');
+    } finally {
+      if (mounted) setState(() => _lspStarting = false);
+    }
+  }
+
+  String _languageServerLanguageId(String language) {
+    switch (language.toLowerCase()) {
+      case 'c++':
+        return 'cpp';
+      case 'c#':
+      case 'csharp':
+        return 'csharp';
+      case 'javascript':
+        return 'javascript';
+      case 'typescript':
+        return 'typescript';
+      case 'html':
+      case 'xml':
+        return language.toLowerCase();
+      default:
+        return language.toLowerCase();
+    }
+  }
+
+  void _showLspMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 4)),
+    );
+  }
+
+  Future<void> _syncLanguageServerDocument(String source) async {
+    final uri = _lspDocumentUri;
+    if (uri == null || !_languageServer.isRunning) return;
+
+    // Serialize full-document changes. A slow platform-channel write must not
+    // allow an older buffer snapshot to overtake a newer LSP document version.
+    final version = ++_lspDocumentVersion;
+    final sequence = ++_lspDocumentSyncSequence;
+    final pending = _lspDocumentSyncQueue.then((_) async {
+      if (!mounted ||
+          !_languageServer.isRunning ||
+          uri != _lspDocumentUri ||
+          sequence != _lspDocumentSyncSequence) {
+        return;
+      }
+      await _languageServer.didChange(
+        uri: uri,
+        version: version,
+        text: source,
+      );
+    });
+    _lspDocumentSyncQueue = pending.catchError((Object _) {
+      // Preserve the queue after a transient transport failure.
+    });
+    await _lspDocumentSyncQueue;
+    if (mounted &&
+        _languageServer.isRunning &&
+        uri == _lspDocumentUri &&
+        sequence == _lspDocumentSyncSequence) {
+      await _requestLanguageServerCompletion(source);
+    }
+  }
+
+  Future<void> _requestLanguageServerCompletion(String source) async {
+    final uri = _lspDocumentUri;
+    final controller = widget.tab.controller;
+    if (uri == null || !_languageServer.isRunning) return;
+    if (controller.text != source) return;
+    final selection = controller.selection;
+    final caret = selection.isValid
+        ? selection.extentOffset.clamp(0, source.length).toInt()
+        : source.length;
+    final before = source.substring(0, caret);
+    final line = '\n'.allMatches(before).length;
+    final lastBreak = before.lastIndexOf('\n');
+    final character = before.length - lastBreak - 1;
+    final documentVersion = _lspDocumentVersion;
+    final sequence = ++_lspCompletionSequence;
+    final hasIdentifierPrefix =
+        RegExp(r'[A-Za-z_][A-Za-z0-9_]*$').hasMatch(before);
+    final hasMemberTrigger = RegExp(r'\.[A-Za-z_0-9]*$').hasMatch(before);
+
+    bool snapshotIsCurrent() {
+      final currentSelection = controller.selection;
+      final currentCaret = currentSelection.isValid
+          ? currentSelection.extentOffset.clamp(0, controller.text.length).toInt()
+          : controller.text.length;
+      return mounted &&
+          sequence == _lspCompletionSequence &&
+          uri == _lspDocumentUri &&
+          _languageServer.isRunning &&
+          identical(controller, widget.tab.controller) &&
+          controller.text == source &&
+          currentCaret == caret &&
+          _lspDocumentVersion == documentVersion;
+    }
+
+    if (before.isEmpty || (!hasIdentifierPrefix && !hasMemberTrigger)) {
+      if (snapshotIsCurrent()) {
+        setState(() => _lspSuggestions = const <String>[]);
+      }
+      return;
+    }
+    try {
+      final result = await _languageServer.completion(
+        uri: uri,
+        line: line,
+        character: character,
+      );
+      if (!snapshotIsCurrent()) return;
+      final suggestions = EditorLspCompletion.candidates(
+        result,
+        maximumResults: 8,
+      );
+      setState(() => _lspSuggestions = suggestions);
+    } catch (_) {
+      if (snapshotIsCurrent()) {
+        setState(() => _lspSuggestions = const <String>[]);
+      }
+    }
+  }
+
+  (int, int)? _currentLanguageServerPosition() {
+    final uri = _lspDocumentUri;
+    if (uri == null || !_languageServer.isRunning) return null;
+    final source = widget.tab.controller.text;
+    final selection = widget.tab.controller.selection;
+    final caret = selection.isValid
+        ? selection.extentOffset.clamp(0, source.length).toInt()
+        : source.length;
+    final before = source.substring(0, caret);
+    return ('\n'.allMatches(before).length, before.length - before.lastIndexOf('\n') - 1);
+  }
+
+  Future<void> _showLspHover() async {
+    final uri = _lspDocumentUri;
+    final position = _currentLanguageServerPosition();
+    if (uri == null || position == null) return;
+    try {
+      final result = await _languageServer.hover(
+        uri: uri,
+        line: position.$1,
+        character: position.$2,
+      );
+      final raw = result['contents'] ?? result['value'];
+      String description;
+      if (raw is String) {
+        description = raw;
+      } else if (raw is Map) {
+        description = raw['value']?.toString() ?? raw['language']?.toString() ?? raw.toString();
+      } else if (raw is List) {
+        description = raw.map((item) {
+          if (item is Map) return item['value']?.toString() ?? item.toString();
+          return item.toString();
+        }).join('\n\n');
+      } else {
+        description = 'لا توجد معلومات لهذا الرمز.';
+      }
+      if (!mounted) return;
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: SingleChildScrollView(
+              child: SelectableText(description,
+                style: const TextStyle(fontSize: 13, height: 1.5)),
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLspMessage('تعذر جلب معلومات الرمز: $error');
+    }
+  }
+
+  Future<void> _showLspSignatureHelp() async {
+    final uri = _lspDocumentUri;
+    final position = _currentLanguageServerPosition();
+    if (uri == null || position == null) return;
+    try {
+      final result = await _languageServer.signatureHelp(
+        uri: uri,
+        line: position.$1,
+        character: position.$2,
+      );
+      final raw = result['signatures'] ?? result['value'];
+      if (raw is! List || raw.isEmpty) {
+        _showLspMessage('لا توجد معلومات توقيع عند موضع المؤشر.');
+        return;
+      }
+      final active = (result['activeSignature'] as num?)?.toInt() ?? 0;
+      final safeIndex = active.clamp(0, raw.length - 1).toInt();
+      final signature = raw[safeIndex];
+      final label = signature is Map ? signature['label']?.toString() ?? '' : signature.toString();
+      final documentation = signature is Map ? signature['documentation'] : null;
+      final detail = documentation is Map
+          ? documentation['value']?.toString()
+          : documentation?.toString();
+      if (!mounted) return;
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(label,
+                  style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700)),
+                if (detail != null && detail.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  SelectableText(detail),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLspMessage('تعذر جلب توقيع الدالة: $error');
+    }
+  }
+
+  Future<void> _goToLspDefinition() async {
+    final uri = _lspDocumentUri;
+    final position = _currentLanguageServerPosition();
+    if (uri == null || position == null || !_languageServer.isRunning) return;
+    try {
+      final result = await _languageServer.definition(
+        uri: uri,
+        line: position.$1,
+        character: position.$2,
+      );
+      if (!mounted) return;
+      final raw = result['value'] ?? result;
+      final location = raw is List
+          ? (raw.isEmpty ? null : raw.first)
+          : raw;
+      if (location is! Map) {
+        _showLspMessage('لم يعثر خادم اللغة على تعريف لهذا الرمز.');
+        return;
+      }
+      final targetUri =
+          (location['uri'] ?? location['targetUri'])?.toString();
+      final range =
+          location['targetSelectionRange'] ?? location['range'];
+      final start = range is Map ? range['start'] : null;
+      if (targetUri == null || start is! Map) {
+        _showLspMessage('أعاد خادم اللغة موقع تعريف غير صالح.');
+        return;
+      }
+      final line = (start['line'] as num?)?.toInt() ?? 0;
+      final character = (start['character'] as num?)?.toInt() ?? 0;
+      await widget.onNavigateToLspLocation(targetUri, line, character);
+    } catch (error) {
+      _showLspMessage('تعذر الانتقال إلى التعريف: $error');
+    }
+  }
+
+  Future<void> _showLspReferences() async {
+    final uri = _lspDocumentUri;
+    final position = _currentLanguageServerPosition();
+    if (uri == null || position == null || !_languageServer.isRunning) return;
+    try {
+      final result = await _languageServer.references(
+        uri: uri,
+        line: position.$1,
+        character: position.$2,
+      );
+      if (!mounted) return;
+      final raw = result['value'] ?? result['references'];
+      if (raw is! List || raw.isEmpty) {
+        _showLspMessage('لم يعثر خادم اللغة على مراجع لهذا الرمز.');
+        return;
+      }
+      final locations = <({String uri, int line, int character})>[];
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final targetUri = item['uri']?.toString();
+        final range = item['range'];
+        final start = range is Map ? range['start'] : null;
+        if (targetUri == null || targetUri.isEmpty || start is! Map) continue;
+        locations.add((
+          uri: targetUri,
+          line: (start['line'] as num?)?.toInt() ?? 0,
+          character: (start['character'] as num?)?.toInt() ?? 0,
+        ));
+      }
+      if (locations.isEmpty) {
+        _showLspMessage('لم يُرجع خادم اللغة مواقع مراجع قابلة للفتح.');
+        return;
+      }
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .62,
+            child: ListView(
+              padding: const EdgeInsets.all(14),
+              children: [
+                Text(
+                  'المراجع (${locations.length})',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                for (var index = 0; index < locations.length; index++)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.code_rounded),
+                    title: Text(
+                      locations[index].uri.split('/').last,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      'السطر ${locations[index].line + 1} · العمود ${locations[index].character + 1}',
+                    ),
+                    onTap: () {
+                      final location = locations[index];
+                      Navigator.of(sheetContext).pop();
+                      widget.onNavigateToLspLocation(
+                        location.uri,
+                        location.line,
+                        location.character,
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLspMessage('تعذر جلب المراجع: $error');
+    }
+  }
+
+  Future<void> _formatWithLanguageServer() async {
+    final uri = _lspDocumentUri;
+    if (uri == null || !_languageServer.isRunning) return;
+    final controller = widget.tab.controller;
+    final before = controller.text;
+    try {
+      final result = await _languageServer.formatting(uri: uri);
+      // A formatter response belongs to the exact document snapshot and tab
+      // that initiated it. Never apply it after the user has continued typing
+      // or switched to another file while the server was responding.
+      if (!mounted ||
+          controller.text != before ||
+          uri != _lspDocumentUri ||
+          !_languageServer.isRunning ||
+          !identical(controller, widget.tab.controller)) {
+        return;
+      }
+      final rawEdits = result['value'] ?? result['edits'];
+      final edits = EditorLspFormatting.parse(before, rawEdits);
+      if (edits == null) {
+        _showLspMessage('رفضت تعديلات التنسيق لأنها غير صالحة أو متداخلة.');
+        return;
+      }
+      final selection = controller.selection;
+      final ascending = edits.toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
+      for (var i = 1; i < ascending.length; i++) {
+        if (ascending[i].start < ascending[i - 1].end) {
+          throw const FormatException('Overlapping LSP formatting edits were rejected.');
+        }
+      }
+      final updatedLength = before.length + edits.fold<int>(
+        0, (total, edit) => total + edit.text.length - (edit.end - edit.start),
+      );
+      int remap(int original) {
+        var shift = 0;
+        for (final edit in ascending) {
+          if (edit.end <= original) {
+            shift += edit.text.length - (edit.end - edit.start);
+          } else if (edit.start < original) {
+            return (edit.start + shift + edit.text.length)
+                .clamp(0, updatedLength).toInt();
+          } else {
+            break;
+          }
+        }
+        return (original + shift).clamp(0, updatedLength).toInt();
+      }
+      final ordered = edits.toList()
+        ..sort((a, b) => b.start.compareTo(a.start));
+      var updated = before;
+      for (final edit in ordered) {
+        updated = updated.replaceRange(edit.start, edit.end, edit.text);
+      }
+      controller.value = TextEditingValue(
+        text: updated,
+        selection: selection.isValid
+            ? TextSelection(
+                baseOffset: remap(selection.baseOffset),
+                extentOffset: remap(selection.extentOffset),
+              )
+            : TextSelection.collapsed(offset: updated.length),
+      );
+      widget.tab.isSaved = false;
+      _showLspMessage('تم تنسيق الملف باستخدام خادم اللغة.');
+    } catch (error) {
+      _showLspMessage('تعذر تنسيق الملف عبر خادم اللغة: $error');
+    }
+  }
+
+  Future<void> _renameLspSymbol() async {
+    final uri = _lspDocumentUri;
+    final position = _currentLanguageServerPosition();
+    if (uri == null || position == null || !_languageServer.isRunning) return;
+
+    final nameController = TextEditingController();
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('إعادة تسمية الرمز'),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'الاسم الجديد',
+            hintText: 'اكتب اسماً صالحاً للمعرّف',
+          ),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(nameController.text.trim()),
+            child: const Text('إعادة التسمية'),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    if (!mounted || newName == null || newName.isEmpty) return;
+    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(newName)) {
+      _showLspMessage('استخدم اسماً يبدأ بحرف أو _ ويحتوي على أحرف وأرقام فقط.');
+      return;
+    }
+
+    try {
+      final result = await _languageServer.rename(
+        uri: uri,
+        line: position.$1,
+        character: position.$2,
+        newName: newName,
+      );
+      if (!mounted) return;
+      // LSP rename returns a WorkspaceEdit. Always route it through the same
+      // validated SAF transaction as server-initiated workspace/applyEdit,
+      // so cross-file edits cannot bypass project-boundary checks or rollback.
+      final applied = await _applyWorkspaceEditAndInvalidate(result);
+      if (!mounted) return;
+      _showLspMessage(
+        applied
+            ? 'تمت إعادة تسمية الرمز وحفظ جميع الملفات المتأثرة.'
+            : 'رفض المحرر إعادة التسمية؛ لم يتم اعتماد التغييرات.',
+      );
+    } catch (error) {
+      _showLspMessage('تعذرت إعادة تسمية الرمز: $error');
+    }
+  }
+
+  void _onLanguageServerNotification(Map<String, Object?> message) {
+    if (message['method'] == '\$/bisho/serverExited') {
+      unawaited(_handleUnexpectedLanguageServerExit(message['params']));
+      return;
+    }
+    if (message['method'] != 'textDocument/publishDiagnostics') return;
+    final params = message['params'];
+    final documentUri = _lspDocumentUri;
+    if (params is! Map ||
+        documentUri == null ||
+        params['uri']?.toString() != documentUri) {
+      return;
+    }
+
+    final converted = EditorLspDiagnostics.parse(
+      params: params,
+      documentUri: documentUri,
+      currentVersion: _lspDocumentVersion,
+      source: widget.tab.controller.text,
+    );
+    if (converted == null) return;
+    if (mounted) setState(() => _lspDiagnostics = converted);
+  }
+
+  Future<void> _handleUnexpectedLanguageServerExit(Object? params) async {
+    if (_stoppingLanguageServer || _lspLeaseProjectUri == null) return;
+    final projectUri = _lspLeaseProjectUri;
+    _lspLeaseProjectUri = null;
+    _lspDocumentUri = null;
+    await _lspNotificationSubscription?.cancel();
+    _lspNotificationSubscription = null;
+    if (projectUri != null) {
+      await LinuxWorkspaceCoordinator.instance.releaseLanguageServer(projectUri);
+    }
+    _stoppingLanguageServer = false;
+    if (mounted) {
+      setState(() {
+        _lspStatus = 'توقف خادم التحليل';
+        _lspDiagnostics = const [];
+        _lspSuggestions = const [];
+      });
+      final detail = params is Map ? params['message']?.toString() : null;
+      if (detail != null && detail.isNotEmpty) _showLspMessage(detail);
+    }
+  }
+
+  Future<void> _saveEditorAndNotifyLanguageServer() async {
+    await widget.onSave();
+    final uri = _lspDocumentUri;
+    if (uri != null && _languageServer.isRunning) {
+      try {
+        await _languageServer.didSave(uri, text: widget.tab.controller.text);
+      } catch (_) {
+        // A server failure must not undo a successful save to the project.
+      }
+    }
+  }
+
+  Future<void> _disposeLanguageIntelligence() async {
+    await _stopLanguageIntelligence();
+    await _languageServer.dispose();
+  }
+
+  Future<void> _stopLanguageIntelligence() async {
+    _stoppingLanguageServer = true;
+    final uri = _lspDocumentUri;
+    if (uri != null && _languageServer.isRunning) {
+      try { await _languageServer.didClose(uri); } catch (_) { }
+    }
+    try { await _languageServer.stop(); } catch (_) { }
+    await _lspNotificationSubscription?.cancel();
+    _lspNotificationSubscription = null;
+    final projectUri = _lspLeaseProjectUri;
+    _lspLeaseProjectUri = null;
+    _lspDocumentUri = null;
+    _lspCompletionSequence++;
+    if (projectUri != null) {
+      await LinuxWorkspaceCoordinator.instance.releaseLanguageServer(projectUri);
+    }
+    _stoppingLanguageServer = false;
+    if (mounted) {
+      setState(() {
+        _lspDiagnostics = const [];
+        _lspSuggestions = const [];
+        _lspStatus = null;
+      });
+    }
+  }
+
+  void _applyInlineSuggestion(String suggestion) {
+    final controller = widget.tab.controller;
+    final source = controller.text;
+    final selection = controller.selection;
+    final insertion = EditorCompletionInsertion.apply(
+      source: source,
+      suggestion: suggestion,
+      selectionBaseOffset: selection.baseOffset,
+      selectionExtentOffset: selection.extentOffset,
+      selectionIsValid: selection.isValid,
+    );
+    if (insertion == null) return;
+    controller.value = TextEditingValue(
+      text: insertion.text,
+      selection: TextSelection.collapsed(offset: insertion.cursorOffset),
+    );
+  }
+
+  void _openCombinedDiagnostics() {
+    if (_lspDiagnostics.isEmpty && _liveDiagnostics.isEmpty) {
+      widget.onDiagnostics();
+      return;
+    }
+    _showCombinedDiagnostics();
+  }
+
+  void _showCombinedDiagnostics() {
+    final allDiagnostics = <EditorSyntaxDiagnostic>[
+      ..._lspDiagnostics,
+      ..._liveDiagnostics,
+    ];
+    if (allDiagnostics.isEmpty) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .58,
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                const Icon(Icons.bug_report_rounded, color: Color(0xFFF59E0B)),
+                const SizedBox(width: 8),
+                Text('مشكلات IntelliSense والتحليل (${allDiagnostics.length})',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              ]),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.separated(
+                itemCount: allDiagnostics.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final diagnostic = allDiagnostics[index];
+                  return ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.warning_amber_rounded,
+                      color: Color(0xFFF59E0B), size: 19),
+                    title: Text('السطر ${diagnostic.line} · العمود ${diagnostic.column}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    subtitle: Text(diagnostic.message,
+                      style: const TextStyle(fontSize: 12)),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _setCursor(diagnostic.offset);
+                    },
+                  );
+                },
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveDiagnostics() {
+    final allDiagnostics = <EditorSyntaxDiagnostic>[
+      ..._lspDiagnostics,
+      ..._liveDiagnostics,
+    ];
+    if (allDiagnostics.isEmpty) return const SizedBox.shrink();
+    return Material(
+      color: const Color(0xFF241B24),
+      child: InkWell(
+        onTap: _showCombinedDiagnostics,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(children: [
+            const Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFFFB454)),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                '${allDiagnostics.length} مشكلة مكتشفة أثناء الكتابة · ${allDiagnostics.first}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: Color(0xFFFFD6A0)),
+              ),
+            ),
+            const Icon(Icons.chevron_left_rounded, size: 16, color: Color(0xFFFFD6A0)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInlineSuggestions() {
+    final allSuggestions = <String>{
+      ..._lspSuggestions,
+      ..._inlineSuggestions,
+    }.take(10).toList();
+    if (allSuggestions.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      color: const Color(0xFF11182B),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: allSuggestions.map((suggestion) => Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: ActionChip(
+              visualDensity: VisualDensity.compact,
+              backgroundColor: const Color(0xFF252B46),
+              side: const BorderSide(color: Color(0x3348BDF8)),
+              label: Text(
+                suggestion,
+                style: const TextStyle(color: Color(0xFFDCEBFF), fontSize: 11),
+              ),
+              onPressed: () => _applyInlineSuggestion(suggestion),
+            ),
+          )).toList(),
+        ),
+      ),
+    );
   }
 
   Future<void> _restoreWordWrapPreference() async {
@@ -10341,10 +12010,24 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
     }
   }
 
-  void _toggleExplorer() {
-    final nextValue = !_explorerVisible;
-    setState(() => _explorerVisible = nextValue);
-    widget.onExplorerVisibilityChanged(nextValue);
+  void _setExplorerVisible(bool visible) {
+    if (_explorerVisible == visible) return;
+    setState(() => _explorerVisible = visible);
+    widget.onExplorerVisibilityChanged(visible);
+  }
+
+  void _finishExplorerSwipe(double velocity) {
+    final distance = _explorerDragDelta;
+    _explorerDragDelta = 0;
+    const distanceThreshold = 42.0;
+    const velocityThreshold = 420.0;
+    if (!_explorerVisible &&
+        (distance >= distanceThreshold || velocity >= velocityThreshold)) {
+      _setExplorerVisible(true);
+    } else if (_explorerVisible &&
+        (distance <= -distanceThreshold || velocity <= -velocityThreshold)) {
+      _setExplorerVisible(false);
+    }
   }
 
   Future<void> _toggleWordWrap() async {
@@ -10738,12 +12421,14 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
           ),
           actions: [
             if (widget.hasProject)
-              IconButton(
-                tooltip: _explorerVisible ? 'إخفاء ملفات المشروع' : 'إظهار ملفات المشروع',
-                onPressed: _toggleExplorer,
-                icon: Icon(
-                  _explorerVisible ? Icons.folder_open_rounded : Icons.folder_outlined,
+              Tooltip(
+                message: _explorerVisible
+                    ? 'اسحب لليسار لإخفاء مستكشف الملفات'
+                    : 'اسحب لليمين لإظهار مستكشف الملفات',
+                child: Icon(
+                  Icons.swipe_rounded,
                   color: const Color(0xFF38BDF8),
+                  size: 21,
                 ),
               ),
             IconButton(
@@ -10755,6 +12440,37 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
               tooltip: 'بناء ومعاينة Flutter',
               onPressed: widget.onFlutterPreview,
               icon: const Icon(Icons.phone_android_rounded, color: Color(0xFF38BDF8)),
+            ),
+            IconButton(
+              tooltip: _lspStatus ??
+                  (_languageServer.isRunning
+                      ? 'إيقاف IntelliSense'
+                      : 'تشغيل IntelliSense'),
+              onPressed: _lspStarting ? null : _toggleLanguageIntelligence,
+              icon: Icon(
+                _lspStarting
+                    ? Icons.hourglass_top_rounded
+                    : Icons.psychology_alt_rounded,
+                color: _languageServer.isRunning
+                    ? const Color(0xFF4ADE80)
+                    : const Color(0xFF38BDF8),
+              ),
+            ),
+            IconButton(
+              tooltip: 'فحص الأخطاء والمشكلات',
+              onPressed: _openCombinedDiagnostics,
+              icon: const Icon(Icons.bug_report_outlined, color: Color(0xFFFFB454)),
+            ),
+            IconButton(
+              tooltip: 'تنسيق الكود بضغطة واحدة',
+              onPressed: () {
+                if (_languageServer.isRunning && _lspDocumentUri != null) {
+                  unawaited(_formatWithLanguageServer());
+                } else {
+                  widget.onFormat();
+                }
+              },
+              icon: const Icon(Icons.format_align_left_rounded, color: Color(0xFFA78BFA)),
             ),
             PopupMenuButton<String>(
               tooltip: 'أدوات التحرير',
@@ -10786,6 +12502,24 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                     break;
                   case 'larger':
                     _changeFontSize(1);
+                    break;
+                  case 'lsp_hover':
+                    unawaited(_showLspHover());
+                    break;
+                  case 'lsp_definition':
+                    unawaited(_goToLspDefinition());
+                    break;
+                  case 'lsp_references':
+                    unawaited(_showLspReferences());
+                    break;
+                  case 'lsp_signature':
+                    unawaited(_showLspSignatureHelp());
+                    break;
+                  case 'lsp_format':
+                    unawaited(_formatWithLanguageServer());
+                    break;
+                  case 'lsp_rename':
+                    unawaited(_renameLspSymbol());
                     break;
                 }
               },
@@ -10874,12 +12608,63 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                     ],
                   ),
                 ),
+                if (_languageServer.isRunning) ...[
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'lsp_hover',
+                    child: Row(children: [
+                      Icon(Icons.info_outline_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('معلومات الرمز المحدد'),
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'lsp_definition',
+                    child: Row(children: [
+                      Icon(Icons.navigation_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('الانتقال إلى التعريف'),
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'lsp_references',
+                    child: Row(children: [
+                      Icon(Icons.link_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('عرض المراجع'),
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'lsp_signature',
+                    child: Row(children: [
+                      Icon(Icons.functions_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('توقيع الدالة'),
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'lsp_format',
+                    child: Row(children: [
+                      Icon(Icons.auto_fix_high_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('تنسيق عبر خادم اللغة'),
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'lsp_rename',
+                    child: Row(children: [
+                      Icon(Icons.drive_file_rename_outline_rounded, size: 20),
+                      SizedBox(width: 12),
+                      Text('إعادة تسمية الرمز'),
+                    ]),
+                  ),
+                ],
               ],
               icon: const Icon(Icons.edit_note),
             ),
             IconButton(
               tooltip: 'حفظ الملف',
-              onPressed: widget.onSave,
+              onPressed: _saveEditorAndNotifyLanguageServer,
               icon: const Icon(Icons.save_rounded),
             ),
           ],
@@ -10908,8 +12693,51 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                 child: Directionality(
                   textDirection: TextDirection.ltr,
                   child: Row(children: [
-                  if (_explorerVisible)
-                    widget.buildExplorer(),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.centerLeft,
+                    child: _explorerVisible
+                        ? widget.buildExplorer()
+                        : const SizedBox(width: 0, height: 0),
+                  ),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart: (_) => _explorerDragDelta = 0,
+                    onHorizontalDragUpdate: (details) {
+                      _explorerDragDelta += details.delta.dx;
+                    },
+                    onHorizontalDragEnd: (details) =>
+                        _finishExplorerSwipe(details.primaryVelocity ?? 0),
+                    onHorizontalDragCancel: () => _explorerDragDelta = 0,
+                    child: Tooltip(
+                      message: _explorerVisible
+                          ? 'اسحب لليسار لإغلاق المستكشف'
+                          : 'اسحب لليمين لفتح المستكشف',
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        width: 28,
+                        height: double.infinity,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF17243A),
+                          border: Border(
+                            left: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.35)),
+                            right: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.18)),
+                          ),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            _explorerVisible
+                                ? Icons.swipe_left_rounded
+                                : Icons.swipe_right_rounded,
+                            color: const Color(0xFF38BDF8),
+                            size: 19,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   Expanded(child: Directionality(
                     textDirection: TextDirection.ltr,
                     child: CodeField(
@@ -10938,6 +12766,8 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
             ),
                 ),
               ),
+              _buildLiveDiagnostics(),
+              _buildInlineSuggestions(),
               _buildMobileSymbolBar(),
               _buildCursorPad(),
             ],

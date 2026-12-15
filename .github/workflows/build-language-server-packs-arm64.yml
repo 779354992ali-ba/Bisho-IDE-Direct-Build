@@ -1,0 +1,259 @@
+name: Build optional LSP packages (ARM64 Alpine, no APK)
+
+on:
+  pull_request:
+    branches:
+      - feature/runtime-packs-eight-language-rollout
+    paths:
+      - ".github/workflows/build-language-server-packs-arm64.yml"
+      - "tools/language_server_packs/**"
+  push:
+    branches:
+      - feat/on-demand-language-intelligence
+    paths:
+      - ".github/workflows/build-language-server-packs-arm64.yml"
+      - "tools/language_server_packs/**"
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish an immutable GitHub release after every package passes its smoke test"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bisho-lsp-arm64-package-build
+  cancel-in-progress: false
+
+jobs:
+  validate-workflow:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Lint GitHub Actions workflow
+        uses: reviewdog/action-actionlint@v1
+
+  build:
+    permissions:
+      contents: read
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request' }}
+    # Native ARM64 runner: avoids QEMU and ensures the output ABI is genuinely ARM64.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build packages in Alpine 3.23 ARM64
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/language-server-packs
+          RELEASE_TAG="language-server-packs-${GITHUB_SHA}"
+          docker run --rm --platform linux/arm64 \
+            -e RELEASE_TAG="$RELEASE_TAG" \
+            -v "$GITHUB_WORKSPACE:/work" -w /work \
+            alpine:3.23 sh -euc '
+              apk add --no-cache ca-certificates python3 py3-pip nodejs npm go clang-extra-tools rust-analyzer pax-utils file
+              python3 -m pip install --break-system-packages jsonschema
+              test "$(uname -m)" = "aarch64"
+
+              OUT=/work/dist/language-server-packs
+              mkdir -p "$OUT"
+
+              # Pyright: package files use the shared Node.js runtime.
+              PYRIGHT_VERSION=1.1.407
+              PYRIGHT="$OUT/staging/pyright"
+              mkdir -p "$PYRIGHT/bin"
+              npm install --prefix "$PYRIGHT" --omit=dev --ignore-scripts "pyright@$PYRIGHT_VERSION"
+              cat > "$PYRIGHT/bin/pyright-langserver" <<'"'"'WRAPPER'"'"'
+          #!/bin/sh
+          HERE="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+          if [ "${1-}" = "--version" ]; then
+            exec node "$HERE/node_modules/pyright/index.js" --version
+          fi
+          exec node "$HERE/node_modules/pyright/langserver.index.js" "$@"
+          WRAPPER
+              chmod 755 "$PYRIGHT/bin/pyright-langserver"
+              rm -rf "$PYRIGHT/node_modules/.bin"
+              test -s "$PYRIGHT/node_modules/pyright/langserver.index.js"
+              "$PYRIGHT/bin/pyright-langserver" --version
+              python3 tools/language_server_packs/package_language_server.py \
+                --package-id pyright --version "$PYRIGHT_VERSION" \
+                --staging-dir "$PYRIGHT" --release-tag "$RELEASE_TAG" \
+                --display-name "Pyright" --server-path bin/pyright-langserver \
+                --smoke-arg=--version --license MIT \
+                --source https://github.com/microsoft/pyright --output-dir "$OUT"
+
+              # TypeScript Language Server: install a pinned npm dependency tree.
+              TYPESCRIPT_VERSION=5.1.3
+              TYPESCRIPT="$OUT/staging/typescript-language-server"
+              mkdir -p "$TYPESCRIPT/bin"
+              npm install --prefix "$TYPESCRIPT" --omit=dev --ignore-scripts \
+                "typescript-language-server@$TYPESCRIPT_VERSION" "typescript@5.9.3"
+              cat > "$TYPESCRIPT/bin/typescript-language-server" <<'"'"'WRAPPER'"'"'
+          #!/bin/sh
+          HERE="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+          exec node "$HERE/node_modules/typescript-language-server/lib/cli.mjs" "$@"
+          WRAPPER
+              chmod 755 "$TYPESCRIPT/bin/typescript-language-server"
+              rm -rf "$TYPESCRIPT/node_modules/.bin"
+              test -s "$TYPESCRIPT/node_modules/typescript-language-server/lib/cli.mjs"
+              "$TYPESCRIPT/bin/typescript-language-server" --version
+              python3 tools/language_server_packs/package_language_server.py \
+                --package-id typescript-language-server --version "$TYPESCRIPT_VERSION" \
+                --staging-dir "$TYPESCRIPT" --release-tag "$RELEASE_TAG" \
+                --display-name "TypeScript Language Server" \
+                --server-path bin/typescript-language-server \
+                --smoke-arg=--version --license MIT \
+                --source https://github.com/typescript-language-server/typescript-language-server \
+                --output-dir "$OUT"
+
+              # gopls is compiled natively for the runner architecture.
+              GOPLS_VERSION=v0.20.0
+              GOPLS="$OUT/staging/gopls"
+              mkdir -p "$GOPLS/bin"
+              GOBIN="$GOPLS/bin" go install "golang.org/x/tools/gopls@$GOPLS_VERSION"
+              "$GOPLS/bin/gopls" version
+              python3 tools/language_server_packs/package_language_server.py \
+                --package-id gopls --version "${GOPLS_VERSION#v}" \
+                --staging-dir "$GOPLS" --release-tag "$RELEASE_TAG" \
+                --display-name "gopls" --server-path bin/gopls \
+                --smoke-arg=version --license BSD-3-Clause \
+                --source https://github.com/golang/tools --output-dir "$OUT"
+
+              # Alpine-provided binaries are accepted only after architecture and ABI checks.
+              CLANGD="$(readlink -f "$(command -v clangd)")"
+              RUST_ANALYZER="$(readlink -f "$(command -v rust-analyzer)")"
+              test -x "$CLANGD"
+              test -x "$RUST_ANALYZER"
+              file "$CLANGD" "$RUST_ANALYZER"
+              ldd "$CLANGD" | tee "$OUT/clangd-ldd.txt"
+              ldd "$RUST_ANALYZER" | tee "$OUT/rust-analyzer-ldd.txt"
+              if grep -q "not found" "$OUT/clangd-ldd.txt" "$OUT/rust-analyzer-ldd.txt"; then
+                echo "A language-server binary has unresolved shared-library dependencies." >&2
+                exit 1
+              fi
+              file "$CLANGD" > "$OUT/clangd-file.txt"
+              if ! grep -Eqi "ARM aarch64|aarch64" "$OUT/clangd-file.txt"; then
+                echo "clangd is not an ARM64 executable." >&2
+                exit 1
+              fi
+              file "$RUST_ANALYZER" > "$OUT/rust-analyzer-file.txt"
+              if ! grep -Eqi "ARM aarch64|aarch64" "$OUT/rust-analyzer-file.txt"; then
+                echo "rust-analyzer is not an ARM64 executable." >&2
+                exit 1
+              fi
+
+              CLANGD_VERSION="$(clangd --version | sed -n "s/.*version \([0-9][0-9.]*\).*/\1/p" | head -n1)"
+              CLANGD_STAGE="$OUT/staging/clangd"
+              mkdir -p "$CLANGD_STAGE/bin"
+              cp "$CLANGD" "$CLANGD_STAGE/bin/clangd"
+              chmod 755 "$CLANGD_STAGE/bin/clangd"
+              python3 tools/language_server_packs/package_language_server.py \
+                --package-id clangd --version "$CLANGD_VERSION" \
+                --staging-dir "$CLANGD_STAGE" --release-tag "$RELEASE_TAG" \
+                --display-name "clangd" --server-path bin/clangd \
+                --smoke-arg=--version --license "Apache-2.0 WITH LLVM-exception" \
+                --source https://github.com/llvm/llvm-project --output-dir "$OUT"
+
+              RUST_ANALYZER_VERSION="$(rust-analyzer --version | awk "{print \$2}")"
+              RUST_STAGE="$OUT/staging/rust-analyzer"
+              mkdir -p "$RUST_STAGE/bin"
+              cp "$RUST_ANALYZER" "$RUST_STAGE/bin/rust-analyzer"
+              chmod 755 "$RUST_STAGE/bin/rust-analyzer"
+              python3 tools/language_server_packs/package_language_server.py \
+                --package-id rust-analyzer --version "$RUST_ANALYZER_VERSION" \
+                --staging-dir "$RUST_STAGE" --release-tag "$RELEASE_TAG" \
+                --display-name "rust-analyzer" --server-path bin/rust-analyzer \
+                --smoke-arg=--version --license "MIT OR Apache-2.0" \
+                --source https://github.com/rust-lang/rust-analyzer --output-dir "$OUT"
+
+              # A --version check only proves the binary starts. Exercise the actual
+              # JSON-RPC/LSP initialize, didOpen, and shutdown lifecycle before publishing.
+              python3 tools/language_server_packs/smoke_lsp_protocol.py \
+                --server "$PYRIGHT/bin/pyright-langserver" --arg=--stdio
+              python3 tools/language_server_packs/smoke_lsp_protocol.py \
+                --server "$TYPESCRIPT/bin/typescript-language-server" --arg=--stdio
+              python3 tools/language_server_packs/smoke_lsp_protocol.py \
+                --server "$GOPLS/bin/gopls" --arg=serve
+              python3 tools/language_server_packs/smoke_lsp_protocol.py \
+                --server "$CLANGD_STAGE/bin/clangd" --arg=--background-index=false --arg=--log=error
+              python3 tools/language_server_packs/smoke_lsp_protocol.py \
+                --server "$RUST_STAGE/bin/rust-analyzer"
+
+              python3 tools/language_server_packs/build_catalog.py \
+                --input-dir "$OUT" --release-tag "$RELEASE_TAG" \
+                --output "$OUT/server-catalog.json"
+              python3 -m unittest discover -s tools/language_server_packs -p "test_*.py" -v
+            '
+
+      - name: Verify all artifacts and report sizes
+        run: |
+          set -euo pipefail
+          test -s dist/language-server-packs/server-catalog.json
+          find dist/language-server-packs -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          catalog = json.loads(Path("dist/language-server-packs/server-catalog.json").read_text())
+          expected = {"pyright", "typescript-language-server", "gopls", "clangd", "rust-analyzer"}
+          assert set(catalog["packages"]) == expected
+          for package_id, manifest in catalog["packages"].items():
+              archive = Path("dist/language-server-packs") / Path(manifest["archive"]["url"]).name
+              assert archive.is_file()
+              assert archive.stat().st_size == manifest["archive"]["size_bytes"]
+              print(package_id, manifest["version"], manifest["archive"]["sha256"])
+          PY
+
+      - name: Upload un-published ARM64 package candidate
+        uses: actions/upload-artifact@v6
+        with:
+          name: language-server-packs-arm64-${{ github.sha }}
+          path: |
+            dist/language-server-packs/*.tar.gz
+            dist/language-server-packs/*.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_release) || github.event_name == 'push' }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository for GitHub release creation
+        uses: actions/checkout@v7
+
+      - name: Download validated ARM64 package candidate
+        uses: actions/download-artifact@v7
+        with:
+          name: language-server-packs-arm64-${{ github.sha }}
+          path: dist/language-server-packs
+
+      - name: Publish immutable release (idempotent)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: language-server-packs-${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test -s dist/language-server-packs/server-catalog.json
+          compgen -G 'dist/language-server-packs/*.tar.gz' >/dev/null
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/language-server-packs/*.tar.gz dist/language-server-packs/*.json --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/language-server-packs/*.tar.gz \
+              dist/language-server-packs/*.json \
+              --title "Bisho ARM64 language server packs" \
+              --notes "ARM64 Alpine/musl package release built from commit ${GITHUB_SHA}. Package smoke tests, archive sizes, SHA-256 hashes, and catalog validation passed."
+          fi
+          # The application resolves /releases/latest/download/server-catalog.json.
+          # GitHub automatically points that URL at the newest published immutable release.
+          gh release view "$RELEASE_TAG" --json tagName,assets --jq '.assets[].name' | grep -Fx server-catalog.json

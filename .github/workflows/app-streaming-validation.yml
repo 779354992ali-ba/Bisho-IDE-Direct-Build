@@ -9,6 +9,12 @@ on:
       - feature/local-build-progress-indicators
       - feature/complete-arm64-language-runtimes
   pull_request:
+    branches:
+      - fix/app-stream-rootfs-install
+      - feature/python-editor-execution
+      - feature/local-cloud-build-tabs
+      - feature/local-build-progress-indicators
+      - feature/complete-arm64-language-runtimes
 
 permissions:
   contents: read
@@ -21,7 +27,8 @@ concurrency:
 jobs:
   # Reuse the previously verified PRoot artifact; do not build or replace the engine.
   build-proot:
-    if: false
+    # This workflow validates the existing PRoot artifact; it never rebuilds PRoot.
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     name: Build verified Android ARM64 PRoot
     uses: ./.github/workflows/build-proot-android-arm64.yml
     permissions:
@@ -34,10 +41,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        uses: actions/checkout@v5.1.0
+        uses: actions/checkout@v6
 
       - name: Download previously verified PRoot artifact (no rebuild)
-        uses: actions/download-artifact@v4.3.0
+        uses: actions/download-artifact@v6
         with:
           name: bisho-proot-android-arm64-termux-v5.1.107.80
           path: build/proot-artifact
@@ -53,7 +60,8 @@ jobs:
           (cd build/proot-artifact && sha256sum -c SHA256SUMS)
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           install -m 0755 build/proot-artifact/proot android/app/src/main/jniLibs/arm64-v8a/libproot.so
-          file android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -Eqi 'ARM aarch64|ARM64'
+          file android/app/src/main/jniLibs/arm64-v8a/libproot.so > /tmp/bisho-proot-file.txt
+          grep -Eqi 'ARM aarch64|ARM64' /tmp/bisho-proot-file.txt
           readelf -h android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -E 'Machine:.*AArch64'
           readelf -lW android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -F '/system/bin/linker64'
           echo "Verified PRoot staged at jniLibs/arm64-v8a/libproot.so"
@@ -154,7 +162,7 @@ jobs:
           ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Upload installable Debug APK
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v6
         with:
           name: Bisho-IDE-debug-APK-validation-only
           path: build/app/outputs/flutter-apk/app-debug.apk
@@ -190,7 +198,8 @@ jobs:
           (cd build/proot-artifact && sha256sum -c SHA256SUMS)
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           install -m 0755 build/proot-artifact/proot android/app/src/main/jniLibs/arm64-v8a/libproot.so
-          file android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -Eqi 'ARM aarch64|ARM64'
+          file android/app/src/main/jniLibs/arm64-v8a/libproot.so > /tmp/bisho-proot-file.txt
+          grep -Eqi 'ARM aarch64|ARM64' /tmp/bisho-proot-file.txt
           readelf -h android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -E 'Machine:.*AArch64'
           readelf -lW android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -F '/system/bin/linker64'
           echo "Verified PRoot staged at jniLibs/arm64-v8a/libproot.so"
@@ -310,7 +319,7 @@ jobs:
           test -x "$ZIPALIGN"
           "$ZIPALIGN" -c -v 4 "$APK"
           APK_ABIS="$(unzip -Z1 "$APK" | awk -F/ '$1 == "lib" && NF >= 3 { print $2 }' | sort -u | tr '\n' ' ' | xargs)"
-          printf '%s\n' "$APK_ABIS" | grep -qw "arm64-v8a" || { echo "ERROR: APK does not contain the required ARM64 runtime; found ABI directories: $APK_ABIS"; exit 1; }
+          grep -qw "arm64-v8a" <<< "$APK_ABIS" || { echo "ERROR: APK does not contain the required ARM64 runtime; found ABI directories: $APK_ABIS"; exit 1; }
           echo "APK_ZIPALIGN_AND_ARM64_COMPATIBILITY_CHECKS_PASSED"
           CERTS="$("$APKSIGNER" verify --print-certs "$APK")"
           printf '%s\n' "$CERTS"

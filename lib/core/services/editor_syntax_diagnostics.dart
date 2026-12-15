@@ -27,8 +27,14 @@ class EditorSyntaxDiagnostics {
     'groovy', 'objective-c', 'objc', 'ruby', 'perl', 'r', 'yaml', 'yml',
   };
 
-  static List<EditorSyntaxDiagnostic> analyze(String source, String language) {
-    if (!_supported.contains(language.toLowerCase())) return const [];
+  static List<EditorSyntaxDiagnostic> analyze(
+    String source,
+    String language, {
+    int maximumDiagnostics = 100,
+  }) {
+    if (maximumDiagnostics <= 0 || !_supported.contains(language.toLowerCase())) {
+      return const [];
+    }
 
     final stack = <({String char, int offset})>[];
     final diagnostics = <EditorSyntaxDiagnostic>[];
@@ -50,13 +56,35 @@ class EditorSyntaxDiagnostics {
       'scala', 'groovy', 'objective-c', 'objc',
     };
 
-    int lineAt(int offset) => '\n'.allMatches(source.substring(0, offset)).length + 1;
-    int columnAt(int offset) {
-      final previousNewline = offset == 0 ? -1 : source.lastIndexOf('\n', offset - 1);
-      return offset - previousNewline;
+    // Build line starts once. Repeated substring/newline scans made reporting
+    // several diagnostics quadratic on large editor buffers.
+    final lineStarts = <int>[0];
+    for (var i = 0; i < source.length; i++) {
+      if (source.codeUnitAt(i) == 10) lineStarts.add(i + 1);
     }
 
+    int lineIndexAt(int offset) {
+      var low = 0;
+      var high = lineStarts.length;
+      while (low < high) {
+        final middle = low + ((high - low) >> 1);
+        if (lineStarts[middle] <= offset) {
+          low = middle + 1;
+        } else {
+          high = middle;
+        }
+      }
+      final index = low - 1;
+      if (index < 0) return 0;
+      if (index >= lineStarts.length) return lineStarts.length - 1;
+      return index;
+    }
+
+    int lineAt(int offset) => lineIndexAt(offset) + 1;
+    int columnAt(int offset) => offset - lineStarts[lineIndexAt(offset)] + 1;
+
     void report(int offset, String message) {
+      if (diagnostics.length >= maximumDiagnostics) return;
       diagnostics.add(EditorSyntaxDiagnostic(
         offset: offset,
         line: lineAt(offset),
@@ -176,8 +204,16 @@ class EditorSyntaxDiagnostics {
       }
       if (ch == '"' || ch == "'" || ch == '`') {
         quote = ch;
-        tripleQuote = (language.toLowerCase() == 'python' &&
-            (ch == '"' || ch == "'") && next == ch && third == ch);
+        const bothQuoteTripleLanguages = <String>{'python', 'dart'};
+        const doubleQuoteTripleLanguages = <String>{
+          'kotlin', 'swift', 'java', 'c#', 'csharp',
+        };
+        final supportsTripleQuote =
+            bothQuoteTripleLanguages.contains(normalizedLanguage) ||
+            (ch == '"' &&
+                doubleQuoteTripleLanguages.contains(normalizedLanguage));
+        tripleQuote =
+            supportsTripleQuote && next == ch && third == ch;
         if (tripleQuote) i += 2;
         continue;
       }

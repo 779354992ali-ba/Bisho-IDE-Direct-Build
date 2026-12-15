@@ -1,0 +1,113 @@
+name: LSP Android PRoot Integration (Real Packages)
+
+on:
+  push:
+    branches:
+      - feat/on-demand-language-intelligence
+    paths:
+      - "android/**"
+      - "lib/core/services/lsp_workspace_edit_*.dart"
+      - "test/core/services/lsp_workspace_edit_*.dart"
+      - ".github/workflows/lsp-android-proot-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: lsp-android-proot-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-proot-lsp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Flutter 3.47.9
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart and run workspace-edit SAF transaction tests
+        run: |
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          flutter test --no-pub --reporter expanded test/core/services/lsp_workspace_edit_plan_test.dart test/core/services/lsp_workspace_edit_transaction_test.dart test/core/services/lsp_workspace_uri_resolver_test.dart
+
+      - name: Download the previously verified ARM64 PRoot artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: bisho-proot-android-arm64-termux-v5.1.107.80
+          path: build/proot-artifact
+          repository: ${{ github.repository }}
+          run-id: 47381772700
+          github-token: ${{ github.token }}
+
+      - name: Verify and stage the unchanged PRoot engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s build/proot-artifact/proot
+          test -s build/proot-artifact/SHA256SUMS
+          (cd build/proot-artifact && sha256sum -c SHA256SUMS)
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          install -m 0755 build/proot-artifact/proot android/app/src/main/jniLibs/arm64-v8a/libproot.so
+          file android/app/src/main/jniLibs/arm64-v8a/libproot.so
+          readelf -h android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -E "Machine:.*AArch64"
+          readelf -lW android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -F "/system/bin/linker64"
+          echo "REUSED_VERIFIED_PROOT_WITHOUT_REBUILD"
+
+      - name: Install Alpine, Node runtime and real TypeScript LSP; exercise JSON-RPC in PRoot
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 30
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_2
+          cores: 2
+          ram-size: 4096M
+          heap-size: 1024M
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics
+          script: |
+            set -euo pipefail
+            adb shell df -h /data
+            cd android
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+
+      - name: Capture emulator diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          adb logcat -d -v threadtime > "$RUNNER_TEMP/lsp-android-proot-logcat.txt" || true
+          tail -n 500 "$RUNNER_TEMP/lsp-android-proot-logcat.txt" || true
+
+      - name: Upload Android PRoot integration diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lsp-android-proot-integration-diagnostics
+          path: |
+            ${{ runner.temp }}/lsp-android-proot-logcat.txt
+            android/app/build/outputs/androidTest-results/
+            android/app/build/reports/androidTests/
+          if-no-files-found: ignore
+          retention-days: 7

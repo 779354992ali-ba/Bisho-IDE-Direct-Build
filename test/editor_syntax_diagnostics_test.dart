@@ -3,6 +3,19 @@ import 'package:bisho_ide/core/services/editor_syntax_diagnostics.dart';
 
 void main() {
   group('EditorSyntaxDiagnostics', () {
+    test('caps diagnostics to keep malformed buffers memory bounded', () {
+      final result = EditorSyntaxDiagnostics.analyze(
+        '))))))))))))))))',
+        'Dart',
+        maximumDiagnostics: 3,
+      );
+      expect(result, hasLength(3));
+      expect(
+        EditorSyntaxDiagnostics.analyze(')', 'Dart', maximumDiagnostics: 0),
+        isEmpty,
+      );
+    });
+
     test('reports an unmatched opening delimiter with its location', () {
       final result = EditorSyntaxDiagnostics.analyze(
         'void main() {\n  print(1);',
@@ -35,6 +48,16 @@ void main() {
       expect(result.single.column, 9);
     });
 
+    test('maps multiple diagnostics to lines and UTF-16 columns efficiently', () {
+      final result = EditorSyntaxDiagnostics.analyze(
+        '😀\nvalue)\nother]',
+        'Dart',
+      );
+      expect(result, hasLength(2));
+      expect((result[0].line, result[0].column), (2, 6));
+      expect((result[1].line, result[1].column), (3, 6));
+    });
+
     test('reports mismatched delimiter types', () {
       final result = EditorSyntaxDiagnostics.analyze('([)]', 'JavaScript');
       expect(result, isNotEmpty);
@@ -49,6 +72,30 @@ void main() {
       expect(result, isEmpty);
     });
 
+
+    test('ignores delimiters inside multiline triple-quoted strings', () {
+      const examples = <String, String>{
+        'Dart': 'final text = """\n{ [ ( ] }\n""";\nvoid main() {}',
+        'Kotlin': 'val text = """\n{ [ ( ] }\n"""\nfun main() {}',
+        'Swift': 'let text = """\n{ [ ( ] }\n"""\nprint(text)',
+        'Java': 'String text = """\n{ [ ( ] }\n""";\nclass Main {}',
+        'C#': 'var text = """\n{ [ ( ] }\n""";\nclass Main {}',
+      };
+      for (final example in examples.entries) {
+        expect(
+          EditorSyntaxDiagnostics.analyze(example.value, example.key),
+          isEmpty,
+          reason: example.key,
+        );
+      }
+      expect(
+        EditorSyntaxDiagnostics.analyze(
+          "final text = '''\n{ [ ( ] }\n''';",
+          'Dart',
+        ),
+        isEmpty,
+      );
+    });
 
     test('ignores HTML and XML comment contents', () {
       final result = EditorSyntaxDiagnostics.analyze(

@@ -4,6 +4,7 @@ import 'package:simple_icons/simple_icons.dart';
 import '../../core/ui/bisho_3d_components.dart';
 import '../../core/services/language_runtime_catalog.dart';
 import '../../core/services/language_runtime_service.dart';
+import 'language_server_packages_panel.dart';
 
 class LanguageRuntimesScreen extends StatefulWidget {
   const LanguageRuntimesScreen({super.key});
@@ -253,6 +254,7 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
             _buildAllInstallButton(),
             const SizedBox(height:13),
             _statusPanel(colors),
+            const LanguageServerPackagesPanel(),
             if(lastReport!=null&&!busy) Align(
               alignment:AlignmentDirectional.centerStart,
               child:TextButton.icon(

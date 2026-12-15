@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bisho-ide.example/schemas/language-server-catalog-v1.json",
+  "title": "Bisho Optional Language Server Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "release_tag",
+    "platform",
+    "libc",
+    "abi",
+    "packages"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "release_tag": {
+      "type": "string",
+      "pattern": "^language-server-packs-[a-f0-9]{40}$"
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os",
+        "architecture"
+      ],
+      "properties": {
+        "os": {
+          "const": "android-linux"
+        },
+        "architecture": {
+          "const": "aarch64"
+        }
+      }
+    },
+    "libc": {
+      "const": "musl"
+    },
+    "abi": {
+      "const": "alpine-musl-aarch64"
+    },
+    "packages": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 5,
+      "propertyNames": {
+        "enum": [
+          "pyright",
+          "typescript-language-server",
+          "gopls",
+          "clangd",
+          "rust-analyzer"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "language-server-pack.schema.json"
+      }
+    }
+  }
+}

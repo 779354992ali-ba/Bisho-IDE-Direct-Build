@@ -6,6 +6,7 @@ import android.system.Os
 import android.system.OsConstants
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
@@ -204,6 +205,80 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
     }
 
     fun rootfsInstalled(): Boolean = File(root, "etc/alpine-release").let { it.isFile && it.readText().trim() == "3.23.8" } && File(root, "sbin/apk").exists() && File(root, "bin/sh").exists()
+    /** Host-side rootfs path for the isolated optional LSP package installer. */
+    fun rootfsDirectory(): File = root
+
+    /**
+     * Resolve only the fixed executable belonging to the active, installed server package.
+     * The version marker is app-private metadata written only after verified installation.
+     */
+    fun languageServerExecutable(serverId: String): String? {
+        val relativeExecutable = when (serverId) {
+            "pyright" -> "bin/pyright-langserver"
+            "typescript-language-server" -> "bin/typescript-language-server"
+            "gopls" -> "bin/gopls"
+            "clangd" -> "bin/clangd"
+            "rust-analyzer" -> "bin/rust-analyzer"
+            else -> return null
+        }
+        val serverBase = File(root, "opt/bisho/language-servers/$serverId").canonicalFile
+        val marker = File(serverBase, ".active-version")
+        if (!marker.isFile || !marker.path.startsWith(root.path + File.separator)) return null
+        val version = try { marker.readText().trim() } catch (_: Exception) { return null }
+        if (!version.matches(Regex("^[0-9][A-Za-z0-9.+_-]{0,63}$"))) return null
+        val versionRoot = File(serverBase, version).canonicalFile
+        val executable = File(versionRoot, relativeExecutable).canonicalFile
+        if (!versionRoot.path.startsWith(serverBase.path + File.separator) ||
+            !executable.path.startsWith(versionRoot.path + File.separator) ||
+            !executable.isFile || !executable.canExecute()) return null
+        return "/opt/bisho/language-servers/$serverId/$version/$relativeExecutable"
+    }
+
+
+    /** Run the package's bounded manifest smoke test through the existing PRoot runtime. */
+    fun verifyLanguageServerPackage(
+        metadata: LanguageServerPackageMetadata
+    ): Map<String, Any> {
+        val executable = File(root, metadata.executable.removePrefix("/")).canonicalFile
+        if (!executable.path.startsWith(root.path + File.separator) ||
+            !executable.isFile || !executable.canExecute()) {
+            throw SecurityException("ملف خادم اللغة غير موجود أو غير قابل للتنفيذ.")
+        }
+        val dependencyPacks = metadata.runtimeDependencies.mapNotNull { id ->
+            packSpecs[id]?.let { id to it }
+        }
+        if (dependencyPacks.size != metadata.runtimeDependencies.size) {
+            throw SecurityException("تعذر حل إحدى بيئات التشغيل المطلوبة لخادم اللغة.")
+        }
+        val runtimePath = dependencyPacks.flatMap { (id, pack) ->
+            val base = "/opt/bisho/runtimes/$id/${pack.version}"
+            listOf("$base/usr/bin", "$base/bin", "$base/usr/lib/go/bin")
+        }.joinToString(":")
+        val libraryPath = dependencyPacks.joinToString(":") { (id, pack) ->
+            "/opt/bisho/runtimes/$id/${pack.version}/usr/lib"
+        }
+        val command = buildString {
+            append("export PATH=").append(quote(runtimePath)).append(":\$PATH; ")
+            append("export LD_LIBRARY_PATH=").append(quote(libraryPath)).append(":\$LD_LIBRARY_PATH; ")
+            append(quote(metadata.executable))
+            metadata.smokeArguments.forEach { argument ->
+                append(" ").append(quote(argument))
+            }
+        }
+        val timeoutMinutes = maxOf(1L, (metadata.smokeTimeoutSeconds.toLong() + 59L) / 60L)
+        val result = run(command, timeoutMinutes, ensureApkState = false)
+        if (result.first != 0) {
+            throw IllegalStateException(
+                "فشل اختبار تشغيل خادم ${metadata.packageId} داخل Alpine " +
+                    "(رمز ${result.first}). ${result.second.takeLast(2000)}"
+            )
+        }
+        return mapOf(
+            "success" to true,
+            "exitCode" to result.first,
+            "output" to result.second.takeLast(2000)
+        )
+    }
 
     fun manage(id: String, action: String): Map<String, Any> {
         val spec = specs[id] ?: throw IllegalArgumentException("هذا المحرك غير متاح حالياً على ARM64.")
@@ -1255,10 +1330,148 @@ internal class LanguageRuntimeHost(private val context: Context, private val onO
         }
     }
 
-    /**
-     * Execute one real Linux shell command in the existing Alpine ARM64 rootfs.
-     * Only the staged project and the app-owned /tmp are exposed as host mounts.
-     */
+    /** Build a validated launch description for a real host PTY running the existing PRoot rootfs. */
+    fun terminalPtyConfig(projectDirectory: String, workingDirectory: String): Map<String, Any> {
+        if (!rootfsInstalled()) throw IllegalStateException("بيئة Linux غير مثبتة.")
+        val stagingRoot = File(context.filesDir, "bisho-local-builds").canonicalFile
+        val project = File(projectDirectory).canonicalFile
+        if (!project.isDirectory || !project.path.startsWith(stagingRoot.path + File.separator)) {
+            throw SecurityException("مساحة مشروع الطرفية خارج مجلد العمل الآمن.")
+        }
+        if (!workingDirectory.startsWith("/") || workingDirectory.contains('\u0000') ||
+            workingDirectory.split('/').any { it == ".." }) {
+            throw SecurityException("مسار العمل الحالي غير صالح.")
+        }
+        val guestCwd = if (workingDirectory == "/workspace/project") {
+            project
+        } else if (workingDirectory.startsWith("/workspace/project/")) {
+            File(project, workingDirectory.removePrefix("/workspace/project/")).canonicalFile
+        } else {
+            File(root, workingDirectory.removePrefix("/")).canonicalFile
+        }
+        val cwdAllowed = if (workingDirectory == "/workspace/project" ||
+            workingDirectory.startsWith("/workspace/project/")) {
+            guestCwd.path == project.path || guestCwd.path.startsWith(project.path + File.separator)
+        } else {
+            guestCwd.path.startsWith(root.path + File.separator)
+        }
+        if (!cwdAllowed || !guestCwd.isDirectory) {
+            throw IllegalArgumentException("مجلد العمل غير موجود داخل مساحة Linux الآمنة: $workingDirectory")
+        }
+        if (!temp.exists() && !temp.mkdirs()) throw IllegalStateException("تعذر إنشاء مجلد PRoot المؤقت.")
+        // Each PTY receives an isolated PRoot scratch directory; concurrent tabs
+        // must never share PRoot's internal temporary files.
+        val sessionTemp = File(temp, "pty-${UUID.randomUUID()}").canonicalFile
+        if (!sessionTemp.path.startsWith(temp.path + File.separator) || !sessionTemp.mkdirs()) {
+            throw IllegalStateException("تعذر إنشاء مساحة PTY المؤقتة المعزولة.")
+        }
+        val home = File(context.filesDir, "bisho-linux-home").canonicalFile
+        if (!home.exists() && !home.mkdirs()) throw IllegalStateException("تعذر إنشاء HOME الخاص بـ Linux.")
+        val guestWorkspace = File(root, "workspace/project").canonicalFile
+        if (!guestWorkspace.path.startsWith(root.path + File.separator)) throw SecurityException("مسار المشروع داخل Alpine غير آمن.")
+        if (!guestWorkspace.exists() && !guestWorkspace.mkdirs()) throw IllegalStateException("تعذر إنشاء نقطة ربط المشروع.")
+        val guestHome = File(root, "home/bisho").canonicalFile
+        if (!guestHome.path.startsWith(root.path + File.separator)) throw SecurityException("مسار HOME داخل Alpine غير آمن.")
+        if (!guestHome.exists() && !guestHome.mkdirs()) throw IllegalStateException("تعذر إنشاء نقطة ربط HOME.")
+        val launcher = File(context.applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir).canonicalFile
+        if (!launcher.path.startsWith(nativeDir.path + File.separator) || !launcher.isFile ||
+            !Os.access(launcher.absolutePath, OsConstants.X_OK)) {
+            throw IllegalStateException("مشغل PRoot الأصلي غير متاح داخل APK.")
+        }
+        // Provide a per-PTY passwd overlay so Android's app UID resolves to
+        // the intended Linux account. Never edit the shared Alpine rootfs.
+        val passwdSource = File(root, "etc/passwd").canonicalFile
+        if (!passwdSource.path.startsWith(root.path + File.separator) ||
+            !passwdSource.isFile || java.nio.file.Files.isSymbolicLink(passwdSource.toPath())) {
+            throw IllegalStateException("ملف مستخدمي Alpine غير متاح لإنشاء هوية جلسة الطرفية.")
+        }
+        val passwdText = passwdSource.readText()
+        val uid = android.os.Process.myUid()
+        val gid = Os.getgid()
+        val passwdRows = passwdText.lineSequence().filter { it.isNotBlank() }
+            .map { it.split(':') }.toList()
+        val uidRow = passwdRows.firstOrNull { it.size >= 7 && it[2] == uid.toString() }
+        val nameRow = passwdRows.firstOrNull { it.isNotEmpty() && it[0] == "bisho" }
+        if ((uidRow != null && uidRow[0] != "bisho") ||
+            (nameRow != null && nameRow.size >= 4 && nameRow[2] != uid.toString())) {
+            throw IllegalStateException("تعارض في هوية مستخدم Bisho داخل Alpine؛ لم يتم تغيير ملفات النظام.")
+        }
+        val passwdOverlay = File(sessionTemp, "bisho-passwd")
+        val passwdContent = if (uidRow != null) passwdText else {
+            passwdText.trimEnd() + "\nbisho:x:$uid:$gid:Bisho:/home/bisho:/bin/sh\n"
+        }
+        passwdOverlay.writeText(passwdContent)
+        val args = mutableListOf("-r", root.absolutePath,
+            "-b", sessionTemp.absolutePath + ":/tmp",
+            "-b", passwdOverlay.absolutePath + ":/etc/passwd",
+            "-b", project.absolutePath + ":/workspace/project",
+            "-b", home.absolutePath + ":/home/bisho")
+        for (hostPath in listOf("/dev", "/proc")) {
+            val source = File(hostPath)
+            if (source.exists() && source.isDirectory) args.addAll(listOf("-b", hostPath))
+        }
+        args.addAll(listOf("-w", workingDirectory, "/bin/sh", "-i"))
+        val runtimePath = packSpecs.map { (id, pack) ->
+            val base = "/opt/bisho/runtimes/$id/${pack.version}"
+            listOf("$base/usr/bin", "$base/bin", "$base/usr/lib/jvm/java-17-openjdk/bin",
+                "$base/usr/lib/go/bin", "$base/kotlinc/bin").joinToString(":")
+        }.joinToString(":")
+        val libraryPath = packSpecs.keys.joinToString(":") { id ->
+            val pack = packSpecs.getValue(id)
+            "/opt/bisho/runtimes/$id/${pack.version}/usr/lib"
+        }
+        val runtimeEnvironment = mutableMapOf(
+            "HOME" to "/home/bisho", "USER" to "bisho", "LOGNAME" to "bisho",
+            "TMPDIR" to "/tmp",
+            "PATH" to runtimePath + ":/home/bisho/.bisho/language-servers/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "LD_LIBRARY_PATH" to libraryPath,
+            "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" to "1",
+            "PROOT_TMP_DIR" to sessionTemp.absolutePath, "BISHO_PROOT_TMPDIR" to sessionTemp.absolutePath,
+            "TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8"
+        )
+        // Set SDK-specific variables only when the corresponding shared runtime is installed.
+        for ((id, pack) in packSpecs) {
+            val runtimeRoot = File(root, "opt/bisho/runtimes/$id/${pack.version}")
+            if (!runtimeRoot.isDirectory) continue
+            when (id) {
+                "dart" -> {
+                    runtimeEnvironment["DART_SDK"] = "/opt/bisho/runtimes/dart/${pack.version}"
+                    runtimeEnvironment["PUB_CACHE"] = "/home/bisho/.pub-cache"
+                }
+                "python" -> {
+                    runtimeEnvironment["PYTHONHOME"] = "/opt/bisho/runtimes/python/${pack.version}/usr"
+                    runtimeEnvironment["PYTHONNOUSERSITE"] = "1"
+                    runtimeEnvironment["PIP_BREAK_SYSTEM_PACKAGES"] = "1"
+                }
+                "go" -> {
+                    runtimeEnvironment["GOROOT"] = "/opt/bisho/runtimes/go/${pack.version}/usr/lib/go"
+                    runtimeEnvironment["GOTOOLCHAIN"] = "local"
+                    runtimeEnvironment["CGO_ENABLED"] = "0"
+                }
+                "java" -> runtimeEnvironment["JAVA_HOME"] =
+                    "/opt/bisho/runtimes/java/${pack.version}/usr/lib/jvm/java-17-openjdk"
+            }
+        }
+        return mapOf(
+            "executable" to launcher.absolutePath,
+            "sessionTempDir" to sessionTemp.absolutePath,
+            "arguments" to args,
+            "environment" to runtimeEnvironment
+        )
+    }
+
+    /** Remove only a PTY scratch directory created under the private runtime temp root. */
+    fun cleanupTerminalPty(sessionTempDirectory: String): Boolean {
+        val tempRoot = temp.canonicalFile
+        val sessionTemp = File(sessionTempDirectory).canonicalFile
+        if (!sessionTemp.path.startsWith(tempRoot.path + File.separator) ||
+            !sessionTemp.name.startsWith("pty-")) {
+            throw SecurityException("مسار تنظيف PTY غير آمن.")
+        }
+        return !sessionTemp.exists() || sessionTemp.deleteRecursively()
+    }
+
     fun executeShellCommand(
         commandText: String,
         projectDirectory: String,

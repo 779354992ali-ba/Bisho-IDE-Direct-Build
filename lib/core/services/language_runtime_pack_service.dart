@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'runtime_pack_storage_budget.dart';
+
 /// Downloads and installs prebuilt, isolated ARM64 language runtime packs.
 class LanguageRuntimePackService {
   static const supportedRuntimeIds = <String>{
@@ -39,6 +41,7 @@ class LanguageRuntimePackService {
 
   HttpClient? _activeClient;
   bool _cancelRequested = false;
+  bool _operationActive = false;
 
   Future<Map<Object?, Object?>> manage(
     String runtimeId,
@@ -50,16 +53,24 @@ class LanguageRuntimePackService {
     }
 
     if (action == 'verify' || action == 'remove') {
-      final result = await _channel.invokeMapMethod<Object?, Object?>(
-        'manageRuntimePack',
-        {'runtimeId': runtimeId, 'action': action},
-      );
-      if (result?['success'] != true) {
-        throw StateError(
-          result?['message']?.toString() ?? 'فشلت عملية حزمة المحرك.',
-        );
+      if (_operationActive) {
+        throw StateError('هناك عملية حزمة لغة أخرى قيد التنفيذ.');
       }
-      return result ?? const <Object?, Object?>{};
+      _operationActive = true;
+      try {
+        final result = await _channel.invokeMapMethod<Object?, Object?>(
+          'manageRuntimePack',
+          {'runtimeId': runtimeId, 'action': action},
+        );
+        if (result?['success'] != true) {
+          throw StateError(
+            result?['message']?.toString() ?? 'فشلت عملية حزمة المحرك.',
+          );
+        }
+        return result ?? const <Object?, Object?>{};
+      } finally {
+        _operationActive = false;
+      }
     }
 
     if (action != 'install' && action != 'update') {
@@ -78,6 +89,28 @@ class LanguageRuntimePackService {
     String action, {
     void Function(String message, int received, int total)? onProgress,
   }) async {
+    if (_operationActive) {
+      throw StateError('هناك عملية تنزيل أو تثبيت حزمة لغة أخرى قيد التنفيذ.');
+    }
+    _operationActive = true;
+    try {
+      return await _performDownloadAndInstall(
+        runtimeId,
+        action,
+        onProgress: onProgress,
+      );
+    } finally {
+      _operationActive = false;
+    }
+  }
+
+  Future<Map<Object?, Object?>> _performDownloadAndInstall(
+    String runtimeId,
+    String action, {
+    void Function(String message, int received, int total)? onProgress,
+  }) async {
+    _cancelRequested = false;
+    _throwIfCancelled();
     final support = await getApplicationSupportDirectory();
     final downloads = Directory('${support.path}/bisho-language-runtimes-downloads');
     await downloads.create(recursive: true);
@@ -87,11 +120,11 @@ class LanguageRuntimePackService {
       ..idleTimeout = const Duration(seconds: 45)
       ..maxConnectionsPerHost = 2;
     _activeClient = client;
-    _cancelRequested = false;
     File? partialFile;
     File? archiveFile;
 
     try {
+      _throwIfCancelled();
       onProgress?.call('جلب فهرس حزم المحركات...', 0, 0);
       final decodedCatalog = jsonDecode(await _getText(client, _catalogUrl));
       if (decodedCatalog is! Map<String, dynamic>) {
@@ -186,15 +219,61 @@ class LanguageRuntimePackService {
       }
 
       final sizeValue = archiveMeta['size_bytes'];
-      if (sizeValue is! num) {
+      if (sizeValue is! int) {
         throw const FormatException('حجم الأرشيف غير صالح.');
       }
-      final total = sizeValue.toInt();
+      final total = sizeValue;
       if (total <= 0 ||
           total > _maxArchiveBytes ||
           !RegExp(r'^[a-f0-9]{64}$').hasMatch(expectedSha)) {
         throw const FormatException('حجم الأرشيف أو SHA-256 غير صالح.');
       }
+
+      final declaredExpanded = archiveMeta['expanded_size_bytes'];
+      if (declaredExpanded != null &&
+          (declaredExpanded is! int ||
+              declaredExpanded <= 0 ||
+              declaredExpanded > 3 * 1024 * 1024 * 1024)) {
+        throw const FormatException('الحجم المفكوك المعلن في Manifest غير صالح.');
+      }
+      final requiredBytes = RuntimePackStorageBudget.requiredBytes(
+        downloadBytes: total,
+        expandedBytes: declaredExpanded as int?,
+      );
+      final storage = await _channel.invokeMapMethod<Object?, Object?>(
+        'runtimePackStorage',
+      );
+      final availableValue = storage?['availableBytes'];
+      final inodeValue = storage?['availableInodes'];
+      if (availableValue is! num || inodeValue is! num) {
+        throw StateError('تعذر قراءة المساحة الداخلية المتاحة قبل تنزيل الحزمة.');
+      }
+      final availableBytes = availableValue.toInt();
+      final availableInodes = inodeValue.toInt();
+      if (availableBytes < requiredBytes) {
+        throw StateError(
+          'المساحة غير كافية لتثبيت $runtimeId. '
+          'التنزيل: ${RuntimePackStorageBudget.formatBytes(total)}؛ '
+          'المساحة المطلوبة مع فك الضغط والاحتياطي: '
+          '${RuntimePackStorageBudget.formatBytes(requiredBytes)}؛ '
+          'المتاح: ${RuntimePackStorageBudget.formatBytes(availableBytes)}. '
+          'حرّر مساحة داخلية ثم أعد المحاولة.',
+        );
+      }
+      if (availableInodes < RuntimePackStorageBudget.minimumAvailableInodes) {
+        throw StateError(
+          'عدد موارد الملفات المتاحة منخفض جداً لتثبيت $runtimeId '
+          '($availableInodes متاح؛ المطلوب احتياطياً '
+          '${RuntimePackStorageBudget.minimumAvailableInodes}).',
+        );
+      }
+      onProgress?.call(
+        'المساحة كافية: التنزيل ${RuntimePackStorageBudget.formatBytes(total)}، '
+        'المطلوب إجمالاً ${RuntimePackStorageBudget.formatBytes(requiredBytes)}، '
+        'المتاح ${RuntimePackStorageBudget.formatBytes(availableBytes)}.',
+        0,
+        total,
+      );
 
       final fileName = archiveUrl.pathSegments.last;
       if (fileName.isEmpty ||

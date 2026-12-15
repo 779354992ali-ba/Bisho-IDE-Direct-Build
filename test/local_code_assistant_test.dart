@@ -53,5 +53,16 @@ void main() {
       );
       expect(report.items.join(' '), contains('استيرادًا مكررًا'));
     });
+    test('produces an English explanation when requested', () {
+      final report = LocalCodeAssistant.run(
+        source: 'class Home {}\\nvoid main() {}',
+        language: 'Dart',
+        task: LocalAssistantTask.explain,
+        locale: LocalAssistantLocale.english,
+      );
+      expect(report.title, 'File structure');
+      expect(report.summary, contains('classes'));
+      expect(report.items.join(' '), contains('line'));
+    });
   });
 }

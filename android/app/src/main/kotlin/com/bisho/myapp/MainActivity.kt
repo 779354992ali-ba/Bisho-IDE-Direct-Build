@@ -102,6 +102,8 @@ class MainActivity : FlutterActivity() {
         }
     }
     private val buildExecutor = Executors.newSingleThreadExecutor()
+    // LSP I/O has its own lightweight queue; editor keystrokes must not start foreground build work.
+    private val languageServerExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var activeBuildProcess: Process? = null
     @Volatile private var previewProcess: Process? = null
     @Volatile private var previewProjectDirectory: String? = null
@@ -123,6 +125,8 @@ class MainActivity : FlutterActivity() {
     @Volatile private var engineActivationAwaitingProbe: Boolean = false
     @Volatile private var buildEventSink: EventChannel.EventSink? = null
     private val backgroundTaskCount = AtomicInteger(0)
+    private val terminalBackgroundSessions = mutableSetOf<String>()
+    private val terminalCpuAwakeSessions = mutableSetOf<String>()
     @Volatile private var keepAliveWhileBackgrounded = false
     private var pendingEngineArchivePicker: MethodChannel.Result? = null
     private val engineArchivePickerRequestCode = 48127
@@ -130,6 +134,18 @@ class MainActivity : FlutterActivity() {
     private var pendingInstalledApkPackage: String? = null
     private val languageRuntimeHost by lazy {
         LanguageRuntimeHost(this) { message, isError -> emitBuildEvent(message, isError) }
+    }
+    private val languageServerProcesses by lazy {
+        LanguageServerProcessManager(languageRuntimeHost)
+    }
+    private val languageServerPackageInstaller by lazy {
+        LanguageServerPackageInstaller(this, languageRuntimeHost)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        try { languageServerProcesses.shutdown() } catch (_: Exception) { }
+        languageServerExecutor.shutdown()
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -141,6 +157,91 @@ class MainActivity : FlutterActivity() {
                 }
                 override fun onCancel(arguments: Any?) { buildEventSink = null }
             })
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/language_server/events")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    languageServerProcesses.setEventSink(events)
+                }
+                override fun onCancel(arguments: Any?) {
+                    languageServerProcesses.setEventSink(null)
+                }
+            })
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/language_server")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "resolveDocument" -> {
+                        val projectUri = call.argument<String>("projectUri")
+                        val fileUri = call.argument<String>("fileUri")
+                        if (projectUri.isNullOrBlank() || fileUri.isNullOrBlank()) {
+                            result.error("INVALID_ARGUMENT", "رابط المشروع أو الملف غير محدد.", null)
+                        } else languageServerExecutor.execute {
+                            try {
+                                val relativePath = resolveLspDocumentRelativePath(projectUri, fileUri)
+                                runOnUiThread { result.success(mapOf("relativePath" to relativePath)) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.error("LSP_PATH_FAILED",
+                                    error.message ?: "تعذر تحديد مسار الملف داخل المشروع.", null) }
+                            }
+                        }
+                    }
+                    "probe" -> {
+                        val serverId = call.argument<String>("serverId")
+                        val workspace = call.argument<String>("workspacePath")
+                        val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
+                        if (serverId.isNullOrBlank() || workspace.isNullOrBlank()) {
+                            result.error("INVALID_ARGUMENT", "بيانات فحص خادم اللغة غير مكتملة.", null)
+                        } else languageServerExecutor.execute {
+                            try {
+                                val availability = languageServerProcesses.probe(serverId, workspace, cwd)
+                                runOnUiThread { result.success(availability) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.error("LSP_PROBE_FAILED",
+                                    error.message ?: "تعذر فحص خادم اللغة.", null) }
+                            }
+                        }
+                    }
+                    "start" -> {
+                        val serverId = call.argument<String>("serverId")
+                        val workspace = call.argument<String>("workspacePath")
+                        val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
+                        if (serverId.isNullOrBlank() || workspace.isNullOrBlank()) {
+                            result.error("INVALID_ARGUMENT", "بيانات خادم اللغة غير مكتملة.", null)
+                        } else languageServerExecutor.execute {
+                            try {
+                                val started = languageServerProcesses.start(serverId, workspace, cwd)
+                                runOnUiThread { result.success(started) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.error("LSP_START_FAILED",
+                                    error.message ?: "تعذر تشغيل خادم اللغة.", null) }
+                            }
+                        }
+                    }
+                    "write" -> {
+                        val sessionId = call.argument<String>("sessionId")
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (sessionId.isNullOrBlank() || bytes == null) {
+                            result.error("INVALID_ARGUMENT", "بيانات رسالة خادم اللغة غير صالحة.", null)
+                        } else languageServerExecutor.execute {
+                            try {
+                                val written = languageServerProcesses.write(sessionId, bytes)
+                                runOnUiThread { result.success(written) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.error("LSP_WRITE_FAILED", error.message, null) }
+                            }
+                        }
+                    }
+                    "stop" -> {
+                        val sessionId = call.argument<String>("sessionId")
+                        if (sessionId.isNullOrBlank()) {
+                            result.success(false)
+                        } else languageServerExecutor.execute {
+                            val stopped = try { languageServerProcesses.stop(sessionId) } catch (_: Exception) { false }
+                            runOnUiThread { result.success(stopped) }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/app_lifecycle")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -164,6 +265,68 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/terminal_shell")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "setTerminalBackgroundKeepAlive" -> {
+                        val sessionId = call.argument<String>("sessionId")
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        if (sessionId.isNullOrBlank()) {
+                            result.success(false)
+                        } else {
+                            synchronized(terminalBackgroundSessions) {
+                                if (enabled && terminalBackgroundSessions.add(sessionId)) {
+                                    try {
+                                        beginBackgroundWork()
+                                        result.success(true)
+                                    } catch (error: Exception) {
+                                        terminalBackgroundSessions.remove(sessionId)
+                                        result.success(false)
+                                    }
+                                } else if (!enabled && terminalBackgroundSessions.remove(sessionId)) {
+                                    endBackgroundWork()
+                                    result.success(true)
+                                } else {
+                                    result.success(true)
+                                }
+                            }
+                        }
+                    }
+                    "setTerminalCpuAwake" -> {
+                        val sessionId = call.argument<String>("sessionId")
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        if (sessionId.isNullOrBlank()) {
+                            result.success(false)
+                        } else {
+                            synchronized(terminalCpuAwakeSessions) {
+                                if (enabled && terminalCpuAwakeSessions.add(sessionId)) {
+                                    try {
+                                        startService(Intent(this, BishoBackgroundService::class.java).apply {
+                                            action = BishoBackgroundService.ACTION_KEEP_CPU_AWAKE
+                                        })
+                                        result.success(true)
+                                    } catch (error: Exception) {
+                                        terminalCpuAwakeSessions.remove(sessionId)
+                                        result.success(false)
+                                    }
+                                } else if (!enabled && terminalCpuAwakeSessions.remove(sessionId)) {
+                                    try {
+                                        startService(Intent(this, BishoBackgroundService::class.java).apply {
+                                            action = BishoBackgroundService.ACTION_ALLOW_CPU_SLEEP
+                                        })
+                                    } catch (_: Exception) { }
+                                    result.success(true)
+                                } else {
+                                    result.success(true)
+                                }
+                            }
+                        }
+                    }
+                    "setTerminalKeepScreenOn" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            result.success(true)
+                        }
+                    }
                     "stopCommand" -> executeBackgroundTask {
                         val stopped = languageRuntimeHost.cancelShellCommand()
                         runOnUiThread { result.success(stopped) }
@@ -179,6 +342,30 @@ class MainActivity : FlutterActivity() {
                                 runOnUiThread { result.success(mapOf("success" to true, "workspacePath" to workspace.absolutePath)) }
                             } catch (error: Exception) {
                                 runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "تعذر تجهيز مساحة Linux للمشروع."))) }
+                            }
+                        }
+                    }
+                    "cleanupPty" -> {
+                        val sessionTemp = call.argument<String>("sessionTempDir")
+                        if (sessionTemp.isNullOrBlank()) {
+                            result.success(false)
+                        } else executeBackgroundTask {
+                            val cleaned = try { languageRuntimeHost.cleanupTerminalPty(sessionTemp) } catch (_: Exception) { false }
+                            runOnUiThread { result.success(cleaned) }
+                        }
+                    }
+                    "ptyConfig" -> {
+                        val workspace = call.argument<String>("workspacePath")
+                        val cwd = call.argument<String>("workingDirectory") ?: "/workspace/project"
+                        if (workspace.isNullOrBlank()) {
+                            result.success(mapOf("success" to false, "message" to "مساحة مشروع Linux غير محددة."))
+                        } else executeBackgroundTask {
+                            try {
+                                val config = languageRuntimeHost.terminalPtyConfig(workspace, cwd)
+                                runOnUiThread { result.success(mapOf("success" to true) + config) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.success(mapOf("success" to false,
+                                    "message" to (error.message ?: "تعذر تجهيز جلسة PTY."))) }
                             }
                         }
                     }
@@ -236,6 +423,23 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.bisho.ide/language_runtimes")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "runtimePackStorage" -> {
+                        try {
+                            val stat = StatFs(filesDir.absolutePath)
+                            val availableInodes = Os.statvfs(filesDir.absolutePath).f_favail
+                            result.success(mapOf(
+                                "availableBytes" to stat.availableBytes,
+                                "availableInodes" to availableInodes,
+                                "storagePath" to filesDir.absolutePath
+                            ))
+                        } catch (error: Exception) {
+                            result.error(
+                                "RUNTIME_STORAGE_UNAVAILABLE",
+                                error.message ?: "تعذر فحص مساحة تخزين حزم اللغات.",
+                                null
+                            )
+                        }
+                    }
                     "installRootfs" -> {
                         val archivePath = call.argument<String>("archivePath")
                         val sha256 = call.argument<String>("sha256")
@@ -246,6 +450,80 @@ class MainActivity : FlutterActivity() {
                                 runOnUiThread { result.success(installed) }
                             } catch (error: Exception) {
                                 runOnUiThread { result.success(mapOf("success" to false, "message" to (error.message ?: "فشل تجهيز بيئة اللغات."))) }
+                            }
+                        }
+                    }
+                    "checkLanguageServerDependencies" -> {
+                        val packageId = call.argument<String>("packageId")
+                        if (packageId.isNullOrBlank()) {
+                            result.error("INVALID_ARGUMENT", "معرّف حزمة خادم اللغة مفقود.", null)
+                        } else {
+                            val required = when (packageId) {
+                                "pyright", "typescript-language-server" -> listOf("node")
+                                "gopls" -> listOf("go")
+                                "clangd" -> listOf("clang")
+                                "rust-analyzer" -> listOf("rust")
+                                else -> null
+                            }
+                            if (required == null) {
+                                result.error("UNSUPPORTED_SERVER", "خادم اللغة غير معتمد.", null)
+                            } else {
+                                val missing = required.filterNot { languageRuntimeHost.isRuntimePackInstalled(it) }
+                                result.success(mapOf(
+                                    "ready" to missing.isEmpty(),
+                                    "required" to required,
+                                    "missing" to missing
+                                ))
+                            }
+                        }
+                    }
+                    "manageLanguageServerPack" -> {
+                        val packageId = call.argument<String>("packageId")
+                        val action = call.argument<String>("action")
+                        val archivePath = call.argument<String>("archivePath")
+                        val manifestJson = call.argument<String>("manifestJson")
+                        executeBackgroundTask {
+                            try {
+                                if (packageId.isNullOrBlank() || action.isNullOrBlank()) {
+                                    throw IllegalArgumentException("بيانات حزمة خادم اللغة غير مكتملة.")
+                                }
+                                val operation = when (action) {
+                                    "install", "update" -> {
+                                        if (archivePath.isNullOrBlank() || manifestJson.isNullOrBlank()) {
+                                            throw IllegalArgumentException("ملف الأرشيف أو تعريف حزمة خادم اللغة مفقود.")
+                                        }
+                                        languageServerProcesses.installPackageSafely(packageId) {
+                                            languageServerPackageInstaller.install(
+                                                archivePath, manifestJson, packageId
+                                            )
+                                        }
+                                    }
+                                    "verify" -> {
+                                        val executable = languageRuntimeHost.languageServerExecutable(packageId)
+                                        mapOf(
+                                            "success" to (executable != null),
+                                            "packageId" to packageId,
+                                            "executable" to (executable ?: ""),
+                                            "message" to if (executable != null)
+                                                "حزمة خادم اللغة مثبتة وصالحة."
+                                            else "حزمة خادم اللغة غير مثبتة أو غير صالحة."
+                                        )
+                                    }
+                                    "remove" -> languageServerProcesses.installPackageSafely(packageId) {
+                                        languageServerPackageInstaller.remove(packageId)
+                                    }
+                                    else -> throw IllegalArgumentException("عملية حزمة خادم اللغة غير مدعومة.")
+                                }
+                                runOnUiThread { result.success(operation) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.success(
+                                        mapOf(
+                                            "success" to false,
+                                            "message" to (error.message ?: "فشل تثبيت حزمة خادم اللغة.")
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
@@ -266,7 +544,7 @@ class MainActivity : FlutterActivity() {
                                         installLanguageRuntimePack(archivePath, manifestJson.orEmpty())
                                     }
                                     "verify" -> languageRuntimeHost.verifyRuntimePack("", runtimeId)
-                                    "remove" -> languageRuntimeHost.removeRuntimePack(runtimeId)
+                                    "remove" -> languageServerProcesses.removeRuntimePackSafely(runtimeId) { languageRuntimeHost.removeRuntimePack(runtimeId) }
                                     else -> throw IllegalArgumentException("عملية حزمة المحرك غير مدعومة.")
                                 }
                                 runOnUiThread { result.success(operation) }
@@ -1129,6 +1407,11 @@ class MainActivity : FlutterActivity() {
         }
         val archiveMeta = manifest.optJSONObject("archive") ?: throw IllegalArgumentException("بيانات الأرشيف مفقودة.")
         val expectedSize = archiveMeta.optLong("size_bytes", -1L)
+        val declaredExpandedSize = archiveMeta.optLong("expanded_size_bytes", -1L)
+        if (declaredExpandedSize != -1L &&
+            (declaredExpandedSize <= 0L || declaredExpandedSize > 3L * 1024L * 1024L * 1024L)) {
+            throw SecurityException("الحجم المفكوك المعلن في Manifest غير صالح.")
+        }
         val expectedSha = archiveMeta.optString("sha256")
         val archiveUrl = archiveMeta.optString("url")
         if (archiveMeta.optString("format") != "tar.gz" || expectedSize <= 0L ||
@@ -1229,6 +1512,11 @@ class MainActivity : FlutterActivity() {
                     destination.toFile().setWritable(mode and 0x092 != 0, false)
                     destination.toFile().setExecutable(mode and 0x049 != 0, false)
                 }
+            }
+            if (declaredExpandedSize != -1L && expanded != declaredExpandedSize) {
+                throw SecurityException(
+                    "الحجم المفكوك الفعلي ($expanded) لا يطابق الحجم المعلن ($declaredExpandedSize)."
+                )
             }
             for ((entry, linkPath) in links) {
                 val linkName = entry.linkName.replace('\\', '/')
@@ -3007,6 +3295,67 @@ class MainActivity : FlutterActivity() {
         val rootUri = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         syncDirectory(root, rootUri, 0)
         return files
+    }
+
+    /** Resolve a SAF document to the exact relative path copied by stageProjectFromSaf. */
+    private fun resolveLspDocumentRelativePath(projectUri: String, fileUri: String): String {
+        val tree = Uri.parse(projectUri)
+        val target = Uri.parse(fileUri)
+        if (!DocumentsContract.isTreeUri(tree)) {
+            throw IllegalArgumentException("رابط المشروع لا يحمل صلاحية SAF الشجرية.")
+        }
+        val targetId = try {
+            DocumentsContract.getDocumentId(target)
+        } catch (_: Exception) {
+            throw IllegalArgumentException("رابط الملف لا يمثل مستند SAF صالحاً.")
+        }
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        val skippedDirectories = setOf(".dart_tool", "build", ".idea")
+
+        fun find(parentId: String, parentPath: String, depth: Int): String? {
+            if (depth > 64) throw IllegalStateException("تجاوز عمق مجلدات المشروع الحد المسموح.")
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ),
+                null, null, null
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                if (idColumn < 0 || nameColumn < 0 || mimeColumn < 0) {
+                    throw IllegalStateException("مزود SAF لا يعيد بيانات المسارات المطلوبة.")
+                }
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameColumn)?.trim().orEmpty()
+                    if (name.isBlank() || name == "." || name == ".." ||
+                        name.contains('/') || name.contains('\\') || name.contains('\u0000')) {
+                        throw SecurityException("اسم ملف غير آمن أثناء تحديد مسار IntelliSense.")
+                    }
+                    val documentId = cursor.getString(idColumn)
+                    val relative = if (parentPath.isEmpty()) name else "$parentPath/$name"
+                    if (documentId == targetId) {
+                        if (cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            throw IllegalArgumentException("العنصر المحدد مجلد وليس ملفاً.")
+                        }
+                        return relative
+                    }
+                    if (cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR &&
+                        name !in skippedDirectories) {
+                        val nested = find(documentId, relative, depth + 1)
+                        if (nested != null) return nested
+                    }
+                }
+            } ?: throw IllegalStateException("تعذر قراءة محتويات مجلد المشروع من SAF.")
+            return null
+        }
+
+        return find(rootId, "", 0)
+            ?: throw IllegalArgumentException("تعذر ربط الملف بمسار داخل المشروع؛ أعد فتحه من مستكشف المشروع.")
     }
 
     private fun stageProjectFromSaf(projectUri: String, projectName: String, requireFlutterRoot: Boolean = true, includeGit: Boolean = false): File {

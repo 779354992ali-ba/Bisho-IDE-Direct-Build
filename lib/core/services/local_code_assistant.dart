@@ -3,6 +3,8 @@ import 'editor_syntax_diagnostics.dart';
 
 enum LocalAssistantTask { explain, diagnose, improve, security }
 
+enum LocalAssistantLocale { arabic, english }
+
 class LocalAssistantReport {
   const LocalAssistantReport({
     required this.title,
@@ -24,20 +26,21 @@ class LocalCodeAssistant {
     required String source,
     required String language,
     required LocalAssistantTask task,
+    LocalAssistantLocale locale = LocalAssistantLocale.arabic,
   }) {
     switch (task) {
       case LocalAssistantTask.explain:
-        return _explain(source, language);
+        return _explain(source, language, locale);
       case LocalAssistantTask.diagnose:
-        return _diagnose(source, language);
+        return _diagnose(source, language, locale);
       case LocalAssistantTask.improve:
-        return _improve(source, language);
+        return _improve(source, language, locale);
       case LocalAssistantTask.security:
-        return _security(source);
+        return _security(source, locale);
     }
   }
 
-  static LocalAssistantReport _explain(String source, String language) {
+  static LocalAssistantReport _explain(String source, String language, LocalAssistantLocale locale) {
     final symbols = EditorSymbolIndex.scan(source, language: language);
     final lines = source.isEmpty ? 0 : source.split('\n').length;
     final imports = RegExp(r'^\s*(?:import|export)\s+', multiLine: true)
@@ -45,30 +48,34 @@ class LocalCodeAssistant {
     final classes = symbols.where((item) => item.kind == 'class').length;
     final functions = symbols.where((item) =>
         item.kind == 'function' || item.kind == 'method').length;
-    final items = symbols.take(14).map((item) =>
-        '${item.kind}: ${item.name} — السطر ${item.line}').toList();
-    if (items.isEmpty) items.add('لم يتم اكتشاف تعريفات معروفة في الملف.');
+    final items = symbols.take(14).map((item) => locale == LocalAssistantLocale.english
+        ? '${item.kind}: ${item.name} — line ${item.line}'
+        : '${item.kind}: ${item.name} — السطر ${item.line}').toList();
+    if (items.isEmpty) items.add(locale == LocalAssistantLocale.english
+        ? 'No known definitions were detected in this file.'
+        : 'لم يتم اكتشاف تعريفات معروفة في الملف.');
     return LocalAssistantReport(
-      title: 'شرح بنية الملف',
-      summary: 'ملف $language يحتوي على $lines سطرًا و$imports استيرادًا تقريبًا، '
-          '$classes صنفًا و$functions دالة/طريقة وفق الفهرسة النصية.',
+      title: locale == LocalAssistantLocale.english ? 'File structure' : 'شرح بنية الملف',
+      summary: locale == LocalAssistantLocale.english
+          ? '$language file has about $lines lines, $imports imports, $classes classes, and $functions functions/methods according to text indexing.'
+          : 'ملف $language يحتوي على $lines سطرًا و$imports استيرادًا تقريبًا، $classes صنفًا و$functions دالة/طريقة وفق الفهرسة النصية.',
       items: items,
     );
   }
 
-  static LocalAssistantReport _diagnose(String source, String language) {
+  static LocalAssistantReport _diagnose(String source, String language, LocalAssistantLocale locale) {
     final diagnostics = EditorSyntaxDiagnostics.analyze(source, language);
     final items = diagnostics.take(30).map((item) => item.toString()).toList();
     return LocalAssistantReport(
-      title: 'فحص الأخطاء البنيوية',
-      summary: diagnostics.isEmpty
-          ? 'لم يرصد الفاحص البنيوي أقواسًا غير متطابقة. هذا ليس بديلاً عن compiler أو analyzer.'
-          : 'تم العثور على ${diagnostics.length} ملاحظة بنيوية محتملة.',
-      items: items.isEmpty ? ['لا توجد ملاحظات بنيوية حالياً.'] : items,
+      title: locale == LocalAssistantLocale.english ? 'Structural diagnostics' : 'فحص الأخطاء البنيوية',
+      summary: locale == LocalAssistantLocale.english
+          ? (diagnostics.isEmpty ? 'No unmatched brackets were found. This does not replace a compiler or analyzer.' : '${diagnostics.length} possible structural issue(s) found.')
+          : (diagnostics.isEmpty ? 'لم يرصد الفاحص البنيوي أقواسًا غير متطابقة. هذا ليس بديلاً عن compiler أو analyzer.' : 'تم العثور على ${diagnostics.length} ملاحظة بنيوية محتملة.'),
+      items: items.isEmpty ? [locale == LocalAssistantLocale.english ? 'No structural issues were found.' : 'لا توجد ملاحظات بنيوية حالياً.'] : items,
     );
   }
 
-  static LocalAssistantReport _improve(String source, String language) {
+  static LocalAssistantReport _improve(String source, String language, LocalAssistantLocale locale) {
     final items = <String>[];
     final lines = source.split('\n');
     final longLines = <int>[];
@@ -94,15 +101,15 @@ class LocalCodeAssistant {
       items.add('يمكن إزالة $duplicateImports استيرادًا مكررًا.');
     }
     return LocalAssistantReport(
-      title: 'اقتراحات تحسين',
-      summary: items.isEmpty
-          ? 'لم تظهر قواعد التحسين السريعة ملاحظات واضحة.'
-          : 'اقتراحات محلية مبنية على قواعد ثابتة؛ راجعها قبل التطبيق.',
-      items: items.isEmpty ? ['الكود لا يحتوي على مؤشرات التحسين المعروفة حالياً.'] : items,
+      title: locale == LocalAssistantLocale.english ? 'Improvement suggestions' : 'اقتراحات تحسين',
+      summary: locale == LocalAssistantLocale.english
+          ? (items.isEmpty ? 'No known quick improvement rules matched.' : 'Local rule-based suggestions. Review them before applying changes.')
+          : (items.isEmpty ? 'لم تظهر قواعد التحسين السريعة ملاحظات واضحة.' : 'اقتراحات محلية مبنية على قواعد ثابتة؛ راجعها قبل التطبيق.'),
+      items: items.isEmpty ? [locale == LocalAssistantLocale.english ? 'No known improvement indicators were found.' : 'الكود لا يحتوي على مؤشرات التحسين المعروفة حالياً.'] : items,
     );
   }
 
-  static LocalAssistantReport _security(String source) {
+  static LocalAssistantReport _security(String source, LocalAssistantLocale locale) {
     final items = <String>[];
     final patterns = <({RegExp pattern, String message})>[
       (pattern: RegExp(r'(?:ghp_|github_pat_)[A-Za-z0-9_]{12,}', caseSensitive: false),
@@ -116,11 +123,11 @@ class LocalCodeAssistant {
       if (entry.pattern.hasMatch(source)) items.add(entry.message);
     }
     return LocalAssistantReport(
-      title: 'فحص مؤشرات الأمان',
-      summary: items.isEmpty
-          ? 'لم يتم العثور على الأنماط المحددة للبيانات الحساسة أو روابط HTTP.'
-          : 'تم العثور على ${items.length} مؤشر يحتاج إلى مراجعة يدوية.',
-      items: items.isEmpty ? ['لا توجد مؤشرات مطابقة للقواعد الحالية.'] : items,
+      title: locale == LocalAssistantLocale.english ? 'Security indicators' : 'فحص مؤشرات الأمان',
+      summary: locale == LocalAssistantLocale.english
+          ? (items.isEmpty ? 'No configured sensitive-data or HTTP patterns were found.' : 'Potential security indicators were found.')
+          : (items.isEmpty ? 'لم يتم العثور على الأنماط المحددة للبيانات الحساسة أو روابط HTTP.' : 'تم العثور على ${items.length} مؤشر يحتاج إلى مراجعة يدوية.'),
+      items: items.isEmpty ? [locale == LocalAssistantLocale.english ? 'No configured indicators matched.' : 'لا توجد مؤشرات مطابقة للقواعد الحالية.'] : items,
     );
   }
 
