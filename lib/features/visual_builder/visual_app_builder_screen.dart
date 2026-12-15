@@ -343,7 +343,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         cardChildren.addAll(n.children.map(_flutterNode));
         final cardBody=cardChildren.isEmpty?'const SizedBox.shrink()':'Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [${cardChildren.join('\n')}])';
         return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: $cardBody)),";
-      };
+      }
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
