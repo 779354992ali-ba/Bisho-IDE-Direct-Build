@@ -5,13 +5,10 @@ on:
     branches:
       - feat/sketchware-json-tree-designer
     paths:
-      - "lib/core/services/project_template_marketplace.dart"
-      - "lib/core/services/reusable_component_library.dart"
-      - "lib/core/services/daily_challenge_engine.dart"
-      - "lib/core/services/offline_capability_registry.dart"
-      - "lib/core/services/automatic_backup_policy.dart"
-      - "test/core/services/complete_feature_core_test.dart"
+      - "lib/core/services/**"
+      - "test/core/services/**"
       - ".github/workflows/complete-feature-core-validation.yml"
+      - "pubspec.yaml"
   workflow_dispatch:
 
 permissions:
@@ -38,4 +35,4 @@ jobs:
       - name: Analyze Dart
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
       - name: Run feature core tests
-        run: flutter test --no-pub test/core/services/complete_feature_core_test.dart --reporter expanded
+        run: flutter test --no-pub test/core/services --reporter expanded
