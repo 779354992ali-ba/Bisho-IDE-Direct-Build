@@ -362,6 +362,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _flutterCode(){
     final all=_exportPages();
     final validScreenIds=all.map((page)=>page.id).toSet();
+    final validNodeIds=_walkNodes(all.expand((page)=>page.nodes)).map((node)=>node.id).toSet();
     final blockImports=<String>{};
     final blockDiagnostics=<String>[];
     for(final node in _walkNodes(all.expand((page)=>page.nodes))){
@@ -375,6 +376,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         final compiled=const VisualBlockDartCompiler().compile(
           _visualBlocks(node,eventName),
           validScreenIds:validScreenIds,
+          validNodeIds:validNodeIds,
         );
         blockImports.addAll(compiled.imports);
         for(final diagnostic in compiled.diagnostics){
