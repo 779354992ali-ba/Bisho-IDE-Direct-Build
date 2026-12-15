@@ -47,7 +47,7 @@ void main() {
     expect(failedResult.succeeded, isFalse);
     expect(failedResult.stderr, 'runtime missing');
 
-    const unavailable = LanguageRuntimeChallengeRunner();
+    final unavailable = LanguageRuntimeChallengeRunner();
     final unsupported = await unavailable.call(
       language: 'UnknownLang', source: 'x', input: '',
     );
