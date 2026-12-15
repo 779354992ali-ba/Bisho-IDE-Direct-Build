@@ -94,6 +94,19 @@ void main() {
     expect(result.code, contains('غير جاهز'));
   });
 
+  test('compiles a configurable confirmation dialog', () {
+    final result = compiler.compile([
+      {'id': 'dialog', 'type': 'showDialog', 'inputs': {
+        'title': 'تأكيد',
+        'message': 'هل تريد الحفظ؟',
+      }},
+    ], validScreenIds: {});
+    expect(result.isValid, isTrue);
+    expect(result.code, contains('showDialog<void>'));
+    expect(result.code, contains('AlertDialog'));
+    expect(result.code, contains('هل تريد الحفظ؟'));
+  });
+
   test('supports POST and PUT requests with JSON bodies', () {
     final result = compiler.compile([
       {'id': 'post', 'type': 'httpRequest', 'inputs': {
