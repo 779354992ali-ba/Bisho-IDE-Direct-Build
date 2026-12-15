@@ -177,6 +177,41 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     source.removeWhere((node)=>ids.contains(node.id));
     for(final node in source){_removeNodeIds(node.children,ids);}
   }
+
+  _Node? _findNodeById(int id,[Iterable<_Node>? source]){
+    for(final node in source??nodes){
+      if(node.id==id)return node;
+      final nested=_findNodeById(id,node.children);
+      if(nested!=null)return nested;
+    }
+    return null;
+  }
+  bool _treeContainsId(_Node root,int id){
+    if(root.id==id)return true;
+    return root.children.any((child)=>_treeContainsId(child,id));
+  }
+  bool _canAcceptExistingNode(int movingId,_Node target){
+    if(movingId==target.id)return false;
+    final moving=_findNodeById(movingId);
+    if(moving==null||!const {'column','row','container'}.contains(target.kind))return false;
+    return !_treeContainsId(moving,target.id);
+  }
+  void _moveExistingNodeInto(int movingId,_Node target){
+    if(!_canAcceptExistingNode(movingId,target))return;
+    final source=_siblingsForNode(movingId);
+    if(source==null)return;
+    final index=source.indexWhere((node)=>node.id==movingId);
+    if(index<0)return;
+    final moving=source[index];
+    if(identical(source,target.children))return;
+    _snapshot();
+    setState((){
+      source.removeAt(index);
+      target.children.add(moving);
+      selectedId=moving.id;
+      selectedIds.clear();
+    });
+  }
   _Node _cloneWithFreshIds(_Node source){
     return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:Map<String,String>.from(source.events))..actionTargetPageId=source.actionTargetPageId;
   }
@@ -1213,26 +1248,33 @@ class MainActivity : ComponentActivity() {
             child:const Text('أفلت عنصراً هنا',style:TextStyle(color:Color(0xFF2563EB),fontSize:10)),
           )]
         : children.map((child)=>_previewTreeNode(child)).toList();
-      content=DragTarget<String>(
-        onWillAcceptWithDetails:(_)=>true,
-        onAcceptWithDetails:(details)=>_addChild(n,details.data),
-        builder:(context,candidates,rejected){
-          final border=candidates.isNotEmpty?const Color(0xFF2563EB):const Color(0xFF93C5FD);
-          final child=n.kind=='row'
-            ? SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:rendered))
-            : Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered);
-          return Container(
-            constraints:const BoxConstraints(minHeight:64,minWidth:84),
-            width:n.width>0?n.width:null,
-            padding:EdgeInsets.all(n.padding),
-            decoration:BoxDecoration(
-              color:n.kind=='container'?Color(n.background).withValues(alpha:.10):const Color(0xFFF8FAFC),
-              border:Border.all(color:border,width:candidates.isNotEmpty?2:1),
-              borderRadius:BorderRadius.circular(n.radius),
-            ),
-            child:child,
-          );
-        },
+      content=DragTarget<int>(
+        onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,n),
+        onAcceptWithDetails:(details)=>_moveExistingNodeInto(details.data,n),
+        builder:(context,movingCandidates,movingRejected)=>DragTarget<String>(
+          onWillAcceptWithDetails:(_)=>true,
+          onAcceptWithDetails:(details)=>_addChild(n,details.data),
+          builder:(context,candidates,rejected){
+            final isHovering=candidates.isNotEmpty||movingCandidates.isNotEmpty;
+            final border=isHovering?const Color(0xFF2563EB):const Color(0xFF93C5FD);
+            final child=n.kind=='row'
+              ? SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:rendered))
+              : Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered);
+            return AnimatedContainer(
+              duration:const Duration(milliseconds:120),
+              constraints:const BoxConstraints(minHeight:64,minWidth:84),
+              width:n.width>0?n.width:null,
+              padding:EdgeInsets.all(n.padding),
+              decoration:BoxDecoration(
+                color:n.kind=='container'?Color(n.background).withValues(alpha:.10):const Color(0xFFF8FAFC),
+                border:Border.all(color:border,width:isHovering?2.5:1),
+                borderRadius:BorderRadius.circular(n.radius),
+                boxShadow:isHovering?const [BoxShadow(color:Color(0x553B82F6),blurRadius:9,spreadRadius:1)]:const [],
+              ),
+              child:child,
+            );
+          },
+        ),
       );
     }else{
       final c=Color(n.color);
@@ -1249,11 +1291,28 @@ class MainActivity : ComponentActivity() {
         default:content=SizedBox(height:n.height>0?n.height:18);
       }
     }
-    return GestureDetector(
-      key:ValueKey('visual_builder_canvas_node_'+n.id.toString()),
-      onLongPress:()=>_toggleGroupNode(n),
-      onTap:()=>_selectNode(n),
-      child:Container(
+    return LongPressDraggable<int>(
+      data:n.id,
+      delay:const Duration(milliseconds:350),
+      maxSimultaneousDrags:1,
+      feedback:Material(
+        color:Colors.transparent,
+        child:ConstrainedBox(
+          constraints:const BoxConstraints(maxWidth:220),
+          child:Opacity(
+            opacity:.88,
+            child:DecoratedBox(
+              decoration:BoxDecoration(color:const Color(0xFFEFF6FF),border:Border.all(color:const Color(0xFF2563EB),width:2),borderRadius:BorderRadius.circular(9),boxShadow:const [BoxShadow(color:Color(0x553B82F6),blurRadius:12)]),
+              child:Padding(padding:const EdgeInsets.all(10),child:Text(n.text.isEmpty?n.kind:n.text,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xFF1E3A8A),fontSize:12,fontWeight:FontWeight.w700))),
+            ),
+          ),
+        ),
+      ),
+      childWhenDragging:Opacity(opacity:.28,child:GestureDetector(
+        key:ValueKey('visual_builder_canvas_node_'+n.id.toString()),
+        onLongPress:()=>_toggleGroupNode(n),
+        onTap:()=>_selectNode(n),
+        child:Container(
         margin:EdgeInsets.symmetric(vertical:n.spacing),
         padding:EdgeInsets.all(active?3:1),
         decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),
@@ -1276,6 +1335,7 @@ class MainActivity : ComponentActivity() {
               ),
             ),
       ),
+      )),
     );
   }
   Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
