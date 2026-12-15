@@ -285,6 +285,118 @@ class VisualBlockDartCompiler {
               '$mapName[$targetId] = const Color($normalized); });',
             );
             break;
+          case 'openUrl':
+            final url = inputs['url']?.toString() ?? '';
+            if (url.isEmpty) {
+              diagnostics.add('كتلة فتح الرابط تحتاج إلى URL.');
+              break;
+            }
+            imports.add('package:url_launcher/url_launcher.dart');
+            isAsync = true;
+            output.add(
+              '${indent}await launchUrl(Uri.parse(${quote(url)}), '
+              'mode: LaunchMode.externalApplication);',
+            );
+            break;
+          case 'pickFile':
+            imports.add('package:file_picker/file_picker.dart');
+            isAsync = true;
+            final suffix = identifier(block['id'], 'file').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final resultName = 'fileResult_$suffix';
+            final variable = identifier(inputs['variable'] ?? 'pickedFile', 'pickedFile');
+            output.add('${indent}final $resultName = await FilePicker.platform.pickFiles();');
+            output.add('${indent}final $variable = $resultName == null || $resultName.files.isEmpty ? null : $resultName.files.first.path;');
+            break;
+          case 'pickImage':
+            imports.add('package:image_picker/image_picker.dart');
+            isAsync = true;
+            final suffix = identifier(block['id'], 'image').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final picker = 'imagePicker_$suffix';
+            final image = 'pickedImage_$suffix';
+            final variable = identifier(inputs['variable'] ?? 'pickedImagePath', 'pickedImagePath');
+            final source = inputs['source']?.toString() == 'gallery' ? 'gallery' : 'camera';
+            output.add('${indent}final $picker = ImagePicker();');
+            output.add('${indent}final $image = await $picker.pickImage(source: ImageSource.$source);');
+            output.add('${indent}final $variable = $image?.path;');
+            break;
+          case 'playAudio':
+            final url = inputs['url']?.toString() ?? '';
+            if (url.isEmpty) {
+              diagnostics.add('كتلة تشغيل الصوت تحتاج إلى رابط صوت.');
+              break;
+            }
+            imports.add('package:audioplayers/audioplayers.dart');
+            isAsync = true;
+            final playerKey = identifier(block['id'], 'player');
+            output.add('${indent}_visualAudioPlayers.putIfAbsent(${quote(playerKey)}, () => AudioPlayer());');
+            output.add('${indent}await _visualAudioPlayers[${quote(playerKey)}]!.play(UrlSource(${quote(url)}));');
+            break;
+          case 'hiveSave':
+          case 'hiveRead':
+            final boxName = inputs['box']?.toString() ?? 'app';
+            final key = inputs['key']?.toString() ?? '';
+            if (key.isEmpty) {
+              diagnostics.add('كتلة Hive تحتاج إلى مفتاح.');
+              break;
+            }
+            imports.add('package:hive_flutter/hive_flutter.dart');
+            isAsync = true;
+            final suffix = identifier(block['id'], 'hive').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final box = 'hiveBox_$suffix';
+            output.add('${indent}final $box = await Hive.openBox(${quote(boxName)});');
+            if (type == 'hiveSave') {
+              output.add('${indent}await $box.put(${quote(key)}, ${quote(inputs['value'])});');
+            } else {
+              final variable = identifier(inputs['variable'] ?? 'hiveValue_$suffix', 'hiveValue_$suffix');
+              output.add('${indent}final $variable = $box.get(${quote(key)});');
+            }
+            break;
+          case 'firebaseSignIn':
+            final email = inputs['email']?.toString() ?? '';
+            final password = inputs['password']?.toString() ?? '';
+            if (email.isEmpty || password.isEmpty) {
+              diagnostics.add('كتلة تسجيل Firebase تحتاج إلى البريد وكلمة المرور.');
+              break;
+            }
+            imports.add('package:firebase_core/firebase_core.dart');
+            imports.add('package:firebase_auth/firebase_auth.dart');
+            isAsync = true;
+            output.add(
+              '${indent}await FirebaseAuth.instance.signInWithEmailAndPassword('
+              'email: ${quote(email)}, password: ${quote(password)});',
+            );
+            break;
+          case 'firestoreWrite':
+            final collection = inputs['collection']?.toString() ?? '';
+            final document = inputs['document']?.toString() ?? '';
+            final json = inputs['json']?.toString() ?? '{}';
+            if (collection.isEmpty || document.isEmpty) {
+              diagnostics.add('كتلة Firestore تحتاج إلى اسم مجموعة ومعرّف مستند.');
+              break;
+            }
+            imports.add('package:firebase_core/firebase_core.dart');
+            imports.add('package:cloud_firestore/cloud_firestore.dart');
+            isAsync = true;
+            output.add(
+              '${indent}await FirebaseFirestore.instance.collection(${quote(collection)}).doc(${quote(document)}).set('
+              'Map<String, dynamic>.from(jsonDecode(${quote(json)}) as Map));',
+            );
+            break;
+          case 'firestoreRead':
+            final collection = inputs['collection']?.toString() ?? '';
+            final document = inputs['document']?.toString() ?? '';
+            if (collection.isEmpty || document.isEmpty) {
+              diagnostics.add('كتلة Firestore تحتاج إلى اسم مجموعة ومعرّف مستند.');
+              break;
+            }
+            imports.add('package:firebase_core/firebase_core.dart');
+            imports.add('package:cloud_firestore/cloud_firestore.dart');
+            isAsync = true;
+            final variable = identifier(inputs['variable'] ?? 'documentData', 'documentData');
+            output.add(
+              '${indent}final $variable = (await FirebaseFirestore.instance.collection(${quote(collection)}).doc(${quote(document)}).get()).data();',
+            );
+            break;
           case 'returnValue':
             diagnostics.add(
               'كتلة returnValue غير مدعومة داخل حدث واجهة.',
