@@ -1486,6 +1486,75 @@ class MainActivity : ComponentActivity() {
     );
   }
 
+  Widget _mobilePropertyBar(){
+    final node=selected;
+    if(node==null)return Container(
+      height:48,alignment:Alignment.center,
+      decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12)),
+      child:const Text('اختر عنصراً لعرض خصائصه',style:TextStyle(color:Colors.white54,fontSize:11)),
+    );
+    Widget action(String label,IconData icon,VoidCallback onTap)=>Padding(
+      padding:const EdgeInsetsDirectional.only(end:6),
+      child:OutlinedButton(
+        onPressed:onTap,
+        style:OutlinedButton.styleFrom(
+          foregroundColor:Colors.white,
+          side:const BorderSide(color:Color(0x558B5CF6)),
+          padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
+          visualDensity:VisualDensity.compact,
+        ),
+        child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:15,color:cyan),const SizedBox(width:5),Text(label,style:const TextStyle(fontSize:10))]),
+      ),
+    );
+    Future<void> editNumber(String label,double current,ValueChanged<double> apply) async {
+      final value=await _requestText(title:label,initialValue:current.toString(),label:label,confirmLabel:'تطبيق');
+      final parsed=double.tryParse(value??'');
+      if(!mounted||parsed==null||!parsed.isFinite||parsed<0)return;
+      _snapshot();setState(()=>apply(parsed));
+    }
+    return Container(
+      height:50,
+      padding:const EdgeInsets.symmetric(horizontal:7,vertical:4),
+      decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
+      child:ListView(scrollDirection:Axis.horizontal,children:[
+        action('النص',Icons.text_fields,()async{
+          final value=await _requestText(title:'محتوى العنصر',initialValue:node.text,label:'النص',confirmLabel:'حفظ');
+          if(!mounted||value==null)return;_snapshot();setState(()=>node.text=value);
+        }),
+        action('العرض',Icons.width_wide,()=>editNumber('العرض',node.width,(v)=>node.width=v)),
+        action('الارتفاع',Icons.height,()=>editNumber('الارتفاع',node.height,(v)=>node.height=v)),
+        action('Padding',Icons.padding,()=>editNumber('المسافة الداخلية',node.padding,(v)=>node.padding=v)),
+        action('Margin',Icons.space_bar,()=>editNumber('المسافة الخارجية',node.spacing,(v)=>node.spacing=v)),
+        action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',_colors((v)=>setState(()=>node.color=v),node.color))),
+        action('المحاذاة',Icons.align_horizontal_center,(){
+          _showMobileDesignerPanel('محاذاة العنصر',Wrap(spacing:8,children:[
+            for(final item in const [('تمدد','stretch'),('بداية','start'),('توسيط','center'),('نهاية','end')])
+              OutlinedButton(onPressed:(){_snapshot();setState(()=>node.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1)),
+          ]));
+        }),
+        if(node.kind=='button')action('الأحداث',Icons.bolt,()=>_showMobileDesignerPanel('أحداث الزر',_eventEditor(node))),
+      ]),
+    );
+  }
+
+  Widget _eventEditor(_Node node)=>ListView(
+    padding:const EdgeInsets.all(8),
+    children:[
+      const Text('onPressed',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+      const SizedBox(height:6),
+      TextFormField(
+        key:ValueKey('event_onPressed_${node.id}_$_propertyFieldRevision'),
+        initialValue:node.events['onPressed']??'',
+        minLines:3,maxLines:7,
+        style:const TextStyle(color:Colors.white,fontFamily:'monospace',fontSize:12),
+        decoration:const InputDecoration(hintText:'// اكتب أوامر Dart التي تنفذ عند الضغط',border:OutlineInputBorder()),
+        onChanged:(value){node.events['onPressed']=value;},
+      ),
+      const SizedBox(height:8),
+      const Text('حفظ الحدث داخل شجرة التصميم. ربطه بالمحرر وتوليد جسم الدالة سيكتمل في المرحلة التالية.',style:TextStyle(color:Colors.white54,fontSize:10)),
+    ],
+  );
+
   Widget _mobileDesignerActions() => SafeArea(
     top: false,
     child: Padding(
@@ -1536,7 +1605,7 @@ class MainActivity : ComponentActivity() {
       ),
     );
 
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[Expanded(child:_canvas()),_mobileDesignerActions()]))]);})))));
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[Expanded(child:_canvas()),_mobilePropertyBar(),const SizedBox(height:5),_mobileDesignerActions()]))]);})))));
 }
 
 class _GridPainter extends CustomPainter{
