@@ -1265,7 +1265,7 @@ class MainActivity : ComponentActivity() {
               width:n.width>0?n.width:null,
               padding:EdgeInsets.all(n.padding),
               decoration:BoxDecoration(
-                color:n.kind=='container'?Color(n.background).withValues(alpha:.10):const Color(0xFFF8FAFC),
+                color:n.kind=='container'?Color(n.background):const Color(0xFFF8FAFC),
                 border:Border.all(color:border,width:isHovering?2.5:1),
                 borderRadius:BorderRadius.circular(n.radius),
                 boxShadow:isHovering?const [BoxShadow(color:Color(0x553B82F6),blurRadius:9,spreadRadius:1)]:const [],
