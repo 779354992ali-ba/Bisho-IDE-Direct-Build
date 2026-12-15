@@ -108,6 +108,35 @@ void main() {
     expect(result.code, contains('هل تريد الحفظ؟'));
   });
 
+  test('compiles device, Hive and Firebase integration blocks with dependencies', () {
+    final result = compiler.compile([
+      {'id': 'url', 'type': 'openUrl', 'inputs': {'url': 'https://example.com'}},
+      {'id': 'file', 'type': 'pickFile', 'inputs': {'variable': 'pickedPath'}},
+      {'id': 'image', 'type': 'pickImage', 'inputs': {'source': 'camera', 'variable': 'imagePath'}},
+      {'id': 'audio', 'type': 'playAudio', 'inputs': {'url': 'https://example.com/audio.mp3'}},
+      {'id': 'hive-save', 'type': 'hiveSave', 'inputs': {'box': 'settings', 'key': 'theme', 'value': 'dark'}},
+      {'id': 'hive-read', 'type': 'hiveRead', 'inputs': {'box': 'settings', 'key': 'theme', 'variable': 'savedTheme'}},
+      {'id': 'auth', 'type': 'firebaseSignIn', 'inputs': {'emailVariable': 'email', 'passwordVariable': 'password'}},
+      {'id': 'firestore-write', 'type': 'firestoreWrite', 'inputs': {'collection': 'users', 'document': 'user1', 'json': '{"name":"Ali"}'}},
+      {'id': 'firestore-read', 'type': 'firestoreRead', 'inputs': {'collection': 'users', 'document': 'user1', 'variable': 'userData'}},
+    ], validScreenIds: {});
+    expect(result.isValid, isTrue);
+    expect(result.isAsync, isTrue);
+    expect(result.imports, contains('package:url_launcher/url_launcher.dart'));
+    expect(result.imports, contains('package:file_picker/file_picker.dart'));
+    expect(result.imports, contains('package:image_picker/image_picker.dart'));
+    expect(result.imports, contains('package:audioplayers/audioplayers.dart'));
+    expect(result.imports, contains('package:hive_flutter/hive_flutter.dart'));
+    expect(result.imports, contains('package:firebase_core/firebase_core.dart'));
+    expect(result.imports, contains('package:firebase_auth/firebase_auth.dart'));
+    expect(result.imports, contains('package:cloud_firestore/cloud_firestore.dart'));
+    expect(result.code, contains('FilePicker.platform.pickFiles()'));
+    expect(result.code, contains('ImageSource.camera'));
+    expect(result.code, contains('Hive.openBox'));
+    expect(result.code, contains('FirebaseAuth.instance.signInWithEmailAndPassword'));
+    expect(result.code, contains('FirebaseFirestore.instance.collection'));
+  });
+
   test('supports POST and PUT requests with JSON bodies', () {
     final result = compiler.compile([
       {'id': 'post', 'type': 'httpRequest', 'inputs': {
