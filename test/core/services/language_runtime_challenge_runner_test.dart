@@ -18,15 +18,15 @@ void main() {
       execute: ({required runtimeId, required source, required fileName}) async {
         calledRuntime = runtimeId;
         calledFile = fileName;
-        expect(source, 'print(2 + 3)');
+        expect(source, contains('print(solve("x"))'));
         return {'success': true, 'exitCode': 0, 'output': '5\n'};
       },
     );
 
     final result = await runner.call(
       language: 'Python',
-      source: 'print(2 + 3)',
-      input: '',
+      source: 'def solve(value): return 5',
+      input: 'x',
     );
 
     expect(calledRuntime, 'python');
@@ -34,6 +34,24 @@ void main() {
     expect(result.exitCode, 0);
     expect(result.stdout, '5\n');
     expect(result.succeeded, isTrue);
+  });
+
+  test('passes input safely to Dart solve function using Unicode code points', () async {
+    String? stagedSource;
+    final runner = LanguageRuntimeChallengeRunner(
+      execute: ({required runtimeId, required source, required fileName}) async {
+        stagedSource = source;
+        return {'success': true, 'exitCode': 0, 'output': 'مرحبا'};
+      },
+    );
+    final result = await runner.call(
+      language: 'Dart',
+      source: 'String solve(String input) => input;',
+      input: 'A',
+    );
+    expect(result.succeeded, isTrue);
+    expect(stagedSource, contains('String.fromCharCodes([65])'));
+    expect(stagedSource, contains('print(solve('));
   });
 
   test('fails closed when a runtime reports an error or is unavailable', () async {
