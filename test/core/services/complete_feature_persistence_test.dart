@@ -92,7 +92,7 @@ void main() {
         execute: ({required runtimeId, required source, required fileName}) async {
           expect(runtimeId, 'python');
           expect(fileName, 'main.py');
-          return {'success': true, 'exitCode': 0, 'output': '42\\n'};
+          return {'success': true, 'exitCode': 0, 'output': '42\n'};
         },
       ),
     );
