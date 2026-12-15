@@ -2330,6 +2330,102 @@ class MainActivity : ComponentActivity() {
     _snapshot();
     setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
   }
+  Future<void> _editVisualBlock(_Node node,int index,{String eventName='onPressed'}) async {
+    final blocks=_visualBlocks(node,eventName);
+    if(index<0||index>=blocks.length)return;
+    final original=Map<String,dynamic>.from(blocks[index]);
+    final type=original['type']?.toString()??'';
+    final inputs=Map<String,dynamic>.from((original['inputs'] as Map?)??const {});
+    Future<String?> ask(String title,String label,String key,{String fallback=''})=>
+      _requestText(title:title,label:label,initialValue:inputs[key]?.toString()??fallback,confirmLabel:'حفظ التعديل');
+    switch(type){
+      case 'showMessage':
+      case 'openUrl':
+      case 'playAudio':
+        final key=type=='showMessage'?'message':'url';
+        final value=await ask(type=='showMessage'?'تعديل الرسالة':type=='openUrl'?'تعديل الرابط':'تعديل رابط الصوت',type=='showMessage'?'نص الرسالة':'URL',key,fallback:type=='showMessage'?'تم بنجاح':'https://example.com');
+        if(!mounted||value==null)return;
+        inputs[key]=value;
+        break;
+      case 'showDialog':
+        final title=await ask('تعديل عنوان الحوار','العنوان','title',fallback:'تأكيد');
+        if(!mounted||title==null)return;
+        final message=await ask('تعديل محتوى الحوار','الرسالة','message',fallback:'هل تريد المتابعة؟');
+        if(!mounted||message==null)return;
+        inputs['title']=title;inputs['message']=message;
+        break;
+      case 'callFunction':
+        final name=await ask('تعديل الدالة','اسم الدالة','name',fallback:'refreshData');
+        if(!mounted||name==null||name.isEmpty)return;
+        final args=await ask('تعديل وسائط الدالة','وسائط مفصولة بفواصل','arguments');
+        if(!mounted||args==null)return;
+        inputs['name']=name;inputs['arguments']=args;
+        break;
+      case 'setVariable':
+        final name=await ask('تعديل المتغير','اسم المتغير','name',fallback:'counter');
+        if(!mounted||name==null||name.isEmpty)return;
+        final value=await ask('تعديل القيمة','تعبير Dart','expression',fallback:'0');
+        if(!mounted||value==null)return;
+        inputs['name']=name;inputs['expression']=value;
+        break;
+      case 'httpRequest':
+        final url=await ask('تعديل طلب HTTP','رابط API','url',fallback:'https://example.com/api');
+        if(!mounted||url==null||url.isEmpty)return;
+        final method=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('طريقة الطلب'),
+          children:[for(final item in const ['GET','POST','PUT','DELETE'])SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item),child:Text(item))],
+        ));
+        if(!mounted||method==null)return;
+        inputs['url']=url;inputs['method']=method;
+        if(method=='POST'||method=='PUT'){
+          final body=await ask('تعديل جسم الطلب','JSON أو نص','body',fallback:'{}');
+          if(!mounted||body==null)return;
+          inputs['body']=body;
+        }
+        break;
+      case 'pickFile':
+      case 'pickImage':
+      case 'hiveRead':
+      case 'firestoreRead':
+        final key=type=='pickFile'?'variable':type=='pickImage'?'variable':type=='hiveRead'?'variable':'variable';
+        final value=await ask('تعديل اسم المتغير','اسم المتغير',key,fallback:'resultValue');
+        if(!mounted||value==null||value.isEmpty)return;
+        inputs[key]=value;
+        break;
+      case 'hiveSave':
+        final box=await ask('تعديل صندوق Hive','اسم الصندوق','box',fallback:'app');
+        if(!mounted||box==null||box.isEmpty)return;
+        final key=await ask('تعديل مفتاح Hive','المفتاح','key',fallback:'value');
+        if(!mounted||key==null||key.isEmpty)return;
+        final value=await ask('تعديل قيمة Hive','القيمة','value');
+        if(!mounted||value==null)return;
+        inputs['box']=box;inputs['key']=key;inputs['value']=value;
+        break;
+      case 'firestoreWrite':
+      case 'firestoreRead':
+        final collection=await ask('تعديل مجموعة Firestore','Collection','collection',fallback:'users');
+        if(!mounted||collection==null||collection.isEmpty)return;
+        final document=await ask('تعديل المستند','Document ID','document',fallback:'user_1');
+        if(!mounted||document==null||document.isEmpty)return;
+        inputs['collection']=collection;inputs['document']=document;
+        if(type=='firestoreWrite'){
+          final json=await ask('تعديل بيانات Firestore','JSON','json',fallback:'{}');
+          if(!mounted||json==null)return;
+          inputs['json']=json;
+        }else{
+          final variable=await ask('تعديل متغير Firestore','اسم المتغير','variable',fallback:'documentData');
+          if(!mounted||variable==null)return;
+          inputs['variable']=variable;
+        }
+        break;
+      default:
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تحرير هذه الكتلة يتم بحذفها وإضافتها من جديد حالياً.')));
+        return;
+    }
+    _snapshot();
+    blocks[index]={...original,'inputs':inputs};
+    setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
+  }
   void _removeVisualBlock(_Node node,int index,{String eventName='onPressed'}){
     final blocks=_visualBlocks(node,eventName);
     if(index<0||index>=blocks.length)return;
@@ -2480,7 +2576,8 @@ class MainActivity : ComponentActivity() {
           dense:true,
           leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'showDialog'=>Icons.chat_bubble_outline,'callFunction'=>Icons.functions,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,'openUrl'=>Icons.open_in_new,'pickFile'=>Icons.attach_file,'pickImage'=>Icons.camera_alt_outlined,'playAudio'=>Icons.volume_up_outlined,'hiveSave'=>Icons.storage,'hiveRead'=>Icons.storage_outlined,'firebaseSignIn'=>Icons.verified_user_outlined,'firestoreWrite'=>Icons.cloud_upload_outlined,'firestoreRead'=>Icons.cloud_download_outlined,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
-          subtitle:Text('كتلة ${index+1} · $_activeEventName',style:const TextStyle(color:Colors.white54,fontSize:10)),
+          subtitle:Text('اضغط للتعديل · كتلة ${index+1} · $_activeEventName',style:const TextStyle(color:Colors.white54,fontSize:10)),
+          onTap:()=>_editVisualBlock(node,index,eventName:_activeEventName),
           trailing:Row(mainAxisSize:MainAxisSize.min,children:[
             IconButton(tooltip:'تحريك لأعلى',onPressed:index==0?null:()=>_moveVisualBlock(node,index,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
             IconButton(tooltip:'تحريك لأسفل',onPressed:index==_visualBlocks(node,_activeEventName).length-1?null:()=>_moveVisualBlock(node,index,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18)),
