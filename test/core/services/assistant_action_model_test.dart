@@ -3,7 +3,7 @@ import 'package:bisho_ide/core/services/assistant_action_model.dart';
 
 void main() {
   test('filters safe high-confidence fixes', () {
-    const plan = AssistantActionPlan([
+    final plan = AssistantActionPlan([
       AssistantAction(
         id: 'fix-1',
         kind: AssistantActionKind.fix,
