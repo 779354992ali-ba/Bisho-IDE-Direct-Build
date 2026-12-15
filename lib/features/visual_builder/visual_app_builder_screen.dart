@@ -494,7 +494,7 @@ button,input{font:inherit}img{display:block}
 ''';
   }
 
-  String _swiftTreeNode(_Node n){
+  String _swiftTreeNode(_Node n,{required List<_BuilderPage> exportPages}){
     final t=_swiftEsc(n.text), fg=_hex(n.color), bg=_hex(n.background);
     if(const {'column','row','container'}.contains(n.kind)){
       final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا").foregroundColor(.secondary)' : n.children.map(_swiftTreeNode).join('\n        ');
@@ -505,7 +505,11 @@ button,input{font:inherit}img{display:block}
     switch(n.kind){
       case 'heading': return 'Text("${t}").font(.system(size: ${n.size}, weight: .bold)).foregroundColor(Color(hex: "${fg}")).padding(${n.padding})';
       case 'text': return 'Text("${t}").foregroundColor(Color(hex: "${fg}")).padding(${n.padding})';
-      case 'button': return 'Button("${t}") { }.buttonStyle(.borderedProminent).tint(Color(hex: "${bg}")).padding(${n.padding})';
+      case 'button':
+        final destination=exportPages.where((page)=>page.id==n.actionTargetPageId).firstOrNull;
+        return destination==null
+          ? 'Button("${t}") {}.buttonStyle(.borderedProminent).tint(Color(hex: "${bg}")).padding(${n.padding})'
+          : 'NavigationLink("${t}", destination: VisualScreen${destination.id}()).buttonStyle(.borderedProminent).tint(Color(hex: "${bg}")).padding(${n.padding})';
       case 'input': return 'TextField("${t}", text: .constant("")).textFieldStyle(.roundedBorder).padding(${n.padding})';
       case 'divider': return 'Divider().padding(.vertical, ${n.spacing})';
       case 'spacer': return 'Color.clear.frame(height: 18)';
@@ -526,7 +530,10 @@ button,input{font:inherit}img{display:block}
     switch(n.kind){
       case 'heading': return 'Text("${t}", modifier = Modifier.padding(${n.padding}.dp), style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color(${fg})))';
       case 'text': return 'Text("${t}", modifier = Modifier.padding(${n.padding}.dp), style = TextStyle(fontSize = ${n.size}.sp, color = Color(${fg})))';
-      case 'button': return 'Button(onClick = { }, modifier = Modifier.padding(${n.padding}.dp)) { Text("${t}") }';
+      case 'button':
+        final destination=exportPages.where((page)=>page.id==n.actionTargetPageId).firstOrNull;
+        final action=destination==null?'':'activeScreen = ${destination.id}';
+        return 'Button(onClick = { ${action} }, modifier = Modifier.padding(${n.padding}.dp)) { Text("${t}") }';
       case 'input': return 'OutlinedTextField(value = "", onValueChange = { }, label = { Text("${t}") })';
       case 'divider': return 'HorizontalDivider(modifier = Modifier.padding(vertical = ${n.spacing}.dp))';
       case 'spacer': return 'Spacer(modifier = Modifier.height(18.dp))';
@@ -538,7 +545,7 @@ button,input{font:inherit}img{display:block}
     final screenCode=all.map((page){
       final inputState=page.nodes.where((n)=>n.kind=='input').map((n)=>'    @State private var input${n.id} = ""').join('\n');
       final body=page.nodes.map((n){
-        if(const {'column','row','container'}.contains(n.kind)) return '            '+_swiftTreeNode(n);
+        if(const {'column','row','container'}.contains(n.kind)) return '            '+_swiftTreeNode(n,exportPages:all);
         final t=_swiftEsc(n.text), color=_hex(n.color), bg=_hex(n.background);
         final font=_swiftEsc(n.fontFamily);
         String element;
