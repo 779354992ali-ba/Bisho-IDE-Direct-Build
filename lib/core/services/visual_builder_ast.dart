@@ -274,6 +274,7 @@ class VisualBuilderAst {
     final screenIds = <String>{};
     final nodeIds = <String>{};
     final blockIds = <String>{};
+    final eventIds = <String>{};
     var initialCount = 0;
 
     void visitBlock(VisualAstBlock block, String path) {
@@ -294,8 +295,8 @@ class VisualBuilderAst {
         visitNode(node.children[i], '$path.children[$i]');
       }
       for (final event in node.events) {
-        if (event.id.trim().isEmpty) {
-          errors.add('$path: event id is required.');
+        if (event.id.trim().isEmpty || !eventIds.add(event.id)) {
+          errors.add('$path: empty or duplicate event id "${event.id}".');
         }
         for (var i = 0; i < event.blocks.length; i++) {
           visitBlock(event.blocks[i], '$path.events[${event.name}][$i]');
