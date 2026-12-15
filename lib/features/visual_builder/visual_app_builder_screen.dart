@@ -1969,6 +1969,8 @@ class MainActivity : ComponentActivity() {
         itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList(),
       ),
       IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),
+      IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),
+      IconButton(tooltip:'إعادة تسمية الشاشة',onPressed:_rename,icon:const Icon(Icons.edit_outlined,color:cyan)),
       PopupMenuButton<String>(
         tooltip:'قوالب جاهزة',
         icon:const Icon(Icons.auto_awesome,color:cyan),
@@ -1995,6 +1997,8 @@ class MainActivity : ComponentActivity() {
         onChanged:(value)=>setState(()=>target=value??target),
       ),
       IconButton(tooltip:'استيراد صورة / OCR',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
+      IconButton(tooltip:'حفظ كمكوّن',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
+      IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
       IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
       IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
       IconButton(tooltip:'فحص التصميم',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
