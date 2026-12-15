@@ -350,7 +350,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         final cardBody=cardChildren.isEmpty?'const SizedBox.shrink()':'Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [${cardChildren.join('\n')}])';
         return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: $cardBody)),";
       }
-      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(onChanged: ${_eventCallback(n,'onChanged',argument:'value')}, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
+      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(onChanged: (value){ _visualInputValues[${n.id}]=value; (${_eventCallback(n,'onChanged',argument:'value')})(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
@@ -414,6 +414,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 }
 class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
   final Map<int, String> _visualText = {};
+  final Map<int, String> _visualInputValues = {};
   final Map<int, Color> _visualTextColors = {};
   final Map<int, Color> _visualBackgroundColors = {};
   $audioState
