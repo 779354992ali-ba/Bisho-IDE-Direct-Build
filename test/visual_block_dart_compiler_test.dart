@@ -54,6 +54,16 @@ void main() {
     expect(result.code, contains('SharedPreferences.getInstance'));
   });
 
+  test('compiles setText and setColor into live state updates', () {
+    final result = compiler.compile([
+      {'id': 'text', 'type': 'setText', 'inputs': {'targetNodeId': 12, 'text': 'تم التحديث'}},
+      {'id': 'color', 'type': 'setColor', 'inputs': {'targetNodeId': 12, 'color': '#12ABEF', 'property': 'background'}},
+    ], validScreenIds: {});
+    expect(result.isValid, isTrue);
+    expect(result.code, contains('_visualText[12]'));
+    expect(result.code, contains('_visualBackgroundColors[12] = const Color(0xFF12ABEF)'));
+  });
+
   test('reports invalid navigation and blocks not yet wired to widget state', () {
     final result = compiler.compile([
       {'id': 'nav', 'type': 'navigate', 'inputs': {'screenId': 99}},
