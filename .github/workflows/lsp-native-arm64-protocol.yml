@@ -180,8 +180,13 @@ jobs:
               });
               if (!Array.isArray(formatting.result) || formatting.result.length === 0) throw new Error('formatting returned no edits');
 
-              const diagnostics = await waitForNotification('textDocument/publishDiagnostics', p => p.uri === mainUri || p.uri === utilUri);
-              if (!Array.isArray(diagnostics.params.diagnostics)) throw new Error('diagnostics payload malformed');
+              const diagnostics = await waitForNotification('textDocument/publishDiagnostics', p =>
+                p.uri === mainUri && Array.isArray(p.diagnostics) && p.diagnostics.some(d => d.code === 2322));
+              const typeError = diagnostics.params.diagnostics.find(d => d.code === 2322);
+              if (!typeError || !String(typeError.message).includes('not assignable')) {
+                throw new Error('expected TypeScript 2322 type-mismatch diagnostic, received: ' + JSON.stringify(diagnostics.params.diagnostics));
+              }
+              console.log('DIAGNOSTIC_RESULT=' + JSON.stringify({ code: typeError.code, message: typeError.message }));
 
               await request('shutdown', null);
               notify('exit', null);
