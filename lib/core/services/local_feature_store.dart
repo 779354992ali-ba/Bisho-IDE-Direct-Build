@@ -37,19 +37,30 @@ class LocalFeatureStore {
     return List.unmodifiable(result);
   }
 
+  Future<void> writeTemplates(Iterable<ProjectTemplate> templates) async {
+    const marketplace = ProjectTemplateMarketplace();
+    final items = templates.toList();
+    final ids = <String>{};
+    for (final item in items) {
+      marketplace.validate(item);
+      if (!ids.add(item.id)) throw const FormatException('معرّف قالب محلي مكرر.');
+    }
+    await (await _prefs).setString(
+      _templatesKey, jsonEncode(items.map((item) => item.toJson()).toList()),
+    );
+  }
+
   Future<void> writeTemplate(ProjectTemplate template) async {
     const marketplace = ProjectTemplateMarketplace();
     marketplace.validate(template);
-    final prefs = await _prefs;
     final items = (await readTemplates()).where((item) => item.id != template.id).toList()
       ..add(template);
-    await prefs.setString(_templatesKey, jsonEncode(items.map((item) => item.toJson()).toList()));
+    await writeTemplates(items);
   }
 
   Future<bool> removeTemplate(String id) async {
-    final prefs = await _prefs;
     final items = (await readTemplates()).where((item) => item.id != id).toList();
-    return prefs.setString(_templatesKey, jsonEncode(items.map((item) => item.toJson()).toList()));
+    return (await _prefs).setString(_templatesKey, jsonEncode(items.map((item) => item.toJson()).toList()));
   }
 
   Future<List<ReusableComponent>> readComponents() async {
@@ -70,19 +81,30 @@ class LocalFeatureStore {
     return List.unmodifiable(result);
   }
 
+  Future<void> writeComponents(Iterable<ReusableComponent> components) async {
+    const library = ReusableComponentLibrary();
+    final items = components.toList();
+    final ids = <String>{};
+    for (final item in items) {
+      library.validate(item);
+      if (!ids.add(item.id)) throw const FormatException('معرّف مكون محلي مكرر.');
+    }
+    await (await _prefs).setString(
+      _componentsKey, jsonEncode(items.map((item) => item.toJson()).toList()),
+    );
+  }
+
   Future<void> writeComponent(ReusableComponent component) async {
     const library = ReusableComponentLibrary();
     library.validate(component);
-    final prefs = await _prefs;
     final items = (await readComponents()).where((item) => item.id != component.id).toList()
       ..add(component);
-    await prefs.setString(_componentsKey, jsonEncode(items.map((item) => item.toJson()).toList()));
+    await writeComponents(items);
   }
 
   Future<bool> removeComponent(String id) async {
-    final prefs = await _prefs;
     final items = (await readComponents()).where((item) => item.id != id).toList();
-    return prefs.setString(_componentsKey, jsonEncode(items.map((item) => item.toJson()).toList()));
+    return (await _prefs).setString(_componentsKey, jsonEncode(items.map((item) => item.toJson()).toList()));
   }
 
   Future<DailyChallengeProgress> readChallengeProgress() async {
