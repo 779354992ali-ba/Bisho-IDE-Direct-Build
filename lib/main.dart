@@ -110,6 +110,7 @@ import 'core/services/local_code_assistant.dart';
 import 'core/services/editor_minimap_model.dart';
 import 'features/terminal/bisho_terminal_panel.dart';
 import 'features/tools/ide_tool_sheets.dart';
+import 'features/testing/device_test_center_screen.dart';
 import 'core/services/file_version_history.dart';
 
 const MethodChannel _appLifecycleChannel =
@@ -7521,6 +7522,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           action(Icons.build_circle_rounded, 'بناء Flutter وAPK', openFlutterPreview),
           action(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel),
           action(Icons.memory_rounded, 'المحركات والمترجمات', _openLanguageRuntimes),
+          action(Icons.fact_check_rounded, 'مركز الاختبارات', _openDeviceTestCenter),
           const Spacer(),
           const Padding(
             padding: EdgeInsets.all(16),
@@ -7707,6 +7709,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     case 'build': openFlutterPreview(); break;
                     case 'terminal': _showTerminalPanel(); break;
                     case 'runtimes': _openLanguageRuntimes(); break;
+                    case 'tests': _openDeviceTestCenter(); break;
                     case 'save': saveCurrentToDisk(); break;
                     case 'save_all': saveAllTabs(); break;
                   }
@@ -7723,6 +7726,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   _bishoMenuItem('build', Icons.build_circle_rounded, 'بناء Flutter وAPK'),
                   _bishoMenuItem('terminal', Icons.terminal_rounded, 'الطرفية'),
                   _bishoMenuItem('runtimes', Icons.memory_rounded, 'محركات ومترجمات اللغات'),
+                  _bishoMenuItem('tests', Icons.fact_check_rounded, 'مركز الاختبارات'),
                   const PopupMenuDivider(),
                   _bishoMenuItem('save', Icons.save_rounded, 'حفظ الملف'),
                   _bishoMenuItem('save_all', Icons.save_as_rounded, 'حفظ جميع الملفات'),
@@ -7948,6 +7952,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     };
   }
 
+  Future<void> _openDeviceTestCenter() async {
+    await Navigator.of(context).push(_DarkPageRoute<void>(
+      builder: (_) => const DeviceTestCenterScreen(),
+    ));
+  }
+
   Future<void> _openVisualAppBuilder() async {
     final generated = await Navigator.of(context).push<VisualBuilderExport>(
       MaterialPageRoute<VisualBuilderExport>(
@@ -8109,6 +8119,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _DashboardAction(Icons.code_rounded, 'المحرر', _openEditorFullScreen, violet),
       _DashboardAction(Icons.dashboard_customize_rounded, 'المصمم المرئي للتطبيقات', _openVisualAppBuilder, cyan),
       _DashboardAction(Icons.memory_rounded, 'محركات ومترجمات اللغات', _openLanguageRuntimes, green),
+      _DashboardAction(Icons.fact_check_rounded, 'مركز الاختبارات', _openDeviceTestCenter, amber),
     ];
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
