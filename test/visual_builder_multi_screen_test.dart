@@ -806,9 +806,9 @@ void main() {
             {
               'schemaVersion': 1,
               'id': 900,
-              'type': 'column',
+              'type': 'card',
               'properties': {
-                'text': '',
+                'text': 'بطاقة محفوظة',
                 'color': 0xFF1F2937,
                 'background': 0xFF2563EB,
                 'padding': 12,
@@ -858,11 +858,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('زر المكوّن المحفوظ'), findsOneWidget);
+    expect(find.text('بطاقة محفوظة'), findsOneWidget);
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
 
     expect(exported, isNotNull);
     expect(exported!.source, contains('زر المكوّن المحفوظ'));
+    expect(exported!.source, contains('بطاقة محفوظة'));
     expect(exported!.source, contains('تم الحفاظ على الحدث'));
   });
 
