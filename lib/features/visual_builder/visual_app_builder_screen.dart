@@ -293,7 +293,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _add(String kind){
     _snapshot();
-    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':''};
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':''};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
     if(const {'column','row','container','listView'}.contains(kind)){n.height=kind=='container'?120:72;}
     setState(() { nodes.add(n); selectedId=n.id; });
@@ -302,7 +302,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _snapshot();
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':''};
     final child=_addModel(kind,labels[kind]??'عنصر جديد');
-    if(const {'column','row','container'}.contains(kind)){child.height=kind=='container'?112:64;}
+    if(const {'column','row','container','listView'}.contains(kind)){child.height=kind=='container'?112:64;}
     setState((){parent.children.add(child);selectedId=child.id;selectedIds.clear();});
   }
   void _delete(){if(selected==null)return;_snapshot();setState((){final ids=selectedIds.isNotEmpty?Set<int>.from(selectedIds):<int>{selectedId!};_removeNodeIds(nodes,ids);selectedIds.clear();final remaining=_walkNodes(nodes).toList();selectedId=remaining.isEmpty?null:remaining.last.id;});}
@@ -324,6 +324,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
     }).join(', ');
     switch(n.kind){
+      case 'listView': return "      Padding(padding: EdgeInsets.all($p), child: ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [${n.children.map(_flutterNode).join('\\n')} ])),";
+
       case 'column': return "      Padding(padding: EdgeInsets.all($p), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\n')} ])),";
 
       case 'row': return "      Padding(padding: EdgeInsets.all($p), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\n')} ]))),";
@@ -416,10 +418,10 @@ $screenCode
     final common='box-sizing:border-box;max-width:100%;width:$width';
     if(const {'column','row','container','card','listView'}.contains(n.kind)){
       final children=n.children.isEmpty
-        ? '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
-        : n.children.map((child)=>_webNode(child,exportPages:exportPages)).join('');
+        ? n.kind=='card' ? '<div style="color:$c;font-size:${sz}px">$t</div>' : '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
+        : '${n.kind=='card'&&n.text.trim().isNotEmpty?'<div style="color:$c;font-size:${sz}px">$t</div>':''}${n.children.map((child)=>_webNode(child,exportPages:exportPages)).join('')}';
       final direction=n.kind=='row'?'row':'column';
-      final surface=n.kind=='container'?'background:${_hex(n.background)};border:1px dashed #93C5FD;border-radius:${r}px;min-height:64px;':'';
+      final surface=n.kind=='container'||n.kind=='card'?'background:${_hex(n.background)};border:1px solid #CBD5E1;border-radius:${r}px;min-height:64px;':'';
       return '<div style="$wrapper"><div style="$common;display:flex;flex-direction:$direction;gap:${n.spacing}px;align-items:stretch;padding:${p}px;$surface">$children</div></div>';
     }
     if(n.kind=='nav'){
@@ -470,7 +472,7 @@ $screenCode
     final wrapper='display:"flex",justifyContent:"$justify",width:"100%",height:${n.height>0?'${n.height}':'"auto"'},margin:"${n.spacing}px 0"';
     final common='boxSizing:"border-box",maxWidth:"100%",width:"$width",padding:${n.padding},borderRadius:${n.radius},fontFamily:${jsonEncode('${n.fontFamily}, Noto Sans Arabic, Noto Naskh Arabic, Tahoma, Arial, sans-serif')}';
     String child;
-    if(const {'column','row','container'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? '<div style={{minHeight:56,border:"1px dashed #94A3B8",borderRadius:8,display:"grid",placeItems:"center",color:"#64748B"}}>اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_reactNode(node,exportPages:exportPages)).join('');
@@ -1012,7 +1014,7 @@ class MainActivity : ComponentActivity() {
         if(!nodeIds.add(node.id)) {
           issues.add('يوجد عنصر بمعرف مكرر داخل الشاشة "${page.title}".');
         }
-        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer','column','row','container'}.contains(node.kind)) {
+        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer','column','row','container','listView'}.contains(node.kind)) {
           issues.add('العنصر "${node.text}" يستخدم نوعاً غير مدعوم.');
         }
         if(const {'heading','text','button','card','input'}.contains(node.kind)&&node.text.trim().isEmpty) {
