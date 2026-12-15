@@ -5,6 +5,7 @@ import '../../core/ui/bisho_3d_components.dart';
 import '../../core/services/language_runtime_catalog.dart';
 import '../../core/services/language_runtime_service.dart';
 import 'language_server_packages_panel.dart';
+import 'language_server_self_test_screen.dart';
 
 class LanguageRuntimesScreen extends StatefulWidget {
   const LanguageRuntimesScreen({super.key});
@@ -252,6 +253,16 @@ class _LanguageRuntimesScreenState extends State<LanguageRuntimesScreen> {
             ]),
             const SizedBox(height:14),
             _buildAllInstallButton(),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: busy
+                  ? null
+                  : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const LanguageServerSelfTestScreen(),
+                      )),
+              icon: const Icon(Icons.science_rounded),
+              label: const Text('اختبار خادم اللغة على هذا الهاتف'),
+            ),
             const SizedBox(height:13),
             _statusPanel(colors),
             const LanguageServerPackagesPanel(),
