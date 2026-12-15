@@ -28,7 +28,54 @@ class LearningCertificate {
     'completedChallenges': completedChallenges, 'totalPoints': totalPoints,
     'accreditation': 'شهادة إنجاز تعليمية داخل التطبيق وليست اعتماداً أكاديمياً خارجياً.',
   };
+
   String exportJson() => jsonEncode(toJson());
+
+  /// Self-contained printable certificate. The app can save this HTML offline
+  /// or open it in a browser for printing; no remote fonts or images are used.
+  String toPrintableHtml() {
+    final learner = _escapeHtml(learnerLabel);
+    final certificateId = _escapeHtml(id);
+    final date = _escapeHtml(issuedAt.toLocal().toIso8601String().split('T').first);
+    final certificateTitle = _escapeHtml(title);
+    return '''<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>$certificateTitle</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f7;color:#172554;font-family:Tahoma,Arial,sans-serif}
+.sheet{max-width:900px;margin:32px auto;padding:56px;background:#fff;border:10px double #64748b;text-align:center}
+.brand{font-size:16px;letter-spacing:2px;color:#475569}.title{font-size:38px;margin:32px 0 18px}
+.name{font-size:32px;color:#0f766e;font-weight:bold;margin:28px 0}
+.meta{display:flex;justify-content:space-around;gap:20px;margin:40px 0;font-size:18px}
+.id{font-size:12px;color:#64748b;margin-top:30px}
+@media print{body{background:#fff}.sheet{margin:0;max-width:none;min-height:100vh;border:10px double #64748b;page-break-inside:avoid}}
+</style>
+</head>
+<body><main class="sheet">
+<div class="brand">BISHO IDE · ACADEMY</div>
+<h1 class="title">$certificateTitle</h1>
+<p>تشهد أكاديمية Bisho IDE بأن المتعلم</p>
+<div class="name">$learner</div>
+<p>قد أتم متطلبات الإنجاز التعليمي بنجاح.</p>
+<div class="meta">
+<div><strong>$completedChallenges</strong><br>تحدياً مكتملاً</div>
+<div><strong>$totalPoints</strong><br>نقطة مكتسبة</div>
+<div><strong>$date</strong><br>تاريخ الإصدار</div>
+</div>
+<div class="id">رقم الشهادة: $certificateId</div>
+<p class="id">شهادة إنجاز داخل التطبيق وليست اعتماداً أكاديمياً خارجياً.</p>
+</main></body></html>''';
+  }
+
+  String _escapeHtml(String value) => value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
 }
 
 class LearningAchievementEngine {
