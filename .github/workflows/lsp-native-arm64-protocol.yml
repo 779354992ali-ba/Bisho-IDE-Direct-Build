@@ -171,7 +171,8 @@ jobs:
                 textDocument: { uri: mainUri }, position: { line: 1, character: 'const message = '.length + 2 }, newName: 'welcome'
               });
               const renameJson = JSON.stringify(rename.result);
-              if (!renameJson.includes('util.ts') || !renameJson.includes('main.ts')) throw new Error('rename was not multi-file');
+              console.log('RENAME_RESULT=' + renameJson);
+              if (!renameJson.includes('util.ts') || !renameJson.includes('main.ts')) throw new Error('rename was not multi-file: ' + renameJson);
 
               const formatting = await request('textDocument/formatting', {
                 textDocument: { uri: utilUri }, options: { tabSize: 2, insertSpaces: true }
