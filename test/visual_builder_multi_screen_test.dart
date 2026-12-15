@@ -722,4 +722,72 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+
+  testWidgets('nested container children export recursively to all six targets', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const targets = <(int, String, String)>[
+      (0, 'Column(', "اكتب النص هنا"),
+      (1, 'flex-direction:column', "اكتب النص هنا"),
+      (2, 'flexDirection:"column"', "اكتب النص هنا"),
+      (3, 'flex-direction:column', "اكتب النص هنا"),
+      (4, 'VStack(', "اكتب النص هنا"),
+      (5, 'Column(', "اكتب النص هنا"),
+    ];
+
+    for (final target in targets) {
+      Future<VisualBuilderExport?>? exported;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () {
+              exported = Navigator.of(context).push<VisualBuilderExport>(
+                MaterialPageRoute(
+                  builder: (_) => VisualAppBuilderScreen(initialTarget: target.$1),
+                ),
+              );
+            },
+            child: const Text('فتح المصمم'),
+          ),
+        )),
+      ));
+      await tester.tap(find.text('فتح المصمم'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('حاوية').first);
+      await tester.pumpAndSettle();
+
+      final containerNode = find.byWidgetPredicate((widget) =>
+        widget is GestureDetector &&
+        widget.key is ValueKey &&
+        (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
+      ).last;
+      final containerCenter = tester.getCenter(containerNode);
+
+      final textPaletteItem = find.text('نص').first;
+      final dragHandle = find.ancestor(
+        of: textPaletteItem,
+        matching: find.byType(LongPressDraggable<String>),
+      );
+      final gesture = await tester.startGesture(tester.getCenter(dragHandle));
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await gesture.moveTo(containerCenter);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('توليد الكود'));
+      await tester.pumpAndSettle();
+      final result = await exported;
+      expect(result, isNotNull, reason: 'No export result for \${target.\$1}');
+      expect(result!.source, contains(target.\$2), reason: 'Missing nested layout in \${target.\$1}');
+      expect(result.source, contains(target.\$3), reason: 'Missing nested child in \${target.\$1}');
+      expect(tester.takeException(), isNull, reason: 'Widget exception in target \${target.\$1}');
+    }
+  });
+
 }
