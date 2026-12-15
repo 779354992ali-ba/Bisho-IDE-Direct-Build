@@ -106,9 +106,9 @@ jobs:
           retention-days: 2
 
   android-proot-lsp:
-    name: Run real PRoot LSP tests on native ARM64 Android 11
+    name: Run ARM64 PRoot LSP tests with Android ARM translation
     needs: build-instrumentation-apks
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -129,14 +129,15 @@ jobs:
       - name: Install Alpine, Node runtime and real TypeScript LSP; exercise JSON-RPC in PRoot
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 35
           target: google_apis
-          arch: arm64-v8a
-          profile: pixel_2
+          arch: x86_64
+          profile: pixel_5
           cores: 2
           ram-size: 4096M
           heap-size: 1024M
           emulator-boot-timeout: 600
+          force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics
           script: |
