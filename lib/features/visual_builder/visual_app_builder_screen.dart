@@ -362,13 +362,21 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final blockImports=<String>{};
     final blockDiagnostics=<String>[];
     for(final node in _walkNodes(all.expand((page)=>page.nodes))){
-      final compiled=const VisualBlockDartCompiler().compile(
-        _visualBlocks(node,'onPressed'),
-        validScreenIds:validScreenIds,
-      );
-      blockImports.addAll(compiled.imports);
-      for(final diagnostic in compiled.diagnostics){
-        blockDiagnostics.add('العنصر ${node.text.isEmpty?node.kind:node.text}: $diagnostic');
+      final eventNames=<String>{
+        ...node.events.keys.where((key)=>!key.startsWith('__visualBlocks_')),
+        ...node.events.keys
+            .where((key)=>key.startsWith('__visualBlocks_'))
+            .map((key)=>key.substring('__visualBlocks_'.length)),
+      };
+      for(final eventName in eventNames){
+        final compiled=const VisualBlockDartCompiler().compile(
+          _visualBlocks(node,eventName),
+          validScreenIds:validScreenIds,
+        );
+        blockImports.addAll(compiled.imports);
+        for(final diagnostic in compiled.diagnostics){
+          blockDiagnostics.add('العنصر ${node.text.isEmpty?node.kind:node.text} · $eventName: $diagnostic');
+        }
       }
     }
     if(blockDiagnostics.isNotEmpty){
@@ -2041,12 +2049,55 @@ class MainActivity : ComponentActivity() {
       if(!mounted||expression==null)return;
       block['inputs']={'name':name,'expression':expression};
     }else if(type=='ifElse'){
-      final condition=await _requestText(title:'شرط If / Else',initialValue:'true',label:'تعبير Dart منطقي',confirmLabel:'التالي');
-      if(!mounted||condition==null||condition.isEmpty)return;
-      final message=await _requestText(title:'إجراء عند تحقق الشرط',initialValue:'الشرط تحقق',label:'رسالة فرع If',confirmLabel:'إضافة');
+      final conditionType=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('نوع الشرط'),
+        children:[
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'compare'),child:const Text('مقارنة قيمتين')),
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'logical'),child:const Text('شرط منطقي AND / OR')),
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'literal'),child:const Text('شرط مباشر true / false')),
+        ],
+      ));
+      if(!mounted||conditionType==null)return;
+      Map<String,dynamic> condition;
+      if(conditionType=='compare'){
+        final left=await _requestText(title:'القيمة الأولى',initialValue:'counter',label:'تعبير Dart',confirmLabel:'التالي');
+        if(!mounted||left==null||left.isEmpty)return;
+        final operator=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('عامل المقارنة'),
+          children:[for(final op in const ['==','!=','>','<','>=','<='])SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,op),child:Text(op))],
+        ));
+        if(!mounted||operator==null)return;
+        final right=await _requestText(title:'القيمة الثانية',initialValue:'0',label:'تعبير Dart',confirmLabel:'إضافة الشرط');
+        if(!mounted||right==null||right.isEmpty)return;
+        condition={'id':'${block['id']}-condition','type':'compare','inputs':{'left':left,'operator':operator,'right':right}};
+      }else if(conditionType=='logical'){
+        final left=await _requestText(title:'الشرط الأول',initialValue:'isLoggedIn',label:'تعبير Dart منطقي',confirmLabel:'التالي');
+        if(!mounted||left==null||left.isEmpty)return;
+        final operator=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('العامل المنطقي'),
+          children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'&&'),child:const Text('AND · &&')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'||'),child:const Text('OR · ||'))],
+        ));
+        if(!mounted||operator==null)return;
+        final right=await _requestText(title:'الشرط الثاني',initialValue:'hasPermission',label:'تعبير Dart منطقي',confirmLabel:'إضافة الشرط');
+        if(!mounted||right==null||right.isEmpty)return;
+        condition={'id':'${block['id']}-condition','type':'logical','inputs':{'left':left,'operator':operator,'right':right}};
+      }else{
+        final value=await showDialog<bool>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('قيمة الشرط'),
+          children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,true),child:const Text('صحيح · true')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,false),child:const Text('خطأ · false'))],
+        ));
+        if(!mounted||value==null)return;
+        condition={'id':'${block['id']}-condition','type':'literal','inputs':{'value':value}};
+      }
+      final message=await _requestText(title:'إجراء عند تحقق الشرط',initialValue:'الشرط تحقق',label:'رسالة فرع If',confirmLabel:'التالي');
       if(!mounted||message==null)return;
-      block['inputs']={'expression':condition};
+      final elseMessage=await _requestText(title:'إجراء فرع Else',initialValue:'',label:'اتركه فارغاً إذا لا تريد فرع Else',confirmLabel:'إضافة الشرط');
+      if(!mounted||elseMessage==null)return;
+      block['inputs']={'condition':condition};
       block['children']=[{'id':'${block['id']}-child','type':'showMessage','inputs':{'message':message}}];
+      if(elseMessage.trim().isNotEmpty){
+        block['inputs']['elseBlocks']=[{'id':'${block['id']}-else','type':'showMessage','inputs':{'message':elseMessage}}];
+      }
     }else if(type=='loop'){
       final rawCount=await _requestText(title:'حلقة تكرار',initialValue:'3',label:'عدد التكرارات (0 - 10000)',confirmLabel:'التالي');
       if(!mounted||rawCount==null)return;
@@ -2057,9 +2108,20 @@ class MainActivity : ComponentActivity() {
       block['inputs']={'count':count,'index':'index_${node.id}'};
       block['children']=[{'id':'${block['id']}-child','type':'showMessage','inputs':{'message':message}}];
     }else if(type=='httpRequest'){
-      final url=await _requestText(title:'طلب HTTP',initialValue:'https://example.com/api',label:'رابط API',confirmLabel:'إضافة');
+      final url=await _requestText(title:'طلب HTTP',initialValue:'https://example.com/api',label:'رابط API',confirmLabel:'التالي');
       if(!mounted||url==null||url.isEmpty)return;
-      block['inputs']={'url':url,'method':'GET','responseVariable':'response_${node.id}'};
+      final method=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('طريقة الطلب'),
+        children:[for(final item in const ['GET','POST','PUT','DELETE'])SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item),child:Text(item))],
+      ));
+      if(!mounted||method==null)return;
+      String body='';
+      if(method=='POST'||method=='PUT'){
+        final value=await _requestText(title:'جسم الطلب',initialValue:'{}',label:'JSON أو نص الطلب',confirmLabel:'إضافة');
+        if(!mounted||value==null)return;
+        body=value;
+      }
+      block['inputs']={'url':url,'method':method,'body':body,'responseVariable':'response_${node.id}'};
     }else if(type=='setText'||type=='setColor'){
       final targets=_walkNodes(nodes).toList();
       if(targets.isEmpty)return;
@@ -2102,6 +2164,15 @@ class MainActivity : ComponentActivity() {
     if(index<0||index>=blocks.length)return;
     _snapshot();
     blocks.removeAt(index);
+    setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
+  }
+  void _moveVisualBlock(_Node node,int index,int delta,{String eventName='onPressed'}){
+    final blocks=_visualBlocks(node,eventName);
+    final next=index+delta;
+    if(index<0||index>=blocks.length||next<0||next>=blocks.length)return;
+    _snapshot();
+    final moving=blocks.removeAt(index);
+    blocks.insert(next,moving);
     setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
   }
   String _visualBlockDart(Map<String,dynamic> block){
@@ -2175,7 +2246,7 @@ class MainActivity : ComponentActivity() {
           'showMessage'=>'رسالة: ${inputs['message']??''}',
           'navigate'=>'انتقال إلى: ${page?.title??'شاشة غير موجودة'}',
           'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
-          'ifElse'=>'إذا ${inputs['expression']??''}',
+          'ifElse'=>'إذا ${(inputs['condition'] is Map)?(inputs['condition'] as Map)['type']??'شرط':inputs['expression']??''}',
           'loop'=>'تكرار ${inputs['count']??0} مرة',
           'httpRequest'=>'طلب ${inputs['method']??'GET'}: ${inputs['url']??''}',
           'saveLocal'=>'حفظ: ${inputs['key']??''}',
@@ -2189,7 +2260,11 @@ class MainActivity : ComponentActivity() {
           leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
           subtitle:Text('كتلة ${entry.key+1} · onPressed',style:const TextStyle(color:Colors.white54,fontSize:10)),
-          trailing:IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(node,entry.key,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
+          trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+            IconButton(tooltip:'تحريك لأعلى',onPressed:entry.key==0?null:()=>_moveVisualBlock(node,entry.key,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
+            IconButton(tooltip:'تحريك لأسفل',onPressed:entry.key==_visualBlocks(node,_activeEventName).length-1?null:()=>_moveVisualBlock(node,entry.key,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18)),
+            IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(node,entry.key,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
+          ]),
         ));
       }),
     ],
