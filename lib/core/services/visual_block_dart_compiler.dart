@@ -352,18 +352,14 @@ class VisualBlockDartCompiler {
             }
             break;
           case 'firebaseSignIn':
-            final email = inputs['email']?.toString() ?? '';
-            final password = inputs['password']?.toString() ?? '';
-            if (email.isEmpty || password.isEmpty) {
-              diagnostics.add('كتلة تسجيل Firebase تحتاج إلى البريد وكلمة المرور.');
-              break;
-            }
+            final emailVariable = identifier(inputs['emailVariable'] ?? 'email', 'email');
+            final passwordVariable = identifier(inputs['passwordVariable'] ?? 'password', 'password');
             imports.add('package:firebase_core/firebase_core.dart');
             imports.add('package:firebase_auth/firebase_auth.dart');
             isAsync = true;
             output.add(
               '${indent}await FirebaseAuth.instance.signInWithEmailAndPassword('
-              'email: ${quote(email)}, password: ${quote(password)});',
+              'email: $emailVariable, password: $passwordVariable);',
             );
             break;
           case 'firestoreWrite':
