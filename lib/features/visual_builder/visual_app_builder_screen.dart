@@ -390,6 +390,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final initCode=_walkNodes(page.nodes).map((node)=>node.events['onInit']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
       final disposeCode=_walkNodes(page.nodes).map((node)=>node.events['onDispose']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
       final drawerNodes=page.nodes.where((n)=>n.kind=='drawer').toList();
+      if(drawerNodes.length>1)throw ArgumentError('كل شاشة تدعم قائمة جانبية واحدة فقط.');
       final drawerCode=drawerNodes.isEmpty?'':'drawer: ${_flutterNode(drawerNodes.first)}';
       final body=page.nodes.where((n)=>n.kind!='drawer').map((n){
         final margin=n.marginHorizontal==0
@@ -451,7 +452,7 @@ $screenCode
         ? n.kind=='card' ? '<div style="color:$c;font-size:${sz}px">$t</div>' : '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : '${n.kind=='card'&&n.text.trim().isNotEmpty?'<div style="color:$c;font-size:${sz}px">$t</div>':''}${n.children.map((child)=>_webNode(child,exportPages:exportPages)).join('')}';
       final direction=n.kind=='row'?'row':'column';
-      final surface=n.kind=='container'||n.kind=='card'?'background:${_hex(n.background)};border:1px solid #CBD5E1;border-radius:${r}px;min-height:64px;':'';
+      final surface=n.kind=='container'||n.kind=='card'||n.kind=='drawer'?'background:${_hex(n.background)};border:1px solid #CBD5E1;border-radius:${r}px;min-height:64px;':'';
       return '<div style="$wrapper"><div style="$common;display:flex;flex-direction:$direction;gap:${n.spacing}px;align-items:stretch;padding:${p}px;$surface">$children</div></div>';
     }
     if(n.kind=='nav'){
@@ -507,7 +508,7 @@ $screenCode
         ? '<div style={{minHeight:56,border:"1px dashed #94A3B8",borderRadius:8,display:"grid",placeItems:"center",color:"#64748B"}}>اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_reactNode(node,exportPages:exportPages)).join('');
       final direction=n.kind=='row'?'row':'column';
-      final surface=n.kind=='container'?'background:"$background",border:"1px dashed #93C5FD",borderRadius:${n.radius},minHeight:64,':'';
+      final surface=n.kind=='container'||n.kind=='drawer'?'background:"$background",border:"1px dashed #93C5FD",borderRadius:${n.radius},minHeight:64,':'';
       child='<div style={{${common},display:"flex",flexDirection:"$direction",gap:${n.spacing},alignItems:"stretch",padding:${n.padding},${surface}}}>$children</div>';
       return '<div style={{${wrapper}}}>$child</div>';
     }
@@ -574,7 +575,7 @@ export default function App() {
         ? '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_vueNode(node,exportPages:exportPages)).join('');
       final direction=n.kind=='row'?'row':'column';
-      final surface=n.kind=='container'?'background:$background;border:1px dashed #93C5FD;border-radius:${radius}px;min-height:64px;':'';
+      final surface=n.kind=='container'||n.kind=='drawer'?'background:$background;border:1px dashed #93C5FD;border-radius:${radius}px;min-height:64px;':'';
       return '<div style="$wrapper"><div style="$common;display:flex;flex-direction:$direction;gap:${gap}px;align-items:stretch;padding:${padding}px;$surface">$children</div></div>';
     }
     if(n.kind=='nav'){
@@ -629,7 +630,7 @@ button,input{font:inherit}img{display:block}
 
   String _swiftTreeNode(_Node n,{required List<_BuilderPage> exportPages}){
     final t=_swiftEsc(n.text), fg=_hex(n.color), bg=_hex(n.background);
-    if(const {'column','row','container'}.contains(n.kind)){
+    if(const {'column','row','container','drawer'}.contains(n.kind)){
       final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا").foregroundColor(.secondary)' : n.children.map((child)=>_swiftTreeNode(child,exportPages:exportPages)).join('\n        ');
       final stack=n.kind=='row' ? 'HStack(alignment: .center, spacing: ${n.spacing}) { ${children} }' : 'VStack(alignment: .leading, spacing: ${n.spacing}) { ${children} }';
       if(n.kind=='container') return '${stack}.padding(${n.padding}).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "${bg}").opacity(0.10)).overlay(RoundedRectangle(cornerRadius: ${n.radius}).stroke(Color(hex: "#93C5FD"), style: StrokeStyle(lineWidth: 1, dash: [5, 3]))).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
@@ -654,7 +655,7 @@ button,input{font:inherit}img{display:block}
     final t=_kotlinEsc(n.text);
     final fg='0xFF${n.color.toRadixString(16).substring(2).toUpperCase()}';
     final bg='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
-    if(const {'column','row','container'}.contains(n.kind)){
+    if(const {'column','row','container','drawer'}.contains(n.kind)){
       final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا", color = Color(0xFF64748B))' : n.children.map((child)=>_composeTreeNode(child,exportPages:exportPages)).join('\n');
       final stack=n.kind=='row' ? 'Row(horizontalArrangement = Arrangement.spacedBy(${n.spacing}.dp), verticalAlignment = Alignment.CenterVertically) { ${children} }' : 'Column(verticalArrangement = Arrangement.spacedBy(${n.spacing}.dp), horizontalAlignment = Alignment.Start) { ${children} }';
       if(n.kind=='container') return 'Card(modifier = Modifier.fillMaxWidth().padding(${n.padding}.dp), shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color(${bg}).copy(alpha = 0.10f))) { ${stack} }';
