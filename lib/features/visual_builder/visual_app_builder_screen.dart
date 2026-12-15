@@ -2541,7 +2541,7 @@ class MainActivity : ComponentActivity() {
         constraints:const BoxConstraints(maxHeight:260),
         child:ReorderableListView.builder(
           shrinkWrap:true,
-          physics:const NeverScrollableScrollPhysics(),
+          physics:const ClampingScrollPhysics(),
           itemCount:_visualBlocks(node,_activeEventName).length,
           onReorder:(oldIndex,newIndex)=>_reorderVisualBlock(node,oldIndex,newIndex,eventName:_activeEventName),
           itemBuilder:(context,index){
