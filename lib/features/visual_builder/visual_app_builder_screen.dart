@@ -1426,7 +1426,10 @@ class MainActivity : ComponentActivity() {
                 subtitle: Text(node.kind, style: const TextStyle(color: Colors.white54, fontSize: 10)),
                 selected: node.id == selectedId,
                 onTap: () {
-                  _selectNode(node);
+                  setState(() {
+                    selectedId = node.id;
+                    selectedIds.clear();
+                  });
                   Navigator.pop(context);
                 },
               );
