@@ -14,7 +14,7 @@ class AutomaticBackupSettings {
 
   void validate() {
     if (minimumSaveInterval < Duration.zero || periodicInterval <= Duration.zero ||
-        retentionCount < 1 || retentionCount > 100 || minimumFreeBytes < 0) {
+        retentionCount < 1 || retentionCount > 20 || minimumFreeBytes < 0) {
       throw const FormatException('إعدادات النسخ الاحتياطي التلقائي غير صالحة.');
     }
   }
