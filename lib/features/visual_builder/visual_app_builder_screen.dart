@@ -2388,8 +2388,7 @@ class MainActivity : ComponentActivity() {
       case 'pickFile':
       case 'pickImage':
       case 'hiveRead':
-      case 'firestoreRead':
-        final key=type=='pickFile'?'variable':type=='pickImage'?'variable':type=='hiveRead'?'variable':'variable';
+        final key='variable';
         final value=await ask('تعديل اسم المتغير','اسم المتغير',key,fallback:'resultValue');
         if(!mounted||value==null||value.isEmpty)return;
         inputs[key]=value;
