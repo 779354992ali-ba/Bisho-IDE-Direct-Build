@@ -506,10 +506,10 @@ button,input{font:inherit}img{display:block}
       case 'heading': return 'Text("${t}").font(.system(size: ${n.size}, weight: .bold)).foregroundColor(Color(hex: "${fg}")).padding(${n.padding})';
       case 'text': return 'Text("${t}").foregroundColor(Color(hex: "${fg}")).padding(${n.padding})';
       case 'button':
-        final destination=exportPages.where((page)=>page.id==n.actionTargetPageId).firstOrNull;
-        return destination==null
+        final destinations=exportPages.where((page)=>page.id==n.actionTargetPageId).toList();
+        return destinations.isEmpty
           ? 'Button("${t}") {}.buttonStyle(.borderedProminent).tint(Color(hex: "${bg}")).padding(${n.padding})'
-          : 'NavigationLink("${t}", destination: VisualScreen${destination.id}()).buttonStyle(.borderedProminent).tint(Color(hex: "${bg}")).padding(${n.padding})';
+          : 'NavigationLink("${t}", destination: VisualScreen${destinations.first.id}()).buttonStyle(.borderedProminent).tint(Color(hex: "${bg}")).padding(${n.padding})';
       case 'input': return 'TextField("${t}", text: .constant("")).textFieldStyle(.roundedBorder).padding(${n.padding})';
       case 'divider': return 'Divider().padding(.vertical, ${n.spacing})';
       case 'spacer': return 'Color.clear.frame(height: 18)';
@@ -517,7 +517,7 @@ button,input{font:inherit}img{display:block}
     }
   }
 
-  String _composeTreeNode(_Node n){
+  String _composeTreeNode(_Node n,{required List<_BuilderPage> exportPages}){
     final t=_kotlinEsc(n.text);
     final fg='0xFF${n.color.toRadixString(16).substring(2).toUpperCase()}';
     final bg='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
@@ -532,7 +532,7 @@ button,input{font:inherit}img{display:block}
       case 'text': return 'Text("${t}", modifier = Modifier.padding(${n.padding}.dp), style = TextStyle(fontSize = ${n.size}.sp, color = Color(${fg})))';
       case 'button':
         final destination=exportPages.where((page)=>page.id==n.actionTargetPageId).firstOrNull;
-        final action=destination==null?'':'activeScreen = ${destination.id}';
+        final action=destinations.isEmpty?'':'activeScreen = ${destinations.first.id}';
         return 'Button(onClick = { ${action} }, modifier = Modifier.padding(${n.padding}.dp)) { Text("${t}") }';
       case 'input': return 'OutlinedTextField(value = "", onValueChange = { }, label = { Text("${t}") })';
       case 'divider': return 'HorizontalDivider(modifier = Modifier.padding(vertical = ${n.spacing}.dp))';
@@ -658,7 +658,7 @@ $screenCode
       .map((n)=>'    var input${n.id} by remember { mutableStateOf("") }').join('\n');
     final branches=all.map((page){
       final body=page.nodes.map((n){
-        if(const {'column','row','container'}.contains(n.kind)) return '            '+_composeTreeNode(n);
+        if(const {'column','row','container'}.contains(n.kind)) return '            '+_composeTreeNode(n,exportPages:all);
         final text=_kotlinEsc(n.text);
         final color='0xFF${n.color.toRadixString(16).substring(2).toUpperCase()}';
         final background='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
