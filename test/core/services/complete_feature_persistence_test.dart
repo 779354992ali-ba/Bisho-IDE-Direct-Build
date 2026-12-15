@@ -102,7 +102,7 @@ void main() {
     );
     final result = await service.submitWithInstalledRuntime(
       challenge: challenge,
-      source: 'print(42)',
+      source: 'def solve(input_text): return 42',
       cases: const [ChallengeTestCase(name: 'answer', input: '', expectedOutput: '42')],
       now: DateTime(2026, 12, 15),
     );
