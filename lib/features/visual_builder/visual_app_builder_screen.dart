@@ -160,6 +160,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_snapshot();_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
   void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_snapshot();_syncActivePage();final removedId=activePageId;final i=pages.indexWhere((p)=>p.id==removedId);for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId==removedId)node.actionTargetPageId=null;}}setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1).toInt()];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
   _Node _addModel(String kind,String text,{int color=0xFF1F2937,double size=16})=>_Node(nextId++,kind,text,color:color,size:size);
+  Iterable<_Node> _walkNodes(Iterable<_Node> source) sync* {
+    for(final node in source){yield node;yield* _walkNodes(node.children);}
+  }
+  _Node _cloneWithFreshIds(_Node source){
+    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:Map<String,String>.from(source.events))..actionTargetPageId=source.actionTargetPageId;
+  }
   List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())).toList();
   _BuilderSnapshot _captureSnapshot(){
     _syncActivePage();
@@ -805,7 +811,7 @@ class MainActivity : ComponentActivity() {
     final validPageIds=pageIds.toSet();
     final nodeIds=<int>{};
     for(final page in pages) {
-      for(final node in page.nodes) {
+      for(final node in _walkNodes(page.nodes)) {
         if(!nodeIds.add(node.id)) {
           issues.add('يوجد عنصر بمعرف مكرر داخل الشاشة "${page.title}".');
         }
@@ -1083,10 +1089,7 @@ class MainActivity : ComponentActivity() {
     if(source.isEmpty)return;
     final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
     _snapshot();
-    final copies=source.map((node){
-      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily)..actionTargetPageId=node.actionTargetPageId;
-      return copy;
-    }).toList();
+    final copies=source.map(_cloneWithFreshIds).toList();
     setState((){
       nodes.insertAll(lastIndex+1,copies);
       selectedIds..clear()..addAll(copies.map((node)=>node.id));
@@ -1340,7 +1343,7 @@ class MainActivity : ComponentActivity() {
         if(!pages.any((p)=>p.id==activePageId))activePageId=pages.first.id;
         final active=pages.firstWhere((p)=>p.id==activePageId);
         nodes..clear()..addAll(active.nodes.map((n)=>n.copy()));
-        final allNodeIds=pages.expand((p)=>p.nodes).map((n)=>n.id).toList();
+        final allNodeIds=pages.expand((p)=>_walkNodes(p.nodes)).map((n)=>n.id).toList();
         nextId=(allNodeIds.isEmpty?0:allNodeIds.reduce((a,b)=>a>b?a:b))+1;
         nextPageId=(pages.isEmpty?0:pages.map((p)=>p.id).reduce((a,b)=>a>b?a:b))+1;
         screenTitle=active.title;
