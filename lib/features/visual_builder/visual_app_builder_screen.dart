@@ -2064,6 +2064,12 @@ class MainActivity : ComponentActivity() {
       final message=await _requestText(title:'كتلة عرض رسالة',initialValue:'تم بنجاح',label:'نص الرسالة',confirmLabel:'إضافة');
       if(!mounted||message==null)return;
       block['inputs']={'message':message};
+    }else if(type=='showDialog'){
+      final title=await _requestText(title:'عنوان مربع الحوار',initialValue:'تأكيد العملية',label:'العنوان',confirmLabel:'التالي');
+      if(!mounted||title==null)return;
+      final message=await _requestText(title:'محتوى مربع الحوار',initialValue:'هل تريد المتابعة؟',label:'الرسالة',confirmLabel:'إضافة');
+      if(!mounted||message==null)return;
+      block['inputs']={'title':title,'message':message};
     }else if(type=='navigate'){
       final pageId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
         title:const Text('انتقال إلى شاشة'),
@@ -2254,6 +2260,7 @@ class MainActivity : ComponentActivity() {
       const SizedBox(height:8),
       Wrap(spacing:7,runSpacing:7,children:[
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showMessage',eventName:_activeEventName),icon:const Icon(Icons.message_outlined,size:16),label:const Text('رسالة')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showDialog',eventName:_activeEventName),icon:const Icon(Icons.chat_bubble_outline,size:16),label:const Text('حوار')),
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'navigate',eventName:_activeEventName),icon:const Icon(Icons.navigation_outlined,size:16),label:const Text('انتقال')),
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setVariable',eventName:_activeEventName),icon:const Icon(Icons.data_object,size:16),label:const Text('متغير')),
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'ifElse',eventName:_activeEventName),icon:const Icon(Icons.call_split,size:16),label:const Text('شرط')),
@@ -2273,6 +2280,7 @@ class MainActivity : ComponentActivity() {
         final page=matchingPages.isEmpty?null:matchingPages.first;
         final label=switch(type){
           'showMessage'=>'رسالة: ${inputs['message']??''}',
+          'showDialog'=>'حوار: ${inputs['title']??''}',
           'navigate'=>'انتقال إلى: ${page?.title??'شاشة غير موجودة'}',
           'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
           'ifElse'=>'إذا ${(inputs['condition'] is Map)?(inputs['condition'] as Map)['type']??'شرط':inputs['expression']??''}',
@@ -2286,7 +2294,7 @@ class MainActivity : ComponentActivity() {
         };
         return Card(color:const Color(0xFF1E293B),child:ListTile(
           dense:true,
-          leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,_=>Icons.widgets_outlined},color:cyan),
+          leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'showDialog'=>Icons.chat_bubble_outline,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
           subtitle:Text('كتلة ${entry.key+1} · onPressed',style:const TextStyle(color:Colors.white54,fontSize:10)),
           trailing:Row(mainAxisSize:MainAxisSize.min,children:[
