@@ -102,6 +102,7 @@ void main() {
       }},
     ], validScreenIds: {});
     expect(result.isValid, isTrue);
+    expect(result.isAsync, isTrue);
     expect(result.code, contains('showDialog<void>'));
     expect(result.code, contains('AlertDialog'));
     expect(result.code, contains('هل تريد الحفظ؟'));
