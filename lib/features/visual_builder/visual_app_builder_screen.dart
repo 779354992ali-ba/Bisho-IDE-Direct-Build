@@ -350,7 +350,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         final cardBody=cardChildren.isEmpty?'const SizedBox.shrink()':'Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [${cardChildren.join('\n')}])';
         return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: $cardBody)),";
       }
-      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(onChanged: (value){ _visualInputValues[${n.id}]=value; (${_eventCallback(n,'onChanged',argument:'value')})(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
+      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value){ _visualInputValues[${n.id}]=value; (${_eventCallback(n,'onChanged',argument:'value')})(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
