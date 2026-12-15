@@ -107,9 +107,16 @@ class _LanguageServerSelfTestScreenState
       notifications = _client.notifications.listen((event) {
         if (event['method'] == 'textDocument/publishDiagnostics') {
           final params = event['params'];
-          if (params is Map && params['uri']?.toString() == mainUri &&
+          if (params is Map &&
+              params['uri']?.toString() == mainUri &&
               !diagnosticCompleter.isCompleted) {
-            diagnosticCompleter.complete(params.cast<String, Object?>());
+            final raw = params['diagnostics'];
+            final containsExpectedTypeError = raw is List &&
+                raw.any((item) => item is Map &&
+                    item['message']?.toString().contains('string') == true);
+            if (containsExpectedTypeError) {
+              diagnosticCompleter.complete(params.cast<String, Object?>());
+            }
           }
         }
       });
