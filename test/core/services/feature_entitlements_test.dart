@@ -2,20 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/core/services/feature_entitlements.dart';
 
 void main() {
-  test('free tier keeps learning and completion available', () {
+  test('every feature is available on the free tier', () {
     const entitlements = FeatureEntitlements(SubscriptionTier.free);
-    expect(entitlements.allows(ProductFeature.learningCatalog), isTrue);
-    expect(entitlements.allows(ProductFeature.smartCompletion), isTrue);
-    expect(entitlements.allows(ProductFeature.cloudBuild), isFalse);
-    expect(entitlements.unavailable([
-      ProductFeature.visualBuilder,
-      ProductFeature.cloudBuild,
-    ]), hasLength(2));
+    for (final feature in ProductFeature.values) {
+      expect(entitlements.allows(feature), isTrue, reason: feature.name);
+    }
+    expect(entitlements.unavailable(ProductFeature.values), isEmpty);
   });
 
-  test('team tier unlocks collaboration', () {
-    const entitlements = FeatureEntitlements(SubscriptionTier.team);
-    expect(entitlements.allows(ProductFeature.teamSharing), isTrue);
-    expect(entitlements.allows(ProductFeature.assistantGeneration), isTrue);
+  test('tier remains represented for future subscription policies', () {
+    const free = FeatureEntitlements(SubscriptionTier.free);
+    const pro = FeatureEntitlements(SubscriptionTier.pro);
+    const team = FeatureEntitlements(SubscriptionTier.team);
+    for (final feature in ProductFeature.values) {
+      expect(free.allows(feature), pro.allows(feature));
+      expect(pro.allows(feature), team.allows(feature));
+    }
   });
 }

@@ -10,26 +10,16 @@ enum ProductFeature {
   learningCatalog,
 }
 
+/// Central feature-access policy.
+///
+/// All capabilities are currently available to every user. The tier remains
+/// part of the public model so a future subscription system can introduce
+/// plan-specific policy here without scattering checks through the UI.
 class FeatureEntitlements {
   const FeatureEntitlements(this.tier);
   final SubscriptionTier tier;
 
-  bool allows(ProductFeature feature) {
-    switch (feature) {
-      case ProductFeature.smartCompletion:
-      case ProductFeature.assistantGeneration:
-      case ProductFeature.learningCatalog:
-        // Free-tier assistant generation is limited by FeatureUsageQuota.
-        return true;
-      case ProductFeature.visualBuilder:
-      case ProductFeature.multiDevicePreview:
-        return tier != SubscriptionTier.free;
-      case ProductFeature.cloudBuild:
-        return tier == SubscriptionTier.pro || tier == SubscriptionTier.team;
-      case ProductFeature.teamSharing:
-        return tier == SubscriptionTier.team;
-    }
-  }
+  bool allows(ProductFeature feature) => true;
 
   List<ProductFeature> unavailable(Iterable<ProductFeature> features) =>
       features.where((feature) => !allows(feature)).toList(growable: false);
