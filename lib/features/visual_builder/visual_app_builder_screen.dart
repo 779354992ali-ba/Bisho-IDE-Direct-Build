@@ -324,7 +324,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
     }).join(', ');
     switch(n.kind){
-      case 'listView': return "      Padding(padding: EdgeInsets.all($p), child: ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [${n.children.map(_flutterNode).join('\\n')} ])),";
+      case 'listView': return "      Padding(padding: EdgeInsets.all($p), child: ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [${n.children.map(_flutterNode).join('\n')} ])),";
 
       case 'column': return "      Padding(padding: EdgeInsets.all($p), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\n')} ])),";
 
