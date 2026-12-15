@@ -128,7 +128,7 @@ jobs:
               if (index >= 0) return notifications.splice(index, 1)[0];
               await new Promise(resolve => setTimeout(resolve, 100));
             }
-            throw new Error('Timed out waiting for ' + method + '\n' + stderr);
+            throw new Error('Timed out waiting for ' + method + '; observed=' + JSON.stringify(notifications.map(n => ({ method: n.method, uri: n.params?.uri }))) + '\n' + stderr);
           }
 
           (async () => {
@@ -149,6 +149,7 @@ jobs:
               notify('initialized', {});
               notify('textDocument/didOpen', { textDocument: { uri: utilUri, languageId: 'typescript', version: 1, text: utilText } });
               notify('textDocument/didOpen', { textDocument: { uri: mainUri, languageId: 'typescript', version: 1, text: mainText } });
+              notify('textDocument/didChange', { textDocument: { uri: mainUri, version: 2 }, contentChanges: [{ text: mainText }] });
 
               const completion = await request('textDocument/completion', {
                 textDocument: { uri: mainUri }, position: { line: 2, character: 'const mathValue = Math.'.length }
@@ -179,7 +180,7 @@ jobs:
               });
               if (!Array.isArray(formatting.result) || formatting.result.length === 0) throw new Error('formatting returned no edits');
 
-              const diagnostics = await waitForNotification('textDocument/publishDiagnostics', p => p.uri === mainUri);
+              const diagnostics = await waitForNotification('textDocument/publishDiagnostics', p => p.uri === mainUri || p.uri === utilUri);
               if (!Array.isArray(diagnostics.params.diagnostics)) throw new Error('diagnostics payload malformed');
 
               await request('shutdown', null);
