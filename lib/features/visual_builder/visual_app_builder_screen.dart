@@ -296,7 +296,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
       case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
       case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), height: 1.6, fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${n.events['onPressed']?.trim().isNotEmpty==true?'() { ${n.events['onPressed']} }':n.actionTargetPageId==null?'() {}':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()))'}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${_buttonOnPressed(n)}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
 
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
@@ -1872,6 +1872,64 @@ class MainActivity : ComponentActivity() {
     );
   }
 
+  String _visualBlocksKey(String eventName)=>'__visualBlocks_$eventName';
+  List<Map<String,dynamic>> _visualBlocks(_Node node,String eventName){
+    try{
+      final decoded=jsonDecode(node.events[_visualBlocksKey(eventName)]??'[]');
+      if(decoded is! List)return <Map<String,dynamic>>[];
+      return decoded.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+    }catch(_){return <Map<String,dynamic>>[];}
+  }
+  Future<void> _addVisualBlock(_Node node,String type) async {
+    final block=<String,dynamic>{'id':'block-${node.id}-${DateTime.now().microsecondsSinceEpoch}','type':type,'inputs':<String,dynamic>{}};
+    if(type=='showMessage'){
+      final message=await _requestText(title:'كتلة عرض رسالة',initialValue:'تم بنجاح',label:'نص الرسالة',confirmLabel:'إضافة');
+      if(!mounted||message==null)return;
+      block['inputs']={'message':message};
+    }else if(type=='navigate'){
+      final pageId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('انتقال إلى شاشة'),
+        children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+      ));
+      if(!mounted||pageId==null)return;
+      block['inputs']={'screenId':pageId};
+    }
+    final blocks=_visualBlocks(node,'onPressed')..add(block);
+    _snapshot();
+    setState(()=>node.events[_visualBlocksKey('onPressed')]=jsonEncode(blocks));
+  }
+  void _removeVisualBlock(_Node node,int index){
+    final blocks=_visualBlocks(node,'onPressed');
+    if(index<0||index>=blocks.length)return;
+    _snapshot();
+    blocks.removeAt(index);
+    setState(()=>node.events[_visualBlocksKey('onPressed')]=jsonEncode(blocks));
+  }
+  String _visualBlockDart(Map<String,dynamic> block){
+    final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+    switch(block['type']){
+      case 'showMessage':
+        return "ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));";
+      case 'navigate':
+        final id=(inputs['screenId'] as num?)?.toInt();
+        if(id==null||!pages.any((page)=>page.id==id))return '';
+        return "Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen$id()));";
+      default:return '';
+    }
+  }
+  String _buttonOnPressed(_Node node){
+    final statements=<String>[];
+    final source=node.events['onPressed']?.trim()??'';
+    if(source.isNotEmpty)statements.add(source);
+    for(final block in _visualBlocks(node,'onPressed')){
+      final generated=_visualBlockDart(block);
+      if(generated.isNotEmpty)statements.add(generated);
+    }
+    if(statements.isNotEmpty)return '() { ${statements.join(' ')} }';
+    if(node.actionTargetPageId!=null)return '() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()))';
+    return '() {}';
+  }
+
   Widget _eventEditor(_Node node)=>ListView(
     padding:const EdgeInsets.all(8),
     children:[
@@ -1885,8 +1943,28 @@ class MainActivity : ComponentActivity() {
         decoration:const InputDecoration(hintText:'// اكتب أوامر Dart التي تنفذ عند الضغط',border:OutlineInputBorder()),
         onChanged:(value){node.events['onPressed']=value;},
       ),
+      const SizedBox(height:12),
+      const Text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
-      const Text('حفظ الحدث داخل شجرة التصميم. ربطه بالمحرر وتوليد جسم الدالة سيكتمل في المرحلة التالية.',style:TextStyle(color:Colors.white54,fontSize:10)),
+      Wrap(spacing:7,runSpacing:7,children:[
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showMessage'),icon:const Icon(Icons.message_outlined,size:16),label:const Text('عرض رسالة')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'navigate'),icon:const Icon(Icons.navigation_outlined,size:16),label:const Text('انتقال لشاشة')),
+      ]),
+      const SizedBox(height:8),
+      ..._visualBlocks(node,'onPressed').asMap().entries.map((entry){
+        final block=entry.value;
+        final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+        final isMessage=block['type']=='showMessage';
+        final page=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt()).firstOrNull;
+        final label=isMessage?'اعرض رسالة: ${inputs['message']??''}':'انتقل إلى: ${page?.title??'شاشة غير موجودة'}';
+        return Card(color:const Color(0xFF1E293B),child:ListTile(
+          dense:true,
+          leading:Icon(isMessage?Icons.message_outlined:Icons.navigation_outlined,color:cyan),
+          title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
+          subtitle:Text('كتلة ${entry.key+1} · onPressed',style:const TextStyle(color:Colors.white54,fontSize:10)),
+          trailing:IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(node,entry.key),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
+        ));
+      }),
     ],
   );
 
