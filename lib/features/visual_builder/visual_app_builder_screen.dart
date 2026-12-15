@@ -197,7 +197,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _canAcceptExistingNode(int movingId,_Node target){
     if(movingId==target.id)return false;
     final moving=_findNodeById(movingId);
-    if(moving==null||!const {'column','row','container','card','listView'}.contains(target.kind))return false;
+    if(moving==null||!const {'column','row','container','card','listView','drawer'}.contains(target.kind))return false;
     return !_treeContainsId(moving,target.id);
   }
   void _moveExistingNodeInto(int movingId,_Node target){
@@ -296,16 +296,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _add(String kind){
     _snapshot();
-    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':''};
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
-    if(const {'column','row','container','listView'}.contains(kind)){n.height=kind=='container'?120:72;}
+    if(const {'column','row','container','listView','drawer'}.contains(kind)){n.height=kind=='container'?120:kind=='drawer'?180:72;}
     setState(() { nodes.add(n); selectedId=n.id; });
   }
   void _addChild(_Node parent,String kind){
     _snapshot();
-    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':''};
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
     final child=_addModel(kind,labels[kind]??'عنصر جديد');
-    if(const {'column','row','container','listView'}.contains(kind)){child.height=kind=='container'?112:64;}
+    if(const {'column','row','container','listView','drawer'}.contains(kind)){child.height=kind=='container'?112:kind=='drawer'?160:64;}
     setState((){parent.children.add(child);selectedId=child.id;selectedIds.clear();});
   }
   void _delete(){if(selected==null)return;_snapshot();setState((){final ids=selectedIds.isNotEmpty?Set<int>.from(selectedIds):<int>{selectedId!};_removeNodeIds(nodes,ids);selectedIds.clear();final remaining=_walkNodes(nodes).toList();selectedId=remaining.isEmpty?null:remaining.last.id;});}
@@ -327,6 +327,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
     }).join(', ');
     switch(n.kind){
+      case 'drawer': return "      Drawer(child: SafeArea(child: ListView(children: [${n.children.isEmpty?"const ListTile(title: Text('القائمة الجانبية'))":n.children.map(_flutterNode).join('\n')} ]))),";
       case 'listView': return "      Padding(padding: EdgeInsets.all($p), child: ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [${n.children.map(_flutterNode).join('\n')} ])),";
 
       case 'column': return "      Padding(padding: EdgeInsets.all($p), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\n')} ])),";
@@ -388,7 +389,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final screenCode=all.map((page){
       final initCode=_walkNodes(page.nodes).map((node)=>node.events['onInit']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
       final disposeCode=_walkNodes(page.nodes).map((node)=>node.events['onDispose']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
-      final body=page.nodes.map((n){
+      final drawerNodes=page.nodes.where((n)=>n.kind=='drawer').toList();
+      final drawerCode=drawerNodes.isEmpty?'':'drawer: ${_flutterNode(drawerNodes.first)}';
+      final body=page.nodes.where((n)=>n.kind!='drawer').map((n){
         final margin=n.marginHorizontal==0
             ?'EdgeInsets.symmetric(vertical: ${n.spacing})'
             :'EdgeInsets.symmetric(vertical: ${n.spacing}, horizontal: ${n.marginHorizontal})';
@@ -413,6 +416,7 @@ class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
   }
   @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('$title')),
+    $drawerCode
     body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
 $body
     ])))),
@@ -442,7 +446,7 @@ $screenCode
     final align=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
     final wrapper='display:flex;justify-content:$align;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap ${n.marginHorizontal==0?'0':'${marginX}px'}';
     final common='box-sizing:border-box;max-width:100%;width:$width';
-    if(const {'column','row','container','card','listView'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','drawer'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? n.kind=='card' ? '<div style="color:$c;font-size:${sz}px">$t</div>' : '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : '${n.kind=='card'&&n.text.trim().isNotEmpty?'<div style="color:$c;font-size:${sz}px">$t</div>':''}${n.children.map((child)=>_webNode(child,exportPages:exportPages)).join('')}';
@@ -498,7 +502,7 @@ $screenCode
     final wrapper='display:"flex",justifyContent:"$justify",width:"100%",height:${n.height>0?'${n.height}':'"auto"'},margin:"${n.spacing}px ${n.marginHorizontal==0?'0':'${n.marginHorizontal}px'}"';
     final common='boxSizing:"border-box",maxWidth:"100%",width:"$width",padding:${n.padding},borderRadius:${n.radius},fontFamily:${jsonEncode('${n.fontFamily}, Noto Sans Arabic, Noto Naskh Arabic, Tahoma, Arial, sans-serif')}';
     String child;
-    if(const {'column','row','container','card','listView'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','drawer'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? '<div style={{minHeight:56,border:"1px dashed #94A3B8",borderRadius:8,display:"grid",placeItems:"center",color:"#64748B"}}>اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_reactNode(node,exportPages:exportPages)).join('');
@@ -565,7 +569,7 @@ export default function App() {
     final gap=n.spacing.toString(), padding=n.padding.toString(), radius=n.radius.toString();
     final wrapper='display:flex;justify-content:$justify;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap 0';
     final common='box-sizing:border-box;max-width:100%;width:$width';
-    if(const {'column','row','container','card','listView'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','drawer'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_vueNode(node,exportPages:exportPages)).join('');
@@ -1204,14 +1208,14 @@ class MainActivity : ComponentActivity() {
   Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
-      ('column',Icons.view_agenda,'عمود'),('row',Icons.view_week,'صف'),('container',Icons.crop_square,'حاوية'),('listView',Icons.list_alt,'قائمة'),
+      ('column',Icons.view_agenda,'عمود'),('row',Icons.view_week,'صف'),('container',Icons.crop_square,'حاوية'),('listView',Icons.list_alt,'قائمة'),('drawer',Icons.menu_open,'قائمة جانبية'),
       ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
       ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
     ];
     const categories=<String>['الكل','Layouts','Widgets','Lists','Material'];
     bool belongsToCategory(String kind,int category)=>switch(category){
-      1=>const {'column','row','container'}.contains(kind),
+      1=>const {'column','row','container','drawer'}.contains(kind),
       2=>const {'heading','text','button','image','input','icon','divider','spacer'}.contains(kind),
       3=>const {'listView','nav'}.contains(kind),
       _=>const {'card','button','input','icon'}.contains(kind),
