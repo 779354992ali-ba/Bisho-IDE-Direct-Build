@@ -115,7 +115,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _isRecognizingImage=false;
   bool showGrid=true;
   String screenTitle='شاشتي الجديدة';
-  _Node? get selected { for (final n in nodes) { if (n.id == selectedId) return n; } return null; }
+  _Node? get selected { for (final n in _walkNodes(nodes)) { if (n.id == selectedId) return n; } return null; }
 
   @override void initState(){
     super.initState();
@@ -163,6 +163,19 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   Iterable<_Node> _walkNodes(Iterable<_Node> source) sync* {
     for(final node in source){yield node;yield* _walkNodes(node.children);}
   }
+  List<_Node>? _siblingsForNode(int id,[List<_Node>? source]) {
+    final current=source??nodes;
+    for(final node in current){
+      if(node.id==id)return current;
+      final nested=_siblingsForNode(id,node.children);
+      if(nested!=null)return nested;
+    }
+    return null;
+  }
+  void _removeNodeIds(List<_Node> source,Set<int> ids){
+    source.removeWhere((node)=>ids.contains(node.id));
+    for(final node in source){_removeNodeIds(node.children,ids);}
+  }
   _Node _cloneWithFreshIds(_Node source){
     return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:Map<String,String>.from(source.events))..actionTargetPageId=source.actionTargetPageId;
   }
@@ -193,8 +206,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     activePageId=active.id;
     screenTitle=active.title;
     nodes..clear()..addAll(active.nodes.map((node)=>node.copy()));
-    selectedId=snapshot.selectedId!=null&&nodes.any((node)=>node.id==snapshot.selectedId)?snapshot.selectedId:(nodes.isEmpty?null:nodes.first.id);
-    selectedIds..clear()..addAll(snapshot.selectedIds.where((id)=>nodes.any((node)=>node.id==id)));
+    final restoredIds=_walkNodes(nodes).map((node)=>node.id).toSet();
+    selectedId=snapshot.selectedId!=null&&restoredIds.contains(snapshot.selectedId)?snapshot.selectedId:(nodes.isEmpty?null:nodes.first.id);
+    selectedIds..clear()..addAll(snapshot.selectedIds.where(restoredIds.contains));
   });
   void _undo(){
     if(undoStack.isEmpty)return;
@@ -220,8 +234,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(const {'column','row','container'}.contains(kind)){child.height=kind=='container'?88:64;}
     setState((){parent.children.add(child);selectedId=child.id;selectedIds.clear();});
   }
-  void _delete(){if(selected==null)return;_snapshot();setState(() { if(selectedIds.isNotEmpty){nodes.removeWhere((n)=>selectedIds.contains(n.id));selectedIds.clear();}else{nodes.removeWhere((n)=>n.id==selectedId);} selectedId=nodes.isEmpty?null:nodes.last.id; });}
-  void _move(int delta){final i=nodes.indexWhere((n)=>n.id==selectedId);if(i<0||i+delta<0||i+delta>=nodes.length)return;_snapshot();setState(() { final n=nodes.removeAt(i); nodes.insert(i+delta,n); });}
+  void _delete(){if(selected==null)return;_snapshot();setState((){final ids=selectedIds.isNotEmpty?Set<int>.from(selectedIds):<int>{selectedId!};_removeNodeIds(nodes,ids);selectedIds.clear();final remaining=_walkNodes(nodes).toList();selectedId=remaining.isEmpty?null:remaining.last.id;});}
+  void _move(int delta){if(selectedId==null)return;final siblings=_siblingsForNode(selectedId!);if(siblings==null)return;final i=siblings.indexWhere((node)=>node.id==selectedId);if(i<0||i+delta<0||i+delta>=siblings.length)return;_snapshot();setState((){final node=siblings.removeAt(i);siblings.insert(i+delta,node);});}
   String get language=>const ['Dart','HTML','JavaScript','Vue','Swift','Kotlin'][target.clamp(0,5).toInt()];
   String get fileName=>const ['lib/main.dart','index.html','src/App.jsx','src/App.vue','Sources/VisualApp/VisualScreen.swift','app/src/main/java/com/example/visualapp/VisualScreen.kt'][target.clamp(0,5).toInt()];
   String _hex(int c)=>'#'+(c&0xFFFFFF).toRadixString(16).padLeft(6,'0');
