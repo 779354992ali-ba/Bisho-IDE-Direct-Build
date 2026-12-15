@@ -2431,6 +2431,11 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
                     color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
+                  // DropdownButtonFormField treats its value as an initial form
+                  // value on current Flutter versions. Re-key it when the
+                  // controlled build mode changes so the selected label and
+                  // the helper text cannot remain visually stale after a tap.
+                  key: ValueKey<String>('local-build-mode-$_localBuildMode'),
                   value: _localBuildMode,
                   isExpanded: true,
                   icon: const Icon(Icons.expand_more_rounded, color: _cyan),
