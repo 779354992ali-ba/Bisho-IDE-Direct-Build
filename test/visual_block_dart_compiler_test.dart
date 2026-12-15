@@ -1,0 +1,64 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
+
+void main() {
+  const compiler = VisualBlockDartCompiler();
+
+  test('compiles variables, conditions, nested branches and navigation', () {
+    final result = compiler.compile([
+      {'id': 'v1', 'type': 'setVariable', 'inputs': {'name': 'total', 'expression': '3'}},
+      {
+        'id': 'if1', 'type': 'ifElse',
+        'inputs': {'expression': 'total > 0', 'elseBlocks': [
+          {'id': 'm2', 'type': 'showMessage', 'inputs': {'message': 'empty'}},
+        ]},
+        'children': [
+          {'id': 'm1', 'type': 'showMessage', 'inputs': {'message': 'ready'}},
+        ],
+      },
+      {'id': 'nav', 'type': 'navigate', 'inputs': {'screenId': 2}},
+    ], validScreenIds: {1, 2});
+    expect(result.isValid, isTrue);
+    expect(result.code, contains('var total = 3;'));
+    expect(result.code, contains('if (total > 0)'));
+    expect(result.code, contains('else'));
+    expect(result.code, contains('VisualScreen2'));
+  });
+
+  test('compiles bounded loops and rejects invalid loop bounds', () {
+    final valid = compiler.compile([
+      {'id': 'loop', 'type': 'loop', 'inputs': {'count': 4, 'index': 'i'},
+       'children': [{'id': 'm', 'type': 'showMessage', 'inputs': {'message': 'tick'}}]},
+    ], validScreenIds: {});
+    expect(valid.isValid, isTrue);
+    expect(valid.code, contains('for (var i = 0; i < 4; i++)'));
+    final invalid = compiler.compile([
+      {'id': 'loop', 'type': 'loop', 'inputs': {'count': -1}},
+    ], validScreenIds: {});
+    expect(invalid.isValid, isFalse);
+  });
+
+  test('declares async dependencies for HTTP and local persistence', () {
+    final result = compiler.compile([
+      {'id': 'http', 'type': 'httpRequest', 'inputs': {'url': 'https://example.com', 'method': 'GET'}},
+      {'id': 'save', 'type': 'saveLocal', 'inputs': {'key': 'token', 'value': 'abc'}},
+      {'id': 'read', 'type': 'readLocal', 'inputs': {'key': 'token', 'variable': 'token'}},
+    ], validScreenIds: {});
+    expect(result.isValid, isTrue);
+    expect(result.isAsync, isTrue);
+    expect(result.imports, contains("package:http/http.dart' as http"));
+    expect(result.imports, contains('package:shared_preferences/shared_preferences.dart'));
+    expect(result.code, contains('await http.GET'));
+    expect(result.code, contains('SharedPreferences.getInstance'));
+  });
+
+  test('reports invalid navigation and blocks not yet wired to widget state', () {
+    final result = compiler.compile([
+      {'id': 'nav', 'type': 'navigate', 'inputs': {'screenId': 99}},
+      {'id': 'text', 'type': 'setText', 'inputs': {'text': 'Hi'}},
+      {'id': 'unknown', 'type': 'madeUp'},
+    ], validScreenIds: {1});
+    expect(result.isValid, isFalse);
+    expect(result.diagnostics, hasLength(3));
+  });
+}
