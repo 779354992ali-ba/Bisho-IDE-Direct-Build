@@ -774,7 +774,7 @@ void main() {
         matching: find.byType(LongPressDraggable<String>),
       );
       final gesture = await tester.startGesture(tester.getCenter(dragHandle));
-      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 600));
       await gesture.moveTo(containerCenter);
       await tester.pump();
       await gesture.up();
