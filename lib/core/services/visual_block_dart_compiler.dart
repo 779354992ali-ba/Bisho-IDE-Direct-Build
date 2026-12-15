@@ -132,7 +132,8 @@ class VisualBlockDartCompiler {
             }
             imports.add("package:http/http.dart' as http");
             isAsync = true;
-            final variable = identifier(inputs['responseVariable'] ?? 'response', 'response');
+            final suffix = identifier(block['id'], 'request').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final variable = identifier(inputs['responseVariable'] ?? 'response_$suffix', 'response_$suffix');
             final uri = 'Uri.parse(${quote(url)})';
             if (method == 'get' || method == 'delete') {
               out.add('${indent}final $variable = await http.$method($uri);');
@@ -149,12 +150,14 @@ class VisualBlockDartCompiler {
             }
             imports.add("package:shared_preferences/shared_preferences.dart");
             isAsync = true;
-            out.add('${indent}final prefs = await SharedPreferences.getInstance();');
+            final suffix = identifier(block['id'], 'storage').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final prefsName = 'prefs_$suffix';
+            out.add('${indent}final $prefsName = await SharedPreferences.getInstance();');
             if (type == 'saveLocal') {
-              out.add('${indent}await prefs.setString(${quote(keyValue)}, ${quote(inputs['value'])});');
+              out.add('${indent}await $prefsName.setString(${quote(keyValue)}, ${quote(inputs['value'])});');
             } else {
-              final variable = identifier(inputs['variable'] ?? 'savedValue', 'savedValue');
-              out.add('${indent}final $variable = prefs.getString(${quote(keyValue)});');
+              final variable = identifier(inputs['variable'] ?? 'savedValue_$suffix', 'savedValue_$suffix');
+              out.add('${indent}final $variable = $prefsName.getString(${quote(keyValue)});');
             }
             break;
           case 'setText':
