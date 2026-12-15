@@ -50,12 +50,24 @@ class ProjectTemplateMarketplace {
     }));
   }
 
+  bool isCompatible(ProjectTemplate template, String appVersion) {
+    final minimum = _parseVersion(template.minimumAppVersion);
+    final current = _parseVersion(appVersion);
+    if (minimum == null || current == null) return false;
+    for (var i = 0; i < 3; i++) {
+      if (current[i] > minimum[i]) return true;
+      if (current[i] < minimum[i]) return false;
+    }
+    return true;
+  }
+
   void validate(ProjectTemplate template) {
     if (!RegExp(r'^[a-z0-9][a-z0-9._-]{1,79}$').hasMatch(template.id)) {
       throw const FormatException('معرّف القالب غير صالح.');
     }
-    if (template.title.trim().isEmpty || template.category.trim().isEmpty || template.version < 1) {
-      throw const FormatException('بيانات القالب الأساسية ناقصة.');
+    if (template.title.trim().isEmpty || template.category.trim().isEmpty || template.version < 1 ||
+        _parseVersion(template.minimumAppVersion) == null) {
+      throw const FormatException('بيانات القالب الأساسية أو إصدار التطبيق غير صالحة.');
     }
     if (template.files.isEmpty || template.files.length > maxFiles) {
       throw const FormatException('عدد ملفات القالب غير مسموح.');
@@ -85,6 +97,12 @@ class ProjectTemplateMarketplace {
     final template = ProjectTemplate.fromJson(Map<String, dynamic>.from(decoded['template'] as Map));
     validate(template);
     return template;
+  }
+
+  List<int>? _parseVersion(String raw) {
+    final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:\+[0-9A-Za-z.-]+)?$').firstMatch(raw);
+    if (match == null) return null;
+    return [int.parse(match.group(1)!), int.parse(match.group(2)!), int.parse(match.group(3)!)];
   }
 
   void _validateRelativePath(String raw) {
