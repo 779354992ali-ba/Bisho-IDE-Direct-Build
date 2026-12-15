@@ -352,14 +352,19 @@ class VisualBlockDartCompiler {
             }
             break;
           case 'firebaseSignIn':
-            final emailVariable = identifier(inputs['emailVariable'] ?? 'email', 'email');
-            final passwordVariable = identifier(inputs['passwordVariable'] ?? 'password', 'password');
+            final emailNodeId = (inputs['emailNodeId'] as num?)?.toInt();
+            final passwordNodeId = (inputs['passwordNodeId'] as num?)?.toInt();
+            if (emailNodeId == null || passwordNodeId == null || emailNodeId == passwordNodeId) {
+              diagnostics.add('كتلة Firebase تحتاج إلى حقلي بريد وكلمة مرور منفصلين.');
+              break;
+            }
             imports.add('package:firebase_core/firebase_core.dart');
             imports.add('package:firebase_auth/firebase_auth.dart');
             isAsync = true;
             output.add(
               '${indent}await FirebaseAuth.instance.signInWithEmailAndPassword('
-              'email: $emailVariable, password: $passwordVariable);',
+              'email: _visualInputValues[$emailNodeId] ?? "", '
+              'password: _visualInputValues[$passwordNodeId] ?? "");',
             );
             break;
           case 'firestoreWrite':
