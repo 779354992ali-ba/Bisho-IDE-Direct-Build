@@ -164,4 +164,48 @@ void main() {
       isTrue,
     );
   });
+
+  test('reports duplicate event identifiers across the document', () {
+    final document = VisualBuilderAst(
+      id: 'events',
+      name: 'Events',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button-one',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'same-event',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                ),
+              ],
+            ),
+            VisualAstNode(
+              id: 'button-two',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'same-event',
+                  name: 'onChanged',
+                  trigger: 'change',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    expect(
+      document.validate().any((error) => error.contains('duplicate event id')),
+      isTrue,
+    );
+  });
+
 }
