@@ -328,16 +328,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
       case 'row': return "      Padding(padding: EdgeInsets.all($p), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\n')} ]))),";
 
-      case 'container': return "      Container(width: ${n.width>0?n.width:'double.infinity'}, constraints: const BoxConstraints(minHeight: 64), padding: EdgeInsets.all($p), decoration: BoxDecoration(color: Color($b), border: Border.all(color: Color($b).withValues(alpha: .75)), borderRadius: BorderRadius.circular($r)), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.isEmpty?"const Text('أفلت عنصراً هنا')":n.children.map(_flutterNode).join('\n')} ])),";
+      case 'container': return "      Container(width: ${n.width>0?n.width:'double.infinity'}, constraints: const BoxConstraints(minHeight: 64), padding: EdgeInsets.all($p), decoration: BoxDecoration(color: _visualBackgroundColors[${n.id}] ?? Color($b), border: Border.all(color: (_visualBackgroundColors[${n.id}] ?? Color($b)).withValues(alpha: .75)), borderRadius: BorderRadius.circular($r)), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.isEmpty?"const Text('أفلت عنصراً هنا')":n.children.map(_flutterNode).join('\n')} ])),";
 
-      case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), height: 1.6, fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${_buttonOnPressed(n)}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text(_visualText[${n.id}] ?? '$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
+      case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text(_visualText[${n.id}] ?? '$t', style: TextStyle(fontSize: $sz, color: Color($c), height: 1.6, fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
+      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${_buttonOnPressed(n)}, style: FilledButton.styleFrom(backgroundColor: _visualBackgroundColors[${n.id}] ?? Color($b), foregroundColor: _visualTextColors[${n.id}] ?? Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text(_visualText[${n.id}] ?? '$t', style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
 
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
-      case 'card':return "      Card(margin: EdgeInsets.zero, elevation: 0, color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'card':return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text(_visualText[${n.id}] ?? '$t', style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
@@ -369,8 +369,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final screenCode=all.map((page){
       final body=page.nodes.map((n)=>"      Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),").join('\n');
       final title=_dEsc(page.title);
-      return '''class VisualScreen${page.id} extends StatelessWidget {
+      return '''class VisualScreen${page.id} extends StatefulWidget {
   const VisualScreen${page.id}({super.key});
+  @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
+}
+class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
+  final Map<int, String> _visualText = {};
+  final Map<int, Color> _visualTextColors = {};
+  final Map<int, Color> _visualBackgroundColors = {};
   @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('$title')),
     body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -2014,6 +2020,28 @@ class MainActivity : ComponentActivity() {
       final url=await _requestText(title:'طلب HTTP',initialValue:'https://example.com/api',label:'رابط API',confirmLabel:'إضافة');
       if(!mounted||url==null||url.isEmpty)return;
       block['inputs']={'url':url,'method':'GET','responseVariable':'response_${node.id}'};
+    }else if(type=='setText'||type=='setColor'){
+      final targets=_walkNodes(nodes).toList();
+      if(targets.isEmpty)return;
+      final targetId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('اختر العنصر المستهدف'),
+        children:targets.map((target)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,target.id),child:Text(target.text.isEmpty?target.kind:target.text))).toList(),
+      ));
+      if(!mounted||targetId==null)return;
+      if(type=='setText'){
+        final value=await _requestText(title:'تغيير نص العنصر',initialValue:'نص جديد',label:'النص الجديد',confirmLabel:'إضافة');
+        if(!mounted||value==null)return;
+        block['inputs']={'targetNodeId':targetId,'text':value};
+      }else{
+        final property=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('نوع اللون'),
+          children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'background'),child:const Text('لون الخلفية')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'text'),child:const Text('لون النص'))],
+        ));
+        if(!mounted||property==null)return;
+        final color=await _requestText(title:'تغيير اللون',initialValue:'#2563EB',label:'HEX مثل #2563EB',confirmLabel:'إضافة');
+        if(!mounted||color==null)return;
+        block['inputs']={'targetNodeId':targetId,'property':property,'color':color};
+      }
     }else if(type=='saveLocal'||type=='readLocal'){
       final key=await _requestText(title:type=='saveLocal'?'حفظ محلي':'قراءة محلية',initialValue:'user_value',label:'مفتاح التخزين',confirmLabel:'التالي');
       if(!mounted||key==null||key.isEmpty)return;
@@ -2090,6 +2118,8 @@ class MainActivity : ComponentActivity() {
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'httpRequest'),icon:const Icon(Icons.cloud_outlined,size:16),label:const Text('HTTP')),
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'saveLocal'),icon:const Icon(Icons.save_outlined,size:16),label:const Text('حفظ')),
         OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'readLocal'),icon:const Icon(Icons.folder_open,size:16),label:const Text('قراءة')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setText'),icon:const Icon(Icons.text_fields,size:16),label:const Text('تغيير نص')),
+        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setColor'),icon:const Icon(Icons.palette_outlined,size:16),label:const Text('تغيير لون')),
       ]),
       const SizedBox(height:8),
       ..._visualBlocks(node,'onPressed').asMap().entries.map((entry){
@@ -2107,11 +2137,13 @@ class MainActivity : ComponentActivity() {
           'httpRequest'=>'طلب ${inputs['method']??'GET'}: ${inputs['url']??''}',
           'saveLocal'=>'حفظ: ${inputs['key']??''}',
           'readLocal'=>'قراءة: ${inputs['key']??''}',
+          'setText'=>'تغيير النص للعنصر ${inputs['targetNodeId']??''}',
+          'setColor'=>'تغيير اللون للعنصر ${inputs['targetNodeId']??''}',
           _=>'كتلة غير معروفة: $type',
         };
         return Card(color:const Color(0xFF1E293B),child:ListTile(
           dense:true,
-          leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,_=>Icons.widgets_outlined},color:cyan),
+          leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
           subtitle:Text('كتلة ${entry.key+1} · onPressed',style:const TextStyle(color:Colors.white54,fontSize:10)),
           trailing:IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(node,entry.key),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
