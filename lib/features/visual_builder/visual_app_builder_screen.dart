@@ -497,7 +497,7 @@ button,input{font:inherit}img{display:block}
   String _swiftTreeNode(_Node n,{required List<_BuilderPage> exportPages}){
     final t=_swiftEsc(n.text), fg=_hex(n.color), bg=_hex(n.background);
     if(const {'column','row','container'}.contains(n.kind)){
-      final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا").foregroundColor(.secondary)' : n.children.map(_swiftTreeNode).join('\n        ');
+      final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا").foregroundColor(.secondary)' : n.children.map((child)=>_swiftTreeNode(child,exportPages:exportPages)).join('\n        ');
       final stack=n.kind=='row' ? 'HStack(alignment: .center, spacing: ${n.spacing}) { ${children} }' : 'VStack(alignment: .leading, spacing: ${n.spacing}) { ${children} }';
       if(n.kind=='container') return '${stack}.padding(${n.padding}).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "${bg}").opacity(0.10)).overlay(RoundedRectangle(cornerRadius: ${n.radius}).stroke(Color(hex: "#93C5FD"), style: StrokeStyle(lineWidth: 1, dash: [5, 3]))).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
       return '${stack}.padding(${n.padding})';
@@ -522,7 +522,7 @@ button,input{font:inherit}img{display:block}
     final fg='0xFF${n.color.toRadixString(16).substring(2).toUpperCase()}';
     final bg='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
     if(const {'column','row','container'}.contains(n.kind)){
-      final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا", color = Color(0xFF64748B))' : n.children.map(_composeTreeNode).join('\n');
+      final children=n.children.isEmpty ? 'Text("اسحب عنصراً هنا", color = Color(0xFF64748B))' : n.children.map((child)=>_composeTreeNode(child,exportPages:exportPages)).join('\n');
       final stack=n.kind=='row' ? 'Row(horizontalArrangement = Arrangement.spacedBy(${n.spacing}.dp), verticalAlignment = Alignment.CenterVertically) { ${children} }' : 'Column(verticalArrangement = Arrangement.spacedBy(${n.spacing}.dp), horizontalAlignment = Alignment.Start) { ${children} }';
       if(n.kind=='container') return 'Card(modifier = Modifier.fillMaxWidth().padding(${n.padding}.dp), shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color(${bg}).copy(alpha = 0.10f))) { ${stack} }';
       return stack;
@@ -531,7 +531,7 @@ button,input{font:inherit}img{display:block}
       case 'heading': return 'Text("${t}", modifier = Modifier.padding(${n.padding}.dp), style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color(${fg})))';
       case 'text': return 'Text("${t}", modifier = Modifier.padding(${n.padding}.dp), style = TextStyle(fontSize = ${n.size}.sp, color = Color(${fg})))';
       case 'button':
-        final destination=exportPages.where((page)=>page.id==n.actionTargetPageId).firstOrNull;
+        final destinations=exportPages.where((page)=>page.id==n.actionTargetPageId).toList();
         final action=destinations.isEmpty?'':'activeScreen = ${destinations.first.id}';
         return 'Button(onClick = { ${action} }, modifier = Modifier.padding(${n.padding}.dp)) { Text("${t}") }';
       case 'input': return 'OutlinedTextField(value = "", onValueChange = { }, label = { Text("${t}") })';
