@@ -120,9 +120,9 @@ class VisualBlockDartCompiler {
             out.add('${indent}$name(${inputs['arguments']?.toString() ?? ''});');
             break;
           case 'httpRequest':
-            final method = (inputs['method']?.toString() ?? 'GET').toUpperCase();
+            final method = (inputs['method']?.toString() ?? 'GET').toLowerCase();
             final url = inputs['url']?.toString() ?? '';
-            if (!const {'GET', 'POST', 'PUT', 'DELETE'}.contains(method)) {
+            if (!const {'get', 'post', 'put', 'delete'}.contains(method)) {
               diagnostics.add('طريقة HTTP غير مدعومة: $method');
               break;
             }
@@ -134,7 +134,7 @@ class VisualBlockDartCompiler {
             isAsync = true;
             final variable = identifier(inputs['responseVariable'] ?? 'response', 'response');
             final uri = 'Uri.parse(${quote(url)})';
-            if (method == 'GET' || method == 'DELETE') {
+            if (method == 'get' || method == 'delete') {
               out.add('${indent}final $variable = await http.$method($uri);');
             } else {
               out.add('${indent}final $variable = await http.$method($uri, body: ${quote(inputs['body'])});');
