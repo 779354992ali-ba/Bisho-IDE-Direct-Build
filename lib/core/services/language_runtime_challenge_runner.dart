@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'challenge_execution_validator.dart';
 import 'language_runtime_service.dart';
 
@@ -55,6 +57,24 @@ class LanguageRuntimeChallengeRunner {
   static String? runtimeIdFor(String language) =>
       _runtimes[language.trim().toLowerCase()]?.id;
 
+  String? _wrapSolution(String language, String source, String input) {
+    switch (language.trim().toLowerCase()) {
+      case 'dart':
+      case 'flutter':
+        final codePoints = input.runes.join(',');
+        return '$source\\nvoid main() {\\n'
+            '  print(solve(String.fromCharCodes([$codePoints])));\\n'
+            '}\\n';
+      case 'python':
+        return '$source\\nprint(solve(${jsonEncode(input)}))\\n';
+      case 'javascript':
+      case 'node':
+        return '$source\\nconsole.log(solve(${jsonEncode(input)}));\\n';
+      default:
+        return null;
+    }
+  }
+
   Future<ChallengeRunResult> call({
     required String language,
     required String source,
@@ -69,9 +89,17 @@ class LanguageRuntimeChallengeRunner {
       );
     }
     try {
+      final executableSource = _wrapSolution(language, source, input);
+      if (executableSource == null) {
+        return const ChallengeRunResult(
+          exitCode: -1,
+          stdout: '',
+          stderr: 'صيغة تحديات الإدخال مدعومة حالياً للغات Dart وPython وJavaScript فقط.',
+        );
+      }
       final result = await _execute(
         runtimeId: runtime.id,
-        source: source,
+        source: executableSource,
         fileName: 'main.${runtime.extension}',
       );
       final output = (result['output'] ?? result['stdout'] ?? '').toString();
