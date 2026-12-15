@@ -212,8 +212,43 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       selectedIds.clear();
     });
   }
+  Map<String,dynamic> _cloneVisualBlock(Map<String,dynamic> source){
+    final clone=Map<String,dynamic>.from(source);
+    clone['id']='block-${nextId++}';
+    final children=clone['children'];
+    if(children is List){
+      clone['children']=children.whereType<Map>().map((item)=>_cloneVisualBlock(Map<String,dynamic>.from(item))).toList();
+    }
+    final rawInputs=clone['inputs'];
+    if(rawInputs is Map){
+      final inputs=Map<String,dynamic>.from(rawInputs);
+      final elseBlocks=inputs['elseBlocks'];
+      if(elseBlocks is List){
+        inputs['elseBlocks']=elseBlocks.whereType<Map>().map((item)=>_cloneVisualBlock(Map<String,dynamic>.from(item))).toList();
+      }
+      final condition=inputs['condition'];
+      if(condition is Map){
+        inputs['condition']=_cloneVisualBlock(Map<String,dynamic>.from(condition));
+      }
+      clone['inputs']=inputs;
+    }
+    final next=clone['next'];
+    if(next is Map){clone['next']=_cloneVisualBlock(Map<String,dynamic>.from(next));}
+    return clone;
+  }
   _Node _cloneWithFreshIds(_Node source){
-    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:Map<String,String>.from(source.events))..actionTargetPageId=source.actionTargetPageId;
+    final events=<String,String>{};
+    for(final entry in source.events.entries){
+      if(entry.key.startsWith('__visualBlocks_')){
+        try{
+          final decoded=jsonDecode(entry.value);
+          if(decoded is List){
+            events[entry.key]=jsonEncode(decoded.whereType<Map>().map((item)=>_cloneVisualBlock(Map<String,dynamic>.from(item))).toList());
+          }else{events[entry.key]=entry.value;}
+        }catch(_){events[entry.key]=entry.value;}
+      }else{events[entry.key]=entry.value;}
+    }
+    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..actionTargetPageId=source.actionTargetPageId;
   }
   List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())).toList();
   _BuilderSnapshot _captureSnapshot(){
