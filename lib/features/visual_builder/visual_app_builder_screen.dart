@@ -1242,8 +1242,8 @@ class MainActivity : ComponentActivity() {
               padding:const EdgeInsetsDirectional.only(end:5),
               child:ChoiceChip(
                 label:Text(categories[i],style:const TextStyle(fontSize:10)),
-                selected:_paletteCategory==i,
-                onSelected:(_)=>setState(()=>_paletteCategory=i),
+                selected:_paletteCategory==i||(_paletteCategory<0&&i==0),
+                onSelected:(_)=>setState(()=>_paletteCategory=i==0?-1:i),
                 selectedColor:violet,
                 backgroundColor:const Color(0xFF24334A),
                 labelStyle:TextStyle(color:_paletteCategory==i?Colors.white:Colors.white70),
