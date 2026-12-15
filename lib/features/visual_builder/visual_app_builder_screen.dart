@@ -224,14 +224,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _snapshot();
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':''};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
-    if(const {'column','row','container'}.contains(kind)){n.height=kind=='container'?96:72;}
+    if(const {'column','row','container'}.contains(kind)){n.height=kind=='container'?120:72;}
     setState(() { nodes.add(n); selectedId=n.id; });
   }
   void _addChild(_Node parent,String kind){
     _snapshot();
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':''};
     final child=_addModel(kind,labels[kind]??'عنصر جديد');
-    if(const {'column','row','container'}.contains(kind)){child.height=kind=='container'?88:64;}
+    if(const {'column','row','container'}.contains(kind)){child.height=kind=='container'?112:64;}
     setState((){parent.children.add(child);selectedId=child.id;selectedIds.clear();});
   }
   void _delete(){if(selected==null)return;_snapshot();setState((){final ids=selectedIds.isNotEmpty?Set<int>.from(selectedIds):<int>{selectedId!};_removeNodeIds(nodes,ids);selectedIds.clear();final remaining=_walkNodes(nodes).toList();selectedId=remaining.isEmpty?null:remaining.last.id;});}
