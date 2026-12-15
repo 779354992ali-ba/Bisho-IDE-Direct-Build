@@ -160,10 +160,51 @@ class VisualBlockDartCompiler {
               out.add('${indent}final $variable = $prefsName.getString(${quote(keyValue)});');
             }
             break;
-          case 'setText':
-          case 'setColor':
+          case 'setText': {
+            final targetId = (inputs['targetNodeId'] as num?)?.toInt();
+            final text = inputs['text']?.toString();
+            if (targetId == null || text == null) {
+              diagnostics.add('كتلة تغيير النص تحتاج إلى عنصر مستهدف ونص جديد.');
+              break;
+            }
+            out.add('${indent}setState(() { _visualText[$targetId] = ${quote(text)}; });');
+            break;
+          }
+          case 'setColor': {
+            final targetId = (inputs['targetNodeId'] as num?)?.toInt();
+            final rawColor = inputs['color']?.toString().replaceFirst('#', '') ?? '';
+            final property = inputs['property']?.toString() ?? 'background';
+            if (targetId == null || !RegExp(r'^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})
+          default:
+            diagnostics.add('نوع كتلة غير معروف: ${type.isEmpty ? '(فارغ)' : type}.');
+        }
+      }
+      return out.join('\n');
+    }
+
+    return VisualBlockCompileResult(
+      code: compileList(blocks),
+      imports: Set.unmodifiable(imports),
+      isAsync: isAsync,
+      diagnostics: List.unmodifiable(diagnostics),
+    );
+  }
+}
+).hasMatch(rawColor)) {
+              diagnostics.add('كتلة تغيير اللون تحتاج إلى عنصر مستهدف ولون HEX صالح.');
+              break;
+            }
+            if (property != 'background' && property != 'text') {
+              diagnostics.add('خاصية اللون غير مدعومة: $property');
+              break;
+            }
+            final normalized = rawColor.length == 6 ? '0xFF$rawColor' : '0x$rawColor';
+            final mapName = property == 'text' ? '_visualTextColors' : '_visualBackgroundColors';
+            out.add('${indent}setState(() { $mapName[$targetId] = const Color($normalized); });');
+            break;
+          }
           case 'returnValue':
-            diagnostics.add('الكتلة $type تحتاج ربطاً بعنصر/حالة غير متاح في مولّد الواجهة الحالي.');
+            diagnostics.add('كتلة returnValue غير مدعومة داخل حدث واجهة.');
             break;
           default:
             diagnostics.add('نوع كتلة غير معروف: ${type.isEmpty ? '(فارغ)' : type}.');
