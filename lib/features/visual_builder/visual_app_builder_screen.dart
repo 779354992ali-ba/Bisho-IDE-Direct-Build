@@ -543,7 +543,7 @@ button,input{font:inherit}img{display:block}
   String _swiftCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
-      final inputState=page.nodes.where((n)=>n.kind=='input').map((n)=>'    @State private var input${n.id} = ""').join('\n');
+      final inputState=_walkNodes(page.nodes).where((n)=>n.kind=='input').map((n)=>'    @State private var input${n.id} = ""').join('\n');
       final body=page.nodes.map((n){
         if(const {'column','row','container'}.contains(n.kind)) return '            '+_swiftTreeNode(n,exportPages:all);
         final t=_swiftEsc(n.text), color=_hex(n.color), bg=_hex(n.background);
@@ -654,7 +654,7 @@ $screenCode
 
   String _composeCode(){
     final all=_exportPages();
-    final inputs=all.expand((page)=>page.nodes).where((n)=>n.kind=='input')
+    final inputs=all.expand((page)=>_walkNodes(page.nodes)).where((n)=>n.kind=='input')
       .map((n)=>'    var input${n.id} by remember { mutableStateOf("") }').join('\n');
     final branches=all.map((page){
       final body=page.nodes.map((n){
