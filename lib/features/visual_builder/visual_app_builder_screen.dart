@@ -1331,6 +1331,9 @@ class MainActivity : ComponentActivity() {
             child:const Text('أفلت عنصراً هنا',style:TextStyle(color:Color(0xFF2563EB),fontSize:10)),
           )]
         : children.map((child)=>_previewTreeNode(child)).toList();
+      if(n.kind=='card'&&n.text.trim().isNotEmpty){
+        rendered.insert(0,Text(n.text,style:TextStyle(color:Color(n.color),fontSize:n.size,fontFamily:n.fontFamily)));
+      }
       content=DragTarget<int>(
         onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,n),
         onAcceptWithDetails:(details)=>_moveExistingNodeInto(details.data,n),
