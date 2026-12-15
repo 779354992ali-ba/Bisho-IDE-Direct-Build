@@ -48,7 +48,9 @@ void main() {
     expect(result.isAsync, isTrue);
     expect(result.imports, contains("package:http/http.dart' as http"));
     expect(result.imports, contains('package:shared_preferences/shared_preferences.dart'));
-    expect(result.code, contains('await http.GET'));
+    expect(result.code, contains('await http.get'));
+    expect(result.code, contains('await prefs_save.setString'));
+    expect(result.code, contains('final prefs_read = await SharedPreferences.getInstance();'));
     expect(result.code, contains('SharedPreferences.getInstance'));
   });
 
