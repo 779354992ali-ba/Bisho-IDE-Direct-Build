@@ -1510,25 +1510,29 @@ class MainActivity : ComponentActivity() {
       type: type,
       properties: properties,
       children: node.children.map(_toAstNode).toList(),
-      events: node.events.entries
-          .where((entry)=>!entry.key.startsWith('__visualBlocks_'))
-          .map((entry) {
+      events: <String>{
+        ...node.events.keys.where((key)=>!key.startsWith('__visualBlocks_')),
+        ...node.events.keys
+            .where((key)=>key.startsWith('__visualBlocks_'))
+            .map((key)=>key.substring('__visualBlocks_'.length)),
+      }.map((eventName) {
         final blocks=<VisualAstBlock>[];
-        final rawBlocks=_visualBlocks(node,entry.key);
+        final rawBlocks=_visualBlocks(node,eventName);
         for(final raw in rawBlocks){
           try{blocks.add(VisualAstBlock.fromJson(Map<String,Object?>.from(raw)));}catch(_){}
         }
-        if(entry.value.trim().isNotEmpty){
+        final source=node.events[eventName]?.trim()??'';
+        if(source.isNotEmpty){
           blocks.add(VisualAstBlock(
-            id:'source-${node.id}-${entry.key}',
+            id:'source-${node.id}-$eventName',
             type:VisualAstBlockType.callFunction,
-            inputs:{'source':entry.value,'language':'dart'},
+            inputs:{'source':source,'language':'dart'},
           ));
         }
         return VisualAstEvent(
-          id:'event-${node.id}-${entry.key}',
-          name:entry.key,
-          trigger:entry.key,
+          id:'event-${node.id}-$eventName',
+          name:eventName,
+          trigger:eventName,
           blocks:blocks,
         );
       }).toList(),
