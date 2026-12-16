@@ -1375,6 +1375,7 @@ class MainActivity : ComponentActivity() {
         Padding(
           padding:const EdgeInsetsDirectional.only(end:7),
           child:LongPressDraggable<String>(
+            key:ValueKey('visual_builder_drag_$kind'),
             data:kind,
             feedback:Material(
               color:Colors.transparent,
@@ -2692,6 +2693,7 @@ class MainActivity : ComponentActivity() {
   String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');
 
   Widget _draggableBlockTool(String type, Widget child) => Draggable<String>(
+    key: ValueKey('visual_builder_logic_tool_$type'),
     data: type,
     feedback: Material(
       color: Colors.transparent,
