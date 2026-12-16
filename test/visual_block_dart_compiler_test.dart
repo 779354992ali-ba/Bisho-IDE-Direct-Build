@@ -25,6 +25,14 @@ void main() {
     expect(result.code, contains('VisualScreen2'));
   });
 
+  test('state-backed variables compile to setState updates', () {
+    final result=compiler.compile([
+      {'id':'state-counter','type':'setVariable','inputs':{'name':'counter','expression':'counter + 1','state':true}},
+    ],validScreenIds:{});
+    expect(result.isValid,isTrue);
+    expect(result.code,contains('setState(() { counter = counter + 1; });'));
+  });
+
   test('compiles bounded loops and rejects invalid loop bounds', () {
     final valid = compiler.compile([
       {'id': 'loop', 'type': 'loop', 'inputs': {'count': 4, 'index': 'i'},
