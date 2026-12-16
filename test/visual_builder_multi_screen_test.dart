@@ -63,12 +63,11 @@ void main() {
     // Confirm the block's configuration dialog explicitly; relying on the
     // last matching "إضافة" can tap a different control after layout changes.
     await tester.enterText(find.byType(TextFormField).last, 'تم بنجاح');
-    await tester.tap(find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.text('إضافة'),
-    ));
+    expect(find.byKey(const ValueKey('visual_builder_request_text_confirm')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
-    expect(find.text('رسالة: تم بنجاح'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('رسالة: تم بنجاح'), findsOneWidget);
 
     await tester.tap(find.text('الخصائص'));
     await tester.pumpAndSettle();
