@@ -62,7 +62,7 @@ void main() {
     expect(find.text('كتلة عرض رسالة'), findsOneWidget);
     // Confirm the block's configuration dialog explicitly; relying on the
     // last matching "إضافة" can tap a different control after layout changes.
-    await tester.enterText(find.byType(TextFormField).last, 'تم بنجاح');
+    await tester.enterText(find.byKey(const ValueKey('visual_builder_request_text_field')), 'تم بنجاح');
     expect(find.byKey(const ValueKey('visual_builder_request_text_confirm')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
@@ -848,7 +848,9 @@ void main() {
       // Close the pushed designer route before replacing the root MaterialApp
       // on the next target iteration. Leaving the route mounted corrupts the
       // test view/build scope and causes unrelated widget failures.
-      await tester.pageBack();
+      // This is a MaterialPageRoute, so pop the root Navigator directly.
+      // tester.pageBack() searches for a Cupertino back button and fails here.
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
     }
   });
