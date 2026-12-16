@@ -120,7 +120,7 @@ class VisualBlockDartCompiler {
           case 'setVariable':
             final name = identifier(inputs['name'] ?? block['value'], 'value');
             final value = inputs['expression']?.toString() ?? quote(inputs['value']);
-            output.add('${indent}var $name = $value;');
+            output.add('${indent}setState(() { $name = $value; });');
             break;
           case 'ifElse':
             final conditionBlock = inputs['condition'];
