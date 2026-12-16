@@ -7203,6 +7203,41 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  Widget buildWorkspaceModeSwitcher() {
+    Widget segment(String label,IconData icon,{required bool selected,required VoidCallback onTap}) {
+      return Expanded(
+        child:Padding(
+          padding:const EdgeInsets.symmetric(horizontal:2,vertical:3),
+          child:Material(
+            color:selected?const Color(0x330066FF):Colors.transparent,
+            borderRadius:BorderRadius.circular(9),
+            child:InkWell(
+              borderRadius:BorderRadius.circular(9),
+              onTap:onTap,
+              child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+                Icon(icon,size:15,color:selected?const Color(0xFF60A5FA):const Color(0xFF94A3B8)),
+                const SizedBox(width:4),
+                Flexible(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:10,fontWeight:selected?FontWeight.w800:FontWeight.w500,color:selected?Colors.white:const Color(0xFF94A3B8)))),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+    return Container(
+      height:38,
+      margin:const EdgeInsets.fromLTRB(9,5,9,5),
+      padding:const EdgeInsets.all(2),
+      decoration:BoxDecoration(color:const Color(0xFF0B1120),borderRadius:BorderRadius.circular(11),border:Border.all(color:const Color(0xFF26334D))),
+      child:Row(children:[
+        segment('محرر الأكواد',Icons.code_rounded,selected:true,onTap:(){ }),
+        segment('التصميم المرئي',Icons.dashboard_customize_rounded,selected:false,onTap:_openVisualAppBuilder),
+        segment('المعاينة',Icons.preview_rounded,selected:false,onTap:openFlutterPreview),
+        segment('الطرفية',Icons.terminal_rounded,selected:false,onTap:_showTerminalPanel),
+      ]),
+    );
+  }
+
   Widget buildTabBar() {
     return Container(
       height: 56,
@@ -7808,6 +7843,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ),
               ),
             if (!_editorFullScreen) ...[
+            buildWorkspaceModeSwitcher(),
             buildTabBar(),
             Container(
               padding: const EdgeInsets.symmetric(
