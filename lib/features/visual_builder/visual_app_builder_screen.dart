@@ -119,6 +119,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _isRecognizingImage=false;
   bool showGrid=true;
   int _paletteCategory=-1;
+  int _mobileWorkspaceTab=0;
   String screenTitle='شاشتي الجديدة';
   _Node? get selected { for (final n in _walkNodes(nodes)) { if (n.id == selectedId) return n; } return null; }
 
@@ -1243,7 +1244,7 @@ class MainActivity : ComponentActivity() {
     IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
     OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.code,size:16),label:const Text('توليد الكود'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:violet))),
   ]));
-  Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
+  Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:(){_add(kind);if(MediaQuery.sizeOf(context).width<760){setState(()=>_mobileWorkspaceTab=0);}},child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
       ('column',Icons.view_agenda,'عمود'),('row',Icons.view_week,'صف'),('container',Icons.crop_square,'حاوية'),('listView',Icons.list_alt,'قائمة'),('drawer',Icons.menu_open,'قائمة جانبية'),
@@ -2593,41 +2594,29 @@ class MainActivity : ComponentActivity() {
     ],
   );
 
-  Widget _mobileDesignerActions() => SafeArea(
-    top: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(8, 5, 8, 7),
-      child: Row(children: [
-        Expanded(child: _mobileAction(Icons.widgets_outlined, 'العناصر', () =>
-          _showMobileDesignerPanel('إضافة مكوّن', _palette()))),
-        const SizedBox(width: 7),
-        Expanded(child: _mobileAction(Icons.layers_outlined, 'الطبقات', () =>
-          _showMobileDesignerPanel('طبقات الشاشة', ListView.builder(
-            itemCount: nodes.length,
-            itemBuilder: (context, index) {
-              final node = nodes[index];
-              return ListTile(
-                dense: true,
-                leading: Icon(Icons.widgets_outlined, color: node.id == selectedId ? cyan : Colors.white54),
-                title: Text(node.text.isEmpty ? node.kind : node.text, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white)),
-                subtitle: Text(node.kind, style: const TextStyle(color: Colors.white54, fontSize: 10)),
-                selected: node.id == selectedId,
-                onTap: () {
-                  setState(() {
-                    selectedId = node.id;
-                    selectedIds.clear();
-                  });
-                  Navigator.pop(context);
-                },
-              );
-            },
-          )))),
-        const SizedBox(width: 7),
-        Expanded(child: _mobileAction(Icons.tune_rounded, 'الخصائص', () =>
-          _showMobileDesignerPanel('خصائص العنصر', _properties()))),
-      ]),
-    ),
+  Widget _mobileWorkspaceBody(){
+    switch(_mobileWorkspaceTab){
+      case 1:return _palette();
+      case 2:
+        final node=selected;
+        return node==null?_panel(const Center(child:Text('اختر عنصراً من تبويب التصميم لربط الأحداث به.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70)))):_panel(_eventEditor(node));
+      case 3:return _properties();
+      default:return _canvas();
+    }
+  }
+
+  Widget _mobileWorkspaceNavigation()=>NavigationBar(
+    height:66,
+    backgroundColor:const Color(0xFF111827),
+    indicatorColor:violet.withValues(alpha:.24),
+    selectedIndex:_mobileWorkspaceTab,
+    onDestinationSelected:(index)=>setState(()=>_mobileWorkspaceTab=index),
+    destinations:const [
+      NavigationDestination(icon:Icon(Icons.phone_iphone_outlined),selectedIcon:Icon(Icons.phone_iphone),label:'التصميم'),
+      NavigationDestination(icon:Icon(Icons.widgets_outlined),selectedIcon:Icon(Icons.widgets),label:'العناصر'),
+      NavigationDestination(icon:Icon(Icons.account_tree_outlined),selectedIcon:Icon(Icons.account_tree),label:'المنطق'),
+      NavigationDestination(icon:Icon(Icons.tune_outlined),selectedIcon:Icon(Icons.tune),label:'الخصائص'),
+    ],
   );
 
   Widget _mobileAction(IconData icon, String label, VoidCallback onPressed) =>
@@ -2643,7 +2632,7 @@ class MainActivity : ComponentActivity() {
       ),
     );
 
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[if(wide)_top() else _mobileDesignerTopBar(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[Expanded(child:_canvas()),_mobilePropertyBar(),const SizedBox(height:5),_mobileDesignerActions()]))]);})))));
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Padding(padding:const EdgeInsets.all(9),child:Column(children:[if(wide)_top() else _mobileDesignerTopBar(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):_mobileWorkspaceBody()),if(!wide)Padding(padding:const EdgeInsets.only(top:7),child:_mobileWorkspaceNavigation())]));}))));
 }
 
 class _GridPainter extends CustomPainter{
