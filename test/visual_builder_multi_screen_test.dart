@@ -33,7 +33,7 @@ void main() {
     await tester.tap(find.text('العناصر'));
     await tester.pumpAndSettle();
     expect(find.text('Layouts'), findsOneWidget);
-    await tester.tap(find.text('زر').last);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('التصميم'));
@@ -65,7 +65,7 @@ void main() {
     ));
     await tester.tap(find.text('العناصر'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('زر').last);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
@@ -109,7 +109,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
     await tester.tap(find.text('العناصر'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('زر').last);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
@@ -118,8 +118,8 @@ void main() {
     await tester.tap(find.text('المنطق'));
     await tester.pumpAndSettle();
 
-    final messageTool = find.byWidgetPredicate(
-      (widget) => widget is Draggable<String> && widget.data == 'showMessage',
+    final messageTool = find.byKey(
+      const ValueKey('visual_builder_logic_tool_showMessage'),
     );
     final blockDropZone = find.byKey(const ValueKey('visual_builder_logic_drop_zone'));
     expect(messageTool, findsOneWidget);
@@ -878,7 +878,7 @@ void main() {
       await tester.tap(find.text('فتح المصمم'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('حاوية').first);
+      await tester.tap(find.byKey(const ValueKey('visual_builder_add_container')));
       await tester.pumpAndSettle();
 
       final containerNode = find.byWidgetPredicate((widget) =>
@@ -890,10 +890,7 @@ void main() {
 
       // Palette labels are tap targets; dragging is intentionally isolated
       // to the dedicated handle so a tap can never be consumed by a drag recognizer.
-      final dragHandle = find.ancestor(
-        of: find.byTooltip('اسحب لإضافة نص'),
-        matching: find.byType(LongPressDraggable<String>),
-      );
+      final dragHandle = find.byKey(const ValueKey('visual_builder_drag_text'));
       final gesture = await tester.startGesture(tester.getCenter(dragHandle));
       await tester.pump(const Duration(milliseconds: 600));
       await gesture.moveTo(containerCenter);
