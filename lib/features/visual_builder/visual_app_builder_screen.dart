@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1357,6 +1358,93 @@ class MainActivity : ComponentActivity() {
     } catch(error) {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر عرض الكود: $error')));
     }
+  }
+
+
+  bool _validVariableName(String value)=>RegExp('^[A-Za-z_][A-Za-z0-9_]*').hasMatch(value)&&value.isNotEmpty;
+  Future<void> _createVariable() async {
+    final name=await _requestText(title:'متغير جديد',initialValue:'userName',label:'اسم المتغير',confirmLabel:'التالي');
+    if(!mounted||name==null||!_validVariableName(name)||variables.any((item)=>item.name==name)){
+      if(mounted&&name!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));
+      return;
+    }
+    final type=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,value),child:Text(value))]));
+    if(!mounted||type==null)return;
+    final initial=type=='String'?'أحمد':type=='int'?'0':'false';
+    final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
+    if(!mounted||value==null)return;
+    if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
+    _snapshot();setState(()=>variables.add(_VisualVariable(name,type,value)));
+  }
+  Future<void> _editVariable(_VisualVariable variable) async {
+    final name=await _requestText(title:'تعديل المتغير',initialValue:variable.name,label:'اسم المتغير',confirmLabel:'التالي');
+    if(!mounted||name==null||!_validVariableName(name)||variables.any((item)=>!identical(item,variable)&&item.name==name))return;
+    final value=await _requestText(title:'قيمة المتغير',initialValue:variable.value,label:variable.type,confirmLabel:'حفظ');
+    if(!mounted||value==null)return;
+    if((variable.type=='int'&&int.tryParse(value)==null)||(variable.type=='bool'&&!const ['true','false'].contains(value.toLowerCase())))return;
+    _snapshot();setState((){variable.name=name;variable.value=value;});
+  }
+  void _deleteVariable(_VisualVariable variable){
+    _snapshot();setState((){
+      variables.remove(variable);
+      for(final node in _walkNodes(nodes)){if(node.textVariable==variable.name)node.textVariable=null;if(node.visibilityVariable==variable.name)node.visibilityVariable=null;}
+      _syncActivePage();
+    });
+  }
+  Future<void> _appendVariableAction(_VisualVariable variable) async {
+    final node=selected;
+    if(node==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أولاً لربط الحدث به.')));return;}
+    final fallback=variable.type=='int'?'\u0024{variable.name} + 1':variable.type=='bool'?'!\u0024{variable.name}' : "'\u0024{variable.value}'";
+    final expression=await _requestText(title:'تعديل المتغير من الحدث',initialValue:fallback,label:'تعبير Dart',confirmLabel:'إضافة');
+    if(!mounted||expression==null||expression.trim().isEmpty)return;
+    _commitVisualBlock(pageId:activePageId,nodeId:node.id,eventName:_activeEventName,block:{'id':'variable-\u0024{node.id}-\u0024{DateTime.now().microsecondsSinceEpoch}','type':'setVariable','inputs':{'name':variable.name,'expression':expression.trim()}});
+  }
+  Future<void> _showVariablesManager() async {
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:bg,useSafeArea:true,builder:(sheetContext)=>StatefulBuilder(builder:(context,refresh)=>SizedBox(
+      height:MediaQuery.sizeOf(context).height*.68,
+      child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+        Row(children:[const Expanded(child:Text('المتغيرات والحالة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:16))),IconButton(onPressed:()=>Navigator.pop(sheetContext),icon:const Icon(Icons.close,color:Colors.white70))]),
+        const Text('String · int · bool — الحالة تُولد داخل StatefulWidget.',style:TextStyle(color:Colors.white54,fontSize:11)),
+        Align(alignment:AlignmentDirectional.centerEnd,child:FilledButton.icon(onPressed:()async{await _createVariable();refresh((){});},icon:const Icon(Icons.add),label:const Text('متغير جديد'))),
+        Expanded(child:variables.isEmpty?const Center(child:Text('لا توجد متغيرات بعد.',style:TextStyle(color:Colors.white54))):ListView.builder(itemCount:variables.length,itemBuilder:(context,index){
+          final variable=variables[index];
+          return ListTile(dense:true,title:Text(variable.name,style:const TextStyle(color:Colors.white)),subtitle:Text('\u0024{variable.type} = \u0024{variable.value}',style:const TextStyle(color:Colors.white60)),leading:Icon(variable.type=='bool'?Icons.toggle_on:variable.type=='int'?Icons.numbers:Icons.text_fields,color:cyan),trailing:Wrap(children:[
+            IconButton(tooltip:'إضافة حدث',onPressed:()=>_appendVariableAction(variable),icon:const Icon(Icons.bolt,color:cyan)),
+            IconButton(tooltip:'تعديل',onPressed:()async{await _editVariable(variable);refresh((){});},icon:const Icon(Icons.edit,color:Colors.white70)),
+            IconButton(tooltip:'حذف',onPressed:(){_deleteVariable(variable);refresh((){});},icon:const Icon(Icons.delete,color:Colors.redAccent)),
+          ]));
+        })),
+      ])),
+    )));
+  }
+  void _insertReadyTemplate(String key){
+    final specs=switch(key){
+      'login'=><(String,String)>[('heading','تسجيل الدخول'),('input','البريد الإلكتروني'),('input','كلمة المرور'),('button','دخول')],
+      'product'=><(String,String)>[('image',''),('heading','اسم المنتج'),('text','وصف المنتج والسعر'),('button','أضف إلى السلة')],
+      'navigation'=><(String,String)>[('nav','الرئيسية|بحث|المفضلة|حسابي')],
+      _=><(String,String)>[('heading','مرحباً، أحمد'),('text','مصمم واجهات ومطور تطبيقات'),('button','تعديل الملف')],
+    };
+    _snapshot();final parent=_addModel('column',key=='login'?'نموذج تسجيل دخول':key=='product'?'بطاقة منتج':key=='navigation'?'شريط تنقل سفلي':'ترويسة ملف شخصي');parent.padding=14;
+    for(final spec in specs){final child=_addModel(spec.$1,spec.$2);if(spec.$1=='image')child.height=110;parent.children.add(child);}
+    setState((){nodes.add(parent);selectedId=parent.id;selectedIds.clear();_syncActivePage();});
+  }
+  Future<void> _showIconPicker() async {
+    const choices=<String,IconData>{'home':Icons.home,'person':Icons.person,'search':Icons.search,'settings':Icons.settings,'favorite':Icons.favorite,'shopping_cart':Icons.shopping_cart,'menu':Icons.menu,'star':Icons.star,'email':Icons.email,'lock':Icons.lock,'visibility':Icons.visibility,'phone':Icons.phone,'add':Icons.add,'delete':Icons.delete,'edit':Icons.edit,'notifications':Icons.notifications,'camera_alt':Icons.camera_alt,'image':Icons.image,'check':Icons.check,'arrow_back':Icons.arrow_back,'cupertino_home':CupertinoIcons.home,'cupertino_person':CupertinoIcons.person,'cupertino_search':CupertinoIcons.search,'cupertino_heart':CupertinoIcons.heart,'cupertino_settings':CupertinoIcons.settings};
+    String query='';
+    final chosen=await showDialog<String>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(context,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('الأيقونات والصور',style:TextStyle(color:Colors.white)),content:SizedBox(width:420,height:MediaQuery.sizeOf(context).height*.55,child:Column(children:[
+      TextField(onChanged:(value)=>refresh(()=>query=value),style:const TextStyle(color:Colors.white),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'ابحث عن Material أو Cupertino')),
+      Expanded(child:Builder(builder:(context){final names=choices.keys.where((name)=>name.contains(query.toLowerCase())).toList();return GridView.builder(gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4),itemCount:names.length,itemBuilder:(context,index){final name=names[index];return InkWell(onTap:()=>Navigator.pop(dialogContext,name),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(choices[name],color:cyan),Text(name,style:const TextStyle(color:Colors.white70,fontSize:9))]));};})),
+    ])),actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء'))])));
+    if(!mounted||chosen==null||selected==null)return;
+    _snapshot();setState((){selected!.iconName=chosen;selected!.events['__boundIcon']='true';});
+  }
+  Future<void> _pickImageForSelected() async {
+    final node=selected;if(node==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أولاً.')));return;}
+    final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
+    if(!mounted||result==null||result.files.isEmpty)return;
+    final bytes=result.files.first.bytes;if(bytes==null||bytes.isEmpty||bytes.length>3*1024*1024)return;
+    final ext=result.files.first.extension?.toLowerCase()??'png';final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':'png';
+    _snapshot();setState(()=>node.assetImage='data:image/$mime;base64,\u0024{base64Encode(bytes)}');_syncActivePage();
   }
 
   Widget _ideModeSwitcher()=>Container(
