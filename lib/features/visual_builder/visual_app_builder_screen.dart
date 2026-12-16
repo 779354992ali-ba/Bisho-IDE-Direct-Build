@@ -1347,9 +1347,17 @@ class MainActivity : ComponentActivity() {
       3=>const {'listView','nav'}.contains(kind),
       _=>const {'card','button','input','icon'}.contains(kind),
     };
+    // Keep the most-used control at the top of the phone palette so it
+    // is immediately reachable without scrolling the compact workspace.
+    final orderedItems=MediaQuery.sizeOf(context).width<760
+        ? <(String,IconData,String)>[
+            ...items.where((item)=>item.$1=='button'),
+            ...items.where((item)=>item.$1!='button'),
+          ]
+        : items;
     final visibleItems=_paletteCategory<0
-        ?items
-        :items.where((item)=>belongsToCategory(item.$1,_paletteCategory)).toList();
+        ?orderedItems
+        :orderedItems.where((item)=>belongsToCategory(item.$1,_paletteCategory)).toList();
     if(horizontal){
       return _panel(
         SingleChildScrollView(
