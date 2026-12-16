@@ -127,6 +127,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool showGrid=true;
   int _paletteCategory=-1;
   int _mobileWorkspaceTab=0;
+  int _mobileInspectorTab=0;
+  bool _mobileInspectorExpanded=true;
   double _canvasZoom=1;
   Timer? _sourceSyncTimer;
   bool _sourceSyncPending=false;
@@ -2956,11 +2958,71 @@ class MainActivity : ComponentActivity() {
       default:return Column(
         children:[
           Expanded(child:_canvas()),
-          const SizedBox(height:7),
-          _mobilePropertyBar(),
+          const SizedBox(height:6),
+          _mobileInspector(),
         ],
       );
     }
+  }
+
+  Widget _mobileInspector(){
+    final node=selected;
+    return AnimatedContainer(
+      duration:const Duration(milliseconds:180),
+      curve:Curves.easeOut,
+      height:_mobileInspectorExpanded?204:43,
+      decoration:BoxDecoration(
+        color:panel,
+        borderRadius:BorderRadius.circular(13),
+        border:Border.all(color:const Color(0x2638BDF8)),
+      ),
+      clipBehavior:Clip.antiAlias,
+      child:Column(children:[
+        SizedBox(
+          height:42,
+          child:Row(children:[
+            const SizedBox(width:10),
+            const Expanded(child:Text('لوحة الفحص',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:11))),
+            if(_mobileInspectorExpanded) ...[
+              for(final item in const [(0,'الخصائص',Icons.tune),(1,'الطبقات',Icons.layers),(2,'الأحداث',Icons.bolt)])
+                Padding(
+                  padding:const EdgeInsetsDirectional.only(start:3),
+                  child:TextButton(
+                    key:ValueKey('visual_builder_inspector_tab_${item.$1}'),
+                    onPressed:()=>setState(()=>_mobileInspectorTab=item.$1),
+                    style:TextButton.styleFrom(
+                      foregroundColor:_mobileInspectorTab==item.$1?cyan:Colors.white60,
+                      padding:const EdgeInsets.symmetric(horizontal:7),
+                      minimumSize:const Size(0,30),
+                      visualDensity:VisualDensity.compact,
+                    ),
+                    child:Text(item.$2,style:const TextStyle(fontSize:9)),
+                  ),
+                ),
+            ],
+            IconButton(
+              key:const ValueKey('visual_builder_inspector_toggle'),
+              tooltip:_mobileInspectorExpanded?'طي لوحة الفحص':'فتح لوحة الفحص',
+              onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),
+              icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:20),
+            ),
+          ]),
+        ),
+        if(_mobileInspectorExpanded)
+          Expanded(
+            child:Padding(
+              padding:const EdgeInsets.fromLTRB(5,0,5,5),
+              child:switch(_mobileInspectorTab){
+                1=>_layerTree(),
+                2=>node==null
+                  ?_panel(const Center(child:Text('اختر عنصراً لإضافة حدث.',style:TextStyle(color:Colors.white60,fontSize:10))))
+                  :_panel(_eventEditor(node)),
+                _=>_properties(),
+              },
+            ),
+          ),
+      ]),
+    );
   }
 
   Widget _mobileWorkspaceNavigation()=>Container(
@@ -2973,9 +3035,9 @@ class MainActivity : ComponentActivity() {
     ),
     child:Row(children:[
       for(final item in const [
-        (0,'التصميم',Icons.dashboard_customize_outlined),
-        (2,'المنطق',Icons.account_tree_outlined),
-        (1,'العناصر',Icons.widgets_outlined),
+        (0,'واجهة',Icons.dashboard_customize_outlined),
+        (2,'أحداث',Icons.account_tree_outlined),
+        (1,'مكونات',Icons.widgets_outlined),
         (3,'الخصائص',Icons.tune_outlined),
         (4,'الطبقات',Icons.layers_outlined),
       ])
