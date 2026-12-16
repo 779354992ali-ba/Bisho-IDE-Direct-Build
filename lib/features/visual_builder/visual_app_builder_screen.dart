@@ -384,6 +384,46 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _addChild(parentId,kind);
   }
   void _delete(){if(selected==null)return;_snapshot();setState((){final ids=selectedIds.isNotEmpty?Set<int>.from(selectedIds):<int>{selectedId!};_removeNodeIds(nodes,ids);selectedIds.clear();final remaining=_walkNodes(nodes).toList();selectedId=remaining.isEmpty?null:remaining.last.id;});}
+  void _wrapSelected(String wrapper){
+    final node=selected;
+    if(node==null)return;
+    final siblings=_siblingsForNode(node.id);
+    if(siblings==null)return;
+    final index=siblings.indexWhere((item)=>item.id==node.id);
+    if(index<0)return;
+    _snapshot();
+    final kind=switch(wrapper){'Row'=>'row','Column'=>'column',_=>'container'};
+    final parent=_addModel(kind,'');
+    parent.padding=wrapper=='Padding'?16:wrapper=='Container'?12:0;
+    parent.alignment=wrapper=='Center'?'center':'stretch';
+    parent.children.add(node);
+    setState((){siblings[index]=parent;selectedId=parent.id;selectedIds.clear();_syncActivePage();});
+  }
+  Future<void> _editInlineText(_Node node) async {
+    if(!const {'heading','text','button','card'}.contains(node.kind))return;
+    final value=await _requestText(title:'تعديل مباشر',initialValue:node.text,label:'النص',confirmLabel:'حفظ');
+    if(!mounted||value==null||value==node.text)return;
+    _snapshot();setState(()=>node.text=value);_syncActivePage();
+  }
+  Widget _canvasContextPill(_Node node){
+    final siblings=_siblingsForNode(node.id)??nodes;
+    final index=siblings.indexWhere((item)=>item.id==node.id);
+    return Material(color:const Color(0xFF17243A),elevation:5,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),child:Row(mainAxisSize:MainAxisSize.min,children:[
+      PopupMenuButton<String>(tooltip:'تغليف بـ',icon:const Icon(Icons.wrap_text,color:Color(0xFF60A5FA),size:17),padding:EdgeInsets.zero,onSelected:_wrapSelected,itemBuilder:(_)=>const [PopupMenuItem(value:'Container',child:Text('Container')),PopupMenuItem(value:'Padding',child:Text('Padding')),PopupMenuItem(value:'Center',child:Text('Center')),PopupMenuItem(value:'Row',child:Text('Row')),PopupMenuItem(value:'Column',child:Text('Column')),PopupMenuItem(value:'Expanded',child:Text('Expanded'))]),
+      IconButton(tooltip:'تحريك لأعلى',onPressed:index>0?()=>_move(-1):null,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white,size:17)),
+      IconButton(tooltip:'تحريك لأسفل',onPressed:index>=0&&index<siblings.length-1?()=>_move(1):null,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white,size:17)),
+      IconButton(tooltip:'تكرار',onPressed:_duplicateSelected,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.copy,color:Colors.white,size:15)),
+      IconButton(tooltip:'حذف',onPressed:_delete,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:15)),
+      if(const {'heading','text','button','card'}.contains(node.kind))IconButton(tooltip:'تعديل مباشر',onPressed:()=>_editInlineText(node),constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.edit,color:Colors.white,size:15)),
+    ])));
+  }
+  Widget _canvasMicroToolbar()=>Container(height:34,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+    IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.undo,color:Colors.white70,size:17)),
+    IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.redo,color:Colors.white70,size:17)),
+    IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
+    PopupMenuButton<int>(tooltip:'مقاس الشاشة',padding:EdgeInsets.zero,icon:const Icon(Icons.devices_outlined,color:Colors.white70,size:18),initialValue:devicePreset,onSelected:(value)=>setState(()=>devicePreset=value),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('Mobile Small · 360px')),PopupMenuItem(value:1,child:Text('Mobile Standard · 412px')),PopupMenuItem(value:2,child:Text('Tablet · 768px'))]),
+    IconButton(tooltip:'معاينة الكود',onPressed:_showGeneratedCode,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.code,color:cyan,size:18)),
+  ]));
   void _move(int delta){if(selectedId==null)return;final siblings=_siblingsForNode(selectedId!);if(siblings==null)return;final i=siblings.indexWhere((node)=>node.id==selectedId);if(i<0||i+delta<0||i+delta>=siblings.length)return;_snapshot();setState((){final node=siblings.removeAt(i);siblings.insert(i+delta,node);});}
   String get language=>const ['Dart','HTML','JavaScript','Vue','Swift','Kotlin'][target.clamp(0,5).toInt()];
   String get fileName=>const ['lib/main.dart','index.html','src/App.jsx','src/App.vue','Sources/VisualApp/VisualScreen.swift','app/src/main/java/com/example/visualapp/VisualScreen.kt'][target.clamp(0,5).toInt()];
