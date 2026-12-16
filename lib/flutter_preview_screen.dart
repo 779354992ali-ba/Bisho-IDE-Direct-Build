@@ -34,6 +34,7 @@ class FlutterPreviewScreen extends StatefulWidget {
   final String projectName;
   final String? projectUri;
   final bool autoRunAndroid;
+  final bool autoBuild;
   final SafFileService safFiles;
   final Future<void> Function() onPickProject;
   final String? Function() projectUriProvider;
@@ -44,6 +45,7 @@ class FlutterPreviewScreen extends StatefulWidget {
     this.projectName = 'لا يوجد مشروع',
     required this.projectUri,
     this.autoRunAndroid = false,
+    this.autoBuild = false,
     required this.safFiles,
     required this.onPickProject,
     required this.projectUriProvider,
@@ -201,18 +203,17 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     _projectUri = widget.projectUri;
     _projectName = widget.projectName;
     _repoController.text = _projectName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
-    if (widget.autoRunAndroid) {
-      // A project-level Run request targets the native Android app. Wait for
-      // both project validation and the verified local build environment
-      // before starting the APK build/install flow.
+    if (widget.autoRunAndroid || widget.autoBuild) {
+      // Run installs the app after a successful build; Build APK only creates
+      // the APK and leaves installation to the user.
       Future.wait<void>([
         _checkProject(),
         _inspectLocalBuildEnvironment(),
       ]).then((_) {
-        if (mounted) _startLocalBuild(installAfterBuild: true);
+        if (mounted) _startLocalBuild(installAfterBuild: widget.autoRunAndroid);
       }).catchError((Object error) {
         if (mounted) {
-          _showMessage('تعذر تجهيز تشغيل Flutter على Android: $error');
+          _showMessage('تعذر تجهيز البناء المحلي: $error');
         }
       });
     } else {
