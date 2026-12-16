@@ -182,7 +182,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     target=widget.initialTarget.clamp(0,5);
     nodes.addAll([_addModel('heading','مرحباً بك 👋',size:24),_addModel('text','سجّل الدخول إلى حسابك للمتابعة',color:0xFF64748B,size:13),_addModel('input','البريد الإلكتروني'),_addModel('input','كلمة المرور'),_addModel('button','ابدأ الآن',color:0xFFFFFFFF),_addModel('text','ليس لديك حساب؟ أنشئ حساباً',color:0xFF2563EB,size:11)]);
     for(final node in nodes){node.padding=6;node.spacing=3;}
-    selectedId=nodes.first.id;
+    selectedId=null;
     pages.add(_BuilderPage(nextPageId++,screenTitle,nodes.map((n)=>n.copy()).toList()));
     final template=widget.initialTemplateKey;
     if(template!=null){_applyTemplate(template);undoStack.clear();redoStack.clear();}
@@ -436,7 +436,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       PopupMenuButton<String>(tooltip:'تغليف بـ',icon:const Icon(Icons.wrap_text,color:Color(0xFF60A5FA),size:17),padding:EdgeInsets.zero,onSelected:_wrapSelected,itemBuilder:(_)=>const [PopupMenuItem(value:'Container',child:Text('Container')),PopupMenuItem(value:'Padding',child:Text('Padding')),PopupMenuItem(value:'Center',child:Text('Center')),PopupMenuItem(value:'Row',child:Text('Row')),PopupMenuItem(value:'Column',child:Text('Column')),PopupMenuItem(value:'Expanded',child:Text('Expanded'))]),
       IconButton(tooltip:'تحريك لأعلى',onPressed:index>0?()=>_move(-1):null,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white,size:17)),
       IconButton(tooltip:'تحريك لأسفل',onPressed:index>=0&&index<siblings.length-1?()=>_move(1):null,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white,size:17)),
-      IconButton(tooltip:'تكرار',onPressed:_duplicateSelected,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.copy,color:Colors.white,size:15)),
+      IconButton(tooltip:'تكرار العنصر المحدد',onPressed:_duplicateSelected,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.copy,color:Colors.white,size:15)),
       IconButton(tooltip:'حذف',onPressed:_delete,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:15)),
       if(const {'heading','text','button','card'}.contains(node.kind))IconButton(tooltip:'تعديل مباشر',onPressed:()=>_editInlineText(node),constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.edit,color:Colors.white,size:15)),
     ]))));
@@ -2021,6 +2021,7 @@ class MainActivity : ComponentActivity() {
       if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
       Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ReorderableListView(
         padding:const EdgeInsets.fromLTRB(8,4,8,6),
+        cacheExtent:1000,
         buildDefaultDragHandles:false,
         onReorder:(oldIndex,newIndex){
           if(newIndex>oldIndex)newIndex--;
@@ -3001,7 +3002,7 @@ class MainActivity : ComponentActivity() {
   }
   String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');
 
-  Widget _draggableBlockTool(String type, Widget child) => Draggable<String>(
+  Widget _draggableBlockTool(String type, Widget child) => LongPressDraggable<String>(
     key: ValueKey('visual_builder_logic_tool_$type'),
     data: type,
     feedback: Material(
@@ -3184,7 +3185,7 @@ class MainActivity : ComponentActivity() {
     final all=_walkNodes(nodes).toList();
     if(all.isEmpty)return _panel(const Center(child:Text('لا توجد عناصر في هذه الشاشة',style:TextStyle(color:Colors.white54))));
     return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('طبقات الشاشة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      const Text('عناصر الشاشة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
       const SizedBox(height:7),
       Expanded(child:ListView.builder(
         key:const ValueKey('visual_builder_layer_tree_list'),
@@ -3426,13 +3427,14 @@ class MainActivity : ComponentActivity() {
           if(_mobileInspectorExpanded)KeyedSubtree(key:const ValueKey('visual_builder_mobile_tab_2'),child:TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:node==null?null:()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8)))),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
-        if(_mobileInspectorExpanded)Expanded(child:GridView.count(
-          crossAxisCount:3,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
-          mainAxisSpacing:2,crossAxisSpacing:3,childAspectRatio:5.0,
+        if(_mobileInspectorExpanded)if(selectedIds.length>1)_groupTools(),
+        if(selectedIds.length<=1)Expanded(child:GridView(
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:24,mainAxisSpacing:2,crossAxisSpacing:3),
+          shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
           children:[
             action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
             action('الارتفاع',Icons.height,()=>_editCompactNumber('الارتفاع',node!.height,(v)=>node.height=v)),
-            action('المحاذاة',Icons.align_horizontal_center,()=>_showMobileDesignerPanel('محاذاة العنصر',Wrap(spacing:5,children:[for(final item in const [('بداية','start'),('توسيط','center'),('نهاية','end'),('تمدد','stretch')])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1,style:const TextStyle(fontSize:10)))]))),
+            action('المحاذاة',Icons.align_horizontal_center,()=>_showMobileDesignerPanel('محاذاة العنصر',Wrap(spacing:5,children:[for(final item in const [('بداية','start'),('توسيط','center'),('نهاية','end'),('تمدد بعرض المساحة','stretch')])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1,style:const TextStyle(fontSize:10)))]))),
             action('الحشو',Icons.padding,()=>_editCompactNumber('الحشو',node!.padding,(v)=>node.padding=v)),
             action('الهامش',Icons.space_bar,()=>_editCompactNumber('الهامش',node!.spacing,(v)=>node.spacing=v)),
             action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',_colors((v)=>setState(()=>node!.color=v),node!.color))),
