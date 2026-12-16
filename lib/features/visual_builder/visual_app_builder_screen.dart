@@ -323,19 +323,28 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     undoStack.add(_captureSnapshot());
     _restore(redoStack.removeLast());
   }
-  void _add(String kind){
+  void _addFromPalette(String kind,bool compact){
     _snapshot();
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
     if(const {'column','row','container','listView','drawer'}.contains(kind)){n.height=kind=='container'?120:kind=='drawer'?180:72;}
-    setState(() { nodes.add(n); selectedId=n.id; });
+    setState(() {
+      nodes.add(n);
+      selectedId=n.id;
+      selectedIds.clear();
+      if(compact)_mobileWorkspaceTab=0;
+      _syncActivePage();
+    });
+  }
+  void _add(String kind){
+    _addFromPalette(kind,MediaQuery.sizeOf(context).width<760);
   }
   void _addChild(_Node parent,String kind){
     _snapshot();
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
     final child=_addModel(kind,labels[kind]??'عنصر جديد');
     if(const {'column','row','container','listView','drawer'}.contains(kind)){child.height=kind=='container'?112:kind=='drawer'?160:64;}
-    setState((){parent.children.add(child);selectedId=child.id;selectedIds.clear();});
+    setState((){parent.children.add(child);selectedId=child.id;selectedIds.clear();_syncActivePage();});
   }
   void _delete(){if(selected==null)return;_snapshot();setState((){final ids=selectedIds.isNotEmpty?Set<int>.from(selectedIds):<int>{selectedId!};_removeNodeIds(nodes,ids);selectedIds.clear();final remaining=_walkNodes(nodes).toList();selectedId=remaining.isEmpty?null:remaining.last.id;});}
   void _move(int delta){if(selectedId==null)return;final siblings=_siblingsForNode(selectedId!);if(siblings==null)return;final i=siblings.indexWhere((node)=>node.id==selectedId);if(i<0||i+delta<0||i+delta>=siblings.length)return;_snapshot();setState((){final node=siblings.removeAt(i);siblings.insert(i+delta,node);});}
@@ -1348,10 +1357,7 @@ class MainActivity : ComponentActivity() {
             child:InkWell(
               key:ValueKey('visual_builder_add_$kind'),
               borderRadius:BorderRadius.circular(10),
-              onTap:(){
-                _add(kind);
-                if(compact)setState(()=>_mobileWorkspaceTab=0);
-              },
+              onTap:()=>_addFromPalette(kind,compact),
               child:Padding(
                 padding:const EdgeInsetsDirectional.fromSTEB(9,11,5,11),
                 child:Row(children:[
