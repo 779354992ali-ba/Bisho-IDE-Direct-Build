@@ -157,7 +157,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         ),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
-          FilledButton(onPressed:()=>Navigator.pop(dialogContext,value.trim()),child:Text(confirmLabel)),
+          FilledButton(key:const ValueKey('visual_builder_request_text_confirm'),onPressed:()=>Navigator.pop(dialogContext,value.trim()),child:Text(confirmLabel)),
         ],
       ),
     );
