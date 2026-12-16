@@ -2532,8 +2532,11 @@ class MainActivity : ComponentActivity() {
 
   Widget _eventEditor(_Node node)=>StatefulBuilder(
     builder:(context,refresh){
+      // The bottom sheet may outlive the node instance captured when it opened.
+      // Resolve the latest node by its stable id whenever the editor rebuilds.
+      final editorNode=_findNodeById(node.id)??node;
       Future<void> addBlock(String type)=>_addVisualBlock(
-        node,type,eventName:_activeEventName,onCommitted:()=>refresh((){}),
+        editorNode,type,eventName:_activeEventName,onCommitted:()=>refresh((){}),
       );
       return ListView(
     padding:const EdgeInsets.all(8),
@@ -2576,12 +2579,12 @@ class MainActivity : ComponentActivity() {
       ],onChanged:(value){if(value!=null)setState(()=>_activeEventName=value);}),
       const SizedBox(height:6),
       TextFormField(
-        key:ValueKey('event_${_activeEventName}_${node.id}_$_propertyFieldRevision'),
-        initialValue:node.events[_activeEventName]??'',
+        key:ValueKey('event_${_activeEventName}_${editorNode.id}_$_propertyFieldRevision'),
+        initialValue:editorNode.events[_activeEventName]??'',
         minLines:3,maxLines:7,
         style:const TextStyle(color:Colors.white,fontFamily:'monospace',fontSize:12),
         decoration:const InputDecoration(hintText:'// اكتب أوامر Dart التي تنفذ عند الضغط',border:OutlineInputBorder()),
-        onChanged:(value){node.events[_activeEventName]=value;},
+        onChanged:(value){editorNode.events[_activeEventName]=value;},
       ),
       if(_activeEventName=='onPressed'||_activeEventName=='onChanged') ...[
       const SizedBox(height:12),
@@ -2629,10 +2632,10 @@ class MainActivity : ComponentActivity() {
         child:ReorderableListView.builder(
           shrinkWrap:true,
           physics:const ClampingScrollPhysics(),
-          itemCount:_visualBlocks(node,_activeEventName).length,
-          onReorder:(oldIndex,newIndex)=>_reorderVisualBlock(node,oldIndex,newIndex,eventName:_activeEventName),
+          itemCount:_visualBlocks(editorNode,_activeEventName).length,
+          onReorder:(oldIndex,newIndex)=>_reorderVisualBlock(editorNode,oldIndex,newIndex,eventName:_activeEventName),
           itemBuilder:(context,index){
-        final block=_visualBlocks(node,_activeEventName)[index];
+        final block=_visualBlocks(editorNode,_activeEventName)[index];
         final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
         final type=block['type']?.toString()??'unknown';
         final matchingPages=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt());
@@ -2666,11 +2669,11 @@ class MainActivity : ComponentActivity() {
           leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'showDialog'=>Icons.chat_bubble_outline,'callFunction'=>Icons.functions,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,'openUrl'=>Icons.open_in_new,'pickFile'=>Icons.attach_file,'pickImage'=>Icons.camera_alt_outlined,'playAudio'=>Icons.volume_up_outlined,'hiveSave'=>Icons.storage,'hiveRead'=>Icons.storage_outlined,'firebaseSignIn'=>Icons.verified_user_outlined,'firestoreWrite'=>Icons.cloud_upload_outlined,'firestoreRead'=>Icons.cloud_download_outlined,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
           subtitle:Text('اضغط للتعديل · كتلة ${index+1} · $_activeEventName',style:const TextStyle(color:Colors.white54,fontSize:10)),
-          onTap:()=>_editVisualBlock(node,index,eventName:_activeEventName),
+          onTap:()=>_editVisualBlock(editorNode,index,eventName:_activeEventName),
           trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-            IconButton(tooltip:'تحريك لأعلى',onPressed:index==0?null:()=>_moveVisualBlock(node,index,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
-            IconButton(tooltip:'تحريك لأسفل',onPressed:index==_visualBlocks(node,_activeEventName).length-1?null:()=>_moveVisualBlock(node,index,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18)),
-            IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(node,index,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
+            IconButton(tooltip:'تحريك لأعلى',onPressed:index==0?null:()=>_moveVisualBlock(editorNode,index,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
+            IconButton(tooltip:'تحريك لأسفل',onPressed:index==_visualBlocks(editorNode,_activeEventName).length-1?null:()=>_moveVisualBlock(editorNode,index,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18)),
+            IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
           ]),
         ));
           },
