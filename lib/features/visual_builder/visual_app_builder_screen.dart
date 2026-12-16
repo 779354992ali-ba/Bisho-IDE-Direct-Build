@@ -143,31 +143,19 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     required String label,
     required String confirmLabel,
     String? hint,
-  }) async {
-    final controller=TextEditingController(text:initialValue);
-    try {
-      return await showDialog<String>(
-        context:context,
-        builder:(dialogContext)=>AlertDialog(
-          title:Text(title),
-          content:TextFormField(
-            controller:controller,
-            autofocus:true,
-            decoration:InputDecoration(labelText:label,hintText:hint),
-          ),
-          actions:[
-            TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
-            FilledButton(
-              key:const ValueKey('visual_builder_request_text_confirm'),
-              onPressed:()=>Navigator.pop(dialogContext,controller.text.trim()),
-              child:Text(confirmLabel),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
+  }) {
+    return showDialog<String>(
+      context:context,
+      builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
+        title:title,
+        initialValue:initialValue,
+        label:label,
+        confirmLabel:confirmLabel,
+        hint:hint,
+        onCancel:()=>Navigator.pop(dialogContext),
+        onConfirm:(value)=>Navigator.pop(dialogContext,value.trim()),
+      ),
+    );
   }
 
   Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_snapshot();_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
@@ -2761,4 +2749,76 @@ class _SketchPainter extends CustomPainter {
     }
   }
   @override bool shouldRepaint(covariant _SketchPainter oldDelegate)=>true;
+}
+
+
+/// Owns the text controller for the full lifetime of the dialog route.
+///
+/// showDialog may complete before the reverse transition has removed its
+/// overlay subtree. Keeping the controller in this State prevents the
+/// TextFormField animation from listening to a controller disposed by the
+/// caller while the dialog is still mounted.
+class _VisualBuilderTextRequestDialog extends StatefulWidget {
+  const _VisualBuilderTextRequestDialog({
+    required this.title,
+    required this.initialValue,
+    required this.label,
+    required this.confirmLabel,
+    required this.onCancel,
+    required this.onConfirm,
+    this.hint,
+  });
+
+  final String title;
+  final String initialValue;
+  final String label;
+  final String confirmLabel;
+  final String? hint;
+  final VoidCallback onCancel;
+  final ValueChanged<String> onConfirm;
+
+  @override
+  State<_VisualBuilderTextRequestDialog> createState() =>
+      _VisualBuilderTextRequestDialogState();
+}
+
+class _VisualBuilderTextRequestDialogState
+    extends State<_VisualBuilderTextRequestDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: widget.label,
+            hintText: widget.hint,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: widget.onCancel,
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            key: const ValueKey('visual_builder_request_text_confirm'),
+            onPressed: () => widget.onConfirm(_controller.text),
+            child: Text(widget.confirmLabel),
+          ),
+        ],
+      );
 }
