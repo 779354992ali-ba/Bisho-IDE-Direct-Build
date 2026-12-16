@@ -116,7 +116,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int? _editingNodeId;
   int _propertyFieldRevision=0;
   String _activeEventName='onPressed';
-  VoidCallback? _refreshVisualEventEditor;
   bool _isRecognizingImage=false;
   bool showGrid=true;
   int _paletteCategory=-1;
@@ -2139,26 +2138,18 @@ class MainActivity : ComponentActivity() {
         :_findNodeById(nodeId,pages[pageIndex].nodes);
     if(targetNode==null)return false;
 
+    // Keep the live node reference across snapshot capture. Snapshotting
+    // copies the active tree into the page model; it must not redirect the
+    // pending write to a stale copy of that node.
     _snapshot();
-    final refreshedPageIndex=pages.indexWhere((page)=>page.id==pageId);
-    if(refreshedPageIndex<0)return false;
-    final refreshedNode=isActive
-        ?_findNodeById(nodeId)
-        :_findNodeById(nodeId,pages[refreshedPageIndex].nodes);
-    if(refreshedNode==null)return false;
-
-    final updated=_visualBlocks(refreshedNode,eventName)..add(Map<String,dynamic>.from(block));
-    setState((){
-      refreshedNode.events[_visualBlocksKey(eventName)]=jsonEncode(updated);
-      if(isActive)_syncActivePage();
-    });
-    // The logic editor can live in a bottom sheet route, outside this
-    // State object's rebuild subtree. Refresh that editor explicitly after
-    // the asynchronous configuration dialog has committed the block.
-    _refreshVisualEventEditor?.call();
+    final updated=_visualBlocks(targetNode,eventName)
+      ..add(Map<String,dynamic>.from(block));
+    targetNode.events[_visualBlocksKey(eventName)]=jsonEncode(updated);
+    if(isActive)_syncActivePage();
+    setState((){});
     return true;
   }
-  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed'}) async {
+  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed',VoidCallback? onCommitted}) async {
     // Keep stable identifiers, not a mutable node reference, across dialogs.
     // The active page/tree can be rebuilt while the user configures a block.
     final nodeId=node.id;
@@ -2368,12 +2359,13 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'key':key,'variable':'saved_${node.id}'};
       }
     }
-    _commitVisualBlock(
+    final committed=_commitVisualBlock(
       pageId:pageId,
       nodeId:nodeId,
       eventName:targetEvent,
       block:block,
     );
+    if(committed)onCommitted?.call();
   }
   Future<void> _editVisualBlock(_Node node,int index,{String eventName='onPressed'}) async {
     final blocks=_visualBlocks(node,eventName);
@@ -2540,7 +2532,9 @@ class MainActivity : ComponentActivity() {
 
   Widget _eventEditor(_Node node)=>StatefulBuilder(
     builder:(context,refresh){
-      _refreshVisualEventEditor=()=>refresh((){});
+      Future<void> addBlock(String type)=>_addVisualBlock(
+        node,type,eventName:_activeEventName,onCommitted:()=>refresh((){}),
+      );
       return ListView(
     padding:const EdgeInsets.all(8),
     children:[
@@ -2548,7 +2542,7 @@ class MainActivity : ComponentActivity() {
       DragTarget<String>(
         key: const ValueKey('visual_builder_logic_drop_zone'),
         onWillAccept:(type)=>type!=null,
-        onAccept:(type)=>_addVisualBlock(node,type,eventName:_activeEventName),
+        onAccept:(type){addBlock(type);},
         builder:(context,candidates,rejected)=>Container(
           constraints:const BoxConstraints(minHeight:64),
           margin:const EdgeInsets.symmetric(vertical:8),
