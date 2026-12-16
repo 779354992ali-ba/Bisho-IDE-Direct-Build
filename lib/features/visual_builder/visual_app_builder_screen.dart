@@ -2905,15 +2905,18 @@ class MainActivity : ComponentActivity() {
           final active=node.id==selectedId;
           return Padding(
             padding:EdgeInsetsDirectional.only(start:depth*13.0),
-            child:ListTile(
-              dense:true,
-              visualDensity:VisualDensity.compact,
-              selected:active,
-              selectedTileColor:const Color(0x330066FF),
-              leading:Icon(_nodeIcon(node.kind),size:17,color:active?cyan:Colors.white54),
-              title:Text(node.text.isEmpty?node.kind:node.text,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:active?Colors.white:Colors.white70,fontSize:11,fontWeight:active?FontWeight.w800:FontWeight.w500)),
-              subtitle:Text(node.kind,style:const TextStyle(color:Colors.white38,fontSize:9)),
-              onTap:()=>_selectNode(node),
+            child:Material(
+              color:Colors.transparent,
+              child:ListTile(
+                dense:true,
+                visualDensity:VisualDensity.compact,
+                selected:active,
+                selectedTileColor:const Color(0x330066FF),
+                leading:Icon(_nodeIcon(node.kind),size:17,color:active?cyan:Colors.white54),
+                title:Text(node.text.isEmpty?node.kind:node.text,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:active?Colors.white:Colors.white70,fontSize:11,fontWeight:active?FontWeight.w800:FontWeight.w500)),
+                subtitle:Text(node.kind,style:const TextStyle(color:Colors.white38,fontSize:9)),
+                onTap:()=>_selectNode(node),
+              ),
             ),
           );
         },
