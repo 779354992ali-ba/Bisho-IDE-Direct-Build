@@ -2974,7 +2974,7 @@ class MainActivity : ComponentActivity() {
     return AnimatedContainer(
       duration:const Duration(milliseconds:180),
       curve:Curves.easeOut,
-      height:_mobileInspectorExpanded?180:43,
+      height:_mobileInspectorExpanded?180:44,
       decoration:BoxDecoration(
         color:panel,
         borderRadius:BorderRadius.circular(13),
