@@ -2912,6 +2912,7 @@ class MainActivity : ComponentActivity() {
             child:Material(
               color:Colors.transparent,
               child:ListTile(
+                key:ValueKey('visual_builder_layer_node_${node.id}'),
                 dense:true,
                 visualDensity:VisualDensity.compact,
                 selected:active,
@@ -2972,7 +2973,7 @@ class MainActivity : ComponentActivity() {
     return AnimatedContainer(
       duration:const Duration(milliseconds:180),
       curve:Curves.easeOut,
-      height:_mobileInspectorExpanded?198:43,
+      height:_mobileInspectorExpanded?188:43,
       decoration:BoxDecoration(
         color:panel,
         borderRadius:BorderRadius.circular(13),
