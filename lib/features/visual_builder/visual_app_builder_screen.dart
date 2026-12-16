@@ -122,6 +122,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int? selectedId;
   final Set<int> selectedIds=<int>{};
   int? _editingNodeId;
+  String? _editingEventKey;
   int _propertyFieldRevision=0;
   String _activeEventName='onPressed';
   bool _isRecognizingImage=false;
@@ -2794,7 +2795,16 @@ class MainActivity : ComponentActivity() {
         minLines:3,maxLines:7,
         style:const TextStyle(color:Colors.white,fontFamily:'monospace',fontSize:12),
         decoration:const InputDecoration(hintText:'// اكتب أوامر Dart التي تنفذ عند الضغط',border:OutlineInputBorder()),
-        onChanged:(value){editorNode.events[_activeEventName]=value;},
+        onChanged:(value){
+          final eventKey='${editorNode.id}:$_activeEventName';
+          if(_editingEventKey!=eventKey){
+            _snapshot();
+            _editingEventKey=eventKey;
+          }
+          setState(()=>editorNode.events[_activeEventName]=value);
+        },
+        onEditingComplete:()=>_editingEventKey=null,
+        onFieldSubmitted:(_)=>_editingEventKey=null,
       ),
       if(_activeEventName=='onPressed'||_activeEventName=='onChanged') ...[
       const SizedBox(height:12),
