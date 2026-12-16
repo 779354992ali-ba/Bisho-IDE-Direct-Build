@@ -1241,6 +1241,10 @@ class MainActivity : ComponentActivity() {
         if(!nodeIds.add(node.id)) {
           issues.add('يوجد عنصر بمعرف مكرر داخل الشاشة "${page.title}".');
         }
+      }
+    }
+    for(final page in pages) {
+      for(final node in _walkNodes(page.nodes)) {
         if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer','column','row','container','listView','expanded','padding','center'}.contains(node.kind)) {
           issues.add('العنصر "${node.text}" يستخدم نوعاً غير مدعوم.');
         }
