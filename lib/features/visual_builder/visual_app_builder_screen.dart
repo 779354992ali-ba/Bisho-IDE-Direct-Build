@@ -97,9 +97,10 @@ class _BuilderSnapshot {
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
-  const VisualAppBuilderScreen({super.key, this.initialTemplateKey, this.initialTarget=0, this.onExport, this.exportOnInit=false, this.onRun, this.onBuild, this.onPreview, this.onTerminal, this.onExitToCode, this.onSourceChanged});
+  const VisualAppBuilderScreen({super.key, this.initialTemplateKey, this.initialTarget=0, this.onExport, this.exportOnInit=false, this.onRun, this.onBuild, this.onPreview, this.onTerminal, this.onExitToCode, this.onSourceChanged, this.embedded=false});
   final String? initialTemplateKey;
   final int initialTarget;
+  final bool embedded;
   final ValueChanged<VisualBuilderExport>? onExport;
   final bool exportOnInit;
   final VoidCallback? onRun;
@@ -3093,7 +3094,60 @@ class MainActivity : ComponentActivity() {
       ),
     );
 
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Padding(padding:const EdgeInsets.all(9),child:Column(children:[_ideModeSwitcher(),const SizedBox(height:7),if(wide)_top() else _mobileDesignerTopBar(),if(!wide)const SizedBox(height:7),if(!wide)_mobileWorkspaceNavigation(),const SizedBox(height:7),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):_mobileWorkspaceBody()),Padding(padding:const EdgeInsets.only(top:7),child:_mobilePrototypeFooter())]));}))));
+  Widget _workspaceLayout(BuildContext context,{required bool includeModeSwitcher})=>
+    SafeArea(child:LayoutBuilder(builder:(context,c){
+      final wide=c.maxWidth>=760;
+      return Padding(
+        padding:const EdgeInsets.all(9),
+        child:Column(children:[
+          if(includeModeSwitcher)...[_ideModeSwitcher(),const SizedBox(height:7)],
+          if(wide)_top() else _mobileDesignerTopBar(),
+          if(!wide)const SizedBox(height:7),
+          if(!wide)_mobileWorkspaceNavigation(),
+          const SizedBox(height:7),
+          Expanded(
+            child:wide
+              ?Row(children:[
+                  SizedBox(width:166,child:_palette()),
+                  const SizedBox(width:9),
+                  Expanded(child:_canvas()),
+                  const SizedBox(width:9),
+                  SizedBox(width:230,child:_properties()),
+                ])
+              :_mobileWorkspaceBody(),
+          ),
+          Padding(padding:const EdgeInsets.only(top:7),child:_mobilePrototypeFooter()),
+        ]),
+      );
+    }));
+
+  @override
+  Widget build(BuildContext context){
+    if(widget.embedded){
+      return Directionality(
+        textDirection:TextDirection.rtl,
+        child:Container(color:bg,child:_workspaceLayout(context,includeModeSwitcher:false)),
+      );
+    }
+    return Directionality(
+      textDirection:TextDirection.rtl,
+      child:Scaffold(
+        backgroundColor:bg,
+        appBar:AppBar(
+          backgroundColor:const Color(0xFF111827),
+          foregroundColor:Colors.white,
+          title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
+          actions:[
+            IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),
+            IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),
+            IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),
+            IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan)),
+          ],
+        ),
+        body:_workspaceLayout(context,includeModeSwitcher:true),
+      ),
+    );
+  }
 }
 
 class _GridPainter extends CustomPainter{
