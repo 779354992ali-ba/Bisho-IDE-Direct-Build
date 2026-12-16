@@ -30,30 +30,22 @@ void main() {
     expect(find.text('المنطق'), findsOneWidget);
     expect(find.text('الخصائص'), findsOneWidget);
 
-    await tester.tap(find.text('العناصر'));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
     await tester.pumpAndSettle();
     expect(find.text('Layouts'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    expect(find.text('ابدأ الآن'), findsOneWidget);
+    await tester.tap(find.text('ابدأ الآن'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('التصميم'));
-    await tester.pumpAndSettle();
-    final canvasNodes=find.byWidgetPredicate((widget) =>
-      widget.key is ValueKey &&
-      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_button_')
-    );
-    // The starter canvas already contains a button; adding another one means
-    // more than one selectable node is expected. The newly added button is last.
-    expect(canvasNodes, findsAtLeastNWidgets(1));
-    await tester.tap(canvasNodes.last);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('المنطق'));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
     await tester.pumpAndSettle();
     expect(find.text('الحدث المستهدف'), findsOneWidget);
     expect(find.text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter'), findsOneWidget);
 
-    await tester.tap(find.text('الخصائص'));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_3')));
     await tester.pumpAndSettle();
     expect(find.text('خصائص العنصر'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -69,19 +61,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: VisualAppBuilderScreen(onExport: (value) => exported = value),
     ));
-    await tester.tap(find.text('العناصر'));
+    await tester.tap(find.text('ابدأ الآن'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('التصميم'));
-    await tester.pumpAndSettle();
-    final canvasNodes=find.byWidgetPredicate((widget) =>
-      widget.key is ValueKey &&
-      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_button_')
-    );
-    // Attach the message event to the button just added from the palette,
-    // not the starter heading that appears earlier in the canvas tree.
-    await tester.tap(canvasNodes.last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('المنطق'));
     await tester.pumpAndSettle();
@@ -100,9 +81,9 @@ void main() {
     // Verify persistence through the public export contract rather than a
     // transient widget label. This checks the data consumed by real projects.
     // Switching tabs must not discard the JSON-backed event block.
-    await tester.tap(find.text('التصميم'));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنطق'));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('تصدير'));
@@ -119,16 +100,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    await tester.tap(find.text('العناصر'));
+    await tester.tap(find.text('ابدأ الآن'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('التصميم'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byWidgetPredicate((widget) =>
-      widget.key is ValueKey &&
-      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_button_')
-    ).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('المنطق'));
     await tester.pumpAndSettle();
@@ -860,10 +833,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    tester.view.physicalSize = const Size(1200, 2200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
 
     const targets = <(int, String, String)>[
       (0, 'Column(', "اكتب النص هنا"),
@@ -903,7 +872,7 @@ void main() {
       // Use the mobile inspector's explicit nested-add action. This exercises
       // the same tree mutation/export path without depending on platform-
       // sensitive long-press drag coordinates.
-      await tester.tap(find.text('الخصائص'));
+      await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_3')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('إضافة عنصر داخل الحاوية'));
       await tester.pumpAndSettle();
