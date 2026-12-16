@@ -2983,7 +2983,7 @@ class MainActivity : ComponentActivity() {
       clipBehavior:Clip.antiAlias,
       child:Column(children:[
         SizedBox(
-          height:42,
+          height:40,
           child:Row(children:[
             const SizedBox(width:10),
             const Expanded(child:Text('لوحة الفحص',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:11))),
@@ -3015,7 +3015,7 @@ class MainActivity : ComponentActivity() {
         if(_mobileInspectorExpanded)
           Expanded(
             child:Padding(
-              padding:const EdgeInsets.fromLTRB(5,0,5,5),
+              padding:const EdgeInsets.fromLTRB(5,0,5,3),
               child:switch(_mobileInspectorTab){
                 1=>_layerTree(),
                 2=>node==null
