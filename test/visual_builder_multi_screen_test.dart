@@ -65,6 +65,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('palette click nests a new widget inside the selected container', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_add_container')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تصدير').last);
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    final source = exported!.source;
+    final containerStart = source.indexOf('Container(width:');
+    expect(containerStart, greaterThanOrEqualTo(0));
+    final containerEnd = source.indexOf('))),', containerStart);
+    expect(containerEnd, greaterThan(containerStart));
+    expect(source.substring(containerStart, containerEnd), contains('FilledButton'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('mobile canvas inspector switches tabs and collapses safely', (tester) async {
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
