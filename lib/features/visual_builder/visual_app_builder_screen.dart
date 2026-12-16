@@ -2027,9 +2027,9 @@ class MainActivity : ComponentActivity() {
     }
   }
   Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
-    Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:Row(children:[
+    Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
       const Icon(Icons.phone_iphone,color:cyan,size:16),const SizedBox(width:6),
-      const Expanded(child:Text('المعاينة الفورية',key:ValueKey('visual_builder_mobile_tab_0'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
+      const SizedBox(width:96,child:Text('المعاينة الفورية',key:ValueKey('visual_builder_mobile_tab_0'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
       PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
       IconButton(key:const ValueKey('visual_builder_create_page'),tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
       PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
@@ -2043,6 +2043,7 @@ class MainActivity : ComponentActivity() {
         PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متكامل · 3 شاشات')),
         PopupMenuItem(value:'app_dashboard',child:Text('تطبيق إدارة · 3 شاشات')),
       ]),
+      DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:10),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Compose'))],onChanged:(value)=>setState(()=>target=value??target)),
       PopupMenuButton<String>(tooltip:'أدوات المصمم',icon:const Icon(Icons.more_horiz,color:cyan,size:18),onSelected:_handleCanvasMenuAction,itemBuilder:(_)=>const [
         PopupMenuItem(value:'rename',child:Text('إعادة تسمية الشاشة')),
         PopupMenuItem(value:'deletePage',child:Text('حذف الشاشة الحالية')),
@@ -2058,7 +2059,7 @@ class MainActivity : ComponentActivity() {
         PopupMenuItem(value:'restoreDesign',child:Text('استعادة التصميم')),
         PopupMenuItem(value:'export',child:Text('معاينة الكود')),
       ]),
-    ])),
+    ]))),
     _canvasMicroToolbar(),
     Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),child:Row(children:[Expanded(child:Text(screenTitle,style:const TextStyle(color:Colors.white54,fontSize:9))),Text('${devicePreset==0?360:devicePreset==1?412:768}px',style:const TextStyle(color:cyan,fontSize:9))])),
     Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?360.0:devicePreset==1?412.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=tablet?box.maxHeight-8:(box.maxHeight-12).clamp(220.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(color:Colors.white,child:Stack(children:[
