@@ -303,7 +303,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('معاينة الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     final result = await exported;
@@ -431,7 +431,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
     final result = await exported;
     expect(result, isNotNull);
@@ -469,7 +469,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     final result = await exported;
@@ -528,7 +528,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('توسيط').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     final result = await exported;
@@ -562,7 +562,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('تكرار العنصر المحدد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     final result = await exported;
@@ -657,7 +657,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     final result = await exported;
@@ -736,7 +736,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('توليد الكود'));
+      await tester.tap(find.text('تصدير').last);
       await tester.pumpAndSettle();
 
       expect(exported, isNotNull, reason: target.$2);
@@ -915,7 +915,7 @@ void main() {
     expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
     expect(find.text('شاشة مؤقتة'), findsNothing);
 
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
     final result = await exported;
     expect(result, isNotNull);
@@ -969,7 +969,7 @@ void main() {
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
     final result = await exported;
     expect(result, isNotNull);
@@ -1141,7 +1141,7 @@ void main() {
 
     expect(find.text('زر المكوّن المحفوظ'), findsOneWidget);
     expect(find.text('بطاقة محفوظة'), findsOneWidget);
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     expect(exported, isNotNull);
