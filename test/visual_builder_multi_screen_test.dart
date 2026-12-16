@@ -36,7 +36,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
     await tester.pumpAndSettle();
-    expect(find.text('ابدأ الآن'), findsOneWidget);
+    expect(find.text('المعاينة الفورية'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_4')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ الآن'));
     await tester.pumpAndSettle();
 
@@ -61,10 +63,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: VisualAppBuilderScreen(onExport: (value) => exported = value),
     ));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_4')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ الآن'));
     await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('المنطق'));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
     await tester.pumpAndSettle();
 
     // Use the visible tool button in this test so block persistence is tested
@@ -100,10 +103,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_4')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ الآن'));
     await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('المنطق'));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
     await tester.pumpAndSettle();
 
     final messageTool = find.byKey(
@@ -866,6 +870,8 @@ void main() {
       await tester.tap(find.text('فتح المصمم'));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('visual_builder_add_container')));
       await tester.pumpAndSettle();
 
