@@ -1913,11 +1913,11 @@ class MainActivity : ComponentActivity() {
               constraints:const BoxConstraints(minHeight:64,minWidth:84),
               width:n.width>0?n.width:null,
               padding:EdgeInsets.all(n.padding),
+              alignment:n.kind=='center'?Alignment.center:null,
               decoration:BoxDecoration(
                 color:n.kind=='container'||n.kind=='card'||n.kind=='drawer'?Color(n.background):const Color(0xFFF8FAFC),
                 border:Border.all(color:border,width:isHovering?2.5:1),
                 borderRadius:BorderRadius.circular(n.radius),
-                alignment:n.kind=='center'?Alignment.center:null,
                 boxShadow:isHovering?const [BoxShadow(color:Color(0x553B82F6),blurRadius:9,spreadRadius:1)]:const [],
               ),
               child:child,
