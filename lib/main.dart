@@ -7218,7 +7218,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
                 Icon(icon,size:15,color:selected?const Color(0xFF60A5FA):const Color(0xFF94A3B8)),
                 const SizedBox(width:4),
-                Flexible(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:10,fontWeight:selected?FontWeight.w800:FontWeight.w500,color:selected?Colors.white:const Color(0xFF94A3B8)))),
+                Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(label,maxLines:1,softWrap:false,style:TextStyle(fontSize:9,fontWeight:selected?FontWeight.w800:FontWeight.w500,color:selected?Colors.white:const Color(0xFF94A3B8))))),
               ]),
             ),
           ),
@@ -7629,14 +7629,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-        drawer: _editorFullScreen
+        drawer: _editorFullScreen || _visualBuilderMode
             ? null
             : Drawer(
                 width: 304,
                 backgroundColor: Theme.of(context).colorScheme.surface,
                 child: SafeArea(child: _buildNavigationDrawer()),
               ),
-        appBar: _editorFullScreen ||
+        appBar: _editorFullScreen || _visualBuilderMode ||
                 (!_showEditorWorkspace &&
                     (_bottomNavigationIndex == 2 || _bottomNavigationIndex == 3))
             ? null
@@ -7774,7 +7774,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             const SizedBox(width: 4),
           ],
         ),
-        bottomNavigationBar: _editorFullScreen
+        bottomNavigationBar: _editorFullScreen || _visualBuilderMode
             ? null
             : NavigationBar(
                 height: 66,
@@ -7847,8 +7847,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               ),
             if (!_editorFullScreen) ...[
             buildWorkspaceModeSwitcher(),
-            buildTabBar(),
-            Container(
+            if (!_visualBuilderMode) buildTabBar(),
+            if (!_visualBuilderMode) Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: 10,
                 vertical: 5,
@@ -7927,9 +7927,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ],
               ),
             ),
-            if (!_editorFullScreen && _bottomPanelVisible)
+            if (!_editorFullScreen && !_visualBuilderMode && _bottomPanelVisible)
               buildBottomPanel(tab),
-            if (!_editorFullScreen)
+            if (!_editorFullScreen && !_visualBuilderMode)
               Container(
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 14),
