@@ -3652,6 +3652,7 @@ class _VisualBuilderTextRequestDialogState
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
         title: Text(widget.title),
         content: TextFormField(
           key: const ValueKey('visual_builder_request_text_field'),
