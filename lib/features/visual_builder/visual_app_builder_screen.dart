@@ -296,7 +296,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(undoStack.length>50)undoStack.removeAt(0);
     redoStack.clear();
   }
-  void _restore(_BuilderSnapshot snapshot)=>setState((){
+  void _restore(_BuilderSnapshot snapshot){
+    _sourceSyncPending=true;
+    setState((){
     _propertyFieldRevision++;
     pages..clear()..addAll(snapshot.pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())));
     activePageId=snapshot.activePageId;
