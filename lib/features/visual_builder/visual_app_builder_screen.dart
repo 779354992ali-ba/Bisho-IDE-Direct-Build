@@ -2135,7 +2135,7 @@ class MainActivity : ComponentActivity() {
     final isActive=activePageId==pageId;
     final targetNode=isActive
         ?_findNodeById(nodeId)
-        :_walkNodes(pages[pageIndex].nodes).where((item)=>item.id==nodeId).firstOrNull;
+        :_findNodeById(nodeId,pages[pageIndex].nodes);
     if(targetNode==null)return false;
 
     _snapshot();
@@ -2143,7 +2143,7 @@ class MainActivity : ComponentActivity() {
     if(refreshedPageIndex<0)return false;
     final refreshedNode=isActive
         ?_findNodeById(nodeId)
-        :_walkNodes(pages[refreshedPageIndex].nodes).where((item)=>item.id==nodeId).firstOrNull;
+        :_findNodeById(nodeId,pages[refreshedPageIndex].nodes);
     if(refreshedNode==null)return false;
 
     final updated=_visualBlocks(refreshedNode,eventName)..add(Map<String,dynamic>.from(block));
