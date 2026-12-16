@@ -3152,7 +3152,7 @@ PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset
       ),
     );
     return Container(
-      height:_mobileInspectorExpanded?112:30,
+      height:_mobileInspectorExpanded?126:30,
       padding:const EdgeInsets.fromLTRB(6,3,6,4),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
@@ -3165,7 +3165,7 @@ PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset
         ]),
         if(_mobileInspectorExpanded)Expanded(child:GridView.count(
           crossAxisCount:3,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
-          mainAxisSpacing:3,crossAxisSpacing:4,childAspectRatio:3.15,
+          mainAxisSpacing:3,crossAxisSpacing:4,childAspectRatio:3.6,
           children:[
             action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
             action('الارتفاع',Icons.height,()=>_editCompactNumber('الارتفاع',node!.height,(v)=>node.height=v)),
