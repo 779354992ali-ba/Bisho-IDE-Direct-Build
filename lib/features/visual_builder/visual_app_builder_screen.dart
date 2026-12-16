@@ -103,8 +103,8 @@ class VisualAppBuilderScreen extends StatefulWidget {
   final bool embedded;
   final ValueChanged<VisualBuilderExport>? onExport;
   final bool exportOnInit;
-  final VoidCallback? onRun;
-  final VoidCallback? onBuild;
+  final ValueChanged<VisualBuilderExport>? onRun;
+  final ValueChanged<VisualBuilderExport>? onBuild;
   final VoidCallback? onPreview;
   final VoidCallback? onTerminal;
   final VoidCallback? onExitToCode;
@@ -1228,7 +1228,7 @@ class MainActivity : ComponentActivity() {
     4=>'Sources/VisualApp/Resources/Cairo.ttf',
     _=>'app/src/main/res/font/cairo.ttf',
   };
-  Future<void> _export() async {
+  Future<void> _export({ValueChanged<VisualBuilderExport>? onComplete}) async {
     try {
     final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
     final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
@@ -1246,7 +1246,7 @@ class MainActivity : ComponentActivity() {
       files:files,
       binaryFiles:binaryFiles,
     );
-    final callback=widget.onExport;
+    final callback=onComplete??widget.onExport;
     if(callback!=null){callback(result);return;}
     if(mounted)Navigator.of(context).pop(result);
     } catch(error) {
@@ -3088,9 +3088,9 @@ class MainActivity : ComponentActivity() {
       border:Border.all(color:const Color(0x2638BDF8)),
     ),
     child:Row(children:[
-      Expanded(child:_mobileAction(Icons.play_arrow_rounded,'تشغيل',widget.onRun??_export)),
+      Expanded(child:_mobileAction(Icons.play_arrow_rounded,'تشغيل',()=>_export(onComplete:widget.onRun))),
       const SizedBox(width:5),
-      Expanded(child:_mobileAction(Icons.build_rounded,'بناء APK',widget.onBuild??_export)),
+      Expanded(child:_mobileAction(Icons.build_rounded,'بناء APK',()=>_export(onComplete:widget.onBuild))),
       const SizedBox(width:5),
       Expanded(child:_mobileAction(Icons.ios_share_rounded,'تصدير',_export)),
     ]),
