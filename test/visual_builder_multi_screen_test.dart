@@ -845,6 +845,11 @@ void main() {
       expect(result!.source, contains(target.$2), reason: 'Missing nested layout in ${target.$1}');
       expect(result.source, contains(target.$3), reason: 'Missing nested child in ${target.$1}');
 
+      // Close the pushed designer route before replacing the root MaterialApp
+      // on the next target iteration. Leaving the route mounted corrupts the
+      // test view/build scope and causes unrelated widget failures.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
     }
   });
 
