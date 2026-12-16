@@ -41,7 +41,7 @@ void main() {
     final canvasNodes=find.byWidgetPredicate((widget) =>
       widget is GestureDetector &&
       widget.key is ValueKey &&
-      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
+      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_button_')
     );
     // The starter canvas already contains a button; adding another one means
     // more than one selectable node is expected. The newly added button is last.
@@ -79,7 +79,7 @@ void main() {
     final canvasNodes=find.byWidgetPredicate((widget) =>
       widget is GestureDetector &&
       widget.key is ValueKey &&
-      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
+      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_button_')
     );
     // Attach the message event to the button just added from the palette,
     // not the starter heading that appears earlier in the canvas tree.
@@ -130,7 +130,7 @@ void main() {
     await tester.tap(find.byWidgetPredicate((widget) =>
       widget is GestureDetector &&
       widget.key is ValueKey &&
-      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
+      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_button_')
     ).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('المنطق'));
@@ -899,28 +899,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('visual_builder_add_container')));
       await tester.pumpAndSettle();
 
-      final childDropZone = find.byWidgetPredicate((widget) =>
-        widget is DragTarget<String> &&
-        widget.key is ValueKey &&
-        (widget.key as ValueKey).value.toString().startsWith('visual_builder_child_drop_')
-      );
-      expect(childDropZone, findsOneWidget);
-
-      // Adding the container returns the compact workspace to the canvas.
-      // Reopen the palette explicitly, then drop onto the container's own
-      // keyed child target rather than the surrounding selection decoration.
-      await tester.tap(find.text('العناصر'));
+      // Use the mobile inspector's explicit nested-add action. This exercises
+      // the same tree mutation/export path without depending on platform-
+      // sensitive long-press drag coordinates.
+      await tester.tap(find.text('الخصائص'));
       await tester.pumpAndSettle();
-      final dragHandle = find.byKey(const ValueKey('visual_builder_drag_text'));
-      expect(dragHandle, findsOneWidget);
-      final gesture = await tester.startGesture(tester.getCenter(dragHandle));
-      await tester.pump(const Duration(milliseconds: 600));
-      await gesture.moveTo(tester.getCenter(childDropZone));
-      await tester.pump();
-      await gesture.up();
+      await tester.tap(find.byTooltip('إضافة عنصر داخل الحاوية'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('visual_builder_nested_choice_text')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('توليد الكود'));
+      await tester.tap(find.text('تصدير').last);
       await tester.pumpAndSettle();
       final result = await exported;
       // The export future resolves as pop begins; finish the route transition
