@@ -144,23 +144,30 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     required String confirmLabel,
     String? hint,
   }) async {
-    var value=initialValue;
-    return showDialog<String>(
-      context:context,
-      builder:(dialogContext)=>AlertDialog(
-        title:Text(title),
-        content:TextFormField(
-          initialValue:initialValue,
-          autofocus:true,
-          onChanged:(nextValue)=>value=nextValue,
-          decoration:InputDecoration(labelText:label,hintText:hint),
+    final controller=TextEditingController(text:initialValue);
+    try {
+      return await showDialog<String>(
+        context:context,
+        builder:(dialogContext)=>AlertDialog(
+          title:Text(title),
+          content:TextFormField(
+            controller:controller,
+            autofocus:true,
+            decoration:InputDecoration(labelText:label,hintText:hint),
+          ),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
+            FilledButton(
+              key:const ValueKey('visual_builder_request_text_confirm'),
+              onPressed:()=>Navigator.pop(dialogContext,controller.text.trim()),
+              child:Text(confirmLabel),
+            ),
+          ],
         ),
-        actions:[
-          TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
-          FilledButton(key:const ValueKey('visual_builder_request_text_confirm'),onPressed:()=>Navigator.pop(dialogContext,value.trim()),child:Text(confirmLabel)),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_snapshot();_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
