@@ -1259,9 +1259,10 @@ class MainActivity : ComponentActivity() {
           borderRadius:BorderRadius.circular(9),
           child:Padding(
             padding:const EdgeInsets.symmetric(vertical:7,horizontal:2),
-            child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-              Icon(icon,size:15,color:selected?const Color(0xFF4D91FF):Colors.white60),
-              Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:8.5,fontWeight:selected?FontWeight.w800:FontWeight.w500,color:selected?Colors.white:Colors.white60)),
+            child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+              Icon(icon,size:14,color:selected?const Color(0xFF4D91FF):Colors.white60),
+              const SizedBox(width:3),
+              Flexible(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:8.5,fontWeight:selected?FontWeight.w800:FontWeight.w500,color:selected?Colors.white:Colors.white60))),
             ]),
           ),
         ),
