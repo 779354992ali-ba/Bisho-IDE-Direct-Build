@@ -623,6 +623,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int _dashboardToolTab = 0;
   int _bottomNavigationIndex = 0;
   bool _showEditorWorkspace = false;
+  bool _visualBuilderMode = false;
   Future<List<Map<String, String>>>? _recentProjectsFuture;
   String _explorerFilter = '';
   String _explorerTypeFilter = 'all';
@@ -7230,10 +7231,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       padding:const EdgeInsets.all(2),
       decoration:BoxDecoration(color:const Color(0xFF0B1120),borderRadius:BorderRadius.circular(11),border:Border.all(color:const Color(0xFF26334D))),
       child:Row(children:[
-        segment('محرر الأكواد',Icons.code_rounded,selected:true,onTap:(){ }),
-        segment('التصميم المرئي',Icons.dashboard_customize_rounded,selected:false,onTap:_openVisualAppBuilder),
-        segment('المعاينة',Icons.preview_rounded,selected:false,onTap:openFlutterPreview),
-        segment('الطرفية',Icons.terminal_rounded,selected:false,onTap:_showTerminalPanel),
+        segment('محرر الأكواد',Icons.code_rounded,selected:!_visualBuilderMode,onTap:()=>setState(()=>_visualBuilderMode=false)),
+        segment('التصميم المرئي',Icons.dashboard_customize_rounded,selected:_visualBuilderMode,onTap:_openVisualAppBuilder),
+        segment('المعاينة',Icons.preview_rounded,selected:false,onTap:(){setState(()=>_visualBuilderMode=false);openFlutterPreview();}),
+        segment('الطرفية',Icons.terminal_rounded,selected:false,onTap:(){setState(()=>_visualBuilderMode=false);_showTerminalPanel();}),
       ]),
     );
   }
@@ -7612,7 +7613,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (_showEditorWorkspace) {
+        if (_visualBuilderMode) {
+          setState(() => _visualBuilderMode = false);
+        } else if (_showEditorWorkspace) {
           setState(() {
             _showEditorWorkspace = false;
             _bottomNavigationIndex = 0;
@@ -7900,14 +7903,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ),
 
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _buildToolsDashboard(tab),
-                  ),
-                ],
-              ),
+              child: _visualBuilderMode
+                  ? VisualAppBuilderScreen(
+                      embedded: true,
+                      initialTarget: _visualBuilderTargetForFile(tab.fileName),
+                      onSourceChanged: _syncVisualBuilderSource,
+                      onExport: (value) => unawaited(_exportVisualBuilderProject(value)),
+                      onRun: () => openFlutterPreview(autoRunAndroid: true),
+                      onBuild: () => openFlutterPreview(autoBuild: true),
+                      onPreview: openFlutterPreview,
+                      onTerminal: _showTerminalPanel,
+                      onExitToCode: () => setState(() => _visualBuilderMode = false),
+                    )
+                  : _buildToolsDashboard(tab),
             ),
             if (!_editorFullScreen && _bottomPanelVisible)
               buildBottomPanel(tab),
@@ -8023,21 +8031,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if(mounted)setState((){});
   }
 
-  Future<void> _openVisualAppBuilder() async {
-    final generated = await Navigator.of(context).push<VisualBuilderExport>(
-      MaterialPageRoute<VisualBuilderExport>(
-        builder: (_) => VisualAppBuilderScreen(
-          initialTarget:_visualBuilderTargetForFile(activeTab.fileName),
-          onSourceChanged:_syncVisualBuilderSource,
-          onRun:()=>openFlutterPreview(autoRunAndroid:true),
-          onBuild:()=>openFlutterPreview(autoBuild:true),
-          onPreview:()=>openFlutterPreview(),
-          onTerminal:_showTerminalPanel,
-          onExitToCode:()=>Navigator.of(context).pop(),
-        ),
-      ),
-    );
-    if (!mounted || generated == null) return;
+  void _openVisualAppBuilder() {
+    if (!mounted) return;
+    setState(() => _visualBuilderMode = true);
+  }
+
+  Future<void> _exportVisualBuilderProject(VisualBuilderExport generated) async {
+    if (!mounted) return;
     final files = generated.files.isEmpty
         ? <String, String>{generated.fileName: generated.source}
         : generated.files;
@@ -8135,6 +8135,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         activeIndex = tabs.length - 1;
         _showEditorWorkspace = true;
         _bottomNavigationIndex = 1;
+        _visualBuilderMode = false;
         _explorerVisibleCounts.clear();
         _explorerRevision++;
         status = 'تم إنشاء مشروع ${generated.language} داخل $folderName — ${generatedTabs.length} ملف';
