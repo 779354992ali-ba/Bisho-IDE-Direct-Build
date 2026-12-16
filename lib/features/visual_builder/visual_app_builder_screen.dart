@@ -2206,7 +2206,7 @@ class MainActivity : ComponentActivity() {
           child: Column(children: [
             Row(children: [
               Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
-              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white70)),
+              IconButton(tooltip:'إغلاق اللوحة',onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white70)),
             ]),
             const Divider(color: Colors.white12, height: 1),
             const SizedBox(height: 8),
@@ -3141,7 +3141,7 @@ class MainActivity : ComponentActivity() {
           Expanded(child:GestureDetector(key:const ValueKey('visual_builder_inspector_tab_0'),onTap:()=>_showMobileDesignerPanel('خصائص العنصر',_properties()),child:const Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)))),
           if(node!=null)Text(node.kind,style:const TextStyle(color:cyan,fontSize:9)),
           TextButton(key:const ValueKey('visual_builder_inspector_tab_1'),onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree()),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الطبقات',style:TextStyle(fontSize:8))),
-          TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:node==null?null:()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8))),
+          KeyedSubtree(key:const ValueKey('visual_builder_mobile_tab_2'),child:TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:node==null?null:()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8)))),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
         if(_mobileInspectorExpanded)Expanded(child:GridView.count(
@@ -3170,9 +3170,9 @@ class MainActivity : ComponentActivity() {
           Expanded(child:Row(
             textDirection:TextDirection.rtl,
             children:[
-              Expanded(flex:68,child:_canvas()),
+              Expanded(flex:68,child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
               const SizedBox(width:4),
-              Expanded(flex:32,child:_palette()),
+              Expanded(flex:32,child:KeyedSubtree(key:const ValueKey('visual_builder_widget_palette'),child:_palette())),
             ],
           )),
           const SizedBox(height:5),
