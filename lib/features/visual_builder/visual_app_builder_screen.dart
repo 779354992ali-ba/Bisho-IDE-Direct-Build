@@ -327,13 +327,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     undoStack.add(_captureSnapshot());
     _restore(redoStack.removeLast());
   }
-  void _addFromPalette(String kind,bool compact){
+  void _addFromPalette(String kind,bool compact,{bool nestInSelection=false}){
+    final parent=selected;
+    final canNest=nestInSelection&&parent!=null&&
+        const {'column','row','container','card','listView','drawer'}.contains(parent.kind);
     _snapshot();
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
     if(const {'column','row','container','listView','drawer'}.contains(kind)){n.height=kind=='container'?120:kind=='drawer'?180:72;}
     setState(() {
-      nodes.add(n);
+      if(canNest){parent.children.add(n);}else{nodes.add(n);}
       selectedId=n.id;
       selectedIds.clear();
       if(compact)_mobileWorkspaceTab=0;
@@ -1390,7 +1393,7 @@ class MainActivity : ComponentActivity() {
             child:InkWell(
               key:ValueKey('visual_builder_add_$kind'),
               borderRadius:BorderRadius.circular(10),
-              onTap:()=>_addFromPalette(kind,compact),
+              onTap:()=>_addFromPalette(kind,compact,nestInSelection:true),
               child:Padding(
                 padding:const EdgeInsetsDirectional.fromSTEB(9,11,5,11),
                 child:Row(children:[
