@@ -34,15 +34,15 @@ class _Node {
   double size, padding, radius, height, width, spacing, marginHorizontal;
   String alignment;
   String fontFamily;
-  String? textVariable, visibilityVariable;
+  String? textVariable, visibilityVariable, assetImage;
   String iconName='star';
   int? actionTargetPageId;
   final List<_Node> children;
   final Map<String,String> events;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..iconName=iconName..actionTargetPageId=actionTargetPageId;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId;
   Map<String,dynamic> toJson()=>{
     'schemaVersion':1,'id':id,'type':kind,
-    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'fontFamily':fontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
+    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'fontFamily':fontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
     'events':events,
     'children':children.map((node)=>node.toJson()).toList(),
   };
@@ -72,6 +72,7 @@ class _Node {
     );
     node.textVariable=properties['textVariable']?.toString();
     node.visibilityVariable=properties['visibilityVariable']?.toString();
+    node.assetImage=properties['assetImage']?.toString();
     node.iconName=properties['iconName']?.toString()??'star';
     node.actionTargetPageId=(properties['actionTargetPageId'] as num?)?.toInt();
     return node;
@@ -299,7 +300,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         }catch(_){events[entry.key]=entry.value;}
       }else{events[entry.key]=entry.value;}
     }
-    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId;
+    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..assetImage=source.assetImage..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId;
   }
   List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())).toList();
   _BuilderSnapshot _captureSnapshot(){
@@ -453,7 +454,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _swiftEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
   String _kotlinEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
 
-  String _flutterNode(_Node n)=>"      Visibility(visible: ${n.visibilityVariable??'true'}, child: ${_flutterNodeRaw(n)}),";
+  String _flutterNode(_Node n){
+    final child=n.events['__boundIcon']=='true'?"Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.${n.iconName}), ${_flutterNodeRaw(n)}])":_flutterNodeRaw(n);
+    final withImage=n.assetImage==null?child:"Stack(children: [Positioned.fill(child: Image.memory(base64Decode('${n.assetImage!.split(',').last}'), fit: BoxFit.cover)), $child])";
+    return "      Visibility(visible: ${n.visibilityVariable??'true'}, child: $withImage),";
+  }
   String _flutterNodeRaw(_Node n){
     final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
     final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
@@ -463,6 +468,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
     }).join(', ');
     switch(n.kind){
+      case 'expanded': return "      Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
       case 'drawer': return "      Drawer(child: SafeArea(child: ListView(children: [${n.children.isEmpty?"const ListTile(title: Text('القائمة الجانبية'))":n.children.map(_flutterNode).join('\n')} ]))),";
       case 'listView': return "      Padding(padding: EdgeInsets.all($p), child: ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [${n.children.map(_flutterNode).join('\n')} ])),";
 
@@ -610,7 +616,7 @@ $screenCode
     final align=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
     final wrapper='display:flex;justify-content:$align;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap ${n.marginHorizontal==0?'0':'${marginX}px'}';
     final common='box-sizing:border-box;max-width:100%;width:$width';
-    if(const {'column','row','container','card','listView','drawer'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','drawer','expanded'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? n.kind=='card' ? '<div style="color:$c;font-size:${sz}px">$t</div>' : '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : '${n.kind=='card'&&n.text.trim().isNotEmpty?'<div style="color:$c;font-size:${sz}px">$t</div>':''}${n.children.map((child)=>_webNode(child,exportPages:exportPages)).join('')}';
@@ -1227,7 +1233,7 @@ class MainActivity : ComponentActivity() {
         if(!nodeIds.add(node.id)) {
           issues.add('يوجد عنصر بمعرف مكرر داخل الشاشة "${page.title}".');
         }
-        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer','column','row','container','listView'}.contains(node.kind)) {
+        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer','column','row','container','listView','expanded'}.contains(node.kind)) {
           issues.add('العنصر "${node.text}" يستخدم نوعاً غير مدعوم.');
         }
         if(const {'heading','text','button','card','input'}.contains(node.kind)&&node.text.trim().isEmpty) {
