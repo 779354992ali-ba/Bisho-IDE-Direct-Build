@@ -2121,7 +2121,12 @@ class MainActivity : ComponentActivity() {
     }catch(_){return <Map<String,dynamic>>[];}
   }
   Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed'}) async {
-    final block=<String,dynamic>{'id':'block-${node.id}-${DateTime.now().microsecondsSinceEpoch}','type':type,'inputs':<String,dynamic>{}};
+    // Keep stable identifiers, not a mutable node reference, across dialogs.
+    // The active page/tree can be rebuilt while the user configures a block.
+    final nodeId=node.id;
+    final pageId=activePageId;
+    final targetEvent=eventName;
+    final block=<String,dynamic>{'id':'block-$nodeId-${DateTime.now().microsecondsSinceEpoch}','type':type,'inputs':<String,dynamic>{}};
     if(type=='showMessage'){
       final message=await _requestText(title:'كتلة عرض رسالة',initialValue:'تم بنجاح',label:'نص الرسالة',confirmLabel:'إضافة');
       if(!mounted||message==null)return;
@@ -2325,15 +2330,15 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'key':key,'variable':'saved_${node.id}'};
       }
     }
-    // Resolve the node again after the asynchronous configuration dialogs.
-    // The selected page/tree may have changed while the dialog was open.
-    final currentNodes=_walkNodes(nodes).where((item)=>item.id==node.id);
-    if(currentNodes.isEmpty)return;
-    final currentNode=currentNodes.first;
-    final blocks=_visualBlocks(currentNode,eventName)..add(block);
+    if(!mounted||activePageId!=pageId)return;
+    // Snapshot first (it synchronizes the active page), then resolve the node
+    // from the live tree. Never mutate a node reference retained across await.
     _snapshot();
+    final currentNode=_findNodeById(nodeId);
+    if(currentNode==null)return;
+    final blocks=_visualBlocks(currentNode,targetEvent)..add(block);
     setState((){
-      currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+      currentNode.events[_visualBlocksKey(targetEvent)]=jsonEncode(blocks);
       _syncActivePage();
     });
   }
