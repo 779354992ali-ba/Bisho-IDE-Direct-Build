@@ -112,7 +112,7 @@ class VisualAppBuilderScreen extends StatefulWidget {
 }
 
 class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
-  static const bg=Color(0xFF0B1220), panel=Color(0xFF172235), cyan=Color(0xFF38BDF8), violet=Color(0xFF8B5CF6);
+  static const bg=Color(0xFF0B1120), panel=Color(0xFF151F32), cyan=Color(0xFF0066FF), violet=Color(0xFF0066FF);
   final nodes=< _Node >[];
   final pages=< _BuilderPage>[];
   int nextPageId=1, activePageId=1;
@@ -1384,7 +1384,23 @@ class MainActivity : ComponentActivity() {
         itemBuilder:(_,i)=>_paletteItem(visibleItems[i].$1,visibleItems[i].$2,visibleItems[i].$3),
       )),
       const SizedBox(height:7),
-      const Text('اضغط للإضافة أو اسحب إلى المعاينة',style:TextStyle(color:Colors.white54,fontSize:9)),
+      DragTarget<String>(
+        onAcceptWithDetails:(details)=>_add(details.data),
+        builder:(context,candidates,rejected)=>Container(
+          width:double.infinity,
+          padding:const EdgeInsets.symmetric(vertical:13,horizontal:8),
+          decoration:BoxDecoration(
+            color:candidates.isNotEmpty?const Color(0x220066FF):Colors.transparent,
+            border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0xFF64748B),style:BorderStyle.solid),
+            borderRadius:BorderRadius.circular(10),
+          ),
+          child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Icon(Icons.add_circle_outline,color:candidates.isNotEmpty?cyan:Colors.white54,size:16),
+            const SizedBox(width:6),
+            const Flexible(child:Text('+ إضافة عنصر بالسحب والإفلات',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70,fontSize:10))),
+          ]),
+        ),
+      ),
     ]));
   }
   void _selectNode(_Node n){
@@ -2780,6 +2796,56 @@ class MainActivity : ComponentActivity() {
     },
   );
 
+
+  Widget _layerTree(){
+    final all=_walkNodes(nodes).toList();
+    if(all.isEmpty)return _panel(const Center(child:Text('لا توجد عناصر في هذه الشاشة',style:TextStyle(color:Colors.white54))));
+    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('طبقات الشاشة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      const SizedBox(height:7),
+      Expanded(child:ListView.builder(
+        itemCount:all.length,
+        itemBuilder:(context,index){
+          final node=all[index];
+          final depth=_nodeDepth(node.id);
+          final active=node.id==selectedId;
+          return Padding(
+            padding:EdgeInsetsDirectional.only(start:depth*13.0),
+            child:ListTile(
+              dense:true,
+              visualDensity:VisualDensity.compact,
+              selected:active,
+              selectedTileColor:const Color(0x330066FF),
+              leading:Icon(_nodeIcon(node.kind),size:17,color:active?cyan:Colors.white54),
+              title:Text(node.text.isEmpty?node.kind:node.text,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:active?Colors.white:Colors.white70,fontSize:11,fontWeight:active?FontWeight.w800:FontWeight.w500)),
+              subtitle:Text(node.kind,style:const TextStyle(color:Colors.white38,fontSize:9)),
+              onTap:()=>_selectNode(node),
+            ),
+          );
+        },
+      )),
+    ]));
+  }
+  int _nodeDepth(int id){
+    int walk(Iterable<_Node> source,int depth){
+      for(final node in source){
+        if(node.id==id)return depth;
+        final found=walk(node.children,depth+1);
+        if(found>=0)return found;
+      }
+      return -1;
+    }
+    return walk(nodes,0).clamp(0,20);
+  }
+  IconData _nodeIcon(String kind)=>switch(kind){
+    'column'=>Icons.view_agenda_outlined,'row'=>Icons.view_week_outlined,
+    'container'=>Icons.crop_square,'card'=>Icons.credit_card_outlined,
+    'button'=>Icons.smart_button_outlined,'input'=>Icons.input,
+    'image'=>Icons.image_outlined,'heading'=>Icons.title,'text'=>Icons.notes,
+    'listView'=>Icons.list_alt,'nav'=>Icons.navigation_outlined,
+    _=>Icons.widgets_outlined,
+  };
+
   Widget _mobileWorkspaceBody(){
     switch(_mobileWorkspaceTab){
       case 1:return _palette();
@@ -2789,6 +2855,7 @@ class MainActivity : ComponentActivity() {
           ?_panel(const Center(child:Text('اختر عنصراً من المعاينة لربط الأحداث به.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70))))
           :_panel(_eventEditor(node));
       case 3:return _properties();
+      case 4:return _layerTree();
       default:return Column(
         children:[
           Expanded(child:_canvas()),
@@ -2813,6 +2880,7 @@ class MainActivity : ComponentActivity() {
         (2,'المنطق',Icons.account_tree_outlined),
         (1,'العناصر',Icons.widgets_outlined),
         (3,'الخصائص',Icons.tune_outlined),
+        (4,'الطبقات',Icons.layers_outlined),
       ])
         Expanded(child:Padding(
           padding:const EdgeInsets.symmetric(horizontal:2),
