@@ -41,6 +41,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_layer_node_3')),
+      60,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
     await tester.pumpAndSettle();
 
@@ -99,6 +107,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_layer_node_3')),
+      60,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
@@ -141,6 +157,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_layer_node_3')),
+      60,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
