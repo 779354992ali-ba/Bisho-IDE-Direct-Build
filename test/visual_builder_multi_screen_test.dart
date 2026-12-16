@@ -845,6 +845,9 @@ void main() {
       await tester.tap(find.byTooltip('توليد الكود'));
       await tester.pumpAndSettle();
       final result = await exported;
+      // The export future resolves as pop begins; finish the route transition
+      // before looking for the launcher on the underlying page.
+      await tester.pumpAndSettle();
       expect(result, isNotNull, reason: 'No export result for ${target.$1}');
       expect(result!.source, contains(target.$2), reason: 'Missing nested layout in ${target.$1}');
       expect(result.source, contains(target.$3), reason: 'Missing nested child in ${target.$1}');
