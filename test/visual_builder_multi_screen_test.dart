@@ -25,9 +25,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    expect(find.text('التصميم'), findsOneWidget);
-    expect(find.text('العناصر'), findsOneWidget);
-    expect(find.text('المنطق'), findsOneWidget);
+    expect(find.text('واجهة'), findsOneWidget);
+    expect(find.text('مكونات'), findsOneWidget);
+    expect(find.text('أحداث'), findsOneWidget);
     expect(find.text('الخصائص'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
@@ -50,6 +50,34 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_3')));
     await tester.pumpAndSettle();
     expect(find.text('خصائص العنصر'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mobile canvas inspector switches tabs and collapses safely', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('visual_builder_inspector_toggle')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('الطبقات'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+    expect(find.text('الحدث المستهدف'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('visual_builder_inspector_tab_1')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('visual_builder_inspector_tab_1')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
