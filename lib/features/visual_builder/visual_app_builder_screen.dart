@@ -2330,16 +2330,28 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'key':key,'variable':'saved_${node.id}'};
       }
     }
-    if(!mounted||activePageId!=pageId)return;
-    // Snapshot first (it synchronizes the active page), then resolve the node
-    // from the live tree. Never mutate a node reference retained across await.
+    if(!mounted)return;
+    // Dialogs are asynchronous: persist against the originating page and
+    // resolve the node again after the dialog, rather than relying on the
+    // captured node object or whichever page happens to be active now.
+    final originatingPageIndex=pages.indexWhere((page)=>page.id==pageId);
+    if(originatingPageIndex<0)return;
     _snapshot();
-    final currentNode=_findNodeById(nodeId);
-    if(currentNode==null)return;
-    final blocks=_visualBlocks(currentNode,targetEvent)..add(block);
+    final refreshedPageIndex=pages.indexWhere((page)=>page.id==pageId);
+    if(refreshedPageIndex<0)return;
+    final page=pages[refreshedPageIndex];
+    final pageNode=_walkNodes(page.nodes).where((item)=>item.id==nodeId);
+    if(pageNode.isEmpty)return;
+    final blocks=_visualBlocks(pageNode.first,targetEvent)..add(block);
     setState((){
-      currentNode.events[_visualBlocksKey(targetEvent)]=jsonEncode(blocks);
-      _syncActivePage();
+      pageNode.first.events[_visualBlocksKey(targetEvent)]=jsonEncode(blocks);
+      if(activePageId==pageId){
+        final activeNode=_findNodeById(nodeId);
+        if(activeNode!=null){
+          activeNode.events[_visualBlocksKey(targetEvent)]=jsonEncode(blocks);
+        }
+        _syncActivePage();
+      }
     });
   }
   Future<void> _editVisualBlock(_Node node,int index,{String eventName='onPressed'}) async {
