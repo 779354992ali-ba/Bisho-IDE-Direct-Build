@@ -2512,15 +2512,21 @@ class MainActivity : ComponentActivity() {
             border:Border.all(color:candidates.isNotEmpty?cyan:Colors.white24,width:1.5),
             borderRadius:BorderRadius.circular(12),
           ),
-          child:Center(child:Row(
-            mainAxisSize:MainAxisSize.min,
-            children:[
-              Icon(Icons.add_circle_outline,color:candidates.isNotEmpty?cyan:Colors.white70,size:18),
-              const SizedBox(width:8),
-              Text(candidates.isNotEmpty?'أفلت الكتلة هنا':'اسحب كتلة من الأدوات إلى هنا',
-                style:TextStyle(color:candidates.isNotEmpty?cyan:Colors.white70,fontSize:12,fontWeight:FontWeight.w600)),
-            ],
-          )),
+          child:Padding(
+            padding:const EdgeInsets.symmetric(horizontal:10,vertical:12),
+            child:Wrap(
+              alignment:WrapAlignment.center,
+              crossAxisAlignment:WrapCrossAlignment.center,
+              spacing:8,
+              children:[
+                Icon(Icons.add_circle_outline,color:candidates.isNotEmpty?cyan:Colors.white70,size:18),
+                Text(candidates.isNotEmpty?'أفلت الكتلة هنا':'اسحب كتلة من الأدوات إلى هنا',
+                  textAlign:TextAlign.center,
+                  softWrap:true,
+                  style:TextStyle(color:candidates.isNotEmpty?cyan:Colors.white70,fontSize:12,fontWeight:FontWeight.w600)),
+              ],
+            ),
+          ),
         ),
       ),
       DropdownButton<String>(isExpanded:true,value:_activeEventName,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [
