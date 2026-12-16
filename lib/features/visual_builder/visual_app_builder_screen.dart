@@ -2558,7 +2558,7 @@ class MainActivity : ComponentActivity() {
             borderRadius:BorderRadius.circular(12),
           ),
           child:ConstrainedBox(
-        constraints:const BoxConstraints(maxHeight:260),
+        constraints:const BoxConstraints(minHeight:72,maxHeight:260),
         child:ReorderableListView.builder(
           shrinkWrap:true,
           physics:const ClampingScrollPhysics(),
