@@ -2902,6 +2902,7 @@ class MainActivity : ComponentActivity() {
       const Text('طبقات الشاشة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
       const SizedBox(height:7),
       Expanded(child:ListView.builder(
+        key:const ValueKey('visual_builder_layer_tree_list'),
         itemCount:all.length,
         itemBuilder:(context,index){
           final node=all[index];
@@ -2973,7 +2974,7 @@ class MainActivity : ComponentActivity() {
     return AnimatedContainer(
       duration:const Duration(milliseconds:180),
       curve:Curves.easeOut,
-      height:_mobileInspectorExpanded?188:43,
+      height:_mobileInspectorExpanded?180:43,
       decoration:BoxDecoration(
         color:panel,
         borderRadius:BorderRadius.circular(13),
