@@ -1421,7 +1421,7 @@ class MainActivity : ComponentActivity() {
         Align(alignment:AlignmentDirectional.centerEnd,child:FilledButton.icon(onPressed:()async{await _createVariable();refresh((){});},icon:const Icon(Icons.add),label:const Text('متغير جديد'))),
         Expanded(child:variables.isEmpty?const Center(child:Text('لا توجد متغيرات بعد.',style:TextStyle(color:Colors.white54))):ListView.builder(itemCount:variables.length,itemBuilder:(context,index){
           final variable=variables[index];
-          return ListTile(dense:true,title:Text(variable.name,style:const TextStyle(color:Colors.white)),subtitle:Text('\u0024{variable.type} = \u0024{variable.value}',style:const TextStyle(color:Colors.white60)),leading:Icon(variable.type=='bool'?Icons.toggle_on:variable.type=='int'?Icons.numbers:Icons.text_fields,color:cyan),trailing:Wrap(children:[
+          return ListTile(dense:true,title:Text(variable.name,style:const TextStyle(color:Colors.white)),subtitle:Text('${variable.type} = ${variable.value}',style:const TextStyle(color:Colors.white60)),leading:Icon(variable.type=='bool'?Icons.toggle_on:variable.type=='int'?Icons.numbers:Icons.text_fields,color:cyan),trailing:Wrap(children:[
             IconButton(tooltip:'إضافة حدث',onPressed:()=>_appendVariableAction(variable),icon:const Icon(Icons.bolt,color:cyan)),
             IconButton(tooltip:'تعديل',onPressed:()async{await _editVariable(variable);refresh((){});},icon:const Icon(Icons.edit,color:Colors.white70)),
             IconButton(tooltip:'حذف',onPressed:(){_deleteVariable(variable);refresh((){});},icon:const Icon(Icons.delete,color:Colors.redAccent)),
