@@ -2325,9 +2325,17 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'key':key,'variable':'saved_${node.id}'};
       }
     }
-    final blocks=_visualBlocks(node,eventName)..add(block);
+    // Resolve the node again after the asynchronous configuration dialogs.
+    // The selected page/tree may have changed while the dialog was open.
+    final currentNodes=_walkNodes(nodes).where((item)=>item.id==node.id);
+    if(currentNodes.isEmpty)return;
+    final currentNode=currentNodes.first;
+    final blocks=_visualBlocks(currentNode,eventName)..add(block);
     _snapshot();
-    setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
+    setState((){
+      currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+      _syncActivePage();
+    });
   }
   Future<void> _editVisualBlock(_Node node,int index,{String eventName='onPressed'}) async {
     final blocks=_visualBlocks(node,eventName);
