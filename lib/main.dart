@@ -7958,10 +7958,46 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     ));
   }
 
+  int _visualBuilderTargetForFile(String fileName) {
+    final extension=fileName.contains('.')?fileName.split('.').last.toLowerCase():'dart';
+    return switch(extension){
+      'html' || 'htm'=>1,
+      'js' || 'jsx' || 'mjs' || 'ts' || 'tsx'=>2,
+      'vue'=>3,
+      'swift'=>4,
+      'kt' || 'kts'=>5,
+      _=>0,
+    };
+  }
+
+  void _syncVisualBuilderSource(String source) {
+    if(!mounted||tabs.isEmpty)return;
+    final tab=activeTab;
+    if(tab.controller.text==source)return;
+    final oldSelection=tab.controller.selection;
+    tab.controller.value=TextEditingValue(
+      text:source,
+      selection:TextSelection.collapsed(
+        offset:oldSelection.isValid?oldSelection.extentOffset.clamp(0,source.length):source.length,
+      ),
+    );
+    tab.isSaved=false;
+    _scheduleTabStateSave();
+    if(mounted)setState((){});
+  }
+
   Future<void> _openVisualAppBuilder() async {
     final generated = await Navigator.of(context).push<VisualBuilderExport>(
       MaterialPageRoute<VisualBuilderExport>(
-        builder: (_) => const VisualAppBuilderScreen(),
+        builder: (_) => VisualAppBuilderScreen(
+          initialTarget:_visualBuilderTargetForFile(activeTab.fileName),
+          onSourceChanged:_syncVisualBuilderSource,
+          onRun:()=>openFlutterPreview(autoRunAndroid:true),
+          onBuild:()=>openFlutterPreview(),
+          onPreview:()=>openFlutterPreview(),
+          onTerminal:_showTerminalPanel,
+          onExitToCode:()=>Navigator.of(context).pop(),
+        ),
       ),
     );
     if (!mounted || generated == null) return;
