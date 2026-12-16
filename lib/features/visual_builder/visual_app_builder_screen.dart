@@ -248,7 +248,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _canAcceptExistingNode(int movingId,_Node target){
     if(movingId==target.id)return false;
     final moving=_findNodeById(movingId);
-    if(moving==null||!const {'column','row','container','card','listView','drawer'}.contains(target.kind))return false;
+    if(moving==null||!const {'column','row','container','card','listView','drawer','padding','center','expanded'}.contains(target.kind))return false;
     return !_treeContainsId(moving,target.id);
   }
   void _moveExistingNodeInto(int movingId,_Node target){
@@ -1240,7 +1240,7 @@ class MainActivity : ComponentActivity() {
         if(!nodeIds.add(node.id)) {
           issues.add('يوجد عنصر بمعرف مكرر داخل الشاشة "${page.title}".');
         }
-        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer','column','row','container','listView','expanded'}.contains(node.kind)) {
+        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer','column','row','container','listView','expanded','padding','center'}.contains(node.kind)) {
           issues.add('العنصر "${node.text}" يستخدم نوعاً غير مدعوم.');
         }
         if(const {'heading','text','button','card','input'}.contains(node.kind)&&node.text.trim().isEmpty) {
@@ -3204,7 +3204,7 @@ class MainActivity : ComponentActivity() {
   }
   IconData _iconData(String name)=>switch(name){'home'=>Icons.home,'person'=>Icons.person,'search'=>Icons.search,'settings'=>Icons.settings,'favorite'=>Icons.favorite,'shopping_cart'=>Icons.shopping_cart,'menu'=>Icons.menu,'star'=>Icons.star,'email'=>Icons.email,'lock'=>Icons.lock,'visibility'=>Icons.visibility,'phone'=>Icons.phone,'add'=>Icons.add,'delete'=>Icons.delete,'edit'=>Icons.edit,'notifications'=>Icons.notifications,'camera_alt'=>Icons.camera_alt,'image'=>Icons.image,'check'=>Icons.check,'arrow_back'=>Icons.arrow_back,_=>Icons.star};
   IconData _nodeIcon(String kind)=>switch(kind){
-    'column'=>Icons.view_agenda,'row'=>Icons.view_week,
+    'column'=>Icons.view_agenda,'row'=>Icons.view_week,'center'=>Icons.center_focus_strong,'padding'=>Icons.padding,'expanded'=>Icons.expand,
     'container'=>Icons.crop_square,'card'=>Icons.credit_card,
     'button'=>Icons.smart_button,'input'=>Icons.input,
     'image'=>Icons.image_outlined,'heading'=>Icons.title,'text'=>Icons.notes,
