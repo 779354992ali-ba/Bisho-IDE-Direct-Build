@@ -34,13 +34,15 @@ class _Node {
   double size, padding, radius, height, width, spacing, marginHorizontal;
   String alignment;
   String fontFamily;
+  String? textVariable, visibilityVariable;
+  String iconName='star';
   int? actionTargetPageId;
   final List<_Node> children;
   final Map<String,String> events;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..actionTargetPageId=actionTargetPageId;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..iconName=iconName..actionTargetPageId=actionTargetPageId;
   Map<String,dynamic> toJson()=>{
     'schemaVersion':1,'id':id,'type':kind,
-    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId},
+    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'fontFamily':fontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
     'events':events,
     'children':children.map((node)=>node.toJson()).toList(),
   };
@@ -68,9 +70,22 @@ class _Node {
       children:childValues.whereType<Map>().map((child)=>_Node.fromJson(Map<String,dynamic>.from(child))).toList(),
       events:eventValues.map((key,value)=>MapEntry(key,value.toString())),
     );
+    node.textVariable=properties['textVariable']?.toString();
+    node.visibilityVariable=properties['visibilityVariable']?.toString();
+    node.iconName=properties['iconName']?.toString()??'star';
     node.actionTargetPageId=(properties['actionTargetPageId'] as num?)?.toInt();
     return node;
   }
+}
+
+class _VisualVariable {
+  _VisualVariable(this.name,this.type,this.value);
+  String name;
+  String type;
+  String value;
+  Map<String,dynamic> toJson()=>{'name':name,'type':type,'value':value};
+  factory _VisualVariable.fromJson(Map<String,dynamic> value)=>_VisualVariable(value['name']?.toString()??'',value['type']?.toString()??'String',value['value']?.toString()??'');
+  _VisualVariable copy()=>_VisualVariable(name,type,value);
 }
 
 class _BuilderPage {
@@ -89,11 +104,13 @@ class _BuilderSnapshot {
     required this.nextId,
     required this.selectedId,
     required this.selectedIds,
+    required this.variables,
   });
   final List<_BuilderPage> pages;
   final int activePageId, nextPageId, nextId;
   final int? selectedId;
   final Set<int> selectedIds;
+  final List<_VisualVariable> variables;
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
@@ -118,6 +135,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final pages=< _BuilderPage>[];
   int nextPageId=1, activePageId=1;
   final undoStack=<_BuilderSnapshot>[], redoStack=<_BuilderSnapshot>[];
+  final variables=<_VisualVariable>[];
   int nextId=1, target=0, devicePreset=1;
   int? selectedId;
   final Set<int> selectedIds=<int>{};
@@ -281,7 +299,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         }catch(_){events[entry.key]=entry.value;}
       }else{events[entry.key]=entry.value;}
     }
-    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..actionTargetPageId=source.actionTargetPageId;
+    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId;
   }
   List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())).toList();
   _BuilderSnapshot _captureSnapshot(){
@@ -293,6 +311,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       nextId:nextId,
       selectedId:selectedId,
       selectedIds:Set<int>.from(selectedIds),
+      variables:variables.map((item)=>item.copy()).toList(),
     );
   }
   void _snapshot(){
@@ -316,6 +335,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final restoredIds=_walkNodes(nodes).map((node)=>node.id).toSet();
     selectedId=snapshot.selectedId!=null&&restoredIds.contains(snapshot.selectedId)?snapshot.selectedId:(nodes.isEmpty?null:nodes.first.id);
     selectedIds..clear()..addAll(snapshot.selectedIds.where(restoredIds.contains));
+    variables..clear()..addAll(snapshot.variables.map((item)=>item.copy()));
     });
   }
   void _undo(){
@@ -2090,6 +2110,7 @@ PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset
       'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
       'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList()}).toList(),
       'nodes':nodes.map((n)=>n.toJson()).toList(),
+      'variables':variables.map((item)=>item.toJson()).toList(),
     }));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ التصميم محلياً على الجهاز.')));
   }
@@ -2137,6 +2158,7 @@ PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset
         screenTitle=active.title;
         target=((data['target'] as num?)?.toInt()??0).clamp(0,5).toInt();
         devicePreset=((data['devicePreset'] as num?)?.toInt()??1).clamp(0,2).toInt();
+        variables..clear()..addAll(((data['variables'] as List?)??const []).whereType<Map>().map((item)=>_VisualVariable.fromJson(Map<String,dynamic>.from(item))));
         selectedId=nodes.isEmpty?null:nodes.first.id;
         selectedIds.clear();
         
