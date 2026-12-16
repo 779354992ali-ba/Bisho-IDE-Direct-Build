@@ -1251,6 +1251,17 @@ class MainActivity : ComponentActivity() {
       }
     }
     final validPageIds=pageIds.toSet();
+    if(target!=0){
+      final hasFlutterOnlyBindings=variables.isNotEmpty||pages.any((page)=>_walkNodes(page.nodes).any((node)=>
+        node.textVariable!=null||
+        node.visibilityVariable!=null||
+        node.events.keys.any((key)=>key.startsWith('__visualBlocks_'))||
+        node.events.keys.any((key)=>key=='onPressed'||key=='onChanged'||key=='onInit'||key=='onDispose'),
+      ));
+      if(hasFlutterOnlyBindings){
+        issues.add('لا يمكن تصدير هذا التصميم إلى ${language} بأمان بعد: متغيرات الحالة وربط النص/الظهور وكتل الأحداث ما زالت مرتبطة بمولد Flutter فقط. اختر Flutter أو أزل هذه الروابط قبل التصدير حتى لا تُفقد الوظائف بصمت.');
+      }
+    }
     final variableByName=<String,_VisualVariable>{};
     for(final variable in variables){
       if(!_validVariableName(variable.name)){
