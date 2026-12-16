@@ -2127,25 +2127,32 @@ class MainActivity : ComponentActivity() {
     required Map<String,dynamic> block,
   }) {
     if(!mounted)return false;
+    final isActive=activePageId==pageId;
+    if(!pages.any((page)=>page.id==pageId))return false;
+
+    // Snapshot first: it synchronizes the active editor tree into the page
+    // model. Resolve the node only after that synchronization so the write
+    // always targets the page's current canonical tree, never a stale widget
+    // reference captured before an async configuration dialog.
+    _snapshot();
     final pageIndex=pages.indexWhere((page)=>page.id==pageId);
     if(pageIndex<0)return false;
-
-    // The active editor tree is the source of truth for the visible page.
-    // For a background page, update its stored tree directly.
-    final isActive=activePageId==pageId;
-    final targetNode=isActive
-        ?_findNodeById(nodeId)
-        :_findNodeById(nodeId,pages[pageIndex].nodes);
+    final page=pages[pageIndex];
+    final targetNode=_findNodeById(nodeId,page.nodes);
     if(targetNode==null)return false;
 
-    // Keep the live node reference across snapshot capture. Snapshotting
-    // copies the active tree into the page model; it must not redirect the
-    // pending write to a stale copy of that node.
-    _snapshot();
     final updated=_visualBlocks(targetNode,eventName)
       ..add(Map<String,dynamic>.from(block));
     targetNode.events[_visualBlocksKey(eventName)]=jsonEncode(updated);
-    if(isActive)_syncActivePage();
+
+    // Keep the visible editor tree in sync with the canonical page tree.
+    // Replacing it also guarantees the next StatefulBuilder refresh resolves
+    // the newly committed block from the same model that export will read.
+    if(isActive){
+      nodes
+        ..clear()
+        ..addAll(page.nodes.map((node)=>node.copy()));
+    }
     setState((){});
     return true;
   }
