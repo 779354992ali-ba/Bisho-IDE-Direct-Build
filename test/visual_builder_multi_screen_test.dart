@@ -463,7 +463,11 @@ void main() {
     ));
     await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, r'السعر $25' + '\n"عرض"');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
@@ -481,6 +485,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     final field = find.byType(TextFormField).first;
     final original = tester.widget<TextFormField>(field).initialValue;
     expect(original, isNotNull);
@@ -489,6 +495,8 @@ void main() {
     await tester.enterText(field, 'نص جديد بالكامل');
     await tester.pumpAndSettle();
     expect(find.text('نص جديد بالكامل'), findsWidgets);
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('تراجع'));
     await tester.pumpAndSettle();
@@ -633,13 +641,21 @@ void main() {
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.drag(find.byType(Slider).at(4), const Offset(220, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('توحيد العرض'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
@@ -685,12 +701,20 @@ void main() {
       // Give the heading a large height and the button a small height.
       await tester.tap(find.text('مرحباً بك 👋').first);
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+      await tester.pumpAndSettle();
       await tester.drag(find.byType(Slider).at(5), const Offset(1000, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('ابدأ الآن').first);
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+      await tester.pumpAndSettle();
       await tester.drag(find.byType(Slider).at(5), const Offset(-1000, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
 
       await tester.longPress(find.text('مرحباً بك 👋').first);
@@ -706,7 +730,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
 
+      await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('توحيد الارتفاع'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('توليد الكود'));
       await tester.pumpAndSettle();
@@ -764,15 +792,23 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     final textField = find.byType(TextFormField).first;
     await tester.enterText(textField, 'محتوى محفوظ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('حفظ التصميم'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'تغيير مؤقت');
     await tester.pumpAndSettle();
     expect(find.text('تغيير مؤقت'), findsWidgets);
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
@@ -915,14 +951,22 @@ void main() {
 
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.drag(find.byType(Slider).at(2), const Offset(100, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
 
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('توزيع رأسي متساوٍ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('توليد الكود'));
