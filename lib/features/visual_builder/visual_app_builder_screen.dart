@@ -1401,9 +1401,32 @@ class MainActivity : ComponentActivity() {
     setState((){variable.name=name;variable.value=value;_syncActivePage();});
   }
   void _deleteVariable(_VisualVariable variable){
-    _snapshot();setState((){
+    final name=variable.name;
+    _snapshot();
+    setState((){
       variables.remove(variable);
-      for(final node in _walkNodes(nodes)){if(node.textVariable==variable.name)node.textVariable=null;if(node.visibilityVariable==variable.name)node.visibilityVariable=null;}
+      for(final page in pages){
+        for(final node in _walkNodes(page.nodes)){
+          if(node.textVariable==name)node.textVariable=null;
+          if(node.visibilityVariable==name)node.visibilityVariable=null;
+          for(final key in node.events.keys.where((key)=>key.startsWith('__visualBlocks_')).toList()){
+            try{
+              final blocks=(jsonDecode(node.events[key]!) as List)
+                  .whereType<Map>()
+                  .map((item)=>Map<String,dynamic>.from(item))
+                  .toList();
+              blocks.removeWhere((block){
+                if(block['type']!='setVariable')return false;
+                final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+                return inputs['name']==name;
+              });
+              node.events[key]=jsonEncode(blocks);
+            }catch(_){
+              node.events.remove(key);
+            }
+          }
+        }
+      }
       _syncActivePage();
     });
   }
@@ -1969,7 +1992,7 @@ class MainActivity : ComponentActivity() {
             padding:EdgeInsets.all(active?3:1),
             decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:active?1.5:0),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),
             child:CustomPaint(
-              foregroundPainter:_showLayoutBounds&&const {'container','row','column','padding','center','expanded'}.contains(n.kind)?const _DashedBorderPainter(Color(0xFF38BDF8)):null,
+              foregroundPainter:_showLayoutBounds&&const {'container','row','column','padding','center','expanded','card','nav'}.contains(n.kind)?const _DashedBorderPainter(Color(0xFF38BDF8)):null,
               child:root
                 ? Row(children:[
                     Expanded(child:Padding(
@@ -3202,7 +3225,17 @@ class MainActivity : ComponentActivity() {
     }
     return walk(nodes,0).clamp(0,20).toInt();
   }
-  IconData _iconData(String name)=>switch(name){'home'=>Icons.home,'person'=>Icons.person,'search'=>Icons.search,'settings'=>Icons.settings,'favorite'=>Icons.favorite,'shopping_cart'=>Icons.shopping_cart,'menu'=>Icons.menu,'star'=>Icons.star,'email'=>Icons.email,'lock'=>Icons.lock,'visibility'=>Icons.visibility,'phone'=>Icons.phone,'add'=>Icons.add,'delete'=>Icons.delete,'edit'=>Icons.edit,'notifications'=>Icons.notifications,'camera_alt'=>Icons.camera_alt,'image'=>Icons.image,'check'=>Icons.check,'arrow_back'=>Icons.arrow_back,_=>Icons.star};
+  IconData _iconData(String name)=>switch(name){
+    'home'=>Icons.home,'person'=>Icons.person,'search'=>Icons.search,'settings'=>Icons.settings,
+    'favorite'=>Icons.favorite,'shopping_cart'=>Icons.shopping_cart,'menu'=>Icons.menu,'star'=>Icons.star,
+    'email'=>Icons.email,'lock'=>Icons.lock,'visibility'=>Icons.visibility,'phone'=>Icons.phone,
+    'add'=>Icons.add,'delete'=>Icons.delete,'edit'=>Icons.edit,'notifications'=>Icons.notifications,
+    'camera_alt'=>Icons.camera_alt,'image'=>Icons.image,'check'=>Icons.check,'arrow_back'=>Icons.arrow_back,
+    'cupertino_home'=>CupertinoIcons.home,'cupertino_person'=>CupertinoIcons.person,
+    'cupertino_search'=>CupertinoIcons.search,'cupertino_heart'=>CupertinoIcons.heart,
+    'cupertino_settings'=>CupertinoIcons.settings,
+    _=>Icons.star,
+  };
   IconData _nodeIcon(String kind)=>switch(kind){
     'column'=>Icons.view_agenda,'row'=>Icons.view_week,'center'=>Icons.center_focus_strong,'padding'=>Icons.padding,'expanded'=>Icons.expand,
     'container'=>Icons.crop_square,'card'=>Icons.credit_card,
