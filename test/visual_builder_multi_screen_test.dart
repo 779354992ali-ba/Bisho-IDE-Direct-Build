@@ -18,7 +18,7 @@ void main() {
     expect(fontLicense.lengthInBytes, greaterThan(1000));
   });
 
-  testWidgets('phone workspace switches between design, components, logic and properties', (tester) async {
+  testWidgets('phone workspace navigation switches all four tabs', (tester) async {
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -39,13 +39,85 @@ void main() {
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
     expect(find.text('زر جديد'), findsOneWidget);
-
     await tester.tap(find.text('زر جديد').first);
     await tester.pumpAndSettle();
+
     await tester.tap(find.text('المنطق'));
     await tester.pumpAndSettle();
     expect(find.text('الحدث المستهدف'), findsOneWidget);
     expect(find.text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter'), findsOneWidget);
+
+    await tester.tap(find.text('الخصائص'));
+    await tester.pumpAndSettle();
+    expect(find.text('خصائص العنصر'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('message logic block is committed and exported from the phone workspace', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.text('العناصر'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('زر').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('التصميم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('زر جديد').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنطق'));
+    await tester.pumpAndSettle();
+
+    // Use the visible tool button in this test so block persistence is tested
+    // independently from Flutter's drag gesture recognizer.
+    await tester.tap(find.text('رسالة').last);
+    await tester.pumpAndSettle();
+    expect(find.text('كتلة عرض رسالة'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('visual_builder_request_text_field')),
+      'تم بنجاح',
+    );
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('رسالة: تم بنجاح'), findsOneWidget);
+
+    // Switching tabs must not discard the JSON-backed event block.
+    await tester.tap(find.text('التصميم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنطق'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('رسالة: تم بنجاح'), findsOneWidget);
+
+    await tester.tap(find.text('تصدير'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('تم بنجاح'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dragging a message block opens its configuration dialog', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.text('العناصر'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('زر').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('التصميم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('زر جديد').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنطق'));
+    await tester.pumpAndSettle();
 
     final messageTool = find.byWidgetPredicate(
       (widget) => widget is Draggable<String> && widget.data == 'showMessage',
@@ -60,19 +132,6 @@ void main() {
     await drag.up();
     await tester.pumpAndSettle();
     expect(find.text('كتلة عرض رسالة'), findsOneWidget);
-    // Confirm the block's configuration dialog explicitly; relying on the
-    // last matching "إضافة" can tap a different control after layout changes.
-    await tester.enterText(find.byKey(const ValueKey('visual_builder_request_text_field')), 'تم بنجاح');
-    expect(find.byKey(const ValueKey('visual_builder_request_text_confirm')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.textContaining('رسالة: تم بنجاح'), findsOneWidget);
-
-    await tester.tap(find.text('الخصائص'));
-    await tester.pumpAndSettle();
-    expect(find.text('خصائص العنصر'), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('visual builder creates and switches between screens', (tester) async {
