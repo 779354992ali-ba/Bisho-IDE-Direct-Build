@@ -8033,7 +8033,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void _openVisualAppBuilder() {
     if (!mounted) return;
-    setState(() => _visualBuilderMode = true);
+    setState(() {
+      _showEditorWorkspace = true;
+      _bottomNavigationIndex = 1;
+      _visualBuilderMode = true;
+    });
   }
 
   Future<void> _exportVisualBuilderProject(VisualBuilderExport generated) async {
@@ -8174,6 +8178,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     setState(() {
       _showEditorWorkspace = index == 1;
       _bottomNavigationIndex = index;
+      if (index != 1) _visualBuilderMode = false;
     });
   }
 
