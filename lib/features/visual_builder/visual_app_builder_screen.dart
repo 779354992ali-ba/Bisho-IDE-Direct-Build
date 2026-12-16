@@ -2486,6 +2486,17 @@ class MainActivity : ComponentActivity() {
   }
   String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');
 
+  Widget _draggableBlockTool(String type, Widget child) => Draggable<String>(
+    data: type,
+    feedback: Material(
+      color: Colors.transparent,
+      elevation: 8,
+      child: Opacity(opacity: .88, child: child),
+    ),
+    childWhenDragging: Opacity(opacity: .35, child: child),
+    child: child,
+  );
+
   Widget _eventEditor(_Node node)=>ListView(
     padding:const EdgeInsets.all(8),
     children:[
@@ -2510,35 +2521,43 @@ class MainActivity : ComponentActivity() {
       const Text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
       Wrap(spacing:7,runSpacing:7,children:[
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showMessage',eventName:_activeEventName),icon:const Icon(Icons.message_outlined,size:16),label:const Text('رسالة')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showDialog',eventName:_activeEventName),icon:const Icon(Icons.chat_bubble_outline,size:16),label:const Text('حوار')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'callFunction',eventName:_activeEventName),icon:const Icon(Icons.functions,size:16),label:const Text('دالة')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'navigate',eventName:_activeEventName),icon:const Icon(Icons.navigation_outlined,size:16),label:const Text('انتقال')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setVariable',eventName:_activeEventName),icon:const Icon(Icons.data_object,size:16),label:const Text('متغير')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'ifElse',eventName:_activeEventName),icon:const Icon(Icons.call_split,size:16),label:const Text('شرط')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'loop',eventName:_activeEventName),icon:const Icon(Icons.repeat,size:16),label:const Text('تكرار')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'httpRequest',eventName:_activeEventName),icon:const Icon(Icons.cloud_outlined,size:16),label:const Text('HTTP')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'saveLocal',eventName:_activeEventName),icon:const Icon(Icons.save_outlined,size:16),label:const Text('حفظ')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'readLocal',eventName:_activeEventName),icon:const Icon(Icons.folder_open,size:16),label:const Text('قراءة')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setText',eventName:_activeEventName),icon:const Icon(Icons.text_fields,size:16),label:const Text('تغيير نص')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setColor',eventName:_activeEventName),icon:const Icon(Icons.palette_outlined,size:16),label:const Text('تغيير لون')),
+        _draggableBlockTool('showMessage', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showMessage',eventName:_activeEventName),icon:const Icon(Icons.message_outlined,size:16),label:const Text('رسالة'))),
+        _draggableBlockTool('showDialog', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'showDialog',eventName:_activeEventName),icon:const Icon(Icons.chat_bubble_outline,size:16),label:const Text('حوار'))),
+        _draggableBlockTool('callFunction', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'callFunction',eventName:_activeEventName),icon:const Icon(Icons.functions,size:16),label:const Text('دالة'))),
+        _draggableBlockTool('navigate', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'navigate',eventName:_activeEventName),icon:const Icon(Icons.navigation_outlined,size:16),label:const Text('انتقال'))),
+        _draggableBlockTool('setVariable', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setVariable',eventName:_activeEventName),icon:const Icon(Icons.data_object,size:16),label:const Text('متغير'))),
+        _draggableBlockTool('ifElse', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'ifElse',eventName:_activeEventName),icon:const Icon(Icons.call_split,size:16),label:const Text('شرط'))),
+        _draggableBlockTool('loop', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'loop',eventName:_activeEventName),icon:const Icon(Icons.repeat,size:16),label:const Text('تكرار'))),
+        _draggableBlockTool('httpRequest', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'httpRequest',eventName:_activeEventName),icon:const Icon(Icons.cloud_outlined,size:16),label:const Text('HTTP'))),
+        _draggableBlockTool('saveLocal', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'saveLocal',eventName:_activeEventName),icon:const Icon(Icons.save_outlined,size:16),label:const Text('حفظ'))),
+        _draggableBlockTool('readLocal', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'readLocal',eventName:_activeEventName),icon:const Icon(Icons.folder_open,size:16),label:const Text('قراءة'))),
+        _draggableBlockTool('setText', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setText',eventName:_activeEventName),icon:const Icon(Icons.text_fields,size:16),label:const Text('تغيير نص'))),
+        _draggableBlockTool('setColor', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'setColor',eventName:_activeEventName),icon:const Icon(Icons.palette_outlined,size:16),label:const Text('تغيير لون'))),
       ]),
       const SizedBox(height:8),
       const Text('التكاملات والخدمات',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:7),
       Wrap(spacing:7,runSpacing:7,children:[
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'openUrl',eventName:_activeEventName),icon:const Icon(Icons.open_in_new,size:16),label:const Text('رابط')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'pickFile',eventName:_activeEventName),icon:const Icon(Icons.attach_file,size:16),label:const Text('ملف')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'pickImage',eventName:_activeEventName),icon:const Icon(Icons.camera_alt_outlined,size:16),label:const Text('صورة/كاميرا')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'playAudio',eventName:_activeEventName),icon:const Icon(Icons.volume_up_outlined,size:16),label:const Text('صوت')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'hiveSave',eventName:_activeEventName),icon:const Icon(Icons.storage,size:16),label:const Text('Hive حفظ')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'hiveRead',eventName:_activeEventName),icon:const Icon(Icons.storage_outlined,size:16),label:const Text('Hive قراءة')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'firebaseSignIn',eventName:_activeEventName),icon:const Icon(Icons.verified_user_outlined,size:16),label:const Text('Firebase دخول')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'firestoreWrite',eventName:_activeEventName),icon:const Icon(Icons.cloud_upload_outlined,size:16),label:const Text('Firestore حفظ')),
-        OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'firestoreRead',eventName:_activeEventName),icon:const Icon(Icons.cloud_download_outlined,size:16),label:const Text('Firestore قراءة')),
+        _draggableBlockTool('openUrl', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'openUrl',eventName:_activeEventName),icon:const Icon(Icons.open_in_new,size:16),label:const Text('رابط'))),
+        _draggableBlockTool('pickFile', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'pickFile',eventName:_activeEventName),icon:const Icon(Icons.attach_file,size:16),label:const Text('ملف'))),
+        _draggableBlockTool('pickImage', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'pickImage',eventName:_activeEventName),icon:const Icon(Icons.camera_alt_outlined,size:16),label:const Text('صورة/كاميرا'))),
+        _draggableBlockTool('playAudio', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'playAudio',eventName:_activeEventName),icon:const Icon(Icons.volume_up_outlined,size:16),label:const Text('صوت'))),
+        _draggableBlockTool('hiveSave', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'hiveSave',eventName:_activeEventName),icon:const Icon(Icons.storage,size:16),label:const Text('Hive حفظ'))),
+        _draggableBlockTool('hiveRead', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'hiveRead',eventName:_activeEventName),icon:const Icon(Icons.storage_outlined,size:16),label:const Text('Hive قراءة'))),
+        _draggableBlockTool('firebaseSignIn', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'firebaseSignIn',eventName:_activeEventName),icon:const Icon(Icons.verified_user_outlined,size:16),label:const Text('Firebase دخول'))),
+        _draggableBlockTool('firestoreWrite', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'firestoreWrite',eventName:_activeEventName),icon:const Icon(Icons.cloud_upload_outlined,size:16),label:const Text('Firestore حفظ'))),
+        _draggableBlockTool('firestoreRead', OutlinedButton.icon(onPressed:()=>_addVisualBlock(node,'firestoreRead',eventName:_activeEventName),icon:const Icon(Icons.cloud_download_outlined,size:16),label:const Text('Firestore قراءة'))),
       ]),
       const SizedBox(height:8),
-      ConstrainedBox(
+      DragTarget<String>(
+        onWillAccept: (type) => type != null,
+        onAccept: (type) => _addVisualBlock(node,type,eventName:_activeEventName),
+        builder:(context,candidates,rejected)=>Container(
+          decoration:BoxDecoration(
+            border:Border.all(color:candidates.isNotEmpty?cyan:Colors.transparent,width:2),
+            borderRadius:BorderRadius.circular(12),
+          ),
+          child:ConstrainedBox(
         constraints:const BoxConstraints(maxHeight:260),
         child:ReorderableListView.builder(
           shrinkWrap:true,
@@ -2588,6 +2607,8 @@ class MainActivity : ComponentActivity() {
           ]),
         ));
           },
+        ),
+          ),
         ),
       ),
       ],
