@@ -2672,9 +2672,9 @@ class MainActivity : ComponentActivity() {
     ),
     child:Row(children:[
       for(final item in const [
-        (0,'الواجهة',Icons.dashboard_customize_outlined),
-        (2,'الأحداث',Icons.account_tree_outlined),
-        (1,'المكونات',Icons.widgets_outlined),
+        (0,'التصميم',Icons.dashboard_customize_outlined),
+        (2,'المنطق',Icons.account_tree_outlined),
+        (1,'العناصر',Icons.widgets_outlined),
         (3,'الخصائص',Icons.tune_outlined),
       ])
         Expanded(child:Padding(
@@ -2732,7 +2732,7 @@ class MainActivity : ComponentActivity() {
       ),
     );
 
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('Bisho Designer · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Padding(padding:const EdgeInsets.all(9),child:Column(children:[if(wide)_top() else _mobileDesignerTopBar(),if(!wide)const SizedBox(height:7),if(!wide)_mobileWorkspaceNavigation(),const SizedBox(height:7),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):_mobileWorkspaceBody()),if(!wide)Padding(padding:const EdgeInsets.only(top:7),child:_mobilePrototypeFooter())]));}))));
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('Bisho Designer · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Padding(padding:const EdgeInsets.all(9),child:Column(children:[if(wide)_top() else _mobileDesignerTopBar(),if(!wide)const SizedBox(height:7),if(!wide)_mobileWorkspaceNavigation(),const SizedBox(height:7),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):_mobileWorkspaceBody()),if(!wide)Padding(padding:const EdgeInsets.only(top:7),child:_mobilePrototypeFooter())]));}))));
 }
 
 class _GridPainter extends CustomPainter{
