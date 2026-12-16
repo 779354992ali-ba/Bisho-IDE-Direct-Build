@@ -117,14 +117,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('visual_builder_layer_node_3')),
+      find.byKey(const ValueKey('visual_builder_layer_node_5')),
       60,
       scrollable: find.descendant(
         of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
         matching: find.byType(Scrollable),
       ),
     );
-    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_5')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
     await tester.pumpAndSettle();
@@ -170,20 +170,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('visual_builder_layer_node_3')),
+      find.byKey(const ValueKey('visual_builder_layer_node_5')),
       60,
       scrollable: find.descendant(
         of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
         matching: find.byType(Scrollable),
       ),
     );
-    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_5')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
     await tester.pumpAndSettle();
 
     await tester.enterText(
-      find.byKey(const ValueKey('event_onPressed_3_0')),
+      find.byKey(const ValueKey('event_onPressed_5_0')),
       "debugPrint('manual event works');",
     );
     await tester.pump(const Duration(milliseconds: 300));
@@ -207,14 +207,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('visual_builder_layer_node_3')),
+      find.byKey(const ValueKey('visual_builder_layer_node_5')),
       60,
       scrollable: find.descendant(
         of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
         matching: find.byType(Scrollable),
       ),
     );
-    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_5')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
     await tester.pumpAndSettle();
