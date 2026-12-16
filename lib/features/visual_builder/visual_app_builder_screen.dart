@@ -1407,10 +1407,10 @@ class MainActivity : ComponentActivity() {
   Future<void> _appendVariableAction(_VisualVariable variable) async {
     final node=selected;
     if(node==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أولاً لربط الحدث به.')));return;}
-    final fallback=variable.type=='int'?'\u0024{variable.name} + 1':variable.type=='bool'?'!\u0024{variable.name}' : "'\u0024{variable.value}'";
+    final fallback=variable.type=='int'?'${variable.name} + 1':variable.type=='bool'?'!${variable.name}' : "'${variable.value}'";
     final expression=await _requestText(title:'تعديل المتغير من الحدث',initialValue:fallback,label:'تعبير Dart',confirmLabel:'إضافة');
     if(!mounted||expression==null||expression.trim().isEmpty)return;
-    _commitVisualBlock(pageId:activePageId,nodeId:node.id,eventName:_activeEventName,block:{'id':'variable-\u0024{node.id}-\u0024{DateTime.now().microsecondsSinceEpoch}','type':'setVariable','inputs':{'name':variable.name,'expression':expression.trim()}});
+    _commitVisualBlock(pageId:activePageId,nodeId:node.id,eventName:_activeEventName,block:{'id':'variable-${node.id}-${DateTime.now().microsecondsSinceEpoch}','type':'setVariable','inputs':{'name':variable.name,'expression':expression.trim()}});
   }
   Future<void> _showVariablesManager() async {
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:bg,useSafeArea:true,builder:(sheetContext)=>StatefulBuilder(builder:(context,refresh)=>SizedBox(
@@ -1501,7 +1501,7 @@ class MainActivity : ComponentActivity() {
     if(!mounted||result==null||result.files.isEmpty)return;
     final bytes=result.files.first.bytes;if(bytes==null||bytes.isEmpty||bytes.length>3*1024*1024)return;
     final ext=result.files.first.extension?.toLowerCase()??'png';final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':'png';
-    _snapshot();setState(()=>node.assetImage='data:image/$mime;base64,\u0024{base64Encode(bytes)}');_syncActivePage();
+    _snapshot();setState(()=>node.assetImage='data:image/$mime;base64,${base64Encode(bytes)}');_syncActivePage();
   }
 
   Widget _ideModeSwitcher()=>Container(
