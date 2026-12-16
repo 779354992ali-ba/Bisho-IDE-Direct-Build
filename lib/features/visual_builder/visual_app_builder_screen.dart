@@ -2648,24 +2648,75 @@ class MainActivity : ComponentActivity() {
       case 1:return _palette();
       case 2:
         final node=selected;
-        return node==null?_panel(const Center(child:Text('اختر عنصراً من تبويب التصميم لربط الأحداث به.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70)))):_panel(_eventEditor(node));
+        return node==null
+          ?_panel(const Center(child:Text('اختر عنصراً من المعاينة لربط الأحداث به.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70))))
+          :_panel(_eventEditor(node));
       case 3:return _properties();
-      default:return _canvas();
+      default:return Column(
+        children:[
+          Expanded(child:_canvas()),
+          const SizedBox(height:7),
+          _mobilePropertyBar(),
+        ],
+      );
     }
   }
 
-  Widget _mobileWorkspaceNavigation()=>NavigationBar(
-    height:66,
-    backgroundColor:const Color(0xFF111827),
-    indicatorColor:violet.withValues(alpha:.24),
-    selectedIndex:_mobileWorkspaceTab,
-    onDestinationSelected:(index)=>setState(()=>_mobileWorkspaceTab=index),
-    destinations:const [
-      NavigationDestination(icon:Icon(Icons.phone_iphone_outlined),selectedIcon:Icon(Icons.phone_iphone),label:'التصميم'),
-      NavigationDestination(icon:Icon(Icons.widgets_outlined),selectedIcon:Icon(Icons.widgets),label:'العناصر'),
-      NavigationDestination(icon:Icon(Icons.account_tree_outlined),selectedIcon:Icon(Icons.account_tree),label:'المنطق'),
-      NavigationDestination(icon:Icon(Icons.tune_outlined),selectedIcon:Icon(Icons.tune),label:'الخصائص'),
-    ],
+  Widget _mobileWorkspaceNavigation()=>Container(
+    height:46,
+    padding:const EdgeInsets.all(4),
+    decoration:BoxDecoration(
+      color:const Color(0xFF111827),
+      borderRadius:BorderRadius.circular(13),
+      border:Border.all(color:const Color(0x2638BDF8)),
+    ),
+    child:Row(children:[
+      for(final item in const [
+        (0,'الواجهة',Icons.dashboard_customize_outlined),
+        (2,'الأحداث',Icons.account_tree_outlined),
+        (1,'المكونات',Icons.widgets_outlined),
+        (3,'الخصائص',Icons.tune_outlined),
+      ])
+        Expanded(child:Padding(
+          padding:const EdgeInsets.symmetric(horizontal:2),
+          child:Material(
+            color:_mobileWorkspaceTab==item.$1?violet.withValues(alpha:.28):Colors.transparent,
+            borderRadius:BorderRadius.circular(9),
+            child:InkWell(
+              borderRadius:BorderRadius.circular(9),
+              onTap:()=>setState(()=>_mobileWorkspaceTab=item.$1),
+              child:Padding(
+                padding:const EdgeInsets.symmetric(vertical:7,horizontal:2),
+                child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+                  Icon(item.$3,size:16,color:_mobileWorkspaceTab==item.$1?cyan:Colors.white60),
+                  const SizedBox(height:2),
+                  Text(item.$2,maxLines:1,style:TextStyle(fontSize:9,fontWeight:_mobileWorkspaceTab==item.$1?FontWeight.w800:FontWeight.w500,color:_mobileWorkspaceTab==item.$1?Colors.white:Colors.white60)),
+                ]),
+              ),
+            ),
+          ),
+        )),
+    ]),
+  );
+
+  Widget _mobilePrototypeFooter()=>Container(
+    height:48,
+    padding:const EdgeInsets.symmetric(horizontal:5,vertical:4),
+    decoration:BoxDecoration(
+      color:const Color(0xFF111827),
+      borderRadius:BorderRadius.circular(12),
+      border:Border.all(color:const Color(0x2638BDF8)),
+    ),
+    child:Row(children:[
+      Expanded(child:_mobileAction(Icons.play_arrow_rounded,'معاينة',(){
+        setState(()=>_mobileWorkspaceTab=0);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('المعاينة المباشرة محدثة داخل إطار الهاتف.')));
+      })),
+      const SizedBox(width:5),
+      Expanded(child:_mobileAction(Icons.save_outlined,'حفظ',_saveDesign)),
+      const SizedBox(width:5),
+      Expanded(child:_mobileAction(Icons.code_rounded,'تصدير',_export)),
+    ]),
   );
 
   Widget _mobileAction(IconData icon, String label, VoidCallback onPressed) =>
@@ -2681,7 +2732,7 @@ class MainActivity : ComponentActivity() {
       ),
     );
 
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Padding(padding:const EdgeInsets.all(9),child:Column(children:[if(wide)_top() else _mobileDesignerTopBar(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):_mobileWorkspaceBody()),if(!wide)Padding(padding:const EdgeInsets.only(top:7),child:_mobileWorkspaceNavigation())]));}))));
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('Bisho Designer · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Padding(padding:const EdgeInsets.all(9),child:Column(children:[if(wide)_top() else _mobileDesignerTopBar(),if(!wide)const SizedBox(height:7),if(!wide)_mobileWorkspaceNavigation(),const SizedBox(height:7),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):_mobileWorkspaceBody()),if(!wide)Padding(padding:const EdgeInsets.only(top:7),child:_mobilePrototypeFooter())]));}))));
 }
 
 class _GridPainter extends CustomPainter{
