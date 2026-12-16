@@ -18,6 +18,41 @@ void main() {
     expect(fontLicense.lengthInBytes, greaterThan(1000));
   });
 
+  testWidgets('phone workspace switches between design, components, logic and properties', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    expect(find.text('التصميم'), findsOneWidget);
+    expect(find.text('العناصر'), findsOneWidget);
+    expect(find.text('المنطق'), findsOneWidget);
+    expect(find.text('الخصائص'), findsOneWidget);
+
+    await tester.tap(find.text('العناصر'));
+    await tester.pumpAndSettle();
+    expect(find.text('Layouts'), findsOneWidget);
+    await tester.tap(find.text('زر').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('التصميم'));
+    await tester.pumpAndSettle();
+    expect(find.text('زر جديد'), findsOneWidget);
+
+    await tester.tap(find.text('زر جديد').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنطق'));
+    await tester.pumpAndSettle();
+    expect(find.text('الحدث المستهدف'), findsOneWidget);
+    expect(find.text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter'), findsOneWidget);
+
+    await tester.tap(find.text('الخصائص'));
+    await tester.pumpAndSettle();
+    expect(find.text('خصائص العنصر'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('visual builder creates and switches between screens', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
