@@ -456,8 +456,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _swiftEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
   String _kotlinEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
 
+  String _flutterIconExpression(String name)=>name.startsWith('cupertino_')?'CupertinoIcons.${name.substring(10)}':'Icons.$name';
   String _flutterNode(_Node n){
-    final child=n.events['__boundIcon']=='true'?"Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.${n.iconName}), ${_flutterNodeRaw(n)}])":_flutterNodeRaw(n);
+    final child=n.events['__boundIcon']=='true'&&n.kind!='icon'?"Row(mainAxisSize: MainAxisSize.min, children: [Icon(${_flutterIconExpression(n.iconName)}), ${_flutterNodeRaw(n)}])":_flutterNodeRaw(n);
     final withImage=n.assetImage==null?child:"Stack(children: [Positioned.fill(child: Image.memory(base64Decode('${n.assetImage!.split(',').last}'), fit: BoxFit.cover)), $child])";
     return "      Visibility(visible: ${n.visibilityVariable??'true'}, child: $withImage),";
   }
@@ -495,7 +496,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: $cardBody)),";
       }
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value){ _visualInputValues[${n.id}]=value; (${_eventCallback(n,'onChanged',argument:'value')})(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
-      case 'icon':return "      Icon(Icons.${n.iconName}, color: Color($c), size: 32),";
+      case 'icon':return "      Icon(${_flutterIconExpression(n.iconName)}, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
       default:return '      const SizedBox(height: 18),';
@@ -594,6 +595,7 @@ $body
     return '''
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 $extraImports
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1362,7 +1364,7 @@ class MainActivity : ComponentActivity() {
   }
 
 
-  bool _validVariableName(String value)=>RegExp('^[A-Za-z_][A-Za-z0-9_]*').hasMatch(value)&&value.isNotEmpty;
+  bool _validVariableName(String value){final match=RegExp('^[A-Za-z_][A-Za-z0-9_]*').firstMatch(value);return match!=null&&match.end==value.length;}
   Future<void> _createVariable() async {
     final name=await _requestText(title:'متغير جديد',initialValue:'userName',label:'اسم المتغير',confirmLabel:'التالي');
     if(!mounted||name==null||!_validVariableName(name)||variables.any((item)=>item.name==name)){
@@ -1383,7 +1385,17 @@ class MainActivity : ComponentActivity() {
     final value=await _requestText(title:'قيمة المتغير',initialValue:variable.value,label:variable.type,confirmLabel:'حفظ');
     if(!mounted||value==null)return;
     if((variable.type=='int'&&int.tryParse(value)==null)||(variable.type=='bool'&&!const ['true','false'].contains(value.toLowerCase())))return;
-    _snapshot();setState((){variable.name=name;variable.value=value;});
+    final previousName=variable.name;
+    _snapshot();
+    _syncActivePage();
+    for(final node in _walkNodes(pages.expand((page)=>page.nodes))){
+      if(node.textVariable==previousName)node.textVariable=name;
+      if(node.visibilityVariable==previousName)node.visibilityVariable=name;
+      for(final key in node.events.keys.where((key)=>key.startsWith('__visualBlocks_')).toList()){
+        try{final blocks=(jsonDecode(node.events[key]!) as List).whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();for(final block in blocks){final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});if(inputs['name']==previousName){inputs['name']=name;block['inputs']=inputs;}}node.events[key]=jsonEncode(blocks);}catch(_){}
+      }
+    }
+    setState((){variable.name=name;variable.value=value;_syncActivePage();});
   }
   void _deleteVariable(_VisualVariable variable){
     _snapshot();setState((){
