@@ -2802,6 +2802,7 @@ class _VisualBuilderTextRequestDialogState
   Widget build(BuildContext context) => AlertDialog(
         title: Text(widget.title),
         content: TextFormField(
+          key: const ValueKey('visual_builder_request_text_field'),
           controller: _controller,
           autofocus: true,
           decoration: InputDecoration(
