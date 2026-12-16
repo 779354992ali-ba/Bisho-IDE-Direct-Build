@@ -173,6 +173,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('manual event code is synced into the generated Flutter source', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_layer_node_3')),
+      60,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('event_onPressed_3_0')),
+      "debugPrint('manual event works');",
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('تصدير').last);
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("debugPrint('manual event works');"));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('dragging a message block opens its configuration dialog', (tester) async {
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
