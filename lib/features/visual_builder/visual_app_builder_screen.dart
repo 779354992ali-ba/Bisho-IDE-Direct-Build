@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -96,7 +97,7 @@ class _BuilderSnapshot {
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
-  const VisualAppBuilderScreen({super.key, this.initialTemplateKey, this.initialTarget=0, this.onExport, this.exportOnInit=false, this.onRun, this.onBuild, this.onPreview, this.onTerminal, this.onExitToCode});
+  const VisualAppBuilderScreen({super.key, this.initialTemplateKey, this.initialTarget=0, this.onExport, this.exportOnInit=false, this.onRun, this.onBuild, this.onPreview, this.onTerminal, this.onExitToCode, this.onSourceChanged});
   final String? initialTemplateKey;
   final int initialTarget;
   final ValueChanged<VisualBuilderExport>? onExport;
@@ -106,6 +107,7 @@ class VisualAppBuilderScreen extends StatefulWidget {
   final VoidCallback? onPreview;
   final VoidCallback? onTerminal;
   final VoidCallback? onExitToCode;
+  final ValueChanged<String>? onSourceChanged;
   @override State<VisualAppBuilderScreen> createState()=>_VisualAppBuilderScreenState();
 }
 
@@ -126,8 +128,27 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int _paletteCategory=-1;
   int _mobileWorkspaceTab=0;
   double _canvasZoom=1;
+  Timer? _sourceSyncTimer;
   String screenTitle='شاشتي الجديدة';
   _Node? get selected { for (final n in _walkNodes(nodes)) { if (n.id == selectedId) return n; } return null; }
+
+  @override void setState(VoidCallback fn) {
+    super.setState(fn);
+    if(widget.onSourceChanged!=null){
+      _sourceSyncTimer?.cancel();
+      _sourceSyncTimer=Timer(const Duration(milliseconds:220),_emitGeneratedCode);
+    }
+  }
+  void _emitGeneratedCode(){
+    if(!mounted||widget.onSourceChanged==null)return;
+    try{widget.onSourceChanged!(_generate());}catch(_){
+      // Incomplete visual blocks remain editable; export reports diagnostics.
+    }
+  }
+  @override void dispose(){
+    _sourceSyncTimer?.cancel();
+    super.dispose();
+  }
 
   @override void initState(){
     super.initState();
