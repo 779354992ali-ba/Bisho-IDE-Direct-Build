@@ -1626,6 +1626,7 @@ class MainActivity : ComponentActivity() {
         onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,n),
         onAcceptWithDetails:(details)=>_moveExistingNodeInto(details.data,n),
         builder:(context,movingCandidates,movingRejected)=>DragTarget<String>(
+          key:ValueKey('visual_builder_child_drop_${n.id}'),
           onWillAcceptWithDetails:(_)=>true,
           onAcceptWithDetails:(details)=>_addChild(n,details.data),
           builder:(context,candidates,rejected){
