@@ -2497,6 +2497,7 @@ class MainActivity : ComponentActivity() {
     children:[
       const Text('الحدث المستهدف',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       DragTarget<String>(
+        key: const ValueKey('visual_builder_logic_drop_zone'),
         onWillAccept:(type)=>type!=null,
         onAccept:(type)=>_addVisualBlock(node,type,eventName:_activeEventName),
         builder:(context,candidates,rejected)=>Container(
