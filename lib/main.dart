@@ -8019,24 +8019,61 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     };
   }
 
+  String? _visualBuilderOriginTabId;
+  String? _visualBuilderGeneratedTabId;
+
   void _syncVisualBuilderSource(String source) {
     if(!mounted||tabs.isEmpty)return;
-    final tab=activeTab;
-    if(tab.controller.text==source)return;
-    final oldSelection=tab.controller.selection;
-    tab.controller.value=TextEditingValue(
+    final originIndex=tabs.indexWhere((tab)=>tab.id==_visualBuilderOriginTabId);
+    final origin=originIndex>=0?tabs[originIndex]:activeTab;
+    final generatedIndex=tabs.indexWhere((tab)=>tab.id==_visualBuilderGeneratedTabId);
+    EditorTab targetTab;
+    if(generatedIndex>=0){
+      targetTab=tabs[generatedIndex];
+    }else if(origin.controller.text.trim().isEmpty||
+        origin.fileName.startsWith('visual_builder_')){
+      targetTab=origin;
+    }else{
+      // Never replace an existing application source file with a standalone
+      // generated app. Keep the original intact and expose generated code in
+      // its own editor tab so the user can review/merge it deliberately.
+      final generatedName='visual_builder_${origin.fileName}';
+      final existingIndex=tabs.indexWhere((tab)=>
+        tab.fileName==generatedName&&tab.language==origin.language);
+      if(existingIndex>=0){
+        targetTab=tabs[existingIndex];
+      }else{
+        targetTab=createTab(
+          fileName:generatedName,
+          language:origin.language,
+          code:source,
+          isSaved:false,
+        );
+        tabs.add(targetTab);
+      }
+      _visualBuilderGeneratedTabId=targetTab.id;
+      activeIndex=tabs.indexOf(targetTab);
+    }
+    if(targetTab.controller.text==source)return;
+    final oldSelection=targetTab.controller.selection;
+    targetTab.controller.value=TextEditingValue(
       text:source,
       selection:TextSelection.collapsed(
         offset:oldSelection.isValid?oldSelection.extentOffset.clamp(0,source.length):source.length,
       ),
     );
-    tab.isSaved=false;
+    targetTab.isSaved=false;
     _scheduleTabStateSave();
     if(mounted)setState((){});
   }
 
   void _openVisualAppBuilder() {
     if (!mounted) return;
+    if(tabs.isNotEmpty){
+      _visualBuilderOriginTabId=activeTab.id;
+      _visualBuilderGeneratedTabId=activeTab.fileName.startsWith('visual_builder_')
+          ?activeTab.id:null;
+    }
     setState(() {
       _showEditorWorkspace = true;
       _bottomNavigationIndex = 1;
