@@ -3039,8 +3039,6 @@ class MainActivity : ComponentActivity() {
         (0,'واجهة',Icons.dashboard_customize_outlined),
         (2,'أحداث',Icons.account_tree_outlined),
         (1,'مكونات',Icons.widgets_outlined),
-        (3,'الخصائص',Icons.tune_outlined),
-        (4,'الطبقات',Icons.layers_outlined),
       ])
         Expanded(child:Padding(
           padding:const EdgeInsets.symmetric(horizontal:2),
