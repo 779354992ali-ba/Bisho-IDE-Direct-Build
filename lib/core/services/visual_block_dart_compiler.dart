@@ -24,6 +24,7 @@ class VisualBlockDartCompiler {
     List<Map<String, dynamic>> blocks, {
     required Set<int> validScreenIds,
     Set<int>? validNodeIds,
+    Set<String>? validVariableNames,
   }) {
     final imports = <String>{};
     final diagnostics = <String>[];
@@ -49,8 +50,15 @@ class VisualBlockDartCompiler {
           final value = inputs['value'] ?? block['value'];
           if (value is num || value is bool) return value.toString();
           return quote(value);
-        case 'getVariable':
-          return identifier(inputs['name'] ?? block['value'], 'value');
+        case 'getVariable': {
+          final rawName = inputs['name'] ?? block['value'];
+          final name = identifier(rawName, 'value');
+          if (validVariableNames != null &&
+              !validVariableNames.contains(name)) {
+            diagnostics.add('المتغير غير معرّف: $name');
+          }
+          return name;
+        }
         case 'compare':
           final left = inputs['left']?.toString() ?? 'false';
           final right = inputs['right']?.toString() ?? 'false';
@@ -117,11 +125,20 @@ class VisualBlockDartCompiler {
               );
             }
             break;
-          case 'setVariable':
+          case 'setVariable': {
             final name = identifier(inputs['name'] ?? block['value'], 'value');
             final value = inputs['expression']?.toString() ?? quote(inputs['value']);
-            output.add(inputs['state'] == true ? '${indent}setState(() { $name = $value; });' : '${indent}var $name = $value;');
+            if (inputs['state'] == true &&
+                validVariableNames != null &&
+                !validVariableNames.contains(name)) {
+              diagnostics.add('لا يمكن تحديث متغير حالة غير معرّف: $name');
+              break;
+            }
+            output.add(inputs['state'] == true
+                ? '${indent}setState(() { $name = $value; });'
+                : '${indent}var $name = $value;');
             break;
+          }
           case 'ifElse':
             final conditionBlock = inputs['condition'];
             final condition = conditionBlock is Map
