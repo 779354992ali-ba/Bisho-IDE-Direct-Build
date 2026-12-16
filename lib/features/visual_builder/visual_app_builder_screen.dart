@@ -1705,7 +1705,8 @@ class MainActivity : ComponentActivity() {
         padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),
       );
     }
-    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    return _panel(SingleChildScrollView(
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
       const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
       Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي')])OutlinedButton(onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
       const SizedBox(height:5),
@@ -1740,11 +1741,13 @@ class MainActivity : ComponentActivity() {
         ]),
       ),
       const SizedBox(height:8),
-      Expanded(child:ListView.separated(
-        itemCount:visibleItems.length,
-        separatorBuilder:(_,__)=>const SizedBox(height:7),
-        itemBuilder:(_,i)=>_paletteItem(visibleItems[i].$1,visibleItems[i].$2,visibleItems[i].$3),
-      )),
+      Column(children:[
+        for(final item in visibleItems)
+          Padding(
+            padding:const EdgeInsets.only(bottom:7),
+            child:_paletteItem(item.$1,item.$2,item.$3),
+          ),
+      ]),
       const SizedBox(height:7),
       DragTarget<String>(
         onAcceptWithDetails:(details)=>_add(details.data),
@@ -1763,7 +1766,8 @@ class MainActivity : ComponentActivity() {
           ]),
         ),
       ),
-    ]));
+    ]),
+    ));
   }
   void _selectNode(_Node n){
     setState((){selectedId=n.id;selectedIds.clear();});
