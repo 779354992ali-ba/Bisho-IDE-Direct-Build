@@ -60,9 +60,15 @@ void main() {
     await drag.up();
     await tester.pumpAndSettle();
     expect(find.text('كتلة عرض رسالة'), findsOneWidget);
-    await tester.tap(find.text('إضافة').last);
+    // Confirm the block's configuration dialog explicitly; relying on the
+    // last matching "إضافة" can tap a different control after layout changes.
+    await tester.enterText(find.byType(TextFormField).last, 'تم بنجاح');
+    await tester.tap(find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('إضافة'),
+    ));
     await tester.pumpAndSettle();
-    expect(find.textContaining('رسالة: تم بنجاح'), findsOneWidget);
+    expect(find.text('رسالة: تم بنجاح'), findsOneWidget);
 
     await tester.tap(find.text('الخصائص'));
     await tester.pumpAndSettle();
