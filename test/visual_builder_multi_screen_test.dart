@@ -41,7 +41,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_button_3')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
@@ -99,7 +99,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_button_3')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
     await tester.pumpAndSettle();
@@ -141,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_button_3')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
     await tester.pumpAndSettle();
