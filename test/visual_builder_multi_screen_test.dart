@@ -50,7 +50,7 @@ void main() {
     final messageTool = find.byWidgetPredicate(
       (widget) => widget is Draggable<String> && widget.data == 'showMessage',
     );
-    final blockDropZone = find.byType(DragTarget<String>).first;
+    final blockDropZone = find.byKey(const ValueKey('visual_builder_logic_drop_zone'));
     expect(messageTool, findsOneWidget);
     expect(blockDropZone, findsOneWidget);
     final drag = await tester.startGesture(tester.getCenter(messageTool));
@@ -797,22 +797,26 @@ void main() {
       (5, 'Column(', "اكتب النص هنا"),
     ];
 
+    var selectedTarget = targets.first.$1;
+    Future<VisualBuilderExport?>? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () {
+            exported = Navigator.of(context).push<VisualBuilderExport>(
+              MaterialPageRoute(
+                builder: (_) => VisualAppBuilderScreen(initialTarget: selectedTarget),
+              ),
+            );
+          },
+          child: const Text('فتح المصمم'),
+        ),
+      )),
+    ));
+
     for (final target in targets) {
-      Future<VisualBuilderExport?>? exported;
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () {
-              exported = Navigator.of(context).push<VisualBuilderExport>(
-                MaterialPageRoute(
-                  builder: (_) => VisualAppBuilderScreen(initialTarget: target.$1),
-                ),
-              );
-            },
-            child: const Text('فتح المصمم'),
-          ),
-        )),
-      ));
+      selectedTarget = target.$1;
+      exported = null;
       await tester.tap(find.text('فتح المصمم'));
       await tester.pumpAndSettle();
 
