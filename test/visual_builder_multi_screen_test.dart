@@ -47,6 +47,23 @@ void main() {
     expect(find.text('الحدث المستهدف'), findsOneWidget);
     expect(find.text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter'), findsOneWidget);
 
+    final messageTool = find.byWidgetPredicate(
+      (widget) => widget is Draggable<String> && widget.data == 'showMessage',
+    );
+    final blockDropZone = find.byType(DragTarget<String>);
+    expect(messageTool, findsOneWidget);
+    expect(blockDropZone, findsOneWidget);
+    final drag = await tester.startGesture(tester.getCenter(messageTool));
+    await tester.pump(const Duration(milliseconds: 250));
+    await drag.moveTo(tester.getCenter(blockDropZone));
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(find.text('كتلة عرض رسالة'), findsOneWidget);
+    await tester.tap(find.text('إضافة').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('رسالة: تم بنجاح'), findsOneWidget);
+
     await tester.tap(find.text('الخصائص'));
     await tester.pumpAndSettle();
     expect(find.text('خصائص العنصر'), findsOneWidget);
