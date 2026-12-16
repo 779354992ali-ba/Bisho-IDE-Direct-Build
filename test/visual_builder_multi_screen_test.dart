@@ -37,7 +37,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
     await tester.pumpAndSettle();
     expect(find.text('المعاينة الفورية'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_4')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ الآن'));
     await tester.pumpAndSettle();
@@ -47,7 +49,9 @@ void main() {
     expect(find.text('الحدث المستهدف'), findsOneWidget);
     expect(find.text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_3')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
     expect(find.text('خصائص العنصر'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -91,7 +95,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: VisualAppBuilderScreen(onExport: (value) => exported = value),
     ));
-    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_4')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ الآن'));
     await tester.pumpAndSettle();
@@ -131,7 +137,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_4')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ الآن'));
     await tester.pumpAndSettle();
@@ -906,7 +914,9 @@ void main() {
       // Use the mobile inspector's explicit nested-add action. This exercises
       // the same tree mutation/export path without depending on platform-
       // sensitive long-press drag coordinates.
-      await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_3')));
+      await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('إضافة عنصر داخل الحاوية'));
       await tester.pumpAndSettle();
