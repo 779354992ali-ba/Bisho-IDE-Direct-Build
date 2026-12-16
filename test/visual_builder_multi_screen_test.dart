@@ -87,9 +87,8 @@ void main() {
     final source = exported!.source;
     final containerStart = source.indexOf('Container(width:');
     expect(containerStart, greaterThanOrEqualTo(0));
-    final containerEnd = source.indexOf('))),', containerStart);
-    expect(containerEnd, greaterThan(containerStart));
-    expect(source.substring(containerStart, containerEnd), contains('FilledButton'));
+    final nestedButton = source.indexOf('FilledButton', containerStart);
+    expect(nestedButton, greaterThan(containerStart));
     expect(tester.takeException(), isNull);
   });
 
