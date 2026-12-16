@@ -7911,9 +7911,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     embedded: true,
                     initialTarget: _visualBuilderTargetForFile(tab.fileName),
                     onSourceChanged: _syncVisualBuilderSource,
-                    onExport: (value) => unawaited(_exportVisualBuilderProject(value)),
-                    onRun: () => openFlutterPreview(autoRunAndroid: true),
-                    onBuild: () => openFlutterPreview(autoBuild: true),
+                    onExport: (value) {
+                      unawaited(_exportVisualBuilderProject(value).then((_) {}));
+                    },
+                    onRun: (value) {
+                      unawaited(_runVisualBuilderProject(value, build: false));
+                    },
+                    onBuild: (value) {
+                      unawaited(_runVisualBuilderProject(value, build: true));
+                    },
                     onPreview: openFlutterPreview,
                     onTerminal: _showTerminalPanel,
                     onExitToCode: () => setState(() => _visualBuilderMode = false),
@@ -8098,15 +8104,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     });
   }
 
-  Future<void> _exportVisualBuilderProject(VisualBuilderExport generated) async {
-    if (!mounted) return;
+  Future<bool> _exportVisualBuilderProject(VisualBuilderExport generated) async {
+    if (!mounted) return false;
     final files = generated.files.isEmpty
         ? <String, String>{generated.fileName: generated.source}
         : generated.files;
     String? parentUri = projectUri;
     if (parentUri == null || parentUri.isEmpty) {
       final picked = await safFiles.pickProjectFolder();
-      if (!mounted || picked == null) return;
+      if (!mounted || picked == null) return false;
       parentUri = picked.uri;
     }
     final folderName = 'VisualApp_${DateTime.now().millisecondsSinceEpoch}';
@@ -8184,17 +8190,26 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (generatedTabs.isEmpty) {
         throw StateError('لم يتم إنشاء أي ملف للمشروع.');
       }
-      if (projectUri == null || projectUri!.isEmpty) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('bisho_project_uri', root.uri);
-        await prefs.setString('bisho_project_name', folderName);
-        projectUri = root.uri;
-        projectName = folderName;
-      }
+
+      // The generated project lives in its own child folder. Switch the active
+      // project root to that folder so Preview/Build cannot accidentally use
+      // the pre-existing project that was left untouched.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('bisho_project_uri', root.uri);
+      await prefs.setString('bisho_project_name', folderName);
+      projectUri = root.uri;
+      projectName = folderName;
+
+      final mainFileName = generated.fileName.split('/').last;
+      final generatedEntryIndex = generatedTabs.indexWhere(
+        (tab) => tab.fileName == mainFileName,
+      );
       setState(() {
         tabs.addAll(generatedTabs);
         tabsAdded = true;
-        activeIndex = tabs.length - 1;
+        activeIndex = generatedEntryIndex >= 0
+            ? tabs.length - generatedTabs.length + generatedEntryIndex
+            : tabs.length - 1;
         _showEditorWorkspace = true;
         _bottomNavigationIndex = 1;
         _visualBuilderMode = false;
@@ -8204,6 +8219,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       });
       await saveTabStateSilently();
       if (mounted) _openEditorFullScreen();
+      return true;
     } catch (error) {
       if (!tabsAdded) {
         for (final tab in generatedTabs) {
@@ -8220,7 +8236,24 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         showMessage('تم إنشاء ملفات المشروع، لكن تعذر حفظ حالة التبويبات: $error');
         _openEditorFullScreen();
       }
+      return false;
     }
+  }
+
+  Future<void> _runVisualBuilderProject(
+    VisualBuilderExport generated, {
+    required bool build,
+  }) async {
+    if (generated.language != 'Dart') {
+      showMessage('تشغيل وبناء APK متاحان لمشاريع Flutter فقط. استخدم تصدير لهذا الهدف.');
+      return;
+    }
+    final exported = await _exportVisualBuilderProject(generated);
+    if (!exported || !mounted) return;
+    await openFlutterPreview(
+      autoRunAndroid: !build,
+      autoBuild: build,
+    );
   }
 
   void _openEditorWorkspace() {
