@@ -525,6 +525,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           _visualBlocks(node,eventName),
           validScreenIds:validScreenIds,
           validNodeIds:validNodeIds,
+          validVariableNames:variables.map((item)=>item.name).toSet(),
         );
         blockImports.addAll(compiled.imports);
         for(final diagnostic in compiled.diagnostics){
@@ -1256,14 +1257,22 @@ class MainActivity : ComponentActivity() {
         if(dimensions.any((value)=>!value.isFinite||value<0)) {
           issues.add('توجد قيمة حجم أو مسافة غير صالحة في "${page.title}".');
         }
-        final eventBlocks=_visualBlocks(node,'onPressed');
-        if(eventBlocks.isNotEmpty){
+        final eventNames=<String>{
+          ...node.events.keys.where((key)=>!key.startsWith('__visualBlocks_')),
+          ...node.events.keys
+              .where((key)=>key.startsWith('__visualBlocks_'))
+              .map((key)=>key.substring('__visualBlocks_'.length)),
+        };
+        for(final eventName in eventNames){
+          final eventBlocks=_visualBlocks(node,eventName);
           final compiled=const VisualBlockDartCompiler().compile(
             eventBlocks,
             validScreenIds:validPageIds,
+            validNodeIds:nodeIds,
+            validVariableNames:variables.map((item)=>item.name).toSet(),
           );
           for(final diagnostic in compiled.diagnostics){
-            issues.add('حدث العنصر "${node.text}" في "${page.title}": $diagnostic');
+            issues.add('حدث $eventName للعنصر "${node.text}" في "${page.title}": $diagnostic');
           }
         }
       }
@@ -3044,6 +3053,8 @@ class MainActivity : ComponentActivity() {
     final compiled=const VisualBlockDartCompiler().compile(
       _visualBlocks(node,eventName),
       validScreenIds:pages.map((page)=>page.id).toSet(),
+      validNodeIds:_walkNodes(pages.expand((page)=>page.nodes)).map((item)=>item.id).toSet(),
+      validVariableNames:variables.map((item)=>item.name).toSet(),
     );
     final statements=<String>[];
     final source=node.events[eventName]?.trim()??'';
