@@ -303,7 +303,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.byTooltip('معاينة الكود'));
     await tester.pumpAndSettle();
 
     final result = await exported;
