@@ -181,6 +181,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     super.initState();
     target=widget.initialTarget.clamp(0,5);
     nodes.addAll([_addModel('heading','مرحباً بك 👋',size:24),_addModel('text','سجّل الدخول إلى حسابك للمتابعة',color:0xFF64748B,size:13),_addModel('input','البريد الإلكتروني'),_addModel('input','كلمة المرور'),_addModel('button','ابدأ الآن',color:0xFFFFFFFF),_addModel('text','ليس لديك حساب؟ أنشئ حساباً',color:0xFF2563EB,size:11)]);
+    for(final node in nodes){node.padding=6;node.spacing=3;}
     selectedId=nodes.first.id;
     pages.add(_BuilderPage(nextPageId++,screenTitle,nodes.map((n)=>n.copy()).toList()));
     final template=widget.initialTemplateKey;
@@ -431,22 +432,22 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   Widget _canvasContextPill(_Node node){
     final siblings=_siblingsForNode(node.id)??nodes;
     final index=siblings.indexWhere((item)=>item.id==node.id);
-    return Material(color:const Color(0xFF17243A),elevation:5,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),child:Row(mainAxisSize:MainAxisSize.min,children:[
+    return Material(color:const Color(0xFF17243A),elevation:5,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
       PopupMenuButton<String>(tooltip:'تغليف بـ',icon:const Icon(Icons.wrap_text,color:Color(0xFF60A5FA),size:17),padding:EdgeInsets.zero,onSelected:_wrapSelected,itemBuilder:(_)=>const [PopupMenuItem(value:'Container',child:Text('Container')),PopupMenuItem(value:'Padding',child:Text('Padding')),PopupMenuItem(value:'Center',child:Text('Center')),PopupMenuItem(value:'Row',child:Text('Row')),PopupMenuItem(value:'Column',child:Text('Column')),PopupMenuItem(value:'Expanded',child:Text('Expanded'))]),
       IconButton(tooltip:'تحريك لأعلى',onPressed:index>0?()=>_move(-1):null,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white,size:17)),
       IconButton(tooltip:'تحريك لأسفل',onPressed:index>=0&&index<siblings.length-1?()=>_move(1):null,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white,size:17)),
       IconButton(tooltip:'تكرار',onPressed:_duplicateSelected,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.copy,color:Colors.white,size:15)),
       IconButton(tooltip:'حذف',onPressed:_delete,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:15)),
       if(const {'heading','text','button','card'}.contains(node.kind))IconButton(tooltip:'تعديل مباشر',onPressed:()=>_editInlineText(node),constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.edit,color:Colors.white,size:15)),
-    ])));
+    ]))));
   }
-  Widget _canvasMicroToolbar()=>Container(height:34,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+  Widget _canvasMicroToolbar()=>Container(height:34,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
     IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.undo,color:Colors.white70,size:17)),
     IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.redo,color:Colors.white70,size:17)),
     IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
     PopupMenuButton<int>(tooltip:'مقاس الشاشة',padding:EdgeInsets.zero,icon:const Icon(Icons.devices_outlined,color:Colors.white70,size:18),initialValue:devicePreset,onSelected:(value)=>setState(()=>devicePreset=value),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('Mobile Small · 360px')),PopupMenuItem(value:1,child:Text('Mobile Standard · 412px')),PopupMenuItem(value:2,child:Text('Tablet · 768px'))]),
     IconButton(tooltip:'معاينة الكود',onPressed:_showGeneratedCode,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.code,color:cyan,size:18)),
-  ]));
+  ])));
   void _move(int delta){if(selectedId==null)return;final siblings=_siblingsForNode(selectedId!);if(siblings==null)return;final i=siblings.indexWhere((node)=>node.id==selectedId);if(i<0||i+delta<0||i+delta>=siblings.length)return;_snapshot();setState((){final node=siblings.removeAt(i);siblings.insert(i+delta,node);});}
   String get language=>const ['Dart','HTML','JavaScript','Vue','Swift','Kotlin'][target.clamp(0,5).toInt()];
   String get fileName=>const ['lib/main.dart','index.html','src/App.jsx','src/App.vue','Sources/VisualApp/VisualScreen.swift','app/src/main/java/com/example/visualapp/VisualScreen.kt'][target.clamp(0,5).toInt()];
@@ -1990,7 +1991,7 @@ class MainActivity : ComponentActivity() {
     Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?360.0:devicePreset==1?412.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=tablet?box.maxHeight-8:(box.maxHeight-12).clamp(220.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(color:Colors.white,child:Stack(children:[
       if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
       Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ReorderableListView(
-        padding:const EdgeInsets.fromLTRB(13,12,13,20),
+        padding:const EdgeInsets.fromLTRB(8,4,8,6),
         buildDefaultDragHandles:false,
         onReorder:(oldIndex,newIndex){
           if(newIndex>oldIndex)newIndex--;
@@ -3388,7 +3389,7 @@ class MainActivity : ComponentActivity() {
         ]),
         if(_mobileInspectorExpanded)Expanded(child:GridView.count(
           crossAxisCount:3,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
-          mainAxisSpacing:3,crossAxisSpacing:4,childAspectRatio:3.6,
+          mainAxisSpacing:2,crossAxisSpacing:3,childAspectRatio:5.0,
           children:[
             action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
             action('الارتفاع',Icons.height,()=>_editCompactNumber('الارتفاع',node!.height,(v)=>node.height=v)),
