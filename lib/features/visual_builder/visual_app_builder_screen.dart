@@ -160,7 +160,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   @override void initState(){
     super.initState();
     target=widget.initialTarget.clamp(0,5);
-    nodes.addAll([_addModel('heading','تسجيل الدخول',size:24),_addModel('text','مرحباً بعودتك، أدخل بياناتك للمتابعة',color:0xFF64748B,size:13),_addModel('input','البريد الإلكتروني'),_addModel('input','كلمة المرور'),_addModel('button','تسجيل الدخول',color:0xFFFFFFFF),_addModel('text','ليس لديك حساب؟ أنشئ حساباً',color:0xFF2563EB,size:11)]);
+    nodes.addAll([_addModel('heading','مرحباً بك 👋',size:24),_addModel('text','سجّل الدخول إلى حسابك للمتابعة',color:0xFF64748B,size:13),_addModel('input','البريد الإلكتروني'),_addModel('input','كلمة المرور'),_addModel('button','ابدأ الآن',color:0xFFFFFFFF),_addModel('text','ليس لديك حساب؟ أنشئ حساباً',color:0xFF2563EB,size:11)]);
     selectedId=nodes.first.id;
     pages.add(_BuilderPage(nextPageId++,screenTitle,nodes.map((n)=>n.copy()).toList()));
     final template=widget.initialTemplateKey;
@@ -3139,9 +3139,9 @@ class MainActivity : ComponentActivity() {
       child:Column(children:[
         Row(children:[
           Expanded(child:GestureDetector(key:const ValueKey('visual_builder_inspector_tab_0'),onTap:()=>_showMobileDesignerPanel('خصائص العنصر',_properties()),child:const Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)))),
-          if(node!=null)Text(node.kind,style:const TextStyle(color:cyan,fontSize:9)),
-          TextButton(key:const ValueKey('visual_builder_inspector_tab_1'),onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree()),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الطبقات',style:TextStyle(fontSize:8))),
-          KeyedSubtree(key:const ValueKey('visual_builder_mobile_tab_2'),child:TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:node==null?null:()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8)))),
+          if(_mobileInspectorExpanded&&node!=null)Text(node.kind,style:const TextStyle(color:cyan,fontSize:9)),
+          if(_mobileInspectorExpanded)TextButton(key:const ValueKey('visual_builder_inspector_tab_1'),onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree()),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الطبقات',style:TextStyle(fontSize:8))),
+          if(_mobileInspectorExpanded)KeyedSubtree(key:const ValueKey('visual_builder_mobile_tab_2'),child:TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:node==null?null:()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8)))),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
         if(_mobileInspectorExpanded)Expanded(child:GridView.count(
