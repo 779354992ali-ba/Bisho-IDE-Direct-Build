@@ -18,50 +18,29 @@ void main() {
     expect(fontLicense.lengthInBytes, greaterThan(1000));
   });
 
-  testWidgets('phone workspace navigation switches all four tabs', (tester) async {
+  testWidgets('phone workspace keeps a permanent 32/68 palette and tall Arabic login canvas', (tester) async {
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    expect(find.text('واجهة'), findsOneWidget);
-    expect(find.text('مكونات'), findsOneWidget);
-    expect(find.text('أحداث'), findsOneWidget);
-    expect(find.text('الخصائص'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
-    await tester.pumpAndSettle();
     expect(find.text('Layouts'), findsOneWidget);
+    expect(find.text('Widgets'), findsOneWidget);
+    expect(find.text('Lists'), findsOneWidget);
+    expect(find.text('Material'), findsOneWidget);
+    expect(find.text('تسجيل الدخول'), findsWidgets);
+    expect(find.text('البريد الإلكتروني'), findsOneWidget);
+    expect(find.text('كلمة المرور'), findsOneWidget);
+    expect(find.text('تشغيل'), findsOneWidget);
+    expect(find.text('بناء APK'), findsOneWidget);
+    expect(find.text('تصدير'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
-    await tester.pumpAndSettle();
-    expect(find.text('المعاينة الفورية'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('visual_builder_layer_node_3')),
-      60,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_3')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
-    await tester.pumpAndSettle();
-    expect(find.text('الحدث المستهدف'), findsOneWidget);
-    expect(find.text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
-    await tester.pumpAndSettle();
-    expect(find.text('خصائص العنصر'), findsOneWidget);
+    final palette = tester.getRect(find.byKey(const ValueKey('visual_builder_widget_palette')));
+    final canvas = tester.getRect(find.byKey(const ValueKey('visual_builder_phone_canvas')));
+    expect(palette.left, lessThan(canvas.left));
+    expect(palette.width / (palette.width + canvas.width), closeTo(.32, .03));
+    expect(canvas.height, greaterThan(400));
     expect(tester.takeException(), isNull);
   });
 
@@ -92,24 +71,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('mobile canvas inspector switches tabs and collapses safely', (tester) async {
+  testWidgets('compact inspector opens layers and events and collapses by default expanded', (tester) async {
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('visual_builder_inspector_toggle')), findsOneWidget);
+    for (final label in const ['العرض', 'الارتفاع', 'المحاذاة', 'الحشو', 'الهامش', 'اللون', 'الخط']) {
+      expect(find.text(label), findsOneWidget);
+    }
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
     await tester.pumpAndSettle();
-    expect(find.text('الطبقات'), findsWidgets);
+    expect(find.text('طبقات الشاشة'), findsOneWidget);
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
     await tester.pumpAndSettle();
     expect(find.text('الحدث المستهدف'), findsOneWidget);
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_toggle')));
     await tester.pumpAndSettle();
