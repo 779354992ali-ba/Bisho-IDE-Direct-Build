@@ -38,8 +38,16 @@ void main() {
 
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
-    expect(find.text('زر جديد'), findsOneWidget);
-    await tester.tap(find.text('زر جديد').first);
+    expect(find.byWidgetPredicate((widget) =>
+      widget is GestureDetector &&
+      widget.key is ValueKey &&
+      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
+    ), findsOneWidget);
+    await tester.tap(find.byWidgetPredicate((widget) =>
+      widget is GestureDetector &&
+      widget.key is ValueKey &&
+      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
+    ).first);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('المنطق'));
@@ -69,7 +77,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('زر جديد').first);
+    await tester.tap(find.byWidgetPredicate((widget) =>
+      widget is GestureDetector &&
+      widget.key is ValueKey &&
+      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
+    ).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('المنطق'));
     await tester.pumpAndSettle();
@@ -113,7 +125,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('زر جديد').first);
+    await tester.tap(find.byWidgetPredicate((widget) =>
+      widget is GestureDetector &&
+      widget.key is ValueKey &&
+      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
+    ).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('المنطق'));
     await tester.pumpAndSettle();
@@ -881,19 +897,23 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('visual_builder_add_container')));
       await tester.pumpAndSettle();
 
-      final containerNode = find.byWidgetPredicate((widget) =>
-        widget is GestureDetector &&
+      final childDropZone = find.byWidgetPredicate((widget) =>
+        widget is DragTarget<String> &&
         widget.key is ValueKey &&
-        (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
-      ).last;
-      final containerCenter = tester.getCenter(containerNode);
+        (widget.key as ValueKey).value.toString().startsWith('visual_builder_child_drop_')
+      );
+      expect(childDropZone, findsOneWidget);
 
-      // Palette labels are tap targets; dragging is intentionally isolated
-      // to the dedicated handle so a tap can never be consumed by a drag recognizer.
+      // Adding the container returns the compact workspace to the canvas.
+      // Reopen the palette explicitly, then drop onto the container's own
+      // keyed child target rather than the surrounding selection decoration.
+      await tester.tap(find.text('العناصر'));
+      await tester.pumpAndSettle();
       final dragHandle = find.byKey(const ValueKey('visual_builder_drag_text'));
+      expect(dragHandle, findsOneWidget);
       final gesture = await tester.startGesture(tester.getCenter(dragHandle));
       await tester.pump(const Duration(milliseconds: 600));
-      await gesture.moveTo(containerCenter);
+      await gesture.moveTo(tester.getCenter(childDropZone));
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();
