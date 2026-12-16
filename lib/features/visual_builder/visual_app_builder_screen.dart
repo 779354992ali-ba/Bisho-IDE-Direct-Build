@@ -453,7 +453,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _swiftEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
   String _kotlinEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
 
-  String _flutterNode(_Node n){
+  String _flutterNode(_Node n)=>"      Visibility(visible: ${n.visibilityVariable??'true'}, child: ${_flutterNodeRaw(n)}),";
+  String _flutterNodeRaw(_Node n){
     final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
     final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
     final navItems=n.text.split('|').asMap().entries.map((entry){
@@ -471,8 +472,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
       case 'container': return "      Container(width: ${n.width>0?n.width:'double.infinity'}, constraints: const BoxConstraints(minHeight: 64), padding: EdgeInsets.all($p), decoration: BoxDecoration(color: _visualBackgroundColors[${n.id}] ?? Color($b), border: Border.all(color: (_visualBackgroundColors[${n.id}] ?? Color($b)).withValues(alpha: .75)), borderRadius: BorderRadius.circular($r)), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.isEmpty?"const Text('أفلت عنصراً هنا')":n.children.map(_flutterNode).join('\n')} ])),";
 
-      case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text(_visualText[${n.id}] ?? '$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text(_visualText[${n.id}] ?? '$t', style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), height: 1.6, fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
+      case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text(_visualText[${n.id}] ?? ${n.textVariable??"'$t'"}, style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
+      case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text(_visualText[${n.id}] ?? ${n.textVariable??"'$t'"}, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), height: 1.6, fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
       case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${_buttonOnPressed(n)}, style: FilledButton.styleFrom(backgroundColor: _visualBackgroundColors[${n.id}] ?? Color($b), foregroundColor: _visualTextColors[${n.id}] ?? Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text(_visualText[${n.id}] ?? '$t', style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
 
       case 'image':
@@ -480,13 +481,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
       case 'card': {
         final cardChildren=<String>[];
-        if(n.text.trim().isNotEmpty){cardChildren.add("Text(_visualText[${n.id}] ?? '$t', style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])),");}
+        if(n.text.trim().isNotEmpty){cardChildren.add("Text(_visualText[${n.id}] ?? ${n.textVariable??"'$t'"}, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])),");}
         cardChildren.addAll(n.children.map(_flutterNode));
         final cardBody=cardChildren.isEmpty?'const SizedBox.shrink()':'Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [${cardChildren.join('\n')}])';
         return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: $cardBody)),";
       }
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value){ _visualInputValues[${n.id}]=value; (${_eventCallback(n,'onChanged',argument:'value')})(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
-      case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
+      case 'icon':return "      Icon(Icons.${n.iconName}, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
       default:return '      const SizedBox(height: 18),';
@@ -538,6 +539,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final drawerNodes=page.nodes.where((n)=>n.kind=='drawer').toList();
       if(drawerNodes.length>1)throw ArgumentError('كل شاشة تدعم قائمة جانبية واحدة فقط.');
       final drawerCode=drawerNodes.isEmpty?'':'drawer: ${_flutterNode(drawerNodes.first)}';
+      final variableDeclarations=variables.map((item){
+        final name=item.name;
+        return switch(item.type){
+          'int'=>'  int $name = ${int.tryParse(item.value)??0};',
+          'bool'=>'  bool $name = ${item.value.toLowerCase()=='true'};',
+          _=>"  String $name = '${_dEsc(item.value)}';",
+        };
+      }).join('\\n');
       final body=page.nodes.where((n)=>n.kind!='drawer').map((n){
         final margin=n.marginHorizontal==0
             ?'EdgeInsets.symmetric(vertical: ${n.spacing})'
@@ -554,6 +563,7 @@ class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
   final Map<int, String> _visualInputValues = {};
   final Map<int, Color> _visualTextColors = {};
   final Map<int, Color> _visualBackgroundColors = {};
+$variableDeclarations
   $audioState
   @override void initState() {
     super.initState();
@@ -1759,7 +1769,7 @@ class MainActivity : ComponentActivity() {
         case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
         case 'input':content=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
-        case 'icon':content=Icon(Icons.star,color:c,size:32);break;
+        case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         case 'divider':content=const Divider();break;
         default:content=SizedBox(height:n.height>0?n.height:18);
       }
@@ -3038,6 +3048,7 @@ PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset
     }
     return walk(nodes,0).clamp(0,20).toInt();
   }
+  IconData _iconData(String name)=>switch(name){'home'=>Icons.home,'person'=>Icons.person,'search'=>Icons.search,'settings'=>Icons.settings,'favorite'=>Icons.favorite,'shopping_cart'=>Icons.shopping_cart,'menu'=>Icons.menu,'star'=>Icons.star,'email'=>Icons.email,'lock'=>Icons.lock,'visibility'=>Icons.visibility,'phone'=>Icons.phone,'add'=>Icons.add,'delete'=>Icons.delete,'edit'=>Icons.edit,'notifications'=>Icons.notifications,'camera_alt'=>Icons.camera_alt,'image'=>Icons.image,'check'=>Icons.check,'arrow_back'=>Icons.arrow_back,_=>Icons.star};
   IconData _nodeIcon(String kind)=>switch(kind){
     'column'=>Icons.view_agenda,'row'=>Icons.view_week,
     'container'=>Icons.crop_square,'card'=>Icons.credit_card,
