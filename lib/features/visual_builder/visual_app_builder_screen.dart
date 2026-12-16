@@ -1332,7 +1332,55 @@ class MainActivity : ComponentActivity() {
     IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
     OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.code,size:16),label:const Text('توليد الكود'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:violet))),
   ]));
-  Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:(){_add(kind);if(MediaQuery.sizeOf(context).width<760){setState(()=>_mobileWorkspaceTab=0);}},child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
+  Widget _paletteItem(String kind,IconData icon,String label){
+    final compact=MediaQuery.sizeOf(context).width<760;
+    return Container(
+      width:compact?double.infinity:132,
+      decoration:BoxDecoration(
+        color:const Color(0xFF24334A),
+        borderRadius:BorderRadius.circular(10),
+      ),
+      child:Row(children:[
+        Expanded(
+          child:Material(
+            color:Colors.transparent,
+            borderRadius:BorderRadius.circular(10),
+            child:InkWell(
+              key:ValueKey('visual_builder_add_$kind'),
+              borderRadius:BorderRadius.circular(10),
+              onTap:(){
+                _add(kind);
+                if(compact)setState(()=>_mobileWorkspaceTab=0);
+              },
+              child:Padding(
+                padding:const EdgeInsetsDirectional.fromSTEB(9,11,5,11),
+                child:Row(children:[
+                  Icon(icon,size:17,color:cyan),
+                  const SizedBox(width:7),
+                  Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),
+                  const Icon(Icons.add,color:Colors.white38,size:14),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding:const EdgeInsetsDirectional.only(end:7),
+          child:LongPressDraggable<String>(
+            data:kind,
+            feedback:Material(
+              color:Colors.transparent,
+              child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet),
+            ),
+            child:Tooltip(
+              message:'اسحب لإضافة $label',
+              child:const Icon(Icons.drag_indicator,color:Colors.white54,size:18),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
       ('column',Icons.view_agenda,'عمود'),('row',Icons.view_week,'صف'),('container',Icons.crop_square,'حاوية'),('listView',Icons.list_alt,'قائمة'),('drawer',Icons.menu_open,'قائمة جانبية'),
@@ -1347,17 +1395,9 @@ class MainActivity : ComponentActivity() {
       3=>const {'listView','nav'}.contains(kind),
       _=>const {'card','button','input','icon'}.contains(kind),
     };
-    // Keep the most-used control at the top of the phone palette so it
-    // is immediately reachable without scrolling the compact workspace.
-    final orderedItems=MediaQuery.sizeOf(context).width<760
-        ? <(String,IconData,String)>[
-            ...items.where((item)=>item.$1=='button'),
-            ...items.where((item)=>item.$1!='button'),
-          ]
-        : items;
     final visibleItems=_paletteCategory<0
-        ?orderedItems
-        :orderedItems.where((item)=>belongsToCategory(item.$1,_paletteCategory)).toList();
+        ?items
+        :items.where((item)=>belongsToCategory(item.$1,_paletteCategory)).toList();
     if(horizontal){
       return _panel(
         SingleChildScrollView(
