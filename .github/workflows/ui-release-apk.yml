@@ -1,0 +1,227 @@
+name: Bisho IDE UI Release APK (Reuse Verified PRoot)
+
+on:
+  push:
+    branches:
+      - ui/visual-refresh-phase-1-theme
+      - redesign/seven-core-ide-workspace
+      - feature/unified-language-preview
+      - feature/runtime-packs-architecture
+      - feature/python-runtime-pack
+      - fix/zip-import-and-flutter-web-preview-372
+      - fix/dart-runtime-hardlink-fallback-394
+      - fix/dart-pack-allowlist-396
+      - ui/3d-premium-refresh
+      - feat/on-demand-language-intelligence
+      - feat/sketchware-json-tree-designer
+    paths:
+      - '**'
+      - '.github/workflows/ui-release-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: bisho-ui-release-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+    name: Validate and build signed update APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout reviewed UI source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Read release version from pubspec.yaml
+        id: release-version
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import re
+          from pathlib import Path
+
+          text = Path("pubspec.yaml").read_text(encoding="utf-8")
+          match = re.search(r"(?m)^version:\s*['\"]?([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)['\"]?\s*$", text)
+          if not match:
+              raise SystemExit("pubspec.yaml must contain version: MAJOR.MINOR.PATCH+BUILD")
+          version_name, version_code = match.groups()
+          if int(version_code) <= 1000409:
+              raise SystemExit(f"Refusing non-upgrade release versionCode {version_code}; must exceed the published 1.0.409 build 1000409")
+          print(f"version_name={version_name}")
+          print(f"version_code={version_code}")
+          PY
+      - name: Download previously verified PRoot artifact (no rebuild)
+        uses: actions/download-artifact@v7
+        with:
+          name: bisho-proot-android-arm64-termux-v5.1.107.80
+          path: build/proot-artifact
+          repository: ${{ github.repository }}
+          run-id: 47381772700
+          github-token: ${{ github.token }}
+
+      - name: Verify and stage existing PRoot
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s build/proot-artifact/proot
+          test -s build/proot-artifact/SHA256SUMS
+          (cd build/proot-artifact && sha256sum -c SHA256SUMS)
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          install -m 0755 build/proot-artifact/proot android/app/src/main/jniLibs/arm64-v8a/libproot.so
+          file android/app/src/main/jniLibs/arm64-v8a/libproot.so > /tmp/bisho-proot-file.txt
+          grep -Eqi 'ARM aarch64|ARM64' /tmp/bisho-proot-file.txt
+          readelf -h android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -E 'Machine:.*AArch64'
+          readelf -lW android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -F '/system/bin/linker64'
+          echo "REUSED_VERIFIED_PROOT_WITHOUT_REBUILD"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Flutter 3.47.9
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Flutter tests
+        run: flutter test --no-pub --reporter expanded
+
+      - name: Run Android Kotlin unit tests (retry transient Maven Central rate limits)
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon :app:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/bisho-kotlin-tests.log"; then
+              exit 0
+            else
+              status=$?
+            fi
+            if ! grep -Eqi 'HTTP[^0-9]*429|status code 429|Too Many Requests' "$RUNNER_TEMP/bisho-kotlin-tests.log"; then
+              exit "$status"
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Maven Central rate-limited this attempt; waiting before retry $((attempt + 1))/3."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
+
+      - name: Configure existing production signing key
+        shell: bash
+        env:
+          BISHO_RELEASE_KEYSTORE_BASE64: ${{ secrets.BISHO_RELEASE_KEYSTORE_BASE64 }}
+          BISHO_RELEASE_STORE_PASSWORD: ${{ secrets.BISHO_RELEASE_STORE_PASSWORD }}
+          BISHO_RELEASE_KEY_ALIAS: ${{ secrets.BISHO_RELEASE_KEY_ALIAS }}
+          BISHO_RELEASE_KEY_PASSWORD: ${{ secrets.BISHO_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${BISHO_RELEASE_KEYSTORE_BASE64:?Missing GitHub secret BISHO_RELEASE_KEYSTORE_BASE64}"
+          : "${BISHO_RELEASE_STORE_PASSWORD:?Missing GitHub secret BISHO_RELEASE_STORE_PASSWORD}"
+          : "${BISHO_RELEASE_KEY_ALIAS:?Missing GitHub secret BISHO_RELEASE_KEY_ALIAS}"
+          : "${BISHO_RELEASE_KEY_PASSWORD:?Missing GitHub secret BISHO_RELEASE_KEY_PASSWORD}"
+          KEYSTORE="$RUNNER_TEMP/bisho-release-signing.jks"
+          printf '%s' "$BISHO_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$BISHO_RELEASE_STORE_PASSWORD" -alias "$BISHO_RELEASE_KEY_ALIAS" >/dev/null
+          {
+            echo "BISHO_RELEASE_STORE_FILE=$KEYSTORE"
+            echo "BISHO_RELEASE_STORE_PASSWORD=$BISHO_RELEASE_STORE_PASSWORD"
+            echo "BISHO_RELEASE_KEY_ALIAS=$BISHO_RELEASE_KEY_ALIAS"
+            echo "BISHO_RELEASE_KEY_PASSWORD=$BISHO_RELEASE_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build one production release APK
+        run: flutter build apk --release --build-number "${{ steps.release-version.outputs.version_code }}" --build-name "${{ steps.release-version.outputs.version_name }}" --no-pub
+
+      - name: Verify package, upgrade version, signature, alignment, and ARM64 payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK='build/app/outputs/flutter-apk/app-release.apk'
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)"
+          test -x "$AAPT" && test -x "$APKSIGNER" && test -x "$ZIPALIGN"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='${{ steps.release-version.outputs.version_code }}' versionName='${{ steps.release-version.outputs.version_name }}'"
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libproot.so'
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libflutter.so'
+          unzip -l "$APK" | grep -F 'assets/flutter_assets/assets/tessdata/ara.traineddata'
+          unzip -l "$APK" | grep -F 'assets/flutter_assets/assets/fonts/Cairo.ttf'
+          unzip -l "$APK" | grep -F 'assets/flutter_assets/assets/fonts/OFL.txt'
+          unzip -p "$APK" lib/arm64-v8a/libproot.so > build/apk-libproot.so
+          readelf -h build/apk-libproot.so | grep -E 'Machine:.*AArch64'
+          readelf -lW build/apk-libproot.so | grep -F '/system/bin/linker64'
+          NDK_OBJCOPY="$(find "$ANDROID_HOME/ndk" -type f -name llvm-objcopy | sort -V | tail -n 1)"
+          test -x "$NDK_OBJCOPY"
+          "$NDK_OBJCOPY" --dump-section .text=build/source-proot-text.bin build/proot-artifact/proot
+          "$NDK_OBJCOPY" --dump-section .text=build/apk-proot-text.bin build/apk-libproot.so
+          cmp build/source-proot-text.bin build/apk-proot-text.bin
+          "$ZIPALIGN" -c -v 4 "$APK"
+          "$APKSIGNER" verify --verbose "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | tee build/apk-signing-certificate.txt
+          "$APKSIGNER" verify --print-certs "$APK" | grep -F 'af64065501b4b1c8ae7db5c04ea6a10d68efab496d88f77b345e3fda76edc27f'
+          echo "BISHO_RELEASE_APK_VERIFIED"
+
+      - name: Confirm clean-install release validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK='build/app/outputs/flutter-apk/app-release.apk'
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.bisho.myapp' versionCode='${{ steps.release-version.outputs.version_code }}' versionName='${{ steps.release-version.outputs.version_name }}'"
+          echo "BISHO_CLEAN_INSTALL_APK_READY"
+
+      - name: Prepare release artifact and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/release-artifact
+          cp build/app/outputs/flutter-apk/app-release.apk build/release-artifact/
+          cd build/release-artifact
+          sha256sum app-release.apk | tee SHA256SUMS.txt
+          {
+            echo "repository=${GITHUB_REPOSITORY}"
+            echo "commit=${GITHUB_SHA}"
+            echo "ref=${GITHUB_REF}"
+            echo "package=com.bisho.myapp"
+            echo "version_name=${{ steps.release-version.outputs.version_name }}"
+            echo "version_code=${{ steps.release-version.outputs.version_code }}"
+            echo "proot_source_run=47381772700 (latest verified existing artifact; not rebuilt)"
+            echo "ocr_engine=Tesseract Arabic (offline, ara.traineddata)"
+            echo "arabic_font=Cairo (bundled in generated projects and app)"
+          } > BUILD_INFO.txt
+          ls -lh app-release.apk SHA256SUMS.txt BUILD_INFO.txt
+
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: Bisho-IDE-Release-APK-${{ steps.release-version.outputs.version_name }}
+          path: |
+            build/release-artifact/app-release.apk
+            build/release-artifact/SHA256SUMS.txt
+            build/release-artifact/BUILD_INFO.txt
+          if-no-files-found: error
+          retention-days: 14
