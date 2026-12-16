@@ -39,7 +39,6 @@ void main() {
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
     final canvasNodes=find.byWidgetPredicate((widget) =>
-      widget is GestureDetector &&
       widget.key is ValueKey &&
       (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_button_')
     );
@@ -77,7 +76,6 @@ void main() {
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
     final canvasNodes=find.byWidgetPredicate((widget) =>
-      widget is GestureDetector &&
       widget.key is ValueKey &&
       (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_button_')
     );
@@ -128,7 +126,6 @@ void main() {
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
     await tester.tap(find.byWidgetPredicate((widget) =>
-      widget is GestureDetector &&
       widget.key is ValueKey &&
       (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_button_')
     ).first);
@@ -859,6 +856,10 @@ void main() {
 
 
   testWidgets('nested container children export recursively to all six targets', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     tester.view.physicalSize = const Size(1200, 2200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
