@@ -116,6 +116,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int? _editingNodeId;
   int _propertyFieldRevision=0;
   String _activeEventName='onPressed';
+  VoidCallback? _refreshVisualEventEditor;
   bool _isRecognizingImage=false;
   bool showGrid=true;
   int _paletteCategory=-1;
@@ -2151,6 +2152,10 @@ class MainActivity : ComponentActivity() {
       refreshedNode.events[_visualBlocksKey(eventName)]=jsonEncode(updated);
       if(isActive)_syncActivePage();
     });
+    // The logic editor can live in a bottom sheet route, outside this
+    // State object's rebuild subtree. Refresh that editor explicitly after
+    // the asynchronous configuration dialog has committed the block.
+    _refreshVisualEventEditor?.call();
     return true;
   }
   Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed'}) async {
@@ -2533,7 +2538,10 @@ class MainActivity : ComponentActivity() {
     child: child,
   );
 
-  Widget _eventEditor(_Node node)=>ListView(
+  Widget _eventEditor(_Node node)=>StatefulBuilder(
+    builder:(context,refresh){
+      _refreshVisualEventEditor=()=>refresh((){});
+      return ListView(
     padding:const EdgeInsets.all(8),
     children:[
       const Text('الحدث المستهدف',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
@@ -2678,6 +2686,8 @@ class MainActivity : ComponentActivity() {
       ),
       ],
     ],
+  );
+    },
   );
 
   Widget _mobileWorkspaceBody(){
