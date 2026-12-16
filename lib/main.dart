@@ -8022,47 +8022,64 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   String? _visualBuilderOriginTabId;
   String? _visualBuilderGeneratedTabId;
 
+  (String,String) _visualBuilderSourceType(String source) {
+    if(source.contains('import SwiftUI'))return ('Swift','swift');
+    if(source.contains('package com.example.visualapp'))return ('Kotlin','kt');
+    if(source.contains('<template>')&&source.contains('<script setup'))return ('Vue','vue');
+    if(source.toLowerCase().contains('<!doctype html>')||source.contains('<html'))return ('HTML','html');
+    if(source.contains("from 'react'")||source.contains('from "react"'))return ('JavaScript','jsx');
+    return ('Dart','dart');
+  }
+
   void _syncVisualBuilderSource(String source) {
     if(!mounted||tabs.isEmpty)return;
+    final sourceType=_visualBuilderSourceType(source);
+    final sourceLanguage=sourceType.$1;
+    final extension=sourceType.$2;
     final originIndex=tabs.indexWhere((tab)=>tab.id==_visualBuilderOriginTabId);
     final origin=originIndex>=0?tabs[originIndex]:activeTab;
     final generatedIndex=tabs.indexWhere((tab)=>tab.id==_visualBuilderGeneratedTabId);
-    EditorTab targetTab;
-    if(generatedIndex>=0){
-      targetTab=tabs[generatedIndex];
-    }else if(origin.controller.text.trim().isEmpty||
-        origin.fileName.startsWith('visual_builder_')){
-      targetTab=origin;
+    EditorTab? generated;
+    if(generatedIndex>=0&&tabs[generatedIndex].language==sourceLanguage){
+      generated=tabs[generatedIndex];
+    }else if(origin.controller.text.trim().isEmpty&&origin.language==sourceLanguage){
+      generated=origin;
+    }else if(origin.fileName.startsWith('visual_builder_')&&origin.language==sourceLanguage){
+      generated=origin;
     }else{
-      // Never replace an existing application source file with a standalone
-      // generated app. Keep the original intact and expose generated code in
-      // its own editor tab so the user can review/merge it deliberately.
-      final generatedName='visual_builder_${origin.fileName}';
+      // Keep the user's existing project file intact. The standalone visual
+      // output is exposed in a sibling editor tab for review and deliberate
+      // integration instead of replacing an application's main.dart/App file.
+      final baseName=origin.fileName.split('/').last.split('.').first;
+      final generatedName='visual_builder_$baseName.$extension';
       final existingIndex=tabs.indexWhere((tab)=>
-        tab.fileName==generatedName&&tab.language==origin.language);
+        tab.fileName==generatedName&&tab.language==sourceLanguage);
       if(existingIndex>=0){
-        targetTab=tabs[existingIndex];
+        generated=tabs[existingIndex];
       }else{
-        targetTab=createTab(
+        generated=createTab(
           fileName:generatedName,
-          language:origin.language,
+          language:sourceLanguage,
           code:source,
           isSaved:false,
         );
-        tabs.add(targetTab);
+        tabs.add(generated);
       }
-      _visualBuilderGeneratedTabId=targetTab.id;
-      activeIndex=tabs.indexOf(targetTab);
     }
-    if(targetTab.controller.text==source)return;
-    final oldSelection=targetTab.controller.selection;
-    targetTab.controller.value=TextEditingValue(
-      text:source,
-      selection:TextSelection.collapsed(
-        offset:oldSelection.isValid?oldSelection.extentOffset.clamp(0,source.length):source.length,
-      ),
-    );
-    targetTab.isSaved=false;
+    _visualBuilderGeneratedTabId=generated.id;
+    if(generated.controller.text!=source){
+      final oldSelection=generated.controller.selection;
+      generated.controller.value=TextEditingValue(
+        text:source,
+        selection:TextSelection.collapsed(
+          offset:oldSelection.isValid?oldSelection.extentOffset.clamp(0,source.length):source.length,
+        ),
+      );
+      generated.isSaved=false;
+    }
+    if(!identical(activeTab,generated)){
+      activeIndex=tabs.indexOf(generated);
+    }
     _scheduleTabStateSave();
     if(mounted)setState((){});
   }
