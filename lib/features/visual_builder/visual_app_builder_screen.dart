@@ -2120,6 +2120,39 @@ class MainActivity : ComponentActivity() {
       return decoded.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
     }catch(_){return <Map<String,dynamic>>[];}
   }
+  bool _commitVisualBlock({
+    required int pageId,
+    required int nodeId,
+    required String eventName,
+    required Map<String,dynamic> block,
+  }) {
+    if(!mounted)return false;
+    final pageIndex=pages.indexWhere((page)=>page.id==pageId);
+    if(pageIndex<0)return false;
+
+    // The active editor tree is the source of truth for the visible page.
+    // For a background page, update its stored tree directly.
+    final isActive=activePageId==pageId;
+    final targetNode=isActive
+        ?_findNodeById(nodeId)
+        :_walkNodes(pages[pageIndex].nodes).where((item)=>item.id==nodeId).firstOrNull;
+    if(targetNode==null)return false;
+
+    _snapshot();
+    final refreshedPageIndex=pages.indexWhere((page)=>page.id==pageId);
+    if(refreshedPageIndex<0)return false;
+    final refreshedNode=isActive
+        ?_findNodeById(nodeId)
+        :_walkNodes(pages[refreshedPageIndex].nodes).where((item)=>item.id==nodeId).firstOrNull;
+    if(refreshedNode==null)return false;
+
+    final updated=_visualBlocks(refreshedNode,eventName)..add(Map<String,dynamic>.from(block));
+    setState((){
+      refreshedNode.events[_visualBlocksKey(eventName)]=jsonEncode(updated);
+      if(isActive)_syncActivePage();
+    });
+    return true;
+  }
   Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed'}) async {
     // Keep stable identifiers, not a mutable node reference, across dialogs.
     // The active page/tree can be rebuilt while the user configures a block.
@@ -2330,29 +2363,12 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'key':key,'variable':'saved_${node.id}'};
       }
     }
-    if(!mounted)return;
-    // Dialogs are asynchronous: persist against the originating page and
-    // resolve the node again after the dialog, rather than relying on the
-    // captured node object or whichever page happens to be active now.
-    final originatingPageIndex=pages.indexWhere((page)=>page.id==pageId);
-    if(originatingPageIndex<0)return;
-    _snapshot();
-    final refreshedPageIndex=pages.indexWhere((page)=>page.id==pageId);
-    if(refreshedPageIndex<0)return;
-    final page=pages[refreshedPageIndex];
-    final pageNode=_walkNodes(page.nodes).where((item)=>item.id==nodeId);
-    if(pageNode.isEmpty)return;
-    final blocks=_visualBlocks(pageNode.first,targetEvent)..add(block);
-    setState((){
-      pageNode.first.events[_visualBlocksKey(targetEvent)]=jsonEncode(blocks);
-      if(activePageId==pageId){
-        final activeNode=_findNodeById(nodeId);
-        if(activeNode!=null){
-          activeNode.events[_visualBlocksKey(targetEvent)]=jsonEncode(blocks);
-        }
-        _syncActivePage();
-      }
-    });
+    _commitVisualBlock(
+      pageId:pageId,
+      nodeId:nodeId,
+      eventName:targetEvent,
+      block:block,
+    );
   }
   Future<void> _editVisualBlock(_Node node,int index,{String eventName='onPressed'}) async {
     final blocks=_visualBlocks(node,eventName);
