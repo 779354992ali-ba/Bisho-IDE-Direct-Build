@@ -1358,14 +1358,7 @@ class MainActivity : ComponentActivity() {
                   Icon(icon,size:17,color:cyan),
                   const SizedBox(width:7),
                   Expanded(
-                    child:LongPressDraggable<String>(
-                      data:kind,
-                      feedback:Material(
-                        color:Colors.transparent,
-                        child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet),
-                      ),
-                      child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11)),
-                    ),
+                    child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11)),
                   ),
                   const Icon(Icons.add,color:Colors.white38,size:14),
                 ]),
