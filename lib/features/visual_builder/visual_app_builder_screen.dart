@@ -2982,6 +2982,7 @@ class MainActivity : ComponentActivity() {
             color:_mobileWorkspaceTab==item.$1?violet.withValues(alpha:.28):Colors.transparent,
             borderRadius:BorderRadius.circular(9),
             child:InkWell(
+              key:ValueKey('visual_builder_mobile_tab_${item.$1}'),
               borderRadius:BorderRadius.circular(9),
               onTap:()=>setState(()=>_mobileWorkspaceTab=item.$1),
               child:Padding(
