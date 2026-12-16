@@ -414,8 +414,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final index=siblings.indexWhere((item)=>item.id==node.id);
     if(index<0)return;
     _snapshot();
-    final kind=switch(wrapper){'Row'=>'row','Column'=>'column',_=>'container'};
+    final kind=switch(wrapper){'Row'=>'row','Column'=>'column','Expanded'=>'expanded',_=>'container'};
     final parent=_addModel(kind,'');
+    if(wrapper=='Center'||wrapper=='Padding')parent.background=0xFFF8FAFC;
     parent.padding=wrapper=='Padding'?16:wrapper=='Container'?12:0;
     parent.alignment=wrapper=='Center'?'center':'stretch';
     parent.children.add(node);
@@ -553,7 +554,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           'bool'=>'  bool $name = ${item.value.toLowerCase()=='true'};',
           _=>"  String $name = '${_dEsc(item.value)}';",
         };
-      }).join('\\n');
+      }).join('\n');
       final body=page.nodes.where((n)=>n.kind!='drawer').map((n){
         final margin=n.marginHorizontal==0
             ?'EdgeInsets.symmetric(vertical: ${n.spacing})'
@@ -1768,16 +1769,19 @@ class MainActivity : ComponentActivity() {
   }
 
   void _duplicateSelected(){
-    final chosen=nodes.where((node)=>selectedIds.contains(node.id)).toList();
-    final source=chosen.isEmpty?nodes.where((node)=>node.id==selectedId).toList():chosen;
+    final chosen=selectedIds.isNotEmpty?nodes.where((node)=>selectedIds.contains(node.id)).toList():< _Node >[];
+    final siblings=selectedId==null?nodes:(_siblingsForNode(selectedId!)??nodes);
+    final source=chosen.isNotEmpty?chosen:(selectedId==null?<_Node>[]:siblings.where((node)=>node.id==selectedId).toList());
     if(source.isEmpty)return;
-    final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
+    final lastIndex=siblings.indexWhere((node)=>node.id==source.last.id);
+    if(lastIndex<0)return;
     _snapshot();
     final copies=source.map(_cloneWithFreshIds).toList();
     setState((){
-      nodes.insertAll(lastIndex+1,copies);
+      siblings.insertAll(lastIndex+1,copies);
       selectedIds..clear()..addAll(copies.map((node)=>node.id));
       selectedId=copies.last.id;
+      _syncActivePage();
     });
   }
 
@@ -1817,7 +1821,7 @@ class MainActivity : ComponentActivity() {
 
     final active=n.id==selectedId||selectedIds.contains(n.id);
     Widget content;
-    if(const {'column','row','container','card','listView','drawer'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','drawer','expanded'}.contains(n.kind)){
       final children=n.children;
       final empty=children.isEmpty;
       final rendered=empty
@@ -2113,6 +2117,10 @@ PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset
       'marginHorizontal': node.marginHorizontal,
       'alignment': node.alignment,
       'fontFamily': node.fontFamily,
+      'textVariable':node.textVariable,
+      'visibilityVariable':node.visibilityVariable,
+      'assetImage':node.assetImage,
+      'iconName':node.iconName,
       'actionTargetPageId': node.actionTargetPageId,
     };
     return VisualAstNode(
