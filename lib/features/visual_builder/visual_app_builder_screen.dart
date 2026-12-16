@@ -2686,11 +2686,11 @@ class MainActivity : ComponentActivity() {
               borderRadius:BorderRadius.circular(9),
               onTap:()=>setState(()=>_mobileWorkspaceTab=item.$1),
               child:Padding(
-                padding:const EdgeInsets.symmetric(vertical:7,horizontal:2),
-                child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-                  Icon(item.$3,size:16,color:_mobileWorkspaceTab==item.$1?cyan:Colors.white60),
-                  const SizedBox(height:2),
-                  Text(item.$2,maxLines:1,style:TextStyle(fontSize:9,fontWeight:_mobileWorkspaceTab==item.$1?FontWeight.w800:FontWeight.w500,color:_mobileWorkspaceTab==item.$1?Colors.white:Colors.white60)),
+                padding:const EdgeInsets.symmetric(vertical:2,horizontal:1),
+                child:Row(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
+                  Icon(item.$3,size:13,color:_mobileWorkspaceTab==item.$1?cyan:Colors.white60),
+                  const SizedBox(width:3),
+                  Flexible(child:Text(item.$2,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:8,fontWeight:_mobileWorkspaceTab==item.$1?FontWeight.w800:FontWeight.w500,color:_mobileWorkspaceTab==item.$1?Colors.white:Colors.white60))),
                 ]),
               ),
             ),
@@ -2732,7 +2732,7 @@ class MainActivity : ComponentActivity() {
       ),
     );
 
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('Bisho Designer · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Padding(padding:const EdgeInsets.all(9),child:Column(children:[if(wide)_top() else _mobileDesignerTopBar(),if(!wide)const SizedBox(height:7),if(!wide)_mobileWorkspaceNavigation(),const SizedBox(height:7),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):_mobileWorkspaceBody()),if(!wide)Padding(padding:const EdgeInsets.only(top:7),child:_mobilePrototypeFooter())]));}))));
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Padding(padding:const EdgeInsets.all(9),child:Column(children:[if(wide)_top() else _mobileDesignerTopBar(),if(!wide)const SizedBox(height:7),if(!wide)_mobileWorkspaceNavigation(),const SizedBox(height:7),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):_mobileWorkspaceBody()),if(!wide)Padding(padding:const EdgeInsets.only(top:7),child:_mobilePrototypeFooter())]));}))));
 }
 
 class _GridPainter extends CustomPainter{
