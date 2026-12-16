@@ -415,7 +415,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final index=siblings.indexWhere((item)=>item.id==node.id);
     if(index<0)return;
     _snapshot();
-    final kind=switch(wrapper){'Row'=>'row','Column'=>'column','Expanded'=>'expanded',_=>'container'};
+    final kind=switch(wrapper){'Row'=>'row','Column'=>'column','Expanded'=>'expanded','Padding'=>'padding','Center'=>'center',_=>'container'};
     final parent=_addModel(kind,'');
     if(wrapper=='Center'||wrapper=='Padding')parent.background=0xFFF8FAFC;
     parent.padding=wrapper=='Padding'?16:wrapper=='Container'?12:0;
@@ -473,6 +473,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }).join(', ');
     switch(n.kind){
       case 'expanded': return "      Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
+      case 'padding': return "      Padding(padding: EdgeInsets.all($p), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
+      case 'center': return "      Center(child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
       case 'drawer': return "      Drawer(child: SafeArea(child: ListView(children: [${n.children.isEmpty?"const ListTile(title: Text('القائمة الجانبية'))":n.children.map(_flutterNode).join('\n')} ]))),";
       case 'listView': return "      Padding(padding: EdgeInsets.all($p), child: ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [${n.children.map(_flutterNode).join('\n')} ])),";
 
@@ -1879,7 +1881,7 @@ class MainActivity : ComponentActivity() {
     final active=n.id==selectedId||selectedIds.contains(n.id);
     final c=Color(n.color);
     Widget content;
-    if(const {'column','row','container','card','listView','drawer','expanded'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','drawer','expanded','padding','center'}.contains(n.kind)){
       final children=n.children;
       final empty=children.isEmpty;
       final rendered=empty
@@ -1915,6 +1917,7 @@ class MainActivity : ComponentActivity() {
                 color:n.kind=='container'||n.kind=='card'||n.kind=='drawer'?Color(n.background):const Color(0xFFF8FAFC),
                 border:Border.all(color:border,width:isHovering?2.5:1),
                 borderRadius:BorderRadius.circular(n.radius),
+                alignment:n.kind=='center'?Alignment.center:null,
                 boxShadow:isHovering?const [BoxShadow(color:Color(0x553B82F6),blurRadius:9,spreadRadius:1)]:const [],
               ),
               child:child,
@@ -1964,16 +1967,19 @@ class MainActivity : ComponentActivity() {
           Container(
             margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
             padding:EdgeInsets.all(active?3:1),
-            decoration:BoxDecoration(border:Border.all(color:active?violet:_showLayoutBounds&&const {'container','row','column','padding'}.contains(n.kind)?const Color(0xFF38BDF8):Colors.transparent,width:active?1.5:_showLayoutBounds&&const {'container','row','column','padding'}.contains(n.kind)?1:0),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),
-            child:root
-              ? Row(children:[
-                  Expanded(child:Padding(
-                    padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container'}.contains(n.kind)?0:n.padding),
-                    child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:content)),
-                  )),
-                  if(index!=null)ReorderableDragStartListener(index:index,child:Tooltip(message:'اسحب لإعادة الترتيب',child:Icon(Icons.drag_indicator,color:active?violet:Colors.blueGrey,size:16))),
-                ])
-              : Padding(padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container'}.contains(n.kind)?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:null,height:n.height>0?n.height:null,child:content))),
+            decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:active?1.5:0),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),
+            child:CustomPaint(
+              foregroundPainter:_showLayoutBounds&&const {'container','row','column','padding','center','expanded'}.contains(n.kind)?const _DashedBorderPainter(Color(0xFF38BDF8)):null,
+              child:root
+                ? Row(children:[
+                    Expanded(child:Padding(
+                      padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container','padding','center','expanded'}.contains(n.kind)?0:n.padding),
+                      child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:content)),
+                    )),
+                    if(index!=null)ReorderableDragStartListener(index:index,child:Tooltip(message:'اسحب لإعادة الترتيب',child:Icon(Icons.drag_indicator,color:active?violet:Colors.blueGrey,size:16))),
+                  ])
+                : Padding(padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container','padding','center','expanded'}.contains(n.kind)?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:null,height:n.height>0?n.height:null,child:content))),
+            ),
           ),
         ]),
       ),
@@ -3453,6 +3459,25 @@ class MainActivity : ComponentActivity() {
       ),
     );
   }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter(this.color,{this.radius=9});
+  final Color color;
+  final double radius;
+  @override
+  void paint(Canvas canvas,Size size){
+    final paint=Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=1;
+    final path=Path()..addRRect(RRect.fromRectAndRadius(Offset.zero&size,Radius.circular(radius)));
+    for(final metric in path.computeMetrics()){
+      for(double distance=0;distance<metric.length;distance+=10){
+        final end=distance+6<metric.length?distance+6:metric.length;
+        canvas.drawPath(metric.extractPath(distance,end),paint);
+      }
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate)=>oldDelegate.color!=color||oldDelegate.radius!=radius;
 }
 
 class _GridPainter extends CustomPainter{
