@@ -2008,12 +2008,56 @@ class MainActivity : ComponentActivity() {
       ),
     ));
   }
+  void _handleCanvasMenuAction(String action){
+    if(action.startsWith('template:')){_applyTemplate(action.substring(9));return;}
+    if(action.startsWith('target:')){final value=int.tryParse(action.substring(7));if(value!=null)setState(()=>target=value.clamp(0,5));return;}
+    if(action.startsWith('palette:')){_applyPalette(action.substring(8));return;}
+    switch(action){
+      case 'rename':_rename();break;
+      case 'deletePage':_deletePage();break;
+      case 'importImage':_pickImage();break;
+      case 'sketch':_openSketchImporter();break;
+      case 'duplicate':_duplicateSelected();break;
+      case 'saveWidget':_saveAsCustomWidget();break;
+      case 'loadWidget':_loadCustomWidget();break;
+      case 'designReport':_showDesignReport();break;
+      case 'saveDesign':_saveDesign();break;
+      case 'restoreDesign':_loadDesign();break;
+      case 'export':_showGeneratedCode();break;
+    }
+  }
   Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
     Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:Row(children:[
       const Icon(Icons.phone_iphone,color:cyan,size:16),const SizedBox(width:6),
       const Expanded(child:Text('المعاينة الفورية',key:ValueKey('visual_builder_mobile_tab_0'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
-      PopupMenuButton<int>(tooltip:'الشاشات',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
-      IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
+      PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
+      IconButton(key:const ValueKey('visual_builder_create_page'),tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
+      PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
+        PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),
+        PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),
+        PopupMenuItem(value:'store',child:Text('متجر إلكتروني')),
+        PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم')),
+        PopupMenuItem(value:'profile',child:Text('ملف شخصي')),
+        PopupMenuItem(value:'products',child:Text('قائمة منتجات')),
+        PopupMenuItem(value:'navigation',child:Text('تنقل سفلي')),
+        PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متكامل · 3 شاشات')),
+        PopupMenuItem(value:'app_dashboard',child:Text('تطبيق إدارة · 3 شاشات')),
+      ]),
+      PopupMenuButton<String>(tooltip:'أدوات المصمم',icon:const Icon(Icons.more_horiz,color:cyan,size:18),onSelected:_handleCanvasMenuAction,itemBuilder:(_)=>const [
+        PopupMenuItem(value:'rename',child:Text('إعادة تسمية الشاشة')),
+        PopupMenuItem(value:'deletePage',child:Text('حذف الشاشة الحالية')),
+        PopupMenuDivider(),
+        PopupMenuItem(value:'importImage',child:Text('استيراد صورة / لقطة شاشة')),
+        PopupMenuItem(value:'sketch',child:Text('تحويل الرسم إلى عناصر')),
+        PopupMenuItem(value:'duplicate',child:Text('تكرار العنصر المحدد')),
+        PopupMenuItem(value:'saveWidget',child:Text('حفظ كمكوّن قابل لإعادة الاستخدام')),
+        PopupMenuItem(value:'loadWidget',child:Text('إدراج مكوّن محفوظ')),
+        PopupMenuDivider(),
+        PopupMenuItem(value:'designReport',child:Text('فحص التصميم قبل التصدير')),
+        PopupMenuItem(value:'saveDesign',child:Text('حفظ التصميم')),
+        PopupMenuItem(value:'restoreDesign',child:Text('استعادة التصميم')),
+        PopupMenuItem(value:'export',child:Text('معاينة الكود')),
+      ]),
     ])),
     _canvasMicroToolbar(),
     Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),child:Row(children:[Expanded(child:Text(screenTitle,style:const TextStyle(color:Colors.white54,fontSize:9))),Text('${devicePreset==0?360:devicePreset==1?412:768}px',style:const TextStyle(color:cyan,fontSize:9))])),
