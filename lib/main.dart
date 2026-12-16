@@ -6162,7 +6162,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         : 'تم نسخ الكود كاملاً');
   }
 
-  Future<void> openFlutterPreview({bool autoRunAndroid = false}) async {
+  Future<void> openFlutterPreview({bool autoRunAndroid = false, bool autoBuild = false}) async {
     try {
       // Hot Reload mirrors the SAF project tree. Persist open editor buffers first
       // so the preview receives the latest saved source, not stale disk contents.
@@ -6184,6 +6184,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           projectName: projectName,
           projectUri: projectUri,
           autoRunAndroid: autoRunAndroid,
+          autoBuild: autoBuild,
           safFiles: safFiles,
           onPickProject: openProjectFolder,
           projectUriProvider: () => projectUri,
@@ -7993,7 +7994,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           initialTarget:_visualBuilderTargetForFile(activeTab.fileName),
           onSourceChanged:_syncVisualBuilderSource,
           onRun:()=>openFlutterPreview(autoRunAndroid:true),
-          onBuild:()=>openFlutterPreview(),
+          onBuild:()=>openFlutterPreview(autoBuild:true),
           onPreview:()=>openFlutterPreview(),
           onTerminal:_showTerminalPanel,
           onExitToCode:()=>Navigator.of(context).pop(),
