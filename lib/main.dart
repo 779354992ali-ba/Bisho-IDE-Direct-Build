@@ -7903,19 +7903,23 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ),
 
             Expanded(
-              child: _visualBuilderMode
-                  ? VisualAppBuilderScreen(
-                      embedded: true,
-                      initialTarget: _visualBuilderTargetForFile(tab.fileName),
-                      onSourceChanged: _syncVisualBuilderSource,
-                      onExport: (value) => unawaited(_exportVisualBuilderProject(value)),
-                      onRun: () => openFlutterPreview(autoRunAndroid: true),
-                      onBuild: () => openFlutterPreview(autoBuild: true),
-                      onPreview: openFlutterPreview,
-                      onTerminal: _showTerminalPanel,
-                      onExitToCode: () => setState(() => _visualBuilderMode = false),
-                    )
-                  : _buildToolsDashboard(tab),
+              child: IndexedStack(
+                index: _visualBuilderMode ? 1 : 0,
+                children: [
+                  _buildToolsDashboard(tab),
+                  VisualAppBuilderScreen(
+                    embedded: true,
+                    initialTarget: _visualBuilderTargetForFile(tab.fileName),
+                    onSourceChanged: _syncVisualBuilderSource,
+                    onExport: (value) => unawaited(_exportVisualBuilderProject(value)),
+                    onRun: () => openFlutterPreview(autoRunAndroid: true),
+                    onBuild: () => openFlutterPreview(autoBuild: true),
+                    onPreview: openFlutterPreview,
+                    onTerminal: _showTerminalPanel,
+                    onExitToCode: () => setState(() => _visualBuilderMode = false),
+                  ),
+                ],
+              ),
             ),
             if (!_editorFullScreen && _bottomPanelVisible)
               buildBottomPanel(tab),
