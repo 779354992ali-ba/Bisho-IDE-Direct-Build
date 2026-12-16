@@ -129,12 +129,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int _mobileWorkspaceTab=0;
   double _canvasZoom=1;
   Timer? _sourceSyncTimer;
+  bool _sourceSyncPending=false;
   String screenTitle='شاشتي الجديدة';
   _Node? get selected { for (final n in _walkNodes(nodes)) { if (n.id == selectedId) return n; } return null; }
 
   @override void setState(VoidCallback fn) {
     super.setState(fn);
-    if(widget.onSourceChanged!=null){
+    if(widget.onSourceChanged!=null&&_sourceSyncPending){
+      _sourceSyncPending=false;
       _sourceSyncTimer?.cancel();
       _sourceSyncTimer=Timer(const Duration(milliseconds:220),_emitGeneratedCode);
     }
@@ -163,7 +165,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   void _syncActivePage(){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}}
   void _sanitizePageLinks(){final ids=pages.map((page)=>page.id).toSet();for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId!=null&&!ids.contains(node.actionTargetPageId))node.actionTargetPageId=null;}}}
   List<_BuilderPage> _exportPages(){_syncActivePage();_sanitizePageLinks();return pages;}
-  void _openPage(int id){if(id==activePageId)return;_syncActivePage();final i=pages.indexWhere((p)=>p.id==id);if(i<0)return;final p=pages[i];setState((){activePageId=id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
+  void _openPage(int id){if(id==activePageId)return;_sourceSyncPending=true;_syncActivePage();final i=pages.indexWhere((p)=>p.id==id);if(i<0)return;final p=pages[i];setState((){activePageId=id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
   Future<String?> _requestText({
     required String title,
     required String initialValue,
@@ -289,6 +291,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     );
   }
   void _snapshot(){
+    _sourceSyncPending=true;
     undoStack.add(_captureSnapshot());
     if(undoStack.length>50)undoStack.removeAt(0);
     redoStack.clear();
@@ -306,7 +309,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final restoredIds=_walkNodes(nodes).map((node)=>node.id).toSet();
     selectedId=snapshot.selectedId!=null&&restoredIds.contains(snapshot.selectedId)?snapshot.selectedId:(nodes.isEmpty?null:nodes.first.id);
     selectedIds..clear()..addAll(snapshot.selectedIds.where(restoredIds.contains));
-  });
+    });
+  }
   void _undo(){
     if(undoStack.isEmpty)return;
     redoStack.add(_captureSnapshot());
