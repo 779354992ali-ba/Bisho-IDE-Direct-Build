@@ -2835,12 +2835,12 @@ class MainActivity : ComponentActivity() {
       }
       return -1;
     }
-    return walk(nodes,0).clamp(0,20);
+    return walk(nodes,0).clamp(0,20).toInt();
   }
   IconData _nodeIcon(String kind)=>switch(kind){
-    'column'=>Icons.view_agenda_outlined,'row'=>Icons.view_week_outlined,
-    'container'=>Icons.crop_square,'card'=>Icons.credit_card_outlined,
-    'button'=>Icons.smart_button_outlined,'input'=>Icons.input,
+    'column'=>Icons.view_agenda,'row'=>Icons.view_week,
+    'container'=>Icons.crop_square,'card'=>Icons.credit_card,
+    'button'=>Icons.smart_button,'input'=>Icons.input,
     'image'=>Icons.image_outlined,'heading'=>Icons.title,'text'=>Icons.notes,
     'listView'=>Icons.list_alt,'nav'=>Icons.navigation_outlined,
     _=>Icons.widgets_outlined,
