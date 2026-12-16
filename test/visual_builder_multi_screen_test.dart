@@ -888,9 +888,10 @@ void main() {
       ).last;
       final containerCenter = tester.getCenter(containerNode);
 
-      final textPaletteItem = find.text('نص').first;
+      // Palette labels are tap targets; dragging is intentionally isolated
+      // to the dedicated handle so a tap can never be consumed by a drag recognizer.
       final dragHandle = find.ancestor(
-        of: textPaletteItem,
+        of: find.byTooltip('اسحب لإضافة نص'),
         matching: find.byType(LongPressDraggable<String>),
       );
       final gesture = await tester.startGesture(tester.getCenter(dragHandle));
