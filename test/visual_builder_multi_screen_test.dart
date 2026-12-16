@@ -29,9 +29,9 @@ void main() {
     expect(find.text('Widgets'), findsOneWidget);
     expect(find.text('Lists'), findsOneWidget);
     expect(find.text('Material'), findsOneWidget);
-    expect(find.text('تسجيل الدخول'), findsWidgets);
-    expect(find.text('البريد الإلكتروني'), findsOneWidget);
-    expect(find.text('كلمة المرور'), findsOneWidget);
+    expect(find.text('مرحباً بك 👋'), findsOneWidget);
+    expect(find.text('ابدأ الآن'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('تشغيل'), findsOneWidget);
     expect(find.text('بناء APK'), findsOneWidget);
     expect(find.text('تصدير'), findsOneWidget);
