@@ -3485,8 +3485,8 @@ class MainActivity : ComponentActivity() {
           if(_mobileInspectorExpanded)TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node??nodes.first)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8))),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
-        if(_mobileInspectorExpanded)if(_mobileInspectorExpanded&&selectedIds.length>1)Expanded(child:SingleChildScrollView(child:_groupTools())),
-        if(selectedIds.length<=1)Expanded(child:GridView(
+        if(_mobileInspectorExpanded&&selectedIds.length>1)Expanded(child:SingleChildScrollView(child:_groupTools())),
+        if(_mobileInspectorExpanded&&selectedIds.length<=1)Expanded(child:GridView(
           gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:24,mainAxisSpacing:2,crossAxisSpacing:3),
           shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
           children:[
