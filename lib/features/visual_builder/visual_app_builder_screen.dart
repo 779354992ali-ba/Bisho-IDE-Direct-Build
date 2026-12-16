@@ -339,8 +339,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   void _add(String kind){
     _addFromPalette(kind,MediaQuery.sizeOf(context).width<760);
   }
-  void _addChild(_Node parent,String kind){
+  void _addChild(int parentId,String kind){
     _snapshot();
+    // Resolve the destination by its stable id after snapshot synchronization.
+    // DragTarget callbacks can outlive the exact node instance rendered before
+    // the gesture; mutating that stale instance would silently omit the child
+    // from the canonical page tree and generated exports.
+    final parent=_findNodeById(parentId);
+    if(parent==null)return;
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
     final child=_addModel(kind,labels[kind]??'عنصر جديد');
     if(const {'column','row','container','listView','drawer'}.contains(kind)){child.height=kind=='container'?112:kind=='drawer'?160:64;}
@@ -1628,7 +1634,7 @@ class MainActivity : ComponentActivity() {
         builder:(context,movingCandidates,movingRejected)=>DragTarget<String>(
           key:ValueKey('visual_builder_child_drop_${n.id}'),
           onWillAcceptWithDetails:(_)=>true,
-          onAcceptWithDetails:(details)=>_addChild(n,details.data),
+          onAcceptWithDetails:(details)=>_addChild(n.id,details.data),
           builder:(context,candidates,rejected){
             final isHovering=candidates.isNotEmpty||movingCandidates.isNotEmpty;
             final border=isHovering?const Color(0xFF2563EB):const Color(0xFF93C5FD);
