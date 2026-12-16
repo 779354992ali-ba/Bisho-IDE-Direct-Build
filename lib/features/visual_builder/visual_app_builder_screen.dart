@@ -2076,6 +2076,9 @@ class MainActivity : ComponentActivity() {
       if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
       Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ReorderableListView(
         padding:const EdgeInsets.fromLTRB(8,4,8,6),
+        // Keep the small visual tree eagerly mounted so off-screen phone
+        // widgets remain discoverable and selectable; scrolling stays bounded.
+        cacheExtent:1200,
         buildDefaultDragHandles:false,
         onReorder:(oldIndex,newIndex){
           if(newIndex>oldIndex)newIndex--;
