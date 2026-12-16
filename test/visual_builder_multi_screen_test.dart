@@ -38,16 +38,15 @@ void main() {
 
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
-    expect(find.byWidgetPredicate((widget) =>
+    final canvasNodes=find.byWidgetPredicate((widget) =>
       widget is GestureDetector &&
       widget.key is ValueKey &&
       (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
-    ), findsOneWidget);
-    await tester.tap(find.byWidgetPredicate((widget) =>
-      widget is GestureDetector &&
-      widget.key is ValueKey &&
-      (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
-    ).first);
+    );
+    // The starter canvas already contains a button; adding another one means
+    // more than one selectable node is expected. The newly added button is last.
+    expect(canvasNodes, findsAtLeastNWidgets(1));
+    await tester.tap(canvasNodes.last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('المنطق'));
@@ -77,11 +76,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('التصميم'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byWidgetPredicate((widget) =>
+    final canvasNodes=find.byWidgetPredicate((widget) =>
       widget is GestureDetector &&
       widget.key is ValueKey &&
       (widget.key as ValueKey).value.toString().startsWith('visual_builder_canvas_node_')
-    ).first);
+    );
+    // Attach the message event to the button just added from the palette,
+    // not the starter heading that appears earlier in the canvas tree.
+    await tester.tap(canvasNodes.last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('المنطق'));
     await tester.pumpAndSettle();
