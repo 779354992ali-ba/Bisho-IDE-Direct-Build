@@ -197,4 +197,39 @@ void main() {
     expect(result.isValid, isFalse);
     expect(result.diagnostics, hasLength(3));
   });
+  test('rejects state updates and reads of undeclared visual variables', () {
+    final result = compiler.compile([
+      {'id': 'set-missing', 'type': 'setVariable', 'inputs': {
+        'name': 'missingCounter',
+        'expression': 'missingCounter + 1',
+        'state': true,
+      }},
+      {'id': 'read-missing', 'type': 'condition', 'inputs': {
+        'expression': 'missingCounter > 0',
+      }},
+      {'id': 'get-missing', 'type': 'ifElse', 'inputs': {
+        'condition': {
+          'id': 'get',
+          'type': 'getVariable',
+          'inputs': {'name': 'missingCounter'},
+        },
+      }},
+    ], validScreenIds: {}, validVariableNames: {'counter'});
+    expect(result.isValid, isFalse);
+    expect(result.diagnostics, contains('لا يمكن تحديث متغير حالة غير معرّف: missingCounter'));
+    expect(result.diagnostics, contains('المتغير غير معرّف: missingCounter'));
+  });
+
+  test('accepts state updates for declared visual variables', () {
+    final result = compiler.compile([
+      {'id': 'set-counter', 'type': 'setVariable', 'inputs': {
+        'name': 'counter',
+        'expression': 'counter + 1',
+        'state': true,
+      }},
+    ], validScreenIds: {}, validVariableNames: {'counter'});
+    expect(result.isValid, isTrue);
+    expect(result.code, contains('setState(() { counter = counter + 1; });'));
+  });
+
 }
