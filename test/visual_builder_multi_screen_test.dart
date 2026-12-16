@@ -852,13 +852,10 @@ void main() {
       expect(result!.source, contains(target.$2), reason: 'Missing nested layout in ${target.$1}');
       expect(result.source, contains(target.$3), reason: 'Missing nested child in ${target.$1}');
 
-      // Close the pushed designer route before replacing the root MaterialApp
-      // on the next target iteration. Leaving the route mounted corrupts the
-      // test view/build scope and causes unrelated widget failures.
-      // This is a MaterialPageRoute, so pop the root Navigator directly.
-      // tester.pageBack() searches for a Cupertino back button and fails here.
-      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-      await tester.pumpAndSettle();
+      // _export() already pops the pushed MaterialPageRoute after producing
+      // the result. Do not pop again: that would remove the root test route
+      // and make the launcher disappear on the next target iteration.
+      expect(find.text('فتح المصمم'), findsOneWidget);
     }
   });
 
