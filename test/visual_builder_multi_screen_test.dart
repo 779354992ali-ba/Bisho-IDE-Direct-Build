@@ -50,7 +50,7 @@ void main() {
     final messageTool = find.byWidgetPredicate(
       (widget) => widget is Draggable<String> && widget.data == 'showMessage',
     );
-    final blockDropZone = find.byType(DragTarget<String>);
+    final blockDropZone = find.byType(DragTarget<String>).first;
     expect(messageTool, findsOneWidget);
     expect(blockDropZone, findsOneWidget);
     final drag = await tester.startGesture(tester.getCenter(messageTool));
