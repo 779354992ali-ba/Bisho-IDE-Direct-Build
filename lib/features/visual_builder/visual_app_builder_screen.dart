@@ -1235,6 +1235,24 @@ class MainActivity : ComponentActivity() {
       }
     }
     final validPageIds=pageIds.toSet();
+    final variableByName=<String,_VisualVariable>{};
+    for(final variable in variables){
+      if(!_validVariableName(variable.name)){
+        issues.add('اسم المتغير "${variable.name}" غير صالح في Dart.');
+      }
+      if(variableByName.containsKey(variable.name)){
+        issues.add('اسم المتغير "${variable.name}" مكرر.');
+      }else{
+        variableByName[variable.name]=variable;
+      }
+      if(!const {'String','int','bool'}.contains(variable.type)){
+        issues.add('نوع المتغير "${variable.name}" غير مدعوم.');
+      }else if(variable.type=='int'&&int.tryParse(variable.value)==null){
+        issues.add('قيمة المتغير "${variable.name}" لا تطابق int.');
+      }else if(variable.type=='bool'&&!const ['true','false'].contains(variable.value.toLowerCase())){
+        issues.add('قيمة المتغير "${variable.name}" لا تطابق bool.');
+      }
+    }
     final nodeIds=<int>{};
     for(final page in pages) {
       for(final node in _walkNodes(page.nodes)) {
@@ -1256,6 +1274,32 @@ class MainActivity : ComponentActivity() {
         }
         if(node.actionTargetPageId!=null&&!validPageIds.contains(node.actionTargetPageId)) {
           issues.add('يوجد زر في "${page.title}" يشير إلى شاشة غير موجودة.');
+        }
+        if(node.textVariable!=null){
+          final binding=variableByName[node.textVariable];
+          if(binding==null){
+            issues.add('العنصر "${node.text}" مرتبط بمتغير نصي غير موجود: ${node.textVariable}.');
+          }else if(binding.type!='String'){
+            issues.add('العنصر "${node.text}" يحتاج متغير String وليس ${binding.type}.');
+          }
+        }
+        if(node.visibilityVariable!=null){
+          final binding=variableByName[node.visibilityVariable];
+          if(binding==null){
+            issues.add('العنصر "${node.text}" مرتبط بمتغير ظهور غير موجود: ${node.visibilityVariable}.');
+          }else if(binding.type!='bool'){
+            issues.add('متغير إظهار العنصر "${node.text}" يجب أن يكون bool.');
+          }
+        }
+        if(node.assetImage!=null&&node.assetImage!.startsWith('data:image/')){
+          try{
+            final encoded=node.assetImage!.split(',').last;
+            if(encoded.isEmpty||base64Decode(encoded).isEmpty){
+              issues.add('بيانات الصورة المرتبطة بالعنصر "${node.text}" فارغة.');
+            }
+          }catch(_){
+            issues.add('بيانات الصورة المرتبطة بالعنصر "${node.text}" تالفة.');
+          }
         }
         final dimensions=<double>[node.size,node.padding,node.spacing,node.radius,node.width,node.height];
         if(dimensions.any((value)=>!value.isFinite||value<0)) {
