@@ -1763,35 +1763,38 @@ class MainActivity : ComponentActivity() {
       child:GestureDetector(
         key:ValueKey('visual_builder_canvas_node_${n.kind}_${n.id}'),
         onLongPress:()=>_toggleGroupNode(n),
+        onDoubleTap:()=>_editInlineText(n),
         onTap:()=>_selectNode(n),
-        child:Container(
-        margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
-        padding:EdgeInsets.all(active?3:1),
-        decoration:BoxDecoration(border:Border.all(color:active?violet:_showLayoutBounds?const Color(0xFF38BDF8):Colors.transparent,width:active?1.5:_showLayoutBounds?1:0.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):_showLayoutBounds?const Color(0x0838BDF8):Colors.transparent),
-        child:root
-          ? Row(children:[
-              Expanded(child:Padding(
-                padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container'}.contains(n.kind)?0:n.padding),
-                child:Align(
-                  alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},
-                  child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:content),
-                ),
-              )),
-              if(index!=null)ReorderableDragStartListener(index:index,child:Tooltip(message:'اسحب لإعادة الترتيب',child:Icon(Icons.drag_indicator,color:active?violet:Colors.blueGrey,size:16))),
-            ])
-          : Padding(
-              padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container'}.contains(n.kind)?0:n.padding),
-              child:Align(
-                alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},
-                child:SizedBox(width:n.width>0?n.width:null,height:n.height>0?n.height:null,child:content),
-              ),
-            ),
-      ),
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          if(active)_canvasContextPill(n),
+          Container(
+            margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
+            padding:EdgeInsets.all(active?3:1),
+            decoration:BoxDecoration(border:Border.all(color:active?violet:_showLayoutBounds&&const {'container','row','column','padding'}.contains(n.kind)?const Color(0xFF38BDF8):Colors.transparent,width:active?1.5:_showLayoutBounds&&const {'container','row','column','padding'}.contains(n.kind)?1:0),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),
+            child:root
+              ? Row(children:[
+                  Expanded(child:Padding(
+                    padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container'}.contains(n.kind)?0:n.padding),
+                    child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:content)),
+                  )),
+                  if(index!=null)ReorderableDragStartListener(index:index,child:Tooltip(message:'اسحب لإعادة الترتيب',child:Icon(Icons.drag_indicator,color:active?violet:Colors.blueGrey,size:16))),
+                ])
+              : Padding(padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container'}.contains(n.kind)?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:null,height:n.height>0?n.height:null,child:content))),
+          ),
+        ]),
       ),
     );
   }
   Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
-    Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),child:Row(children:[const Icon(Icons.phone_iphone,color:cyan,size:17),const SizedBox(width:7),const SizedBox(width:96,child:Text('المعاينة الفورية',key:ValueKey('visual_builder_mobile_tab_0'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),Expanded(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
+    Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:Row(children:[
+      const Icon(Icons.phone_iphone,color:cyan,size:16),const SizedBox(width:6),
+      const Expanded(child:Text('المعاينة الفورية',key:ValueKey('visual_builder_mobile_tab_0'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
+      PopupMenuButton<int>(tooltip:'الشاشات',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
+      IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
+    ])),
+    _canvasMicroToolbar(),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),child:Row(children:[Expanded(child:Text(screenTitle,style:const TextStyle(color:Colors.white54,fontSize:9))),Text('${devicePreset==0?360:devicePreset==1?412:768}px',style:const TextStyle(color:cyan,fontSize:9))])),
+    Expanded(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
 PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
 IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:18)),
 IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent,size:18)),
@@ -1811,7 +1814,7 @@ if(widget.embedded)IconButton(tooltip:'استعادة التصميم المحف�
 DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:10),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue 3')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Jetpack Compose'))],onChanged:(v)=>setState(()=>target=v??target)),
 IconButton(tooltip:'استيراد صورة / OCR',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan,size:18)),
 PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset,onSelected:(v)=>setState(()=>devicePreset=v),icon:const Icon(Icons.devices_rounded,color:Colors.white70,size:18),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('هاتف صغير · 320px')),PopupMenuItem(value:1,child:Text('هاتف كبير · 390px')),PopupMenuItem(value:2,child:Text('جهاز لوحي · 768px'))]),IconButton(tooltip:'تصغير',onPressed:()=>setState(()=>_canvasZoom=(_canvasZoom-.1).clamp(.6,1.4)),icon:const Icon(Icons.zoom_out,color:Colors.white70,size:18)),Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:Text('${(_canvasZoom*100).round()}%',style:const TextStyle(color:Colors.white54,fontSize:9))),IconButton(tooltip:'تكبير',onPressed:()=>setState(()=>_canvasZoom=(_canvasZoom+.1).clamp(.6,1.4)),icon:const Icon(Icons.zoom_in,color:Colors.white70,size:18)),IconButton(tooltip:'ملاءمة الشاشة',onPressed:()=>setState(()=>_canvasZoom=1),icon:const Icon(Icons.fit_screen,color:Colors.white70,size:18)),IconButton(tooltip:'عرض الكود الناتج',onPressed:_showGeneratedCode,icon:const Icon(Icons.code,color:cyan,size:18)),IconButton(tooltip:'شبكة المحاذاة',onPressed:()=>setState(()=>showGrid=!showGrid),icon:Icon(Icons.grid_4x4,color:showGrid?cyan:Colors.white38,size:18)),IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white38,size:18))])))])),
-    Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?320.0:devicePreset==1?390.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=tablet?box.maxHeight-8:(box.maxHeight-12).clamp(220.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(color:Colors.white,child:Stack(children:[
+    Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?360.0:devicePreset==1?412.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=tablet?box.maxHeight-8:(box.maxHeight-12).clamp(220.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(color:Colors.white,child:Stack(children:[
       if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
       Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ReorderableListView(
         padding:const EdgeInsets.fromLTRB(13,12,13,20),
