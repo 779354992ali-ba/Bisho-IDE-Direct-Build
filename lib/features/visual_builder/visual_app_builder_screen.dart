@@ -2191,7 +2191,7 @@ class MainActivity : ComponentActivity() {
         padding:const EdgeInsets.fromLTRB(8,4,8,6),
         // Keep the small visual tree eagerly mounted so off-screen phone
         // widgets remain discoverable and selectable; scrolling stays bounded.
-        cacheExtent:2400,
+        cacheExtent:8000,
         key:const ValueKey('visual_builder_canvas_nodes'),
         buildDefaultDragHandles:false,
         onReorder:(oldIndex,newIndex){
@@ -3613,7 +3613,7 @@ class MainActivity : ComponentActivity() {
       ),
     ));
     return Container(
-      height:_mobileInspectorExpanded?(MediaQuery.sizeOf(context).height<700?150.0:200.0):38.0,
+      height:_mobileInspectorExpanded?(MediaQuery.sizeOf(context).height<700?112.0:180.0):38.0,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
