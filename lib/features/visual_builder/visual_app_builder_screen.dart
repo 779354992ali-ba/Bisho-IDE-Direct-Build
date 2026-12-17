@@ -152,7 +152,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int _mobileInspectorTab=0;
   bool _mobileInspectorExpanded=true;
   bool _mobileDesignerPanelOpen=false;
-  VoidCallback? _refreshMobileDesignerPanel;
+  ValueNotifier<int>? _mobilePanelRevision;
   bool _showLayoutBounds=false;
   double _canvasZoom=1;
   Timer? _sourceSyncTimer;
@@ -165,7 +165,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     // Bottom-sheet inspectors live in a separate route subtree. Refresh that
     // subtree whenever editor state changes so sliders and fields reflect the
     // same live node model instead of retaining stale widget values.
-    _refreshMobileDesignerPanel?.call();
+    final panelRevision=_mobilePanelRevision;
+    if(panelRevision!=null)panelRevision.value++;
     if(widget.onSourceChanged!=null&&_sourceSyncPending){
       _sourceSyncPending=false;
       _sourceSyncTimer?.cancel();
@@ -2648,6 +2649,8 @@ class MainActivity : ComponentActivity() {
   Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
   Future<void> _showMobileDesignerPanel(String title, Widget Function() buildChild) async {
     final screenHeight=MediaQuery.sizeOf(context).height;
+    final panelRevision=ValueNotifier<int>(0);
+    _mobilePanelRevision=panelRevision;
     if(mounted)setState(()=>_mobileDesignerPanelOpen=true);
     try{
       await showModalBottomSheet<void>(
@@ -2656,9 +2659,9 @@ class MainActivity : ComponentActivity() {
         backgroundColor:bg,
         useSafeArea:true,
         barrierColor:Colors.black54,
-        builder:(sheetContext)=>StatefulBuilder(builder:(context,setSheetState){
-          _refreshMobileDesignerPanel=()=>setSheetState((){});
-          return SizedBox(
+        builder:(sheetContext)=>ValueListenableBuilder<int>(
+          valueListenable:panelRevision,
+          builder:(context,revision,_)=>SizedBox(
             height:(screenHeight*0.86).clamp(300.0,(screenHeight-32).clamp(300.0,screenHeight)),
             child:Padding(
               padding:const EdgeInsets.fromLTRB(10,8,10,10),
@@ -2676,11 +2679,12 @@ class MainActivity : ComponentActivity() {
                 Expanded(child:buildChild()),
               ]),
             ),
-          );
-        }),
+          ),
+        ),
       );
     }finally{
-      _refreshMobileDesignerPanel=null;
+      if(identical(_mobilePanelRevision,panelRevision))_mobilePanelRevision=null;
+      panelRevision.dispose();
       if(mounted)setState(()=>_mobileDesignerPanelOpen=false);
     }
   }
@@ -3622,7 +3626,7 @@ class MainActivity : ComponentActivity() {
       ),
     ));
     return Container(
-      height:_mobileInspectorExpanded?(MediaQuery.sizeOf(context).height<700?120.0:180.0):38.0,
+      height:_mobileInspectorExpanded?(selectedIds.length>1?76.0:82.0):38.0,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
@@ -3634,21 +3638,31 @@ class MainActivity : ComponentActivity() {
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
         if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
-        if(_mobileInspectorExpanded&&selectedIds.length<=1)Expanded(child:GridView(
-          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,mainAxisExtent:24,mainAxisSpacing:1,crossAxisSpacing:2),
-          shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
-          children:[
-            action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
-            action('الارتفاع',Icons.height,()=>_editCompactNumber('الارتفاع',node!.height,(v)=>node.height=v)),
-            action('المحاذاة',Icons.align_horizontal_center,()=>_showMobileDesignerPanel('محاذاة العنصر',()=>Wrap(spacing:5,children:[for(final item in const [('بداية','start'),('توسيط','center'),('نهاية','end'),('تمدد بعرض المساحة','stretch')])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1,style:const TextStyle(fontSize:10)))]))),
-            action('الحشو',Icons.padding,()=>_editCompactNumber('الحشو',node!.padding,(v)=>node.padding=v)),
-            action('الهامش',Icons.space_bar,()=>_editCompactNumber('الهامش',node!.spacing,(v)=>node.spacing=v)),
-            action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node!.color=v),node!.color))),
-            action('الخط',Icons.text_fields,()=>_showMobileDesignerPanel('الخط العربي',()=>Wrap(spacing:5,children:[for(final font in const ['Cairo','Tajawal','Almarai','Noto Naskh Arabic','Arial'])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.fontFamily=font);Navigator.pop(context);},child:Text(font,style:const TextStyle(fontSize:9)))]))),
-            if(node!=null&&const {'heading','text','button','card'}.contains(node.kind))
-              action('تعديل مباشر',Icons.edit,()=>_editInlineText(node),key:const ValueKey('visual_builder_inline_edit')),
-          ],
-        )),
+        if(_mobileInspectorExpanded&&selectedIds.length<=1)SizedBox(
+          height:34,
+          child:SingleChildScrollView(
+            scrollDirection:Axis.horizontal,
+            child:Row(children:[
+              action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
+              const SizedBox(width:4),
+              action('الارتفاع',Icons.height,()=>_editCompactNumber('الارتفاع',node!.height,(v)=>node.height=v)),
+              const SizedBox(width:4),
+              action('المحاذاة',Icons.align_horizontal_center,()=>_showMobileDesignerPanel('محاذاة العنصر',()=>Wrap(spacing:5,children:[for(final item in const [('بداية','start'),('توسيط','center'),('نهاية','end'),('تمدد بعرض المساحة','stretch')])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1,style:const TextStyle(fontSize:10)))]))),
+              const SizedBox(width:4),
+              action('الحشو',Icons.padding,()=>_editCompactNumber('الحشو',node!.padding,(v)=>node.padding=v)),
+              const SizedBox(width:4),
+              action('الهامش',Icons.space_bar,()=>_editCompactNumber('الهامش',node!.spacing,(v)=>node.spacing=v)),
+              const SizedBox(width:4),
+              action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node!.color=v),node!.color))),
+              const SizedBox(width:4),
+              action('الخط',Icons.text_fields,()=>_showMobileDesignerPanel('الخط العربي',()=>Wrap(spacing:5,children:[for(final font in const ['Cairo','Tajawal','Almarai','Noto Naskh Arabic','Arial'])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.fontFamily=font);Navigator.pop(context);},child:Text(font,style:const TextStyle(fontSize:9)))]))),
+              if(node!=null&&const {'heading','text','button','card'}.contains(node.kind))...[
+                const SizedBox(width:4),
+                action('تعديل مباشر',Icons.edit,()=>_editInlineText(node),key:const ValueKey('visual_builder_inline_edit')),
+              ],
+            ]),
+          ),
+        ),
       ]),
     );
   }
