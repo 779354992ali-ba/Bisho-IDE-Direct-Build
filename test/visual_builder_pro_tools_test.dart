@@ -108,18 +108,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('نموذج بحث'), findsWidgets);
 
-    // Template insertion keeps the user on the components tab. Switch to the
-    // preview tab before asserting the editable controls rendered on canvas.
+    // Opening the preview automatically reveals the newly inserted template.
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
     await tester.pumpAndSettle();
     final searchInput = find.byWidgetPredicate(
       (widget) => widget is TextField &&
           widget.decoration?.hintText == 'ابحث عن منتج أو خدمة',
     );
-    // ensureVisible scrolls the actual ReorderableListView ancestor; do not
-    // assume its internal Scrollable is exposed as a descendant of its key.
-    await tester.ensureVisible(searchInput);
-    await tester.pumpAndSettle();
     expect(searchInput, findsOneWidget);
     expect(find.text('بحث'), findsOneWidget);
 
@@ -134,8 +129,6 @@ void main() {
       final input = find.byWidgetPredicate(
         (widget) => widget is TextField && widget.decoration?.hintText == hint,
       );
-      await tester.ensureVisible(input);
-      await tester.pumpAndSettle();
       expect(input, findsOneWidget);
     }
     expect(find.text('تأكيد الطلب'), findsOneWidget);
