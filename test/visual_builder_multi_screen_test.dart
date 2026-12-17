@@ -907,6 +907,33 @@ void main() {
   });
 
 
+  testWidgets('export is blocked when design validation finds an empty screen', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+
+    await tester.tap(find.byTooltip('إضافة شاشة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'شاشة غير مكتملة');
+    await tester.tap(find.text('إنشاء'));
+    await tester.pumpAndSettle();
+
+    final exportAction = find.byKey(const ValueKey('visual_builder_export_action'));
+    await tester.ensureVisible(exportAction);
+    await tester.tap(exportAction);
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('الشاشة "شاشة غير مكتملة" فارغة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('design validation reports a clean design and empty screens', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
