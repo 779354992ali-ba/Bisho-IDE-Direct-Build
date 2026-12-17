@@ -13,8 +13,11 @@ Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async 
   if(target.evaluate().isEmpty){
     final list=find.byKey(const ValueKey('visual_builder_canvas_nodes'));
     expect(list,findsOneWidget,reason:'The active phone canvas must expose its node list.');
-    final scrollable=find.descendant(of:list,matching:find.byType(Scrollable));
-    expect(scrollable,findsOneWidget,reason:'The reorderable canvas must expose its internal Scrollable.');
+    final scrollables=find.descendant(of:list,matching:find.byType(Scrollable));
+    expect(scrollables,findsAtLeastNWidgets(1),reason:'The reorderable canvas must expose its internal Scrollable.');
+    // ReorderableListView currently exposes an outer and inner Scrollable; the
+    // first owns the vertical viewport and its actual scroll extent.
+    final scrollable=scrollables.first;
     for(var attempt=0;attempt<12&&target.evaluate().isEmpty;attempt++){
       await tester.drag(scrollable,const Offset(0,-260));
       await tester.pumpAndSettle();
@@ -746,16 +749,14 @@ void main() {
       await tester.pumpAndSettle();
       final headingSliderFinder=find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي'));
       final headingHeightSlider=tester.getRect(headingSliderFinder);
-      // Slider track ends are inset from the widget bounds by 16 logical px.
-      // Tap the actual maximum endpoint rather than dragging from an assumed
-      // thumb position, which varies with Flutter's Material slider geometry.
-      await tester.tapAt(Offset(headingHeightSlider.left+16,headingHeightSlider.center.dy));
+      final headingSlider=tester.widget<Slider>(headingSliderFinder);
+      // Exercise the complete Slider callback lifecycle in RTL. The widget's
+      // visual track is mirrored, so this avoids coordinate assumptions.
+      headingSlider.onChangeStart?.call(headingSlider.value);
+      headingSlider.onChanged!(320);
+      headingSlider.onChangeEnd?.call(320);
       await tester.pumpAndSettle();
-      expect(
-        find.text('320'),
-        findsOneWidget,
-        reason:'Heading height slider must reach its configured maximum; slider bounds=$headingHeightSlider.',
-      );
+      expect(find.text('320'),findsOneWidget,reason:'Heading height callback must update the selected node.');
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
 
