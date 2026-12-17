@@ -3553,6 +3553,36 @@ class MainActivity : ComponentActivity() {
     setState(()=>apply(parsed));
   }
 
+  Future<void> _showMobileDesignerPanel(String title,Widget child) async {
+    final screenHeight=MediaQuery.sizeOf(context).height;
+    await showModalBottomSheet<void>(
+      context:context,
+      isScrollControlled:true,
+      useSafeArea:true,
+      backgroundColor:bg,
+      barrierColor:Colors.black54,
+      builder:(sheetContext)=>SizedBox(
+        height:(screenHeight*0.84).clamp(320.0,screenHeight),
+        child:Padding(
+          padding:const EdgeInsets.fromLTRB(10,8,10,10),
+          child:Column(children:[
+            Row(children:[
+              Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800))),
+              IconButton(
+                tooltip:'إغلاق اللوحة',
+                onPressed:()=>Navigator.of(sheetContext).pop(),
+                icon:const Icon(Icons.close,color:Colors.white70),
+              ),
+            ]),
+            const Divider(color:Colors.white12,height:1),
+            const SizedBox(height:8),
+            Expanded(child:child),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _compactInspector(){
     final node=selected;
     Widget action(String label,IconData icon,VoidCallback onTap)=>OutlinedButton.icon(
