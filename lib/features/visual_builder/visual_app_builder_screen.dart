@@ -116,10 +116,11 @@ class _BuilderSnapshot {
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
-  const VisualAppBuilderScreen({super.key, this.initialTemplateKey, this.initialTarget=0, this.onExport, this.exportOnInit=false, this.onRun, this.onBuild, this.onPreview, this.onTerminal, this.onExitToCode, this.onSourceChanged, this.embedded=false});
+  const VisualAppBuilderScreen({super.key, this.initialTemplateKey, this.initialTarget=0, this.onExport, this.exportOnInit=false, this.onRun, this.onBuild, this.onPreview, this.onTerminal, this.onExitToCode, this.onSourceChanged, this.embedded=false, this.isActive=true});
   final String? initialTemplateKey;
   final int initialTarget;
   final bool embedded;
+  final bool isActive;
   final ValueChanged<VisualBuilderExport>? onExport;
   final bool exportOnInit;
   final ValueChanged<VisualBuilderExport>? onRun;
@@ -182,6 +183,18 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   @override void dispose(){
     _sourceSyncTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant VisualAppBuilderScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      setState(() {
+        _mobileWorkspaceTab = 0;
+        _mobileInspectorExpanded = true;
+        _mobileInspectorTab = 0;
+      });
+    }
   }
 
   @override void initState(){
@@ -3530,8 +3543,8 @@ class MainActivity : ComponentActivity() {
   }
 
   Widget _mobileWorkspaceNavigation()=>Container(
-    height:46,
-    padding:const EdgeInsets.all(4),
+    height:44,
+    padding:const EdgeInsets.all(3),
     decoration:BoxDecoration(
       color:const Color(0xFF111827),
       borderRadius:BorderRadius.circular(13),
@@ -3539,30 +3552,63 @@ class MainActivity : ComponentActivity() {
     ),
     child:Row(children:[
       for(final item in const [
-        (0,'واجهة',Icons.dashboard_customize_outlined),
-        (2,'أحداث',Icons.account_tree_outlined),
-        (1,'مكونات',Icons.widgets_outlined),
+        (0,'المعاينة',Icons.phone_iphone_rounded),
+        (1,'المكونات',Icons.widgets_outlined),
+        (2,'الأحداث',Icons.account_tree_outlined),
       ])
         Expanded(child:Padding(
           padding:const EdgeInsets.symmetric(horizontal:2),
           child:Material(
-            color:_mobileWorkspaceTab==item.$1?violet.withValues(alpha:.28):Colors.transparent,
-            borderRadius:BorderRadius.circular(9),
+            color:_mobileWorkspaceTab==item.$1?const Color(0xFF123B78):Colors.transparent,
+            borderRadius:BorderRadius.circular(10),
             child:InkWell(
               key:ValueKey('visual_builder_mobile_tab_${item.$1}'),
-              borderRadius:BorderRadius.circular(9),
-              onTap:()=>setState((){_mobileWorkspaceTab=item.$1;if(item.$1==2&&selectedId==null&&nodes.isNotEmpty){selectedId=nodes.first.id;selectedIds.clear();}}),
+              borderRadius:BorderRadius.circular(10),
+              onTap:()=>setState((){
+                _mobileWorkspaceTab=item.$1;
+                if(item.$1==2&&selectedId==null&&nodes.isNotEmpty){
+                  selectedId=nodes.first.id;
+                  selectedIds.clear();
+                }
+              }),
               child:Padding(
-                padding:const EdgeInsets.symmetric(vertical:2,horizontal:1),
+                padding:const EdgeInsets.symmetric(vertical:5,horizontal:3),
                 child:Row(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
-                  Icon(item.$3,size:13,color:_mobileWorkspaceTab==item.$1?cyan:Colors.white60),
-                  const SizedBox(width:3),
-                  Flexible(child:Text(item.$2,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:8,fontWeight:_mobileWorkspaceTab==item.$1?FontWeight.w800:FontWeight.w500,color:_mobileWorkspaceTab==item.$1?Colors.white:Colors.white60))),
+                  Icon(item.$3,size:15,color:_mobileWorkspaceTab==item.$1?Colors.white:Colors.white60),
+                  const SizedBox(width:5),
+                  Flexible(child:Text(item.$2,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:10,fontWeight:_mobileWorkspaceTab==item.$1?FontWeight.w800:FontWeight.w600,color:_mobileWorkspaceTab==item.$1?Colors.white:Colors.white60))),
                 ]),
               ),
             ),
           ),
         )),
+    ]),
+  );
+
+  Widget _designerHeader()=>Container(
+    height:38,
+    padding:const EdgeInsetsDirectional.only(start:4,end:7),
+    decoration:BoxDecoration(
+      color:const Color(0xFF111827),
+      borderRadius:BorderRadius.circular(12),
+      border:Border.all(color:const Color(0x2638BDF8)),
+    ),
+    child:Row(children:[
+      IconButton(
+        tooltip:'العودة إلى محرر الأكواد',
+        onPressed:widget.onExitToCode,
+        visualDensity:VisualDensity.compact,
+        padding:EdgeInsets.zero,
+        constraints:const BoxConstraints.tightFor(width:30,height:30),
+        icon:const Icon(Icons.arrow_back_rounded,color:Colors.white70,size:18),
+      ),
+      const SizedBox(width:4),
+      const Expanded(child:Text('مصمم التطبيقات',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),
+      Text('${pages.length} شاشة',style:const TextStyle(color:Colors.white54,fontSize:9)),
+      const SizedBox(width:4),
+      IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:28,height:30),icon:const Icon(Icons.undo_rounded,size:17,color:Colors.white70)),
+      IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:28,height:30),icon:const Icon(Icons.redo_rounded,size:17,color:Colors.white70)),
+      IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:30,height:30),icon:const Icon(Icons.save_outlined,size:18,color:cyan)),
     ]),
   );
 
@@ -3669,34 +3715,48 @@ class MainActivity : ComponentActivity() {
 
   Widget _workspaceLayout(BuildContext context,{required bool includeModeSwitcher})=>
     SafeArea(child:LayoutBuilder(builder:(context,c){
+      final wide=c.maxWidth>=620;
       return Padding(
-        padding:const EdgeInsets.fromLTRB(5,4,5,5),
+        padding:EdgeInsets.fromLTRB(wide?10:7,6,wide?10:7,7),
         child:Column(children:[
+          if(widget.embedded)...[
+            _designerHeader(),
+            const SizedBox(height:7),
+          ],
           if(includeModeSwitcher)...[_ideModeSwitcher(),const SizedBox(height:5)],
           _mobileWorkspaceNavigation(),
-          const SizedBox(height:5),
+          const SizedBox(height:7),
           Expanded(child:switch(_mobileWorkspaceTab){
             1=>KeyedSubtree(
               key:const ValueKey('visual_builder_widget_palette'),
               child:_palette(),
             ),
             2=>selected==null
-              ?_panel(const Center(child:Text('اختر عنصراً من المعاينة لربط الأحداث به.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70))))
+              ?_panel(const Center(child:Text('اختر عنصراً من المعاينة لربط الأحداث به.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70)))
+              )
               :_panel(_eventEditor(selected!)),
-            _=>Row(
-              textDirection:TextDirection.rtl,
-              children:[
-                Expanded(flex:68,child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
-                const SizedBox(width:4),
-                Expanded(flex:32,child:KeyedSubtree(key:const ValueKey('visual_builder_widget_palette'),child:_palette())),
-              ],
-            ),
+            _=>wide
+              ?Row(
+                  textDirection:TextDirection.rtl,
+                  children:[
+                    Expanded(flex:68,child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
+                    const SizedBox(width:8),
+                    Expanded(flex:32,child:KeyedSubtree(key:const ValueKey('visual_builder_widget_palette'),child:_palette())),
+                  ],
+                )
+              :Column(
+                  children:[
+                    Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
+                    const SizedBox(height:7),
+                    _compactInspector(),
+                  ],
+                ),
           }),
-          if(_mobileWorkspaceTab==0)...[
-            const SizedBox(height:5),
+          if(_mobileWorkspaceTab==0&&wide)...[
+            const SizedBox(height:7),
             _compactInspector(),
           ],
-          const SizedBox(height:5),
+          const SizedBox(height:7),
           _mobilePrototypeFooter(),
         ]),
       );
