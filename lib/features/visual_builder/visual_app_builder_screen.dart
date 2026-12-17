@@ -3626,7 +3626,7 @@ class MainActivity : ComponentActivity() {
       ),
     ));
     return Container(
-      height:_mobileInspectorExpanded?(selectedIds.length>1?76.0:82.0):38.0,
+      height:_mobileInspectorExpanded?92.0:38.0,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
