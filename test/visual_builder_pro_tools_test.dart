@@ -94,6 +94,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('component palette search filters items and reports empty results', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+    await tester.pumpAndSettle();
+
+    final search = find.byKey(const ValueKey('visual_builder_palette_search'));
+    expect(search, findsOneWidget);
+    await tester.enterText(search, 'زر');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('visual_builder_add_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('visual_builder_add_heading')), findsNothing);
+
+    await tester.enterText(search, 'عنصر غير موجود');
+    await tester.pumpAndSettle();
+    expect(find.text('لا توجد عناصر مطابقة. جرّب كلمة بحث أخرى أو غيّر التصنيف.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('events tab opens the typed visual variables manager', (tester) async {
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
