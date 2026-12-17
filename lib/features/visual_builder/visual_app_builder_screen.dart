@@ -3543,7 +3543,7 @@ class MainActivity : ComponentActivity() {
       const SizedBox(width:5),
       Expanded(child:_mobileAction(Icons.build_rounded,'بناء APK',()=>_export(onComplete:widget.onBuild))),
       const SizedBox(width:5),
-      Expanded(child:_mobileAction(Icons.ios_share_rounded,'تصدير',_export)),
+      Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_export_action'),child:_mobileAction(Icons.ios_share_rounded,'تصدير',_export))),
     ]),
   );
 
@@ -3555,7 +3555,9 @@ class MainActivity : ComponentActivity() {
       style: OutlinedButton.styleFrom(
         foregroundColor: Colors.white,
         side: const BorderSide(color: Color(0x558B5CF6)),
-        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 5),
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 5),
+        minimumSize: const Size(0,36),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
       ),
     );
@@ -3578,12 +3580,13 @@ class MainActivity : ComponentActivity() {
         foregroundColor:Colors.white,
         side:const BorderSide(color:Color(0x334D91FF)),
         padding:const EdgeInsets.symmetric(horizontal:2,vertical:1),
-        minimumSize:const Size(0,25),
+        minimumSize:const Size(0,36),
+        tapTargetSize:MaterialTapTargetSize.shrinkWrap,
         visualDensity:VisualDensity.compact,
       ),
     );
     return Container(
-      height:_mobileInspectorExpanded?132:38,
+      height:_mobileInspectorExpanded?180:38,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
@@ -3596,7 +3599,7 @@ class MainActivity : ComponentActivity() {
         ]),
         if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
         if(_mobileInspectorExpanded&&selectedIds.length<=1)Expanded(child:GridView(
-          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:24,mainAxisSpacing:0,crossAxisSpacing:3),
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:40,mainAxisSpacing:0,crossAxisSpacing:3),
           shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
           children:[
             action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
