@@ -223,7 +223,10 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(find.byTooltip('إضافة إجراء لفرع نعم'), findsOneWidget);
-    await tester.tap(find.byTooltip('إضافة إجراء لفرع نعم'));
+    final addYes = find.byTooltip('إضافة إجراء لفرع نعم');
+    await tester.ensureVisible(addYes);
+    await tester.pumpAndSettle();
+    await tester.tap(addYes);
     await tester.pumpAndSettle();
     await tester.enterText(requestField, 'إجراء متداخل');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
@@ -231,12 +234,18 @@ void main() {
 
     expect(find.textContaining('نعم 2 / لا 0'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('تعديل إجراء فرع نعم'));
+    final editYes = find.byTooltip('تعديل إجراء فرع نعم');
+    await tester.ensureVisible(editYes);
+    await tester.pumpAndSettle();
+    await tester.tap(editYes);
     await tester.pumpAndSettle();
     await tester.enterText(requestField, 'رسالة محدثة');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('حذف إجراء فرع نعم'));
+    final deleteYes = find.byTooltip('حذف إجراء فرع نعم');
+    await tester.ensureVisible(deleteYes);
+    await tester.pumpAndSettle();
+    await tester.tap(deleteYes);
     await tester.pumpAndSettle();
     expect(find.textContaining('نعم 1 / لا 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
