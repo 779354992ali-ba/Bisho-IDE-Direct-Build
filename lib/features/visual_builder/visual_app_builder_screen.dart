@@ -407,6 +407,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     );
     if(!mounted||kind==null)return;
     _addChild(parentId,kind);
+    // The chooser is opened from the properties sheet. Close that parent
+    // sheet as well, otherwise it remains above the workspace and blocks the
+    // Run/Build/Export footer after the nested item has been inserted.
+    if(mounted&&Navigator.of(context).canPop()){
+      Navigator.of(context).pop();
+    }
   }
   void _delete(){if(selected==null)return;_snapshot();setState((){final ids=selectedIds.isNotEmpty?Set<int>.from(selectedIds):<int>{selectedId!};_removeNodeIds(nodes,ids);selectedIds.clear();final remaining=_walkNodes(nodes).toList();selectedId=remaining.isEmpty?null:remaining.last.id;});}
   void _wrapSelected(String wrapper){
