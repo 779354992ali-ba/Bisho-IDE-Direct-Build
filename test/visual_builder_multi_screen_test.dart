@@ -9,7 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
-  final scrollable = find.byKey(const ValueKey('visual_builder_canvas_nodes'));
+  final scrollable = find.descendant(
+    of: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
+    matching: find.byType(Scrollable),
+  ).first;
   await tester.scrollUntilVisible(target, 100, scrollable: scrollable);
   await tester.pumpAndSettle();
 }
@@ -36,11 +39,7 @@ void main() {
     expect(find.text('Lists'), findsOneWidget);
     expect(find.text('Material'), findsOneWidget);
     expect(find.text('مرحباً بك 👋'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('ابدأ الآن'),
-      100,
-      scrollable: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
-    );
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     expect(find.text('ابدأ الآن'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('تشغيل'), findsOneWidget);
