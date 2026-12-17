@@ -110,7 +110,7 @@ void main() {
     expect(
       find.byWidgetPredicate(
         (widget) => widget is TextField &&
-            widget.decoration.hintText == 'ابحث عن منتج أو خدمة',
+            widget.decoration?.hintText == 'ابحث عن منتج أو خدمة',
       ),
       findsOneWidget,
     );
@@ -122,7 +122,7 @@ void main() {
     for (final hint in const ['رقم الهاتف', 'عنوان التوصيل']) {
       expect(
         find.byWidgetPredicate(
-          (widget) => widget is TextField && widget.decoration.hintText == hint,
+          (widget) => widget is TextField && widget.decoration?.hintText == hint,
         ),
         findsOneWidget,
       );
