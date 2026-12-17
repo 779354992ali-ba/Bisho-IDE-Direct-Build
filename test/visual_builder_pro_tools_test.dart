@@ -197,7 +197,7 @@ void main() {
   testWidgets('conditional visual blocks accept nested actions in the yes branch', (tester) async {
     // Give the event editor enough vertical room so this interaction test
     // exercises nested-block behavior rather than lazy-list scroll geometry.
-    tester.view.physicalSize = const Size(393, 1600);
+    tester.view.physicalSize = const Size(393, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
