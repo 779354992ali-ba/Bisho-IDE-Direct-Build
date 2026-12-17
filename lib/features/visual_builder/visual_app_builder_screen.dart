@@ -3594,7 +3594,7 @@ class MainActivity : ComponentActivity() {
         ]),
         if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:SingleChildScrollView(child:_groupTools())),
         if(_mobileInspectorExpanded&&selectedIds.length<=1)Expanded(child:GridView(
-          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:20,mainAxisSpacing:2,crossAxisSpacing:3),
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:24,mainAxisSpacing:1,crossAxisSpacing:3),
           shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
           children:[
             action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
