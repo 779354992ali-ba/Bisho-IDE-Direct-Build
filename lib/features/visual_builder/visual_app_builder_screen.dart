@@ -3583,7 +3583,7 @@ class MainActivity : ComponentActivity() {
       ),
     );
     return Container(
-      height:_mobileInspectorExpanded?112:38,
+      height:_mobileInspectorExpanded?132:38,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
@@ -3596,7 +3596,7 @@ class MainActivity : ComponentActivity() {
         ]),
         if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
         if(_mobileInspectorExpanded&&selectedIds.length<=1)Expanded(child:GridView(
-          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:26,mainAxisSpacing:0,crossAxisSpacing:3),
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:24,mainAxisSpacing:0,crossAxisSpacing:3),
           shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
           children:[
             action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
@@ -3658,6 +3658,7 @@ class MainActivity : ComponentActivity() {
     return Directionality(
       textDirection:TextDirection.rtl,
       child:Scaffold(
+        resizeToAvoidBottomInset:false,
         backgroundColor:bg,
         appBar:AppBar(
           backgroundColor:const Color(0xFF111827),
