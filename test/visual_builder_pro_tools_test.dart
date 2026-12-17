@@ -157,6 +157,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
 
+    // Close the event-editor bottom sheet before switching workspace tabs.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('معاينة الكود'));
