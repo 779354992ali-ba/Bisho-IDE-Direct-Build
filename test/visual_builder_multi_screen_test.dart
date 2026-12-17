@@ -8,6 +8,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
+Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
+  final scrollable = find.descendant(
+    of: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
+    matching: find.byType(Scrollable),
+  ).first;
+  await tester.scrollUntilVisible(target, 100, scrollable: scrollable);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   test('Arabic OCR model and Cairo font are bundled as real binary assets', () async {
     final arabicModel = await rootBundle.load('assets/tessdata/ara.traineddata');
@@ -266,6 +275,7 @@ void main() {
     await tester.tap(find.text('شاشتي الجديدة').last);
     await tester.pumpAndSettle();
 
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     expect(find.text('ابدأ الآن'), findsOneWidget);
   });
 
@@ -282,16 +292,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
+    await _ensureCanvasNodeVisible(tester, find.text('تصفح المنتجات'));
     await tester.tap(find.text('تصفح المنتجات'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('منتج مميز · 49 ر.س'),
-      120,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
-        matching: find.byType(Scrollable),
-      ).first,
-    );
+    await _ensureCanvasNodeVisible(tester, find.text('منتج مميز · 49 ر.س'));
     expect(find.text('منتج مميز · 49 ر.س'), findsOneWidget);
   });
   testWidgets('Flutter export contains every screen and cross-screen routes', (tester) async {
@@ -441,6 +445,7 @@ void main() {
 
     final handle = find.byTooltip('اسحب لإعادة الترتيب').first;
     expect(find.byTooltip('اسحب لإعادة الترتيب'), findsNWidgets(6));
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.dragFrom(
       tester.getCenter(handle),
       tester.getCenter(find.text('ابدأ الآن')),
@@ -600,6 +605,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
 
@@ -732,6 +738,7 @@ void main() {
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
 
+      await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
       await tester.tap(find.text('ابدأ الآن').first);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
