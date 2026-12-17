@@ -41,17 +41,14 @@ void main() {
     expect(fontLicense.lengthInBytes, greaterThan(1000));
   });
 
-  testWidgets('phone workspace keeps a permanent 32/68 palette and tall Arabic login canvas', (tester) async {
+  testWidgets('phone workspace switches between a full-height Arabic canvas and the components panel', (tester) async {
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    expect(find.text('Layouts'), findsOneWidget);
-    expect(find.text('Widgets'), findsOneWidget);
-    expect(find.text('Lists'), findsOneWidget);
-    expect(find.text('Material'), findsOneWidget);
+    expect(find.text('المعاينة'), findsOneWidget);
     expect(find.text('مرحباً بك 👋'), findsOneWidget);
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     expect(find.text('ابدأ الآن'), findsOneWidget);
@@ -59,12 +56,16 @@ void main() {
     expect(find.text('تشغيل'), findsOneWidget);
     expect(find.text('بناء APK'), findsOneWidget);
     expect(find.text('تصدير'), findsOneWidget);
-
-    final palette = tester.getRect(find.byKey(const ValueKey('visual_builder_widget_palette')));
     final canvas = tester.getRect(find.byKey(const ValueKey('visual_builder_phone_canvas')));
-    expect(palette.left, lessThan(canvas.left));
-    expect(palette.width / (palette.width + canvas.width), closeTo(.32, .03));
     expect(canvas.height, greaterThan(400));
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Layouts'), findsOneWidget);
+    expect(find.text('Widgets'), findsOneWidget);
+    expect(find.text('Lists'), findsOneWidget);
+    expect(find.text('Material'), findsOneWidget);
+    expect(find.byKey(const ValueKey('visual_builder_widget_palette')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
