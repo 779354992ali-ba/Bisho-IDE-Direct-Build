@@ -76,6 +76,9 @@ jobs:
           grep -F "flutter.sdk=$FLUTTER_ROOT" android/local.properties
           grep -F "sdk.dir=$SDK_ROOT" android/local.properties
 
+      - name: Resolve Flutter dependencies for Android compilation
+        run: flutter pub get
+
       - name: Run Android Kotlin unit tests (no APK build)
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
