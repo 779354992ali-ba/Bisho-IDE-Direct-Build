@@ -2195,7 +2195,7 @@ class MainActivity : ComponentActivity() {
       )))])
     ])))))); })),const Padding(padding:EdgeInsets.only(bottom:7),child:Text('اضغط لاختيار عنصر، واضغط مطولاً لتحديد مجموعة وحفظها كمكوّن',style:TextStyle(color:Colors.white54,fontSize:9)))])));
   Widget _colors(ValueChanged<int> tap,int current){const colors=<int>[0xFF111827,0xFF2563EB,0xFF7C3AED,0xFF059669,0xFFEA580C,0xFFDB2777,0xFFFFFFFF,0xFF64748B];return Wrap(spacing:6,runSpacing:6,children:colors.map((v)=>InkWell(onTap:(){_snapshot();tap(v);},child:Container(width:24,height:24,decoration:BoxDecoration(color:Color(v),shape:BoxShape.circle,border:Border.all(color:current==v?cyan:Colors.white24,width:current==v?2.5:1))))).toList());}
-  Widget _slider(String label,double value,double min,double max,ValueChanged<double> change)=>Column(children:[Row(children:[Expanded(child:Text(label,style:const TextStyle(color:Colors.white70,fontSize:10))),Text(value.round().toString(),style:const TextStyle(color:cyan,fontSize:10))]),Slider(value:value.clamp(min,max),min:min,max:max,onChangeStart:(_)=>_snapshot(),onChanged:change)]);
+  Widget _slider(String label,double value,double min,double max,ValueChanged<double> change)=>Column(children:[Row(children:[Expanded(child:Text(label,style:const TextStyle(color:Colors.white70,fontSize:10))),Text(value.round().toString(),style:const TextStyle(color:cyan,fontSize:10))]),Slider(key:ValueKey('visual_builder_slider_$label'),value:value.clamp(min,max),min:min,max:max,onChangeStart:(_)=>_snapshot(),onChanged:change)]);
   Widget _groupTools(){
     if(selectedIds.length<2)return const SizedBox.shrink();
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -3592,9 +3592,9 @@ class MainActivity : ComponentActivity() {
           if(_mobileInspectorExpanded)TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node??nodes.first)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8))),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
-        if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:SingleChildScrollView(child:_groupTools())),
+        if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
         if(_mobileInspectorExpanded&&selectedIds.length<=1)Expanded(child:GridView(
-          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:24,mainAxisSpacing:1,crossAxisSpacing:3),
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:26,mainAxisSpacing:0,crossAxisSpacing:3),
           shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
           children:[
             action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
