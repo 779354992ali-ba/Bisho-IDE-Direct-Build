@@ -232,4 +232,19 @@ void main() {
     expect(result.code, contains('setState(() { counter = counter + 1; });'));
   });
 
+  test('escapes reserved Dart keywords in generated identifiers', () {
+    final result = compiler.compile([
+      {'id': 'reserved-variable', 'type': 'setVariable', 'inputs': {
+        'name': 'class',
+        'expression': '1',
+      }},
+      {'id': 'reserved-function', 'type': 'callFunction', 'inputs': {
+        'name': 'switch',
+      }},
+    ], validScreenIds: {});
+    expect(result.isValid, isTrue);
+    expect(result.code, contains('var _class = 1;'));
+    expect(result.code, contains('_switch();'));
+  });
+
 }
