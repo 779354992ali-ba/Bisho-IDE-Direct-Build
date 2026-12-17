@@ -48,7 +48,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    expect(find.text('المعاينة'), findsOneWidget);
+    expect(find.byKey(const ValueKey('visual_builder_mobile_tab_0')), findsOneWidget);
     expect(find.text('مرحباً بك 👋'), findsOneWidget);
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     expect(find.text('ابدأ الآن'), findsOneWidget);
