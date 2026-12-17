@@ -182,7 +182,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     target=widget.initialTarget.clamp(0,5);
     nodes.addAll([_addModel('heading','مرحباً بك 👋',size:24),_addModel('text','سجّل الدخول إلى حسابك للمتابعة',color:0xFF64748B,size:13),_addModel('input','البريد الإلكتروني'),_addModel('input','كلمة المرور'),_addModel('button','ابدأ الآن',color:0xFFFFFFFF),_addModel('text','ليس لديك حساب؟ أنشئ حساباً',color:0xFF2563EB,size:11)]);
     for(final node in nodes){node.padding=6;}
-    selectedId=null;
+    // Start with the first real canvas node selected so the inspector is
+    // immediately usable and its actions are not rendered in a disabled state.
+    selectedId=nodes.first.id;
     pages.add(_BuilderPage(nextPageId++,screenTitle,nodes.map((n)=>n.copy()).toList()));
     final template=widget.initialTemplateKey;
     if(template!=null){_applyTemplate(template);undoStack.clear();redoStack.clear();}
@@ -438,7 +440,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       IconButton(tooltip:'تحريك لأسفل',onPressed:index>=0&&index<siblings.length-1?()=>_move(1):null,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white,size:17)),
       IconButton(tooltip:'تكرار',onPressed:_duplicateSelected,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.copy,color:Colors.white,size:15)),
       IconButton(tooltip:'حذف',onPressed:_delete,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:15)),
-      if(const {'heading','text','button','card'}.contains(node.kind))IconButton(tooltip:'تعديل مباشر',onPressed:()=>_editInlineText(node),constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.edit,color:Colors.white,size:15)),
+      if(const {'heading','text','button','card'}.contains(node.kind))IconButton(key:const ValueKey('visual_builder_inline_edit'),tooltip:'تعديل مباشر',onPressed:()=>_editInlineText(node),constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.edit,color:Colors.white,size:15)),
     ]))));
   }
   Widget _canvasMicroToolbar()=>Container(height:34,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
@@ -3560,8 +3562,8 @@ class MainActivity : ComponentActivity() {
       ),
     );
     return Container(
-      height:_mobileInspectorExpanded?126:30,
-      padding:const EdgeInsets.fromLTRB(6,3,6,4),
+      height:_mobileInspectorExpanded?126:38,
+      padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
         Row(children:[
