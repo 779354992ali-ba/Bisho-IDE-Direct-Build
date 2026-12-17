@@ -122,10 +122,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_toggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('visual_builder_inspector_tab_1')), findsNothing);
+    expect(tester.takeException(),isNull,reason:'Collapsing the compact inspector must not overflow.');
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_toggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('visual_builder_inspector_tab_1')), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(tester.takeException(), isNull,reason:'Expanding the compact inspector must not overflow.');
   });
 
   testWidgets('message logic block is committed and exported from the phone workspace', (tester) async {
