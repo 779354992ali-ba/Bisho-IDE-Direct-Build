@@ -3569,7 +3569,7 @@ class MainActivity : ComponentActivity() {
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
           subtitle:Text('اضغط للتعديل · كتلة ${index+1} · $_activeEventName$nestedSummary',style:const TextStyle(color:Colors.white54,fontSize:10)),
           onTap:()=>_editVisualBlock(editorNode,index,eventName:_activeEventName),
-          trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+          trailing:SizedBox(width:144,child:Wrap(alignment:WrapAlignment.end,spacing:-8,runSpacing:-12,children:[
             IconButton(tooltip:'تحريك لأعلى',onPressed:index==0?null:()=>_moveVisualBlock(editorNode,index,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
             IconButton(tooltip:'تحريك لأسفل',onPressed:index==_visualBlocks(editorNode,_activeEventName).length-1?null:()=>_moveVisualBlock(editorNode,index,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18)),
             if(type=='ifElse') ...[
@@ -3627,7 +3627,7 @@ class MainActivity : ComponentActivity() {
               ],
             ],
             IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
-          ]),
+          ])),
         ));
             })(),
           ],
