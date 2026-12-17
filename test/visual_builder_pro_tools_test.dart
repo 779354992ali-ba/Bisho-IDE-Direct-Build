@@ -1,6 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
+
+Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
+  final scrollable = find.descendant(
+    of: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
+    matching: find.byType(Scrollable),
+  ).first;
+  await tester.scrollUntilVisible(target, 100, scrollable: scrollable);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   setUp(() {});
@@ -42,8 +52,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    final heading = find.byKey(const ValueKey('visual_builder_canvas_node_heading_1'));
-    await tester.ensureVisible(heading);
+    final heading = find.text('مرحباً بك 👋').first;
+    await _ensureCanvasNodeVisible(tester, heading);
     await tester.tap(heading);
     await tester.pumpAndSettle();
 
