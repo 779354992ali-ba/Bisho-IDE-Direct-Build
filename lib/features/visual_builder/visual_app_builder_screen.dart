@@ -3461,6 +3461,9 @@ class MainActivity : ComponentActivity() {
         final block=_visualBlocks(editorNode,_activeEventName)[index];
         final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
         final type=block['type']?.toString()??'unknown';
+        final nestedCount=(block['children'] is List?(block['children'] as List).length:0);
+        final elseCount=(inputs['elseBlocks'] is List?(inputs['elseBlocks'] as List).length:0);
+        final nestedSummary=type=='ifElse'?' · نعم $nestedCount / لا $elseCount':type=='loop'?' · داخلها $nestedCount':'';
         final matchingPages=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt());
         final page=matchingPages.isEmpty?null:matchingPages.first;
         final label=switch(type){
@@ -3491,7 +3494,7 @@ class MainActivity : ComponentActivity() {
           dense:true,
           leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'showDialog'=>Icons.chat_bubble_outline,'callFunction'=>Icons.functions,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,'openUrl'=>Icons.open_in_new,'pickFile'=>Icons.attach_file,'pickImage'=>Icons.camera_alt_outlined,'playAudio'=>Icons.volume_up_outlined,'hiveSave'=>Icons.storage,'hiveRead'=>Icons.storage_outlined,'firebaseSignIn'=>Icons.verified_user_outlined,'firestoreWrite'=>Icons.cloud_upload_outlined,'firestoreRead'=>Icons.cloud_download_outlined,_=>Icons.widgets_outlined},color:cyan),
           title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
-          subtitle:Text('اضغط للتعديل · كتلة ${index+1} · $_activeEventName',style:const TextStyle(color:Colors.white54,fontSize:10)),
+          subtitle:Text('اضغط للتعديل · كتلة ${index+1} · $_activeEventName$nestedSummary',style:const TextStyle(color:Colors.white54,fontSize:10)),
           onTap:()=>_editVisualBlock(editorNode,index,eventName:_activeEventName),
           trailing:Row(mainAxisSize:MainAxisSize.min,children:[
             IconButton(tooltip:'تحريك لأعلى',onPressed:index==0?null:()=>_moveVisualBlock(editorNode,index,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
