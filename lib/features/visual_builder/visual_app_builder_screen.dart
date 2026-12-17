@@ -470,7 +470,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _flutterNode(_Node n){
     final child=n.events['__boundIcon']=='true'&&n.kind!='icon'?"Row(mainAxisSize: MainAxisSize.min, children: [Icon(${_flutterIconExpression(n.iconName)}), ${_flutterNodeRaw(n)}])":_flutterNodeRaw(n);
     final withImage=n.assetImage==null?child:"Stack(children: [Positioned.fill(child: Image.memory(base64Decode('${n.assetImage!.split(',').last}'), fit: BoxFit.cover)), $child])";
-    return "      Visibility(visible: ${n.visibilityVariable??'true'}, child: $withImage),";
+    final sized=n.height>0?"SizedBox(height: ${n.height}, child: $withImage)":withImage;
+    return "      Visibility(visible: ${n.visibilityVariable??'true'}, child: $sized),";
   }
   String _flutterNodeRaw(_Node n){
     final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
@@ -3612,7 +3613,7 @@ class MainActivity : ComponentActivity() {
       ),
     ));
     return Container(
-      height:_mobileInspectorExpanded?200:38,
+      height:_mobileInspectorExpanded?(MediaQuery.sizeOf(context).height<700?150.0:200.0):38.0,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
