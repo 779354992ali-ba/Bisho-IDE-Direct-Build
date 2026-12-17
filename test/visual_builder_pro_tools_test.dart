@@ -75,6 +75,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+    await tester.pumpAndSettle();
 
     expect(find.text('نموذج تسجيل دخول'), findsOneWidget);
     expect(find.text('بطاقة منتج'), findsOneWidget);
