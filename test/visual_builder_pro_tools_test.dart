@@ -112,13 +112,16 @@ void main() {
     // preview tab before asserting the editable controls rendered on canvas.
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
     await tester.pumpAndSettle();
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is TextField &&
-            widget.decoration?.hintText == 'ابحث عن منتج أو خدمة',
-      ),
-      findsOneWidget,
+    final canvasScroll = find.descendant(
+      of: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
+      matching: find.byType(Scrollable),
+    ).first;
+    final searchInput = find.byWidgetPredicate(
+      (widget) => widget is TextField &&
+          widget.decoration?.hintText == 'ابحث عن منتج أو خدمة',
     );
+    await tester.scrollUntilVisible(searchInput, 120, scrollable: canvasScroll);
+    expect(searchInput, findsOneWidget);
     expect(find.text('بحث'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
@@ -129,12 +132,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
     await tester.pumpAndSettle();
     for (final hint in const ['رقم الهاتف', 'عنوان التوصيل']) {
-      expect(
-        find.byWidgetPredicate(
-          (widget) => widget is TextField && widget.decoration?.hintText == hint,
-        ),
-        findsOneWidget,
+      final input = find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.decoration?.hintText == hint,
       );
+      await tester.scrollUntilVisible(input, 120, scrollable: canvasScroll);
+      expect(input, findsOneWidget);
     }
     expect(find.text('تأكيد الطلب'), findsOneWidget);
     expect(tester.takeException(), isNull);
