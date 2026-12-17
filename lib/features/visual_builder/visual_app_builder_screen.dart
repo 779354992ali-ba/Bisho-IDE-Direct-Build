@@ -152,6 +152,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int _mobileInspectorTab=0;
   bool _mobileInspectorExpanded=true;
   bool _mobileDesignerPanelOpen=false;
+  VoidCallback? _refreshMobileDesignerPanel;
   bool _showLayoutBounds=false;
   double _canvasZoom=1;
   Timer? _sourceSyncTimer;
@@ -161,6 +162,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   @override void setState(VoidCallback fn) {
     super.setState(fn);
+    // Bottom-sheet inspectors live in a separate route subtree. Refresh that
+    // subtree whenever editor state changes so sliders and fields reflect the
+    // same live node model instead of retaining stale widget values.
+    _refreshMobileDesignerPanel?.call();
     if(widget.onSourceChanged!=null&&_sourceSyncPending){
       _sourceSyncPending=false;
       _sourceSyncTimer?.cancel();
@@ -2641,7 +2646,7 @@ class MainActivity : ComponentActivity() {
   }
 
   Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
-  Future<void> _showMobileDesignerPanel(String title, Widget child) async {
+  Future<void> _showMobileDesignerPanel(String title, Widget Function() buildChild) async {
     final screenHeight=MediaQuery.sizeOf(context).height;
     if(mounted)setState(()=>_mobileDesignerPanelOpen=true);
     try{
@@ -2651,27 +2656,31 @@ class MainActivity : ComponentActivity() {
         backgroundColor:bg,
         useSafeArea:true,
         barrierColor:Colors.black54,
-        builder:(sheetContext)=>SizedBox(
-          height:(screenHeight*0.86).clamp(300.0,(screenHeight-32).clamp(300.0,screenHeight)),
-          child:Padding(
-            padding:const EdgeInsets.fromLTRB(10,8,10,10),
-            child:Column(children:[
-              Row(children:[
-                Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800))),
-                IconButton(
-                  tooltip:'إغلاق اللوحة',
-                  onPressed:()=>Navigator.of(sheetContext).pop(),
-                  icon:const Icon(Icons.close,color:Colors.white70),
-                ),
+        builder:(sheetContext)=>StatefulBuilder(builder:(context,setSheetState){
+          _refreshMobileDesignerPanel=()=>setSheetState((){});
+          return SizedBox(
+            height:(screenHeight*0.86).clamp(300.0,(screenHeight-32).clamp(300.0,screenHeight)),
+            child:Padding(
+              padding:const EdgeInsets.fromLTRB(10,8,10,10),
+              child:Column(children:[
+                Row(children:[
+                  Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800))),
+                  IconButton(
+                    tooltip:'إغلاق اللوحة',
+                    onPressed:()=>Navigator.of(sheetContext).pop(),
+                    icon:const Icon(Icons.close,color:Colors.white70),
+                  ),
+                ]),
+                const Divider(color:Colors.white12,height:1),
+                const SizedBox(height:8),
+                Expanded(child:buildChild()),
               ]),
-              const Divider(color:Colors.white12,height:1),
-              const SizedBox(height:8),
-              Expanded(child:child),
-            ]),
-          ),
-        ),
+            ),
+          );
+        }),
       );
     }finally{
+      _refreshMobileDesignerPanel=null;
       if(mounted)setState(()=>_mobileDesignerPanelOpen=false);
     }
   }
@@ -2764,14 +2773,14 @@ class MainActivity : ComponentActivity() {
         action('Padding',Icons.padding,()=>editNumber('المسافة الداخلية',node.padding,(v)=>node.padding=v)),
         action('Margin V',Icons.space_bar,()=>editNumber('الهامش الرأسي',node.spacing,(v)=>node.spacing=v)),
         action('Margin H',Icons.swap_horiz,()=>editNumber('الهامش الأفقي',node.marginHorizontal,(v)=>node.marginHorizontal=v)),
-        action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',_colors((v)=>setState(()=>node.color=v),node.color))),
+        action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node.color=v),node.color))),
         action('المحاذاة',Icons.align_horizontal_center,(){
-          _showMobileDesignerPanel('محاذاة العنصر',Wrap(spacing:8,children:[
+          _showMobileDesignerPanel('محاذاة العنصر',()=>Wrap(spacing:8,children:[
             for(final item in const [('تمدد','stretch'),('بداية','start'),('توسيط','center'),('نهاية','end')])
               OutlinedButton(onPressed:(){_snapshot();setState(()=>node.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1)),
           ]));
         }),
-        action('الأحداث',Icons.bolt,()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node))),
+        action('الأحداث',Icons.bolt,()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(node))),
       ]),
     );
   }
@@ -3618,10 +3627,10 @@ class MainActivity : ComponentActivity() {
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
         Row(children:[
-          Expanded(child:GestureDetector(key:const ValueKey('visual_builder_inspector_tab_0'),onTap:()=>_showMobileDesignerPanel('خصائص العنصر',_properties()),child:const Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)))),
+          Expanded(child:GestureDetector(key:const ValueKey('visual_builder_inspector_tab_0'),onTap:()=>_showMobileDesignerPanel('خصائص العنصر',_properties),child:const Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)))),
           if(_mobileInspectorExpanded&&node!=null)Text(node.kind,style:const TextStyle(color:cyan,fontSize:9)),
-          if(_mobileInspectorExpanded)TextButton(key:const ValueKey('visual_builder_inspector_tab_1'),onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree()),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الطبقات',style:TextStyle(fontSize:8))),
-          if(_mobileInspectorExpanded)TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node??nodes.first)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8))),
+          if(_mobileInspectorExpanded)TextButton(key:const ValueKey('visual_builder_inspector_tab_1'),onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الطبقات',style:TextStyle(fontSize:8))),
+          if(_mobileInspectorExpanded)TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(node??nodes.first)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8))),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
         if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
@@ -3631,11 +3640,11 @@ class MainActivity : ComponentActivity() {
           children:[
             action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
             action('الارتفاع',Icons.height,()=>_editCompactNumber('الارتفاع',node!.height,(v)=>node.height=v)),
-            action('المحاذاة',Icons.align_horizontal_center,()=>_showMobileDesignerPanel('محاذاة العنصر',Wrap(spacing:5,children:[for(final item in const [('بداية','start'),('توسيط','center'),('نهاية','end'),('تمدد بعرض المساحة','stretch')])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1,style:const TextStyle(fontSize:10)))]))),
+            action('المحاذاة',Icons.align_horizontal_center,()=>_showMobileDesignerPanel('محاذاة العنصر',()=>Wrap(spacing:5,children:[for(final item in const [('بداية','start'),('توسيط','center'),('نهاية','end'),('تمدد بعرض المساحة','stretch')])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1,style:const TextStyle(fontSize:10)))]))),
             action('الحشو',Icons.padding,()=>_editCompactNumber('الحشو',node!.padding,(v)=>node.padding=v)),
             action('الهامش',Icons.space_bar,()=>_editCompactNumber('الهامش',node!.spacing,(v)=>node.spacing=v)),
-            action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',_colors((v)=>setState(()=>node!.color=v),node!.color))),
-            action('الخط',Icons.text_fields,()=>_showMobileDesignerPanel('الخط العربي',Wrap(spacing:5,children:[for(final font in const ['Cairo','Tajawal','Almarai','Noto Naskh Arabic','Arial'])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.fontFamily=font);Navigator.pop(context);},child:Text(font,style:const TextStyle(fontSize:9)))]))),
+            action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node!.color=v),node!.color))),
+            action('الخط',Icons.text_fields,()=>_showMobileDesignerPanel('الخط العربي',()=>Wrap(spacing:5,children:[for(final font in const ['Cairo','Tajawal','Almarai','Noto Naskh Arabic','Arial'])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.fontFamily=font);Navigator.pop(context);},child:Text(font,style:const TextStyle(fontSize:9)))]))),
             if(node!=null&&const {'heading','text','button','card'}.contains(node.kind))
               action('تعديل مباشر',Icons.edit,()=>_editInlineText(node),key:const ValueKey('visual_builder_inline_edit')),
           ],
