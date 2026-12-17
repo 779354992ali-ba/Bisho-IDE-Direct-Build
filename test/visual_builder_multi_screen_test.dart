@@ -9,11 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
-  final scrollable = find.descendant(
-    of: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
-    matching: find.byType(Scrollable),
-  ).first;
-  await tester.scrollUntilVisible(target, 100, scrollable: scrollable);
+  await tester.ensureVisible(target);
   await tester.pumpAndSettle();
 }
 
