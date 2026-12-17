@@ -1426,6 +1426,12 @@ class MainActivity : ComponentActivity() {
   };
   Future<void> _export({ValueChanged<VisualBuilderExport>? onComplete}) async {
     try {
+    // Never create a project archive when the design validator has found
+    // broken references, unsupported bindings, or empty screens.
+    if(_designIssues().isNotEmpty){
+      await _showDesignReport();
+      return;
+    }
     final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
     final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
     final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
