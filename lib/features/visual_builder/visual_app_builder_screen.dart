@@ -3525,13 +3525,12 @@ class MainActivity : ComponentActivity() {
             borderRadius:BorderRadius.circular(12),
           ),
           child:ConstrainedBox(
-        constraints:const BoxConstraints(minHeight:72,maxHeight:260),
-        child:ReorderableListView.builder(
-          shrinkWrap:true,
-          physics:const ClampingScrollPhysics(),
-          itemCount:_visualBlocks(editorNode,_activeEventName).length,
-          onReorder:(oldIndex,newIndex)=>_reorderVisualBlock(editorNode,oldIndex,newIndex,eventName:_activeEventName),
-          itemBuilder:(context,index){
+        constraints:const BoxConstraints(minHeight:72),
+        child:Column(
+          mainAxisSize:MainAxisSize.min,
+          children:[
+          for(var index=0;index<_visualBlocks(editorNode,_activeEventName).length;index++)
+            (() {
         final block=_visualBlocks(editorNode,_activeEventName)[index];
         final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
         final type=block['type']?.toString()??'unknown';
@@ -3630,7 +3629,8 @@ class MainActivity : ComponentActivity() {
             IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
           ]),
         ));
-          },
+            })(),
+          ],
         ),
           ),
         ),
