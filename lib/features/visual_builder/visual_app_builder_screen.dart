@@ -3232,6 +3232,46 @@ class MainActivity : ComponentActivity() {
     blocks[index]={...original,'inputs':inputs};
     setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
   }
+  Future<void> _appendNestedMessageBlock(
+    _Node node,
+    int blockIndex, {
+    String eventName='onPressed',
+    String branch='children',
+  }) async {
+    final message=await _requestText(
+      title:branch=='else'?'إضافة إجراء لفرع لا':'إضافة إجراء داخل الكتلة',
+      initialValue:'تم تنفيذ الإجراء',
+      label:'نص الرسالة',
+      confirmLabel:'إضافة الإجراء',
+    );
+    if(!mounted||message==null)return;
+    final blocks=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=blocks.length)return;
+    final root=Map<String,dynamic>.from(blocks[blockIndex]);
+    final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
+    final nestedKey=branch=='else'?'elseBlocks':'children';
+    final raw=branch=='else'?inputs['elseBlocks']:root['children'];
+    final nested=raw is List
+      ? raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
+      : <Map<String,dynamic>>[];
+    nested.add({
+      'id':'nested-${root['id']}-${DateTime.now().microsecondsSinceEpoch}',
+      'type':'showMessage',
+      'inputs':{'message':message},
+    });
+    if(branch=='else'){
+      inputs[nestedKey]=nested;
+      root['inputs']=inputs;
+    }else{
+      root[nestedKey]=nested;
+    }
+    _snapshot();
+    blocks[blockIndex]=root;
+    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    _syncActivePage();
+    setState((){});
+  }
+
   void _removeVisualBlock(_Node node,int index,{String eventName='onPressed'}){
     final blocks=_visualBlocks(node,eventName);
     if(index<0||index>=blocks.length)return;
@@ -3456,6 +3496,23 @@ class MainActivity : ComponentActivity() {
           trailing:Row(mainAxisSize:MainAxisSize.min,children:[
             IconButton(tooltip:'تحريك لأعلى',onPressed:index==0?null:()=>_moveVisualBlock(editorNode,index,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
             IconButton(tooltip:'تحريك لأسفل',onPressed:index==_visualBlocks(editorNode,_activeEventName).length-1?null:()=>_moveVisualBlock(editorNode,index,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18)),
+            if(type=='ifElse') ...[
+              IconButton(
+                tooltip:'إضافة إجراء لفرع نعم',
+                onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),
+                icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),
+              ),
+              IconButton(
+                tooltip:'إضافة إجراء لفرع لا',
+                onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),
+                icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),
+              ),
+            ] else if(type=='loop')
+              IconButton(
+                tooltip:'إضافة إجراء داخل التكرار',
+                onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),
+                icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),
+              ),
             IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
           ]),
         ));
