@@ -135,6 +135,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('screen initialization visual blocks compile into post-frame Dart actions', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عند بدء الشاشة initState').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('رسالة').last);
+    await tester.pumpAndSettle();
+    final messageField = find.byKey(const ValueKey('visual_builder_request_text_field'));
+    await tester.enterText(messageField, 'تم تشغيل الشاشة');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('معاينة الكود'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('WidgetsBinding.instance.addPostFrameCallback'), findsOneWidget);
+    expect(find.textContaining('تم تشغيل الشاشة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('component palette search filters items and reports empty results', (tester) async {
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
