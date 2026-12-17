@@ -606,6 +606,7 @@ void main() {
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
 
@@ -679,6 +680,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
@@ -858,6 +860,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
 
@@ -991,6 +994,7 @@ void main() {
 
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
