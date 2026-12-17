@@ -2275,7 +2275,7 @@ class MainActivity : ComponentActivity() {
         // widgets remain discoverable and selectable; scrolling stays bounded.
         cacheExtent:8000,
         key:const ValueKey('visual_builder_canvas_nodes'),
-        controller:_canvasScrollController,
+        scrollController:_canvasScrollController,
         buildDefaultDragHandles:false,
         onReorder:(oldIndex,newIndex){
           if(newIndex>oldIndex)newIndex--;
