@@ -7914,6 +7914,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   _buildToolsDashboard(tab),
                   VisualAppBuilderScreen(
                     embedded: true,
+                    isActive: _visualBuilderMode,
                     initialTarget: _visualBuilderTargetForFile(tab.fileName),
                     onSourceChanged: _syncVisualBuilderSource,
                     onExport: (value) {
