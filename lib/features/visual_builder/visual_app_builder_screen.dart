@@ -3628,13 +3628,25 @@ class MainActivity : ComponentActivity() {
             child:InkWell(
               key:ValueKey('visual_builder_mobile_tab_${item.$1}'),
               borderRadius:BorderRadius.circular(10),
-              onTap:()=>setState((){
-                _mobileWorkspaceTab=item.$1;
-                if(item.$1==2&&selectedId==null&&nodes.isNotEmpty){
-                  selectedId=nodes.first.id;
-                  selectedIds.clear();
+              onTap:(){
+                setState((){
+                  _mobileWorkspaceTab=item.$1;
+                  if(item.$1==2&&selectedId==null&&nodes.isNotEmpty){
+                    selectedId=nodes.first.id;
+                    selectedIds.clear();
+                  }
+                });
+                if(item.$1==0){
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if(!mounted||!_canvasScrollController.hasClients)return;
+                    _canvasScrollController.animateTo(
+                      _canvasScrollController.position.maxScrollExtent,
+                      duration:const Duration(milliseconds:220),
+                      curve:Curves.easeOutCubic,
+                    );
+                  });
                 }
-              }),
+              },
               child:Padding(
                 padding:const EdgeInsets.symmetric(vertical:5,horizontal:3),
                 child:Row(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
