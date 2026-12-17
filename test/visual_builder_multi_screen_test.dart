@@ -13,10 +13,10 @@ Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async 
   if(target.evaluate().isEmpty){
     final list=find.byKey(const ValueKey('visual_builder_canvas_nodes'));
     expect(list,findsOneWidget,reason:'The active phone canvas must expose its node list.');
-    // ReorderableListView eagerly caches the small visual tree. Drag its own
-    // keyed surface only when the requested node has not entered the cache.
+    final scrollable=find.descendant(of:list,matching:find.byType(Scrollable));
+    expect(scrollable,findsOneWidget,reason:'The reorderable canvas must expose its internal Scrollable.');
     for(var attempt=0;attempt<12&&target.evaluate().isEmpty;attempt++){
-      await tester.drag(list,const Offset(0,-240));
+      await tester.drag(scrollable,const Offset(0,-260));
       await tester.pumpAndSettle();
     }
   }
@@ -104,12 +104,14 @@ void main() {
     expect(find.text('طبقات الشاشة'), findsOneWidget);
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull,reason:'Layer panel must fit the phone sheet.');
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
     await tester.pumpAndSettle();
     expect(find.text('الحدث المستهدف'), findsOneWidget);
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull,reason:'Event editor must fit the phone sheet.');
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_toggle')));
     await tester.pumpAndSettle();
@@ -747,7 +749,7 @@ void main() {
       // Slider track ends are inset from the widget bounds by 16 logical px.
       // Tap the actual maximum endpoint rather than dragging from an assumed
       // thumb position, which varies with Flutter's Material slider geometry.
-      await tester.tapAt(Offset(headingHeightSlider.right-16,headingHeightSlider.center.dy));
+      await tester.tapAt(Offset(headingHeightSlider.left+16,headingHeightSlider.center.dy));
       await tester.pumpAndSettle();
       expect(
         find.text('320'),
