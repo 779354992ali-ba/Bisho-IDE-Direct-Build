@@ -56,6 +56,20 @@ jobs:
           grep -q "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties"
           test -x "$NDK_DIR/ndk-build"
 
+      - name: Generate Android local.properties for the hosted runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          FLUTTER_BIN="$(command -v flutter)"
+          FLUTTER_ROOT="$(cd "$(dirname "$FLUTTER_BIN")/.." && pwd)"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          test -x "$FLUTTER_ROOT/bin/flutter"
+          test -d "$SDK_ROOT"
+          printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > android/local.properties
+          printf 'sdk.dir=%s\n' "$SDK_ROOT" >> android/local.properties
+          grep -F "flutter.sdk=$FLUTTER_ROOT" android/local.properties
+          grep -F "sdk.dir=$SDK_ROOT" android/local.properties
+
       - name: Run Android Kotlin unit tests (no APK build)
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
