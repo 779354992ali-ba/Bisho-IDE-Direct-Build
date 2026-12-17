@@ -1578,15 +1578,15 @@ class MainActivity : ComponentActivity() {
   }
   void _insertReadyTemplate(String key){
     final templates=<String,(String,List<(String,String)>)>{
-      'login':('نموذج تسجيل دخول',< (String,String) >[('heading','تسجيل الدخول'),('input','البريد الإلكتروني'),('input','كلمة المرور'),('button','دخول')]),
-      'product':('بطاقة منتج',< (String,String) >[('image',''),('heading','اسم المنتج'),('text','وصف المنتج والسعر'),('button','أضف إلى السلة')]),
-      'navigation':('شريط تنقل سفلي',< (String,String) >[('nav','الرئيسية|بحث|المفضلة|حسابي')]),
-      'profile':('ترويسة ملف شخصي',< (String,String) >[('heading','مرحباً، أحمد'),('text','مصمم واجهات ومطور تطبيقات'),('button','تعديل الملف')]),
-      'search':('نموذج بحث',< (String,String) >[('heading','اعثر على ما تبحث عنه'),('input','ابحث عن منتج أو خدمة'),('button','بحث')]),
-      'checkout':('نموذج إتمام الطلب',< (String,String) >[('heading','إتمام الطلب'),('input','الاسم الكامل'),('input','رقم الهاتف'),('input','عنوان التوصيل'),('button','تأكيد الطلب')]),
-      'contact':('نموذج تواصل',< (String,String) >[('heading','تواصل معنا'),('input','الاسم'),('input','البريد الإلكتروني'),('input','رسالتك'),('button','إرسال الرسالة')]),
-      'empty':('حالة فارغة',< (String,String) >[('icon',''),('heading','لا توجد بيانات بعد'),('text','ستظهر العناصر هنا عند إضافتها.'),('button','إضافة عنصر')]),
-      'stats':('بطاقات إحصائية',< (String,String) >[('heading','ملخص الأداء'),('card','إجمالي المبيعات · 12,450'),('card','الطلبات الجديدة · 28'),('card','العملاء · 164')]),
+      'login':('نموذج تسجيل دخول',<(String,String)>[('heading','تسجيل الدخول'),('input','البريد الإلكتروني'),('input','كلمة المرور'),('button','دخول')]),
+      'product':('بطاقة منتج',<(String,String)>[('image',''),('heading','اسم المنتج'),('text','وصف المنتج والسعر'),('button','أضف إلى السلة')]),
+      'navigation':('شريط تنقل سفلي',<(String,String)>[('nav','الرئيسية|بحث|المفضلة|حسابي')]),
+      'profile':('ترويسة ملف شخصي',<(String,String)>[('heading','مرحباً، أحمد'),('text','مصمم واجهات ومطور تطبيقات'),('button','تعديل الملف')]),
+      'search':('نموذج بحث',<(String,String)>[('heading','اعثر على ما تبحث عنه'),('input','ابحث عن منتج أو خدمة'),('button','بحث')]),
+      'checkout':('نموذج إتمام الطلب',<(String,String)>[('heading','إتمام الطلب'),('input','الاسم الكامل'),('input','رقم الهاتف'),('input','عنوان التوصيل'),('button','تأكيد الطلب')]),
+      'contact':('نموذج تواصل',<(String,String)>[('heading','تواصل معنا'),('input','الاسم'),('input','البريد الإلكتروني'),('input','رسالتك'),('button','إرسال الرسالة')]),
+      'empty':('حالة فارغة',<(String,String)>[('icon',''),('heading','لا توجد بيانات بعد'),('text','ستظهر العناصر هنا عند إضافتها.'),('button','إضافة عنصر')]),
+      'stats':('بطاقات إحصائية',<(String,String)>[('heading','ملخص الأداء'),('card','إجمالي المبيعات · 12,450'),('card','الطلبات الجديدة · 28'),('card','العملاء · 164')]),
     };
     final template=templates[key]??templates['profile']!;
     _snapshot();
