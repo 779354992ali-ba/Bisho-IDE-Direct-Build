@@ -3543,12 +3543,13 @@ class MainActivity : ComponentActivity() {
       const SizedBox(width:5),
       Expanded(child:_mobileAction(Icons.build_rounded,'بناء APK',()=>_export(onComplete:widget.onBuild))),
       const SizedBox(width:5),
-      Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_export_action'),child:_mobileAction(Icons.ios_share_rounded,'تصدير',_export))),
+      Expanded(child:_mobileAction(Icons.ios_share_rounded,'تصدير',_export,key:const ValueKey('visual_builder_export_action'))),
     ]),
   );
 
-  Widget _mobileAction(IconData icon, String label, VoidCallback onPressed) =>
+  Widget _mobileAction(IconData icon, String label, VoidCallback onPressed,{Key? key}) =>
     OutlinedButton.icon(
+      key:key,
       onPressed: onPressed,
       icon: Icon(icon, size: 17),
       label: Text(label, style: const TextStyle(fontSize: 11)),
