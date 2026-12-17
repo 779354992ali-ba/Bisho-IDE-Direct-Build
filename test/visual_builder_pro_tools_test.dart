@@ -107,14 +107,26 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_template_search')));
     await tester.pumpAndSettle();
     expect(find.text('نموذج بحث'), findsWidgets);
-    expect(find.text('ابحث عن منتج أو خدمة'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is TextField &&
+            widget.decoration.hintText == 'ابحث عن منتج أو خدمة',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('بحث'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_template_checkout')));
     await tester.pumpAndSettle();
     expect(find.text('نموذج إتمام الطلب'), findsWidgets);
-    expect(find.text('رقم الهاتف'), findsOneWidget);
-    expect(find.text('عنوان التوصيل'), findsOneWidget);
+    for (final hint in const ['رقم الهاتف', 'عنوان التوصيل']) {
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is TextField && widget.decoration.hintText == hint,
+        ),
+        findsOneWidget,
+      );
+    }
     expect(find.text('تأكيد الطلب'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
