@@ -744,12 +744,16 @@ void main() {
       await tester.pumpAndSettle();
       final headingSliderFinder=find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي'));
       final headingHeightSlider=tester.getRect(headingSliderFinder);
-      await tester.dragFrom(
-        Offset(headingHeightSlider.left+26,headingHeightSlider.center.dy),
-        Offset(headingHeightSlider.width-42,0),
-      );
+      // Slider track ends are inset from the widget bounds by 16 logical px.
+      // Tap the actual maximum endpoint rather than dragging from an assumed
+      // thumb position, which varies with Flutter's Material slider geometry.
+      await tester.tapAt(Offset(headingHeightSlider.right-16,headingHeightSlider.center.dy));
       await tester.pumpAndSettle();
-      expect(find.text('320'),findsOneWidget,reason:'Heading height slider must reach its configured maximum.');
+      expect(
+        find.text('320'),
+        findsOneWidget,
+        reason:'Heading height slider must reach its configured maximum; slider bounds=$headingHeightSlider.',
+      );
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
 
