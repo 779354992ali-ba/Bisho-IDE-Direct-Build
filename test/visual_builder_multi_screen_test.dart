@@ -42,10 +42,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('ابدأ الآن'),
       100,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
-        matching: find.byType(Scrollable),
-      ).first,
+      scrollable: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
     );
     expect(find.text('ابدأ الآن'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
@@ -586,8 +583,10 @@ void main() {
     await _ensureCanvasNodeVisible(tester, find.text('مرحباً بك 👋'));
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('مرحباً بك 👋').first);
-    await tester.tap(find.byTooltip('تكرار'));
+    await tester.tap(find.byTooltip('أدوات المصمم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تكرار العنصر المحدد'));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
@@ -611,9 +610,10 @@ void main() {
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
 
+    expect(find.text('تم تحديد 2 عناصر · اضغط خصائص العنصر لإدارة المجموعة'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
-    expect(find.text('تم تحديد 2 عناصر · اضغط خصائص العنصر لإدارة المجموعة'), findsOneWidget);
+    expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
     expect(find.text('المسافة الخارجية'), findsOneWidget);
     await tester.tap(find.text('توسيط').last);
     await tester.pumpAndSettle();
@@ -760,9 +760,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.longPress(secondNodeText);
       await tester.pumpAndSettle();
-      expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
-
+      expect(find.text('تم تحديد 2 عناصر · اضغط خصائص العنصر لإدارة المجموعة'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+      await tester.pumpAndSettle();
+      expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
       await tester.pumpAndSettle();
       await tester.tap(find.text('توحيد الارتفاع'));
       await tester.pumpAndSettle();
@@ -944,7 +945,8 @@ void main() {
     expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
     expect(find.text('شاشة مؤقتة'), findsNothing);
 
-    await tester.tap(find.text('تصدير').last);
+    await tester.ensureVisible(find.byKey(const ValueKey('visual_builder_export_action')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_export_action')));
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
     expect(RegExp(r'class VisualScreen\d+').allMatches(exported!.source).length, 3);
