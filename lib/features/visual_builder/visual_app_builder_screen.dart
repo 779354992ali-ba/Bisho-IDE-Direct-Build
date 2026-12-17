@@ -1599,7 +1599,7 @@ class MainActivity : ComponentActivity() {
       if(spec.$1=='image')child.height=110;
       parent.children.add(child);
     }
-    setState(()=>{nodes.add(parent);selectedId=parent.id;selectedIds.clear();_syncActivePage();});
+    setState(() { nodes.add(parent); selectedId=parent.id; selectedIds.clear(); _syncActivePage(); });
   }
   Future<void> _showIconPicker() async {
     const choices=<String,IconData>{
