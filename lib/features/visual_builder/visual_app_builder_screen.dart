@@ -149,6 +149,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _isRecognizingImage=false;
   bool showGrid=true;
   int _paletteCategory=-1;
+  String _paletteSearchQuery='';
   int _mobileWorkspaceTab=0;
   int _mobileInspectorTab=0;
   bool _mobileInspectorExpanded=true;
@@ -1809,9 +1810,12 @@ class MainActivity : ComponentActivity() {
       3=>const {'listView','nav'}.contains(kind),
       _=>const {'card','button','input','icon'}.contains(kind),
     };
-    final visibleItems=_paletteCategory<0
+    final categoryItems=_paletteCategory<0
         ?items
-        :items.where((item)=>belongsToCategory(item.$1,_paletteCategory)).toList();
+        :items.where((item)=>belongsToCategory(item.$1,_paletteCategory));
+    final normalizedQuery=_paletteSearchQuery.trim().toLowerCase();
+    final visibleItems=categoryItems.where((item)=>normalizedQuery.isEmpty||
+      item.$1.toLowerCase().contains(normalizedQuery)||item.$3.toLowerCase().contains(normalizedQuery)).toList();
     if(horizontal){
       return _panel(
         SingleChildScrollView(
@@ -1839,6 +1843,27 @@ class MainActivity : ComponentActivity() {
       const Divider(color:Colors.white12,height:10),
       const Text('العناصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
       const SizedBox(height:7),
+      TextField(
+        key:const ValueKey('visual_builder_palette_search'),
+        onChanged:(value)=>setState(()=>_paletteSearchQuery=value),
+        style:const TextStyle(color:Colors.white,fontSize:12),
+        decoration:InputDecoration(
+          hintText:'ابحث عن عنصر… مثل زر أو صورة',
+          hintStyle:const TextStyle(color:Colors.white38,fontSize:11),
+          prefixIcon:const Icon(Icons.search,color:cyan,size:18),
+          suffixIcon:_paletteSearchQuery.isEmpty?null:IconButton(
+            tooltip:'مسح البحث',
+            onPressed:()=>setState(()=>_paletteSearchQuery=''),
+            icon:const Icon(Icons.close,color:Colors.white54,size:16),
+          ),
+          filled:true,
+          fillColor:bg,
+          isDense:true,
+          contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:9),
+          border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none),
+        ),
+      ),
+      const SizedBox(height:7),
       SingleChildScrollView(
         scrollDirection:Axis.horizontal,
         child:Row(children:[
@@ -1860,13 +1885,19 @@ class MainActivity : ComponentActivity() {
         ]),
       ),
       const SizedBox(height:8),
-      Column(children:[
-        for(final item in visibleItems)
-          Padding(
-            padding:const EdgeInsets.only(bottom:7),
-            child:_paletteItem(item.$1,item.$2,item.$3),
-          ),
-      ]),
+      if(visibleItems.isEmpty)
+        const Padding(
+          padding:EdgeInsets.symmetric(vertical:18,horizontal:8),
+          child:Text('لا توجد عناصر مطابقة. جرّب كلمة بحث أخرى أو غيّر التصنيف.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:11)),
+        )
+      else
+        Column(children:[
+          for(final item in visibleItems)
+            Padding(
+              padding:const EdgeInsets.only(bottom:7),
+              child:_paletteItem(item.$1,item.$2,item.$3),
+            ),
+        ]),
       const SizedBox(height:7),
       DragTarget<String>(
         onAcceptWithDetails:(details)=>_add(details.data),
