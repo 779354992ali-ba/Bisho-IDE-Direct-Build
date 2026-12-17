@@ -195,9 +195,9 @@ void main() {
   });
 
   testWidgets('conditional visual blocks accept nested actions in the yes branch', (tester) async {
-    // Give the event editor enough vertical room so this interaction test
-    // exercises nested-block behavior rather than lazy-list scroll geometry.
-    tester.view.physicalSize = const Size(393, 2400);
+    // Keep the real phone viewport: nested controls must remain reachable
+    // through the event editor's own scrollable area.
+    tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -235,11 +235,11 @@ void main() {
     expect(find.textContaining('نعم 2 / لا 0'), findsOneWidget);
 
     final editYes = find.byTooltip('تعديل إجراء فرع نعم');
-    await tester.scrollUntilVisible(
-      editYes,
-      240,
-      scrollable: find.byType(Scrollable).last,
-    );
+    final editScrollable = find.ancestor(
+      of: editYes,
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(editYes, 240, scrollable: editScrollable);
     await tester.pumpAndSettle();
     await tester.tap(editYes);
     await tester.pumpAndSettle();
@@ -247,8 +247,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
     final deleteYes = find.byTooltip('حذف إجراء فرع نعم');
-    await tester.ensureVisible(deleteYes);
-    await tester.pumpAndSettle();
+    final deleteScrollable = find.ancestor(
+      of: deleteYes,
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(deleteYes, 240, scrollable: deleteScrollable);
     await tester.tap(deleteYes);
     await tester.pumpAndSettle();
     expect(find.textContaining('نعم 1 / لا 0'), findsOneWidget);
