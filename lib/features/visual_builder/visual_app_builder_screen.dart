@@ -1541,7 +1541,7 @@ class MainActivity : ComponentActivity() {
   Future<void> _showVariablesManager() async {
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:bg,useSafeArea:true,builder:(sheetContext)=>StatefulBuilder(builder:(context,refresh)=>SizedBox(
       height:MediaQuery.sizeOf(context).height*.68,
-      child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+      child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Row(children:[const Expanded(child:Text('المتغيرات والحالة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:16))),IconButton(onPressed:()=>Navigator.pop(sheetContext),icon:const Icon(Icons.close,color:Colors.white70))]),
         const Text('String · int · bool — الحالة تُولد داخل StatefulWidget.',style:TextStyle(color:Colors.white54,fontSize:11)),
         Align(alignment:AlignmentDirectional.centerEnd,child:FilledButton.icon(onPressed:()async{await _createVariable();refresh((){});},icon:const Icon(Icons.add),label:const Text('متغير جديد'))),
@@ -3626,7 +3626,7 @@ class MainActivity : ComponentActivity() {
       ),
     ));
     return Container(
-      height:_mobileInspectorExpanded?92.0:38.0,
+      height:_mobileInspectorExpanded?null:38.0,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
@@ -3637,12 +3637,16 @@ class MainActivity : ComponentActivity() {
           if(_mobileInspectorExpanded)TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(node??nodes.first)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8))),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
-        if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
+        if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)SizedBox(height:34,child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
         if(_mobileInspectorExpanded&&selectedIds.length<=1)SizedBox(
           height:34,
           child:SingleChildScrollView(
             scrollDirection:Axis.horizontal,
             child:Row(children:[
+              if(node!=null&&const {'heading','text','button','card'}.contains(node.kind))...[
+                action('تعديل مباشر',Icons.edit,()=>_editInlineText(node),key:const ValueKey('visual_builder_inline_edit')),
+                const SizedBox(width:4),
+              ],
               action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
               const SizedBox(width:4),
               action('الارتفاع',Icons.height,()=>_editCompactNumber('الارتفاع',node!.height,(v)=>node.height=v)),
@@ -3656,10 +3660,6 @@ class MainActivity : ComponentActivity() {
               action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node!.color=v),node!.color))),
               const SizedBox(width:4),
               action('الخط',Icons.text_fields,()=>_showMobileDesignerPanel('الخط العربي',()=>Wrap(spacing:5,children:[for(final font in const ['Cairo','Tajawal','Almarai','Noto Naskh Arabic','Arial'])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.fontFamily=font);Navigator.pop(context);},child:Text(font,style:const TextStyle(fontSize:9)))]))),
-              if(node!=null&&const {'heading','text','button','card'}.contains(node.kind))...[
-                const SizedBox(width:4),
-                action('تعديل مباشر',Icons.edit,()=>_editInlineText(node),key:const ValueKey('visual_builder_inline_edit')),
-              ],
             ]),
           ),
         ),
