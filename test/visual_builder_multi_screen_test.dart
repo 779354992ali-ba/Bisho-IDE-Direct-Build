@@ -9,16 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
-  final scrollable = find.descendant(
-    of: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
-    matching: find.byType(Scrollable),
-  ).first;
-  await tester.scrollUntilVisible(
-    target,
-    180,
-    scrollable: scrollable,
-    maxScrolls: 24,
-  );
+  // Resolve the nearest scrollable from the target itself. ReorderableListView
+  // owns its Scrollable internally, so a descendant lookup on its public key
+  // is not stable across Flutter framework versions.
+  await tester.ensureVisible(target);
   await tester.pumpAndSettle();
 }
 
