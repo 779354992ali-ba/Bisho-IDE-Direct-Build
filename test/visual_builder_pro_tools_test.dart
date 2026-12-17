@@ -122,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_template_checkout')));
     await tester.pumpAndSettle();
-    expect(find.text('نموذج إتمام الطلب'), findsWidgets);
+    // The palette remains visible on this tab; verify the inserted group in preview below.
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
     await tester.pumpAndSettle();
     for (final hint in const ['رقم الهاتف', 'عنوان التوصيل']) {
