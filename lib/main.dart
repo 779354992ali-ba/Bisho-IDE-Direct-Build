@@ -6740,18 +6740,23 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     color: BishoColors.primary,
                     size: 34,
                   ),
-                  title: Text(
-                    entity.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isSelectedDirectory
-                          ? BishoColors.primary
-                          : null,
-                      fontWeight: isSelectedDirectory
-                          ? FontWeight.bold
-                          : FontWeight.normal,
+                  title: Tooltip(
+                    message: entity.name,
+                    child: Text(
+                      entity.name,
+                      maxLines: 3,
+                      softWrap: true,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.2,
+                        color: isSelectedDirectory
+                            ? BishoColors.primary
+                            : null,
+                        fontWeight: isSelectedDirectory
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
                     ),
                   ),
                   onExpansionChanged: (expanded) {
@@ -6855,11 +6860,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     ),
                   ),
                 ),
-                title: Text(
-                  entity.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFE5EDF7)),
+                title: Tooltip(
+                  message: entity.name,
+                  child: Text(
+                    entity.name,
+                    maxLines: 3,
+                    softWrap: true,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, height: 1.2, color: Color(0xFFE5EDF7)),
+                  ),
                 ),
                 onTap: () => openProjectFile(entity, directoryUri),
                 trailing: PopupMenuButton<String>(
@@ -7846,7 +7855,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ),
               ),
             if (!_editorFullScreen) ...[
-            buildWorkspaceModeSwitcher(),
+            if (!_visualBuilderMode) buildWorkspaceModeSwitcher(),
             if (!_visualBuilderMode) buildTabBar(),
             if (!_visualBuilderMode) Container(
               padding: const EdgeInsets.symmetric(
