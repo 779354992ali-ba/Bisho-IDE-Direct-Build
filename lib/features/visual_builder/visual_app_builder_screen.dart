@@ -135,6 +135,7 @@ class VisualAppBuilderScreen extends StatefulWidget {
 class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   static const bg=Color(0xFF0B1120), panel=Color(0xFF151F32), cyan=Color(0xFF0066FF), violet=Color(0xFF0066FF);
   final nodes=< _Node >[];
+  final ScrollController _canvasScrollController=ScrollController();
   final pages=< _BuilderPage>[];
   int nextPageId=1, activePageId=1;
   final undoStack=<_BuilderSnapshot>[], redoStack=<_BuilderSnapshot>[];
@@ -183,8 +184,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   @override void dispose(){
     _sourceSyncTimer?.cancel();
-    super.dispose();
-  }
+    _canvasScrollController.dispose();
+    super.dispose();}
 
   @override
   void didUpdateWidget(covariant VisualAppBuilderScreen oldWidget) {
@@ -1600,6 +1601,17 @@ class MainActivity : ComponentActivity() {
       parent.children.add(child);
     }
     setState(() { nodes.add(parent); selectedId=parent.id; selectedIds.clear(); _syncActivePage(); });
+    // Newly inserted templates are appended to the canvas tree. Bring them
+    // into view so users immediately see and can edit the inserted controls.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if(!mounted||!_canvasScrollController.hasClients)return;
+      final position=_canvasScrollController.position;
+      _canvasScrollController.animateTo(
+        position.maxScrollExtent,
+        duration:const Duration(milliseconds:220),
+        curve:Curves.easeOutCubic,
+      );
+    });
   }
   Future<void> _showIconPicker() async {
     const choices=<String,IconData>{
@@ -2263,6 +2275,7 @@ class MainActivity : ComponentActivity() {
         // widgets remain discoverable and selectable; scrolling stays bounded.
         cacheExtent:8000,
         key:const ValueKey('visual_builder_canvas_nodes'),
+        controller:_canvasScrollController,
         buildDefaultDragHandles:false,
         onReorder:(oldIndex,newIndex){
           if(newIndex>oldIndex)newIndex--;
