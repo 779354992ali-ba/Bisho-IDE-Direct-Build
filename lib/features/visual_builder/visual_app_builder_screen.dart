@@ -1577,15 +1577,29 @@ class MainActivity : ComponentActivity() {
     )));
   }
   void _insertReadyTemplate(String key){
-    final specs=switch(key){
-      'login'=><(String,String)>[('heading','تسجيل الدخول'),('input','البريد الإلكتروني'),('input','كلمة المرور'),('button','دخول')],
-      'product'=><(String,String)>[('image',''),('heading','اسم المنتج'),('text','وصف المنتج والسعر'),('button','أضف إلى السلة')],
-      'navigation'=><(String,String)>[('nav','الرئيسية|بحث|المفضلة|حسابي')],
-      _=><(String,String)>[('heading','مرحباً، أحمد'),('text','مصمم واجهات ومطور تطبيقات'),('button','تعديل الملف')],
+    final templates=<String,(String,List<(String,String)>)>{
+      'login':('نموذج تسجيل دخول',< (String,String) >[('heading','تسجيل الدخول'),('input','البريد الإلكتروني'),('input','كلمة المرور'),('button','دخول')]),
+      'product':('بطاقة منتج',< (String,String) >[('image',''),('heading','اسم المنتج'),('text','وصف المنتج والسعر'),('button','أضف إلى السلة')]),
+      'navigation':('شريط تنقل سفلي',< (String,String) >[('nav','الرئيسية|بحث|المفضلة|حسابي')]),
+      'profile':('ترويسة ملف شخصي',< (String,String) >[('heading','مرحباً، أحمد'),('text','مصمم واجهات ومطور تطبيقات'),('button','تعديل الملف')]),
+      'search':('نموذج بحث',< (String,String) >[('heading','اعثر على ما تبحث عنه'),('input','ابحث عن منتج أو خدمة'),('button','بحث')]),
+      'checkout':('نموذج إتمام الطلب',< (String,String) >[('heading','إتمام الطلب'),('input','الاسم الكامل'),('input','رقم الهاتف'),('input','عنوان التوصيل'),('button','تأكيد الطلب')]),
+      'contact':('نموذج تواصل',< (String,String) >[('heading','تواصل معنا'),('input','الاسم'),('input','البريد الإلكتروني'),('input','رسالتك'),('button','إرسال الرسالة')]),
+      'empty':('حالة فارغة',< (String,String) >[('icon',''),('heading','لا توجد بيانات بعد'),('text','ستظهر العناصر هنا عند إضافتها.'),('button','إضافة عنصر')]),
+      'stats':('بطاقات إحصائية',< (String,String) >[('heading','ملخص الأداء'),('card','إجمالي المبيعات · 12,450'),('card','الطلبات الجديدة · 28'),('card','العملاء · 164')]),
     };
-    _snapshot();final parent=_addModel('column',key=='login'?'نموذج تسجيل دخول':key=='product'?'بطاقة منتج':key=='navigation'?'شريط تنقل سفلي':'ترويسة ملف شخصي');parent.padding=14;
-    for(final spec in specs){final child=_addModel(spec.$1,spec.$2);if(spec.$1=='image')child.height=110;parent.children.add(child);}
-    setState((){nodes.add(parent);selectedId=parent.id;selectedIds.clear();_syncActivePage();});
+    final template=templates[key]??templates['profile']!;
+    _snapshot();
+    final parent=_addModel('column',template.$1);
+    parent.padding=14;
+    parent.spacing=10;
+    for(final spec in template.$2){
+      final child=_addModel(spec.$1,spec.$2);
+      child.padding=6;
+      if(spec.$1=='image')child.height=110;
+      parent.children.add(child);
+    }
+    setState(()=>{nodes.add(parent);selectedId=parent.id;selectedIds.clear();_syncActivePage();});
   }
   Future<void> _showIconPicker() async {
     const choices=<String,IconData>{
@@ -1831,7 +1845,7 @@ class MainActivity : ComponentActivity() {
     return _panel(SingleChildScrollView(
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
       const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
-      Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي')])OutlinedButton(onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
+      Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('search','نموذج بحث'),('checkout','إتمام الطلب'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
       const SizedBox(height:5),
       Row(children:[Expanded(child:OutlinedButton.icon(onPressed:_showIconPicker,icon:const Icon(Icons.apps,size:14),label:const Text('الأيقونات',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2)))),const SizedBox(width:4),Expanded(child:OutlinedButton.icon(onPressed:_pickImageForSelected,icon:const Icon(Icons.image_outlined,size:14),label:const Text('ربط صورة',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2))))]),
       const Divider(color:Colors.white12,height:10),
