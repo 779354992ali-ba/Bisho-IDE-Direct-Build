@@ -1905,21 +1905,29 @@ class MainActivity : ComponentActivity() {
   }
 
   void _matchSelectedHeights(){
-    final group=_selectedGroup;
+    // Resolve selection against the live tree immediately before mutation.
+    // This avoids applying stale node references when the active page has
+    // just been restored or synchronized from its persisted page snapshot.
+    final selectedNodeIds=<int>{
+      ...selectedIds,
+      if(selectedId!=null) selectedId!,
+    };
+    final group=_walkNodes(nodes)
+        .where((node)=>selectedNodeIds.contains(node.id))
+        .toList(growable:false);
     if(group.length<2)return;
     final height=group
         .map((node)=>node.height>0?node.height:(node.kind=='image'?160.0:64.0))
         .reduce((a,b)=>a>b?a:b);
-    // Compare the stored values, not their visual fallback. Two nodes may
-    // look 64px tall by default while still having no explicit height to export.
     if(group.every((node)=>node.height==height))return;
     _snapshot();
     setState((){
       for(final node in group){
         node.height=height;
       }
-      _syncActivePage();
     });
+    // Persist a deep copy only after the live nodes have been updated.
+    _syncActivePage();
   }
 
   void _deleteSelectedGroup(){
@@ -3604,7 +3612,7 @@ class MainActivity : ComponentActivity() {
       ),
     ));
     return Container(
-      height:_mobileInspectorExpanded?156:38,
+      height:_mobileInspectorExpanded?180:38,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
