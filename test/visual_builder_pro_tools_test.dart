@@ -107,6 +107,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_template_search')));
     await tester.pumpAndSettle();
     expect(find.text('نموذج بحث'), findsWidgets);
+
+    // Template insertion keeps the user on the components tab. Switch to the
+    // preview tab before asserting the editable controls rendered on canvas.
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
     expect(
       find.byWidgetPredicate(
         (widget) => widget is TextField &&
@@ -116,9 +121,13 @@ void main() {
     );
     expect(find.text('بحث'), findsOneWidget);
 
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_template_checkout')));
     await tester.pumpAndSettle();
     expect(find.text('نموذج إتمام الطلب'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
     for (final hint in const ['رقم الهاتف', 'عنوان التوصيل']) {
       expect(
         find.byWidgetPredicate(
