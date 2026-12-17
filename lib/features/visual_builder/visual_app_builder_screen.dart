@@ -1910,15 +1910,16 @@ class MainActivity : ComponentActivity() {
     final height=group
         .map((node)=>node.height>0?node.height:(node.kind=='image'?160.0:64.0))
         .reduce((a,b)=>a>b?a:b);
-    if(group.every((node)=>(node.height>0?node.height:(node.kind=='image'?160.0:64.0))==height))return;
+    // Compare the stored values, not their visual fallback. Two nodes may
+    // look 64px tall by default while still having no explicit height to export.
+    if(group.every((node)=>node.height==height))return;
     _snapshot();
-    for(final node in group){
-      node.height=height;
-    }
-    // Persist the exact same node instances into the active screen snapshot
-    // before rebuilding; export always reads page snapshots, not the canvas list.
-    _syncActivePage();
-    setState((){});
+    setState((){
+      for(final node in group){
+        node.height=height;
+      }
+      _syncActivePage();
+    });
   }
 
   void _deleteSelectedGroup(){
@@ -2642,7 +2643,7 @@ class MainActivity : ComponentActivity() {
         useSafeArea:true,
         barrierColor:Colors.black54,
         builder:(sheetContext)=>SizedBox(
-          height:(screenHeight*0.78).clamp(300.0,(screenHeight-40).clamp(300.0,screenHeight)),
+          height:(screenHeight*0.86).clamp(300.0,(screenHeight-32).clamp(300.0,screenHeight)),
           child:Padding(
             padding:const EdgeInsets.fromLTRB(10,8,10,10),
             child:Column(children:[
@@ -3597,7 +3598,7 @@ class MainActivity : ComponentActivity() {
         foregroundColor:Colors.white,
         side:const BorderSide(color:Color(0x334D91FF)),
         padding:const EdgeInsets.symmetric(horizontal:2,vertical:1),
-        minimumSize:const Size(0,36),
+        minimumSize:const Size(0,30),
         tapTargetSize:MaterialTapTargetSize.shrinkWrap,
         visualDensity:VisualDensity.compact,
       ),
@@ -3616,7 +3617,7 @@ class MainActivity : ComponentActivity() {
         ]),
         if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
         if(_mobileInspectorExpanded&&selectedIds.length<=1)Expanded(child:GridView(
-          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:34,mainAxisSpacing:0,crossAxisSpacing:3),
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:30,mainAxisSpacing:2,crossAxisSpacing:3),
           shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
           children:[
             action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
