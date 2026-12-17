@@ -194,6 +194,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('conditional visual blocks accept nested actions in the yes branch', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('شرط').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شرط مباشر true / false'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('صحيح · true'));
+    await tester.pumpAndSettle();
+
+    final requestField = find.byKey(const ValueKey('visual_builder_request_text_field'));
+    await tester.enterText(requestField, 'الشرط تحقق');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    await tester.enterText(requestField, '');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('إضافة إجراء لفرع نعم'), findsOneWidget);
+    await tester.tap(find.byTooltip('إضافة إجراء لفرع نعم'));
+    await tester.pumpAndSettle();
+    await tester.enterText(requestField, 'إجراء متداخل');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('إضافة إجراء'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('events tab opens the typed visual variables manager', (tester) async {
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
