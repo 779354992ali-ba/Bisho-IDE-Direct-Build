@@ -586,8 +586,8 @@ void main() {
     await _ensureCanvasNodeVisible(tester, find.text('مرحباً بك 👋'));
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byTooltip('تكرار العنصر المحدد'));
-    await tester.tap(find.byTooltip('تكرار العنصر المحدد'));
+    await tester.ensureVisible(find.text('مرحباً بك 👋').first);
+    await tester.tap(find.byTooltip('تكرار'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
@@ -613,7 +613,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
-    expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
+    expect(find.text('تم تحديد 2 عناصر · اضغط خصائص العنصر لإدارة المجموعة'), findsOneWidget);
     expect(find.text('المسافة الخارجية'), findsOneWidget);
     await tester.tap(find.text('توسيط').last);
     await tester.pumpAndSettle();
@@ -804,8 +804,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 2 شاشات'), findsOneWidget);
 
-    await tester.ensureVisible(find.byTooltip('حذف الشاشة الحالية'));
-    await tester.tap(find.byTooltip('حذف الشاشة الحالية'));
+    await tester.tap(find.byTooltip('أدوات المصمم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف الشاشة الحالية'));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 1 شاشات'), findsOneWidget);
 
@@ -916,22 +918,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    Future<VisualBuilderExport?>? exported;
+    VisualBuilderExport? exported;
     await tester.pumpWidget(MaterialApp(
-      home: Builder(builder: (context) => Scaffold(
-        body: TextButton(
-          onPressed: () {
-            exported = Navigator.of(context).push<VisualBuilderExport>(
-              MaterialPageRoute(
-                builder: (_) => const VisualAppBuilderScreen(initialTemplateKey: 'app_store'),
-              ),
-            );
-          },
-          child: const Text('فتح المصمم'),
-        ),
-      )),
+      home: VisualAppBuilderScreen(
+        initialTemplateKey: 'app_store',
+        onExport: (value) => exported = value,
+      ),
     ));
-    await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
 
@@ -957,8 +950,8 @@ void main() {
     expect(result, isNotNull);
     expect(RegExp(r'class VisualScreen\d+').allMatches(result!.source).length, 3);
     expect(result.source, contains('Navigator.of(context).push'));
-    expect(result.source, contains('المنتجات'));
-    expect(result.source, contains('حسابي'));
+    expect(exported!.source, contains('المنتجات'));
+    expect(exported!.source, contains('حسابي'));
     expect(tester.takeException(), isNull);
   });
 
