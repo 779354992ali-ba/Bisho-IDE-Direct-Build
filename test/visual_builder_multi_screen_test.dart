@@ -15,13 +15,16 @@ Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async 
     expect(list,findsOneWidget,reason:'The active phone canvas must expose its node list.');
     final scrollables=find.descendant(of:list,matching:find.byType(Scrollable));
     expect(scrollables,findsAtLeastNWidgets(1),reason:'The reorderable canvas must expose its internal Scrollable.');
-    // ReorderableListView currently exposes an outer and inner Scrollable; the
-    // first owns the vertical viewport and its actual scroll extent.
-    final scrollable=scrollables.first;
-    for(var attempt=0;attempt<12&&target.evaluate().isEmpty;attempt++){
-      await tester.drag(scrollable,const Offset(0,-260));
-      await tester.pumpAndSettle();
+    // ReorderableListView has an outer drag scrollable and an inner viewport.
+    // Jump the real viewport to its extent so lazy children are materialized
+    // deterministically without depending on gesture hit-testing.
+    for(var index=0;index<scrollables.evaluate().length;index++){
+      final state=tester.state<ScrollableState>(scrollables.at(index));
+      if(state.position.maxScrollExtent>state.position.minScrollExtent){
+        state.position.jumpTo(state.position.maxScrollExtent);
+      }
     }
+    await tester.pumpAndSettle();
   }
   expect(target,findsOneWidget,reason:'The requested node must be present in the active screen tree.');
   await tester.ensureVisible(target);
