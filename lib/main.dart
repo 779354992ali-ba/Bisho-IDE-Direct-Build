@@ -6744,9 +6744,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     message: entity.name,
                     child: Text(
                       entity.name,
-                      maxLines: 3,
                       softWrap: true,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
                         height: 1.2,
@@ -6864,9 +6862,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   message: entity.name,
                   child: Text(
                     entity.name,
-                    maxLines: 3,
                     softWrap: true,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, height: 1.2, color: Color(0xFFE5EDF7)),
                   ),
                 ),
