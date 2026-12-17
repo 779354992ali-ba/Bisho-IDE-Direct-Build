@@ -1905,16 +1905,20 @@ class MainActivity : ComponentActivity() {
   }
 
   void _matchSelectedHeights(){
-    final ids=selectedIds.toSet();
-    final group=_walkNodes(nodes).where((node)=>ids.contains(node.id)).toList();
+    final group=_selectedGroup;
     if(group.length<2)return;
-    final height=group.map((node)=>node.height>0?node.height:(node.kind=='image'?160.0:64.0)).reduce((a,b)=>a>b?a:b);
-    if(group.every((node)=>node.height==height))return;
+    final height=group
+        .map((node)=>node.height>0?node.height:(node.kind=='image'?160.0:64.0))
+        .reduce((a,b)=>a>b?a:b);
+    if(group.every((node)=>(node.height>0?node.height:(node.kind=='image'?160.0:64.0))==height))return;
     _snapshot();
-    setState((){
-      for(final node in _walkNodes(nodes)){if(ids.contains(node.id))node.height=height;}
-      _syncActivePage();
-    });
+    for(final node in group){
+      node.height=height;
+    }
+    // Persist the exact same node instances into the active screen snapshot
+    // before rebuilding; export always reads page snapshots, not the canvas list.
+    _syncActivePage();
+    setState((){});
   }
 
   void _deleteSelectedGroup(){
@@ -3599,7 +3603,7 @@ class MainActivity : ComponentActivity() {
       ),
     ));
     return Container(
-      height:_mobileInspectorExpanded?180:38,
+      height:_mobileInspectorExpanded?156:38,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
       child:Column(children:[
@@ -3612,7 +3616,7 @@ class MainActivity : ComponentActivity() {
         ]),
         if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
         if(_mobileInspectorExpanded&&selectedIds.length<=1)Expanded(child:GridView(
-          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:40,mainAxisSpacing:0,crossAxisSpacing:3),
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:34,mainAxisSpacing:0,crossAxisSpacing:3),
           shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
           children:[
             action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
