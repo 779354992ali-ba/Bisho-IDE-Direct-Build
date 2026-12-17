@@ -579,6 +579,15 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final audioCleanup=usesAudio?'for(final player in _visualAudioPlayers.values){ player.dispose(); }':'';
     final screenCode=all.map((page){
       final initCode=_walkNodes(page.nodes).map((node)=>node.events['onInit']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
+      final initVisualCompilations=_walkNodes(page.nodes).map((node)=>const VisualBlockDartCompiler().compile(
+        _visualBlocks(node,'onInit'),
+        validScreenIds:validScreenIds,
+        validNodeIds:validNodeIds,
+        validVariableNames:variables.map((item)=>item.name).toSet(),
+      )).toList();
+      final initVisualCode=initVisualCompilations.map((result)=>result.code).where((code)=>code.trim().isNotEmpty).join('\n      ');
+      final initVisualIsAsync=initVisualCompilations.any((result)=>result.isAsync&&result.code.trim().isNotEmpty);
+      final initVisualRunner=initVisualCode.isEmpty?'':'WidgetsBinding.instance.addPostFrameCallback((_) { if (!mounted) return; () ${initVisualIsAsync?'async ':''}{\n      $initVisualCode\n    }(); });';
       final disposeCode=_walkNodes(page.nodes).map((node)=>node.events['onDispose']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
       final drawerNodes=page.nodes.where((n)=>n.kind=='drawer').toList();
       if(drawerNodes.length>1)throw ArgumentError('كل شاشة تدعم قائمة جانبية واحدة فقط.');
@@ -612,6 +621,7 @@ $variableDeclarations
   @override void initState() {
     super.initState();
     $initCode
+    $initVisualRunner
   }
   @override void dispose() {
     $disposeCode
@@ -3359,9 +3369,9 @@ class MainActivity : ComponentActivity() {
         onEditingComplete:()=>_editingEventKey=null,
         onFieldSubmitted:(_)=>_editingEventKey=null,
       ),
-      if(_activeEventName=='onPressed'||_activeEventName=='onChanged') ...[
+      if(_activeEventName=='onPressed'||_activeEventName=='onChanged'||_activeEventName=='onInit') ...[
       const SizedBox(height:12),
-      const Text('كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+      Text(_activeEventName=='onInit'?'كتل بدء الشاشة — تعمل بعد ظهور الواجهة':'كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:const TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
       Wrap(spacing:7,runSpacing:7,children:[
         _draggableBlockTool('showMessage', OutlinedButton.icon(onPressed:()=>addBlock('showMessage'),icon:const Icon(Icons.message_outlined,size:16),label:const Text('رسالة'))),
