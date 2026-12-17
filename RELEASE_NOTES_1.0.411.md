@@ -11,9 +11,10 @@
 
 ## Validation
 
-The following GitHub Actions checks passed on commit `d377eb46809de532e5d32347bbd56957cdc86ad3`:
+The following GitHub Actions checks passed on commit `57aa819dd5f5e0fee56f7d5da06af97947cf4554`:
 
-- Mobile Designer and Editor Layout Validation
+- Mobile Designer and Editor Layout Validation.
 - Runtime Pack App Validation (No APK Build), including Dart analysis, Flutter tests, Android NDK verification, and Android Kotlin unit tests.
+- Visual Builder Android Kotlin Validation (No APK).
 
-The release workflow reuses the previously verified PRoot artifact; this change does not modify or rebuild PRoot, language engines, or runtime packs.
+The release workflow repeats Dart analysis, Flutter tests, and Android Kotlin unit tests before producing the signed APK. It reuses the previously verified PRoot artifact; it does not modify or rebuild PRoot, language engines, or runtime packs.
