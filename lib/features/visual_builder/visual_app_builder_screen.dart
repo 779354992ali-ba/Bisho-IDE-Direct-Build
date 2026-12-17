@@ -3629,7 +3629,7 @@ class MainActivity : ComponentActivity() {
       height:_mobileInspectorExpanded?null:38.0,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
-      child:Column(children:[
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
         Row(children:[
           Expanded(child:GestureDetector(key:const ValueKey('visual_builder_inspector_tab_0'),onTap:()=>_showMobileDesignerPanel('خصائص العنصر',_properties),child:const Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)))),
           if(_mobileInspectorExpanded&&node!=null)Text(node.kind,style:const TextStyle(color:cyan,fontSize:9)),
