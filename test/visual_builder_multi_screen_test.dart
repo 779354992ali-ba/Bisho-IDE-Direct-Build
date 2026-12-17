@@ -9,15 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
-  // ReorderableListView lazily builds off-screen children. ensureVisible cannot
-  // resolve an element that has not been built yet, so advance the canvas until
-  // the target enters the sliver's cache, then reveal it precisely.
-  final canvas=find.byKey(const ValueKey('visual_builder_canvas_nodes'));
-  for(var attempt=0;attempt<24&&target.evaluate().isEmpty;attempt++){
-    await tester.drag(canvas,const Offset(0,-320));
-    await tester.pumpAndSettle();
-  }
-  expect(target,findsOneWidget,reason:'Canvas item should be built after scrolling the phone preview.');
+  // Drag the visible phone canvas itself; the list's internal Scrollable is
+  // created by ReorderableListView and is not a stable public test anchor.
+  final canvas=find.byKey(const ValueKey('visual_builder_phone_canvas'));
+  await tester.dragUntilVisible(
+    target,
+    canvas,
+    const Offset(0,-260),
+    maxIteration:32,
+  );
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();
 }
@@ -778,7 +778,7 @@ void main() {
       expect(
         target.$3.allMatches(generated).length,
         greaterThanOrEqualTo(2),
-        reason: 'Both selected nodes must export the matched height for ' + target.$2,
+        reason: 'Both selected nodes must export the matched height for ' + target.$2 + '; generated height declarations: ' + RegExp(r'height:\\s*[^,)]*').allMatches(generated).map((match)=>match.group(0)).take(12).join(' | '),
       );
       expect(tester.takeException(), isNull, reason: target.$2);
     }
