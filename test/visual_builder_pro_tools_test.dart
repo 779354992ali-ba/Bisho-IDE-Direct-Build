@@ -56,8 +56,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_inline_edit')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'عنوان تم تعديله مباشرة');
-    await tester.tap(find.text('حفظ').last);
+    await tester.enterText(find.byKey(const ValueKey('visual_builder_request_text_field')), 'عنوان تم تعديله مباشرة');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
     expect(find.text('عنوان تم تعديله مباشرة'), findsOneWidget);
     expect(tester.takeException(), isNull);
