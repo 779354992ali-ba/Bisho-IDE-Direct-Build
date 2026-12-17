@@ -447,7 +447,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       IconButton(tooltip:'تحريك لأسفل',onPressed:index>=0&&index<siblings.length-1?()=>_move(1):null,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white,size:17)),
       IconButton(tooltip:'تكرار',onPressed:_duplicateSelected,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.copy,color:Colors.white,size:15)),
       IconButton(tooltip:'حذف',onPressed:_delete,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:15)),
-      if(const {'heading','text','button','card'}.contains(node.kind))IconButton(key:const ValueKey('visual_builder_inline_edit'),tooltip:'تعديل مباشر',onPressed:()=>_editInlineText(node),constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.edit,color:Colors.white,size:15)),
+
     ]))));
   }
   Widget _canvasMicroToolbar()=>Container(height:34,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
@@ -3582,7 +3582,10 @@ class MainActivity : ComponentActivity() {
 
   Widget _compactInspector(){
     final node=selected;
-    Widget action(String label,IconData icon,VoidCallback onTap)=>OutlinedButton.icon(
+    Widget action(String label,IconData icon,VoidCallback onTap,{Key? key})=>Tooltip(
+      message:label,
+      child:OutlinedButton.icon(
+      key:key,
       onPressed:node==null?null:onTap,
       icon:Icon(icon,size:12),
       label:FittedBox(fit:BoxFit.scaleDown,child:Text(label,maxLines:1,softWrap:false,style:const TextStyle(fontSize:9))),
@@ -3594,7 +3597,7 @@ class MainActivity : ComponentActivity() {
         tapTargetSize:MaterialTapTargetSize.shrinkWrap,
         visualDensity:VisualDensity.compact,
       ),
-    );
+    ));
     return Container(
       height:_mobileInspectorExpanded?180:38,
       padding:const EdgeInsets.fromLTRB(6,2,6,2),
@@ -3619,6 +3622,8 @@ class MainActivity : ComponentActivity() {
             action('الهامش',Icons.space_bar,()=>_editCompactNumber('الهامش',node!.spacing,(v)=>node.spacing=v)),
             action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',_colors((v)=>setState(()=>node!.color=v),node!.color))),
             action('الخط',Icons.text_fields,()=>_showMobileDesignerPanel('الخط العربي',Wrap(spacing:5,children:[for(final font in const ['Cairo','Tajawal','Almarai','Noto Naskh Arabic','Arial'])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.fontFamily=font);Navigator.pop(context);},child:Text(font,style:const TextStyle(fontSize:9)))]))),
+            if(node!=null&&const {'heading','text','button','card'}.contains(node.kind))
+              action('تعديل مباشر',Icons.edit,()=>_editInlineText(node),key:const ValueKey('visual_builder_inline_edit')),
           ],
         )),
       ]),
