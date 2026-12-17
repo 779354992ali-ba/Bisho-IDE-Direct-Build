@@ -94,6 +94,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('ready-made search and checkout templates insert complete editable groups', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_template_search')));
+    await tester.pumpAndSettle();
+    expect(find.text('نموذج بحث'), findsWidgets);
+    expect(find.text('ابحث عن منتج أو خدمة'), findsOneWidget);
+    expect(find.text('بحث'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_template_checkout')));
+    await tester.pumpAndSettle();
+    expect(find.text('نموذج إتمام الطلب'), findsWidgets);
+    expect(find.text('رقم الهاتف'), findsOneWidget);
+    expect(find.text('عنوان التوصيل'), findsOneWidget);
+    expect(find.text('تأكيد الطلب'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('component palette search filters items and reports empty results', (tester) async {
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
