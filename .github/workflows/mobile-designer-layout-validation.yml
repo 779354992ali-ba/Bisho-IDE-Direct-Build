@@ -6,6 +6,7 @@ on:
       - feat/sketchware-json-tree-designer
     paths:
       - "lib/features/visual_builder/**"
+      - "lib/main.dart"
       - "lib/core/services/visual_builder_ast.dart"
       - "lib/core/services/visual_block_dart_compiler.dart"
       - "test/**"
