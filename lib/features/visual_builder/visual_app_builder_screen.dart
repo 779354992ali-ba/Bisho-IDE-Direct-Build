@@ -2617,27 +2617,38 @@ class MainActivity : ComponentActivity() {
 
   Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
   Future<void> _showMobileDesignerPanel(String title, Widget child) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: bg,
-      useSafeArea: true,
-      builder: (sheetContext) => SizedBox(
-        height: MediaQuery.sizeOf(sheetContext).height * .52,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          child: Column(children: [
-            Row(children: [
-              Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
-              IconButton(tooltip:'إغلاق اللوحة',onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white70)),
+    final screenHeight=MediaQuery.sizeOf(context).height;
+    if(mounted)setState(()=>_mobileDesignerPanelOpen=true);
+    try{
+      await showModalBottomSheet<void>(
+        context:context,
+        isScrollControlled:true,
+        backgroundColor:bg,
+        useSafeArea:true,
+        barrierColor:Colors.black54,
+        builder:(sheetContext)=>SizedBox(
+          height:(screenHeight*0.84).clamp(320.0,screenHeight),
+          child:Padding(
+            padding:const EdgeInsets.fromLTRB(10,8,10,10),
+            child:Column(children:[
+              Row(children:[
+                Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800))),
+                IconButton(
+                  tooltip:'إغلاق اللوحة',
+                  onPressed:()=>Navigator.of(sheetContext).pop(),
+                  icon:const Icon(Icons.close,color:Colors.white70),
+                ),
+              ]),
+              const Divider(color:Colors.white12,height:1),
+              const SizedBox(height:8),
+              Expanded(child:child),
             ]),
-            const Divider(color: Colors.white12, height: 1),
-            const SizedBox(height: 8),
-            Expanded(child: child),
-          ]),
+          ),
         ),
-      ),
-    );
+      );
+    }finally{
+      if(mounted)setState(()=>_mobileDesignerPanelOpen=false);
+    }
   }
 
   Widget _mobileDesignerTopBar()=>Container(
@@ -3553,41 +3564,6 @@ class MainActivity : ComponentActivity() {
     if(!mounted||parsed==null||!parsed.isFinite||parsed<0)return;
     _snapshot();
     setState(()=>apply(parsed));
-  }
-
-  Future<void> _showMobileDesignerPanel(String title,Widget child) async {
-    final screenHeight=MediaQuery.sizeOf(context).height;
-    if(mounted)setState(()=>_mobileDesignerPanelOpen=true);
-    try{
-      await showModalBottomSheet<void>(
-        context:context,
-        isScrollControlled:true,
-        useSafeArea:true,
-        backgroundColor:bg,
-        barrierColor:Colors.black54,
-        builder:(sheetContext)=>SizedBox(
-          height:(screenHeight*0.84).clamp(320.0,screenHeight),
-          child:Padding(
-            padding:const EdgeInsets.fromLTRB(10,8,10,10),
-            child:Column(children:[
-              Row(children:[
-                Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800))),
-                IconButton(
-                  tooltip:'إغلاق اللوحة',
-                  onPressed:()=>Navigator.of(sheetContext).pop(),
-                  icon:const Icon(Icons.close,color:Colors.white70),
-                ),
-              ]),
-              const Divider(color:Colors.white12,height:1),
-              const SizedBox(height:8),
-              Expanded(child:child),
-            ]),
-          ),
-        ),
-      );
-    }finally{
-      if(mounted)setState(()=>_mobileDesignerPanelOpen=false);
-    }
   }
 
   Widget _compactInspector(){
