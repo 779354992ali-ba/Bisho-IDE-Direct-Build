@@ -151,6 +151,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int _mobileWorkspaceTab=0;
   int _mobileInspectorTab=0;
   bool _mobileInspectorExpanded=true;
+  bool _mobileDesignerPanelOpen=false;
   bool _showLayoutBounds=false;
   double _canvasZoom=1;
   Timer? _sourceSyncTimer;
@@ -2171,6 +2172,7 @@ class MainActivity : ComponentActivity() {
         // Keep the small visual tree eagerly mounted so off-screen phone
         // widgets remain discoverable and selectable; scrolling stays bounded.
         cacheExtent:2400,
+        key:const ValueKey('visual_builder_canvas_nodes'),
         buildDefaultDragHandles:false,
         onReorder:(oldIndex,newIndex){
           if(newIndex>oldIndex)newIndex--;
@@ -3555,32 +3557,37 @@ class MainActivity : ComponentActivity() {
 
   Future<void> _showMobileDesignerPanel(String title,Widget child) async {
     final screenHeight=MediaQuery.sizeOf(context).height;
-    await showModalBottomSheet<void>(
-      context:context,
-      isScrollControlled:true,
-      useSafeArea:true,
-      backgroundColor:bg,
-      barrierColor:Colors.black54,
-      builder:(sheetContext)=>SizedBox(
-        height:(screenHeight*0.84).clamp(320.0,screenHeight),
-        child:Padding(
-          padding:const EdgeInsets.fromLTRB(10,8,10,10),
-          child:Column(children:[
-            Row(children:[
-              Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800))),
-              IconButton(
-                tooltip:'إغلاق اللوحة',
-                onPressed:()=>Navigator.of(sheetContext).pop(),
-                icon:const Icon(Icons.close,color:Colors.white70),
-              ),
+    if(mounted)setState(()=>_mobileDesignerPanelOpen=true);
+    try{
+      await showModalBottomSheet<void>(
+        context:context,
+        isScrollControlled:true,
+        useSafeArea:true,
+        backgroundColor:bg,
+        barrierColor:Colors.black54,
+        builder:(sheetContext)=>SizedBox(
+          height:(screenHeight*0.84).clamp(320.0,screenHeight),
+          child:Padding(
+            padding:const EdgeInsets.fromLTRB(10,8,10,10),
+            child:Column(children:[
+              Row(children:[
+                Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800))),
+                IconButton(
+                  tooltip:'إغلاق اللوحة',
+                  onPressed:()=>Navigator.of(sheetContext).pop(),
+                  icon:const Icon(Icons.close,color:Colors.white70),
+                ),
+              ]),
+              const Divider(color:Colors.white12,height:1),
+              const SizedBox(height:8),
+              Expanded(child:child),
             ]),
-            const Divider(color:Colors.white12,height:1),
-            const SizedBox(height:8),
-            Expanded(child:child),
-          ]),
+          ),
         ),
-      ),
-    );
+      );
+    }finally{
+      if(mounted)setState(()=>_mobileDesignerPanelOpen=false);
+    }
   }
 
   Widget _compactInspector(){
@@ -3609,7 +3616,7 @@ class MainActivity : ComponentActivity() {
           if(_mobileInspectorExpanded)TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',_eventEditor(node??nodes.first)),style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),minimumSize:const Size(0,22),visualDensity:VisualDensity.compact),child:const Text('الأحداث',style:TextStyle(fontSize:8))),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
-        if(_mobileInspectorExpanded&&selectedIds.length>1)Expanded(child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · افتح الخصائص لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
+        if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)Expanded(child:SingleChildScrollView(child:_groupTools())),
         if(_mobileInspectorExpanded&&selectedIds.length<=1)Expanded(child:GridView(
           gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,mainAxisExtent:20,mainAxisSpacing:2,crossAxisSpacing:3),
           shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
