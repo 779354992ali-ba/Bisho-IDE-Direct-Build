@@ -11,7 +11,10 @@ import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
   // Drag the visible phone canvas itself; the list's internal Scrollable is
   // created by ReorderableListView and is not a stable public test anchor.
-  final canvas=find.byKey(const ValueKey('visual_builder_canvas_nodes'));
+  final phoneCanvas=find.byKey(const ValueKey('visual_builder_phone_canvas'));
+  final canvas=phoneCanvas.evaluate().isNotEmpty
+      ?phoneCanvas
+      :find.byKey(const ValueKey('visual_builder_canvas_nodes'));
   await tester.dragUntilVisible(
     target,
     canvas,
@@ -778,7 +781,7 @@ void main() {
       expect(
         target.$3.allMatches(generated).length,
         greaterThanOrEqualTo(2),
-        reason: 'Both selected nodes must export the matched height for ' + target.$2 + '; generated length=' + generated.length.toString() + '; prefix=' + generated.substring(0,generated.length.clamp(0,500)),
+        reason: 'Both selected nodes must export the matched height for ' + target.$2 + '; generated length=' + generated.length.toString() + '; screen body=' + generated.substring(generated.indexOf('class VisualScreen').clamp(0,generated.length), (generated.indexOf('class VisualScreen')+1800).clamp(0,generated.length)),
       );
       expect(tester.takeException(), isNull, reason: target.$2);
     }
