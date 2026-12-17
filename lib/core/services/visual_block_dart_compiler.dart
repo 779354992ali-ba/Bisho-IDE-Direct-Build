@@ -32,13 +32,25 @@ class VisualBlockDartCompiler {
 
     String quote(Object? value) => jsonEncode(value?.toString() ?? '');
 
+    const reservedWords = <String>{
+      'assert', 'break', 'case', 'catch', 'class', 'const', 'continue',
+      'covariant', 'default', 'do', 'dynamic', 'else', 'enum', 'extends',
+      'extension', 'external', 'factory', 'false', 'final', 'finally',
+      'for', 'get', 'if', 'implements', 'import', 'in',
+      'interface', 'is', 'late', 'library', 'mixin', 'new', 'null', 'of',
+      'on', 'operator', 'part', 'required', 'rethrow', 'return', 'set',
+      'static', 'super', 'switch', 'sync', 'this', 'throw', 'true', 'try',
+      'typedef', 'var', 'void', 'while', 'with', 'yield',
+    };
+
     String identifier(Object? value, String fallback) {
       final raw = value?.toString() ?? '';
       final normalized = raw.replaceAll(RegExp(r'[^A-Za-z0-9_$]'), '_');
       if (normalized.isEmpty) return fallback;
-      return RegExp(r'^[A-Za-z_$]').hasMatch(normalized)
+      final prefixed = RegExp(r'^[A-Za-z_$]').hasMatch(normalized)
           ? normalized
           : '_$normalized';
+      return reservedWords.contains(prefixed) ? '_$prefixed' : prefixed;
     }
 
     String expression(Map<String, dynamic> block) {
