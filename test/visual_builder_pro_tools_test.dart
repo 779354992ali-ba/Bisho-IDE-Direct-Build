@@ -226,7 +226,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('إضافة إجراء'), findsWidgets);
+    expect(find.textContaining('نعم 2 / لا 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
