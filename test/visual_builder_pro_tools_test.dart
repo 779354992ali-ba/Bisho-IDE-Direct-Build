@@ -54,7 +54,7 @@ void main() {
     expect(find.byTooltip('حذف'), findsOneWidget);
     expect(find.byTooltip('تعديل مباشر'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('تعديل مباشر'));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inline_edit')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'عنوان تم تعديله مباشرة');
     await tester.tap(find.text('حفظ').last);
