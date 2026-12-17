@@ -195,7 +195,9 @@ void main() {
   });
 
   testWidgets('conditional visual blocks accept nested actions in the yes branch', (tester) async {
-    tester.view.physicalSize = const Size(393, 873);
+    // Give the event editor enough vertical room so this interaction test
+    // exercises nested-block behavior rather than lazy-list scroll geometry.
+    tester.view.physicalSize = const Size(393, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -219,9 +221,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
 
-    // The event panel is a phone-sized scroll view; reveal the block row
-    // before looking up its branch controls.
-    await tester.drag(find.byType(ListView).last, const Offset(0, -650));
     await tester.pumpAndSettle();
     expect(find.byTooltip('إضافة إجراء لفرع نعم'), findsOneWidget);
     await tester.tap(find.byTooltip('إضافة إجراء لفرع نعم'));
