@@ -231,6 +231,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('نعم 2 / لا 0'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('تعديل إجراء فرع نعم'));
+    await tester.pumpAndSettle();
+    await tester.enterText(requestField, 'رسالة محدثة');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('حذف إجراء فرع نعم'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('نعم 1 / لا 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
