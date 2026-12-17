@@ -30,6 +30,14 @@ void main() {
     expect(find.text('Lists'), findsOneWidget);
     expect(find.text('Material'), findsOneWidget);
     expect(find.text('مرحباً بك 👋'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('ابدأ الآن'),
+      100,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
     expect(find.text('ابدأ الآن'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('تشغيل'), findsOneWidget);
@@ -276,6 +284,14 @@ void main() {
     expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
     await tester.tap(find.text('تصفح المنتجات'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('منتج مميز · 49 ر.س'),
+      120,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_canvas_nodes')),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
     expect(find.text('منتج مميز · 49 ر.س'), findsOneWidget);
   });
   testWidgets('Flutter export contains every screen and cross-screen routes', (tester) async {
@@ -424,7 +440,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final handle = find.byTooltip('اسحب لإعادة الترتيب').first;
-    expect(find.byTooltip('اسحب لإعادة الترتيب'), findsNWidgets(3));
+    expect(find.byTooltip('اسحب لإعادة الترتيب'), findsNWidgets(6));
     await tester.dragFrom(
       tester.getCenter(handle),
       tester.getCenter(find.text('ابدأ الآن')),
@@ -524,9 +540,13 @@ void main() {
     ));
     await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('تمدد بعرض المساحة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('توسيط').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
@@ -583,6 +603,8 @@ void main() {
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
     expect(find.text('المسافة الخارجية'), findsOneWidget);
     await tester.tap(find.text('توسيط').last);
@@ -607,6 +629,8 @@ void main() {
     await tester.tap(find.text('حذف المجموعة'));
     await tester.pumpAndSettle();
     expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsOneWidget);
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('تراجع'));
     await tester.pumpAndSettle();
     expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
