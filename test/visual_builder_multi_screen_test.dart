@@ -701,7 +701,9 @@ void main() {
         .toList();
     expect(widths.length, greaterThanOrEqualTo(3));
     expect(widths[0], isNot('double.infinity'));
-    expect(widths[0], widths[2]);
+    // Generated wrappers contribute both outer and inner width expressions;
+    // the selected heading and button are the first and fifth template nodes.
+    expect(widths[0], widths[4]);
     expect(tester.takeException(), isNull);
   });
 
