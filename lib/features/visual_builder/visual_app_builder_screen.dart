@@ -3272,6 +3272,80 @@ class MainActivity : ComponentActivity() {
     setState((){});
   }
 
+  Future<void> _editNestedMessageBlock(
+    _Node node,
+    int blockIndex, {
+    String eventName='onPressed',
+    String branch='children',
+    int childIndex=0,
+  }) async {
+    final currentBlocks=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=currentBlocks.length)return;
+    final root=Map<String,dynamic>.from(currentBlocks[blockIndex]);
+    final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
+    final raw=branch=='else'?inputs['elseBlocks']:root['children'];
+    if(raw is! List||childIndex<0||childIndex>=raw.length)return;
+    final child=Map<String,dynamic>.from(raw[childIndex] as Map);
+    if(child['type']!='showMessage')return;
+    final childInputs=Map<String,dynamic>.from((child['inputs'] as Map?)??const {});
+    final message=await _requestText(
+      title:'تعديل الإجراء المتداخل',
+      initialValue:childInputs['message']?.toString()??'',
+      label:'نص الرسالة',
+      confirmLabel:'حفظ التعديل',
+    );
+    if(!mounted||message==null)return;
+    final latest=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=latest.length)return;
+    final updatedRoot=Map<String,dynamic>.from(latest[blockIndex]);
+    final updatedInputs=Map<String,dynamic>.from((updatedRoot['inputs'] as Map?)??const {});
+    final latestRaw=branch=='else'?updatedInputs['elseBlocks']:updatedRoot['children'];
+    if(latestRaw is! List||childIndex<0||childIndex>=latestRaw.length)return;
+    final nested=latestRaw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+    final edited=Map<String,dynamic>.from(nested[childIndex]);
+    edited['inputs']={...Map<String,dynamic>.from((edited['inputs'] as Map?)??const {}),'message':message};
+    nested[childIndex]=edited;
+    if(branch=='else'){
+      updatedInputs['elseBlocks']=nested;
+      updatedRoot['inputs']=updatedInputs;
+    }else{
+      updatedRoot['children']=nested;
+    }
+    _snapshot();
+    latest[blockIndex]=updatedRoot;
+    node.events[_visualBlocksKey(eventName)]=jsonEncode(latest);
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _removeNestedVisualBlock(
+    _Node node,
+    int blockIndex, {
+    String eventName='onPressed',
+    String branch='children',
+    int childIndex=0,
+  }) {
+    final blocks=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=blocks.length)return;
+    final root=Map<String,dynamic>.from(blocks[blockIndex]);
+    final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
+    final raw=branch=='else'?inputs['elseBlocks']:root['children'];
+    if(raw is! List||childIndex<0||childIndex>=raw.length)return;
+    final nested=raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+    _snapshot();
+    nested.removeAt(childIndex);
+    if(branch=='else'){
+      if(nested.isEmpty){inputs.remove('elseBlocks');}else{inputs['elseBlocks']=nested;}
+      root['inputs']=inputs;
+    }else{
+      root['children']=nested;
+    }
+    blocks[blockIndex]=root;
+    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    _syncActivePage();
+    setState((){});
+  }
+
   void _removeVisualBlock(_Node node,int index,{String eventName='onPressed'}){
     final blocks=_visualBlocks(node,eventName);
     if(index<0||index>=blocks.length)return;
@@ -3510,12 +3584,49 @@ class MainActivity : ComponentActivity() {
                 onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),
                 icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),
               ),
-            ] else if(type=='loop')
+              if(nestedCount>0) ...[
+                IconButton(
+                  tooltip:'تعديل إجراء فرع نعم',
+                  onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),
+                  icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),
+                ),
+                IconButton(
+                  tooltip:'حذف إجراء فرع نعم',
+                  onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),
+                  icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),
+                ),
+              ],
+              if(elseCount>0) ...[
+                IconButton(
+                  tooltip:'تعديل إجراء فرع لا',
+                  onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),
+                  icon:const Icon(Icons.edit_outlined,color:Colors.orangeAccent,size:17),
+                ),
+                IconButton(
+                  tooltip:'حذف إجراء فرع لا',
+                  onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),
+                  icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),
+                ),
+              ],
+            ] else if(type=='loop') ...[
               IconButton(
                 tooltip:'إضافة إجراء داخل التكرار',
                 onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),
                 icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),
               ),
+              if(nestedCount>0) ...[
+                IconButton(
+                  tooltip:'تعديل إجراء داخل التكرار',
+                  onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),
+                  icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),
+                ),
+                IconButton(
+                  tooltip:'حذف إجراء داخل التكرار',
+                  onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),
+                  icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),
+                ),
+              ],
+            ],
             IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
           ]),
         ));
