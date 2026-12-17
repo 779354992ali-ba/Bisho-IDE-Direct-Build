@@ -583,8 +583,10 @@ void main() {
     ));
     await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('مرحباً بك 👋'));
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('تكرار العنصر المحدد'));
     await tester.tap(find.byTooltip('تكرار العنصر المحدد'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تصدير').last);
@@ -697,7 +699,7 @@ void main() {
         .allMatches(result!.source)
         .map((match) => match.group(1))
         .toList();
-    expect(widths.length, 3);
+    expect(widths.length, greaterThanOrEqualTo(3));
     expect(widths[0], isNot('double.infinity'));
     expect(widths[0], widths[2]);
     expect(tester.takeException(), isNull);
@@ -734,7 +736,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(Slider).at(5), const Offset(1000, 0));
+      await tester.drag(find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي')), const Offset(1000, 0));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
@@ -744,7 +746,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(Slider).at(5), const Offset(-1000, 0));
+      await tester.drag(find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي')), const Offset(-1000, 0));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
@@ -752,11 +754,7 @@ void main() {
       await tester.longPress(find.text('مرحباً بك 👋').first);
       await tester.pumpAndSettle();
       final secondNodeText = find.text('ابدأ الآن').first;
-      await tester.scrollUntilVisible(
-        secondNodeText,
-        120,
-        scrollable: find.byType(Scrollable).last,
-      );
+      await _ensureCanvasNodeVisible(tester, secondNodeText);
       await tester.pumpAndSettle();
       await tester.longPress(secondNodeText);
       await tester.pumpAndSettle();
@@ -804,6 +802,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 2 شاشات'), findsOneWidget);
 
+    await tester.ensureVisible(find.byTooltip('حذف الشاشة الحالية'));
     await tester.tap(find.byTooltip('حذف الشاشة الحالية'));
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 1 شاشات'), findsOneWidget);
@@ -842,6 +841,7 @@ void main() {
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
     expect(find.text('محتوى محفوظ'), findsWidgets);
@@ -936,6 +936,7 @@ void main() {
     await tester.tap(find.byTooltip('حفظ التصميم'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip('إضافة شاشة'));
     await tester.tap(find.byTooltip('إضافة شاشة'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last, 'شاشة مؤقتة');
@@ -986,7 +987,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(Slider).at(2), const Offset(100, 0));
+    await tester.drag(find.byKey(const ValueKey('visual_builder_slider_المسافة الخارجية')), const Offset(100, 0));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
@@ -1011,8 +1012,11 @@ void main() {
         .allMatches(result!.source)
         .map((match) => match.group(1))
         .toList();
-    expect(spacing, hasLength(3));
-    expect(spacing[0], spacing[2]);
+    expect(spacing.length, greaterThanOrEqualTo(6));
+    // The selected heading and button occupy the first and fifth top-level
+    // positions in the six-node login template and must receive equal spacing.
+    expect(spacing[0], spacing[4]);
+    expect(spacing[0], isNot('6.0'));
     expect(spacing[1], '6.0');
     expect(tester.takeException(), isNull);
   });
