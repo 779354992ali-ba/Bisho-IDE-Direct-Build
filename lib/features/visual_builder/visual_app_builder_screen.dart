@@ -1883,7 +1883,7 @@ class MainActivity : ComponentActivity() {
     final group=_selectedGroup;
     if(group.length<2)return;
     _snapshot();
-    setState((){for(final node in group){node.alignment=alignment;}});
+    setState((){for(final node in group){node.alignment=alignment;}_syncActivePage();});
   }
 
   void _normalizeSelectedSpacing(){
@@ -1892,7 +1892,7 @@ class MainActivity : ComponentActivity() {
     final average=group.map((node)=>node.spacing).reduce((a,b)=>a+b)/group.length;
     if(group.every((node)=>(node.spacing-average).abs()<0.001))return;
     _snapshot();
-    setState((){for(final node in group){node.spacing=average;}});
+    setState((){for(final node in group){node.spacing=average;}_syncActivePage();});
   }
 
   void _matchSelectedWidths(){
@@ -1901,7 +1901,7 @@ class MainActivity : ComponentActivity() {
     final width=group.map((node)=>node.width).reduce((a,b)=>a>b?a:b);
     if(group.every((node)=>node.width==width))return;
     _snapshot();
-    setState((){for(final node in group){node.width=width;}});
+    setState((){for(final node in group){node.width=width;}_syncActivePage();});
   }
 
   void _matchSelectedHeights(){
@@ -1910,7 +1910,7 @@ class MainActivity : ComponentActivity() {
     final height=group.map((node)=>node.height>0?node.height:(node.kind=='image'?160.0:64.0)).reduce((a,b)=>a>b?a:b);
     if(group.every((node)=>node.height==height))return;
     _snapshot();
-    setState((){for(final node in group){node.height=height;}});
+    setState((){for(final node in group){node.height=height;}_syncActivePage();});
   }
 
   void _deleteSelectedGroup(){
@@ -1921,6 +1921,7 @@ class MainActivity : ComponentActivity() {
       nodes.removeWhere((node)=>ids.contains(node.id));
       selectedIds.clear();
       selectedId=nodes.isEmpty?null:nodes.first.id;
+      _syncActivePage();
     });
   }
 
@@ -1950,6 +1951,7 @@ class MainActivity : ComponentActivity() {
     _snapshot();
     setState((){
       nodes..clear()..addAll(reordered);
+      _syncActivePage();
     });
   }
 
