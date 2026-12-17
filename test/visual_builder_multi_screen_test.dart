@@ -9,9 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
-  // Resolve the nearest scrollable from the target itself. ReorderableListView
-  // owns its Scrollable internally, so a descendant lookup on its public key
-  // is not stable across Flutter framework versions.
+  // ReorderableListView lazily builds off-screen children. ensureVisible cannot
+  // resolve an element that has not been built yet, so advance the canvas until
+  // the target enters the sliver's cache, then reveal it precisely.
+  final canvas=find.byKey(const ValueKey('visual_builder_canvas_nodes'));
+  for(var attempt=0;attempt<24&&target.evaluate().isEmpty;attempt++){
+    await tester.drag(canvas,const Offset(0,-320));
+    await tester.pumpAndSettle();
+  }
+  expect(target,findsOneWidget,reason:'Canvas item should be built after scrolling the phone preview.');
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();
 }
