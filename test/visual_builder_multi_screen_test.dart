@@ -11,10 +11,7 @@ import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
   // Drag the visible phone canvas itself; the list's internal Scrollable is
   // created by ReorderableListView and is not a stable public test anchor.
-  final phoneCanvas=find.byKey(const ValueKey('visual_builder_phone_canvas'));
-  final canvas=phoneCanvas.evaluate().isNotEmpty
-      ?phoneCanvas
-      :find.byKey(const ValueKey('visual_builder_canvas_nodes'));
+  final canvas=find.byKey(const ValueKey('visual_builder_canvas_surface'));
   await tester.dragUntilVisible(
     target,
     canvas,
@@ -742,7 +739,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
       await tester.pumpAndSettle();
-      await tester.drag(find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي')), const Offset(1000, 0));
+      final headingHeightSlider=tester.getRect(find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي')));
+      await tester.tapAt(Offset(headingHeightSlider.right-4,headingHeightSlider.center.dy));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
@@ -752,7 +750,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
       await tester.pumpAndSettle();
-      await tester.drag(find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي')), const Offset(-1000, 0));
+      final buttonHeightSlider=tester.getRect(find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي')));
+      await tester.tapAt(Offset(buttonHeightSlider.left+4,buttonHeightSlider.center.dy));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
