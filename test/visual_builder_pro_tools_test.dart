@@ -235,7 +235,11 @@ void main() {
     expect(find.textContaining('نعم 2 / لا 0'), findsOneWidget);
 
     final editYes = find.byTooltip('تعديل إجراء فرع نعم');
-    await tester.ensureVisible(editYes);
+    await tester.scrollUntilVisible(
+      editYes,
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
     await tester.tap(editYes);
     await tester.pumpAndSettle();
