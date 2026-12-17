@@ -946,10 +946,9 @@ void main() {
 
     await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
-    final result = await exported;
-    expect(result, isNotNull);
-    expect(RegExp(r'class VisualScreen\d+').allMatches(result!.source).length, 3);
-    expect(result.source, contains('Navigator.of(context).push'));
+    expect(exported, isNotNull);
+    expect(RegExp(r'class VisualScreen\d+').allMatches(exported!.source).length, 3);
+    expect(exported!.source, contains('Navigator.of(context).push'));
     expect(exported!.source, contains('المنتجات'));
     expect(exported!.source, contains('حسابي'));
     expect(tester.takeException(), isNull);
