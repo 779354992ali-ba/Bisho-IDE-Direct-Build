@@ -1877,7 +1877,7 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-  List<_Node> get _selectedGroup=>nodes.where((node)=>selectedIds.contains(node.id)).toList();
+  List<_Node> get _selectedGroup=>_walkNodes(nodes).where((node)=>selectedIds.contains(node.id)).toList();
 
   void _alignSelected(String alignment){
     final group=_selectedGroup;
@@ -1905,12 +1905,16 @@ class MainActivity : ComponentActivity() {
   }
 
   void _matchSelectedHeights(){
-    final group=_selectedGroup;
+    final ids=selectedIds.toSet();
+    final group=_walkNodes(nodes).where((node)=>ids.contains(node.id)).toList();
     if(group.length<2)return;
     final height=group.map((node)=>node.height>0?node.height:(node.kind=='image'?160.0:64.0)).reduce((a,b)=>a>b?a:b);
     if(group.every((node)=>node.height==height))return;
     _snapshot();
-    setState((){for(final node in group){node.height=height;}_syncActivePage();});
+    setState((){
+      for(final node in _walkNodes(nodes)){if(ids.contains(node.id))node.height=height;}
+      _syncActivePage();
+    });
   }
 
   void _deleteSelectedGroup(){
@@ -2091,7 +2095,7 @@ class MainActivity : ComponentActivity() {
         onDoubleTap:()=>_editInlineText(n),
         onTap:()=>_selectNode(n),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          if(active)_canvasContextPill(n),
+          if(active&&root)_canvasContextPill(n),
           Container(
             margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
             padding:EdgeInsets.all(active?3:1),
@@ -2453,7 +2457,12 @@ class MainActivity : ComponentActivity() {
       'nodes':nodes.map((n)=>n.toJson()).toList(),
       'variables':variables.map((item)=>item.toJson()).toList(),
     }));
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ التصميم محلياً على الجهاز.')));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content:Text('تم حفظ التصميم محلياً على الجهاز.'),
+      behavior:SnackBarBehavior.floating,
+      margin:EdgeInsets.fromLTRB(12,0,12,64),
+      duration:Duration(seconds:2),
+    ));
   }
 
   Future<void> _loadDesign() async {
@@ -2629,7 +2638,7 @@ class MainActivity : ComponentActivity() {
         useSafeArea:true,
         barrierColor:Colors.black54,
         builder:(sheetContext)=>SizedBox(
-          height:(screenHeight*0.84).clamp(320.0,screenHeight),
+          height:(screenHeight*0.78).clamp(300.0,(screenHeight-40).clamp(300.0,screenHeight)),
           child:Padding(
             padding:const EdgeInsets.fromLTRB(10,8,10,10),
             child:Column(children:[
