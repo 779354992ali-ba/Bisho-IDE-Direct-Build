@@ -9,15 +9,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
-  // Drag the visible phone canvas itself; the list's internal Scrollable is
-  // created by ReorderableListView and is not a stable public test anchor.
-  final canvas=find.byKey(const ValueKey('visual_builder_canvas_surface'));
-  await tester.dragUntilVisible(
-    target,
-    canvas,
-    const Offset(0,-260),
-    maxIteration:32,
-  );
+  await tester.pumpAndSettle();
+  if(target.evaluate().isEmpty){
+    final list=find.byKey(const ValueKey('visual_builder_canvas_nodes'));
+    expect(list,findsOneWidget,reason:'The active phone canvas must expose its node list.');
+    // ReorderableListView eagerly caches the small visual tree. Drag its own
+    // keyed surface only when the requested node has not entered the cache.
+    for(var attempt=0;attempt<12&&target.evaluate().isEmpty;attempt++){
+      await tester.drag(list,const Offset(0,-240));
+      await tester.pumpAndSettle();
+    }
+  }
+  expect(target,findsOneWidget,reason:'The requested node must be present in the active screen tree.');
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();
 }
@@ -739,9 +742,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
       await tester.pumpAndSettle();
-      final headingHeightSlider=tester.getRect(find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي')));
-      await tester.tapAt(Offset(headingHeightSlider.right-4,headingHeightSlider.center.dy));
+      final headingSliderFinder=find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي'));
+      final headingHeightSlider=tester.getRect(headingSliderFinder);
+      await tester.dragFrom(
+        Offset(headingHeightSlider.left+26,headingHeightSlider.center.dy),
+        Offset(headingHeightSlider.width-42,0),
+      );
       await tester.pumpAndSettle();
+      expect(find.text('320'),findsOneWidget,reason:'Heading height slider must reach its configured maximum.');
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
 
@@ -750,9 +758,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
       await tester.pumpAndSettle();
-      final buttonHeightSlider=tester.getRect(find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي')));
-      await tester.tapAt(Offset(buttonHeightSlider.left+4,buttonHeightSlider.center.dy));
-      await tester.pumpAndSettle();
+      // Keep the second node at its default height; group matching must
+      // propagate the larger, explicitly configured heading height to it.
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
 
