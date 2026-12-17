@@ -606,7 +606,6 @@ void main() {
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
-    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
 
