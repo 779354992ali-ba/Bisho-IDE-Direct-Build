@@ -877,34 +877,110 @@ class MainActivity : ComponentActivity() {
     4=>'Sources/VisualApp/Resources/Cairo.ttf',
     _=>'app/src/main/res/font/cairo.ttf',
   };
-  bool _isValidVisualIdentifier(String? value)=>RegExp(r'^[A-Za-z_][A-Za-z0-9_]*    for(final block in blocks){
-      final type=block['type']?.toString()??'';
-      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
-      if((type=='break'||type=='continue')&&loopDepth==0)return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
-      if(eventName=='onDispose'&&const {'await','showMessage'}.contains(type))return 'كتل الانتظار والرسائل غير مسموحة أثناء إغلاق الشاشة.';
-      if(type=='ifElse'&&inputs['condition']==null)return 'كتلة If تحتاج شرطاً صالحاً.';
-      if(type=='setVariable'&&!_isValidVisualIdentifier(inputs['name']?.toString()))return 'اسم المتغير غير صالح؛ استخدم أحرفاً إنجليزية وأرقاماً وشرطة سفلية.';
-      if(type=='forEach'&&!_isValidVisualIdentifier(inputs['item']?.toString()))return 'اسم متغير ForEach غير صالح.';
-      if(type=='tryCatch'&&!_isValidVisualIdentifier(inputs['errorVariable']?.toString()))return 'اسم متغير الخطأ غير صالح.';
-      if(type=='for'&&((inputs['condition']?.toString().trim().isEmpty??true)||(inputs['initializer']?.toString().trim().isEmpty??true)||(inputs['update']?.toString().trim().isEmpty??true)))return 'حلقة For تحتاج التهيئة والشرط والتحديث.';
-      if(type=='while'&&inputs['condition']==null)return 'حلقة While تحتاج شرطاً صالحاً.';
-      if(type=='forEach'&&(inputs['iterable']?.toString().trim().isEmpty??true))return 'حلقة ForEach تحتاج قائمة أو تعبير Iterable.';
-      if(type=='loop'){final count=int.tryParse(inputs['count']?.toString()??'');if(count==null||count<0||count>10000)return 'عدد تكرارات الحلقة يجب أن يكون بين 0 و10000.';}
-      if(type=='await'&&(inputs['expression']?.toString().trim().isEmpty??true))return 'كتلة Await تحتاج تعبيراً قابلاً للانتظار.';
-      if(type=='callFunction'&&(inputs['expression']?.toString().trim().isEmpty??true))return 'كتلة استدعاء الدالة تحتاج تعبيراً صالحاً.';
-      final nestedDepth=loopDepth+(const {'for','while','forEach','loop'}.contains(type)?1:0);
-      final children=_mutableEventList(block,'children');
-      final childError=_validateEventTree(children,loopDepth:nestedDepth,eventName:eventName);
-      if(childError!=null)return childError;
-      for(final branch in _mutableEventList(block,'elseIf')){
-        if(branch['condition']==null)return 'فرع Else If يحتاج شرطاً صالحاً.';
-        final error=_validateEventTree(_mutableEventList(branch,'children'),loopDepth:loopDepth,eventName:eventName);
-        if(error!=null)return error;
+  bool _isValidVisualIdentifier(String? value) =>
+      value != null && RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(value.trim());
+
+  String? _validateEventTree(
+    List<Map<String, dynamic>> blocks, {
+    int loopDepth = 0,
+    required String eventName,
+  }) {
+    for (final block in blocks) {
+      final type = block['type']?.toString() ?? '';
+      final inputs = Map<String, dynamic>.from(
+        (block['inputs'] as Map?) ?? const {},
+      );
+      if (!const {
+        'showMessage', 'setVariable', 'ifElse', 'for', 'while', 'forEach',
+        'loop', 'await', 'tryCatch', 'callFunction', 'break', 'continue',
+      }.contains(type)) {
+        return 'نوع كتلة غير مدعوم: $type';
       }
-      final elseError=_validateEventTree(_mutableEventList(block,'elseBlocks'),loopDepth:loopDepth,eventName:eventName);
-      if(elseError!=null)return elseError;
-      final catchError=_validateEventTree(_mutableEventList(block,'catchBlocks'),loopDepth:loopDepth,eventName:eventName);
-      if(catchError!=null)return catchError;
+      if ((type == 'break' || type == 'continue') && loopDepth == 0) {
+        return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
+      }
+      if (eventName == 'onDispose' &&
+          const {'await', 'showMessage'}.contains(type)) {
+        return 'كتل الانتظار والرسائل غير مسموحة أثناء إغلاق الشاشة.';
+      }
+      if (type == 'ifElse' &&
+          (inputs['condition'] == null ||
+              _visualConditionExpression(inputs['condition']).trim().isEmpty)) {
+        return 'كتلة If تحتاج شرطاً صالحاً.';
+      }
+      if (type == 'setVariable' &&
+          !_isValidVisualIdentifier(inputs['name']?.toString())) {
+        return 'اسم المتغير غير صالح؛ استخدم أحرفاً إنجليزية وأرقاماً وشرطة سفلية.';
+      }
+      if (type == 'forEach' &&
+          !_isValidVisualIdentifier(inputs['item']?.toString())) {
+        return 'اسم متغير ForEach غير صالح.';
+      }
+      if (type == 'tryCatch' &&
+          !_isValidVisualIdentifier(inputs['errorVariable']?.toString())) {
+        return 'اسم متغير الخطأ غير صالح.';
+      }
+      if (type == 'for' &&
+          ((inputs['condition']?.toString().trim().isEmpty ?? true) ||
+              (inputs['initializer']?.toString().trim().isEmpty ?? true) ||
+              (inputs['update']?.toString().trim().isEmpty ?? true))) {
+        return 'حلقة For تحتاج التهيئة والشرط والتحديث.';
+      }
+      if (type == 'while' &&
+          (inputs['condition'] == null ||
+              _visualConditionExpression(inputs['condition']).trim().isEmpty)) {
+        return 'حلقة While تحتاج شرطاً صالحاً.';
+      }
+      if (type == 'forEach' &&
+          (inputs['iterable']?.toString().trim().isEmpty ?? true)) {
+        return 'حلقة ForEach تحتاج قائمة أو تعبير Iterable.';
+      }
+      if (type == 'loop') {
+        final count = int.tryParse(inputs['count']?.toString() ?? '');
+        if (count == null || count < 0 || count > 10000) {
+          return 'عدد تكرارات الحلقة يجب أن يكون بين 0 و10000.';
+        }
+      }
+      if (type == 'await' &&
+          (inputs['expression']?.toString().trim().isEmpty ?? true)) {
+        return 'كتلة Await تحتاج تعبيراً قابلاً للانتظار.';
+      }
+      if (type == 'callFunction' &&
+          (inputs['expression']?.toString().trim().isEmpty ?? true)) {
+        return 'كتلة استدعاء الدالة تحتاج تعبيراً صالحاً.';
+      }
+      final nestedDepth = loopDepth +
+          (const {'for', 'while', 'forEach', 'loop'}.contains(type) ? 1 : 0);
+      final childError = _validateEventTree(
+        _mutableEventList(block, 'children'),
+        loopDepth: nestedDepth,
+        eventName: eventName,
+      );
+      if (childError != null) return childError;
+      for (final branch in _mutableEventList(block, 'elseIf')) {
+        if (branch['condition'] == null ||
+            _visualConditionExpression(branch['condition']).trim().isEmpty) {
+          return 'فرع Else If يحتاج شرطاً صالحاً.';
+        }
+        final error = _validateEventTree(
+          _mutableEventList(branch, 'children'),
+          loopDepth: loopDepth,
+          eventName: eventName,
+        );
+        if (error != null) return error;
+      }
+      final elseError = _validateEventTree(
+        _mutableEventList(block, 'elseBlocks'),
+        loopDepth: loopDepth,
+        eventName: eventName,
+      );
+      if (elseError != null) return elseError;
+      final catchError = _validateEventTree(
+        _mutableEventList(block, 'catchBlocks'),
+        loopDepth: loopDepth,
+        eventName: eventName,
+      );
+      if (catchError != null) return catchError;
     }
     return null;
   }
@@ -1308,7 +1384,8 @@ class MainActivity : ComponentActivity() {
         if(!mounted||name==null||name.trim().isEmpty)return null;
         final expression=await ask('قيمة المتغير','0','تعبير Dart');
         if(!mounted||expression==null)return null;
-        inputs..['name']=name.trim()..['expression']=expression;
+        inputs['name']=name.trim();
+        inputs['expression']=expression;
         break;
       case 'ifElse':
       case 'while':
@@ -1323,14 +1400,17 @@ class MainActivity : ComponentActivity() {
         if(!mounted||condition==null||condition.trim().isEmpty)return null;
         final update=await ask('تحديث حلقة For','i++','تعبير التحديث');
         if(!mounted||update==null||update.trim().isEmpty)return null;
-        inputs..['initializer']=initializer..['condition']=condition..['update']=update;
+        inputs['initializer']=initializer;
+        inputs['condition']=condition;
+        inputs['update']=update;
         break;
       case 'forEach':
         final item=await ask('متغير العنصر','item','اسم المتغير');
         if(!mounted||item==null||item.trim().isEmpty)return null;
         final iterable=await ask('القائمة','items','تعبير Iterable');
         if(!mounted||iterable==null||iterable.trim().isEmpty)return null;
-        inputs..['item']=item.trim()..['iterable']=iterable;
+        inputs['item']=item.trim();
+        inputs['iterable']=iterable;
         break;
       case 'loop':
         final raw=await ask('عدد التكرارات','3','عدد صحيح من 0 إلى 10000');
@@ -1408,7 +1488,8 @@ class MainActivity : ComponentActivity() {
         if(!mounted||name==null||name.trim().isEmpty)return;
         final expression=await ask('قيمة المتغير','expression','0');
         if(!mounted||expression==null)return;
-        updated..['name']=name.trim()..['expression']=expression;
+        updated['name']=name.trim();
+        updated['expression']=expression;
         break;
       case 'ifElse':
       case 'while':
@@ -1423,14 +1504,17 @@ class MainActivity : ComponentActivity() {
         if(!mounted||condition==null||condition.trim().isEmpty)return;
         final update=await ask('تحديث حلقة For','update','i++');
         if(!mounted||update==null||update.trim().isEmpty)return;
-        updated..['initializer']=initializer..['condition']=condition..['update']=update;
+        updated['initializer']=initializer;
+        updated['condition']=condition;
+        updated['update']=update;
         break;
       case 'forEach':
         final item=await ask('متغير العنصر','item','item');
         if(!mounted||item==null||item.trim().isEmpty)return;
         final iterable=await ask('القائمة','iterable','items');
         if(!mounted||iterable==null||iterable.trim().isEmpty)return;
-        updated..['item']=item.trim()..['iterable']=iterable;
+        updated['item']=item.trim();
+        updated['iterable']=iterable;
         break;
       case 'loop':
         final raw=await ask('عدد التكرارات','count','3');
