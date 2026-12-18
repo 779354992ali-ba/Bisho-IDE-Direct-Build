@@ -136,6 +136,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   static const bg=Color(0xFF0B1120), panel=Color(0xFF151F32), cyan=Color(0xFF0066FF), violet=Color(0xFF0066FF);
   final nodes=< _Node >[];
   final ScrollController _canvasScrollController=ScrollController();
+  final ScrollController _eventEditorScrollController=ScrollController();
   final pages=< _BuilderPage>[];
   int nextPageId=1, activePageId=1;
   final undoStack=<_BuilderSnapshot>[], redoStack=<_BuilderSnapshot>[];
@@ -185,6 +186,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   @override void dispose(){
     _sourceSyncTimer?.cancel();
     _canvasScrollController.dispose();
+    _eventEditorScrollController.dispose();
     super.dispose();}
 
   @override
@@ -3457,9 +3459,24 @@ class MainActivity : ComponentActivity() {
       Future<void> addBlock(String type)=>_addVisualBlock(
         editorNode,type,
         eventName:_activeEventName,
-        onCommitted:()=>refresh((){}),
+        onCommitted:(){
+          refresh((){});
+          // Newly committed blocks are rendered after the tool palette. Move
+          // the event editor to that section so branch controls are immediately
+          // visible and do not remain lazily unbuilt below the viewport.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if(!_eventEditorScrollController.hasClients)return;
+            _eventEditorScrollController.animateTo(
+              _eventEditorScrollController.position.maxScrollExtent,
+              duration:const Duration(milliseconds:180),
+              curve:Curves.easeOutCubic,
+            );
+          });
+        },
       );
       return ListView(
+    key:const ValueKey('visual_builder_event_editor_list'),
+    controller:_eventEditorScrollController,
     padding:const EdgeInsets.all(8),
     children:[
       Row(children:[const Expanded(child:Text('الحدث المستهدف',style:TextStyle(color:cyan,fontWeight:FontWeight.w800))),OutlinedButton.icon(onPressed:_showVariablesManager,icon:const Icon(Icons.data_object,size:15),label:const Text('المتغيرات والحالة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:7,vertical:3)))]),
