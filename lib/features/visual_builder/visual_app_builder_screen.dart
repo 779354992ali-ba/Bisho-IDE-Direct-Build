@@ -1985,7 +1985,7 @@ class MainActivity : ComponentActivity() {
           final name=inputs['name']?.toString()??'savedValue';
           out.writeln('${indent}{');
           out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
-          out.writeln("${indent}  $name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
+          out.writeln("${indent}  this.$name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
           out.writeln("${indent}  _visualState['$name'] = $name;");
           out.writeln('${indent}}');
           break;
@@ -1993,7 +1993,7 @@ class MainActivity : ComponentActivity() {
           final name=inputs['name']?.toString()??'value';
           final expression=inputs['expression']?.toString()??'null';
           // Evaluate user expressions once; side effects must not run twice.
-          out.writeln('${indent}$name = $expression;');
+          out.writeln('${indent}this.$name = $expression;');
           out.writeln("${indent}_visualState['$name'] = $name;");
           break;
         case 'callFunction':
