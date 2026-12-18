@@ -102,10 +102,16 @@ void main() {
     await tester.pumpAndSettle();
     await _enterVisualValue(tester, 'فرع Else If');
 
+    final editElseIfAction = find.byTooltip('تعديل إجراء Else If').first;
+    await tester.ensureVisible(editElseIfAction);
+    await tester.tap(editElseIfAction);
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'تحديث فرع Else If');
+
     await _openCodePreview(tester);
     expect(find.textContaining('if (true)'), findsOneWidget);
     expect(find.textContaining('else if (isAdmin)'), findsOneWidget);
-    expect(find.textContaining('فرع Else If'), findsOneWidget);
+    expect(find.textContaining('تحديث فرع Else If'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
