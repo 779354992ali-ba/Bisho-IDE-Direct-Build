@@ -586,10 +586,9 @@ $screenCode
         final action=page==null?'':' onclick="showScreen(${page.id})"';
         return '<button$action type="button" style="border:0;background:transparent;padding:8px 12px">${_esc(entry.value)}</button>';
       }).join('');
-      final rendered='<div style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;align-items:center;padding:8px;background:#F8FAFC;border-top:1px solid #E2E8F0">$items</nav></div>';
-      if(n.visibleVariable==null)return rendered;
-      final visible=_variableDefinition(pageVariables[n.visibleVariable])['initial']==true;
-      return visible==n.visibleWhen?rendered:'';
+      final visibility=n.visibleVariable==null?'':' data-visible-var="${n.visibleVariable}" data-page-id="$pageId" data-visible-when="${n.visibleWhen}"';
+      final hidden=n.visibleVariable!=null&&(_variableDefinition(pageVariables[n.visibleVariable])['initial']==true)!=n.visibleWhen?' hidden':'';
+      return '<div$visibility$hidden style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;align-items:center;padding:8px;background:#F8FAFC;border-top:1px solid #E2E8F0">$items</nav></div>';
     }
     String element;
     if(n.kind=='heading') element='<h1$textAttribute style="$common;font-size:${sz}px;color:$c;padding:${p}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$boundText</h1>';
@@ -718,7 +717,9 @@ export default function App() {
         final action=page==null?'':' @click="activeScreen = ${page.id}"';
         return '<button$action type="button" style="border:0;background:transparent;padding:8px 12px">${_esc(entry.value)}</button>';
       }).join('');
-      return '<div style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;background:#F8FAFC">$items</nav></div>';
+      final rendered='<div style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;background:#F8FAFC">$items</nav></div>';
+      if(n.visibleVariable==null)return rendered;
+      return '<div v-if="visualVars[$pageId].${n.visibleVariable} === ${n.visibleWhen}">$rendered</div>';
     }
     String element;
     if(n.kind=='heading') element='<h1 style="$common;font-size:${n.size}px;color:$color;padding:${padding}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</h1>';
