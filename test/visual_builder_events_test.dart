@@ -1556,4 +1556,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+
+  testWidgets('reusing a saved component refreshes its visual event identifiers', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'حدث المكوّن المحفوظ');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('حفظ كمكوّن قابل لإعادة الاستخدام'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'مكوّن الأحداث');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مكوّن الأحداث'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect('حدث المكوّن المحفوظ'.allMatches(exported!.source).length, 2);
+    expect(tester.takeException(), isNull);
+  });
+
 }
