@@ -595,10 +595,15 @@ $screenCode
     else if(n.kind=='button'){
       final action=n.actionTargetPageId==null?'':' onclick="showScreen(${n.actionTargetPageId})"';
       element='<button$action$textAttribute type="button" style="$common;background:$b;color:$c;border:0;border-radius:${r}px;padding:${p}px 20px;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$boundText</button>';
+    }else if(n.kind=='switch'){
+      final initial=_variableDefinition(pageVariables[n.controlVariable])['initial']==true;
+      element='<label style="$common;display:flex;align-items:center;gap:10px"><input type="checkbox" ${initial?'checked':''} onchange="setVisualVar($pageId, \'${n.controlVariable}\', this.checked)">$t</label>';
     }else if(n.kind=='image'){
       element='<img src="$t" alt="" style="$common;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${r}px">';
     }else if(n.kind=='card'){
       element='<article$textAttribute style="$common;padding:${p}px;border-radius:${r}px;background:$b;color:$c;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$boundText</article>';
+    }else if(n.kind=='switch'){
+      element='<label><input type="checkbox" v-model="visualVars[$pageId].${n.controlVariable}"> $t</label>';
     }else if(n.kind=='input'){
       element=n.textVariable==null?'<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">':'<input value="${_esc(_variableDefinition(pageVariables[n.textVariable])['initial']?.toString()??'')}" data-bind-input="${n.textVariable}" data-page-id="$pageId" oninput="setVisualVar($pageId, \'${n.textVariable}\', this.value)" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">';
     }else if(n.kind=='icon'){
@@ -657,6 +662,10 @@ $screenCode
         break;
       case 'card':
         child='<article style={{${common},fontSize:${n.size},background:"$background",color:"$color"}}>{${text}}</article>';
+        break;
+      case 'switch':
+        final initial=_variableDefinition(pageVariables[n.controlVariable])['initial']==true;
+        child='<label style={{display:"flex",alignItems:"center",gap:10}}><input type="checkbox" checked={visualVars[$pageId]?.${n.controlVariable} ?? $initial} onChange={event => setVisualVar($pageId, "${n.controlVariable}", event.target.checked)} /> ${jsonEncode(n.text)}</label>';
         break;
       case 'input':
         child=n.textVariable==null?'<input placeholder={${text}} style={{${common},border:"1px solid #CBD5E1"}} />':'<input value={visualVars[$pageId]?.${n.textVariable} ?? ${jsonEncode(_variableDefinition(pageVariables[n.textVariable])['initial']?.toString()??'')}} onChange={event => setVisualVar($pageId, "${n.textVariable}", event.target.value)} style={{${common},border:"1px solid #CBD5E1"}} />';
@@ -792,6 +801,9 @@ button,input{font:inherit}img{display:block}
             }else{
               element='AsyncImage(url: URL(string: "$t")) { phase in if let image = phase.image { image.resizable().scaledToFill() } else { ProgressView() } }.frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
             }
+            break;
+          case 'switch':
+            element='Toggle("$t", isOn: \\${n.controlVariable})';
             break;
           case 'input':
             element=n.textVariable==null?'TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)':'TextField("$t", text: \$${n.textVariable}).textFieldStyle(.roundedBorder)';
