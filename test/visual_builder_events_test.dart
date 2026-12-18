@@ -576,6 +576,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('all deferred legacy action types are preserved and block export', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    const deferredTypes = <String>[
+      'httpRequest', 'setText', 'setColor', 'pickFile', 'pickImage',
+      'playAudio', 'hiveSave', 'hiveRead', 'firebaseSignIn',
+      'firestoreWrite', 'firestoreRead',
+    ];
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final type in deferredTypes) {
+      final block = '{"id":"legacy-$type","type":"$type","inputs":{}}';
+      final draft =
+          '{"title":"مشروع قديم","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[$block]}}],"pages":[{"id":1,"title":"مشروع قديم","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[$block]}}]}]}';
+      await prefs.setString('bisho_visual_builder_draft', draft);
+
+      VisualBuilderExport? exported;
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(type),
+        home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+      ));
+      await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('توليد الكود'));
+      await tester.pumpAndSettle();
+
+      expect(exported, isNull, reason: '$type must never be silently dropped');
+      expect(find.textContaining('محفوظة من تصميم قديم'), findsOneWidget);
+      expect(prefs.getString('bisho_visual_builder_draft'), contains('legacy-$type'));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('unknown legacy callback names are preserved and block export', (tester) async {
     const draft =
         '{"title":"تصميم قديم","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onTap":[{"id":"legacy-tap-1","type":"showMessage","inputs":{"message":"لا تفقدني"}}]}}],"pages":[{"id":1,"title":"تصميم قديم","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onTap":[{"id":"legacy-tap-1","type":"showMessage","inputs":{"message":"لا تفقدني"}}]}}]}]}';
