@@ -1964,6 +1964,9 @@ class MainActivity : ComponentActivity() {
     ));
   }
   void _selectNode(_Node n){
+    // Gesture callbacks can be delivered while a route is being removed.
+    // Never read inherited widgets or call setState after disposal.
+    if(!mounted)return;
     setState((){selectedId=n.id;selectedIds.clear();});
     if(MediaQuery.sizeOf(context).height<430){
       showModalBottomSheet<void>(
@@ -2209,7 +2212,7 @@ class MainActivity : ComponentActivity() {
         onDoubleTap:()=>_editInlineText(n),
         onTap:()=>_selectNode(n),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          if(active&&root)_canvasContextPill(n),
+          if(active)_canvasContextPill(n),
           Container(
             margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
             padding:EdgeInsets.all(active?3:1),
