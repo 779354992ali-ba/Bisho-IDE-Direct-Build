@@ -1895,4 +1895,37 @@ void main() {
     expect(tester.takeException(),isNull);
   });
 
+
+  testWidgets('reusable custom components retain their required variable definitions and bindings', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft='{"title":"مكونات مرتبطة","target":0,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","variables":{"headline":{"type":"String","initial":"عنوان متغير"}},"nodes":[{"id":1,"kind":"heading","text":"عنوان افتراضي","textVariable":"headline"}]}]}';
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft',draft);
+    VisualBuilderExport? exported;
+    await openBuilder(tester,onExport:(value)=>exported=value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('حفظ كمكوّن قابل لإعادة الاستخدام'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last,'عنوان مرتبط');
+    await tester.tap(find.text('حفظ').last);
+    await tester.pumpAndSettle();
+
+    final savedWidgets=jsonDecode(prefs.getString('bisho_visual_builder_widgets')!) as List;
+    final widget=savedWidgets.first as Map<String,dynamic>;
+    expect(widget['variables'],contains('headline'));
+    await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عنوان مرتبط'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported,isNotNull);
+    expect('this.headline.toString()'.allMatches(exported!.source).length,2);
+    expect(exported!.source,contains("String headline = 'عنوان متغير';"));
+    expect(tester.takeException(),isNull);
+  });
+
 }
