@@ -2156,7 +2156,14 @@ class MainActivity : ComponentActivity() {
             final border=isHovering?const Color(0xFF2563EB):const Color(0xFF93C5FD);
             final child=n.kind=='row'
               ? SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:rendered))
-              : Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered);
+              : SingleChildScrollView(
+                  scrollDirection: Axis.vertical,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: rendered,
+                  ),
+                );
             return AnimatedContainer(
               duration:const Duration(milliseconds:120),
               constraints:const BoxConstraints(minHeight:64,minWidth:84),
