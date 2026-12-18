@@ -866,9 +866,9 @@ class MainActivity : ComponentActivity() {
       final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
       if((type=='break'||type=='continue')&&loopDepth==0)return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
       if(eventName=='onDispose'&&type=='await')return 'لا يمكن استخدام Await داخل حدث إغلاق الشاشة.';
-      if(type=='ifElse'&&(inputs['condition']?.toString().trim().isEmpty??true))return 'كتلة If تحتاج شرطاً صالحاً.';
+      if(type=='ifElse'&&inputs['condition']==null)return 'كتلة If تحتاج شرطاً صالحاً.';
       if(type=='for'&&((inputs['condition']?.toString().trim().isEmpty??true)||(inputs['initializer']?.toString().trim().isEmpty??true)||(inputs['update']?.toString().trim().isEmpty??true)))return 'حلقة For تحتاج التهيئة والشرط والتحديث.';
-      if((type=='while')&&(inputs['condition']?.toString().trim().isEmpty??true))return 'حلقة While تحتاج شرطاً صالحاً.';
+      if(type=='while'&&inputs['condition']==null)return 'حلقة While تحتاج شرطاً صالحاً.';
       final nestedDepth=loopDepth+(const {'for','while','forEach','loop'}.contains(type)?1:0);
       final children=_mutableEventList(block,'children');
       final childError=_validateEventTree(children,loopDepth:nestedDepth,eventName:eventName);
@@ -1214,6 +1214,59 @@ class MainActivity : ComponentActivity() {
     return converted;
   }
 
+  Future<Map<String,dynamic>?> _configureVisualCondition() async {
+    final kind=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('بناء شرط مرئي'),
+      children:const [
+        ('expression','تعبير منطقي مباشر'),
+        ('compare','مقارنة قيمتين'),
+        ('logical','شرط مركب AND / OR'),
+        ('literal','قيمة True / False'),
+      ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
+    ));
+    if(!mounted||kind==null)return null;
+    if(kind=='literal'){
+      final value=await showDialog<bool>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('قيمة الشرط'),
+        children:[
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,true),child:const Text('صحيح · true')),
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,false),child:const Text('خطأ · false')),
+        ],
+      ));
+      if(!mounted||value==null)return null;
+      return {'kind':'literal','value':value};
+    }
+    Future<String?> ask(String title,String initial,String label)=>_requestText(title:title,initialValue:initial,label:label,confirmLabel:'التالي');
+    if(kind=='expression'){
+      final value=await ask('التعبير المنطقي','isLoggedIn','تعبير Dart يُرجع bool');
+      if(!mounted||value==null||value.trim().isEmpty)return null;
+      return {'kind':'expression','value':value};
+    }
+    final left=await ask('الطرف الأول',kind=='compare'?'counter':'isLoggedIn','تعبير Dart');
+    if(!mounted||left==null||left.trim().isEmpty)return null;
+    final operators=kind=='compare'?const ['==','!=','>','<','>=','<=']:const ['&&','||'];
+    final operator=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      title:Text(kind=='compare'?'عامل المقارنة':'العامل المنطقي'),
+      children:operators.map((value)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,value),child:Text(value))).toList(),
+    ));
+    if(!mounted||operator==null)return null;
+    final right=await ask('الطرف الثاني',kind=='compare'?'0':'hasPermission','تعبير Dart');
+    if(!mounted||right==null||right.trim().isEmpty)return null;
+    return {'kind':kind,'left':left,'operator':operator,'right':right};
+  }
+
+  String _visualConditionExpression(dynamic raw) {
+    if(raw is! Map)return raw?.toString()??'false';
+    final condition=Map<String,dynamic>.from(raw);
+    switch(condition['kind']){
+      case 'literal':return condition['value']==true?'true':'false';
+      case 'compare':return '(${condition['left']??'0'} ${condition['operator']??'=='} ${condition['right']??'0'})';
+      case 'logical':return '(${condition['left']??'false'} ${condition['operator']=='||'?'||':'&&'} ${condition['right']??'false'})';
+      case 'expression':return condition['value']?.toString()??'false';
+      default:return 'false';
+    }
+  }
+
   Future<Map<String,dynamic>?> _configureVisualEventBlock(String type) async {
     final inputs=<String,dynamic>{};
     Future<String?> ask(String title,String initial,String label)=>_requestText(title:title,initialValue:initial,label:label,confirmLabel:'متابعة');
@@ -1232,8 +1285,8 @@ class MainActivity : ComponentActivity() {
         break;
       case 'ifElse':
       case 'while':
-        final condition=await ask('شرط التنفيذ','counter > 0','تعبير منطقي Dart');
-        if(!mounted||condition==null||condition.trim().isEmpty)return null;
+        final condition=await _configureVisualCondition();
+        if(!mounted||condition==null)return null;
         inputs['condition']=condition;
         break;
       case 'for':
@@ -1311,8 +1364,8 @@ class MainActivity : ComponentActivity() {
   }
 
   Future<void> _addElseIfBranch(_Node node,String eventName,Map<String,dynamic> parent) async {
-    final condition=await _requestText(title:'شرط Else If',initialValue:'hasPermission',label:'تعبير منطقي Dart',confirmLabel:'إضافة الفرع');
-    if(!mounted||condition==null||condition.trim().isEmpty)return;
+    final condition=await _configureVisualCondition();
+    if(!mounted||condition==null)return;
     _snapshot();
     final branches=(parent['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
     branches.add({'id':'elseif-${DateTime.now().microsecondsSinceEpoch}','condition':condition,'children':<Map<String,dynamic>>[]});
@@ -1441,13 +1494,13 @@ class MainActivity : ComponentActivity() {
           out.writeln("${indent}await ${inputs['expression']??'Future<void>.value()'};");
           break;
         case 'ifElse':
-          final condition=inputs['condition']?.toString()??'false';
+          final condition=_visualConditionExpression(inputs['condition']);
           out.writeln('${indent}if ($condition) {');
           out.write(_flutterEventStatements(children,indent:'$indent  '));
           final branches=(block['elseIf'] as List?)?.whereType<Map>().toList()??<Map>[];
           for(final rawBranch in branches){
             final branch=Map<String,dynamic>.from(rawBranch);
-            out.writeln("${indent}} else if (${branch['condition']??'false'}) {");
+            out.writeln("${indent}} else if (${_visualConditionExpression(branch['condition'])}) {");
             final branchChildren=(branch['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
             out.write(_flutterEventStatements(branchChildren,indent:'$indent  '));
           }
