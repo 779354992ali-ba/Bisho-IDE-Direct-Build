@@ -299,6 +299,29 @@ $screenCode
       element='<article style="$common;padding:${p}px;border-radius:${r}px;background:$b;color:$c;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</article>';
     }else if(n.kind=='input'){
       element='<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">';
+    }else if(n.kind=='outlined_button'){
+      final action=n.actionTargetPageId==null?'':' onclick="showScreen(${n.actionTargetPageId})"';
+      element='<button$action type="button" style="$common;background:transparent;color:$c;border:1px solid $b;border-radius:${r}px;padding:${p}px 20px">$t</button>';
+    }else if(n.kind=='text_area'){
+      element='<textarea placeholder="$t" rows="4" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px"></textarea>';
+    }else if(n.kind=='search'){
+      element='<input type="search" placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:999px">';
+    }else if(n.kind=='checkbox'||n.kind=='switch'){
+      final checked=n.checked?' checked':'';
+      element='<label style="$common;display:flex;align-items:center;gap:10px;color:$c"><input type="checkbox"$checked style="accent-color:$b">${t}</label>';
+    }else if(n.kind=='slider'){
+      element='<input type="range" min="0" max="100" value:${(n.value*100).round()}" style="$common;accent-color:$b">';
+    }else if(n.kind=='dropdown'){
+      final options=n.text.split('|').map(_esc).toList();
+      element='<select style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">${options.map((option)=>'<option>$option</option>').join()}</select>';
+    }else if(n.kind=='avatar'){
+      element='<img src="$t" alt="" style="width:${n.size*2}px;height:${n.size*2}px;border-radius:50%;object-fit:cover">';
+    }else if(n.kind=='progress'){
+      element='<progress max="1" value="${n.value.clamp(0.0,1.0)}" style="$common;accent-color:$b"></progress>';
+    }else if(n.kind=='badge'){
+      element='<span style="$common;display:inline-block;background:$b;color:$c;border-radius:999px;padding:5px 12px;font-size:${sz}px">$t</span>';
+    }else if(n.kind=='list_tile'){
+      element='<div style="$common;display:flex;align-items:center;gap:12px;padding:${p}px;border-bottom:1px solid #E2E8F0;color:$c"><span>●</span><span>$t</span></div>';
     }else if(n.kind=='icon'){
       element='<span style="$common;font-size:30px;color:$c">★</span>';
     }else if(n.kind=='divider'){
