@@ -1246,6 +1246,12 @@ class MainActivity : ComponentActivity() {
       'debugFillProperties','debugDescribeChildren','toDiagnosticsNode',
       'toStringShort','toStringDeep','toStringShallow','key','hashCode',
       'runtimeType','noSuchMethod','toString','_visualState','_',
+      // Cross-target language keywords used by generated SwiftUI/Compose/JS.
+      'self','Self','let','func','struct','protocol','private','public','internal',
+      'fileprivate','open','weak','unowned','inout','where','guard','defer','repeat',
+      'associatedtype','subscript','precedencegroup','nil','object','interface',
+      'package','typealias','val','fun','constructor','delegate','dynamic','field',
+      'file','param','property','receiver','setparam','when','companion',
     };
     // These identifiers are emitted by the visual code generator itself.
     // Reject them for user-defined fields and loop/catch locals to avoid
