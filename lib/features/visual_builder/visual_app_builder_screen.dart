@@ -932,6 +932,8 @@ $screenCode
               ? 'Image(bitmap = BitmapFactory.decodeByteArray(Base64.decode("${n.text.split(',').last}", Base64.DEFAULT), 0, Base64.decode("${n.text.split(',').last}", Base64.DEFAULT).size).asImageBitmap(), contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)'
               : 'AsyncImage(model = "$text", contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)';
             return wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { $image }');
+          case 'switch':
+            return wrap('            Row(modifier = $rowModifier, horizontalArrangement = Arrangement.SpaceBetween) { Text("$text"); Switch(checked = ${_composeVariableName(page.id,n.controlVariable!)}, onCheckedChange = { ${_composeVariableName(page.id,n.controlVariable!)} = it }) }');
           case 'input':
             return n.textVariable==null?wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, modifier = $common) }'):wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { OutlinedTextField(value = ${_composeVariableName(page.id,n.textVariable!)}, onValueChange = { ${_composeVariableName(page.id,n.textVariable!)} = it }, label = { Text("$text") }, modifier = $common) }');
           case 'divider':
