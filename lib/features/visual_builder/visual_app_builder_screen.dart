@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -292,7 +293,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
       case 'card':return "      Card(margin: EdgeInsets.zero, elevation: 0, color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text($dynamicText, style: TextStyle(fontSize: $sz, color: Color($dynamicColor), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(onChanged: ${_flutterInputCallback(n)}, decoration: InputDecoration(hintText: $dynamicText, border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
-      case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
+      case 'icon':return "      Icon(${_flutterIconExpression(n.text)}, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
       default:return '      const SizedBox(height: 18),';
@@ -1342,14 +1343,21 @@ class MainActivity : ComponentActivity() {
       ? <List<String>>[['heading','الملف الشخصي'],['image','https://picsum.photos/300/300'],['text','الاسم الكامل'],['text','نبذة قصيرة عن المستخدم'],['button','تعديل الملف']]
       : key=='products'
       ? <List<String>>[['heading','منتجاتنا'],['text','اكتشف المنتجات الأكثر طلباً'],['image','https://picsum.photos/640/360'],['card','اسم المنتج — السعر'],['button','أضف إلى السلة'],['card','منتج آخر — السعر']]
-      : key=='navigation'
-      ? <List<String>>[['heading','الرئيسية'],['text','محتوى الشاشة'],['divider',''],['nav','الرئيسية|بحث|حسابي']]
+      : key=='navigation'||key=='bottom_navigation'
+      ? <List<String>>[['heading','الرئيسية'],['text','محتوى الشاشة'],['divider',''],['nav','الرئيسية|بحث|إشعارات|حسابي']]
+      : key=='product_card'
+      ? <List<String>>[['image','https://picsum.photos/640/360'],['heading','اسم المنتج'],['text','وصف مختصر يوضح أهم مزايا المنتج'],['heading','49.99 ر.س'],['button','أضف إلى السلة']]
+      : key=='profile_header'
+      ? <List<String>>[['image','https://picsum.photos/240/240'],['heading','اسم المستخدم'],['text','نبذة قصيرة عن الملف الشخصي'],['nav','المنشورات|المتابعون|الإعدادات']]
       : <List<String>>[['heading','أنشئ شيئاً رائعاً'],['text','واجهة بسيطة لعرض فكرتك أو منتجك'],['image','https://picsum.photos/640/360'],['button','ابدأ الآن']];
     setState((){
       nodes..clear();
       for(final item in specs){nodes.add(_addModel(item[0],item[1]));}
       selectedId=nodes.isEmpty?null:nodes.first.id;
-      screenTitle=key=='login'?'تسجيل الدخول':key=='store'?'المتجر':key=='dashboard'?'لوحة التحكم':key=='profile'?'الملف الشخصي':key=='products'?'المنتجات':key=='navigation'?'التنقل السفلي':'الصفحة الرئيسية';
+      if(key=='product_card'&&nodes.length>=5){nodes[0].height=150;nodes[0].radius=16;nodes[1].size=21;nodes[3].color=0xFF0066FF;nodes[4].background=0xFF0066FF;}
+      if(key=='profile_header'&&nodes.length>=4){nodes[0].height=112;nodes[0].width=112;nodes[0].alignment='center';nodes[0].radius=56;nodes[1].size=23;nodes[1].alignment='center';nodes[2].alignment='center';}
+      if(key=='bottom_navigation'&&nodes.isNotEmpty){nodes.last.background=0xFFF8FAFC;}
+      screenTitle=key=='login'?'تسجيل الدخول':key=='store'?'المتجر':key=='dashboard'?'لوحة التحكم':key=='profile'||key=='profile_header'?'الملف الشخصي':key=='products'||key=='product_card'?'بطاقة المنتج':key=='navigation'||key=='bottom_navigation'?'التنقل السفلي':'الصفحة الرئيسية';
     });
     _syncActivePage();
   }
@@ -1377,7 +1385,7 @@ class MainActivity : ComponentActivity() {
 
   Widget _top()=>_panel(Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:5,children:[
     const Icon(Icons.dashboard_customize,color:cyan),const Text('المصمم المرئي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
-    PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan),onSelected:_applyTemplate,itemBuilder:(_)=>const [PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),PopupMenuItem(value:'store',child:Text('متجر إلكتروني')),PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم')),PopupMenuItem(value:'profile',child:Text('ملف شخصي')),PopupMenuItem(value:'products',child:Text('قائمة منتجات')),PopupMenuItem(value:'navigation',child:Text('تنقل سفلي')),PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متكامل · 3 شاشات')),PopupMenuItem(value:'app_dashboard',child:Text('تطبيق إدارة · 3 شاشات'))]),
+    PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'مكتبة المكونات والقوالب',icon:const Icon(Icons.widgets_outlined,color:cyan),onSelected:_applyTemplate,itemBuilder:(_)=>const [PopupMenuItem(value:'login',child:Text('مكوّن: نموذج تسجيل الدخول')),PopupMenuItem(value:'product_card',child:Text('مكوّن: بطاقة المنتج')),PopupMenuItem(value:'bottom_navigation',child:Text('مكوّن: شريط التنقل السفلي')),PopupMenuItem(value:'profile_header',child:Text('مكوّن: رأس الملف الشخصي')),PopupMenuDivider(),PopupMenuItem(value:'landing',child:Text('قالب: صفحة تعريفية')),PopupMenuItem(value:'store',child:Text('قالب: متجر إلكتروني')),PopupMenuItem(value:'dashboard',child:Text('قالب: لوحة تحكم')),PopupMenuItem(value:'profile',child:Text('قالب: ملف شخصي')),PopupMenuItem(value:'products',child:Text('قالب: قائمة منتجات')),PopupMenuItem(value:'navigation',child:Text('قالب: تنقل سفلي')),PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متكامل · 3 شاشات')),PopupMenuItem(value:'app_dashboard',child:Text('تطبيق إدارة · 3 شاشات'))]),
     DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue 3')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Jetpack Compose'))],onChanged:(v)=>setState(()=>target=v??target)),
     IconButton(tooltip:'استيراد صورة / لقطة شاشة',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
     IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
@@ -1390,6 +1398,61 @@ class MainActivity : ComponentActivity() {
     IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
     OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.code,size:16),label:const Text('توليد الكود'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:violet))),
   ]));
+  IconData _iconForNode(String name){
+    const material=<String,IconData>{
+      'star':Icons.star_rounded,'home':Icons.home_rounded,'person':Icons.person_rounded,
+      'search':Icons.search_rounded,'settings':Icons.settings_rounded,'favorite':Icons.favorite_rounded,
+      'shopping_cart':Icons.shopping_cart_rounded,'shopping_bag':Icons.shopping_bag_rounded,
+      'notifications':Icons.notifications_rounded,'mail':Icons.mail_rounded,'phone':Icons.phone_rounded,
+      'camera':Icons.camera_alt_rounded,'image':Icons.image_rounded,'menu':Icons.menu_rounded,
+      'add':Icons.add_rounded,'check':Icons.check_circle_rounded,'close':Icons.close_rounded,
+      'edit':Icons.edit_rounded,'delete':Icons.delete_outline_rounded,'share':Icons.share_rounded,
+      'download':Icons.download_rounded,'upload':Icons.upload_rounded,'calendar':Icons.calendar_month_rounded,
+      'location':Icons.location_on_rounded,'map':Icons.map_rounded,'lock':Icons.lock_rounded,
+      'visibility':Icons.visibility_rounded,'help':Icons.help_outline_rounded,'info':Icons.info_outline_rounded,
+      'dashboard':Icons.dashboard_rounded,'analytics':Icons.analytics_rounded,'payments':Icons.payments_rounded,
+      'language':Icons.language_rounded,'wifi':Icons.wifi_rounded,'cloud':Icons.cloud_rounded,
+      'play':Icons.play_arrow_rounded,'pause':Icons.pause_rounded,'arrow_back':Icons.arrow_back_rounded,
+      'arrow_forward':Icons.arrow_forward_rounded,'more':Icons.more_horiz_rounded,
+    };
+    const cupertino=<String,IconData>{
+      'cupertino_home':CupertinoIcons.home,'cupertino_person':CupertinoIcons.person,
+      'cupertino_search':CupertinoIcons.search,'cupertino_settings':CupertinoIcons.settings,
+      'cupertino_heart':CupertinoIcons.heart_fill,'cupertino_cart':CupertinoIcons.cart,
+      'cupertino_bell':CupertinoIcons.bell,'cupertino_mail':CupertinoIcons.mail,
+      'cupertino_camera':CupertinoIcons.camera,'cupertino_photo':CupertinoIcons.photo,
+      'cupertino_add':CupertinoIcons.add,'cupertino_check':CupertinoIcons.check_mark_circled,
+      'cupertino_close':CupertinoIcons.xmark,'cupertino_edit':CupertinoIcons.pencil,
+      'cupertino_trash':CupertinoIcons.trash,'cupertino_share':CupertinoIcons.share,
+      'cupertino_download':CupertinoIcons.down_arrow,'cupertino_location':CupertinoIcons.location,
+      'cupertino_lock':CupertinoIcons.lock,'cupertino_info':CupertinoIcons.info,
+    };
+    return material[name]??cupertino[name]??Icons.star_rounded;
+  }
+  String _flutterIconExpression(String name){
+    if(name.startsWith('cupertino_')){
+      final value=name.substring('cupertino_'.length);
+      const supported={'home':'home','person':'person','search':'search','settings':'settings','heart':'heart_fill','cart':'cart','bell':'bell','mail':'mail','camera':'camera','photo':'photo','add':'add','check':'check_mark_circled','close':'xmark','edit':'pencil','trash':'trash','share':'share','download':'down_arrow','location':'location','lock':'lock','info':'info'};
+      return "CupertinoIcons.${supported[value]??'home'}";
+    }
+    const names={'star':'star_rounded','home':'home_rounded','person':'person_rounded','search':'search_rounded','settings':'settings_rounded','favorite':'favorite_rounded','shopping_cart':'shopping_cart_rounded','shopping_bag':'shopping_bag_rounded','notifications':'notifications_rounded','mail':'mail_rounded','phone':'phone_rounded','camera':'camera_alt_rounded','image':'image_rounded','menu':'menu_rounded','add':'add_rounded','check':'check_circle_rounded','close':'close_rounded','edit':'edit_rounded','delete':'delete_outline_rounded','share':'share_rounded','download':'download_rounded','upload':'upload_rounded','calendar':'calendar_month_rounded','location':'location_on_rounded','map':'map_rounded','lock':'lock_rounded','visibility':'visibility_rounded','help':'help_outline_rounded','info':'info_outline_rounded','dashboard':'dashboard_rounded','analytics':'analytics_rounded','payments':'payments_rounded','language':'language_rounded','wifi':'wifi_rounded','cloud':'cloud_rounded','play':'play_arrow_rounded','pause':'pause_rounded','arrow_back':'arrow_back_rounded','arrow_forward':'arrow_forward_rounded','more':'more_horiz_rounded'};
+    return "Icons.${names[name]??'star_rounded'}";
+  }
+  Future<void> _pickVisualIcon() async {
+    const choices=<String>['star','home','person','search','settings','favorite','shopping_cart','shopping_bag','notifications','mail','phone','camera','image','menu','add','check','close','edit','delete','share','download','upload','calendar','location','map','lock','visibility','help','info','dashboard','analytics','payments','language','wifi','cloud','play','pause','arrow_back','arrow_forward','more','cupertino_home','cupertino_person','cupertino_search','cupertino_settings','cupertino_heart','cupertino_cart','cupertino_bell','cupertino_mail','cupertino_camera','cupertino_photo','cupertino_add','cupertino_check','cupertino_close','cupertino_edit','cupertino_trash','cupertino_share','cupertino_download','cupertino_location','cupertino_lock','cupertino_info'];
+    final search=TextEditingController();
+    final chosen=await showDialog<String>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,setDialogState){
+      final filtered=choices.where((name)=>name.toLowerCase().contains(search.text.toLowerCase())).toList();
+      return AlertDialog(title:const Text('اختيار أيقونة Material / Cupertino'),content:SizedBox(width:360,height:390,child:Column(children:[
+        TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'ابحث باسم الأيقونة...'),onChanged:(_)=>setDialogState((){})),
+        const SizedBox(height:8),Expanded(child:GridView.builder(gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,childAspectRatio:1.15),itemCount:filtered.length,itemBuilder:(_,index){final name=filtered[index];return InkWell(key:ValueKey('visual_icon_choice_$name'),onTap:()=>Navigator.pop(ctx,name),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(_iconForNode(name),color:cyan,size:25),Text(name,style:const TextStyle(fontSize:8),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis)]));})),
+      ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء'))]);
+    }));
+    search.dispose();
+    if(!mounted||chosen==null||selected==null)return;
+    _snapshot();
+    setState(()=>selected!.text=chosen);
+  }
   Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
@@ -1546,7 +1609,7 @@ class MainActivity : ComponentActivity() {
       case 'card':child=Container(decoration:BoxDecoration(color:Color(n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
       case 'nav':child=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
       case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
-      case 'icon':child=Icon(Icons.star,color:c,size:32);break;
+      case 'icon':child=Icon(_iconForNode(n.text),color:c,size:32);break;
       case 'divider':child=const Divider();break;
       default:child=const SizedBox(height:18);
     }
@@ -2340,7 +2403,7 @@ class MainActivity : ComponentActivity() {
   Widget _properties(){final n=selected;return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Row(children:[const Expanded(child:Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:17)),IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:17)),IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:18))]),
     if(n==null)const Expanded(child:Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11))))
-    else Expanded(child:ListView(children:[_groupTools(),_visualEventsPanel(n),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);},onEditingComplete:()=>_editingNodeId=null,onFieldSubmitted:(_)=>_editingNodeId=null),const SizedBox(height:8),_slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(n.kind=='button'||n.kind=='card')... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.background=v),n.background)]]))
+    else Expanded(child:ListView(children:[_groupTools(),_visualEventsPanel(n),if(n.kind=='icon')OutlinedButton.icon(onPressed:_pickVisualIcon,icon:const Icon(Icons.search,size:15),label:Text('اختيار أيقونة · ${n.text}')),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);},onEditingComplete:()=>_editingNodeId=null,onFieldSubmitted:(_)=>_editingNodeId=null),const SizedBox(height:8),_slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(n.kind=='button'||n.kind=='card')... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.background=v),n.background)]]))
   ]));}
   Future<void> _pickImage() async {
     final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
