@@ -236,4 +236,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('non-Flutter export refuses to silently drop visual events', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen(initialTarget: 1)));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('رسالة').last);
+    await tester.tap(find.text('رسالة').last);
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'حدث لا يجب فقدانه');
+
+    await _openCodePreview(tester);
+    expect(find.textContaining('Flutter فقط'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
