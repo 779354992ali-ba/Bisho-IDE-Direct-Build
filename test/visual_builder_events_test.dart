@@ -1289,7 +1289,6 @@ void main() {
 
   testWidgets('setText safely escapes quotes dollars and newlines in generated Dart', (tester) async {
     final prefs = await SharedPreferences.getInstance();
-    const targetText = "قيمة 'مهمة' \\$price\nالسطر الثاني";
     final button = <String, dynamic>{
       'id': 1,
       'kind': 'button',
@@ -1334,7 +1333,6 @@ void main() {
     expect(exported!.source, contains(r"قيمة \'مهمة\' \\$price\nالسطر الثاني"));
     expect(exported!.source, isNot(contains("قيمة 'مهمة' \\$price")));
     expect(tester.takeException(), isNull);
-    expect(targetText, contains('السطر الثاني'));
   });
 
   testWidgets('valid saved pages restore even when legacy root nodes are malformed', (tester) async {
