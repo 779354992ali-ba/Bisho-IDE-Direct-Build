@@ -1562,14 +1562,14 @@ class MainActivity : ComponentActivity() {
       builder:(dialogContext)=>SimpleDialog(
         title:const Text('القوالب المحفوظة'),
         children:saved.map((entry)=>SimpleDialogOption(
-          onPressed:()=>Navigator.pop(dialogContext,Map<String,dynamic>.from(entry as Map)),
+          onPressed:()=>Navigator.pop(dialogContext,Map<String,dynamic>.from(entry)),
           child:Text((entry as Map)['name']?.toString()??'قالب محفوظ'),
         )).toList(),
       ),
     );
     if(!mounted||choice==null)return;
     final restored=(choice['nodes'] as List<dynamic>)
-      .map((entry)=>_Node.fromJson(Map<String,dynamic>.from(entry as Map)))
+      .map((entry)=>_Node.fromJson(Map<String,dynamic>.from(entry)))
       .where((node)=>VisualComponentCatalog.byKind(node.kind)!=null)
       .toList();
     if(restored.isEmpty){
