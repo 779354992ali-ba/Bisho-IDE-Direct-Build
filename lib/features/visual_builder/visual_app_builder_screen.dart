@@ -963,8 +963,7 @@ class MainActivity : ComponentActivity() {
         return 'لا يمكن تنفيذ عمليات غير متزامنة أو عرض رسائل أو فتح روابط أو تحديث عناصر الواجهة أثناء إغلاق الشاشة.';
       }
       if (type == 'ifElse' &&
-          (inputs['condition'] == null ||
-              _visualConditionExpression(inputs['condition']).trim().isEmpty)) {
+          !_isValidVisualCondition(inputs['condition'])) {
         return 'كتلة If تحتاج شرطاً صالحاً.';
       }
       if (type == 'showDialog' &&
@@ -1034,8 +1033,7 @@ class MainActivity : ComponentActivity() {
         return 'حلقة For تحتاج التهيئة والشرط والتحديث.';
       }
       if (type == 'while' &&
-          (inputs['condition'] == null ||
-              _visualConditionExpression(inputs['condition']).trim().isEmpty)) {
+          !_isValidVisualCondition(inputs['condition'])) {
         return 'حلقة While تحتاج شرطاً صالحاً.';
       }
       if (type == 'forEach' &&
@@ -1066,8 +1064,7 @@ class MainActivity : ComponentActivity() {
       );
       if (childError != null) return childError;
       for (final branch in _mutableEventList(block, 'elseIf')) {
-        if (branch['condition'] == null ||
-            _visualConditionExpression(branch['condition']).trim().isEmpty) {
+        if (!_isValidVisualCondition(branch['condition'])) {
           return 'فرع Else If يحتاج شرطاً صالحاً.';
         }
         final error = _validateEventTree(
@@ -1471,6 +1468,28 @@ class MainActivity : ComponentActivity() {
     final right=await ask('الطرف الثاني',kind=='compare'?'0':'hasPermission','تعبير Dart');
     if(!mounted||right==null||right.trim().isEmpty)return null;
     return {'kind':kind,'left':left,'operator':selectedOperator,'right':right};
+  }
+
+  bool _isValidVisualCondition(dynamic raw) {
+    if(raw is String)return raw.trim().isNotEmpty;
+    if(raw is! Map)return false;
+    final condition=Map<String,dynamic>.from(raw);
+    switch(condition['kind']) {
+      case 'literal':
+        return condition['value'] is bool;
+      case 'expression':
+        return condition['value']?.toString().trim().isNotEmpty??false;
+      case 'compare':
+        return (condition['left']?.toString().trim().isNotEmpty??false) &&
+            const {'==','!=','>','<','>=','<='}.contains(condition['operator']) &&
+            (condition['right']?.toString().trim().isNotEmpty??false);
+      case 'logical':
+        return (condition['left']?.toString().trim().isNotEmpty??false) &&
+            const {'&&','||'}.contains(condition['operator']) &&
+            (condition['right']?.toString().trim().isNotEmpty??false);
+      default:
+        return false;
+    }
   }
 
   String _visualConditionExpression(dynamic raw) {
