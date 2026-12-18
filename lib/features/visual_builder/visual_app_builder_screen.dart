@@ -2920,10 +2920,9 @@ class MainActivity : ComponentActivity() {
     // The mobile editor lives in a modal route with its own subtree. Refresh
     // that route explicitly after committing so newly added blocks and their
     // branch controls appear immediately instead of waiting for a reopen.
-    _mobilePanelRevision?.value++;
     return true;
   }
-  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed',VoidCallback? onCommitted}) async {
+  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed'}) async {
     // Keep stable identifiers, not a mutable node reference, across dialogs.
     // The active page/tree can be rebuilt while the user configures a block.
     final nodeId=node.id;
@@ -3139,7 +3138,8 @@ class MainActivity : ComponentActivity() {
       eventName:targetEvent,
       block:block,
     );
-    if(committed)onCommitted?.call();
+    // _commitVisualBlock calls setState, which refreshes both the main editor
+    // and any open mobile panel through its ValueListenableBuilder.
   }
   Future<void> _editVisualBlock(_Node node,int index,{String eventName='onPressed'}) async {
     final blocks=_visualBlocks(node,eventName);
@@ -3422,17 +3422,12 @@ class MainActivity : ComponentActivity() {
     child: child,
   );
 
-  Widget _eventEditor(_Node node)=>StatefulBuilder(
-    // Recreate the editor state when its block list changes. The event editor
-    // is hosted in a modal route; relying only on the parent StateSetter can
-    // leave controls for newly committed branches stale in that route.
-    key:ValueKey('event-editor-${node.id}-$_activeEventName-${_visualBlocks(_findNodeById(node.id)??node,_activeEventName).length}'),
-    builder:(context,refresh){
-      // The bottom sheet may outlive the node instance captured when it opened.
-      // Resolve the latest node by its stable id whenever the editor rebuilds.
+  Widget _eventEditor(_Node node){
+      // The event panel can outlive the selected node instance captured when
+      // its bottom sheet opened. Resolve the live node on every panel rebuild.
       final editorNode=_findNodeById(node.id)??node;
       Future<void> addBlock(String type)=>_addVisualBlock(
-        editorNode,type,eventName:_activeEventName,onCommitted:()=>refresh((){}),
+        editorNode,type,eventName:_activeEventName,
       );
       return ListView(
     padding:const EdgeInsets.all(8),
@@ -3646,8 +3641,7 @@ class MainActivity : ComponentActivity() {
       ],
     ],
   );
-    },
-  );
+  }
 
 
   Widget _layerTree(){
