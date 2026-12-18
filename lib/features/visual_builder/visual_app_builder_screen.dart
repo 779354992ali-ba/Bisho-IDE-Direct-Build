@@ -310,7 +310,7 @@ $screenCode
       final checked=n.checked?' checked':'';
       element='<label style="$common;display:flex;align-items:center;gap:10px;color:$c"><input type="checkbox"$checked style="accent-color:$b">${t}</label>';
     }else if(n.kind=='slider'){
-      element='<input type="range" min="0" max="100" value:${(n.value*100).round()}" style="$common;accent-color:$b">';
+      element='<input type="range" min="0" max="100" value=${(n.value*100).round()}" style="$common;accent-color:$b">';
     }else if(n.kind=='dropdown'){
       final options=n.text.split('|').map(_esc).toList();
       element='<select style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">${options.map((option)=>'<option>$option</option>').join()}</select>';
@@ -1216,13 +1216,13 @@ class MainActivity : ComponentActivity() {
       case 'card':child=Container(width:double.infinity,padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:const Color(0xFFF1F5F9),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
       case 'nav':child=Container(padding:const EdgeInsets.all(10),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(children:n.text.split('|').map((label)=>Expanded(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.circle_outlined,color:c,size:17),Text(label,style:const TextStyle(fontSize:10,color:Color(0xFF334155)))]))).toList()));break;
       case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
-      case 'outlined_button':child: child=OutlinedButton(onPressed:(){if(n.actionTargetPageId!=null)_openPage(n.actionTargetPageId!);},child:Text(n.text));break;
+      case 'outlined_button':child=OutlinedButton(onPressed:(){if(n.actionTargetPageId!=null)_openPage(n.actionTargetPageId!);},child:Text(n.text));break;
       case 'text_area':child=TextField(enabled:false,maxLines:4,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
       case 'search':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,prefixIcon:const Icon(Icons.search),border:OutlineInputBorder(borderRadius:BorderRadius.circular(30))));break;
       case 'checkbox':child=CheckboxListTile(value:n.checked,onChanged:null,title:Text(n.text),contentPadding:EdgeInsets.zero);break;
       case 'switch':child=SwitchListTile(value:n.checked,onChanged:null,title:Text(n.text),contentPadding:EdgeInsets.zero);break;
       case 'slider':child=Slider(value:n.value.clamp(0.0,1.0),onChanged:null);break;
-      case 'dropdown':child: child=DropdownButton<String>(value:n.text.split('|').first,items:n.text.split('|').map((option)=>DropdownMenuItem(value:option,child:Text(option))).toList(),onChanged:null);break;
+      case 'dropdown':child=DropdownButton<String>(value:n.text.split('|').first,items:n.text.split('|').map((option)=>DropdownMenuItem(value:option,child:Text(option))).toList(),onChanged:null);break;
       case 'avatar':child=CircleAvatar(radius:n.size,backgroundImage:NetworkImage(n.text));break;
       case 'progress':child=LinearProgressIndicator(value:n.value,color:Color(n.background));break;
       case 'badge':child=Chip(label:Text(n.text),backgroundColor:Color(n.background),labelStyle:TextStyle(color:c));break;
