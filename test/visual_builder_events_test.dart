@@ -517,7 +517,7 @@ void main() {
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
-    expect(exported!.source, contains('await showDialog<void>'));
+    expect(exported!.source, contains('if (mounted) await showDialog<void>'));
     expect(exported!.source, contains('هل تريد حذف العنصر؟'));
     expect(exported!.source, contains("Text('حذف')"));
     expect(tester.takeException(), isNull);
