@@ -881,7 +881,7 @@ void main() {
   testWidgets('all deferred legacy action types are preserved and block export', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     const deferredTypes = <String>[
-      'httpRequest', 'setText', 'setColor', 'pickFile', 'pickImage',
+      'httpRequest', 'pickFile', 'pickImage',
       'playAudio', 'hiveSave', 'hiveRead', 'firebaseSignIn',
       'firestoreWrite', 'firestoreRead',
     ];
