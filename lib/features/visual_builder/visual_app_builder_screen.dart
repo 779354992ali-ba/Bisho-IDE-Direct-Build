@@ -364,9 +364,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       values..clear();
       for(final name in result.keys){values[name]=_variableInitial(name);}
       for(final node in nodes){
-        if(node.textVariable!=null&&!result.containsKey(node.textVariable))node.textVariable=null;
-        if(node.visibleVariable!=null&&!result.containsKey(node.visibleVariable))node.visibleVariable=null;
-        if(node.controlVariable!=null&&!result.containsKey(node.controlVariable))node.controlVariable=null;
+        if(node.textVariable!=null&&(!result.containsKey(node.textVariable)||_variableDefinition(result[node.textVariable])['type']!='String'))node.textVariable=null;
+        if(node.visibleVariable!=null&&(!result.containsKey(node.visibleVariable)||_variableDefinition(result[node.visibleVariable])['type']!='bool'))node.visibleVariable=null;
+        if(node.controlVariable!=null&&(!result.containsKey(node.controlVariable)||_variableDefinition(result[node.controlVariable])['type']!='bool'))node.controlVariable=null;
       }
     });
   }
