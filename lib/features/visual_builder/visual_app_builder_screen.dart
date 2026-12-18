@@ -1486,7 +1486,7 @@ class MainActivity : ComponentActivity() {
   }
 
   Future<_Node?> _chooseVisualTargetNode(String eventType) async {
-    final allowedKinds=eventType=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
+    final allowedKinds=eventType=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
     final candidates=nodes.where((node)=>allowedKinds.contains(node.kind)).toList();
     if(candidates.isEmpty)return null;
     return showDialog<_Node>(context:context,builder:(ctx)=>SimpleDialog(
