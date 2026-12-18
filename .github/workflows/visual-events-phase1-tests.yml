@@ -1,4 +1,4 @@
-name: Visual Designer Phase 1 Tests (No APK)
+name: Visual Designer Phase 1 + 2 Tests (No APK)
 
 on:
   workflow_dispatch:
@@ -34,5 +34,5 @@ jobs:
       - name: Analyze Visual Designer implementation and tests
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib/features/visual_builder/visual_app_builder_screen.dart test/visual_builder_events_test.dart
 
-      - name: Run Visual Designer Phase 1 event tests
+      - name: Run complete Visual Designer Phase 1 + 2 tests
         run: flutter test --no-pub --reporter expanded test/visual_builder_events_test.dart
