@@ -1894,6 +1894,8 @@ class MainActivity : ComponentActivity() {
     return "Icons.${names[name]??'star_rounded'}";
   }
   Future<void> _pickVisualIcon() async {
+    final selectedNodeId=selectedId;
+    if(selectedNodeId==null)return;
     const choices=<String>['star','home','person','search','settings','favorite','shopping_cart','shopping_bag','notifications','mail','phone','camera','image','menu','add','check','close','edit','delete','share','download','upload','calendar','location','map','lock','visibility','help','info','dashboard','analytics','payments','language','wifi','cloud','play','pause','arrow_back','arrow_forward','more','cupertino_home','cupertino_person','cupertino_search','cupertino_settings','cupertino_heart','cupertino_cart','cupertino_bell','cupertino_mail','cupertino_camera','cupertino_photo','cupertino_add','cupertino_check','cupertino_close','cupertino_edit','cupertino_trash','cupertino_share','cupertino_download','cupertino_location','cupertino_lock','cupertino_info'];
     final search=TextEditingController();
     final chosen=await showDialog<String>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,setDialogState){
@@ -1904,9 +1906,11 @@ class MainActivity : ComponentActivity() {
       ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء'))]);
     }));
     search.dispose();
-    if(!mounted||chosen==null||selected==null)return;
+    if(!mounted||chosen==null)return;
+    final selectedIndex=nodes.indexWhere((node)=>node.id==selectedNodeId);
+    if(selectedIndex<0)return;
     _snapshot();
-    setState(()=>selected!.text=chosen);
+    setState(()=>nodes[selectedIndex].text=chosen);
   }
   Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
   Widget _palette({bool horizontal=false}){
