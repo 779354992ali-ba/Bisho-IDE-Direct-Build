@@ -1074,13 +1074,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    const targets = <(int, String, String)>[
-      (0, 'Column(', "اكتب النص هنا"),
-      (1, 'flex-direction:column', "اكتب النص هنا"),
-      (2, 'flexDirection:"column"', "اكتب النص هنا"),
-      (3, 'flex-direction:column', "اكتب النص هنا"),
-      (4, 'VStack(', "اكتب النص هنا"),
-      (5, 'Column(', "اكتب النص هنا"),
+    const targets = <(int, String, String, String)>[
+      (0, 'Column(', "اكتب النص هنا", 'Center(child:'),
+      (1, 'flex-direction:column', "اكتب النص هنا", 'align-items:center'),
+      (2, 'flexDirection:"column"', "اكتب النص هنا", 'alignItems:"center"'),
+      (3, 'flex-direction:column', "اكتب النص هنا", 'align-items:center'),
+      (4, 'VStack(', "اكتب النص هنا", 'alignment: .center'),
+      (5, 'Column(', "اكتب النص هنا", 'Alignment.Center'),
     ];
 
     var selectedTarget = targets.first.$1;
@@ -1123,6 +1123,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('visual_builder_nested_choice_text')));
       await tester.pumpAndSettle();
 
+      // Wrap the newly inserted nested text to ensure wrapper nodes and their
+      // children survive every non-Flutter and native export generator.
+      await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('اكتب النص هنا').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('تغليف بـ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Center').last);
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('تصدير').last);
       await tester.pumpAndSettle();
       final result = await exported;
@@ -1132,6 +1143,7 @@ void main() {
       expect(result, isNotNull, reason: 'No export result for ${target.$1}');
       expect(result!.source, contains(target.$2), reason: 'Missing nested layout in ${target.$1}');
       expect(result.source, contains(target.$3), reason: 'Missing nested child in ${target.$1}');
+      expect(result.source, contains(target.$4), reason: 'Missing Center wrapper in ${target.$1}');
 
       // _export() already pops the pushed MaterialPageRoute after producing
       // the result. Do not pop again: that would remove the root test route
