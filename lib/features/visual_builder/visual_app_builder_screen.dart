@@ -326,8 +326,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           ..addAll(result);
       }
       final values=_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{});
-      values.removeWhere((name,_)=>!result.containsKey(name));
-      for(final name in result.keys){values.putIfAbsent(name,()=>_variableInitial(name));}
+      values..clear();
+      for(final name in result.keys){values[name]=_variableInitial(name);}
       for(final node in nodes){
         if(node.textVariable!=null&&!result.containsKey(node.textVariable))node.textVariable=null;
         if(node.visibleVariable!=null&&!result.containsKey(node.visibleVariable))node.visibleVariable=null;
@@ -406,6 +406,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     nodes..clear()..addAll(active.nodes.map((node)=>node.copy()));
     selectedId=snapshot.selectedId!=null&&nodes.any((node)=>node.id==snapshot.selectedId)?snapshot.selectedId:(nodes.isEmpty?null:nodes.first.id);
     selectedIds..clear()..addAll(snapshot.selectedIds.where((id)=>nodes.any((node)=>node.id==id)));
+    _previewValues[activePageId]=<String,dynamic>{};
   });
   void _undo(){
     if(undoStack.isEmpty)return;
@@ -1561,6 +1562,31 @@ class MainActivity : ComponentActivity() {
         if(!nodeIds.add(node.id)){
           return 'معرّف العنصر ${node.id} مكرر في الشاشة "${page.title}"; أصلح التكرار قبل التصدير حتى لا تتداخل أهداف الأحداث المرئية.';
         }
+        if(node.textVariable!=null){
+          final definition=page.variables[node.textVariable];
+          if(definition==null)return 'العنصر ${node.id} مرتبط بمتغير نصي غير موجود.';
+          if(_variableDefinition(definition)['type']!='String')return 'متغير النص للعنصر ${node.id} يجب أن يكون String.';
+          if(!const {'heading','text','button','card','input'}.contains(node.kind))return 'نوع العنصر ${node.kind} لا يدعم ربط النص.';
+        }
+        if(node.visibleVariable!=null){
+          final definition=page.variables[node.visibleVariable];
+          if(definition==null)return 'شرط ظهور العنصر ${node.id} يشير إلى متغير غير موجود.';
+          if(_variableDefinition(definition)['type']!='bool')return 'شرط ظهور العنصر ${node.id} يتطلب متغير bool.';
+        }
+        if(node.kind=='switch'){
+          final definition=page.variables[node.controlVariable];
+          if(definition==null||_variableDefinition(definition)['type']!='bool')return 'مفتاح التشغيل في العنصر ${node.id} يحتاج متغير bool صالحاً.';
+        }
+      }
+      for(final entry in page.variables.entries){
+        if(!_isValidVisualIdentifier(entry.key))return 'اسم المتغير "${entry.key}" غير صالح أو محجوز.';
+        final definition=_variableDefinition(entry.value);
+        final type=definition['type']?.toString()??'String';
+        if(!const {'String','int','double','bool'}.contains(type))return 'نوع المتغير "${entry.key}" غير مدعوم.';
+        final initial=definition['initial'];
+        if(type=='int'&&int.tryParse(initial?.toString()??'')==null)return 'القيمة الابتدائية للمتغير "${entry.key}" يجب أن تكون عدداً صحيحاً.';
+        if(type=='double'&&double.tryParse(initial?.toString()??'')==null)return 'القيمة الابتدائية للمتغير "${entry.key}" يجب أن تكون عدداً عشرياً.';
+        if(type=='bool'&&initial is! bool&&!const {'true','false'}.contains(initial?.toString().toLowerCase()))return 'القيمة الابتدائية للمتغير "${entry.key}" يجب أن تكون true أو false.';
       }
     }
     if(target!=0&&exportPages.expand((page)=>page.nodes).any((node)=>node.events.values.any((blocks)=>blocks.isNotEmpty)))return 'توليد الأحداث المرئية متاح حالياً لمشاريع Flutter فقط؛ اختر Flutter حتى لا تفقد منطق الأحداث.';
