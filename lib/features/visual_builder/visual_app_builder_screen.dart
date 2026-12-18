@@ -774,7 +774,7 @@ button,input{font:inherit}img{display:block}
             element='Text($textValue).font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color"))';
             break;
           case 'button':
-            element=n.actionTargetPageId==null?'Button(\($textValue)) {}.buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))':'NavigationLink(\($textValue), destination: VisualScreen${n.actionTargetPageId}()).buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+            element=n.actionTargetPageId==null?'Button($textValue) {}.buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))':'NavigationLink($textValue, destination: VisualScreen${n.actionTargetPageId}()).buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
             break;
           case 'image':
             if(n.text.startsWith('data:image/')){
