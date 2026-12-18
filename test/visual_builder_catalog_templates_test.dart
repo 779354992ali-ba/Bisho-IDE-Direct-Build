@@ -183,14 +183,14 @@ void main() {
     }
     expect(find.text('تشغيل الإشعارات'), findsWidgets);
     await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('visual_builder_canvas_node_45')),
+      find.byKey(const ValueKey('visual_builder_canvas_node_51')),
       280,
       scrollable: restoredCanvasScroll,
     );
     await tester.pumpAndSettle();
     expect(find.text('عنصر القائمة'), findsWidgets);
     await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('visual_builder_canvas_node_36')),
+      find.byKey(const ValueKey('visual_builder_canvas_node_42')),
       280,
       scrollable: restoredCanvasScroll,
     );
