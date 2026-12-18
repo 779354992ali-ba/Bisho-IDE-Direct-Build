@@ -123,6 +123,12 @@ void main() {
     await tester.pumpAndSettle();
     await _enterVisualValue(tester, 'failure');
 
+    final addTry = find.byTooltip('إضافة إجراء داخل Try');
+    await tester.ensureVisible(addTry);
+    await tester.tap(addTry);
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'داخل Try');
+
     final addCatch = find.byTooltip('إضافة إجراء إلى Catch');
     await tester.ensureVisible(addCatch);
     await tester.tap(addCatch);
@@ -138,6 +144,7 @@ void main() {
     expect(find.textContaining('try {'), findsOneWidget);
     expect(find.textContaining('catch (failure)'), findsOneWidget);
     expect(find.textContaining('await Future<void>.delayed'), findsOneWidget);
+    expect(find.textContaining('داخل Try'), findsOneWidget);
     expect(find.textContaining('حدث خطأ'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
