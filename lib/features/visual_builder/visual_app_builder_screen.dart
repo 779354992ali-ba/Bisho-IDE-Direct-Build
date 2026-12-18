@@ -2983,13 +2983,54 @@ class MainActivity : ComponentActivity() {
     try {
       final decoded=jsonDecode(raw);
       if(decoded is! List)return <Map<String,dynamic>>[];
-      return decoded.whereType<Map>().map((entry)=>Map<String,dynamic>.from(entry))
-        .where((entry)=>entry['name'] is String&&
-          (entry['name'] as String).trim().isNotEmpty&&
-          entry['nodes'] is List&&
-          (entry['nodes'] as List).isNotEmpty&&
-          (entry['nodes'] as List).length<=200)
-        .toList();
+      final valid=<Map<String,dynamic>>[];
+      const supportedKinds={'heading','text','button','card','input','image','icon','nav','divider','spacer','switch'};
+      for(final rawEntry in decoded) {
+        if(rawEntry is! Map)continue;
+        final entry=Map<String,dynamic>.from(rawEntry);
+        final name=entry['name'];
+        final rawNodes=entry['nodes'];
+        final rawVariables=entry['variables'];
+        if(name is! String||name.trim().isEmpty||rawNodes is! List||rawNodes.isEmpty||rawNodes.length>200)continue;
+        if(rawNodes.any((node)=>node is! Map||!supportedKinds.contains(node['kind'])))continue;
+        final variables=rawVariables is Map?Map<String,dynamic>.from(rawVariables):<String,dynamic>{};
+        var bindingsValid=true;
+        for(final rawNode in rawNodes) {
+          final node=Map<String,dynamic>.from(rawNode as Map);
+          for(final key in ['textVariable','visibleVariable','controlVariable']) {
+            final variable=node[key];
+            if(variable==null)continue;
+            if(variable is! String||!variables.containsKey(variable)||!_isValidVisualIdentifier(variable)) {
+              bindingsValid=false;
+              break;
+            }
+          }
+          if(!bindingsValid)break;
+          final textName=node['textVariable'];
+          if(textName!=null&&_variableDefinition(variables[textName])['type']!='String') {
+            bindingsValid=false;
+            break;
+          }
+          final visibleName=node['visibleVariable'];
+          if(visibleName!=null&&_variableDefinition(variables[visibleName])['type']!='bool') {
+            bindingsValid=false;
+            break;
+          }
+          final controlName=node['controlVariable'];
+          if(node['kind']=='switch'&&(controlName==null||_variableDefinition(variables[controlName])['type']!='bool')) {
+            bindingsValid=false;
+            break;
+          }
+          if(controlName!=null&&node['kind']!='switch') {
+            bindingsValid=false;
+            break;
+          }
+        }
+        if(!bindingsValid)continue;
+        entry['variables']=variables;
+        valid.add(entry);
+      }
+      return valid;
     } catch (_) {
       return <Map<String,dynamic>>[];
     }
