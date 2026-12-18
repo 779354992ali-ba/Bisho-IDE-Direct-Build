@@ -628,6 +628,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('setText target picker includes input fields', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    await tester.tap(find.text('حقل إدخال'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تغيير نص عنصر'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('input · أدخل النص هنا'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'أدخل بريدك الإلكتروني');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('تغيير نص عنصر'), findsOneWidget);
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("hintText: (_visualState['visual_text_4'] ?? 'أدخل النص هنا').toString()"));
+    expect(exported!.source, contains("_visualState['visual_text_4'] = 'أدخل بريدك الإلكتروني'"));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('setColor rejects malformed color literals before export', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     const draft =
