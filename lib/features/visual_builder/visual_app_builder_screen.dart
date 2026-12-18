@@ -542,7 +542,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String? _validateReadLocalVariableTypes(List<Map<String,dynamic>> blocks,Map<String,dynamic> variables) {
     for(final block in blocks) {
       final type=block['type']?.toString()??'';
-      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      final rawInputs=block['inputs'];
+      final inputs=rawInputs is Map?Map<String,dynamic>.from(rawInputs):<String,dynamic>{};
       if(type=='readLocal') {
         final name=inputs['name']?.toString()??'';
         final definition=variables[name];
@@ -553,20 +554,27 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           return 'القيمة الاحتياطية للمتغير النصي "$name" لا يمكن أن تكون null.';
         }
       }
-      List<Map<String,dynamic>> nested(String key)=>
-          (block[key] as List?)?.whereType<Map>()
-              .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      List<Map<String,dynamic>> nested(String key) {
+        final raw=block[key];
+        if(raw is! List)return <Map<String,dynamic>>[];
+        return raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+      }
       final childrenError=_validateReadLocalVariableTypes(nested('children'),variables);
       if(childrenError!=null)return childrenError;
       final elseError=_validateReadLocalVariableTypes(nested('elseBlocks'),variables);
       if(elseError!=null)return elseError;
       final catchError=_validateReadLocalVariableTypes(nested('catchBlocks'),variables);
       if(catchError!=null)return catchError;
-      for(final branch in (block['elseIf'] as List?)?.whereType<Map>()??const <Map>[]) {
-        final branchChildren=(branch['children'] as List?)?.whereType<Map>()
-            .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
-        final branchError=_validateReadLocalVariableTypes(branchChildren,variables);
-        if(branchError!=null)return branchError;
+      final rawElseIf=block['elseIf'];
+      if(rawElseIf is List) {
+        for(final branch in rawElseIf.whereType<Map>()) {
+          final rawBranchChildren=branch['children'];
+          final branchChildren=rawBranchChildren is List
+              ?rawBranchChildren.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
+              :<Map<String,dynamic>>[];
+          final branchError=_validateReadLocalVariableTypes(branchChildren,variables);
+          if(branchError!=null)return branchError;
+        }
       }
     }
     return null;
