@@ -1234,6 +1234,7 @@ void main() {
   testWidgets('all UI and async event types are rejected during screen disposal', (tester) async {
     final cases = <Map<String, dynamic>>[
       {'type': 'await', 'inputs': {'expression': 'Future<void>.value()'}},
+      {'type': 'callFunction', 'inputs': {'expression': 'refreshData()'}},
       {'type': 'showMessage', 'inputs': {'message': 'لا تعرض'}},
       {'type': 'showDialog', 'inputs': {'title': 'تنبيه', 'message': 'لا تعرض', 'buttonLabel': 'موافق'}},
       {'type': 'openUrl', 'inputs': {'url': 'https://example.com'}},
