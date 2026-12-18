@@ -878,6 +878,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("io.coil-kt:coil-compose:2.7.0")
@@ -1249,7 +1250,7 @@ class MainActivity : ComponentActivity() {
       case 'search':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,prefixIcon:const Icon(Icons.search),border:OutlineInputBorder(borderRadius:BorderRadius.circular(30))));break;
       case 'checkbox':child=CheckboxListTile(value:n.checked,onChanged:null,title:Text(n.text),contentPadding:EdgeInsets.zero);break;
       case 'switch':child=SwitchListTile(value:n.checked,onChanged:null,title:Text(n.text),contentPadding:EdgeInsets.zero);break;
-      case 'slider':child=Slider(value:n.value.clamp(0.0,1.0),onChanged:null);break;
+      case 'slider':child=Slider(value:n.value.clamp(0.0,1.0).toDouble(),onChanged:null);break;
       case 'dropdown':child=DropdownButton<String>(value:n.text.split('|').first,items:n.text.split('|').map((option)=>DropdownMenuItem(value:option,child:Text(option))).toList(),onChanged:null);break;
       case 'avatar':child=CircleAvatar(radius:n.size,backgroundImage:NetworkImage(n.text));break;
       case 'progress':child=LinearProgressIndicator(value:n.value,color:Color(n.background));break;
