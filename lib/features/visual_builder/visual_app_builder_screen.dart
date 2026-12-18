@@ -578,11 +578,15 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         case 'compare':
           final op=inputs['operator']?.toString()??'==';
           if(!const {'==','!=','>','<','>=','<='}.contains(op)){diagnostics.add('عامل مقارنة غير مدعوم: $op');return 'false';}
-          return '(${inputs['left']??'false'} $op ${inputs['right']??'false'})';
+          final left=inputs['left'] is Map?conditionExpression(inputs['left']):inputs['left']?.toString()??'false';
+          final right=inputs['right'] is Map?conditionExpression(inputs['right']):inputs['right']?.toString()??'false';
+          return '($left $op $right)';
         case 'logical':
           final op=inputs['operator']?.toString()??'&&';
           if(op!='&&'&&op!='||'){diagnostics.add('عامل منطقي غير مدعوم: $op');return 'false';}
-          return '(${inputs['left']??'false'} $op ${inputs['right']??'false'})';
+          final left=inputs['left'] is Map?conditionExpression(inputs['left']):inputs['left']?.toString()??'false';
+          final right=inputs['right'] is Map?conditionExpression(inputs['right']):inputs['right']?.toString()??'false';
+          return '($left $op $right)';
         case 'condition':
           final expression=inputs['expression']?.toString().trim()??'';
           if(expression.isEmpty){diagnostics.add('التعبير الشرطي فارغ.');return 'false';}
