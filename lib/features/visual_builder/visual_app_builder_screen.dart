@@ -987,9 +987,9 @@ class MainActivity : ComponentActivity() {
            (inputs['fallback']?.toString().trim().isEmpty ?? true))) {
         return 'القراءة المحلية تحتاج اسماً صالحاً ومفتاحاً وقيمة افتراضية.';
       }
-      if (type == 'setVariable' &&
+      if ((type == 'setVariable' || type == 'readLocal') &&
           !_isValidVisualIdentifier(inputs['name']?.toString())) {
-        return 'اسم المتغير غير صالح؛ استخدم أحرفاً إنجليزية وأرقاماً وشرطة سفلية.';
+        return 'اسم المتغير غير صالح أو محجوز في Dart؛ استخدم اسماً فريداً صالحاً.';
       }
       if (type == 'navigate') {
         final destinationId=int.tryParse(inputs['pageId']?.toString()??'');
@@ -1001,13 +1001,11 @@ class MainActivity : ComponentActivity() {
           (inputs['expression']?.toString().trim().isEmpty ?? true)) {
         return 'تعيين المتغير يحتاج قيمة أو تعبير Dart صالحاً.';
       }
-      if (type == 'forEach' &&
-          !_isValidVisualIdentifier(inputs['item']?.toString())) {
-        return 'اسم متغير ForEach غير صالح.';
-      }
-      if (type == 'tryCatch' &&
-          !_isValidVisualIdentifier(inputs['errorVariable']?.toString())) {
-        return 'اسم متغير الخطأ غير صالح.';
+      if ((type == 'forEach' &&
+           !_isValidVisualIdentifier(inputs['item']?.toString())) ||
+          (type == 'tryCatch' &&
+           !_isValidVisualIdentifier(inputs['errorVariable']?.toString()))) {
+        return 'اسم المتغير المحلي غير صالح أو محجوز في Dart.';
       }
       if (type == 'for' &&
           ((inputs['condition']?.toString().trim().isEmpty ?? true) ||
@@ -1666,7 +1664,7 @@ class MainActivity : ComponentActivity() {
         final name=await ask('اسم المتغير','name','counter');
         if(!mounted||name==null||name.trim().isEmpty)return;
         final expression=await ask('قيمة المتغير','expression','0');
-        if(!mounted||expression==null)return;
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
         updated['name']=name.trim();
         updated['expression']=expression;
         break;
