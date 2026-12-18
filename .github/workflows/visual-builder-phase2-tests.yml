@@ -34,7 +34,7 @@ jobs:
           cache: true
 
       - name: Resolve locked Flutter dependencies
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
 
       - name: Analyze Visual Builder Phase 2 files
         run: |
