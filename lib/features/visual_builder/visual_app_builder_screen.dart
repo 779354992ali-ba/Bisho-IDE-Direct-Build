@@ -1133,11 +1133,16 @@ class MainActivity : ComponentActivity() {
           return 'تعبيرات حلقة For لا يمكنها استخدام أسماء داخلية محجوزة للمولّد.';
         }
         final declaration = RegExp(
-          r'^\s*(?:(?:late\s+)?(?:final|const)\s+(?:(?:var|dynamic|[A-Za-z_][A-Za-z0-9_]*(?:\s*<[^;=]+>)?(?:\?)?)\s+)?|(?:var|dynamic|[A-Za-z_][A-Za-z0-9_]*(?:\s*<[^;=]+>)?(?:\?)?)\s+)([A-Za-z_][A-Za-z0-9_]*)\s*=',
+          r'^\s*(?:(?:late\s+)?(?:final|const)\s+(?:(?:var|dynamic|[A-Za-z_][A-Za-z0-9_]*(?:\s*<[^;=]+>)?(?:\?)?)\s+)?|(?:var|dynamic|[A-Za-z_][A-Za-z0-9_]*(?:\s*<[^;=]+>)?(?:\?)?)\s+)([A-Za-z_][A-Za-z0-9_]*(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]*)*)\s*=',
         ).firstMatch(initializer);
-        if (declaration != null &&
-            !_isValidVisualIdentifier(declaration.group(1))) {
-          return 'اسم متغير حلقة For غير صالح أو محجوز في Dart أو يتعارض مع متغير داخلي للمولّد.';
+        if (declaration != null) {
+          final declaredNames = declaration
+              .group(1)!
+              .split(',')
+              .map((name) => name.trim());
+          if (declaredNames.any((name) => !_isValidVisualIdentifier(name))) {
+            return 'اسم متغير حلقة For غير صالح أو محجوز في Dart أو يتعارض مع متغير داخلي للمولّد.';
+          }
         }
       }
       if (type == 'while' &&
