@@ -986,7 +986,7 @@ class MainActivity : ComponentActivity() {
         if(target==null||expression.isEmpty){
           return 'تغيير النص أو اللون يحتاج عنصراً مستهدفاً وتعبيراً صالحاً.';
         }
-        if(type=='setColor'&&!RegExp(r'^0x[0-9A-Fa-f]{8}
+        if(type=='setColor'&&(value.trim().length!=10||!value.trim().startsWith('0x')||int.tryParse(value.trim().substring(2),radix:16)==null))return;
       if (type == 'openUrl') {
         final parsedUrl = Uri.tryParse(inputs['url']?.toString() ?? '');
         if (parsedUrl == null || !const {'http','https'}.contains(parsedUrl.scheme) || parsedUrl.host.isEmpty) {
@@ -1510,7 +1510,7 @@ class MainActivity : ComponentActivity() {
           inputs['expression']="'${_dEsc(value)}'";
         }else{
           final value=await ask('تغيير لون النص','0xFF2563EB','تعبير لون Dart من نوع int');
-          if(!mounted||value==null||!RegExp(r'^0x[0-9A-Fa-f]{8}
+          if(!mounted||value==null||value.trim().length!=10||!value.trim().startsWith('0x')||int.tryParse(value.trim().substring(2),radix:16)==null)return null;
       case 'showMessage':
         final message=await ask('رسالة مرئية','تم تنفيذ الإجراء','نص الرسالة');
         if(!mounted||message==null)return null;
@@ -1667,7 +1667,7 @@ class MainActivity : ComponentActivity() {
         if(targetNode==null)return;
         final value=await ask(type=='setText'?'النص الجديد':'لون ARGB مثل 0xFF2563EB','expression',type=='setText'?targetNode.text:'0xFF2563EB');
         if(!mounted||value==null||value.trim().isEmpty)return;
-        if(type=='setColor'&&!RegExp(r'^0x[0-9A-Fa-f]{8}
+        if(type=='setColor'&&(value.trim().length!=10||!value.trim().startsWith('0x')||int.tryParse(value.trim().substring(2),radix:16)==null))return;
         break;
       case 'showMessage':
         final value=await ask('نص الرسالة','message','تم تنفيذ الإجراء');
@@ -5872,7 +5872,7 @@ class _SketchPainter extends CustomPainter {
         if(targetNode==null)return;
         final value=await ask(type=='setText'?'النص الجديد':'لون ARGB مثل 0xFF2563EB','expression',type=='setText'?targetNode.text:'0xFF2563EB');
         if(!mounted||value==null||value.trim().isEmpty)return;
-        if(type=='setColor'&&!RegExp(r'^0x[0-9A-Fa-f]{8}
+        if(type=='setColor'&&(value.trim().length!=10||!value.trim().startsWith('0x')||int.tryParse(value.trim().substring(2),radix:16)==null))return;
         break;
       case 'showMessage':
         final value=await ask('نص الرسالة','message','تم تنفيذ الإجراء');
