@@ -561,8 +561,11 @@ class VisualApp extends StatelessWidget {
 $screenCode
 ''';
   }
-  String _webNode(_Node n,{List<_BuilderPage>? exportPages}){
+  String _webNode(_Node n,{List<_BuilderPage>? exportPages,Map<String,dynamic>? variables,int pageId=0}){
     final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
+    final pageVariables=variables??_activeVariables;
+    final boundText=n.textVariable==null?'$t':'${_esc(_variableDefinition(pageVariables[n.textVariable])['initial']?.toString()??n.text)}';
+    final textAttribute=n.textVariable==null?'':' data-bind-text="${n.textVariable}" data-page-id="$pageId"';
     final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), gap=n.spacing.toString();
     final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
     final align=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
@@ -578,17 +581,17 @@ $screenCode
       return '<div style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;align-items:center;padding:8px;background:#F8FAFC;border-top:1px solid #E2E8F0">$items</nav></div>';
     }
     String element;
-    if(n.kind=='heading') element='<h1 style="$common;font-size:${sz}px;color:$c;padding:${p}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</h1>';
-    else if(n.kind=='text') element='<p style="$common;font-size:${sz}px;color:$c;padding:${p}px;line-height:1.6;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</p>';
+    if(n.kind=='heading') element='<h1$textAttribute style="$common;font-size:${sz}px;color:$c;padding:${p}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$boundText</h1>';
+    else if(n.kind=='text') element='<p$textAttribute style="$common;font-size:${sz}px;color:$c;padding:${p}px;line-height:1.6;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$boundText</p>';
     else if(n.kind=='button'){
       final action=n.actionTargetPageId==null?'':' onclick="showScreen(${n.actionTargetPageId})"';
-      element='<button$action type="button" style="$common;background:$b;color:$c;border:0;border-radius:${r}px;padding:${p}px 20px;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</button>';
+      element='<button$action$textAttribute type="button" style="$common;background:$b;color:$c;border:0;border-radius:${r}px;padding:${p}px 20px;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$boundText</button>';
     }else if(n.kind=='image'){
       element='<img src="$t" alt="" style="$common;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${r}px">';
     }else if(n.kind=='card'){
-      element='<article style="$common;padding:${p}px;border-radius:${r}px;background:$b;color:$c;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</article>';
+      element='<article$textAttribute style="$common;padding:${p}px;border-radius:${r}px;background:$b;color:$c;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$boundText</article>';
     }else if(n.kind=='input'){
-      element='<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">';
+      element=n.textVariable==null?'<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">':'<input value="${_esc(_variableDefinition(pageVariables[n.textVariable])['initial']?.toString()??'')}" data-bind-input="${n.textVariable}" data-page-id="$pageId" oninput="setVisualVar($pageId, \'${n.textVariable}\', this.value)" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">';
     }else if(n.kind=='icon'){
       element='<span style="$common;font-size:30px;color:$c">★</span>';
     }else if(n.kind=='divider'){
@@ -596,18 +599,24 @@ $screenCode
     }else{
       element='<div style="$common;height:18px"></div>';
     }
-    return '<div style="$wrapper">$element</div>';
+    final visibility=n.visibleVariable==null?'':' data-visible-var="${n.visibleVariable}" data-page-id="$pageId" data-visible-when="${n.visibleWhen}"';
+    final hidden=n.visibleVariable!=null&&(_variableDefinition(pageVariables[n.visibleVariable])['initial']==true)!=n.visibleWhen?' hidden':'';
+    return '<div$visibility$hidden style="$wrapper">$element</div>';
   }
   String _htmlCode(){
     final all=_exportPages();
     final screens=all.map((page){
-      final body=page.nodes.map((node)=>_webNode(node,exportPages:all)).join('\n');
+      final body=page.nodes.map((node)=>_webNode(node,exportPages:all,variables:page.variables,pageId:page.id)).join('\n');
       return '<section id="screen_${page.id}" class="screen" style="display:${page.id==all.first.id?'block':'none'}"><h2>${_esc(page.title)}</h2>$body</section>';
     }).join('\n');
     return '''<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${_esc(all.first.title)}</title><style>@font-face{font-family:Cairo;src:url('./fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:Cairo,system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}img{display:block}</style></head>
-<body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script></body></html>''';
+<body>$screens<script>
+ const visualState={};
+ function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}
+ function setVisualVar(page,name,value){visualState[page]=visualState[page]||{};visualState[page][name]=value;document.querySelectorAll('[data-bind-text="'+name+'"][data-page-id="'+page+'"]').forEach(e=>e.textContent=value);document.querySelectorAll('[data-visible-var="'+name+'"][data-page-id="'+page+'"]').forEach(e=>e.hidden=((value==='true'||value===true)!==(e.dataset.visibleWhen==='true')))}
+ </script></body></html>''';
   }
   String _reactNode(_Node n,{List<_BuilderPage>? exportPages}){
     final text=jsonEncode(n.text), color=_hex(n.color), background=_hex(n.background);
