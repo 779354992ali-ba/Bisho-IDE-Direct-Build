@@ -1477,4 +1477,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('duplicate nested visual event identifiers block export', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"معرّفات الأحداث","target":0,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","nodes":[{"id":11,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"duplicate-event","type":"ifElse","inputs":{"condition":"true"},"children":[{"id":"duplicate-event","type":"showMessage","inputs":{"message":"داخل الفرع"}}],"elseBlocks":[]}]}}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('معرّف كتلة الحدث "duplicate-event" مكرر'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
 }
