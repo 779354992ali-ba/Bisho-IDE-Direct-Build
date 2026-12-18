@@ -1798,6 +1798,12 @@ void main() {
     expect(variables['displayName'],containsPair('type','String'));
     expect(variables['displayName'],containsPair('initial','بشير'));
     expect(heading['textVariable'],'displayName');
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    VisualBuilderExport? restoredExport;
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(restoredExport,isNull);
     expect(tester.takeException(),isNull);
   });
 
