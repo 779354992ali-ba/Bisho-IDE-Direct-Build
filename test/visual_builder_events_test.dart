@@ -47,6 +47,13 @@ void main() {
     await _enterVisualValue(tester, 'تكرار متداخل');
     await _enterVisualValue(tester, '');
 
+    final addNestedLoop = find.byTooltip('إضافة حلقة متداخلة');
+    await tester.ensureVisible(addNestedLoop);
+    await tester.tap(addNestedLoop);
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, '2');
+    await _enterVisualValue(tester, 'تكرار داخلي');
+
     final addBreak = find.byTooltip('إضافة Break داخل الحلقة');
     await tester.ensureVisible(addBreak);
     await tester.tap(addBreak);
@@ -72,6 +79,8 @@ void main() {
     expect(find.textContaining('continue;'), findsOneWidget);
     expect(find.textContaining('if (i > 0)'), findsOneWidget);
     expect(find.textContaining('تكرار متداخل'), findsOneWidget);
+    expect(find.textContaining('for (var nestedIndex_'), findsOneWidget);
+    expect(find.textContaining('تكرار داخلي'), findsOneWidget);
     expect(find.textContaining('while (isRunning)'), findsOneWidget);
     expect(find.textContaining('for (final product in (products))'), findsOneWidget);
     expect(tester.takeException(), isNull);
