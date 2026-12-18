@@ -331,6 +331,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       for(final node in nodes){
         if(node.textVariable!=null&&!result.containsKey(node.textVariable))node.textVariable=null;
         if(node.visibleVariable!=null&&!result.containsKey(node.visibleVariable))node.visibleVariable=null;
+        if(node.controlVariable!=null&&!result.containsKey(node.controlVariable))node.controlVariable=null;
       }
     });
   }
@@ -358,6 +359,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         items:[const DropdownMenuItem(value:'',child:Text('ظاهر دائماً')),for(final name in booleanVariables)DropdownMenuItem(value:name,child:Text(name))],
         onChanged:(value){_snapshot();setState(()=>node.visibleVariable=value==null||value.isEmpty?null:value);},
       ),
+      if(node.kind=='switch')
+        DropdownButtonFormField<String>(value:node.controlVariable??'',isExpanded:true,dropdownColor:panel,decoration:const InputDecoration(labelText:'متغير المفتاح bool',isDense:true),items:[const DropdownMenuItem(value:'',child:Text('اختر متغيراً')),for(final name in booleanVariables)DropdownMenuItem(value:name,child:Text(name))],onChanged:(value){_snapshot();setState(()=>node.controlVariable=value==null||value.isEmpty?null:value);}),
       if(node.visibleVariable!=null)
         SwitchListTile(
           dense:true,
@@ -449,6 +452,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
       case 'card':return "      Card(margin: EdgeInsets.zero, elevation: 0, color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text($dynamicText, style: TextStyle(fontSize: $sz, color: Color($dynamicColor), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(onChanged: ${_flutterInputCallback(n)}, decoration: InputDecoration(hintText: $dynamicText, border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
+      case 'switch':return "      SwitchListTile(contentPadding: EdgeInsets.zero, title: Text('$t'), value: this.${n.controlVariable} == true, onChanged: (value) { if (mounted) setState(() => this.${n.controlVariable} = value); }),";
       case 'icon':return "      Icon(${_flutterIconExpression(n.text)}, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
@@ -1893,7 +1897,8 @@ class MainActivity : ComponentActivity() {
       case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
       case 'card':child=Container(decoration:BoxDecoration(color:Color(n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(displayText,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
       case 'nav':child=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
-      case 'input':child=TextFormField(key:ValueKey('visual_preview_input_${n.id}_${n.textVariable}'),initialValue:n.textVariable==null?'':_previewVariable(n.textVariable!).toString(),enabled:n.textVariable!=null,onChanged:n.textVariable==null?null:(value)=>setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[n.textVariable!]=value),decoration:InputDecoration(hintText:displayText,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
+      case 'switch':child=SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(n.text),value:n.controlVariable!=null&&_previewVariable(n.controlVariable!)==true,onChanged:n.controlVariable==null?null:(value)=>setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[n.controlVariable!]=value));break;
+       case 'input':child=TextFormField(key:ValueKey('visual_preview_input_${n.id}_${n.textVariable}'),initialValue:n.textVariable==null?'':_previewVariable(n.textVariable!).toString(),enabled:n.textVariable!=null,onChanged:n.textVariable==null?null:(value)=>setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[n.textVariable!]=value),decoration:InputDecoration(hintText:displayText,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
       case 'icon':child=Icon(_iconForNode(n.text),color:c,size:32);break;
       case 'divider':child=const Divider();break;
       default:child=const SizedBox(height:18);
