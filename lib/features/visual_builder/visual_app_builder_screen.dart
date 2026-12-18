@@ -742,6 +742,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         if(eventName=='onDispose'&&_hasUnsafeVisualDisposeBlock(_visualBlocks(node,eventName))){
           blockDiagnostics.add('حدث onDispose يقبل استدعاءات دوال التنظيف المتزامنة فقط.');
         }
+        if(eventName=='onDispose'&&RegExp(r'\bawait\b').hasMatch(node.events[eventName]??'')){
+          blockDiagnostics.add('كود onDispose يجب أن يكون متزامناً ولا يقبل await.');
+        }
         blockImports.addAll(compiled.imports);
         for(final diagnostic in compiled.diagnostics){
           blockDiagnostics.add('العنصر ${node.text.isEmpty?node.kind:node.text} · $eventName: $diagnostic');
@@ -762,7 +765,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final audioState=usesAudio?'final Map<String, AudioPlayer> _visualAudioPlayers = {};':'';
     final audioCleanup=usesAudio?'for(final player in _visualAudioPlayers.values){ player.dispose(); }':'';
     final screenCode=all.map((page){
-      final initCode=_walkNodes(page.nodes).map((node)=>node.events['onInit']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
+      final initCodeRaw=_walkNodes(page.nodes).map((node)=>node.events['onInit']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
+      final initCodeIsAsync=RegExp(r'\bawait\b').hasMatch(initCodeRaw);
+      final initCode=initCodeIsAsync?'':initCodeRaw;
       final initVisualCompilations=_walkNodes(page.nodes).map((node)=>_compileVisualBlockTree(
         _visualBlocks(node,'onInit'),
         validScreenIds:validScreenIds,
@@ -771,7 +776,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       )).toList();
       final initVisualCode=initVisualCompilations.map((result)=>result.code).where((code)=>code.trim().isNotEmpty).join('\n      ');
       final initVisualIsAsync=initVisualCompilations.any((result)=>result.isAsync&&result.code.trim().isNotEmpty);
-      final initVisualRunner=initVisualCode.isEmpty?'':'WidgetsBinding.instance.addPostFrameCallback((_) { if (!mounted) return; () ${initVisualIsAsync?'async ':''}{\n      $initVisualCode\n    }(); });';
+      final initPostFrameCode=[if(initCodeIsAsync)initCodeRaw,if(initVisualCode.trim().isNotEmpty)initVisualCode].join('\n      ');
+      final initPostFrameIsAsync=initCodeIsAsync||initVisualIsAsync;
+      final initVisualRunner=initPostFrameCode.isEmpty?'':'WidgetsBinding.instance.addPostFrameCallback((_) { if (!mounted) return; () ${initPostFrameIsAsync?'async ':''}{\n      $initPostFrameCode\n    }(); });';
       final disposeCode=_walkNodes(page.nodes).map((node)=>node.events['onDispose']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
       final disposeVisualCompilations=_walkNodes(page.nodes).map((node)=>_compileVisualBlockTree(
         _visualBlocks(node,'onDispose'),
