@@ -1704,4 +1704,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('async actions nested inside onDispose are rejected', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"عملية غير متزامنة عند الإغلاق","target":0,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","nodes":[{"id":11,"kind":"text","text":"نص","events":{"onDispose":[{"id":"dispose-if","type":"ifElse","inputs":{"condition":"true"},"children":[{"id":"dispose-await","type":"await","inputs":{"expression":"Future<void>.value()"}}],"elseBlocks":[]}]}}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('أثناء إغلاق الشاشة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
