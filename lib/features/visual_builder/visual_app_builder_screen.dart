@@ -1811,7 +1811,7 @@ class MainActivity : ComponentActivity() {
     IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
     IconButton(tooltip:'تكرار العنصر المحدد',onPressed:selectedId==null?null:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,color:cyan)),
     IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
-    IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
+    IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),IconButton(tooltip:'إدارة المكونات المحفوظة',onPressed:_manageCustomWidgets,icon:const Icon(Icons.library_add_check_outlined,color:cyan)),
     PopupMenuButton<String>(tooltip:'لوحات ألوان جاهزة',icon:const Icon(Icons.color_lens_outlined,color:cyan),onSelected:_applyPalette,itemBuilder:(_)=>const [PopupMenuItem(value:'ocean',child:Text('محيط أزرق')),PopupMenuItem(value:'violet',child:Text('بنفسجي')),PopupMenuItem(value:'emerald',child:Text('زمردي')),PopupMenuItem(value:'sunset',child:Text('غروب'))]),
     IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
     IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
@@ -3032,6 +3032,42 @@ class MainActivity : ComponentActivity() {
     }
     await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
+  }
+
+  Future<void> _manageCustomWidgets() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    final all=_readCustomWidgets(prefs);
+    if(all.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('مكتبة المكونات فارغة. احفظ مكوّناً أولاً.')));
+      return;
+    }
+    final selected=await showDialog<String>(
+      context:context,
+      builder:(ctx)=>SimpleDialog(
+        title:const Text('إدارة المكونات المحفوظة'),
+        children:all.map((entry)=>SimpleDialogOption(
+          onPressed:()=>Navigator.pop(ctx,entry['name'] as String),
+          child:Row(children:[const Icon(Icons.delete_outline,color:Colors.redAccent,size:18),const SizedBox(width:8),Expanded(child:Text(entry['name'] as String))]),
+        )).toList(),
+      ),
+    );
+    if(!mounted||selected==null)return;
+    final confirm=await showDialog<bool>(
+      context:context,
+      builder:(ctx)=>AlertDialog(
+        title:const Text('حذف المكوّن'),
+        content:Text('هل تريد حذف "$selected" من مكتبة المكونات؟ لن تتأثر النسخ التي أدرجتها سابقاً في الشاشات.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+          TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حذف',style:TextStyle(color:Colors.redAccent))),
+        ],
+      ),
+    );
+    if(!mounted||confirm!=true)return;
+    final latest=_readCustomWidgets(prefs)..removeWhere((entry)=>entry['name']==selected);
+    await prefs.setString('bisho_visual_builder_widgets',jsonEncode(latest));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حذف "$selected" من المكتبة.')));
   }
 
   Future<void> _loadCustomWidget() async {
