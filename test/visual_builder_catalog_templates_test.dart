@@ -84,6 +84,13 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('تفعيل الخيار').last);
+    await tester.pumpAndSettle();
+    final checkboxProperty = find.byType(CheckboxListTile).last;
+    await tester.tap(checkboxProperty);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(checkboxProperty).value, isTrue);
+
     await tester.tap(find.byTooltip('حفظ الشاشة كقالب'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last, 'قالب تجريبي');
@@ -104,6 +111,10 @@ void main() {
     expect(find.text('تشغيل الإشعارات'), findsWidgets);
     expect(find.text('اكتب وصفاً تفصيلياً'), findsWidgets);
     expect(find.text('عنصر القائمة'), findsWidgets);
+    await tester.tap(find.text('تفعيل الخيار').last);
+    await tester.pumpAndSettle();
+    final restoredCheckbox = find.byType(CheckboxListTile).last;
+    expect(tester.widget<CheckboxListTile>(restoredCheckbox).value, isTrue);
   });
 
   testWidgets('all six exporters include the component showcase', (tester) async {
