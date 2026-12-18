@@ -2922,7 +2922,7 @@ class MainActivity : ComponentActivity() {
     // branch controls appear immediately instead of waiting for a reopen.
     return true;
   }
-  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed'}) async {
+  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed',VoidCallback? onCommitted}) async {
     // Keep stable identifiers, not a mutable node reference, across dialogs.
     // The active page/tree can be rebuilt while the user configures a block.
     final nodeId=node.id;
@@ -3132,14 +3132,13 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'key':key,'variable':'saved_${node.id}'};
       }
     }
-    _commitVisualBlock(
+    final committed=_commitVisualBlock(
       pageId:pageId,
       nodeId:nodeId,
       eventName:targetEvent,
       block:block,
     );
-    // _commitVisualBlock calls setState, which refreshes both the main editor
-    // and any open mobile panel through its ValueListenableBuilder.
+    if(committed)onCommitted?.call();
   }
   Future<void> _editVisualBlock(_Node node,int index,{String eventName='onPressed'}) async {
     final blocks=_visualBlocks(node,eventName);
@@ -3422,12 +3421,14 @@ class MainActivity : ComponentActivity() {
     child: child,
   );
 
-  Widget _eventEditor(_Node node){
-      // The event panel can outlive the selected node instance captured when
-      // its bottom sheet opened. Resolve the live node on every panel rebuild.
+  Widget _eventEditor(_Node node)=>StatefulBuilder(builder:(context,refresh){
+      // Resolve the current node on every local rebuild. The modal editor owns
+      // its subtree, so commit completion must refresh this subtree directly.
       final editorNode=_findNodeById(node.id)??node;
       Future<void> addBlock(String type)=>_addVisualBlock(
-        editorNode,type,eventName:_activeEventName,
+        editorNode,type,
+        eventName:_activeEventName,
+        onCommitted:()=>refresh((){}),
       );
       return ListView(
     padding:const EdgeInsets.all(8),
@@ -3641,7 +3642,7 @@ class MainActivity : ComponentActivity() {
       ],
     ],
   );
-  }
+  });
 
 
   Widget _layerTree(){
