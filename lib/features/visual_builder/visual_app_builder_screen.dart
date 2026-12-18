@@ -1992,8 +1992,9 @@ class MainActivity : ComponentActivity() {
         case 'setVariable':
           final name=inputs['name']?.toString()??'value';
           final expression=inputs['expression']?.toString()??'null';
-          out.writeln("${indent}_visualState['$name'] = $expression;");
-          out.writeln('${indent}$name = $expression;');
+          // Evaluate user expressions once; side effects must not run twice.
+          out.writeln('\${indent}$name = $expression;');
+          out.writeln("\${indent}_visualState['$name'] = $name;");
           break;
         case 'callFunction':
           out.writeln("${indent}${inputs['expression']??''};");
