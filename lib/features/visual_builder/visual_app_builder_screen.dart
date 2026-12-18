@@ -1501,8 +1501,7 @@ class MainActivity : ComponentActivity() {
     final blocks=node.events['onChanged']??const <Map<String,dynamic>>[];
     if(blocks.isEmpty)return 'null';
     final statements=_flutterEventStatements(blocks,indent:'      ');
-    return '(value) async { final Map<String,dynamic> _visualState = <String,dynamic>{};\
-$statements    }';
+    return '(value) async { final Map<String,dynamic> _visualState = <String,dynamic>{};\n$statements    }';
   }
 
   String _flutterEventCallback(_Node node) {
