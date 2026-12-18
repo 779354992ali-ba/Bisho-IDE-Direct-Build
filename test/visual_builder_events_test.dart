@@ -987,4 +987,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('visual variables cannot shadow inherited State lifecycle methods', (tester) async {
+    await openBuilder(tester, onExport: (_) {});
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تعيين متغير'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'didChangeDependencies');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'true');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('اسم المتغير غير صالح أو محجوز'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
