@@ -749,6 +749,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('malformed event inputs survive loading and block export', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"مدخلات تالفة","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"bad-input","type":"showMessage","inputs":"not-a-map"}]}}],"pages":[{"id":1,"title":"مدخلات تالفة","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"bad-input","type":"showMessage","inputs":"not-a-map"}]}}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('مدخلات الكتلة "showMessage" تالفة'), findsOneWidget);
+    expect(prefs.getString('bisho_visual_builder_draft'), contains('not-a-map'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('malformed root event entries survive loading and block export', (tester) async {
     SharedPreferences.setMockInitialValues({});
     const draft =
