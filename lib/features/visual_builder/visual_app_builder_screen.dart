@@ -1669,7 +1669,7 @@ class MainActivity : ComponentActivity() {
     final blocks=node.events['onChanged']??const <Map<String,dynamic>>[];
     if(blocks.isEmpty)return 'null';
     final statements=_flutterEventStatements(blocks,indent:'      ');
-    return '(value) async { final Map<String,dynamic> _visualState = <String,dynamic>{};\n$statements    }';
+    return '(value) async {\n$statements    }';
   }
 
   String _flutterEventCallback(_Node node) {
@@ -1677,9 +1677,7 @@ class MainActivity : ComponentActivity() {
     final navigation=node.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()));';
     if(blocks.isEmpty)return node.actionTargetPageId==null?'() {}':'() { $navigation }';
     final statements=_flutterEventStatements(blocks,indent:'      ');
-    return '() async { final Map<String,dynamic> _visualState = <String,dynamic>{};
-$statements      $navigation
-    }';
+    return '() async {\n$statements      $navigation\n    }';
   }
 
   Widget _properties(){final n=selected;return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
