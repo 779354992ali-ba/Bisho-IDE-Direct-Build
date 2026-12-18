@@ -1136,9 +1136,22 @@ class MainActivity : ComponentActivity() {
   }
 
   String? _validateAllVisualEvents() {
-    if(target!=0&&_exportPages().expand((page)=>page.nodes).any((node)=>node.events.values.any((blocks)=>blocks.isNotEmpty)))return 'توليد الأحداث المرئية متاح حالياً لمشاريع Flutter فقط؛ اختر Flutter حتى لا تفقد منطق الأحداث.';
+    final exportPages=_exportPages();
+    final pageIds=<int>{};
+    for(final page in exportPages){
+      if(!pageIds.add(page.id)){
+        return 'معرّف الشاشة ${page.id} مكرر؛ أصلح تكرار معرّفات الشاشات قبل التصدير حتى لا تتعارض أسماء الصفحات والتنقل.';
+      }
+      final nodeIds=<int>{};
+      for(final node in page.nodes){
+        if(!nodeIds.add(node.id)){
+          return 'معرّف العنصر ${node.id} مكرر في الشاشة "${page.title}"; أصلح التكرار قبل التصدير حتى لا تتداخل أهداف الأحداث المرئية.';
+        }
+      }
+    }
+    if(target!=0&&exportPages.expand((page)=>page.nodes).any((node)=>node.events.values.any((blocks)=>blocks.isNotEmpty)))return 'توليد الأحداث المرئية متاح حالياً لمشاريع Flutter فقط؛ اختر Flutter حتى لا تفقد منطق الأحداث.';
     const supportedEventNames={'onPressed','onChanged','onInit','onDispose'};
-    for(final page in _exportPages()){
+    for(final page in exportPages){
       for(final node in page.nodes){
         for(final entry in node.events.entries){
           if(!supportedEventNames.contains(entry.key)) {
