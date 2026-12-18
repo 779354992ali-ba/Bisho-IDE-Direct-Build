@@ -1589,4 +1589,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('malformed events containers are preserved and block export', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"أحداث تالفة","target":0,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","nodes":[{"id":11,"kind":"button","text":"تشغيل","events":"corrupt-events-payload"}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('الحدث "onInvalidLegacyEvents" غير مدعوم'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+    final saved = jsonDecode(prefs.getString('bisho_visual_builder_draft')!) as Map<String, dynamic>;
+    final savedPages = saved['pages'] as List;
+    final savedNodes = (savedPages.first as Map<String, dynamic>)['nodes'] as List;
+    final savedEvents = (savedNodes.first as Map<String, dynamic>)['events'] as Map<String, dynamic>;
+    final preserved = (savedEvents['onInvalidLegacyEvents'] as List).first as Map<String, dynamic>;
+    expect(preserved['legacyValue'], 'corrupt-events-payload');
+    expect(tester.takeException(), isNull);
+  });
+
 }
