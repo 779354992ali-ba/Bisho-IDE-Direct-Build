@@ -1510,7 +1510,4208 @@ class MainActivity : ComponentActivity() {
           inputs['expression']="'${_dEsc(value)}'";
         }else{
           final value=await ask('تغيير لون النص','0xFF2563EB','تعبير لون Dart من نوع int');
+          if(!mounted||value==null||!RegExp(r'^0x[0-9A-Fa-f]{8}
+      case 'showMessage':
+        final message=await ask('رسالة مرئية','تم تنفيذ الإجراء','نص الرسالة');
+        if(!mounted||message==null)return null;
+        inputs['message']=message;
+        break;
+      case 'showDialog':
+        final title=await ask('عنوان مربع الحوار','تنبيه','العنوان');
+        if(!mounted||title==null||title.trim().isEmpty)return null;
+        final message=await ask('محتوى مربع الحوار','يرجى مراجعة البيانات.','الرسالة');
+        if(!mounted||message==null||message.trim().isEmpty)return null;
+        final buttonLabel=await ask('نص زر الإغلاق','موافق','نص الزر');
+        if(!mounted||buttonLabel==null||buttonLabel.trim().isEmpty)return null;
+        inputs['title']=title;
+        inputs['message']=message;
+        inputs['buttonLabel']=buttonLabel;
+        break;
+      case 'openUrl':
+        final url=await ask('فتح رابط','https://example.com','رابط HTTPS');
+        if(!mounted||url==null||url.trim().isEmpty)return null;
+        inputs['url']=url.trim();
+        break;
+      case 'saveLocal':
+        final key=await ask('مفتاح التخزين','user_name','مفتاح فريد');
+        if(!mounted||key==null||key.trim().isEmpty)return null;
+        final expression=await ask('القيمة المراد حفظها',"'Bisho'",'تعبير Dart');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['key']=key.trim();
+        inputs['expression']=expression;
+        break;
+      case 'readLocal':
+        final name=await ask('اسم متغير النتيجة','savedValue','اسم متغير');
+        if(!mounted||name==null||name.trim().isEmpty)return null;
+        final key=await ask('مفتاح التخزين','user_name','المفتاح نفسه المستخدم عند الحفظ');
+        if(!mounted||key==null||key.trim().isEmpty)return null;
+        final fallback=await ask('القيمة الافتراضية','null','تعبير Dart عند عدم وجود قيمة');
+        if(!mounted||fallback==null||fallback.trim().isEmpty)return null;
+        inputs['name']=name.trim();
+        inputs['key']=key.trim();
+        inputs['fallback']=fallback;
+        break;
+      case 'navigate':
+        final destination=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('اختيار الشاشة للانتقال'),
+          children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+        ));
+        if(!mounted||destination==null)return null;
+        inputs['pageId']=destination;
+        break;
+      case 'setVariable':
+        final name=await ask('اسم المتغير','counter','اسم المتغير');
+        if(!mounted||name==null||name.trim().isEmpty)return null;
+        final expression=await ask('قيمة المتغير','0','تعبير Dart');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['name']=name.trim();
+        inputs['expression']=expression;
+        break;
+      case 'ifElse':
+      case 'while':
+        final condition=await _configureVisualCondition();
+        if(!mounted||condition==null)return null;
+        inputs['condition']=condition;
+        break;
+      case 'for':
+        final initializer=await ask('تهيئة حلقة For','var i = 0','تعريف المتغير');
+        if(!mounted||initializer==null||initializer.trim().isEmpty)return null;
+        final condition=await ask('شرط حلقة For','i < 10','شرط الاستمرار');
+        if(!mounted||condition==null||condition.trim().isEmpty)return null;
+        final update=await ask('تحديث حلقة For','i++','تعبير التحديث');
+        if(!mounted||update==null||update.trim().isEmpty)return null;
+        inputs['initializer']=initializer;
+        inputs['condition']=condition;
+        inputs['update']=update;
+        break;
+      case 'forEach':
+        final item=await ask('متغير العنصر','item','اسم المتغير');
+        if(!mounted||item==null||item.trim().isEmpty)return null;
+        final iterable=await ask('القائمة','items','تعبير Iterable');
+        if(!mounted||iterable==null||iterable.trim().isEmpty)return null;
+        inputs['item']=item.trim();
+        inputs['iterable']=iterable;
+        break;
+      case 'loop':
+        final raw=await ask('عدد التكرارات','3','عدد صحيح من 0 إلى 10000');
+        if(!mounted||raw==null)return null;
+        final count=int.tryParse(raw);
+        if(count==null||count<0||count>10000)return null;
+        inputs['count']=count;
+        break;
+      case 'await':
+        final expression=await ask('تعبير Async','Future<void>.delayed(const Duration(milliseconds: 300))','تعبير Dart قابل للانتظار');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['expression']=expression;
+        break;
+      case 'callFunction':
+        final expression=await ask('استدعاء دالة','refreshData()','استدعاء Dart');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['expression']=expression;
+        break;
+      case 'tryCatch':
+        final variable=await ask('متغير الخطأ','error','اسم متغير الخطأ');
+        if(!mounted||variable==null||variable.trim().isEmpty)return null;
+        inputs['errorVariable']=variable.trim();
+        break;
+      case 'break':
+      case 'continue':
+        break;
+      default:
+        return null;
+    }
+    final id='event-${DateTime.now().microsecondsSinceEpoch}';
+    final block=<String,dynamic>{'id':id,'type':type,'inputs':inputs};
+    if(const {'ifElse','while','for','forEach','loop','tryCatch'}.contains(type)){
+      block['children']=<Map<String,dynamic>>[];
+      if(type=='ifElse'){
+        block['elseIf']=<Map<String,dynamic>>[];
+        block['elseBlocks']=<Map<String,dynamic>>[];
+      }
+      if(type=='tryCatch')block['catchBlocks']=<Map<String,dynamic>>[];
+    }
+    return block;
+  }
+
+  Future<void> _addVisualEventBlock(_Node node,String eventName,{List<Map<String,dynamic>>? into}) async {
+    final type=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('إضافة كتلة منطقية'),
+      children:const [
+        ('showMessage','عرض رسالة'),('setText','تغيير نص عنصر'),('setColor','تغيير لون نص عنصر'),('showDialog','عرض مربع حوار'),('openUrl','فتح رابط'),('navigate','الانتقال إلى شاشة'),('saveLocal','حفظ محلي'),('readLocal','قراءة محلية'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
+      ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
+    ));
+    if(!mounted||type==null)return;
+    final block=await _configureVisualEventBlock(type);
+    if(!mounted||block==null)return;
+    _snapshot();
+    final destination=into??_eventBlocks(node,eventName);
+    destination.add(block);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _editVisualEventBlock(Map<String,dynamic> block) async {
+    final type=block['type']?.toString()??'';
+    final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+    Future<String?> ask(String title,String key,String fallback)=>_requestText(
+      title:title,initialValue:inputs[key]?.toString()??fallback,label:title,confirmLabel:'حفظ التعديل',
+    );
+    final updated=Map<String,dynamic>.from(inputs);
+    switch(type){
+      case 'setText':
+      case 'setColor':
+        final targetId=int.tryParse(inputs['targetId']?.toString()??'');
+        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        _Node? targetNode;
+        for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
+        if(targetNode==null)return;
+        final value=await ask(type=='setText'?'النص الجديد':'لون ARGB مثل 0xFF2563EB','expression',type=='setText'?targetNode.text:'0xFF2563EB');
+        if(!mounted||value==null||value.trim().isEmpty)return;
+        if(type=='setColor'&&!RegExp(r'^0x[0-9A-Fa-f]{8}
+        break;
+      case 'showMessage':
+        final value=await ask('نص الرسالة','message','تم تنفيذ الإجراء');
+        if(!mounted||value==null)return;
+        updated['message']=value;
+        break;
+      case 'showDialog':
+        final title=await ask('عنوان مربع الحوار','title','تنبيه');
+        if(!mounted||title==null||title.trim().isEmpty)return;
+        final message=await ask('محتوى مربع الحوار','message','يرجى مراجعة البيانات.');
+        if(!mounted||message==null||message.trim().isEmpty)return;
+        final buttonLabel=await ask('نص زر الإغلاق','buttonLabel','موافق');
+        if(!mounted||buttonLabel==null||buttonLabel.trim().isEmpty)return;
+        updated['title']=title;
+        updated['message']=message;
+        updated['buttonLabel']=buttonLabel;
+        break;
+      case 'openUrl':
+        final url=await ask('فتح رابط','url','https://example.com');
+        if(!mounted||url==null||url.trim().isEmpty)return;
+        updated['url']=url.trim();
+        break;
+      case 'saveLocal':
+        final key=await ask('مفتاح التخزين','key','user_name');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final expression=await ask('القيمة المراد حفظها','expression',"'Bisho'");
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        updated['key']=key.trim();
+        updated['expression']=expression;
+        break;
+      case 'readLocal':
+        final name=await ask('اسم متغير النتيجة','name','savedValue');
+        if(!mounted||name==null||name.trim().isEmpty)return;
+        final key=await ask('مفتاح التخزين','key','user_name');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final fallback=await ask('القيمة الافتراضية','fallback','null');
+        if(!mounted||fallback==null||fallback.trim().isEmpty)return;
+        updated['name']=name.trim();
+        updated['key']=key.trim();
+        updated['fallback']=fallback;
+        break;
+      case 'navigate':
+        final destination=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('اختيار الشاشة للانتقال'),
+          children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+        ));
+        if(!mounted||destination==null)return;
+        updated['pageId']=destination;
+        break;
+      case 'setVariable':
+        final name=await ask('اسم المتغير','name','counter');
+        if(!mounted||name==null||name.trim().isEmpty)return;
+        final expression=await ask('قيمة المتغير','expression','0');
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        updated['name']=name.trim();
+        updated['expression']=expression;
+        break;
+      case 'ifElse':
+      case 'while':
+        final condition=await _configureVisualCondition();
+        if(!mounted||condition==null)return;
+        updated['condition']=condition;
+        break;
+      case 'for':
+        final initializer=await ask('تهيئة حلقة For','initializer','var i = 0');
+        if(!mounted||initializer==null||initializer.trim().isEmpty)return;
+        final condition=await ask('شرط حلقة For','condition','i < 10');
+        if(!mounted||condition==null||condition.trim().isEmpty)return;
+        final update=await ask('تحديث حلقة For','update','i++');
+        if(!mounted||update==null||update.trim().isEmpty)return;
+        updated['initializer']=initializer;
+        updated['condition']=condition;
+        updated['update']=update;
+        break;
+      case 'forEach':
+        final item=await ask('متغير العنصر','item','item');
+        if(!mounted||item==null||item.trim().isEmpty)return;
+        final iterable=await ask('القائمة','iterable','items');
+        if(!mounted||iterable==null||iterable.trim().isEmpty)return;
+        updated['item']=item.trim();
+        updated['iterable']=iterable;
+        break;
+      case 'loop':
+        final raw=await ask('عدد التكرارات','count','3');
+        if(!mounted||raw==null)return;
+        final count=int.tryParse(raw);
+        if(count==null||count<0||count>10000)return;
+        updated['count']=count;
+        break;
+      case 'await':
+      case 'callFunction':
+        final value=await ask(type=='await'?'تعبير Async':'استدعاء الدالة','expression',type=='await'?'Future<void>.value()':'refreshData()');
+        if(!mounted||value==null||value.trim().isEmpty)return;
+        updated['expression']=value;
+        break;
+      case 'tryCatch':
+        final variable=await ask('متغير الخطأ','errorVariable','error');
+        if(!mounted||variable==null||variable.trim().isEmpty)return;
+        updated['errorVariable']=variable.trim();
+        break;
+      case 'break':
+      case 'continue':
+        return;
+      default:
+        return;
+    }
+    _snapshot();
+    block['inputs']=updated;
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _moveVisualEventBlock(List<Map<String,dynamic>> blocks,int index,int delta) {
+    final next=index+delta;
+    if(index<0||index>=blocks.length||next<0||next>=blocks.length)return;
+    _snapshot();
+    final moving=blocks.removeAt(index);
+    blocks.insert(next,moving);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _editElseIfBranch(Map<String,dynamic> branch) async {
+    final condition=await _configureVisualCondition();
+    if(!mounted||condition==null)return;
+    _snapshot();
+    branch['condition']=condition;
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _removeElseIfBranch(Map<String,dynamic> parent,int index) {
+    final branches=_mutableEventList(parent,'elseIf');
+    if(index<0||index>=branches.length)return;
+    _snapshot();
+    branches.removeAt(index);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _addElseIfBranch(Map<String,dynamic> parent) async {
+    final condition=await _configureVisualCondition();
+    if(!mounted||condition==null)return;
+    _snapshot();
+    final branches=(parent['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    branches.add({'id':'elseif-${DateTime.now().microsecondsSinceEpoch}','condition':condition,'children':<Map<String,dynamic>>[]});
+    parent['elseIf']=branches;
+    _syncActivePage();
+    setState((){});
+  }
+
+  Widget _nestedEventList(_Node node,String eventName,List<Map<String,dynamic>> blocks,{required int depth}) {
+    if(blocks.isEmpty)return Padding(padding:EdgeInsetsDirectional.only(start:depth*10.0),child:const Text('لا توجد كتل داخل هذا الفرع بعد',style:TextStyle(color:Colors.white38,fontSize:10)));
+    return Column(children:[
+      for(var i=0;i<blocks.length;i++)
+        Builder(builder:(context){
+          final block=blocks[i];
+          final type=block['type']?.toString()??'unknown';
+          final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+          final title=switch(type){
+            'showMessage'=>'رسالة: ${inputs['message']??''}',
+            'showDialog'=>'مربع حوار: ${inputs['title']??''}',
+            'openUrl'=>'فتح رابط: ${inputs['url']??''}',
+            'navigate'=>'انتقال إلى: ${pages.where((page)=>page.id==int.tryParse(inputs['pageId']?.toString()??'')).map((page)=>page.title).join()}',
+            'saveLocal'=>'حفظ محلي: ${inputs['key']??''}',
+            'readLocal'=>'قراءة محلية: ${inputs['name']??''}',
+            'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
+            'ifElse'=>'شرط If / Else',
+            'for'=>'حلقة For',
+            'while'=>'حلقة While',
+            'forEach'=>'حلقة ForEach',
+            'loop'=>'تكرار × ${inputs['count']??0}',
+            'await'=>'انتظار: ${inputs['expression']??''}',
+            'tryCatch'=>'معالجة الأخطاء',
+            'callFunction'=>'دالة: ${inputs['expression']??''}',
+            _=>type,
+          };
+          final children=_mutableEventList(block,'children');
+          final nested=<Widget>[];
+          if(const {'ifElse','for','while','forEach','loop','tryCatch'}.contains(type)){
+            nested.add(Row(children:[
+              Expanded(child:Text('داخل ${type.toUpperCase()}',style:const TextStyle(color:cyan,fontSize:10))),
+              IconButton(tooltip:'إضافة كتلة داخل الفرع',onPressed:()=>_addVisualEventBlock(node,eventName,into:children),icon:const Icon(Icons.add_circle_outline,color:cyan,size:18)),
+            ]));
+            nested.add(_nestedEventList(node,eventName,children,depth:depth+1));
+            if(type=='ifElse'){
+              final elseIf=_mutableEventList(block,'elseIf');
+              for(var branchIndex=0;branchIndex<elseIf.length;branchIndex++){
+                final branch=elseIf[branchIndex];
+                final branchChildren=_mutableEventList(branch,'children');
+                nested.add(Row(children:[
+                  Expanded(child:Text('Else If: ${_visualConditionExpression(branch['condition'])}',style:const TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                  IconButton(tooltip:'تحرير شرط Else If',onPressed:()=>_editElseIfBranch(branch),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+                  IconButton(tooltip:'حذف فرع Else If',onPressed:()=>_removeElseIfBranch(block,branchIndex),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:16)),
+                  IconButton(tooltip:'إضافة داخل Else If',onPressed:()=>_addVisualEventBlock(node,eventName,into:branchChildren),icon:const Icon(Icons.add,color:cyan,size:17)),
+                ]));
+                nested.add(_nestedEventList(node,eventName,branchChildren,depth:depth+1));
+              }
+              final elseBlocks=_mutableEventList(block,'elseBlocks');
+              nested.add(Row(children:[
+                const Expanded(child:Text('Else · وإلا',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                IconButton(tooltip:'إضافة داخل Else',onPressed:()=>_addVisualEventBlock(node,eventName,into:elseBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
+              ]));
+              nested.add(_nestedEventList(node,eventName,elseBlocks,depth:depth+1));
+              nested.add(TextButton.icon(onPressed:()=>_addElseIfBranch(block),icon:const Icon(Icons.alt_route,size:15),label:const Text('إضافة Else If')));
+            }
+            if(type=='tryCatch'){
+              final catchBlocks=_mutableEventList(block,'catchBlocks');
+              nested.add(Row(children:[
+                const Expanded(child:Text('Catch · عند الخطأ',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                IconButton(tooltip:'إضافة داخل Catch',onPressed:()=>_addVisualEventBlock(node,eventName,into:catchBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
+              ]));
+              nested.add(_nestedEventList(node,eventName,catchBlocks,depth:depth+1));
+            }
+          }
+          return Card(color:const Color(0xFF1E2B40),margin:EdgeInsetsDirectional.only(start:depth*8.0,top:3,bottom:3),child:Padding(padding:const EdgeInsets.all(7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Row(children:[
+              Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w600))),
+              IconButton(tooltip:'تحرير الكتلة',onPressed:()=>_editVisualEventBlock(block),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+              IconButton(tooltip:'تحريك الكتلة للأعلى',onPressed:()=>_moveVisualEventBlock(blocks,i,-1),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:17)),
+              IconButton(tooltip:'تحريك الكتلة للأسفل',onPressed:()=>_moveVisualEventBlock(blocks,i,1),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:17)),
+              IconButton(tooltip:'حذف الكتلة',onPressed:(){_snapshot();blocks.removeAt(i);_syncActivePage();setState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:17)),
+            ]),
+            if(inputs['condition']!=null)Text('الشرط: ${inputs['condition']}',style:const TextStyle(color:Colors.white54,fontSize:9)),
+            ...nested,
+          ])));
+        }),
+    ]);
+  }
+
+  Widget _visualEventsPanel(_Node node) {
+    final availableEvents=node.kind=='button'
+        ? const ['onPressed','onInit','onDispose']
+        : node.kind=='input'
+            ? const ['onChanged','onInit','onDispose']
+            : const ['onInit','onDispose'];
+    final activeEvent=availableEvents.contains(_activeVisualEventName)
+        ? _activeVisualEventName
+        : availableEvents.first;
+    return ExpansionTile(
+      key:ValueKey('visual_events_${node.id}'),
+      initiallyExpanded:true,
+      tilePadding:EdgeInsets.zero,
+      collapsedIconColor:cyan,
+      iconColor:cyan,
+      title:const Text('الأحداث والبرمجة المرئية',style:TextStyle(color:cyan,fontSize:12,fontWeight:FontWeight.w800)),
+      children:[
+        DropdownButton<String>(
+          key:ValueKey('visual_event_selector_${node.id}'),
+          isExpanded:true,value:activeEvent,dropdownColor:panel,
+          style:const TextStyle(color:Colors.white,fontSize:11),
+          items:[
+            if(node.kind=='button')const DropdownMenuItem(value:'onPressed',child:Text('عند الضغط onPressed')),
+            if(node.kind=='input')const DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged')),
+            const DropdownMenuItem(value:'onInit',child:Text('عند بدء الشاشة onInit')),
+            const DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة onDispose')),
+          ],
+          onChanged:(value){if(value!=null)setState(()=>_activeVisualEventName=value);},
+        ),
+        Align(alignment:AlignmentDirectional.centerStart,child:OutlinedButton.icon(
+          key:const ValueKey('visual_event_add_block'),
+          onPressed:()=>_addVisualEventBlock(node,activeEvent),
+          icon:const Icon(Icons.add,size:16),label:const Text('إضافة كتلة'),
+        )),
+        _nestedEventList(node,activeEvent,_eventBlocks(node,activeEvent),depth:0),
+      ],
+    );
+  }
+
+  String _flutterEventStatements(List<Map<String,dynamic>> blocks,{String indent='      '}) {
+    final out=StringBuffer();
+    for(final block in blocks){
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      final children=(block['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      switch(type){
+        case 'setText':
+        case 'setColor':
+          final targetId=int.parse(inputs['targetId'].toString());
+          final key=type=='setText'?'visual_text_$targetId':'visual_color_$targetId';
+          out.writeln("${indent}if (mounted) setState(() { _visualState['$key'] = ${inputs['expression']}; });");
+          break;
+        case 'showMessage':
+          out.writeln("${indent}ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));");
+          break;
+        case 'showDialog':
+          out.writeln("${indent}await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text('${_dEsc(inputs['title']?.toString()??'تنبيه')}'), content: Text('${_dEsc(inputs['message']?.toString()??'')}'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text('${_dEsc(inputs['buttonLabel']?.toString()??'موافق')}'))]));");
+          break;
+        case 'navigate':
+          final destinationId=int.parse(inputs['pageId'].toString());
+          out.writeln("${indent}await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VisualScreen$destinationId()));");
+          break;
+        case 'openUrl':
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualUri = Uri.tryParse('${_dEsc(inputs['url']?.toString()??'')}');");
+          out.writeln("${indent}  if (_visualUri != null) await launchUrl(_visualUri, mode: LaunchMode.externalApplication);");
+          out.writeln('${indent}}');
+          break;
+        case 'saveLocal':
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}  await _visualPrefs.setString('${_dEsc(inputs['key']?.toString()??'')}', (${inputs['expression']??'null'}).toString());");
+          out.writeln('${indent}}');
+          break;
+        case 'readLocal':
+          final name=inputs['name']?.toString()??'savedValue';
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}  $name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
+          out.writeln("${indent}  _visualState['$name'] = $name;");
+          out.writeln('${indent}}');
+          break;
+        case 'setVariable':
+          final name=inputs['name']?.toString()??'value';
+          final expression=inputs['expression']?.toString()??'null';
+          out.writeln("${indent}_visualState['$name'] = $expression;");
+          out.writeln('${indent}$name = $expression;');
+          break;
+        case 'callFunction':
+          out.writeln("${indent}${inputs['expression']??''};");
+          break;
+        case 'await':
+          out.writeln("${indent}await ${inputs['expression']??'Future<void>.value()'};");
+          break;
+        case 'ifElse':
+          final condition=_visualConditionExpression(inputs['condition']);
+          out.writeln('${indent}if ($condition) {');
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          final branches=(block['elseIf'] as List?)?.whereType<Map>().toList()??<Map>[];
+          for(final rawBranch in branches){
+            final branch=Map<String,dynamic>.from(rawBranch);
+            out.writeln("${indent}} else if (${_visualConditionExpression(branch['condition'])}) {");
+            final branchChildren=(branch['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+            out.write(_flutterEventStatements(branchChildren,indent:'$indent  '));
+          }
+          final elseBlocks=_mutableEventList(block,'elseBlocks');
+          if(elseBlocks.isNotEmpty){
+            out.writeln('$indent} else {');
+            out.write(_flutterEventStatements(elseBlocks,indent:'$indent  '));
+          }
+          out.writeln('$indent}');
+          break;
+        case 'for':
+        case 'while':
+        case 'forEach':
+          final guardSuffix=(block['id']?.toString()??'loop').replaceAll(RegExp(r'[^A-Za-z0-9_]'),'_');
+          final guardName='_visualLoopGuard_$guardSuffix';
+          out.writeln('${indent}{');
+          out.writeln('${indent}  var $guardName = 0;');
+          if(type=='for') {
+            out.writeln("${indent}  for (${inputs['initializer']??'var i = 0'}; ${inputs['condition']??'false'}; ${inputs['update']??'i++'}) {");
+          } else if(type=='while') {
+            out.writeln("${indent}  while (${_visualConditionExpression(inputs['condition'])}) {");
+          } else {
+            out.writeln("${indent}  for (final ${inputs['item']??'item'} in (${inputs['iterable']??'const []'})) {");
+          }
+          out.writeln("${indent}    if (++$guardName > 10000) { debugPrint('Visual loop safety limit reached'); break; }");
+          out.write(_flutterEventStatements(children,indent:'$indent    '));
+          out.writeln('${indent}  }');
+          out.writeln('$indent}');
+          break;
+        case 'loop':
+          out.writeln("${indent}for (var _visualIndex = 0; _visualIndex < ${inputs['count']??0}; _visualIndex++) {");
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          out.writeln('$indent}');
+          break;
+        case 'break':
+          out.writeln('${indent}break;');
+          break;
+        case 'continue':
+          out.writeln('${indent}continue;');
+          break;
+        case 'tryCatch':
+          out.writeln('${indent}try {');
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          out.writeln("${indent}} catch (${inputs['errorVariable']??'error'}) {");
+          final catchBlocks=_mutableEventList(block,'catchBlocks');
+          out.write(_flutterEventStatements(catchBlocks,indent:'$indent  '));
+          out.writeln('$indent}');
+          break;
+      }
+    }
+    return out.toString();
+  }
+
+  String _flutterInputCallback(_Node node) {
+    final blocks=node.events['onChanged']??const <Map<String,dynamic>>[];
+    if(blocks.isEmpty)return 'null';
+    final statements=_flutterEventStatements(blocks,indent:'      ');
+    return '(value) async {\n$statements    }';
+  }
+
+  String _flutterEventCallback(_Node node) {
+    final blocks=node.events['onPressed']??const <Map<String,dynamic>>[];
+    final navigation=node.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()));';
+    if(blocks.isEmpty)return node.actionTargetPageId==null?'() {}':'() { $navigation }';
+    final statements=_flutterEventStatements(blocks,indent:'      ');
+    return '() async {\n$statements      $navigation\n    }';
+  }
+
+  Widget _properties(){final n=selected;return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[const Expanded(child:Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:17)),IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:17)),IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:18))]),
+    if(n==null)const Expanded(child:Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11))))
+    else Expanded(child:ListView(children:[_groupTools(),_visualEventsPanel(n),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);},onEditingComplete:()=>_editingNodeId=null,onFieldSubmitted:(_)=>_editingNodeId=null),const SizedBox(height:8),_slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(n.kind=='button'||n.kind=='card')... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.background=v),n.background)]]))
+  ]));}
+  Future<void> _pickImage() async {
+    final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
+    if(!mounted||result==null||result.files.isEmpty)return;
+    final file=result.files.first;
+    final bytes=file.bytes;
+    if(bytes==null||bytes.isEmpty)return;
+    if(bytes.length>3*1024*1024){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حجم الصورة أكبر من 3 ميغابايت. اختر صورة أصغر لتجنب استهلاك الذاكرة.')));
+      return;
+    }
+    final convert=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('استيراد صورة واستخراج النصوص'),
+      content:const Text('يمكنك حفظ الصورة كعنصر مرئي، أو تشغيل Tesseract OCR محلياً لاستخراج النصوص العربية وتحويل كل سطر إلى عنصر نصي قابل للتحرير.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إضافة كصورة')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('استخراج النصوص OCR'))],
+    ));
+    if(!mounted||convert==null)return;
+    if(convert){await _extractTextWithOcr(bytes);return;}
+    final ext=file.extension?.toLowerCase()??'png';
+    final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':ext=='gif'?'gif':'png';
+    _snapshot();
+    final node=_addModel('image','data:image/$mime;base64,${base64Encode(bytes)}');
+    node.height=160;
+    setState((){nodes.add(node);selectedId=node.id;selectedIds.clear();});
+  }
+
+  Future<void> _extractTextWithOcr(Uint8List bytes) async {
+    if(_isRecognizingImage)return;
+    setState(()=>_isRecognizingImage=true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content:Text('جاري استخراج النصوص العربية باستخدام Tesseract OCR...')),
+    );
+    String? temporaryPath;
+    try {
+      final temporaryDirectory=await getTemporaryDirectory();
+      temporaryPath='${temporaryDirectory.path}/bisho_visual_ocr_${DateTime.now().microsecondsSinceEpoch}.png';
+      await File(temporaryPath).writeAsBytes(bytes,flush:true);
+      final recognized=await TesseractOcr.extractText(
+        temporaryPath,
+        config:OCRConfig(
+          language:'ara',
+          engine:OCREngine.tesseract,
+          options:{
+            'preserve_interword_spaces':'1',
+            'tessedit_pageseg_mode':'6',
+          },
+        ),
+      );
+      if(!mounted)return;
+      final normalized=recognized.replaceAll('\r
+','
+').replaceAll('\r','
+').trim();
+      if(normalized.isEmpty){
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content:Text('لم يعثر OCR على نص واضح. جرّب صورة أوضح وبإضاءة أفضل.')),
+        );
+        return;
+      }
+      final lines=normalized.split('
+').map((line)=>line.trim()).where((line)=>line.isNotEmpty).toList();
+      _snapshot();
+      setState((){
+        nodes.clear();
+        nodes.add(_addModel('heading','النص المستخرج من الصورة',size:22));
+        for(final line in lines){
+          nodes.add(_addModel('text',line,color:0xFF334155,size:15));
+        }
+        selectedId=nodes.length>1?nodes[1].id:nodes.first.id;
+        selectedIds.clear();
+        screenTitle='نص مستخرج بتقنية OCR';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('اكتمل OCR الحقيقي: تم استخراج ${lines.length} سطراً عربياً. يمكنك تعديل النصوص الآن.')),
+      );
+    } catch(error) {
+      if(mounted){
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content:Text('تعذر تشغيل OCR: ${error.toString().replaceFirst('Exception: ','')}')),
+        );
+      }
+    } finally {
+      if(temporaryPath!=null){
+        try{await File(temporaryPath).delete();}catch(_){}
+      }
+      if(mounted)setState(()=>_isRecognizingImage=false);
+    }
+  }
+
+  Future<void> _saveDesign() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    _syncActivePage();
+    await prefs.setString('bisho_visual_builder_draft',jsonEncode({
+      'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
+      'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList()}).toList(),
+      'nodes':nodes.map((n)=>n.toJson()).toList(),
+    }));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ التصميم محلياً على الجهاز.')));
+  }
+
+  Future<void> _loadDesign() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    final raw=prefs.getString('bisho_visual_builder_draft');
+    if(raw==null){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تصميم محفوظ بعد.')));return;}
+    try{
+      final data=jsonDecode(raw) as Map<String,dynamic>;
+      final saved=(data['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+      final savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList());}).toList()??<_BuilderPage>[];
+      _snapshot();
+      setState((){
+        _propertyFieldRevision++;
+        pages..clear()..addAll(savedPages);
+        if(pages.isEmpty)pages.add(_BuilderPage(1,data['title']?.toString()??'شاشتي الجديدة',saved));
+        activePageId=(data['activePageId'] as num?)?.toInt()??pages.first.id;
+        if(!pages.any((p)=>p.id==activePageId))activePageId=pages.first.id;
+        final active=pages.firstWhere((p)=>p.id==activePageId);
+        nodes..clear()..addAll(active.nodes.map((n)=>n.copy()));
+        final allNodeIds=pages.expand((p)=>p.nodes).map((n)=>n.id).toList();
+        nextId=(allNodeIds.isEmpty?0:allNodeIds.reduce((a,b)=>a>b?a:b))+1;
+        nextPageId=(pages.isEmpty?0:pages.map((p)=>p.id).reduce((a,b)=>a>b?a:b))+1;
+        screenTitle=active.title;
+        target=((data['target'] as num?)?.toInt()??0).clamp(0,5).toInt();
+        devicePreset=((data['devicePreset'] as num?)?.toInt()??1).clamp(0,2).toInt();
+        selectedId=nodes.isEmpty?null:nodes.first.id;
+        selectedIds.clear();
+        
+      });
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر قراءة التصميم المحفوظ.')));
+    }
+  }
+
+  Future<void> _saveAsCustomWidget() async {
+    final name=await _requestText(
+      title:'حفظ كمكوّن قابل لإعادة الاستخدام',
+      initialValue:'',
+      label:'اسم المكوّن',
+      hint:'بطاقة المنتج',
+      confirmLabel:'حفظ',
+    );
+    if(!mounted||name==null||name.isEmpty)return;
+    final chosen=selectedIds.isEmpty?nodes.where((n)=>n.id==selectedId).toList():nodes.where((n)=>selectedIds.contains(n.id)).toList();
+    if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList()});
+    await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
+  }
+
+  Future<void> _loadCustomWidget() async {
+    final prefs=await SharedPreferences.getInstance();
+    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    if(all.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم تحفظ أي مكوّن بعد. اضغط مطولاً لتحديد مجموعة ثم احفظها.')));return;}
+    final choice=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('المكونات المحفوظة'),
+      children:all.map((entry)=>SimpleDialogOption(
+        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry as Map)),
+        child:Text((entry as Map)['name']?.toString()??'مكوّن محفوظ'),
+      )).toList(),
+    ));
+    if(!mounted||choice==null)return;
+    final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+    _snapshot();
+    setState((){
+      for(final old in saved){
+        final n=old.copy();
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_copyVisualEvents(n.events))..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+      }
+      selectedId=nodes.isEmpty?null:nodes.last.id;
+      selectedIds.clear();
+    });
+  }
+
+  void _applyPalette(String key){
+    final pair=switch(key){
+      'violet'=>(0xFF6D28D9,0xFFF5F3FF),
+      'emerald'=>(0xFF047857,0xFFECFDF5),
+      'sunset'=>(0xFFEA580C,0xFFFFF7ED),
+      _=>(0xFF0369A1,0xFFF0F9FF),
+    };
+    _snapshot();
+    setState((){
+      for(final n in nodes){
+        if(n.kind=='button'||n.kind=='card'){n.background=pair.$1;n.color=pair.$2;}
+        else if(n.kind=='heading'||n.kind=='text'){n.color=pair.$1;}
+      }
+    });
+  }
+
+  Future<void> _openSketchImporter() async {
+    final result=await showDialog<List<List<Offset>>>(context:context,builder:(dialogContext){
+      final strokes=<List<Offset>>[];
+      var current=<Offset>[];
+      return StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+        title:const Text('ارسم تخطيط الشاشة'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('ارسم خطوطاً ومستطيلات تقريبية. سيحوّلها المصمم إلى عناصر قابلة للتعديل.',style:TextStyle(fontSize:12)),
+          const SizedBox(height:10),
+          SizedBox(width:300,height:300,child:GestureDetector(
+            onPanStart:(d)=>setDialogState((){current=[d.localPosition];}),
+            onPanUpdate:(d)=>setDialogState((){current.add(d.localPosition);}),
+            onPanEnd:(_)=>setDialogState((){if(current.isNotEmpty)strokes.add(List<Offset>.from(current));current=<Offset>[];}),
+            child:CustomPaint(painter:_SketchPainter(strokes,current),child:Container(color:Colors.white,width:300,height:300)),
+          )),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>setDialogState(()=>strokes.clear()),child:const Text('مسح')),
+          TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(dialogContext,strokes),child:const Text('تحويل إلى عناصر')),
+        ],
+      ));
+    });
+    if(!mounted||result==null||result.isEmpty)return;
+    final ordered=result.where((stroke)=>stroke.length>1).toList()
+      ..sort((a,b)=>a.map((p)=>p.dy).reduce((x,y)=>x<y?x:y).compareTo(b.map((p)=>p.dy).reduce((x,y)=>x<y?x:y)));
+    _snapshot();
+    setState((){
+      nodes.clear();
+      for(final stroke in ordered){
+        final xs=stroke.map((p)=>p.dx),ys=stroke.map((p)=>p.dy);
+        final width=xs.reduce((a,b)=>a>b?a:b)-xs.reduce((a,b)=>a<b?a:b);
+        final height=ys.reduce((a,b)=>a>b?a:b)-ys.reduce((a,b)=>a<b?a:b);
+        final kind=width>105&&height>24?'card':width>100?'heading':'button';
+        final label=kind=='card'?'بطاقة من الرسم':kind=='heading'?'عنوان من الرسم':'زر من الرسم';
+        nodes.add(_addModel(kind,label,size:kind=='heading'?22:15));
+      }
+      if(nodes.isEmpty)nodes.add(_addModel('heading','واجهة مستخرجة من الرسم'));
+      selectedId=nodes.first.id;
+      selectedIds.clear();
+      screenTitle='تصميم من رسم يدوي';
+    });
+  }
+
+  Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:c.maxHeight<560?48:58,child:_palette(horizontal:true)),const SizedBox(height:6),Expanded(child:_canvas()),if(c.maxHeight>=390)...[const SizedBox(height:6),SizedBox(height:c.maxHeight<560?125:205,child:_properties())]]))]);})))));
+}
+
+class _GridPainter extends CustomPainter{
+  @override void paint(Canvas canvas,Size size){final p=Paint()..color=const Color(0x0F64748B)..strokeWidth=.6;for(double x=0;x<size.width;x+=18){canvas.drawLine(Offset(x,0),Offset(x,size.height),p);}for(double y=0;y<size.height;y+=18){canvas.drawLine(Offset(0,y),Offset(size.width,y),p);}}
+  @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
+}
+
+class _SketchPainter extends CustomPainter {
+  const _SketchPainter(this.strokes,this.current);
+  final List<List<Offset>> strokes;
+  final List<Offset> current;
+  @override void paint(Canvas canvas,Size size){
+    final paint=Paint()..color=const Color(0xFF1E293B)..strokeWidth=3..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+    for(final stroke in [...strokes,current]){
+      if(stroke.length<2)continue;
+      final path=Path()..moveTo(stroke.first.dx,stroke.first.dy);
+      for(final point in stroke.skip(1)){path.lineTo(point.dx,point.dy);}
+      canvas.drawPath(path,paint);
+    }
+  }
+  @override bool shouldRepaint(covariant _SketchPainter oldDelegate)=>true;
+}
+).hasMatch(expression)){
+          return 'لون العنصر يجب أن يكون بصيغة ARGB مثل 0xFF2563EB.';
+        }
+      }
+      if (type == 'openUrl') {
+        final parsedUrl = Uri.tryParse(inputs['url']?.toString() ?? '');
+        if (parsedUrl == null || !const {'http','https'}.contains(parsedUrl.scheme) || parsedUrl.host.isEmpty) {
+          return 'الرابط يجب أن يكون عنوان HTTP أو HTTPS صالحاً.';
+        }
+      }
+      if (type == 'saveLocal' &&
+          ((inputs['key']?.toString().trim().isEmpty ?? true) ||
+           (inputs['expression']?.toString().trim().isEmpty ?? true))) {
+        return 'الحفظ المحلي يحتاج مفتاحاً وقيمة.';
+      }
+      if (type == 'readLocal' &&
+          (!_isValidVisualIdentifier(inputs['name']?.toString()) ||
+           (inputs['key']?.toString().trim().isEmpty ?? true) ||
+           (inputs['fallback']?.toString().trim().isEmpty ?? true))) {
+        return 'القراءة المحلية تحتاج اسماً صالحاً ومفتاحاً وقيمة افتراضية.';
+      }
+      if ((type == 'setVariable' || type == 'readLocal') &&
+          !_isValidVisualIdentifier(inputs['name']?.toString())) {
+        return 'اسم المتغير غير صالح أو محجوز في Dart؛ استخدم اسماً فريداً صالحاً.';
+      }
+      if (type == 'navigate') {
+        final destinationId=int.tryParse(inputs['pageId']?.toString()??'');
+        if(destinationId==null||!_exportPages().any((page)=>page.id==destinationId)) {
+          return 'كتلة التنقل تشير إلى شاشة غير موجودة؛ اختر شاشة محفوظة في المشروع.';
+        }
+      }
+      if (type == 'setVariable' &&
+          (inputs['expression']?.toString().trim().isEmpty ?? true)) {
+        return 'تعيين المتغير يحتاج قيمة أو تعبير Dart صالحاً.';
+      }
+      if ((type == 'forEach' &&
+           !_isValidVisualIdentifier(inputs['item']?.toString())) ||
+          (type == 'tryCatch' &&
+           !_isValidVisualIdentifier(inputs['errorVariable']?.toString()))) {
+        return 'اسم المتغير المحلي غير صالح أو محجوز في Dart.';
+      }
+      if (type == 'for' &&
+          ((inputs['condition']?.toString().trim().isEmpty ?? true) ||
+              (inputs['initializer']?.toString().trim().isEmpty ?? true) ||
+              (inputs['update']?.toString().trim().isEmpty ?? true))) {
+        return 'حلقة For تحتاج التهيئة والشرط والتحديث.';
+      }
+      if (type == 'while' &&
+          (inputs['condition'] == null ||
+              _visualConditionExpression(inputs['condition']).trim().isEmpty)) {
+        return 'حلقة While تحتاج شرطاً صالحاً.';
+      }
+      if (type == 'forEach' &&
+          (inputs['iterable']?.toString().trim().isEmpty ?? true)) {
+        return 'حلقة ForEach تحتاج قائمة أو تعبير Iterable.';
+      }
+      if (type == 'loop') {
+        final count = int.tryParse(inputs['count']?.toString() ?? '');
+        if (count == null || count < 0 || count > 10000) {
+          return 'عدد تكرارات الحلقة يجب أن يكون بين 0 و10000.';
+        }
+      }
+      if (type == 'await' &&
+          (inputs['expression']?.toString().trim().isEmpty ?? true)) {
+        return 'كتلة Await تحتاج تعبيراً قابلاً للانتظار.';
+      }
+      if (type == 'callFunction' &&
+          (inputs['expression']?.toString().trim().isEmpty ?? true)) {
+        return 'كتلة استدعاء الدالة تحتاج تعبيراً صالحاً.';
+      }
+      final nestedDepth = loopDepth +
+          (const {'for', 'while', 'forEach', 'loop'}.contains(type) ? 1 : 0);
+      final childError = _validateEventTree(
+        _mutableEventList(block, 'children'),
+        loopDepth: nestedDepth,
+        eventName: eventName,
+        targetNodes: targetNodes,
+      );
+      if (childError != null) return childError;
+      for (final branch in _mutableEventList(block, 'elseIf')) {
+        if (branch['condition'] == null ||
+            _visualConditionExpression(branch['condition']).trim().isEmpty) {
+          return 'فرع Else If يحتاج شرطاً صالحاً.';
+        }
+        final error = _validateEventTree(
+          _mutableEventList(branch, 'children'),
+          loopDepth: loopDepth,
+          eventName: eventName,
+          targetNodes: targetNodes,
+        );
+        if (error != null) return error;
+      }
+      final elseError = _validateEventTree(
+        _mutableEventList(block, 'elseBlocks'),
+        loopDepth: loopDepth,
+        eventName: eventName,
+        targetNodes: targetNodes,
+      );
+      if (elseError != null) return elseError;
+      final catchError = _validateEventTree(
+        _mutableEventList(block, 'catchBlocks'),
+        loopDepth: loopDepth,
+        eventName: eventName,
+        targetNodes: targetNodes,
+      );
+      if (catchError != null) return catchError;
+    }
+    return null;
+  }
+
+  String? _validateAllVisualEvents() {
+    if(target!=0&&_exportPages().expand((page)=>page.nodes).any((node)=>node.events.values.any((blocks)=>blocks.isNotEmpty)))return 'توليد الأحداث المرئية متاح حالياً لمشاريع Flutter فقط؛ اختر Flutter حتى لا تفقد منطق الأحداث.';
+    const supportedEventNames={'onPressed','onChanged','onInit','onDispose'};
+    for(final page in _exportPages()){
+      for(final node in page.nodes){
+        for(final entry in node.events.entries){
+          if(!supportedEventNames.contains(entry.key)) {
+            return 'الحدث "${entry.key}" غير مدعوم في مولّد Flutter؛ احتفظنا به وأوقفنا التصدير لتجنب فقدانه.';
+          }
+          if(entry.key=='onPressed'&&node.kind!='button')return 'حدث onPressed يحتاج إلى عنصر زر.';
+          if(entry.key=='onChanged'&&node.kind!='input')return 'حدث onChanged يحتاج إلى حقل إدخال.';
+          final error=_validateEventTree(entry.value,eventName:entry.key,targetNodes:page.nodes);
+          if(error!=null)return 'العنصر ${node.id} · ${entry.key}: $error';
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<void> _export() async {
+    final eventError=_validateAllVisualEvents();
+    if(eventError!=null){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(eventError)));return;}
+    final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
+    final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
+    final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
+    final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
+    final files=_projectFiles();
+    final binaryFiles=<String,Uint8List>{
+      _exportedFontPath:fontBytes,
+      'LICENSES/Cairo-OFL.txt':licenseBytes,
+    };
+    final result=VisualBuilderExport(
+      fileName:fileName,
+      language:language,
+      source:files[fileName]??_generate(),
+      files:files,
+      binaryFiles:binaryFiles,
+    );
+    final callback=widget.onExport;
+    if(callback!=null){callback(result);return;}
+    if(mounted)Navigator.of(context).pop(result);
+  }
+
+  Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
+  void _applyTemplate(String key){
+    if(key=='app_store'||key=='app_dashboard'){_applyMultiScreenTemplate(key);return;}
+    _snapshot();
+    final specs = key=='login'
+      ? <List<String>>[['heading','تسجيل الدخول'],['text','مرحباً بعودتك، أدخل بياناتك للمتابعة'],['input','البريد الإلكتروني'],['input','كلمة المرور'],['button','تسجيل الدخول'],['text','ليس لديك حساب؟ أنشئ حساباً']]
+      : key=='store'
+      ? <List<String>>[['heading','متجري الإلكتروني'],['text','اكتشف أحدث المنتجات والعروض'],['image','https://picsum.photos/640/360'],['card','منتج مميز — أضف وصف المنتج والسعر'],['button','أضف إلى السلة']]
+      : key=='dashboard'
+      ? <List<String>>[['heading','لوحة التحكم'],['text','ملخص سريع لنشاطك اليوم'],['card','إجمالي الطلبات: 128'],['card','المبيعات هذا الشهر: 4,820'],['button','عرض التقارير']]
+      : key=='profile'
+      ? <List<String>>[['heading','الملف الشخصي'],['image','https://picsum.photos/300/300'],['text','الاسم الكامل'],['text','نبذة قصيرة عن المستخدم'],['button','تعديل الملف']]
+      : key=='products'
+      ? <List<String>>[['heading','منتجاتنا'],['text','اكتشف المنتجات الأكثر طلباً'],['image','https://picsum.photos/640/360'],['card','اسم المنتج — السعر'],['button','أضف إلى السلة'],['card','منتج آخر — السعر']]
+      : key=='navigation'
+      ? <List<String>>[['heading','الرئيسية'],['text','محتوى الشاشة'],['divider',''],['nav','الرئيسية|بحث|حسابي']]
+      : <List<String>>[['heading','أنشئ شيئاً رائعاً'],['text','واجهة بسيطة لعرض فكرتك أو منتجك'],['image','https://picsum.photos/640/360'],['button','ابدأ الآن']];
+    setState((){
+      nodes..clear();
+      for(final item in specs){nodes.add(_addModel(item[0],item[1]));}
+      selectedId=nodes.isEmpty?null:nodes.first.id;
+      screenTitle=key=='login'?'تسجيل الدخول':key=='store'?'المتجر':key=='dashboard'?'لوحة التحكم':key=='profile'?'الملف الشخصي':key=='products'?'المنتجات':key=='navigation'?'التنقل السفلي':'الصفحة الرئيسية';
+    });
+    _syncActivePage();
+  }
+
+  void _applyMultiScreenTemplate(String key){
+    _snapshot();
+    _syncActivePage();
+    final homeId=nextPageId++, catalogId=nextPageId++, profileId=nextPageId++;
+    List<_Node> make(List<(String,String)> specs)=>specs.map((e)=>_addModel(e.$1,e.$2)).toList();
+    late final _BuilderPage home, catalog, profile;
+    if(key=='app_store'){
+      final homeNodes=make([('heading','متجري'),('text','اكتشف منتجات مختارة بعناية'),('image','https://picsum.photos/640/280'),('button','تصفح المنتجات'),('button','حسابي')]);
+      homeNodes[3].actionTargetPageId=catalogId;homeNodes[4].actionTargetPageId=profileId;
+      final catalogNodes=make([('heading','المنتجات'),('card','منتج مميز · 49 ر.س'),('card','منتج جديد · 79 ر.س'),('button','العودة للرئيسية')]);catalogNodes.last.actionTargetPageId=homeId;
+      final profileNodes=make([('heading','حسابي'),('text','بيانات العميل والطلبات والعناوين'),('button','العودة للتسوق')]);profileNodes.last.actionTargetPageId=homeId;
+      home=_BuilderPage(homeId,'الرئيسية',homeNodes);catalog=_BuilderPage(catalogId,'المنتجات',catalogNodes);profile=_BuilderPage(profileId,'حسابي',profileNodes);
+    }else{
+      final homeNodes=make([('heading','لوحة التحكم'),('card','ملخص الأداء'),('button','التقارير'),('button','الإعدادات')]);homeNodes[2].actionTargetPageId=catalogId;homeNodes[3].actionTargetPageId=profileId;
+      final catalogNodes=make([('heading','التقارير'),('card','المبيعات هذا الشهر'),('card','الطلبات المكتملة'),('button','العودة للوحة التحكم')]);catalogNodes.last.actionTargetPageId=homeId;
+      final profileNodes=make([('heading','الإعدادات'),('text','إعدادات الحساب والتطبيق'),('button','العودة للوحة التحكم')]);profileNodes.last.actionTargetPageId=homeId;
+      home=_BuilderPage(homeId,'لوحة التحكم',homeNodes);catalog=_BuilderPage(catalogId,'التقارير',catalogNodes);profile=_BuilderPage(profileId,'الإعدادات',profileNodes);
+    }
+    setState((){pages..clear()..addAll([home,catalog,profile]);activePageId=home.id;screenTitle=home.title;nodes..clear()..addAll(home.nodes.map((n)=>n.copy()));selectedId=nodes.first.id;selectedIds.clear();});
+  }
+
+  Widget _top()=>_panel(Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:5,children:[
+    const Icon(Icons.dashboard_customize,color:cyan),const Text('المصمم المرئي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+    PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan),onSelected:_applyTemplate,itemBuilder:(_)=>const [PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),PopupMenuItem(value:'store',child:Text('متجر إلكتروني')),PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم')),PopupMenuItem(value:'profile',child:Text('ملف شخصي')),PopupMenuItem(value:'products',child:Text('قائمة منتجات')),PopupMenuItem(value:'navigation',child:Text('تنقل سفلي')),PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متكامل · 3 شاشات')),PopupMenuItem(value:'app_dashboard',child:Text('تطبيق إدارة · 3 شاشات'))]),
+    DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue 3')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Jetpack Compose'))],onChanged:(v)=>setState(()=>target=v??target)),
+    IconButton(tooltip:'استيراد صورة / لقطة شاشة',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
+    IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
+    IconButton(tooltip:'تكرار العنصر المحدد',onPressed:selectedId==null?null:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,color:cyan)),
+    IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
+    IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
+    PopupMenuButton<String>(tooltip:'لوحات ألوان جاهزة',icon:const Icon(Icons.color_lens_outlined,color:cyan),onSelected:_applyPalette,itemBuilder:(_)=>const [PopupMenuItem(value:'ocean',child:Text('محيط أزرق')),PopupMenuItem(value:'violet',child:Text('بنفسجي')),PopupMenuItem(value:'emerald',child:Text('زمردي')),PopupMenuItem(value:'sunset',child:Text('غروب'))]),
+    IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
+    IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
+    IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
+    OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.code,size:16),label:const Text('توليد الكود'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:violet))),
+  ]));
+  Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
+  Widget _palette({bool horizontal=false}){
+    const items=<(String,IconData,String)>[
+      ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
+      ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
+      ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
+    ];
+    if(horizontal){
+      return _panel(
+        SingleChildScrollView(
+          scrollDirection:Axis.horizontal,
+          child:Row(children:items.map((e)=>Padding(
+            padding:const EdgeInsetsDirectional.only(end:7),
+            child:_paletteItem(e.$1,e.$2,e.$3),
+          )).toList()),
+        ),
+        padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),
+      );
+    }
+    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('العناصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      const SizedBox(height:8),
+      Expanded(child:ListView.separated(
+        itemCount:items.length,
+        separatorBuilder:(_,__)=>const SizedBox(height:7),
+        itemBuilder:(_,i)=>_paletteItem(items[i].$1,items[i].$2,items[i].$3),
+      )),
+      const SizedBox(height:7),
+      const Text('اضغط للإضافة أو اسحب إلى المعاينة',style:TextStyle(color:Colors.white54,fontSize:9)),
+    ]));
+  }
+  void _selectNode(_Node n){
+    setState((){selectedId=n.id;selectedIds.clear();});
+    if(MediaQuery.sizeOf(context).height<430){
+      showModalBottomSheet<void>(
+        context:context,
+        isScrollControlled:true,
+        backgroundColor:bg,
+        builder:(_)=>SizedBox(
+          height:280,
+          child:Padding(padding:const EdgeInsets.all(10),child:_properties()),
+        ),
+      );
+    }
+  }
+
+  List<_Node> get _selectedGroup=>nodes.where((node)=>selectedIds.contains(node.id)).toList();
+
+  void _alignSelected(String alignment){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    _snapshot();
+    setState((){for(final node in group){node.alignment=alignment;}});
+  }
+
+  void _normalizeSelectedSpacing(){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    final average=group.map((node)=>node.spacing).reduce((a,b)=>a+b)/group.length;
+    if(group.every((node)=>(node.spacing-average).abs()<0.001))return;
+    _snapshot();
+    setState((){for(final node in group){node.spacing=average;}});
+  }
+
+  void _matchSelectedWidths(){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    final width=group.map((node)=>node.width).reduce((a,b)=>a>b?a:b);
+    if(group.every((node)=>node.width==width))return;
+    _snapshot();
+    setState((){for(final node in group){node.width=width;}});
+  }
+
+  void _matchSelectedHeights(){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    final height=group.map((node)=>node.height>0?node.height:(node.kind=='image'?160.0:64.0)).reduce((a,b)=>a>b?a:b);
+    if(group.every((node)=>node.height==height))return;
+    _snapshot();
+    setState((){for(final node in group){node.height=height;}});
+  }
+
+  void _deleteSelectedGroup(){
+    final ids=selectedIds.toSet();
+    if(ids.length<2)return;
+    _snapshot();
+    setState((){
+      nodes.removeWhere((node)=>ids.contains(node.id));
+      selectedIds.clear();
+      selectedId=nodes.isEmpty?null:nodes.first.id;
+    });
+  }
+
+  void _moveSelectedGroupLayer({required bool forward}){
+    final ids=selectedIds.toSet();
+    if(ids.length<2)return;
+    final reordered=List<_Node>.from(nodes);
+    var changed=false;
+    if(forward){
+      for(var i=reordered.length-2;i>=0;i--){
+        if(ids.contains(reordered[i].id)&&!ids.contains(reordered[i+1].id)){
+          final item=reordered.removeAt(i);
+          reordered.insert(i+1,item);
+          changed=true;
+        }
+      }
+    }else{
+      for(var i=1;i<reordered.length;i++){
+        if(ids.contains(reordered[i].id)&&!ids.contains(reordered[i-1].id)){
+          final item=reordered.removeAt(i);
+          reordered.insert(i-1,item);
+          changed=true;
+        }
+      }
+    }
+    if(!changed)return;
+    _snapshot();
+    setState((){
+      nodes..clear()..addAll(reordered);
+    });
+  }
+
+  void _duplicateSelected(){
+    final chosen=nodes.where((node)=>selectedIds.contains(node.id)).toList();
+    final source=chosen.isEmpty?nodes.where((node)=>node.id==selectedId).toList():chosen;
+    if(source.isEmpty)return;
+    final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
+    _snapshot();
+    final copies=source.map((node){
+      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,events:_copyVisualEvents(node.events))..actionTargetPageId=node.actionTargetPageId;
+      return copy;
+    }).toList();
+    setState((){
+      nodes.insertAll(lastIndex+1,copies);
+      selectedIds..clear()..addAll(copies.map((node)=>node.id));
+      selectedId=copies.last.id;
+    });
+  }
+
+  void _toggleGroupNode(_Node n){
+    setState((){
+      if(selectedIds.contains(n.id)){selectedIds.remove(n.id);}else{selectedIds.add(n.id);}
+      selectedId=n.id;
+    });
+  }
+
+  Widget _previewNode(_Node n,{required int index}){
+    final c=Color(n.color);Widget child;
+    switch(n.kind){
+      case 'heading':child=Text(n.text,style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:c,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+      case 'text':child=Text(n.text,style:TextStyle(fontSize:n.size,color:c,height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+      case 'button':child=FilledButton(onPressed:(){if(n.actionTargetPageId!=null){_openPage(n.actionTargetPageId!);}},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(n.text,style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+      case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
+      case 'card':child=Container(decoration:BoxDecoration(color:Color(n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+      case 'nav':child=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
+      case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
+      case 'icon':child=Icon(Icons.star,color:c,size:32);break;
+      case 'divider':child=const Divider();break;
+      default:child=const SizedBox(height:18);
+    }
+    final active=n.id==selectedId||selectedIds.contains(n.id);
+    return GestureDetector(key:ValueKey('visual_builder_canvas_node_${n.id}'),onLongPress:()=>_toggleGroupNode(n),onTap:()=>_selectNode(n),child:Container(margin:EdgeInsets.symmetric(vertical:n.spacing),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:child)))),ReorderableDragStartListener(
+      index:index,
+      child:Tooltip(
+        message:'اسحب لإعادة الترتيب',
+        child:Icon(Icons.drag_indicator,color:active?violet:Colors.white54,size:16),
+      ),
+    )])));
+  }
+  Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
+    Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),child:Row(children:[const Icon(Icons.phone_iphone,color:cyan,size:17),const SizedBox(width:7),const Expanded(child:Text('المعاينة الفورية',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset,onSelected:(v)=>setState(()=>devicePreset=v),icon:const Icon(Icons.devices_rounded,color:Colors.white70,size:18),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('هاتف صغير · 320px')),PopupMenuItem(value:1,child:Text('هاتف كبير · 390px')),PopupMenuItem(value:2,child:Text('جهاز لوحي · 768px'))]),IconButton(tooltip:'شبكة المحاذاة',onPressed:()=>setState(()=>showGrid=!showGrid),icon:Icon(Icons.grid_4x4,color:showGrid?cyan:Colors.white38,size:18))])),
+    Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?320.0:devicePreset==1?390.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=tablet?box.maxHeight-12:(box.maxHeight-18).clamp(280.0,590.0);return Center(child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(color:Colors.white,child:Stack(children:[
+      if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
+      Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ReorderableListView(
+        padding:const EdgeInsets.fromLTRB(13,12,13,20),
+        buildDefaultDragHandles:false,
+        onReorder:(oldIndex,newIndex){
+          if(newIndex>oldIndex)newIndex--;
+          if(oldIndex==newIndex)return;
+          _snapshot();
+          setState((){
+            final moving=nodes.removeAt(oldIndex);
+            nodes.insert(newIndex.clamp(0,nodes.length).toInt(),moving);
+          });
+        },
+        children:[
+          for(var index=0;index<nodes.length;index++)
+            KeyedSubtree(
+              key:ValueKey('visual_builder_node_${nodes[index].id}'),
+              child:_previewNode(nodes[index],index:index),
+            ),
+          if(nodes.isEmpty)
+            const SizedBox(key:ValueKey('visual_builder_empty'),height:200,child:Center(child:Text('اسحب عنصراً إلى هنا'))),
+        ],
+      )))])
+    ]))))); })),const Padding(padding:EdgeInsets.only(bottom:7),child:Text('اضغط لاختيار عنصر، واضغط مطولاً لتحديد مجموعة وحفظها كمكوّن',style:TextStyle(color:Colors.white54,fontSize:9)))])));
+  Widget _colors(ValueChanged<int> tap,int current){const colors=<int>[0xFF111827,0xFF2563EB,0xFF7C3AED,0xFF059669,0xFFEA580C,0xFFDB2777,0xFFFFFFFF,0xFF64748B];return Wrap(spacing:6,runSpacing:6,children:colors.map((v)=>InkWell(onTap:(){_snapshot();tap(v);},child:Container(width:24,height:24,decoration:BoxDecoration(color:Color(v),shape:BoxShape.circle,border:Border.all(color:current==v?cyan:Colors.white24,width:current==v?2.5:1))))).toList());}
+  Widget _slider(String label,double value,double min,double max,ValueChanged<double> change)=>Column(children:[Row(children:[Expanded(child:Text(label,style:const TextStyle(color:Colors.white70,fontSize:10))),Text(value.round().toString(),style:const TextStyle(color:cyan,fontSize:10))]),Slider(value:value.clamp(min,max),min:min,max:max,onChangeStart:(_)=>_snapshot(),onChanged:change)]);
+  Widget _groupTools(){
+    if(selectedIds.length<2)return const SizedBox.shrink();
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('أدوات المجموعة · ${selectedIds.length} عناصر',style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+      const SizedBox(height:5),
+      Wrap(spacing:5,runSpacing:5,children:[
+        for(final option in const [('بداية','start'),('توسيط','center'),('نهاية','end')])
+          OutlinedButton(onPressed:()=>_alignSelected(option.$2),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5)),child:Text(option.$1,style:const TextStyle(fontSize:10))),
+        OutlinedButton.icon(onPressed:_normalizeSelectedSpacing,icon:const Icon(Icons.space_bar,size:14),label:const Text('توزيع رأسي متساوٍ',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:_matchSelectedWidths,icon:const Icon(Icons.width_wide,size:14),label:const Text('توحيد العرض',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:_matchSelectedHeights,icon:const Icon(Icons.height,size:14),label:const Text('توحيد الارتفاع',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,size:14),label:const Text('تكرار المجموعة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:_deleteSelectedGroup,icon:const Icon(Icons.delete_outline,size:14),label:const Text('حذف المجموعة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFFF87171),visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:()=>_moveSelectedGroupLayer(forward:true),icon:const Icon(Icons.flip_to_front,size:14),label:const Text('رفع طبقة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:()=>_moveSelectedGroupLayer(forward:false),icon:const Icon(Icons.flip_to_back,size:14),label:const Text('خفض طبقة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+      ]),
+      const Divider(color:Colors.white12,height:14),
+    ]);
+  }
+
+
+  List<Map<String,dynamic>> _eventBlocks(_Node node,String eventName)=>node.events.putIfAbsent(eventName,()=> <Map<String,dynamic>>[]);
+
+  List<Map<String,dynamic>> _mutableEventList(Map<String,dynamic> owner,String key) {
+    final raw=owner[key];
+    if(raw is List<Map<String,dynamic>>)return raw;
+    final converted=raw is List
+        ? raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
+        : <Map<String,dynamic>>[];
+    owner[key]=converted;
+    return converted;
+  }
+
+  Future<Map<String,dynamic>?> _configureVisualCondition() async {
+    final kind=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('بناء شرط مرئي'),
+      children:const [
+        ('expression','تعبير منطقي مباشر'),
+        ('compare','مقارنة قيمتين'),
+        ('logical','شرط مركب AND / OR'),
+        ('literal','قيمة True / False'),
+      ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
+    ));
+    if(!mounted||kind==null)return null;
+    if(kind=='literal'){
+      final value=await showDialog<bool>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('قيمة الشرط'),
+        children:[
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,true),child:const Text('صحيح · true')),
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,false),child:const Text('خطأ · false')),
+        ],
+      ));
+      if(!mounted||value==null)return null;
+      return {'kind':'literal','value':value};
+    }
+    Future<String?> ask(String title,String initial,String label)=>_requestText(title:title,initialValue:initial,label:label,confirmLabel:'التالي');
+    if(kind=='expression'){
+      final value=await ask('التعبير المنطقي','isLoggedIn','تعبير Dart يُرجع bool');
+      if(!mounted||value==null||value.trim().isEmpty)return null;
+      return {'kind':'expression','value':value};
+    }
+    final left=await ask('الطرف الأول',kind=='compare'?'counter':'isLoggedIn','تعبير Dart');
+    if(!mounted||left==null||left.trim().isEmpty)return null;
+    final operators=kind=='compare'?const ['==','!=','>','<','>=','<=']:const ['&&','||'];
+    final selectedOperator=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      title:Text(kind=='compare'?'عامل المقارنة':'العامل المنطقي'),
+      children:operators.map((value)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,value),child:Text(value))).toList(),
+    ));
+    if(!mounted||selectedOperator==null)return null;
+    final right=await ask('الطرف الثاني',kind=='compare'?'0':'hasPermission','تعبير Dart');
+    if(!mounted||right==null||right.trim().isEmpty)return null;
+    return {'kind':kind,'left':left,'operator':selectedOperator,'right':right};
+  }
+
+  String _visualConditionExpression(dynamic raw) {
+    if(raw is! Map)return raw?.toString()??'false';
+    final condition=Map<String,dynamic>.from(raw);
+    switch(condition['kind']){
+      case 'literal':return condition['value']==true?'true':'false';
+      case 'compare':return '(${condition['left']??'0'} ${condition['operator']??'=='} ${condition['right']??'0'})';
+      case 'logical':return '(${condition['left']??'false'} ${condition['operator']=='||'?'||':'&&'} ${condition['right']??'false'})';
+      case 'expression':return condition['value']?.toString()??'false';
+      default:return 'false';
+    }
+  }
+
+  Future<_Node?> _chooseVisualTargetNode(String eventType) async {
+    final allowedKinds=eventType=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+    final candidates=nodes.where((node)=>allowedKinds.contains(node.kind)).toList();
+    if(candidates.isEmpty)return null;
+    return showDialog<_Node>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('اختيار العنصر المستهدف'),
+      children:candidates.map((node)=>SimpleDialogOption(
+        onPressed:()=>Navigator.pop(ctx,node),
+        child:Text('${node.kind} · ${node.text.isEmpty?'عنصر بلا نص':node.text} · #${node.id}',maxLines:1,overflow:TextOverflow.ellipsis),
+      )).toList(),
+    ));
+  }
+
+  Future<Map<String,dynamic>?> _configureVisualEventBlock(String type) async {
+    final inputs=<String,dynamic>{};
+    Future<String?> ask(String title,String initial,String label)=>_requestText(title:title,initialValue:initial,label:label,confirmLabel:'متابعة');
+    switch(type){
+      case 'setText':
+      case 'setColor':
+        final targetNode=await _chooseVisualTargetNode(type);
+        if(!mounted||targetNode==null)return null;
+        if(type=='setText'){
+          final value=await ask('تغيير نص العنصر',targetNode.text,'النص الجديد');
           if(!mounted||value==null||value.trim().isEmpty)return null;
+          inputs['targetId']=targetNode.id;
+          inputs['expression']="'${_dEsc(value)}'";
+        }else{
+          final value=await ask('تغيير لون النص','0xFF2563EB','تعبير لون Dart من نوع int');
+          if(!mounted||value==null||value.trim().isEmpty)return null;
+          inputs['targetId']=targetNode.id;
+          inputs['expression']=value.trim();
+        }
+        break;
+      case 'showMessage':
+        final message=await ask('رسالة مرئية','تم تنفيذ الإجراء','نص الرسالة');
+        if(!mounted||message==null)return null;
+        inputs['message']=message;
+        break;
+      case 'showDialog':
+        final title=await ask('عنوان مربع الحوار','تنبيه','العنوان');
+        if(!mounted||title==null||title.trim().isEmpty)return null;
+        final message=await ask('محتوى مربع الحوار','يرجى مراجعة البيانات.','الرسالة');
+        if(!mounted||message==null||message.trim().isEmpty)return null;
+        final buttonLabel=await ask('نص زر الإغلاق','موافق','نص الزر');
+        if(!mounted||buttonLabel==null||buttonLabel.trim().isEmpty)return null;
+        inputs['title']=title;
+        inputs['message']=message;
+        inputs['buttonLabel']=buttonLabel;
+        break;
+      case 'openUrl':
+        final url=await ask('فتح رابط','https://example.com','رابط HTTPS');
+        if(!mounted||url==null||url.trim().isEmpty)return null;
+        inputs['url']=url.trim();
+        break;
+      case 'saveLocal':
+        final key=await ask('مفتاح التخزين','user_name','مفتاح فريد');
+        if(!mounted||key==null||key.trim().isEmpty)return null;
+        final expression=await ask('القيمة المراد حفظها',"'Bisho'",'تعبير Dart');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['key']=key.trim();
+        inputs['expression']=expression;
+        break;
+      case 'readLocal':
+        final name=await ask('اسم متغير النتيجة','savedValue','اسم متغير');
+        if(!mounted||name==null||name.trim().isEmpty)return null;
+        final key=await ask('مفتاح التخزين','user_name','المفتاح نفسه المستخدم عند الحفظ');
+        if(!mounted||key==null||key.trim().isEmpty)return null;
+        final fallback=await ask('القيمة الافتراضية','null','تعبير Dart عند عدم وجود قيمة');
+        if(!mounted||fallback==null||fallback.trim().isEmpty)return null;
+        inputs['name']=name.trim();
+        inputs['key']=key.trim();
+        inputs['fallback']=fallback;
+        break;
+      case 'navigate':
+        final destination=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('اختيار الشاشة للانتقال'),
+          children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+        ));
+        if(!mounted||destination==null)return null;
+        inputs['pageId']=destination;
+        break;
+      case 'setVariable':
+        final name=await ask('اسم المتغير','counter','اسم المتغير');
+        if(!mounted||name==null||name.trim().isEmpty)return null;
+        final expression=await ask('قيمة المتغير','0','تعبير Dart');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['name']=name.trim();
+        inputs['expression']=expression;
+        break;
+      case 'ifElse':
+      case 'while':
+        final condition=await _configureVisualCondition();
+        if(!mounted||condition==null)return null;
+        inputs['condition']=condition;
+        break;
+      case 'for':
+        final initializer=await ask('تهيئة حلقة For','var i = 0','تعريف المتغير');
+        if(!mounted||initializer==null||initializer.trim().isEmpty)return null;
+        final condition=await ask('شرط حلقة For','i < 10','شرط الاستمرار');
+        if(!mounted||condition==null||condition.trim().isEmpty)return null;
+        final update=await ask('تحديث حلقة For','i++','تعبير التحديث');
+        if(!mounted||update==null||update.trim().isEmpty)return null;
+        inputs['initializer']=initializer;
+        inputs['condition']=condition;
+        inputs['update']=update;
+        break;
+      case 'forEach':
+        final item=await ask('متغير العنصر','item','اسم المتغير');
+        if(!mounted||item==null||item.trim().isEmpty)return null;
+        final iterable=await ask('القائمة','items','تعبير Iterable');
+        if(!mounted||iterable==null||iterable.trim().isEmpty)return null;
+        inputs['item']=item.trim();
+        inputs['iterable']=iterable;
+        break;
+      case 'loop':
+        final raw=await ask('عدد التكرارات','3','عدد صحيح من 0 إلى 10000');
+        if(!mounted||raw==null)return null;
+        final count=int.tryParse(raw);
+        if(count==null||count<0||count>10000)return null;
+        inputs['count']=count;
+        break;
+      case 'await':
+        final expression=await ask('تعبير Async','Future<void>.delayed(const Duration(milliseconds: 300))','تعبير Dart قابل للانتظار');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['expression']=expression;
+        break;
+      case 'callFunction':
+        final expression=await ask('استدعاء دالة','refreshData()','استدعاء Dart');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['expression']=expression;
+        break;
+      case 'tryCatch':
+        final variable=await ask('متغير الخطأ','error','اسم متغير الخطأ');
+        if(!mounted||variable==null||variable.trim().isEmpty)return null;
+        inputs['errorVariable']=variable.trim();
+        break;
+      case 'break':
+      case 'continue':
+        break;
+      default:
+        return null;
+    }
+    final id='event-${DateTime.now().microsecondsSinceEpoch}';
+    final block=<String,dynamic>{'id':id,'type':type,'inputs':inputs};
+    if(const {'ifElse','while','for','forEach','loop','tryCatch'}.contains(type)){
+      block['children']=<Map<String,dynamic>>[];
+      if(type=='ifElse'){
+        block['elseIf']=<Map<String,dynamic>>[];
+        block['elseBlocks']=<Map<String,dynamic>>[];
+      }
+      if(type=='tryCatch')block['catchBlocks']=<Map<String,dynamic>>[];
+    }
+    return block;
+  }
+
+  Future<void> _addVisualEventBlock(_Node node,String eventName,{List<Map<String,dynamic>>? into}) async {
+    final type=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('إضافة كتلة منطقية'),
+      children:const [
+        ('showMessage','عرض رسالة'),('setText','تغيير نص عنصر'),('setColor','تغيير لون نص عنصر'),('showDialog','عرض مربع حوار'),('openUrl','فتح رابط'),('navigate','الانتقال إلى شاشة'),('saveLocal','حفظ محلي'),('readLocal','قراءة محلية'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
+      ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
+    ));
+    if(!mounted||type==null)return;
+    final block=await _configureVisualEventBlock(type);
+    if(!mounted||block==null)return;
+    _snapshot();
+    final destination=into??_eventBlocks(node,eventName);
+    destination.add(block);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _editVisualEventBlock(Map<String,dynamic> block) async {
+    final type=block['type']?.toString()??'';
+    final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+    Future<String?> ask(String title,String key,String fallback)=>_requestText(
+      title:title,initialValue:inputs[key]?.toString()??fallback,label:title,confirmLabel:'حفظ التعديل',
+    );
+    final updated=Map<String,dynamic>.from(inputs);
+    switch(type){
+      case 'setText':
+      case 'setColor':
+        final targetId=int.tryParse(inputs['targetId']?.toString()??'');
+        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        _Node? targetNode;
+        for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
+        if(targetNode==null)return;
+        final value=await ask(type=='setText'?'النص الجديد':'تعبير اللون','expression',type=='setText'?"'${_dEsc(targetNode.text)}'":'0xFF2563EB');
+        if(!mounted||value==null||value.trim().isEmpty)return;
+        updated['targetId']=targetNode.id;
+        updated['expression']=value.trim();
+        break;
+      case 'showMessage':
+        final value=await ask('نص الرسالة','message','تم تنفيذ الإجراء');
+        if(!mounted||value==null)return;
+        updated['message']=value;
+        break;
+      case 'showDialog':
+        final title=await ask('عنوان مربع الحوار','title','تنبيه');
+        if(!mounted||title==null||title.trim().isEmpty)return;
+        final message=await ask('محتوى مربع الحوار','message','يرجى مراجعة البيانات.');
+        if(!mounted||message==null||message.trim().isEmpty)return;
+        final buttonLabel=await ask('نص زر الإغلاق','buttonLabel','موافق');
+        if(!mounted||buttonLabel==null||buttonLabel.trim().isEmpty)return;
+        updated['title']=title;
+        updated['message']=message;
+        updated['buttonLabel']=buttonLabel;
+        break;
+      case 'openUrl':
+        final url=await ask('فتح رابط','url','https://example.com');
+        if(!mounted||url==null||url.trim().isEmpty)return;
+        updated['url']=url.trim();
+        break;
+      case 'saveLocal':
+        final key=await ask('مفتاح التخزين','key','user_name');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final expression=await ask('القيمة المراد حفظها','expression',"'Bisho'");
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        updated['key']=key.trim();
+        updated['expression']=expression;
+        break;
+      case 'readLocal':
+        final name=await ask('اسم متغير النتيجة','name','savedValue');
+        if(!mounted||name==null||name.trim().isEmpty)return;
+        final key=await ask('مفتاح التخزين','key','user_name');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final fallback=await ask('القيمة الافتراضية','fallback','null');
+        if(!mounted||fallback==null||fallback.trim().isEmpty)return;
+        updated['name']=name.trim();
+        updated['key']=key.trim();
+        updated['fallback']=fallback;
+        break;
+      case 'navigate':
+        final destination=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('اختيار الشاشة للانتقال'),
+          children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+        ));
+        if(!mounted||destination==null)return;
+        updated['pageId']=destination;
+        break;
+      case 'setVariable':
+        final name=await ask('اسم المتغير','name','counter');
+        if(!mounted||name==null||name.trim().isEmpty)return;
+        final expression=await ask('قيمة المتغير','expression','0');
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        updated['name']=name.trim();
+        updated['expression']=expression;
+        break;
+      case 'ifElse':
+      case 'while':
+        final condition=await _configureVisualCondition();
+        if(!mounted||condition==null)return;
+        updated['condition']=condition;
+        break;
+      case 'for':
+        final initializer=await ask('تهيئة حلقة For','initializer','var i = 0');
+        if(!mounted||initializer==null||initializer.trim().isEmpty)return;
+        final condition=await ask('شرط حلقة For','condition','i < 10');
+        if(!mounted||condition==null||condition.trim().isEmpty)return;
+        final update=await ask('تحديث حلقة For','update','i++');
+        if(!mounted||update==null||update.trim().isEmpty)return;
+        updated['initializer']=initializer;
+        updated['condition']=condition;
+        updated['update']=update;
+        break;
+      case 'forEach':
+        final item=await ask('متغير العنصر','item','item');
+        if(!mounted||item==null||item.trim().isEmpty)return;
+        final iterable=await ask('القائمة','iterable','items');
+        if(!mounted||iterable==null||iterable.trim().isEmpty)return;
+        updated['item']=item.trim();
+        updated['iterable']=iterable;
+        break;
+      case 'loop':
+        final raw=await ask('عدد التكرارات','count','3');
+        if(!mounted||raw==null)return;
+        final count=int.tryParse(raw);
+        if(count==null||count<0||count>10000)return;
+        updated['count']=count;
+        break;
+      case 'await':
+      case 'callFunction':
+        final value=await ask(type=='await'?'تعبير Async':'استدعاء الدالة','expression',type=='await'?'Future<void>.value()':'refreshData()');
+        if(!mounted||value==null||value.trim().isEmpty)return;
+        updated['expression']=value;
+        break;
+      case 'tryCatch':
+        final variable=await ask('متغير الخطأ','errorVariable','error');
+        if(!mounted||variable==null||variable.trim().isEmpty)return;
+        updated['errorVariable']=variable.trim();
+        break;
+      case 'break':
+      case 'continue':
+        return;
+      default:
+        return;
+    }
+    _snapshot();
+    block['inputs']=updated;
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _moveVisualEventBlock(List<Map<String,dynamic>> blocks,int index,int delta) {
+    final next=index+delta;
+    if(index<0||index>=blocks.length||next<0||next>=blocks.length)return;
+    _snapshot();
+    final moving=blocks.removeAt(index);
+    blocks.insert(next,moving);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _editElseIfBranch(Map<String,dynamic> branch) async {
+    final condition=await _configureVisualCondition();
+    if(!mounted||condition==null)return;
+    _snapshot();
+    branch['condition']=condition;
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _removeElseIfBranch(Map<String,dynamic> parent,int index) {
+    final branches=_mutableEventList(parent,'elseIf');
+    if(index<0||index>=branches.length)return;
+    _snapshot();
+    branches.removeAt(index);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _addElseIfBranch(Map<String,dynamic> parent) async {
+    final condition=await _configureVisualCondition();
+    if(!mounted||condition==null)return;
+    _snapshot();
+    final branches=(parent['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    branches.add({'id':'elseif-${DateTime.now().microsecondsSinceEpoch}','condition':condition,'children':<Map<String,dynamic>>[]});
+    parent['elseIf']=branches;
+    _syncActivePage();
+    setState((){});
+  }
+
+  Widget _nestedEventList(_Node node,String eventName,List<Map<String,dynamic>> blocks,{required int depth}) {
+    if(blocks.isEmpty)return Padding(padding:EdgeInsetsDirectional.only(start:depth*10.0),child:const Text('لا توجد كتل داخل هذا الفرع بعد',style:TextStyle(color:Colors.white38,fontSize:10)));
+    return Column(children:[
+      for(var i=0;i<blocks.length;i++)
+        Builder(builder:(context){
+          final block=blocks[i];
+          final type=block['type']?.toString()??'unknown';
+          final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+          final title=switch(type){
+            'showMessage'=>'رسالة: ${inputs['message']??''}',
+            'showDialog'=>'مربع حوار: ${inputs['title']??''}',
+            'openUrl'=>'فتح رابط: ${inputs['url']??''}',
+            'navigate'=>'انتقال إلى: ${pages.where((page)=>page.id==int.tryParse(inputs['pageId']?.toString()??'')).map((page)=>page.title).join()}',
+            'saveLocal'=>'حفظ محلي: ${inputs['key']??''}',
+            'readLocal'=>'قراءة محلية: ${inputs['name']??''}',
+            'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
+            'ifElse'=>'شرط If / Else',
+            'for'=>'حلقة For',
+            'while'=>'حلقة While',
+            'forEach'=>'حلقة ForEach',
+            'loop'=>'تكرار × ${inputs['count']??0}',
+            'await'=>'انتظار: ${inputs['expression']??''}',
+            'tryCatch'=>'معالجة الأخطاء',
+            'callFunction'=>'دالة: ${inputs['expression']??''}',
+            _=>type,
+          };
+          final children=_mutableEventList(block,'children');
+          final nested=<Widget>[];
+          if(const {'ifElse','for','while','forEach','loop','tryCatch'}.contains(type)){
+            nested.add(Row(children:[
+              Expanded(child:Text('داخل ${type.toUpperCase()}',style:const TextStyle(color:cyan,fontSize:10))),
+              IconButton(tooltip:'إضافة كتلة داخل الفرع',onPressed:()=>_addVisualEventBlock(node,eventName,into:children),icon:const Icon(Icons.add_circle_outline,color:cyan,size:18)),
+            ]));
+            nested.add(_nestedEventList(node,eventName,children,depth:depth+1));
+            if(type=='ifElse'){
+              final elseIf=_mutableEventList(block,'elseIf');
+              for(var branchIndex=0;branchIndex<elseIf.length;branchIndex++){
+                final branch=elseIf[branchIndex];
+                final branchChildren=_mutableEventList(branch,'children');
+                nested.add(Row(children:[
+                  Expanded(child:Text('Else If: ${_visualConditionExpression(branch['condition'])}',style:const TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                  IconButton(tooltip:'تحرير شرط Else If',onPressed:()=>_editElseIfBranch(branch),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+                  IconButton(tooltip:'حذف فرع Else If',onPressed:()=>_removeElseIfBranch(block,branchIndex),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:16)),
+                  IconButton(tooltip:'إضافة داخل Else If',onPressed:()=>_addVisualEventBlock(node,eventName,into:branchChildren),icon:const Icon(Icons.add,color:cyan,size:17)),
+                ]));
+                nested.add(_nestedEventList(node,eventName,branchChildren,depth:depth+1));
+              }
+              final elseBlocks=_mutableEventList(block,'elseBlocks');
+              nested.add(Row(children:[
+                const Expanded(child:Text('Else · وإلا',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                IconButton(tooltip:'إضافة داخل Else',onPressed:()=>_addVisualEventBlock(node,eventName,into:elseBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
+              ]));
+              nested.add(_nestedEventList(node,eventName,elseBlocks,depth:depth+1));
+              nested.add(TextButton.icon(onPressed:()=>_addElseIfBranch(block),icon:const Icon(Icons.alt_route,size:15),label:const Text('إضافة Else If')));
+            }
+            if(type=='tryCatch'){
+              final catchBlocks=_mutableEventList(block,'catchBlocks');
+              nested.add(Row(children:[
+                const Expanded(child:Text('Catch · عند الخطأ',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                IconButton(tooltip:'إضافة داخل Catch',onPressed:()=>_addVisualEventBlock(node,eventName,into:catchBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
+              ]));
+              nested.add(_nestedEventList(node,eventName,catchBlocks,depth:depth+1));
+            }
+          }
+          return Card(color:const Color(0xFF1E2B40),margin:EdgeInsetsDirectional.only(start:depth*8.0,top:3,bottom:3),child:Padding(padding:const EdgeInsets.all(7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Row(children:[
+              Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w600))),
+              IconButton(tooltip:'تحرير الكتلة',onPressed:()=>_editVisualEventBlock(block),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+              IconButton(tooltip:'تحريك الكتلة للأعلى',onPressed:()=>_moveVisualEventBlock(blocks,i,-1),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:17)),
+              IconButton(tooltip:'تحريك الكتلة للأسفل',onPressed:()=>_moveVisualEventBlock(blocks,i,1),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:17)),
+              IconButton(tooltip:'حذف الكتلة',onPressed:(){_snapshot();blocks.removeAt(i);_syncActivePage();setState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:17)),
+            ]),
+            if(inputs['condition']!=null)Text('الشرط: ${inputs['condition']}',style:const TextStyle(color:Colors.white54,fontSize:9)),
+            ...nested,
+          ])));
+        }),
+    ]);
+  }
+
+  Widget _visualEventsPanel(_Node node) {
+    final availableEvents=node.kind=='button'
+        ? const ['onPressed','onInit','onDispose']
+        : node.kind=='input'
+            ? const ['onChanged','onInit','onDispose']
+            : const ['onInit','onDispose'];
+    final activeEvent=availableEvents.contains(_activeVisualEventName)
+        ? _activeVisualEventName
+        : availableEvents.first;
+    return ExpansionTile(
+      key:ValueKey('visual_events_${node.id}'),
+      initiallyExpanded:true,
+      tilePadding:EdgeInsets.zero,
+      collapsedIconColor:cyan,
+      iconColor:cyan,
+      title:const Text('الأحداث والبرمجة المرئية',style:TextStyle(color:cyan,fontSize:12,fontWeight:FontWeight.w800)),
+      children:[
+        DropdownButton<String>(
+          key:ValueKey('visual_event_selector_${node.id}'),
+          isExpanded:true,value:activeEvent,dropdownColor:panel,
+          style:const TextStyle(color:Colors.white,fontSize:11),
+          items:[
+            if(node.kind=='button')const DropdownMenuItem(value:'onPressed',child:Text('عند الضغط onPressed')),
+            if(node.kind=='input')const DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged')),
+            const DropdownMenuItem(value:'onInit',child:Text('عند بدء الشاشة onInit')),
+            const DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة onDispose')),
+          ],
+          onChanged:(value){if(value!=null)setState(()=>_activeVisualEventName=value);},
+        ),
+        Align(alignment:AlignmentDirectional.centerStart,child:OutlinedButton.icon(
+          key:const ValueKey('visual_event_add_block'),
+          onPressed:()=>_addVisualEventBlock(node,activeEvent),
+          icon:const Icon(Icons.add,size:16),label:const Text('إضافة كتلة'),
+        )),
+        _nestedEventList(node,activeEvent,_eventBlocks(node,activeEvent),depth:0),
+      ],
+    );
+  }
+
+  String _flutterEventStatements(List<Map<String,dynamic>> blocks,{String indent='      '}) {
+    final out=StringBuffer();
+    for(final block in blocks){
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      final children=(block['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      switch(type){
+        case 'setText':
+        case 'setColor':
+          final targetId=int.parse(inputs['targetId'].toString());
+          final key=type=='setText'?'visual_text_$targetId':'visual_color_$targetId';
+          out.writeln("${indent}if (mounted) setState(() { _visualState['$key'] = ${inputs['expression']}; });");
+          break;
+        case 'showMessage':
+          out.writeln("${indent}ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));");
+          break;
+        case 'showDialog':
+          out.writeln("${indent}await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text('${_dEsc(inputs['title']?.toString()??'تنبيه')}'), content: Text('${_dEsc(inputs['message']?.toString()??'')}'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text('${_dEsc(inputs['buttonLabel']?.toString()??'موافق')}'))]));");
+          break;
+        case 'navigate':
+          final destinationId=int.parse(inputs['pageId'].toString());
+          out.writeln("${indent}await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VisualScreen$destinationId()));");
+          break;
+        case 'openUrl':
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualUri = Uri.tryParse('${_dEsc(inputs['url']?.toString()??'')}');");
+          out.writeln("${indent}  if (_visualUri != null) await launchUrl(_visualUri, mode: LaunchMode.externalApplication);");
+          out.writeln('${indent}}');
+          break;
+        case 'saveLocal':
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}  await _visualPrefs.setString('${_dEsc(inputs['key']?.toString()??'')}', (${inputs['expression']??'null'}).toString());");
+          out.writeln('${indent}}');
+          break;
+        case 'readLocal':
+          final name=inputs['name']?.toString()??'savedValue';
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}  $name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
+          out.writeln("${indent}  _visualState['$name'] = $name;");
+          out.writeln('${indent}}');
+          break;
+        case 'setVariable':
+          final name=inputs['name']?.toString()??'value';
+          final expression=inputs['expression']?.toString()??'null';
+          out.writeln("${indent}_visualState['$name'] = $expression;");
+          out.writeln('${indent}$name = $expression;');
+          break;
+        case 'callFunction':
+          out.writeln("${indent}${inputs['expression']??''};");
+          break;
+        case 'await':
+          out.writeln("${indent}await ${inputs['expression']??'Future<void>.value()'};");
+          break;
+        case 'ifElse':
+          final condition=_visualConditionExpression(inputs['condition']);
+          out.writeln('${indent}if ($condition) {');
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          final branches=(block['elseIf'] as List?)?.whereType<Map>().toList()??<Map>[];
+          for(final rawBranch in branches){
+            final branch=Map<String,dynamic>.from(rawBranch);
+            out.writeln("${indent}} else if (${_visualConditionExpression(branch['condition'])}) {");
+            final branchChildren=(branch['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+            out.write(_flutterEventStatements(branchChildren,indent:'$indent  '));
+          }
+          final elseBlocks=_mutableEventList(block,'elseBlocks');
+          if(elseBlocks.isNotEmpty){
+            out.writeln('$indent} else {');
+            out.write(_flutterEventStatements(elseBlocks,indent:'$indent  '));
+          }
+          out.writeln('$indent}');
+          break;
+        case 'for':
+        case 'while':
+        case 'forEach':
+          final guardSuffix=(block['id']?.toString()??'loop').replaceAll(RegExp(r'[^A-Za-z0-9_]'),'_');
+          final guardName='_visualLoopGuard_$guardSuffix';
+          out.writeln('${indent}{');
+          out.writeln('${indent}  var $guardName = 0;');
+          if(type=='for') {
+            out.writeln("${indent}  for (${inputs['initializer']??'var i = 0'}; ${inputs['condition']??'false'}; ${inputs['update']??'i++'}) {");
+          } else if(type=='while') {
+            out.writeln("${indent}  while (${_visualConditionExpression(inputs['condition'])}) {");
+          } else {
+            out.writeln("${indent}  for (final ${inputs['item']??'item'} in (${inputs['iterable']??'const []'})) {");
+          }
+          out.writeln("${indent}    if (++$guardName > 10000) { debugPrint('Visual loop safety limit reached'); break; }");
+          out.write(_flutterEventStatements(children,indent:'$indent    '));
+          out.writeln('${indent}  }');
+          out.writeln('$indent}');
+          break;
+        case 'loop':
+          out.writeln("${indent}for (var _visualIndex = 0; _visualIndex < ${inputs['count']??0}; _visualIndex++) {");
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          out.writeln('$indent}');
+          break;
+        case 'break':
+          out.writeln('${indent}break;');
+          break;
+        case 'continue':
+          out.writeln('${indent}continue;');
+          break;
+        case 'tryCatch':
+          out.writeln('${indent}try {');
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          out.writeln("${indent}} catch (${inputs['errorVariable']??'error'}) {");
+          final catchBlocks=_mutableEventList(block,'catchBlocks');
+          out.write(_flutterEventStatements(catchBlocks,indent:'$indent  '));
+          out.writeln('$indent}');
+          break;
+      }
+    }
+    return out.toString();
+  }
+
+  String _flutterInputCallback(_Node node) {
+    final blocks=node.events['onChanged']??const <Map<String,dynamic>>[];
+    if(blocks.isEmpty)return 'null';
+    final statements=_flutterEventStatements(blocks,indent:'      ');
+    return '(value) async {\n$statements    }';
+  }
+
+  String _flutterEventCallback(_Node node) {
+    final blocks=node.events['onPressed']??const <Map<String,dynamic>>[];
+    final navigation=node.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()));';
+    if(blocks.isEmpty)return node.actionTargetPageId==null?'() {}':'() { $navigation }';
+    final statements=_flutterEventStatements(blocks,indent:'      ');
+    return '() async {\n$statements      $navigation\n    }';
+  }
+
+  Widget _properties(){final n=selected;return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[const Expanded(child:Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:17)),IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:17)),IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:18))]),
+    if(n==null)const Expanded(child:Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11))))
+    else Expanded(child:ListView(children:[_groupTools(),_visualEventsPanel(n),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);},onEditingComplete:()=>_editingNodeId=null,onFieldSubmitted:(_)=>_editingNodeId=null),const SizedBox(height:8),_slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(n.kind=='button'||n.kind=='card')... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.background=v),n.background)]]))
+  ]));}
+  Future<void> _pickImage() async {
+    final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
+    if(!mounted||result==null||result.files.isEmpty)return;
+    final file=result.files.first;
+    final bytes=file.bytes;
+    if(bytes==null||bytes.isEmpty)return;
+    if(bytes.length>3*1024*1024){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حجم الصورة أكبر من 3 ميغابايت. اختر صورة أصغر لتجنب استهلاك الذاكرة.')));
+      return;
+    }
+    final convert=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('استيراد صورة واستخراج النصوص'),
+      content:const Text('يمكنك حفظ الصورة كعنصر مرئي، أو تشغيل Tesseract OCR محلياً لاستخراج النصوص العربية وتحويل كل سطر إلى عنصر نصي قابل للتحرير.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إضافة كصورة')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('استخراج النصوص OCR'))],
+    ));
+    if(!mounted||convert==null)return;
+    if(convert){await _extractTextWithOcr(bytes);return;}
+    final ext=file.extension?.toLowerCase()??'png';
+    final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':ext=='gif'?'gif':'png';
+    _snapshot();
+    final node=_addModel('image','data:image/$mime;base64,${base64Encode(bytes)}');
+    node.height=160;
+    setState((){nodes.add(node);selectedId=node.id;selectedIds.clear();});
+  }
+
+  Future<void> _extractTextWithOcr(Uint8List bytes) async {
+    if(_isRecognizingImage)return;
+    setState(()=>_isRecognizingImage=true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content:Text('جاري استخراج النصوص العربية باستخدام Tesseract OCR...')),
+    );
+    String? temporaryPath;
+    try {
+      final temporaryDirectory=await getTemporaryDirectory();
+      temporaryPath='${temporaryDirectory.path}/bisho_visual_ocr_${DateTime.now().microsecondsSinceEpoch}.png';
+      await File(temporaryPath).writeAsBytes(bytes,flush:true);
+      final recognized=await TesseractOcr.extractText(
+        temporaryPath,
+        config:OCRConfig(
+          language:'ara',
+          engine:OCREngine.tesseract,
+          options:{
+            'preserve_interword_spaces':'1',
+            'tessedit_pageseg_mode':'6',
+          },
+        ),
+      );
+      if(!mounted)return;
+      final normalized=recognized.replaceAll('\r
+','
+').replaceAll('\r','
+').trim();
+      if(normalized.isEmpty){
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content:Text('لم يعثر OCR على نص واضح. جرّب صورة أوضح وبإضاءة أفضل.')),
+        );
+        return;
+      }
+      final lines=normalized.split('
+').map((line)=>line.trim()).where((line)=>line.isNotEmpty).toList();
+      _snapshot();
+      setState((){
+        nodes.clear();
+        nodes.add(_addModel('heading','النص المستخرج من الصورة',size:22));
+        for(final line in lines){
+          nodes.add(_addModel('text',line,color:0xFF334155,size:15));
+        }
+        selectedId=nodes.length>1?nodes[1].id:nodes.first.id;
+        selectedIds.clear();
+        screenTitle='نص مستخرج بتقنية OCR';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('اكتمل OCR الحقيقي: تم استخراج ${lines.length} سطراً عربياً. يمكنك تعديل النصوص الآن.')),
+      );
+    } catch(error) {
+      if(mounted){
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content:Text('تعذر تشغيل OCR: ${error.toString().replaceFirst('Exception: ','')}')),
+        );
+      }
+    } finally {
+      if(temporaryPath!=null){
+        try{await File(temporaryPath).delete();}catch(_){}
+      }
+      if(mounted)setState(()=>_isRecognizingImage=false);
+    }
+  }
+
+  Future<void> _saveDesign() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    _syncActivePage();
+    await prefs.setString('bisho_visual_builder_draft',jsonEncode({
+      'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
+      'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList()}).toList(),
+      'nodes':nodes.map((n)=>n.toJson()).toList(),
+    }));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ التصميم محلياً على الجهاز.')));
+  }
+
+  Future<void> _loadDesign() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    final raw=prefs.getString('bisho_visual_builder_draft');
+    if(raw==null){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تصميم محفوظ بعد.')));return;}
+    try{
+      final data=jsonDecode(raw) as Map<String,dynamic>;
+      final saved=(data['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+      final savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList());}).toList()??<_BuilderPage>[];
+      _snapshot();
+      setState((){
+        _propertyFieldRevision++;
+        pages..clear()..addAll(savedPages);
+        if(pages.isEmpty)pages.add(_BuilderPage(1,data['title']?.toString()??'شاشتي الجديدة',saved));
+        activePageId=(data['activePageId'] as num?)?.toInt()??pages.first.id;
+        if(!pages.any((p)=>p.id==activePageId))activePageId=pages.first.id;
+        final active=pages.firstWhere((p)=>p.id==activePageId);
+        nodes..clear()..addAll(active.nodes.map((n)=>n.copy()));
+        final allNodeIds=pages.expand((p)=>p.nodes).map((n)=>n.id).toList();
+        nextId=(allNodeIds.isEmpty?0:allNodeIds.reduce((a,b)=>a>b?a:b))+1;
+        nextPageId=(pages.isEmpty?0:pages.map((p)=>p.id).reduce((a,b)=>a>b?a:b))+1;
+        screenTitle=active.title;
+        target=((data['target'] as num?)?.toInt()??0).clamp(0,5).toInt();
+        devicePreset=((data['devicePreset'] as num?)?.toInt()??1).clamp(0,2).toInt();
+        selectedId=nodes.isEmpty?null:nodes.first.id;
+        selectedIds.clear();
+        
+      });
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر قراءة التصميم المحفوظ.')));
+    }
+  }
+
+  Future<void> _saveAsCustomWidget() async {
+    final name=await _requestText(
+      title:'حفظ كمكوّن قابل لإعادة الاستخدام',
+      initialValue:'',
+      label:'اسم المكوّن',
+      hint:'بطاقة المنتج',
+      confirmLabel:'حفظ',
+    );
+    if(!mounted||name==null||name.isEmpty)return;
+    final chosen=selectedIds.isEmpty?nodes.where((n)=>n.id==selectedId).toList():nodes.where((n)=>selectedIds.contains(n.id)).toList();
+    if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList()});
+    await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
+  }
+
+  Future<void> _loadCustomWidget() async {
+    final prefs=await SharedPreferences.getInstance();
+    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    if(all.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم تحفظ أي مكوّن بعد. اضغط مطولاً لتحديد مجموعة ثم احفظها.')));return;}
+    final choice=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('المكونات المحفوظة'),
+      children:all.map((entry)=>SimpleDialogOption(
+        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry as Map)),
+        child:Text((entry as Map)['name']?.toString()??'مكوّن محفوظ'),
+      )).toList(),
+    ));
+    if(!mounted||choice==null)return;
+    final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+    _snapshot();
+    setState((){
+      for(final old in saved){
+        final n=old.copy();
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_copyVisualEvents(n.events))..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+      }
+      selectedId=nodes.isEmpty?null:nodes.last.id;
+      selectedIds.clear();
+    });
+  }
+
+  void _applyPalette(String key){
+    final pair=switch(key){
+      'violet'=>(0xFF6D28D9,0xFFF5F3FF),
+      'emerald'=>(0xFF047857,0xFFECFDF5),
+      'sunset'=>(0xFFEA580C,0xFFFFF7ED),
+      _=>(0xFF0369A1,0xFFF0F9FF),
+    };
+    _snapshot();
+    setState((){
+      for(final n in nodes){
+        if(n.kind=='button'||n.kind=='card'){n.background=pair.$1;n.color=pair.$2;}
+        else if(n.kind=='heading'||n.kind=='text'){n.color=pair.$1;}
+      }
+    });
+  }
+
+  Future<void> _openSketchImporter() async {
+    final result=await showDialog<List<List<Offset>>>(context:context,builder:(dialogContext){
+      final strokes=<List<Offset>>[];
+      var current=<Offset>[];
+      return StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+        title:const Text('ارسم تخطيط الشاشة'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('ارسم خطوطاً ومستطيلات تقريبية. سيحوّلها المصمم إلى عناصر قابلة للتعديل.',style:TextStyle(fontSize:12)),
+          const SizedBox(height:10),
+          SizedBox(width:300,height:300,child:GestureDetector(
+            onPanStart:(d)=>setDialogState((){current=[d.localPosition];}),
+            onPanUpdate:(d)=>setDialogState((){current.add(d.localPosition);}),
+            onPanEnd:(_)=>setDialogState((){if(current.isNotEmpty)strokes.add(List<Offset>.from(current));current=<Offset>[];}),
+            child:CustomPaint(painter:_SketchPainter(strokes,current),child:Container(color:Colors.white,width:300,height:300)),
+          )),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>setDialogState(()=>strokes.clear()),child:const Text('مسح')),
+          TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(dialogContext,strokes),child:const Text('تحويل إلى عناصر')),
+        ],
+      ));
+    });
+    if(!mounted||result==null||result.isEmpty)return;
+    final ordered=result.where((stroke)=>stroke.length>1).toList()
+      ..sort((a,b)=>a.map((p)=>p.dy).reduce((x,y)=>x<y?x:y).compareTo(b.map((p)=>p.dy).reduce((x,y)=>x<y?x:y)));
+    _snapshot();
+    setState((){
+      nodes.clear();
+      for(final stroke in ordered){
+        final xs=stroke.map((p)=>p.dx),ys=stroke.map((p)=>p.dy);
+        final width=xs.reduce((a,b)=>a>b?a:b)-xs.reduce((a,b)=>a<b?a:b);
+        final height=ys.reduce((a,b)=>a>b?a:b)-ys.reduce((a,b)=>a<b?a:b);
+        final kind=width>105&&height>24?'card':width>100?'heading':'button';
+        final label=kind=='card'?'بطاقة من الرسم':kind=='heading'?'عنوان من الرسم':'زر من الرسم';
+        nodes.add(_addModel(kind,label,size:kind=='heading'?22:15));
+      }
+      if(nodes.isEmpty)nodes.add(_addModel('heading','واجهة مستخرجة من الرسم'));
+      selectedId=nodes.first.id;
+      selectedIds.clear();
+      screenTitle='تصميم من رسم يدوي';
+    });
+  }
+
+  Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:c.maxHeight<560?48:58,child:_palette(horizontal:true)),const SizedBox(height:6),Expanded(child:_canvas()),if(c.maxHeight>=390)...[const SizedBox(height:6),SizedBox(height:c.maxHeight<560?125:205,child:_properties())]]))]);})))));
+}
+
+class _GridPainter extends CustomPainter{
+  @override void paint(Canvas canvas,Size size){final p=Paint()..color=const Color(0x0F64748B)..strokeWidth=.6;for(double x=0;x<size.width;x+=18){canvas.drawLine(Offset(x,0),Offset(x,size.height),p);}for(double y=0;y<size.height;y+=18){canvas.drawLine(Offset(0,y),Offset(size.width,y),p);}}
+  @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
+}
+
+class _SketchPainter extends CustomPainter {
+  const _SketchPainter(this.strokes,this.current);
+  final List<List<Offset>> strokes;
+  final List<Offset> current;
+  @override void paint(Canvas canvas,Size size){
+    final paint=Paint()..color=const Color(0xFF1E293B)..strokeWidth=3..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+    for(final stroke in [...strokes,current]){
+      if(stroke.length<2)continue;
+      final path=Path()..moveTo(stroke.first.dx,stroke.first.dy);
+      for(final point in stroke.skip(1)){path.lineTo(point.dx,point.dy);}
+      canvas.drawPath(path,paint);
+    }
+  }
+  @override bool shouldRepaint(covariant _SketchPainter oldDelegate)=>true;
+}
+).hasMatch(value.trim()))return;
+        updated['targetId']=targetNode.id;
+        updated['expression']=type=='setText'?"'${_dEsc(value)}'":value.trim();
+        break;
+      case 'showMessage':
+        final value=await ask('نص الرسالة','message','تم تنفيذ الإجراء');
+        if(!mounted||value==null)return;
+        updated['message']=value;
+        break;
+      case 'showDialog':
+        final title=await ask('عنوان مربع الحوار','title','تنبيه');
+        if(!mounted||title==null||title.trim().isEmpty)return;
+        final message=await ask('محتوى مربع الحوار','message','يرجى مراجعة البيانات.');
+        if(!mounted||message==null||message.trim().isEmpty)return;
+        final buttonLabel=await ask('نص زر الإغلاق','buttonLabel','موافق');
+        if(!mounted||buttonLabel==null||buttonLabel.trim().isEmpty)return;
+        updated['title']=title;
+        updated['message']=message;
+        updated['buttonLabel']=buttonLabel;
+        break;
+      case 'openUrl':
+        final url=await ask('فتح رابط','url','https://example.com');
+        if(!mounted||url==null||url.trim().isEmpty)return;
+        updated['url']=url.trim();
+        break;
+      case 'saveLocal':
+        final key=await ask('مفتاح التخزين','key','user_name');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final expression=await ask('القيمة المراد حفظها','expression',"'Bisho'");
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        updated['key']=key.trim();
+        updated['expression']=expression;
+        break;
+      case 'readLocal':
+        final name=await ask('اسم متغير النتيجة','name','savedValue');
+        if(!mounted||name==null||name.trim().isEmpty)return;
+        final key=await ask('مفتاح التخزين','key','user_name');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final fallback=await ask('القيمة الافتراضية','fallback','null');
+        if(!mounted||fallback==null||fallback.trim().isEmpty)return;
+        updated['name']=name.trim();
+        updated['key']=key.trim();
+        updated['fallback']=fallback;
+        break;
+      case 'navigate':
+        final destination=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('اختيار الشاشة للانتقال'),
+          children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+        ));
+        if(!mounted||destination==null)return;
+        updated['pageId']=destination;
+        break;
+      case 'setVariable':
+        final name=await ask('اسم المتغير','name','counter');
+        if(!mounted||name==null||name.trim().isEmpty)return;
+        final expression=await ask('قيمة المتغير','expression','0');
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        updated['name']=name.trim();
+        updated['expression']=expression;
+        break;
+      case 'ifElse':
+      case 'while':
+        final condition=await _configureVisualCondition();
+        if(!mounted||condition==null)return;
+        updated['condition']=condition;
+        break;
+      case 'for':
+        final initializer=await ask('تهيئة حلقة For','initializer','var i = 0');
+        if(!mounted||initializer==null||initializer.trim().isEmpty)return;
+        final condition=await ask('شرط حلقة For','condition','i < 10');
+        if(!mounted||condition==null||condition.trim().isEmpty)return;
+        final update=await ask('تحديث حلقة For','update','i++');
+        if(!mounted||update==null||update.trim().isEmpty)return;
+        updated['initializer']=initializer;
+        updated['condition']=condition;
+        updated['update']=update;
+        break;
+      case 'forEach':
+        final item=await ask('متغير العنصر','item','item');
+        if(!mounted||item==null||item.trim().isEmpty)return;
+        final iterable=await ask('القائمة','iterable','items');
+        if(!mounted||iterable==null||iterable.trim().isEmpty)return;
+        updated['item']=item.trim();
+        updated['iterable']=iterable;
+        break;
+      case 'loop':
+        final raw=await ask('عدد التكرارات','count','3');
+        if(!mounted||raw==null)return;
+        final count=int.tryParse(raw);
+        if(count==null||count<0||count>10000)return;
+        updated['count']=count;
+        break;
+      case 'await':
+      case 'callFunction':
+        final value=await ask(type=='await'?'تعبير Async':'استدعاء الدالة','expression',type=='await'?'Future<void>.value()':'refreshData()');
+        if(!mounted||value==null||value.trim().isEmpty)return;
+        updated['expression']=value;
+        break;
+      case 'tryCatch':
+        final variable=await ask('متغير الخطأ','errorVariable','error');
+        if(!mounted||variable==null||variable.trim().isEmpty)return;
+        updated['errorVariable']=variable.trim();
+        break;
+      case 'break':
+      case 'continue':
+        return;
+      default:
+        return;
+    }
+    _snapshot();
+    block['inputs']=updated;
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _moveVisualEventBlock(List<Map<String,dynamic>> blocks,int index,int delta) {
+    final next=index+delta;
+    if(index<0||index>=blocks.length||next<0||next>=blocks.length)return;
+    _snapshot();
+    final moving=blocks.removeAt(index);
+    blocks.insert(next,moving);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _editElseIfBranch(Map<String,dynamic> branch) async {
+    final condition=await _configureVisualCondition();
+    if(!mounted||condition==null)return;
+    _snapshot();
+    branch['condition']=condition;
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _removeElseIfBranch(Map<String,dynamic> parent,int index) {
+    final branches=_mutableEventList(parent,'elseIf');
+    if(index<0||index>=branches.length)return;
+    _snapshot();
+    branches.removeAt(index);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _addElseIfBranch(Map<String,dynamic> parent) async {
+    final condition=await _configureVisualCondition();
+    if(!mounted||condition==null)return;
+    _snapshot();
+    final branches=(parent['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    branches.add({'id':'elseif-${DateTime.now().microsecondsSinceEpoch}','condition':condition,'children':<Map<String,dynamic>>[]});
+    parent['elseIf']=branches;
+    _syncActivePage();
+    setState((){});
+  }
+
+  Widget _nestedEventList(_Node node,String eventName,List<Map<String,dynamic>> blocks,{required int depth}) {
+    if(blocks.isEmpty)return Padding(padding:EdgeInsetsDirectional.only(start:depth*10.0),child:const Text('لا توجد كتل داخل هذا الفرع بعد',style:TextStyle(color:Colors.white38,fontSize:10)));
+    return Column(children:[
+      for(var i=0;i<blocks.length;i++)
+        Builder(builder:(context){
+          final block=blocks[i];
+          final type=block['type']?.toString()??'unknown';
+          final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+          final title=switch(type){
+            'showMessage'=>'رسالة: ${inputs['message']??''}',
+            'showDialog'=>'مربع حوار: ${inputs['title']??''}',
+            'openUrl'=>'فتح رابط: ${inputs['url']??''}',
+            'navigate'=>'انتقال إلى: ${pages.where((page)=>page.id==int.tryParse(inputs['pageId']?.toString()??'')).map((page)=>page.title).join()}',
+            'saveLocal'=>'حفظ محلي: ${inputs['key']??''}',
+            'readLocal'=>'قراءة محلية: ${inputs['name']??''}',
+            'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
+            'ifElse'=>'شرط If / Else',
+            'for'=>'حلقة For',
+            'while'=>'حلقة While',
+            'forEach'=>'حلقة ForEach',
+            'loop'=>'تكرار × ${inputs['count']??0}',
+            'await'=>'انتظار: ${inputs['expression']??''}',
+            'tryCatch'=>'معالجة الأخطاء',
+            'callFunction'=>'دالة: ${inputs['expression']??''}',
+            _=>type,
+          };
+          final children=_mutableEventList(block,'children');
+          final nested=<Widget>[];
+          if(const {'ifElse','for','while','forEach','loop','tryCatch'}.contains(type)){
+            nested.add(Row(children:[
+              Expanded(child:Text('داخل ${type.toUpperCase()}',style:const TextStyle(color:cyan,fontSize:10))),
+              IconButton(tooltip:'إضافة كتلة داخل الفرع',onPressed:()=>_addVisualEventBlock(node,eventName,into:children),icon:const Icon(Icons.add_circle_outline,color:cyan,size:18)),
+            ]));
+            nested.add(_nestedEventList(node,eventName,children,depth:depth+1));
+            if(type=='ifElse'){
+              final elseIf=_mutableEventList(block,'elseIf');
+              for(var branchIndex=0;branchIndex<elseIf.length;branchIndex++){
+                final branch=elseIf[branchIndex];
+                final branchChildren=_mutableEventList(branch,'children');
+                nested.add(Row(children:[
+                  Expanded(child:Text('Else If: ${_visualConditionExpression(branch['condition'])}',style:const TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                  IconButton(tooltip:'تحرير شرط Else If',onPressed:()=>_editElseIfBranch(branch),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+                  IconButton(tooltip:'حذف فرع Else If',onPressed:()=>_removeElseIfBranch(block,branchIndex),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:16)),
+                  IconButton(tooltip:'إضافة داخل Else If',onPressed:()=>_addVisualEventBlock(node,eventName,into:branchChildren),icon:const Icon(Icons.add,color:cyan,size:17)),
+                ]));
+                nested.add(_nestedEventList(node,eventName,branchChildren,depth:depth+1));
+              }
+              final elseBlocks=_mutableEventList(block,'elseBlocks');
+              nested.add(Row(children:[
+                const Expanded(child:Text('Else · وإلا',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                IconButton(tooltip:'إضافة داخل Else',onPressed:()=>_addVisualEventBlock(node,eventName,into:elseBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
+              ]));
+              nested.add(_nestedEventList(node,eventName,elseBlocks,depth:depth+1));
+              nested.add(TextButton.icon(onPressed:()=>_addElseIfBranch(block),icon:const Icon(Icons.alt_route,size:15),label:const Text('إضافة Else If')));
+            }
+            if(type=='tryCatch'){
+              final catchBlocks=_mutableEventList(block,'catchBlocks');
+              nested.add(Row(children:[
+                const Expanded(child:Text('Catch · عند الخطأ',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                IconButton(tooltip:'إضافة داخل Catch',onPressed:()=>_addVisualEventBlock(node,eventName,into:catchBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
+              ]));
+              nested.add(_nestedEventList(node,eventName,catchBlocks,depth:depth+1));
+            }
+          }
+          return Card(color:const Color(0xFF1E2B40),margin:EdgeInsetsDirectional.only(start:depth*8.0,top:3,bottom:3),child:Padding(padding:const EdgeInsets.all(7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Row(children:[
+              Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w600))),
+              IconButton(tooltip:'تحرير الكتلة',onPressed:()=>_editVisualEventBlock(block),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+              IconButton(tooltip:'تحريك الكتلة للأعلى',onPressed:()=>_moveVisualEventBlock(blocks,i,-1),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:17)),
+              IconButton(tooltip:'تحريك الكتلة للأسفل',onPressed:()=>_moveVisualEventBlock(blocks,i,1),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:17)),
+              IconButton(tooltip:'حذف الكتلة',onPressed:(){_snapshot();blocks.removeAt(i);_syncActivePage();setState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:17)),
+            ]),
+            if(inputs['condition']!=null)Text('الشرط: ${inputs['condition']}',style:const TextStyle(color:Colors.white54,fontSize:9)),
+            ...nested,
+          ])));
+        }),
+    ]);
+  }
+
+  Widget _visualEventsPanel(_Node node) {
+    final availableEvents=node.kind=='button'
+        ? const ['onPressed','onInit','onDispose']
+        : node.kind=='input'
+            ? const ['onChanged','onInit','onDispose']
+            : const ['onInit','onDispose'];
+    final activeEvent=availableEvents.contains(_activeVisualEventName)
+        ? _activeVisualEventName
+        : availableEvents.first;
+    return ExpansionTile(
+      key:ValueKey('visual_events_${node.id}'),
+      initiallyExpanded:true,
+      tilePadding:EdgeInsets.zero,
+      collapsedIconColor:cyan,
+      iconColor:cyan,
+      title:const Text('الأحداث والبرمجة المرئية',style:TextStyle(color:cyan,fontSize:12,fontWeight:FontWeight.w800)),
+      children:[
+        DropdownButton<String>(
+          key:ValueKey('visual_event_selector_${node.id}'),
+          isExpanded:true,value:activeEvent,dropdownColor:panel,
+          style:const TextStyle(color:Colors.white,fontSize:11),
+          items:[
+            if(node.kind=='button')const DropdownMenuItem(value:'onPressed',child:Text('عند الضغط onPressed')),
+            if(node.kind=='input')const DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged')),
+            const DropdownMenuItem(value:'onInit',child:Text('عند بدء الشاشة onInit')),
+            const DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة onDispose')),
+          ],
+          onChanged:(value){if(value!=null)setState(()=>_activeVisualEventName=value);},
+        ),
+        Align(alignment:AlignmentDirectional.centerStart,child:OutlinedButton.icon(
+          key:const ValueKey('visual_event_add_block'),
+          onPressed:()=>_addVisualEventBlock(node,activeEvent),
+          icon:const Icon(Icons.add,size:16),label:const Text('إضافة كتلة'),
+        )),
+        _nestedEventList(node,activeEvent,_eventBlocks(node,activeEvent),depth:0),
+      ],
+    );
+  }
+
+  String _flutterEventStatements(List<Map<String,dynamic>> blocks,{String indent='      '}) {
+    final out=StringBuffer();
+    for(final block in blocks){
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      final children=(block['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      switch(type){
+        case 'setText':
+        case 'setColor':
+          final targetId=int.parse(inputs['targetId'].toString());
+          final key=type=='setText'?'visual_text_$targetId':'visual_color_$targetId';
+          out.writeln("${indent}if (mounted) setState(() { _visualState['$key'] = ${inputs['expression']}; });");
+          break;
+        case 'showMessage':
+          out.writeln("${indent}ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));");
+          break;
+        case 'showDialog':
+          out.writeln("${indent}await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text('${_dEsc(inputs['title']?.toString()??'تنبيه')}'), content: Text('${_dEsc(inputs['message']?.toString()??'')}'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text('${_dEsc(inputs['buttonLabel']?.toString()??'موافق')}'))]));");
+          break;
+        case 'navigate':
+          final destinationId=int.parse(inputs['pageId'].toString());
+          out.writeln("${indent}await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VisualScreen$destinationId()));");
+          break;
+        case 'openUrl':
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualUri = Uri.tryParse('${_dEsc(inputs['url']?.toString()??'')}');");
+          out.writeln("${indent}  if (_visualUri != null) await launchUrl(_visualUri, mode: LaunchMode.externalApplication);");
+          out.writeln('${indent}}');
+          break;
+        case 'saveLocal':
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}  await _visualPrefs.setString('${_dEsc(inputs['key']?.toString()??'')}', (${inputs['expression']??'null'}).toString());");
+          out.writeln('${indent}}');
+          break;
+        case 'readLocal':
+          final name=inputs['name']?.toString()??'savedValue';
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}  $name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
+          out.writeln("${indent}  _visualState['$name'] = $name;");
+          out.writeln('${indent}}');
+          break;
+        case 'setVariable':
+          final name=inputs['name']?.toString()??'value';
+          final expression=inputs['expression']?.toString()??'null';
+          out.writeln("${indent}_visualState['$name'] = $expression;");
+          out.writeln('${indent}$name = $expression;');
+          break;
+        case 'callFunction':
+          out.writeln("${indent}${inputs['expression']??''};");
+          break;
+        case 'await':
+          out.writeln("${indent}await ${inputs['expression']??'Future<void>.value()'};");
+          break;
+        case 'ifElse':
+          final condition=_visualConditionExpression(inputs['condition']);
+          out.writeln('${indent}if ($condition) {');
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          final branches=(block['elseIf'] as List?)?.whereType<Map>().toList()??<Map>[];
+          for(final rawBranch in branches){
+            final branch=Map<String,dynamic>.from(rawBranch);
+            out.writeln("${indent}} else if (${_visualConditionExpression(branch['condition'])}) {");
+            final branchChildren=(branch['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+            out.write(_flutterEventStatements(branchChildren,indent:'$indent  '));
+          }
+          final elseBlocks=_mutableEventList(block,'elseBlocks');
+          if(elseBlocks.isNotEmpty){
+            out.writeln('$indent} else {');
+            out.write(_flutterEventStatements(elseBlocks,indent:'$indent  '));
+          }
+          out.writeln('$indent}');
+          break;
+        case 'for':
+        case 'while':
+        case 'forEach':
+          final guardSuffix=(block['id']?.toString()??'loop').replaceAll(RegExp(r'[^A-Za-z0-9_]'),'_');
+          final guardName='_visualLoopGuard_$guardSuffix';
+          out.writeln('${indent}{');
+          out.writeln('${indent}  var $guardName = 0;');
+          if(type=='for') {
+            out.writeln("${indent}  for (${inputs['initializer']??'var i = 0'}; ${inputs['condition']??'false'}; ${inputs['update']??'i++'}) {");
+          } else if(type=='while') {
+            out.writeln("${indent}  while (${_visualConditionExpression(inputs['condition'])}) {");
+          } else {
+            out.writeln("${indent}  for (final ${inputs['item']??'item'} in (${inputs['iterable']??'const []'})) {");
+          }
+          out.writeln("${indent}    if (++$guardName > 10000) { debugPrint('Visual loop safety limit reached'); break; }");
+          out.write(_flutterEventStatements(children,indent:'$indent    '));
+          out.writeln('${indent}  }');
+          out.writeln('$indent}');
+          break;
+        case 'loop':
+          out.writeln("${indent}for (var _visualIndex = 0; _visualIndex < ${inputs['count']??0}; _visualIndex++) {");
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          out.writeln('$indent}');
+          break;
+        case 'break':
+          out.writeln('${indent}break;');
+          break;
+        case 'continue':
+          out.writeln('${indent}continue;');
+          break;
+        case 'tryCatch':
+          out.writeln('${indent}try {');
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          out.writeln("${indent}} catch (${inputs['errorVariable']??'error'}) {");
+          final catchBlocks=_mutableEventList(block,'catchBlocks');
+          out.write(_flutterEventStatements(catchBlocks,indent:'$indent  '));
+          out.writeln('$indent}');
+          break;
+      }
+    }
+    return out.toString();
+  }
+
+  String _flutterInputCallback(_Node node) {
+    final blocks=node.events['onChanged']??const <Map<String,dynamic>>[];
+    if(blocks.isEmpty)return 'null';
+    final statements=_flutterEventStatements(blocks,indent:'      ');
+    return '(value) async {\n$statements    }';
+  }
+
+  String _flutterEventCallback(_Node node) {
+    final blocks=node.events['onPressed']??const <Map<String,dynamic>>[];
+    final navigation=node.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()));';
+    if(blocks.isEmpty)return node.actionTargetPageId==null?'() {}':'() { $navigation }';
+    final statements=_flutterEventStatements(blocks,indent:'      ');
+    return '() async {\n$statements      $navigation\n    }';
+  }
+
+  Widget _properties(){final n=selected;return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[const Expanded(child:Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:17)),IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:17)),IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:18))]),
+    if(n==null)const Expanded(child:Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11))))
+    else Expanded(child:ListView(children:[_groupTools(),_visualEventsPanel(n),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);},onEditingComplete:()=>_editingNodeId=null,onFieldSubmitted:(_)=>_editingNodeId=null),const SizedBox(height:8),_slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(n.kind=='button'||n.kind=='card')... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.background=v),n.background)]]))
+  ]));}
+  Future<void> _pickImage() async {
+    final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
+    if(!mounted||result==null||result.files.isEmpty)return;
+    final file=result.files.first;
+    final bytes=file.bytes;
+    if(bytes==null||bytes.isEmpty)return;
+    if(bytes.length>3*1024*1024){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حجم الصورة أكبر من 3 ميغابايت. اختر صورة أصغر لتجنب استهلاك الذاكرة.')));
+      return;
+    }
+    final convert=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('استيراد صورة واستخراج النصوص'),
+      content:const Text('يمكنك حفظ الصورة كعنصر مرئي، أو تشغيل Tesseract OCR محلياً لاستخراج النصوص العربية وتحويل كل سطر إلى عنصر نصي قابل للتحرير.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إضافة كصورة')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('استخراج النصوص OCR'))],
+    ));
+    if(!mounted||convert==null)return;
+    if(convert){await _extractTextWithOcr(bytes);return;}
+    final ext=file.extension?.toLowerCase()??'png';
+    final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':ext=='gif'?'gif':'png';
+    _snapshot();
+    final node=_addModel('image','data:image/$mime;base64,${base64Encode(bytes)}');
+    node.height=160;
+    setState((){nodes.add(node);selectedId=node.id;selectedIds.clear();});
+  }
+
+  Future<void> _extractTextWithOcr(Uint8List bytes) async {
+    if(_isRecognizingImage)return;
+    setState(()=>_isRecognizingImage=true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content:Text('جاري استخراج النصوص العربية باستخدام Tesseract OCR...')),
+    );
+    String? temporaryPath;
+    try {
+      final temporaryDirectory=await getTemporaryDirectory();
+      temporaryPath='${temporaryDirectory.path}/bisho_visual_ocr_${DateTime.now().microsecondsSinceEpoch}.png';
+      await File(temporaryPath).writeAsBytes(bytes,flush:true);
+      final recognized=await TesseractOcr.extractText(
+        temporaryPath,
+        config:OCRConfig(
+          language:'ara',
+          engine:OCREngine.tesseract,
+          options:{
+            'preserve_interword_spaces':'1',
+            'tessedit_pageseg_mode':'6',
+          },
+        ),
+      );
+      if(!mounted)return;
+      final normalized=recognized.replaceAll('\r
+','
+').replaceAll('\r','
+').trim();
+      if(normalized.isEmpty){
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content:Text('لم يعثر OCR على نص واضح. جرّب صورة أوضح وبإضاءة أفضل.')),
+        );
+        return;
+      }
+      final lines=normalized.split('
+').map((line)=>line.trim()).where((line)=>line.isNotEmpty).toList();
+      _snapshot();
+      setState((){
+        nodes.clear();
+        nodes.add(_addModel('heading','النص المستخرج من الصورة',size:22));
+        for(final line in lines){
+          nodes.add(_addModel('text',line,color:0xFF334155,size:15));
+        }
+        selectedId=nodes.length>1?nodes[1].id:nodes.first.id;
+        selectedIds.clear();
+        screenTitle='نص مستخرج بتقنية OCR';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('اكتمل OCR الحقيقي: تم استخراج ${lines.length} سطراً عربياً. يمكنك تعديل النصوص الآن.')),
+      );
+    } catch(error) {
+      if(mounted){
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content:Text('تعذر تشغيل OCR: ${error.toString().replaceFirst('Exception: ','')}')),
+        );
+      }
+    } finally {
+      if(temporaryPath!=null){
+        try{await File(temporaryPath).delete();}catch(_){}
+      }
+      if(mounted)setState(()=>_isRecognizingImage=false);
+    }
+  }
+
+  Future<void> _saveDesign() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    _syncActivePage();
+    await prefs.setString('bisho_visual_builder_draft',jsonEncode({
+      'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
+      'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList()}).toList(),
+      'nodes':nodes.map((n)=>n.toJson()).toList(),
+    }));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ التصميم محلياً على الجهاز.')));
+  }
+
+  Future<void> _loadDesign() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    final raw=prefs.getString('bisho_visual_builder_draft');
+    if(raw==null){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تصميم محفوظ بعد.')));return;}
+    try{
+      final data=jsonDecode(raw) as Map<String,dynamic>;
+      final saved=(data['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+      final savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList());}).toList()??<_BuilderPage>[];
+      _snapshot();
+      setState((){
+        _propertyFieldRevision++;
+        pages..clear()..addAll(savedPages);
+        if(pages.isEmpty)pages.add(_BuilderPage(1,data['title']?.toString()??'شاشتي الجديدة',saved));
+        activePageId=(data['activePageId'] as num?)?.toInt()??pages.first.id;
+        if(!pages.any((p)=>p.id==activePageId))activePageId=pages.first.id;
+        final active=pages.firstWhere((p)=>p.id==activePageId);
+        nodes..clear()..addAll(active.nodes.map((n)=>n.copy()));
+        final allNodeIds=pages.expand((p)=>p.nodes).map((n)=>n.id).toList();
+        nextId=(allNodeIds.isEmpty?0:allNodeIds.reduce((a,b)=>a>b?a:b))+1;
+        nextPageId=(pages.isEmpty?0:pages.map((p)=>p.id).reduce((a,b)=>a>b?a:b))+1;
+        screenTitle=active.title;
+        target=((data['target'] as num?)?.toInt()??0).clamp(0,5).toInt();
+        devicePreset=((data['devicePreset'] as num?)?.toInt()??1).clamp(0,2).toInt();
+        selectedId=nodes.isEmpty?null:nodes.first.id;
+        selectedIds.clear();
+        
+      });
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر قراءة التصميم المحفوظ.')));
+    }
+  }
+
+  Future<void> _saveAsCustomWidget() async {
+    final name=await _requestText(
+      title:'حفظ كمكوّن قابل لإعادة الاستخدام',
+      initialValue:'',
+      label:'اسم المكوّن',
+      hint:'بطاقة المنتج',
+      confirmLabel:'حفظ',
+    );
+    if(!mounted||name==null||name.isEmpty)return;
+    final chosen=selectedIds.isEmpty?nodes.where((n)=>n.id==selectedId).toList():nodes.where((n)=>selectedIds.contains(n.id)).toList();
+    if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList()});
+    await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
+  }
+
+  Future<void> _loadCustomWidget() async {
+    final prefs=await SharedPreferences.getInstance();
+    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    if(all.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم تحفظ أي مكوّن بعد. اضغط مطولاً لتحديد مجموعة ثم احفظها.')));return;}
+    final choice=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('المكونات المحفوظة'),
+      children:all.map((entry)=>SimpleDialogOption(
+        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry as Map)),
+        child:Text((entry as Map)['name']?.toString()??'مكوّن محفوظ'),
+      )).toList(),
+    ));
+    if(!mounted||choice==null)return;
+    final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+    _snapshot();
+    setState((){
+      for(final old in saved){
+        final n=old.copy();
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_copyVisualEvents(n.events))..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+      }
+      selectedId=nodes.isEmpty?null:nodes.last.id;
+      selectedIds.clear();
+    });
+  }
+
+  void _applyPalette(String key){
+    final pair=switch(key){
+      'violet'=>(0xFF6D28D9,0xFFF5F3FF),
+      'emerald'=>(0xFF047857,0xFFECFDF5),
+      'sunset'=>(0xFFEA580C,0xFFFFF7ED),
+      _=>(0xFF0369A1,0xFFF0F9FF),
+    };
+    _snapshot();
+    setState((){
+      for(final n in nodes){
+        if(n.kind=='button'||n.kind=='card'){n.background=pair.$1;n.color=pair.$2;}
+        else if(n.kind=='heading'||n.kind=='text'){n.color=pair.$1;}
+      }
+    });
+  }
+
+  Future<void> _openSketchImporter() async {
+    final result=await showDialog<List<List<Offset>>>(context:context,builder:(dialogContext){
+      final strokes=<List<Offset>>[];
+      var current=<Offset>[];
+      return StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+        title:const Text('ارسم تخطيط الشاشة'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('ارسم خطوطاً ومستطيلات تقريبية. سيحوّلها المصمم إلى عناصر قابلة للتعديل.',style:TextStyle(fontSize:12)),
+          const SizedBox(height:10),
+          SizedBox(width:300,height:300,child:GestureDetector(
+            onPanStart:(d)=>setDialogState((){current=[d.localPosition];}),
+            onPanUpdate:(d)=>setDialogState((){current.add(d.localPosition);}),
+            onPanEnd:(_)=>setDialogState((){if(current.isNotEmpty)strokes.add(List<Offset>.from(current));current=<Offset>[];}),
+            child:CustomPaint(painter:_SketchPainter(strokes,current),child:Container(color:Colors.white,width:300,height:300)),
+          )),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>setDialogState(()=>strokes.clear()),child:const Text('مسح')),
+          TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(dialogContext,strokes),child:const Text('تحويل إلى عناصر')),
+        ],
+      ));
+    });
+    if(!mounted||result==null||result.isEmpty)return;
+    final ordered=result.where((stroke)=>stroke.length>1).toList()
+      ..sort((a,b)=>a.map((p)=>p.dy).reduce((x,y)=>x<y?x:y).compareTo(b.map((p)=>p.dy).reduce((x,y)=>x<y?x:y)));
+    _snapshot();
+    setState((){
+      nodes.clear();
+      for(final stroke in ordered){
+        final xs=stroke.map((p)=>p.dx),ys=stroke.map((p)=>p.dy);
+        final width=xs.reduce((a,b)=>a>b?a:b)-xs.reduce((a,b)=>a<b?a:b);
+        final height=ys.reduce((a,b)=>a>b?a:b)-ys.reduce((a,b)=>a<b?a:b);
+        final kind=width>105&&height>24?'card':width>100?'heading':'button';
+        final label=kind=='card'?'بطاقة من الرسم':kind=='heading'?'عنوان من الرسم':'زر من الرسم';
+        nodes.add(_addModel(kind,label,size:kind=='heading'?22:15));
+      }
+      if(nodes.isEmpty)nodes.add(_addModel('heading','واجهة مستخرجة من الرسم'));
+      selectedId=nodes.first.id;
+      selectedIds.clear();
+      screenTitle='تصميم من رسم يدوي';
+    });
+  }
+
+  Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:c.maxHeight<560?48:58,child:_palette(horizontal:true)),const SizedBox(height:6),Expanded(child:_canvas()),if(c.maxHeight>=390)...[const SizedBox(height:6),SizedBox(height:c.maxHeight<560?125:205,child:_properties())]]))]);})))));
+}
+
+class _GridPainter extends CustomPainter{
+  @override void paint(Canvas canvas,Size size){final p=Paint()..color=const Color(0x0F64748B)..strokeWidth=.6;for(double x=0;x<size.width;x+=18){canvas.drawLine(Offset(x,0),Offset(x,size.height),p);}for(double y=0;y<size.height;y+=18){canvas.drawLine(Offset(0,y),Offset(size.width,y),p);}}
+  @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
+}
+
+class _SketchPainter extends CustomPainter {
+  const _SketchPainter(this.strokes,this.current);
+  final List<List<Offset>> strokes;
+  final List<Offset> current;
+  @override void paint(Canvas canvas,Size size){
+    final paint=Paint()..color=const Color(0xFF1E293B)..strokeWidth=3..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+    for(final stroke in [...strokes,current]){
+      if(stroke.length<2)continue;
+      final path=Path()..moveTo(stroke.first.dx,stroke.first.dy);
+      for(final point in stroke.skip(1)){path.lineTo(point.dx,point.dy);}
+      canvas.drawPath(path,paint);
+    }
+  }
+  @override bool shouldRepaint(covariant _SketchPainter oldDelegate)=>true;
+}
+).hasMatch(expression)){
+          return 'لون العنصر يجب أن يكون بصيغة ARGB مثل 0xFF2563EB.';
+        }
+      }
+      if (type == 'openUrl') {
+        final parsedUrl = Uri.tryParse(inputs['url']?.toString() ?? '');
+        if (parsedUrl == null || !const {'http','https'}.contains(parsedUrl.scheme) || parsedUrl.host.isEmpty) {
+          return 'الرابط يجب أن يكون عنوان HTTP أو HTTPS صالحاً.';
+        }
+      }
+      if (type == 'saveLocal' &&
+          ((inputs['key']?.toString().trim().isEmpty ?? true) ||
+           (inputs['expression']?.toString().trim().isEmpty ?? true))) {
+        return 'الحفظ المحلي يحتاج مفتاحاً وقيمة.';
+      }
+      if (type == 'readLocal' &&
+          (!_isValidVisualIdentifier(inputs['name']?.toString()) ||
+           (inputs['key']?.toString().trim().isEmpty ?? true) ||
+           (inputs['fallback']?.toString().trim().isEmpty ?? true))) {
+        return 'القراءة المحلية تحتاج اسماً صالحاً ومفتاحاً وقيمة افتراضية.';
+      }
+      if ((type == 'setVariable' || type == 'readLocal') &&
+          !_isValidVisualIdentifier(inputs['name']?.toString())) {
+        return 'اسم المتغير غير صالح أو محجوز في Dart؛ استخدم اسماً فريداً صالحاً.';
+      }
+      if (type == 'navigate') {
+        final destinationId=int.tryParse(inputs['pageId']?.toString()??'');
+        if(destinationId==null||!_exportPages().any((page)=>page.id==destinationId)) {
+          return 'كتلة التنقل تشير إلى شاشة غير موجودة؛ اختر شاشة محفوظة في المشروع.';
+        }
+      }
+      if (type == 'setVariable' &&
+          (inputs['expression']?.toString().trim().isEmpty ?? true)) {
+        return 'تعيين المتغير يحتاج قيمة أو تعبير Dart صالحاً.';
+      }
+      if ((type == 'forEach' &&
+           !_isValidVisualIdentifier(inputs['item']?.toString())) ||
+          (type == 'tryCatch' &&
+           !_isValidVisualIdentifier(inputs['errorVariable']?.toString()))) {
+        return 'اسم المتغير المحلي غير صالح أو محجوز في Dart.';
+      }
+      if (type == 'for' &&
+          ((inputs['condition']?.toString().trim().isEmpty ?? true) ||
+              (inputs['initializer']?.toString().trim().isEmpty ?? true) ||
+              (inputs['update']?.toString().trim().isEmpty ?? true))) {
+        return 'حلقة For تحتاج التهيئة والشرط والتحديث.';
+      }
+      if (type == 'while' &&
+          (inputs['condition'] == null ||
+              _visualConditionExpression(inputs['condition']).trim().isEmpty)) {
+        return 'حلقة While تحتاج شرطاً صالحاً.';
+      }
+      if (type == 'forEach' &&
+          (inputs['iterable']?.toString().trim().isEmpty ?? true)) {
+        return 'حلقة ForEach تحتاج قائمة أو تعبير Iterable.';
+      }
+      if (type == 'loop') {
+        final count = int.tryParse(inputs['count']?.toString() ?? '');
+        if (count == null || count < 0 || count > 10000) {
+          return 'عدد تكرارات الحلقة يجب أن يكون بين 0 و10000.';
+        }
+      }
+      if (type == 'await' &&
+          (inputs['expression']?.toString().trim().isEmpty ?? true)) {
+        return 'كتلة Await تحتاج تعبيراً قابلاً للانتظار.';
+      }
+      if (type == 'callFunction' &&
+          (inputs['expression']?.toString().trim().isEmpty ?? true)) {
+        return 'كتلة استدعاء الدالة تحتاج تعبيراً صالحاً.';
+      }
+      final nestedDepth = loopDepth +
+          (const {'for', 'while', 'forEach', 'loop'}.contains(type) ? 1 : 0);
+      final childError = _validateEventTree(
+        _mutableEventList(block, 'children'),
+        loopDepth: nestedDepth,
+        eventName: eventName,
+        targetNodes: targetNodes,
+      );
+      if (childError != null) return childError;
+      for (final branch in _mutableEventList(block, 'elseIf')) {
+        if (branch['condition'] == null ||
+            _visualConditionExpression(branch['condition']).trim().isEmpty) {
+          return 'فرع Else If يحتاج شرطاً صالحاً.';
+        }
+        final error = _validateEventTree(
+          _mutableEventList(branch, 'children'),
+          loopDepth: loopDepth,
+          eventName: eventName,
+          targetNodes: targetNodes,
+        );
+        if (error != null) return error;
+      }
+      final elseError = _validateEventTree(
+        _mutableEventList(block, 'elseBlocks'),
+        loopDepth: loopDepth,
+        eventName: eventName,
+        targetNodes: targetNodes,
+      );
+      if (elseError != null) return elseError;
+      final catchError = _validateEventTree(
+        _mutableEventList(block, 'catchBlocks'),
+        loopDepth: loopDepth,
+        eventName: eventName,
+        targetNodes: targetNodes,
+      );
+      if (catchError != null) return catchError;
+    }
+    return null;
+  }
+
+  String? _validateAllVisualEvents() {
+    if(target!=0&&_exportPages().expand((page)=>page.nodes).any((node)=>node.events.values.any((blocks)=>blocks.isNotEmpty)))return 'توليد الأحداث المرئية متاح حالياً لمشاريع Flutter فقط؛ اختر Flutter حتى لا تفقد منطق الأحداث.';
+    const supportedEventNames={'onPressed','onChanged','onInit','onDispose'};
+    for(final page in _exportPages()){
+      for(final node in page.nodes){
+        for(final entry in node.events.entries){
+          if(!supportedEventNames.contains(entry.key)) {
+            return 'الحدث "${entry.key}" غير مدعوم في مولّد Flutter؛ احتفظنا به وأوقفنا التصدير لتجنب فقدانه.';
+          }
+          if(entry.key=='onPressed'&&node.kind!='button')return 'حدث onPressed يحتاج إلى عنصر زر.';
+          if(entry.key=='onChanged'&&node.kind!='input')return 'حدث onChanged يحتاج إلى حقل إدخال.';
+          final error=_validateEventTree(entry.value,eventName:entry.key,targetNodes:page.nodes);
+          if(error!=null)return 'العنصر ${node.id} · ${entry.key}: $error';
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<void> _export() async {
+    final eventError=_validateAllVisualEvents();
+    if(eventError!=null){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(eventError)));return;}
+    final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
+    final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
+    final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
+    final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
+    final files=_projectFiles();
+    final binaryFiles=<String,Uint8List>{
+      _exportedFontPath:fontBytes,
+      'LICENSES/Cairo-OFL.txt':licenseBytes,
+    };
+    final result=VisualBuilderExport(
+      fileName:fileName,
+      language:language,
+      source:files[fileName]??_generate(),
+      files:files,
+      binaryFiles:binaryFiles,
+    );
+    final callback=widget.onExport;
+    if(callback!=null){callback(result);return;}
+    if(mounted)Navigator.of(context).pop(result);
+  }
+
+  Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
+  void _applyTemplate(String key){
+    if(key=='app_store'||key=='app_dashboard'){_applyMultiScreenTemplate(key);return;}
+    _snapshot();
+    final specs = key=='login'
+      ? <List<String>>[['heading','تسجيل الدخول'],['text','مرحباً بعودتك، أدخل بياناتك للمتابعة'],['input','البريد الإلكتروني'],['input','كلمة المرور'],['button','تسجيل الدخول'],['text','ليس لديك حساب؟ أنشئ حساباً']]
+      : key=='store'
+      ? <List<String>>[['heading','متجري الإلكتروني'],['text','اكتشف أحدث المنتجات والعروض'],['image','https://picsum.photos/640/360'],['card','منتج مميز — أضف وصف المنتج والسعر'],['button','أضف إلى السلة']]
+      : key=='dashboard'
+      ? <List<String>>[['heading','لوحة التحكم'],['text','ملخص سريع لنشاطك اليوم'],['card','إجمالي الطلبات: 128'],['card','المبيعات هذا الشهر: 4,820'],['button','عرض التقارير']]
+      : key=='profile'
+      ? <List<String>>[['heading','الملف الشخصي'],['image','https://picsum.photos/300/300'],['text','الاسم الكامل'],['text','نبذة قصيرة عن المستخدم'],['button','تعديل الملف']]
+      : key=='products'
+      ? <List<String>>[['heading','منتجاتنا'],['text','اكتشف المنتجات الأكثر طلباً'],['image','https://picsum.photos/640/360'],['card','اسم المنتج — السعر'],['button','أضف إلى السلة'],['card','منتج آخر — السعر']]
+      : key=='navigation'
+      ? <List<String>>[['heading','الرئيسية'],['text','محتوى الشاشة'],['divider',''],['nav','الرئيسية|بحث|حسابي']]
+      : <List<String>>[['heading','أنشئ شيئاً رائعاً'],['text','واجهة بسيطة لعرض فكرتك أو منتجك'],['image','https://picsum.photos/640/360'],['button','ابدأ الآن']];
+    setState((){
+      nodes..clear();
+      for(final item in specs){nodes.add(_addModel(item[0],item[1]));}
+      selectedId=nodes.isEmpty?null:nodes.first.id;
+      screenTitle=key=='login'?'تسجيل الدخول':key=='store'?'المتجر':key=='dashboard'?'لوحة التحكم':key=='profile'?'الملف الشخصي':key=='products'?'المنتجات':key=='navigation'?'التنقل السفلي':'الصفحة الرئيسية';
+    });
+    _syncActivePage();
+  }
+
+  void _applyMultiScreenTemplate(String key){
+    _snapshot();
+    _syncActivePage();
+    final homeId=nextPageId++, catalogId=nextPageId++, profileId=nextPageId++;
+    List<_Node> make(List<(String,String)> specs)=>specs.map((e)=>_addModel(e.$1,e.$2)).toList();
+    late final _BuilderPage home, catalog, profile;
+    if(key=='app_store'){
+      final homeNodes=make([('heading','متجري'),('text','اكتشف منتجات مختارة بعناية'),('image','https://picsum.photos/640/280'),('button','تصفح المنتجات'),('button','حسابي')]);
+      homeNodes[3].actionTargetPageId=catalogId;homeNodes[4].actionTargetPageId=profileId;
+      final catalogNodes=make([('heading','المنتجات'),('card','منتج مميز · 49 ر.س'),('card','منتج جديد · 79 ر.س'),('button','العودة للرئيسية')]);catalogNodes.last.actionTargetPageId=homeId;
+      final profileNodes=make([('heading','حسابي'),('text','بيانات العميل والطلبات والعناوين'),('button','العودة للتسوق')]);profileNodes.last.actionTargetPageId=homeId;
+      home=_BuilderPage(homeId,'الرئيسية',homeNodes);catalog=_BuilderPage(catalogId,'المنتجات',catalogNodes);profile=_BuilderPage(profileId,'حسابي',profileNodes);
+    }else{
+      final homeNodes=make([('heading','لوحة التحكم'),('card','ملخص الأداء'),('button','التقارير'),('button','الإعدادات')]);homeNodes[2].actionTargetPageId=catalogId;homeNodes[3].actionTargetPageId=profileId;
+      final catalogNodes=make([('heading','التقارير'),('card','المبيعات هذا الشهر'),('card','الطلبات المكتملة'),('button','العودة للوحة التحكم')]);catalogNodes.last.actionTargetPageId=homeId;
+      final profileNodes=make([('heading','الإعدادات'),('text','إعدادات الحساب والتطبيق'),('button','العودة للوحة التحكم')]);profileNodes.last.actionTargetPageId=homeId;
+      home=_BuilderPage(homeId,'لوحة التحكم',homeNodes);catalog=_BuilderPage(catalogId,'التقارير',catalogNodes);profile=_BuilderPage(profileId,'الإعدادات',profileNodes);
+    }
+    setState((){pages..clear()..addAll([home,catalog,profile]);activePageId=home.id;screenTitle=home.title;nodes..clear()..addAll(home.nodes.map((n)=>n.copy()));selectedId=nodes.first.id;selectedIds.clear();});
+  }
+
+  Widget _top()=>_panel(Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:5,children:[
+    const Icon(Icons.dashboard_customize,color:cyan),const Text('المصمم المرئي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+    PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan),onSelected:_applyTemplate,itemBuilder:(_)=>const [PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),PopupMenuItem(value:'store',child:Text('متجر إلكتروني')),PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم')),PopupMenuItem(value:'profile',child:Text('ملف شخصي')),PopupMenuItem(value:'products',child:Text('قائمة منتجات')),PopupMenuItem(value:'navigation',child:Text('تنقل سفلي')),PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متكامل · 3 شاشات')),PopupMenuItem(value:'app_dashboard',child:Text('تطبيق إدارة · 3 شاشات'))]),
+    DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue 3')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Jetpack Compose'))],onChanged:(v)=>setState(()=>target=v??target)),
+    IconButton(tooltip:'استيراد صورة / لقطة شاشة',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
+    IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
+    IconButton(tooltip:'تكرار العنصر المحدد',onPressed:selectedId==null?null:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,color:cyan)),
+    IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
+    IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
+    PopupMenuButton<String>(tooltip:'لوحات ألوان جاهزة',icon:const Icon(Icons.color_lens_outlined,color:cyan),onSelected:_applyPalette,itemBuilder:(_)=>const [PopupMenuItem(value:'ocean',child:Text('محيط أزرق')),PopupMenuItem(value:'violet',child:Text('بنفسجي')),PopupMenuItem(value:'emerald',child:Text('زمردي')),PopupMenuItem(value:'sunset',child:Text('غروب'))]),
+    IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
+    IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
+    IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
+    OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.code,size:16),label:const Text('توليد الكود'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:violet))),
+  ]));
+  Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
+  Widget _palette({bool horizontal=false}){
+    const items=<(String,IconData,String)>[
+      ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
+      ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
+      ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
+    ];
+    if(horizontal){
+      return _panel(
+        SingleChildScrollView(
+          scrollDirection:Axis.horizontal,
+          child:Row(children:items.map((e)=>Padding(
+            padding:const EdgeInsetsDirectional.only(end:7),
+            child:_paletteItem(e.$1,e.$2,e.$3),
+          )).toList()),
+        ),
+        padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),
+      );
+    }
+    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('العناصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      const SizedBox(height:8),
+      Expanded(child:ListView.separated(
+        itemCount:items.length,
+        separatorBuilder:(_,__)=>const SizedBox(height:7),
+        itemBuilder:(_,i)=>_paletteItem(items[i].$1,items[i].$2,items[i].$3),
+      )),
+      const SizedBox(height:7),
+      const Text('اضغط للإضافة أو اسحب إلى المعاينة',style:TextStyle(color:Colors.white54,fontSize:9)),
+    ]));
+  }
+  void _selectNode(_Node n){
+    setState((){selectedId=n.id;selectedIds.clear();});
+    if(MediaQuery.sizeOf(context).height<430){
+      showModalBottomSheet<void>(
+        context:context,
+        isScrollControlled:true,
+        backgroundColor:bg,
+        builder:(_)=>SizedBox(
+          height:280,
+          child:Padding(padding:const EdgeInsets.all(10),child:_properties()),
+        ),
+      );
+    }
+  }
+
+  List<_Node> get _selectedGroup=>nodes.where((node)=>selectedIds.contains(node.id)).toList();
+
+  void _alignSelected(String alignment){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    _snapshot();
+    setState((){for(final node in group){node.alignment=alignment;}});
+  }
+
+  void _normalizeSelectedSpacing(){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    final average=group.map((node)=>node.spacing).reduce((a,b)=>a+b)/group.length;
+    if(group.every((node)=>(node.spacing-average).abs()<0.001))return;
+    _snapshot();
+    setState((){for(final node in group){node.spacing=average;}});
+  }
+
+  void _matchSelectedWidths(){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    final width=group.map((node)=>node.width).reduce((a,b)=>a>b?a:b);
+    if(group.every((node)=>node.width==width))return;
+    _snapshot();
+    setState((){for(final node in group){node.width=width;}});
+  }
+
+  void _matchSelectedHeights(){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    final height=group.map((node)=>node.height>0?node.height:(node.kind=='image'?160.0:64.0)).reduce((a,b)=>a>b?a:b);
+    if(group.every((node)=>node.height==height))return;
+    _snapshot();
+    setState((){for(final node in group){node.height=height;}});
+  }
+
+  void _deleteSelectedGroup(){
+    final ids=selectedIds.toSet();
+    if(ids.length<2)return;
+    _snapshot();
+    setState((){
+      nodes.removeWhere((node)=>ids.contains(node.id));
+      selectedIds.clear();
+      selectedId=nodes.isEmpty?null:nodes.first.id;
+    });
+  }
+
+  void _moveSelectedGroupLayer({required bool forward}){
+    final ids=selectedIds.toSet();
+    if(ids.length<2)return;
+    final reordered=List<_Node>.from(nodes);
+    var changed=false;
+    if(forward){
+      for(var i=reordered.length-2;i>=0;i--){
+        if(ids.contains(reordered[i].id)&&!ids.contains(reordered[i+1].id)){
+          final item=reordered.removeAt(i);
+          reordered.insert(i+1,item);
+          changed=true;
+        }
+      }
+    }else{
+      for(var i=1;i<reordered.length;i++){
+        if(ids.contains(reordered[i].id)&&!ids.contains(reordered[i-1].id)){
+          final item=reordered.removeAt(i);
+          reordered.insert(i-1,item);
+          changed=true;
+        }
+      }
+    }
+    if(!changed)return;
+    _snapshot();
+    setState((){
+      nodes..clear()..addAll(reordered);
+    });
+  }
+
+  void _duplicateSelected(){
+    final chosen=nodes.where((node)=>selectedIds.contains(node.id)).toList();
+    final source=chosen.isEmpty?nodes.where((node)=>node.id==selectedId).toList():chosen;
+    if(source.isEmpty)return;
+    final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
+    _snapshot();
+    final copies=source.map((node){
+      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,events:_copyVisualEvents(node.events))..actionTargetPageId=node.actionTargetPageId;
+      return copy;
+    }).toList();
+    setState((){
+      nodes.insertAll(lastIndex+1,copies);
+      selectedIds..clear()..addAll(copies.map((node)=>node.id));
+      selectedId=copies.last.id;
+    });
+  }
+
+  void _toggleGroupNode(_Node n){
+    setState((){
+      if(selectedIds.contains(n.id)){selectedIds.remove(n.id);}else{selectedIds.add(n.id);}
+      selectedId=n.id;
+    });
+  }
+
+  Widget _previewNode(_Node n,{required int index}){
+    final c=Color(n.color);Widget child;
+    switch(n.kind){
+      case 'heading':child=Text(n.text,style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:c,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+      case 'text':child=Text(n.text,style:TextStyle(fontSize:n.size,color:c,height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+      case 'button':child=FilledButton(onPressed:(){if(n.actionTargetPageId!=null){_openPage(n.actionTargetPageId!);}},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(n.text,style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+      case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
+      case 'card':child=Container(decoration:BoxDecoration(color:Color(n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(n.text,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+      case 'nav':child=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
+      case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
+      case 'icon':child=Icon(Icons.star,color:c,size:32);break;
+      case 'divider':child=const Divider();break;
+      default:child=const SizedBox(height:18);
+    }
+    final active=n.id==selectedId||selectedIds.contains(n.id);
+    return GestureDetector(key:ValueKey('visual_builder_canvas_node_${n.id}'),onLongPress:()=>_toggleGroupNode(n),onTap:()=>_selectNode(n),child:Container(margin:EdgeInsets.symmetric(vertical:n.spacing),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:child)))),ReorderableDragStartListener(
+      index:index,
+      child:Tooltip(
+        message:'اسحب لإعادة الترتيب',
+        child:Icon(Icons.drag_indicator,color:active?violet:Colors.white54,size:16),
+      ),
+    )])));
+  }
+  Widget _canvas()=>DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
+    Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),child:Row(children:[const Icon(Icons.phone_iphone,color:cyan,size:17),const SizedBox(width:7),const Expanded(child:Text('المعاينة الفورية',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),PopupMenuButton<int>(tooltip:'حجم المعاينة',initialValue:devicePreset,onSelected:(v)=>setState(()=>devicePreset=v),icon:const Icon(Icons.devices_rounded,color:Colors.white70,size:18),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('هاتف صغير · 320px')),PopupMenuItem(value:1,child:Text('هاتف كبير · 390px')),PopupMenuItem(value:2,child:Text('جهاز لوحي · 768px'))]),IconButton(tooltip:'شبكة المحاذاة',onPressed:()=>setState(()=>showGrid=!showGrid),icon:Icon(Icons.grid_4x4,color:showGrid?cyan:Colors.white38,size:18))])),
+    Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?320.0:devicePreset==1?390.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=tablet?box.maxHeight-12:(box.maxHeight-18).clamp(280.0,590.0);return Center(child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(color:Colors.white,child:Stack(children:[
+      if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
+      Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ReorderableListView(
+        padding:const EdgeInsets.fromLTRB(13,12,13,20),
+        buildDefaultDragHandles:false,
+        onReorder:(oldIndex,newIndex){
+          if(newIndex>oldIndex)newIndex--;
+          if(oldIndex==newIndex)return;
+          _snapshot();
+          setState((){
+            final moving=nodes.removeAt(oldIndex);
+            nodes.insert(newIndex.clamp(0,nodes.length).toInt(),moving);
+          });
+        },
+        children:[
+          for(var index=0;index<nodes.length;index++)
+            KeyedSubtree(
+              key:ValueKey('visual_builder_node_${nodes[index].id}'),
+              child:_previewNode(nodes[index],index:index),
+            ),
+          if(nodes.isEmpty)
+            const SizedBox(key:ValueKey('visual_builder_empty'),height:200,child:Center(child:Text('اسحب عنصراً إلى هنا'))),
+        ],
+      )))])
+    ]))))); })),const Padding(padding:EdgeInsets.only(bottom:7),child:Text('اضغط لاختيار عنصر، واضغط مطولاً لتحديد مجموعة وحفظها كمكوّن',style:TextStyle(color:Colors.white54,fontSize:9)))])));
+  Widget _colors(ValueChanged<int> tap,int current){const colors=<int>[0xFF111827,0xFF2563EB,0xFF7C3AED,0xFF059669,0xFFEA580C,0xFFDB2777,0xFFFFFFFF,0xFF64748B];return Wrap(spacing:6,runSpacing:6,children:colors.map((v)=>InkWell(onTap:(){_snapshot();tap(v);},child:Container(width:24,height:24,decoration:BoxDecoration(color:Color(v),shape:BoxShape.circle,border:Border.all(color:current==v?cyan:Colors.white24,width:current==v?2.5:1))))).toList());}
+  Widget _slider(String label,double value,double min,double max,ValueChanged<double> change)=>Column(children:[Row(children:[Expanded(child:Text(label,style:const TextStyle(color:Colors.white70,fontSize:10))),Text(value.round().toString(),style:const TextStyle(color:cyan,fontSize:10))]),Slider(value:value.clamp(min,max),min:min,max:max,onChangeStart:(_)=>_snapshot(),onChanged:change)]);
+  Widget _groupTools(){
+    if(selectedIds.length<2)return const SizedBox.shrink();
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('أدوات المجموعة · ${selectedIds.length} عناصر',style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+      const SizedBox(height:5),
+      Wrap(spacing:5,runSpacing:5,children:[
+        for(final option in const [('بداية','start'),('توسيط','center'),('نهاية','end')])
+          OutlinedButton(onPressed:()=>_alignSelected(option.$2),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5)),child:Text(option.$1,style:const TextStyle(fontSize:10))),
+        OutlinedButton.icon(onPressed:_normalizeSelectedSpacing,icon:const Icon(Icons.space_bar,size:14),label:const Text('توزيع رأسي متساوٍ',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:_matchSelectedWidths,icon:const Icon(Icons.width_wide,size:14),label:const Text('توحيد العرض',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:_matchSelectedHeights,icon:const Icon(Icons.height,size:14),label:const Text('توحيد الارتفاع',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,size:14),label:const Text('تكرار المجموعة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:_deleteSelectedGroup,icon:const Icon(Icons.delete_outline,size:14),label:const Text('حذف المجموعة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFFF87171),visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:()=>_moveSelectedGroupLayer(forward:true),icon:const Icon(Icons.flip_to_front,size:14),label:const Text('رفع طبقة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+        OutlinedButton.icon(onPressed:()=>_moveSelectedGroupLayer(forward:false),icon:const Icon(Icons.flip_to_back,size:14),label:const Text('خفض طبقة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,visualDensity:VisualDensity.compact,padding:const EdgeInsets.symmetric(horizontal:9,vertical:5))),
+      ]),
+      const Divider(color:Colors.white12,height:14),
+    ]);
+  }
+
+
+  List<Map<String,dynamic>> _eventBlocks(_Node node,String eventName)=>node.events.putIfAbsent(eventName,()=> <Map<String,dynamic>>[]);
+
+  List<Map<String,dynamic>> _mutableEventList(Map<String,dynamic> owner,String key) {
+    final raw=owner[key];
+    if(raw is List<Map<String,dynamic>>)return raw;
+    final converted=raw is List
+        ? raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
+        : <Map<String,dynamic>>[];
+    owner[key]=converted;
+    return converted;
+  }
+
+  Future<Map<String,dynamic>?> _configureVisualCondition() async {
+    final kind=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('بناء شرط مرئي'),
+      children:const [
+        ('expression','تعبير منطقي مباشر'),
+        ('compare','مقارنة قيمتين'),
+        ('logical','شرط مركب AND / OR'),
+        ('literal','قيمة True / False'),
+      ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
+    ));
+    if(!mounted||kind==null)return null;
+    if(kind=='literal'){
+      final value=await showDialog<bool>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('قيمة الشرط'),
+        children:[
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,true),child:const Text('صحيح · true')),
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,false),child:const Text('خطأ · false')),
+        ],
+      ));
+      if(!mounted||value==null)return null;
+      return {'kind':'literal','value':value};
+    }
+    Future<String?> ask(String title,String initial,String label)=>_requestText(title:title,initialValue:initial,label:label,confirmLabel:'التالي');
+    if(kind=='expression'){
+      final value=await ask('التعبير المنطقي','isLoggedIn','تعبير Dart يُرجع bool');
+      if(!mounted||value==null||value.trim().isEmpty)return null;
+      return {'kind':'expression','value':value};
+    }
+    final left=await ask('الطرف الأول',kind=='compare'?'counter':'isLoggedIn','تعبير Dart');
+    if(!mounted||left==null||left.trim().isEmpty)return null;
+    final operators=kind=='compare'?const ['==','!=','>','<','>=','<=']:const ['&&','||'];
+    final selectedOperator=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      title:Text(kind=='compare'?'عامل المقارنة':'العامل المنطقي'),
+      children:operators.map((value)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,value),child:Text(value))).toList(),
+    ));
+    if(!mounted||selectedOperator==null)return null;
+    final right=await ask('الطرف الثاني',kind=='compare'?'0':'hasPermission','تعبير Dart');
+    if(!mounted||right==null||right.trim().isEmpty)return null;
+    return {'kind':kind,'left':left,'operator':selectedOperator,'right':right};
+  }
+
+  String _visualConditionExpression(dynamic raw) {
+    if(raw is! Map)return raw?.toString()??'false';
+    final condition=Map<String,dynamic>.from(raw);
+    switch(condition['kind']){
+      case 'literal':return condition['value']==true?'true':'false';
+      case 'compare':return '(${condition['left']??'0'} ${condition['operator']??'=='} ${condition['right']??'0'})';
+      case 'logical':return '(${condition['left']??'false'} ${condition['operator']=='||'?'||':'&&'} ${condition['right']??'false'})';
+      case 'expression':return condition['value']?.toString()??'false';
+      default:return 'false';
+    }
+  }
+
+  Future<_Node?> _chooseVisualTargetNode(String eventType) async {
+    final allowedKinds=eventType=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+    final candidates=nodes.where((node)=>allowedKinds.contains(node.kind)).toList();
+    if(candidates.isEmpty)return null;
+    return showDialog<_Node>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('اختيار العنصر المستهدف'),
+      children:candidates.map((node)=>SimpleDialogOption(
+        onPressed:()=>Navigator.pop(ctx,node),
+        child:Text('${node.kind} · ${node.text.isEmpty?'عنصر بلا نص':node.text} · #${node.id}',maxLines:1,overflow:TextOverflow.ellipsis),
+      )).toList(),
+    ));
+  }
+
+  Future<Map<String,dynamic>?> _configureVisualEventBlock(String type) async {
+    final inputs=<String,dynamic>{};
+    Future<String?> ask(String title,String initial,String label)=>_requestText(title:title,initialValue:initial,label:label,confirmLabel:'متابعة');
+    switch(type){
+      case 'setText':
+      case 'setColor':
+        final targetNode=await _chooseVisualTargetNode(type);
+        if(!mounted||targetNode==null)return null;
+        if(type=='setText'){
+          final value=await ask('تغيير نص العنصر',targetNode.text,'النص الجديد');
+          if(!mounted||value==null||value.trim().isEmpty)return null;
+          inputs['targetId']=targetNode.id;
+          inputs['expression']="'${_dEsc(value)}'";
+        }else{
+          final value=await ask('تغيير لون النص','0xFF2563EB','تعبير لون Dart من نوع int');
+          if(!mounted||value==null||value.trim().isEmpty)return null;
+          inputs['targetId']=targetNode.id;
+          inputs['expression']=value.trim();
+        }
+        break;
+      case 'showMessage':
+        final message=await ask('رسالة مرئية','تم تنفيذ الإجراء','نص الرسالة');
+        if(!mounted||message==null)return null;
+        inputs['message']=message;
+        break;
+      case 'showDialog':
+        final title=await ask('عنوان مربع الحوار','تنبيه','العنوان');
+        if(!mounted||title==null||title.trim().isEmpty)return null;
+        final message=await ask('محتوى مربع الحوار','يرجى مراجعة البيانات.','الرسالة');
+        if(!mounted||message==null||message.trim().isEmpty)return null;
+        final buttonLabel=await ask('نص زر الإغلاق','موافق','نص الزر');
+        if(!mounted||buttonLabel==null||buttonLabel.trim().isEmpty)return null;
+        inputs['title']=title;
+        inputs['message']=message;
+        inputs['buttonLabel']=buttonLabel;
+        break;
+      case 'openUrl':
+        final url=await ask('فتح رابط','https://example.com','رابط HTTPS');
+        if(!mounted||url==null||url.trim().isEmpty)return null;
+        inputs['url']=url.trim();
+        break;
+      case 'saveLocal':
+        final key=await ask('مفتاح التخزين','user_name','مفتاح فريد');
+        if(!mounted||key==null||key.trim().isEmpty)return null;
+        final expression=await ask('القيمة المراد حفظها',"'Bisho'",'تعبير Dart');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['key']=key.trim();
+        inputs['expression']=expression;
+        break;
+      case 'readLocal':
+        final name=await ask('اسم متغير النتيجة','savedValue','اسم متغير');
+        if(!mounted||name==null||name.trim().isEmpty)return null;
+        final key=await ask('مفتاح التخزين','user_name','المفتاح نفسه المستخدم عند الحفظ');
+        if(!mounted||key==null||key.trim().isEmpty)return null;
+        final fallback=await ask('القيمة الافتراضية','null','تعبير Dart عند عدم وجود قيمة');
+        if(!mounted||fallback==null||fallback.trim().isEmpty)return null;
+        inputs['name']=name.trim();
+        inputs['key']=key.trim();
+        inputs['fallback']=fallback;
+        break;
+      case 'navigate':
+        final destination=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('اختيار الشاشة للانتقال'),
+          children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+        ));
+        if(!mounted||destination==null)return null;
+        inputs['pageId']=destination;
+        break;
+      case 'setVariable':
+        final name=await ask('اسم المتغير','counter','اسم المتغير');
+        if(!mounted||name==null||name.trim().isEmpty)return null;
+        final expression=await ask('قيمة المتغير','0','تعبير Dart');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['name']=name.trim();
+        inputs['expression']=expression;
+        break;
+      case 'ifElse':
+      case 'while':
+        final condition=await _configureVisualCondition();
+        if(!mounted||condition==null)return null;
+        inputs['condition']=condition;
+        break;
+      case 'for':
+        final initializer=await ask('تهيئة حلقة For','var i = 0','تعريف المتغير');
+        if(!mounted||initializer==null||initializer.trim().isEmpty)return null;
+        final condition=await ask('شرط حلقة For','i < 10','شرط الاستمرار');
+        if(!mounted||condition==null||condition.trim().isEmpty)return null;
+        final update=await ask('تحديث حلقة For','i++','تعبير التحديث');
+        if(!mounted||update==null||update.trim().isEmpty)return null;
+        inputs['initializer']=initializer;
+        inputs['condition']=condition;
+        inputs['update']=update;
+        break;
+      case 'forEach':
+        final item=await ask('متغير العنصر','item','اسم المتغير');
+        if(!mounted||item==null||item.trim().isEmpty)return null;
+        final iterable=await ask('القائمة','items','تعبير Iterable');
+        if(!mounted||iterable==null||iterable.trim().isEmpty)return null;
+        inputs['item']=item.trim();
+        inputs['iterable']=iterable;
+        break;
+      case 'loop':
+        final raw=await ask('عدد التكرارات','3','عدد صحيح من 0 إلى 10000');
+        if(!mounted||raw==null)return null;
+        final count=int.tryParse(raw);
+        if(count==null||count<0||count>10000)return null;
+        inputs['count']=count;
+        break;
+      case 'await':
+        final expression=await ask('تعبير Async','Future<void>.delayed(const Duration(milliseconds: 300))','تعبير Dart قابل للانتظار');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['expression']=expression;
+        break;
+      case 'callFunction':
+        final expression=await ask('استدعاء دالة','refreshData()','استدعاء Dart');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['expression']=expression;
+        break;
+      case 'tryCatch':
+        final variable=await ask('متغير الخطأ','error','اسم متغير الخطأ');
+        if(!mounted||variable==null||variable.trim().isEmpty)return null;
+        inputs['errorVariable']=variable.trim();
+        break;
+      case 'break':
+      case 'continue':
+        break;
+      default:
+        return null;
+    }
+    final id='event-${DateTime.now().microsecondsSinceEpoch}';
+    final block=<String,dynamic>{'id':id,'type':type,'inputs':inputs};
+    if(const {'ifElse','while','for','forEach','loop','tryCatch'}.contains(type)){
+      block['children']=<Map<String,dynamic>>[];
+      if(type=='ifElse'){
+        block['elseIf']=<Map<String,dynamic>>[];
+        block['elseBlocks']=<Map<String,dynamic>>[];
+      }
+      if(type=='tryCatch')block['catchBlocks']=<Map<String,dynamic>>[];
+    }
+    return block;
+  }
+
+  Future<void> _addVisualEventBlock(_Node node,String eventName,{List<Map<String,dynamic>>? into}) async {
+    final type=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('إضافة كتلة منطقية'),
+      children:const [
+        ('showMessage','عرض رسالة'),('setText','تغيير نص عنصر'),('setColor','تغيير لون نص عنصر'),('showDialog','عرض مربع حوار'),('openUrl','فتح رابط'),('navigate','الانتقال إلى شاشة'),('saveLocal','حفظ محلي'),('readLocal','قراءة محلية'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
+      ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
+    ));
+    if(!mounted||type==null)return;
+    final block=await _configureVisualEventBlock(type);
+    if(!mounted||block==null)return;
+    _snapshot();
+    final destination=into??_eventBlocks(node,eventName);
+    destination.add(block);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _editVisualEventBlock(Map<String,dynamic> block) async {
+    final type=block['type']?.toString()??'';
+    final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+    Future<String?> ask(String title,String key,String fallback)=>_requestText(
+      title:title,initialValue:inputs[key]?.toString()??fallback,label:title,confirmLabel:'حفظ التعديل',
+    );
+    final updated=Map<String,dynamic>.from(inputs);
+    switch(type){
+      case 'setText':
+      case 'setColor':
+        final targetId=int.tryParse(inputs['targetId']?.toString()??'');
+        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        _Node? targetNode;
+        for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
+        if(targetNode==null)return;
+        final value=await ask(type=='setText'?'النص الجديد':'تعبير اللون','expression',type=='setText'?"'${_dEsc(targetNode.text)}'":'0xFF2563EB');
+        if(!mounted||value==null||value.trim().isEmpty)return;
+        updated['targetId']=targetNode.id;
+        updated['expression']=value.trim();
+        break;
+      case 'showMessage':
+        final value=await ask('نص الرسالة','message','تم تنفيذ الإجراء');
+        if(!mounted||value==null)return;
+        updated['message']=value;
+        break;
+      case 'showDialog':
+        final title=await ask('عنوان مربع الحوار','title','تنبيه');
+        if(!mounted||title==null||title.trim().isEmpty)return;
+        final message=await ask('محتوى مربع الحوار','message','يرجى مراجعة البيانات.');
+        if(!mounted||message==null||message.trim().isEmpty)return;
+        final buttonLabel=await ask('نص زر الإغلاق','buttonLabel','موافق');
+        if(!mounted||buttonLabel==null||buttonLabel.trim().isEmpty)return;
+        updated['title']=title;
+        updated['message']=message;
+        updated['buttonLabel']=buttonLabel;
+        break;
+      case 'openUrl':
+        final url=await ask('فتح رابط','url','https://example.com');
+        if(!mounted||url==null||url.trim().isEmpty)return;
+        updated['url']=url.trim();
+        break;
+      case 'saveLocal':
+        final key=await ask('مفتاح التخزين','key','user_name');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final expression=await ask('القيمة المراد حفظها','expression',"'Bisho'");
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        updated['key']=key.trim();
+        updated['expression']=expression;
+        break;
+      case 'readLocal':
+        final name=await ask('اسم متغير النتيجة','name','savedValue');
+        if(!mounted||name==null||name.trim().isEmpty)return;
+        final key=await ask('مفتاح التخزين','key','user_name');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final fallback=await ask('القيمة الافتراضية','fallback','null');
+        if(!mounted||fallback==null||fallback.trim().isEmpty)return;
+        updated['name']=name.trim();
+        updated['key']=key.trim();
+        updated['fallback']=fallback;
+        break;
+      case 'navigate':
+        final destination=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('اختيار الشاشة للانتقال'),
+          children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+        ));
+        if(!mounted||destination==null)return;
+        updated['pageId']=destination;
+        break;
+      case 'setVariable':
+        final name=await ask('اسم المتغير','name','counter');
+        if(!mounted||name==null||name.trim().isEmpty)return;
+        final expression=await ask('قيمة المتغير','expression','0');
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        updated['name']=name.trim();
+        updated['expression']=expression;
+        break;
+      case 'ifElse':
+      case 'while':
+        final condition=await _configureVisualCondition();
+        if(!mounted||condition==null)return;
+        updated['condition']=condition;
+        break;
+      case 'for':
+        final initializer=await ask('تهيئة حلقة For','initializer','var i = 0');
+        if(!mounted||initializer==null||initializer.trim().isEmpty)return;
+        final condition=await ask('شرط حلقة For','condition','i < 10');
+        if(!mounted||condition==null||condition.trim().isEmpty)return;
+        final update=await ask('تحديث حلقة For','update','i++');
+        if(!mounted||update==null||update.trim().isEmpty)return;
+        updated['initializer']=initializer;
+        updated['condition']=condition;
+        updated['update']=update;
+        break;
+      case 'forEach':
+        final item=await ask('متغير العنصر','item','item');
+        if(!mounted||item==null||item.trim().isEmpty)return;
+        final iterable=await ask('القائمة','iterable','items');
+        if(!mounted||iterable==null||iterable.trim().isEmpty)return;
+        updated['item']=item.trim();
+        updated['iterable']=iterable;
+        break;
+      case 'loop':
+        final raw=await ask('عدد التكرارات','count','3');
+        if(!mounted||raw==null)return;
+        final count=int.tryParse(raw);
+        if(count==null||count<0||count>10000)return;
+        updated['count']=count;
+        break;
+      case 'await':
+      case 'callFunction':
+        final value=await ask(type=='await'?'تعبير Async':'استدعاء الدالة','expression',type=='await'?'Future<void>.value()':'refreshData()');
+        if(!mounted||value==null||value.trim().isEmpty)return;
+        updated['expression']=value;
+        break;
+      case 'tryCatch':
+        final variable=await ask('متغير الخطأ','errorVariable','error');
+        if(!mounted||variable==null||variable.trim().isEmpty)return;
+        updated['errorVariable']=variable.trim();
+        break;
+      case 'break':
+      case 'continue':
+        return;
+      default:
+        return;
+    }
+    _snapshot();
+    block['inputs']=updated;
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _moveVisualEventBlock(List<Map<String,dynamic>> blocks,int index,int delta) {
+    final next=index+delta;
+    if(index<0||index>=blocks.length||next<0||next>=blocks.length)return;
+    _snapshot();
+    final moving=blocks.removeAt(index);
+    blocks.insert(next,moving);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _editElseIfBranch(Map<String,dynamic> branch) async {
+    final condition=await _configureVisualCondition();
+    if(!mounted||condition==null)return;
+    _snapshot();
+    branch['condition']=condition;
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _removeElseIfBranch(Map<String,dynamic> parent,int index) {
+    final branches=_mutableEventList(parent,'elseIf');
+    if(index<0||index>=branches.length)return;
+    _snapshot();
+    branches.removeAt(index);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _addElseIfBranch(Map<String,dynamic> parent) async {
+    final condition=await _configureVisualCondition();
+    if(!mounted||condition==null)return;
+    _snapshot();
+    final branches=(parent['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    branches.add({'id':'elseif-${DateTime.now().microsecondsSinceEpoch}','condition':condition,'children':<Map<String,dynamic>>[]});
+    parent['elseIf']=branches;
+    _syncActivePage();
+    setState((){});
+  }
+
+  Widget _nestedEventList(_Node node,String eventName,List<Map<String,dynamic>> blocks,{required int depth}) {
+    if(blocks.isEmpty)return Padding(padding:EdgeInsetsDirectional.only(start:depth*10.0),child:const Text('لا توجد كتل داخل هذا الفرع بعد',style:TextStyle(color:Colors.white38,fontSize:10)));
+    return Column(children:[
+      for(var i=0;i<blocks.length;i++)
+        Builder(builder:(context){
+          final block=blocks[i];
+          final type=block['type']?.toString()??'unknown';
+          final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+          final title=switch(type){
+            'showMessage'=>'رسالة: ${inputs['message']??''}',
+            'showDialog'=>'مربع حوار: ${inputs['title']??''}',
+            'openUrl'=>'فتح رابط: ${inputs['url']??''}',
+            'navigate'=>'انتقال إلى: ${pages.where((page)=>page.id==int.tryParse(inputs['pageId']?.toString()??'')).map((page)=>page.title).join()}',
+            'saveLocal'=>'حفظ محلي: ${inputs['key']??''}',
+            'readLocal'=>'قراءة محلية: ${inputs['name']??''}',
+            'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
+            'ifElse'=>'شرط If / Else',
+            'for'=>'حلقة For',
+            'while'=>'حلقة While',
+            'forEach'=>'حلقة ForEach',
+            'loop'=>'تكرار × ${inputs['count']??0}',
+            'await'=>'انتظار: ${inputs['expression']??''}',
+            'tryCatch'=>'معالجة الأخطاء',
+            'callFunction'=>'دالة: ${inputs['expression']??''}',
+            _=>type,
+          };
+          final children=_mutableEventList(block,'children');
+          final nested=<Widget>[];
+          if(const {'ifElse','for','while','forEach','loop','tryCatch'}.contains(type)){
+            nested.add(Row(children:[
+              Expanded(child:Text('داخل ${type.toUpperCase()}',style:const TextStyle(color:cyan,fontSize:10))),
+              IconButton(tooltip:'إضافة كتلة داخل الفرع',onPressed:()=>_addVisualEventBlock(node,eventName,into:children),icon:const Icon(Icons.add_circle_outline,color:cyan,size:18)),
+            ]));
+            nested.add(_nestedEventList(node,eventName,children,depth:depth+1));
+            if(type=='ifElse'){
+              final elseIf=_mutableEventList(block,'elseIf');
+              for(var branchIndex=0;branchIndex<elseIf.length;branchIndex++){
+                final branch=elseIf[branchIndex];
+                final branchChildren=_mutableEventList(branch,'children');
+                nested.add(Row(children:[
+                  Expanded(child:Text('Else If: ${_visualConditionExpression(branch['condition'])}',style:const TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                  IconButton(tooltip:'تحرير شرط Else If',onPressed:()=>_editElseIfBranch(branch),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+                  IconButton(tooltip:'حذف فرع Else If',onPressed:()=>_removeElseIfBranch(block,branchIndex),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:16)),
+                  IconButton(tooltip:'إضافة داخل Else If',onPressed:()=>_addVisualEventBlock(node,eventName,into:branchChildren),icon:const Icon(Icons.add,color:cyan,size:17)),
+                ]));
+                nested.add(_nestedEventList(node,eventName,branchChildren,depth:depth+1));
+              }
+              final elseBlocks=_mutableEventList(block,'elseBlocks');
+              nested.add(Row(children:[
+                const Expanded(child:Text('Else · وإلا',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                IconButton(tooltip:'إضافة داخل Else',onPressed:()=>_addVisualEventBlock(node,eventName,into:elseBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
+              ]));
+              nested.add(_nestedEventList(node,eventName,elseBlocks,depth:depth+1));
+              nested.add(TextButton.icon(onPressed:()=>_addElseIfBranch(block),icon:const Icon(Icons.alt_route,size:15),label:const Text('إضافة Else If')));
+            }
+            if(type=='tryCatch'){
+              final catchBlocks=_mutableEventList(block,'catchBlocks');
+              nested.add(Row(children:[
+                const Expanded(child:Text('Catch · عند الخطأ',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                IconButton(tooltip:'إضافة داخل Catch',onPressed:()=>_addVisualEventBlock(node,eventName,into:catchBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
+              ]));
+              nested.add(_nestedEventList(node,eventName,catchBlocks,depth:depth+1));
+            }
+          }
+          return Card(color:const Color(0xFF1E2B40),margin:EdgeInsetsDirectional.only(start:depth*8.0,top:3,bottom:3),child:Padding(padding:const EdgeInsets.all(7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Row(children:[
+              Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w600))),
+              IconButton(tooltip:'تحرير الكتلة',onPressed:()=>_editVisualEventBlock(block),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+              IconButton(tooltip:'تحريك الكتلة للأعلى',onPressed:()=>_moveVisualEventBlock(blocks,i,-1),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:17)),
+              IconButton(tooltip:'تحريك الكتلة للأسفل',onPressed:()=>_moveVisualEventBlock(blocks,i,1),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:17)),
+              IconButton(tooltip:'حذف الكتلة',onPressed:(){_snapshot();blocks.removeAt(i);_syncActivePage();setState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:17)),
+            ]),
+            if(inputs['condition']!=null)Text('الشرط: ${inputs['condition']}',style:const TextStyle(color:Colors.white54,fontSize:9)),
+            ...nested,
+          ])));
+        }),
+    ]);
+  }
+
+  Widget _visualEventsPanel(_Node node) {
+    final availableEvents=node.kind=='button'
+        ? const ['onPressed','onInit','onDispose']
+        : node.kind=='input'
+            ? const ['onChanged','onInit','onDispose']
+            : const ['onInit','onDispose'];
+    final activeEvent=availableEvents.contains(_activeVisualEventName)
+        ? _activeVisualEventName
+        : availableEvents.first;
+    return ExpansionTile(
+      key:ValueKey('visual_events_${node.id}'),
+      initiallyExpanded:true,
+      tilePadding:EdgeInsets.zero,
+      collapsedIconColor:cyan,
+      iconColor:cyan,
+      title:const Text('الأحداث والبرمجة المرئية',style:TextStyle(color:cyan,fontSize:12,fontWeight:FontWeight.w800)),
+      children:[
+        DropdownButton<String>(
+          key:ValueKey('visual_event_selector_${node.id}'),
+          isExpanded:true,value:activeEvent,dropdownColor:panel,
+          style:const TextStyle(color:Colors.white,fontSize:11),
+          items:[
+            if(node.kind=='button')const DropdownMenuItem(value:'onPressed',child:Text('عند الضغط onPressed')),
+            if(node.kind=='input')const DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged')),
+            const DropdownMenuItem(value:'onInit',child:Text('عند بدء الشاشة onInit')),
+            const DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة onDispose')),
+          ],
+          onChanged:(value){if(value!=null)setState(()=>_activeVisualEventName=value);},
+        ),
+        Align(alignment:AlignmentDirectional.centerStart,child:OutlinedButton.icon(
+          key:const ValueKey('visual_event_add_block'),
+          onPressed:()=>_addVisualEventBlock(node,activeEvent),
+          icon:const Icon(Icons.add,size:16),label:const Text('إضافة كتلة'),
+        )),
+        _nestedEventList(node,activeEvent,_eventBlocks(node,activeEvent),depth:0),
+      ],
+    );
+  }
+
+  String _flutterEventStatements(List<Map<String,dynamic>> blocks,{String indent='      '}) {
+    final out=StringBuffer();
+    for(final block in blocks){
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      final children=(block['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      switch(type){
+        case 'setText':
+        case 'setColor':
+          final targetId=int.parse(inputs['targetId'].toString());
+          final key=type=='setText'?'visual_text_$targetId':'visual_color_$targetId';
+          out.writeln("${indent}if (mounted) setState(() { _visualState['$key'] = ${inputs['expression']}; });");
+          break;
+        case 'showMessage':
+          out.writeln("${indent}ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));");
+          break;
+        case 'showDialog':
+          out.writeln("${indent}await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text('${_dEsc(inputs['title']?.toString()??'تنبيه')}'), content: Text('${_dEsc(inputs['message']?.toString()??'')}'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text('${_dEsc(inputs['buttonLabel']?.toString()??'موافق')}'))]));");
+          break;
+        case 'navigate':
+          final destinationId=int.parse(inputs['pageId'].toString());
+          out.writeln("${indent}await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VisualScreen$destinationId()));");
+          break;
+        case 'openUrl':
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualUri = Uri.tryParse('${_dEsc(inputs['url']?.toString()??'')}');");
+          out.writeln("${indent}  if (_visualUri != null) await launchUrl(_visualUri, mode: LaunchMode.externalApplication);");
+          out.writeln('${indent}}');
+          break;
+        case 'saveLocal':
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}  await _visualPrefs.setString('${_dEsc(inputs['key']?.toString()??'')}', (${inputs['expression']??'null'}).toString());");
+          out.writeln('${indent}}');
+          break;
+        case 'readLocal':
+          final name=inputs['name']?.toString()??'savedValue';
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}  $name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
+          out.writeln("${indent}  _visualState['$name'] = $name;");
+          out.writeln('${indent}}');
+          break;
+        case 'setVariable':
+          final name=inputs['name']?.toString()??'value';
+          final expression=inputs['expression']?.toString()??'null';
+          out.writeln("${indent}_visualState['$name'] = $expression;");
+          out.writeln('${indent}$name = $expression;');
+          break;
+        case 'callFunction':
+          out.writeln("${indent}${inputs['expression']??''};");
+          break;
+        case 'await':
+          out.writeln("${indent}await ${inputs['expression']??'Future<void>.value()'};");
+          break;
+        case 'ifElse':
+          final condition=_visualConditionExpression(inputs['condition']);
+          out.writeln('${indent}if ($condition) {');
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          final branches=(block['elseIf'] as List?)?.whereType<Map>().toList()??<Map>[];
+          for(final rawBranch in branches){
+            final branch=Map<String,dynamic>.from(rawBranch);
+            out.writeln("${indent}} else if (${_visualConditionExpression(branch['condition'])}) {");
+            final branchChildren=(branch['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+            out.write(_flutterEventStatements(branchChildren,indent:'$indent  '));
+          }
+          final elseBlocks=_mutableEventList(block,'elseBlocks');
+          if(elseBlocks.isNotEmpty){
+            out.writeln('$indent} else {');
+            out.write(_flutterEventStatements(elseBlocks,indent:'$indent  '));
+          }
+          out.writeln('$indent}');
+          break;
+        case 'for':
+        case 'while':
+        case 'forEach':
+          final guardSuffix=(block['id']?.toString()??'loop').replaceAll(RegExp(r'[^A-Za-z0-9_]'),'_');
+          final guardName='_visualLoopGuard_$guardSuffix';
+          out.writeln('${indent}{');
+          out.writeln('${indent}  var $guardName = 0;');
+          if(type=='for') {
+            out.writeln("${indent}  for (${inputs['initializer']??'var i = 0'}; ${inputs['condition']??'false'}; ${inputs['update']??'i++'}) {");
+          } else if(type=='while') {
+            out.writeln("${indent}  while (${_visualConditionExpression(inputs['condition'])}) {");
+          } else {
+            out.writeln("${indent}  for (final ${inputs['item']??'item'} in (${inputs['iterable']??'const []'})) {");
+          }
+          out.writeln("${indent}    if (++$guardName > 10000) { debugPrint('Visual loop safety limit reached'); break; }");
+          out.write(_flutterEventStatements(children,indent:'$indent    '));
+          out.writeln('${indent}  }');
+          out.writeln('$indent}');
+          break;
+        case 'loop':
+          out.writeln("${indent}for (var _visualIndex = 0; _visualIndex < ${inputs['count']??0}; _visualIndex++) {");
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          out.writeln('$indent}');
+          break;
+        case 'break':
+          out.writeln('${indent}break;');
+          break;
+        case 'continue':
+          out.writeln('${indent}continue;');
+          break;
+        case 'tryCatch':
+          out.writeln('${indent}try {');
+          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          out.writeln("${indent}} catch (${inputs['errorVariable']??'error'}) {");
+          final catchBlocks=_mutableEventList(block,'catchBlocks');
+          out.write(_flutterEventStatements(catchBlocks,indent:'$indent  '));
+          out.writeln('$indent}');
+          break;
+      }
+    }
+    return out.toString();
+  }
+
+  String _flutterInputCallback(_Node node) {
+    final blocks=node.events['onChanged']??const <Map<String,dynamic>>[];
+    if(blocks.isEmpty)return 'null';
+    final statements=_flutterEventStatements(blocks,indent:'      ');
+    return '(value) async {\n$statements    }';
+  }
+
+  String _flutterEventCallback(_Node node) {
+    final blocks=node.events['onPressed']??const <Map<String,dynamic>>[];
+    final navigation=node.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()));';
+    if(blocks.isEmpty)return node.actionTargetPageId==null?'() {}':'() { $navigation }';
+    final statements=_flutterEventStatements(blocks,indent:'      ');
+    return '() async {\n$statements      $navigation\n    }';
+  }
+
+  Widget _properties(){final n=selected;return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[const Expanded(child:Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:17)),IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:17)),IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:18))]),
+    if(n==null)const Expanded(child:Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11))))
+    else Expanded(child:ListView(children:[_groupTools(),_visualEventsPanel(n),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);},onEditingComplete:()=>_editingNodeId=null,onFieldSubmitted:(_)=>_editingNodeId=null),const SizedBox(height:8),_slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(n.kind=='button'||n.kind=='card')... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.background=v),n.background)]]))
+  ]));}
+  Future<void> _pickImage() async {
+    final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
+    if(!mounted||result==null||result.files.isEmpty)return;
+    final file=result.files.first;
+    final bytes=file.bytes;
+    if(bytes==null||bytes.isEmpty)return;
+    if(bytes.length>3*1024*1024){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حجم الصورة أكبر من 3 ميغابايت. اختر صورة أصغر لتجنب استهلاك الذاكرة.')));
+      return;
+    }
+    final convert=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('استيراد صورة واستخراج النصوص'),
+      content:const Text('يمكنك حفظ الصورة كعنصر مرئي، أو تشغيل Tesseract OCR محلياً لاستخراج النصوص العربية وتحويل كل سطر إلى عنصر نصي قابل للتحرير.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إضافة كصورة')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('استخراج النصوص OCR'))],
+    ));
+    if(!mounted||convert==null)return;
+    if(convert){await _extractTextWithOcr(bytes);return;}
+    final ext=file.extension?.toLowerCase()??'png';
+    final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':ext=='gif'?'gif':'png';
+    _snapshot();
+    final node=_addModel('image','data:image/$mime;base64,${base64Encode(bytes)}');
+    node.height=160;
+    setState((){nodes.add(node);selectedId=node.id;selectedIds.clear();});
+  }
+
+  Future<void> _extractTextWithOcr(Uint8List bytes) async {
+    if(_isRecognizingImage)return;
+    setState(()=>_isRecognizingImage=true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content:Text('جاري استخراج النصوص العربية باستخدام Tesseract OCR...')),
+    );
+    String? temporaryPath;
+    try {
+      final temporaryDirectory=await getTemporaryDirectory();
+      temporaryPath='${temporaryDirectory.path}/bisho_visual_ocr_${DateTime.now().microsecondsSinceEpoch}.png';
+      await File(temporaryPath).writeAsBytes(bytes,flush:true);
+      final recognized=await TesseractOcr.extractText(
+        temporaryPath,
+        config:OCRConfig(
+          language:'ara',
+          engine:OCREngine.tesseract,
+          options:{
+            'preserve_interword_spaces':'1',
+            'tessedit_pageseg_mode':'6',
+          },
+        ),
+      );
+      if(!mounted)return;
+      final normalized=recognized.replaceAll('\r
+','
+').replaceAll('\r','
+').trim();
+      if(normalized.isEmpty){
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content:Text('لم يعثر OCR على نص واضح. جرّب صورة أوضح وبإضاءة أفضل.')),
+        );
+        return;
+      }
+      final lines=normalized.split('
+').map((line)=>line.trim()).where((line)=>line.isNotEmpty).toList();
+      _snapshot();
+      setState((){
+        nodes.clear();
+        nodes.add(_addModel('heading','النص المستخرج من الصورة',size:22));
+        for(final line in lines){
+          nodes.add(_addModel('text',line,color:0xFF334155,size:15));
+        }
+        selectedId=nodes.length>1?nodes[1].id:nodes.first.id;
+        selectedIds.clear();
+        screenTitle='نص مستخرج بتقنية OCR';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('اكتمل OCR الحقيقي: تم استخراج ${lines.length} سطراً عربياً. يمكنك تعديل النصوص الآن.')),
+      );
+    } catch(error) {
+      if(mounted){
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content:Text('تعذر تشغيل OCR: ${error.toString().replaceFirst('Exception: ','')}')),
+        );
+      }
+    } finally {
+      if(temporaryPath!=null){
+        try{await File(temporaryPath).delete();}catch(_){}
+      }
+      if(mounted)setState(()=>_isRecognizingImage=false);
+    }
+  }
+
+  Future<void> _saveDesign() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    _syncActivePage();
+    await prefs.setString('bisho_visual_builder_draft',jsonEncode({
+      'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
+      'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList()}).toList(),
+      'nodes':nodes.map((n)=>n.toJson()).toList(),
+    }));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ التصميم محلياً على الجهاز.')));
+  }
+
+  Future<void> _loadDesign() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    final raw=prefs.getString('bisho_visual_builder_draft');
+    if(raw==null){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تصميم محفوظ بعد.')));return;}
+    try{
+      final data=jsonDecode(raw) as Map<String,dynamic>;
+      final saved=(data['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+      final savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList());}).toList()??<_BuilderPage>[];
+      _snapshot();
+      setState((){
+        _propertyFieldRevision++;
+        pages..clear()..addAll(savedPages);
+        if(pages.isEmpty)pages.add(_BuilderPage(1,data['title']?.toString()??'شاشتي الجديدة',saved));
+        activePageId=(data['activePageId'] as num?)?.toInt()??pages.first.id;
+        if(!pages.any((p)=>p.id==activePageId))activePageId=pages.first.id;
+        final active=pages.firstWhere((p)=>p.id==activePageId);
+        nodes..clear()..addAll(active.nodes.map((n)=>n.copy()));
+        final allNodeIds=pages.expand((p)=>p.nodes).map((n)=>n.id).toList();
+        nextId=(allNodeIds.isEmpty?0:allNodeIds.reduce((a,b)=>a>b?a:b))+1;
+        nextPageId=(pages.isEmpty?0:pages.map((p)=>p.id).reduce((a,b)=>a>b?a:b))+1;
+        screenTitle=active.title;
+        target=((data['target'] as num?)?.toInt()??0).clamp(0,5).toInt();
+        devicePreset=((data['devicePreset'] as num?)?.toInt()??1).clamp(0,2).toInt();
+        selectedId=nodes.isEmpty?null:nodes.first.id;
+        selectedIds.clear();
+        
+      });
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر قراءة التصميم المحفوظ.')));
+    }
+  }
+
+  Future<void> _saveAsCustomWidget() async {
+    final name=await _requestText(
+      title:'حفظ كمكوّن قابل لإعادة الاستخدام',
+      initialValue:'',
+      label:'اسم المكوّن',
+      hint:'بطاقة المنتج',
+      confirmLabel:'حفظ',
+    );
+    if(!mounted||name==null||name.isEmpty)return;
+    final chosen=selectedIds.isEmpty?nodes.where((n)=>n.id==selectedId).toList():nodes.where((n)=>selectedIds.contains(n.id)).toList();
+    if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList()});
+    await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
+  }
+
+  Future<void> _loadCustomWidget() async {
+    final prefs=await SharedPreferences.getInstance();
+    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    if(all.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم تحفظ أي مكوّن بعد. اضغط مطولاً لتحديد مجموعة ثم احفظها.')));return;}
+    final choice=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('المكونات المحفوظة'),
+      children:all.map((entry)=>SimpleDialogOption(
+        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry as Map)),
+        child:Text((entry as Map)['name']?.toString()??'مكوّن محفوظ'),
+      )).toList(),
+    ));
+    if(!mounted||choice==null)return;
+    final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+    _snapshot();
+    setState((){
+      for(final old in saved){
+        final n=old.copy();
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_copyVisualEvents(n.events))..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+      }
+      selectedId=nodes.isEmpty?null:nodes.last.id;
+      selectedIds.clear();
+    });
+  }
+
+  void _applyPalette(String key){
+    final pair=switch(key){
+      'violet'=>(0xFF6D28D9,0xFFF5F3FF),
+      'emerald'=>(0xFF047857,0xFFECFDF5),
+      'sunset'=>(0xFFEA580C,0xFFFFF7ED),
+      _=>(0xFF0369A1,0xFFF0F9FF),
+    };
+    _snapshot();
+    setState((){
+      for(final n in nodes){
+        if(n.kind=='button'||n.kind=='card'){n.background=pair.$1;n.color=pair.$2;}
+        else if(n.kind=='heading'||n.kind=='text'){n.color=pair.$1;}
+      }
+    });
+  }
+
+  Future<void> _openSketchImporter() async {
+    final result=await showDialog<List<List<Offset>>>(context:context,builder:(dialogContext){
+      final strokes=<List<Offset>>[];
+      var current=<Offset>[];
+      return StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+        title:const Text('ارسم تخطيط الشاشة'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('ارسم خطوطاً ومستطيلات تقريبية. سيحوّلها المصمم إلى عناصر قابلة للتعديل.',style:TextStyle(fontSize:12)),
+          const SizedBox(height:10),
+          SizedBox(width:300,height:300,child:GestureDetector(
+            onPanStart:(d)=>setDialogState((){current=[d.localPosition];}),
+            onPanUpdate:(d)=>setDialogState((){current.add(d.localPosition);}),
+            onPanEnd:(_)=>setDialogState((){if(current.isNotEmpty)strokes.add(List<Offset>.from(current));current=<Offset>[];}),
+            child:CustomPaint(painter:_SketchPainter(strokes,current),child:Container(color:Colors.white,width:300,height:300)),
+          )),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>setDialogState(()=>strokes.clear()),child:const Text('مسح')),
+          TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(dialogContext,strokes),child:const Text('تحويل إلى عناصر')),
+        ],
+      ));
+    });
+    if(!mounted||result==null||result.isEmpty)return;
+    final ordered=result.where((stroke)=>stroke.length>1).toList()
+      ..sort((a,b)=>a.map((p)=>p.dy).reduce((x,y)=>x<y?x:y).compareTo(b.map((p)=>p.dy).reduce((x,y)=>x<y?x:y)));
+    _snapshot();
+    setState((){
+      nodes.clear();
+      for(final stroke in ordered){
+        final xs=stroke.map((p)=>p.dx),ys=stroke.map((p)=>p.dy);
+        final width=xs.reduce((a,b)=>a>b?a:b)-xs.reduce((a,b)=>a<b?a:b);
+        final height=ys.reduce((a,b)=>a>b?a:b)-ys.reduce((a,b)=>a<b?a:b);
+        final kind=width>105&&height>24?'card':width>100?'heading':'button';
+        final label=kind=='card'?'بطاقة من الرسم':kind=='heading'?'عنوان من الرسم':'زر من الرسم';
+        nodes.add(_addModel(kind,label,size:kind=='heading'?22:15));
+      }
+      if(nodes.isEmpty)nodes.add(_addModel('heading','واجهة مستخرجة من الرسم'));
+      selectedId=nodes.first.id;
+      selectedIds.clear();
+      screenTitle='تصميم من رسم يدوي';
+    });
+  }
+
+  Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:const Color(0xFF111827),foregroundColor:Colors.white,title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),IconButton(tooltip:'توليد الكود',onPressed:_export,icon:const Icon(Icons.code,color:cyan)),IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan))]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(9),child:LayoutBuilder(builder:(context,c){final wide=c.maxWidth>=760;return Column(children:[_top(),const SizedBox(height:9),Expanded(child:wide?Row(children:[SizedBox(width:166,child:_palette()),const SizedBox(width:9),Expanded(child:_canvas()),const SizedBox(width:9),SizedBox(width:230,child:_properties())]):Column(children:[SizedBox(height:c.maxHeight<560?48:58,child:_palette(horizontal:true)),const SizedBox(height:6),Expanded(child:_canvas()),if(c.maxHeight>=390)...[const SizedBox(height:6),SizedBox(height:c.maxHeight<560?125:205,child:_properties())]]))]);})))));
+}
+
+class _GridPainter extends CustomPainter{
+  @override void paint(Canvas canvas,Size size){final p=Paint()..color=const Color(0x0F64748B)..strokeWidth=.6;for(double x=0;x<size.width;x+=18){canvas.drawLine(Offset(x,0),Offset(x,size.height),p);}for(double y=0;y<size.height;y+=18){canvas.drawLine(Offset(0,y),Offset(size.width,y),p);}}
+  @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
+}
+
+class _SketchPainter extends CustomPainter {
+  const _SketchPainter(this.strokes,this.current);
+  final List<List<Offset>> strokes;
+  final List<Offset> current;
+  @override void paint(Canvas canvas,Size size){
+    final paint=Paint()..color=const Color(0xFF1E293B)..strokeWidth=3..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+    for(final stroke in [...strokes,current]){
+      if(stroke.length<2)continue;
+      final path=Path()..moveTo(stroke.first.dx,stroke.first.dy);
+      for(final point in stroke.skip(1)){path.lineTo(point.dx,point.dy);}
+      canvas.drawPath(path,paint);
+    }
+  }
+  @override bool shouldRepaint(covariant _SketchPainter oldDelegate)=>true;
+}
+).hasMatch(value.trim()))return null;
           inputs['targetId']=targetNode.id;
           inputs['expression']=value.trim();
         }
