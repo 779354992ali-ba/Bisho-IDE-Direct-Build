@@ -62,7 +62,7 @@ void main() {
 
     expect(find.text('مكتبة المكونات'), findsOneWidget);
     expect(find.text('زر بإطار'), findsWidgets);
-    expect(find.text('اكتب وصفاً تفصيلياً'), findsWidgets);
+    expect(find.byWidgetPredicate((widget) => widget is TextField && widget.decoration?.hintText == 'اكتب وصفاً تفصيلياً'), findsWidgets);
     expect(find.text('ابحث هنا'), findsWidgets);
     expect(find.text('تفعيل الخيار'), findsWidgets);
     expect(find.text('تشغيل الإشعارات'), findsWidgets);
@@ -104,7 +104,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('تفعيل الخيار').last);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_17')));
     await tester.pumpAndSettle();
     final checkboxProperty = find.byType(CheckboxListTile).last;
     await tester.tap(checkboxProperty);
