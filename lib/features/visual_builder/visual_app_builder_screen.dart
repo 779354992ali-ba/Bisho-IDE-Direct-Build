@@ -583,8 +583,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           final op=inputs['operator']?.toString()??'&&';
           if(op!='&&'&&op!='||'){diagnostics.add('عامل منطقي غير مدعوم: $op');return 'false';}
           return '(${inputs['left']??'false'} $op ${inputs['right']??'false'})';
-        case 'condition': return inputs['expression']?.toString()??'false';
-        case 'expression': return inputs['value']?.toString()??'false';
+        case 'condition':
+          final expression=inputs['expression']?.toString().trim()??'';
+          if(expression.isEmpty){diagnostics.add('التعبير الشرطي فارغ.');return 'false';}
+          return expression;
+        case 'expression':
+          final expression=inputs['value']?.toString().trim()??'';
+          if(expression.isEmpty){diagnostics.add('التعبير الشرطي فارغ.');return 'false';}
+          return expression;
         default: diagnostics.add('نوع شرط غير معروف: ${value['type']}');return 'false';
       }
     }
