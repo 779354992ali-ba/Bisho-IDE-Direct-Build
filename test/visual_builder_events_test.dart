@@ -125,4 +125,24 @@ void main() {
     expect(find.textContaining('حدث خطأ'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('visual onDispose accepts synchronous cleanup calls and emits dispose code', (tester) async {
+    await _openEvents(tester);
+
+    await tester.tap(find.byType(DropdownButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عند إغلاق الشاشة dispose').last);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('دالة').last);
+    await tester.tap(find.text('دالة').last);
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'releaseResources');
+    await _enterVisualValue(tester, '');
+
+    await _openCodePreview(tester);
+    expect(find.textContaining('void dispose()'), findsOneWidget);
+    expect(find.textContaining('releaseResources();'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
