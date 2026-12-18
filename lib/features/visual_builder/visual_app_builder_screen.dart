@@ -886,6 +886,7 @@ class MainActivity : ComponentActivity() {
   }
 
   String? _validateAllVisualEvents() {
+    if(target!=0&&_exportPages().expand((page)=>page.nodes).any((node)=>node.events.values.any((blocks)=>blocks.isNotEmpty)))return 'توليد الأحداث المرئية متاح حالياً لمشاريع Flutter فقط؛ اختر Flutter حتى لا تفقد منطق الأحداث.';
     for(final page in _exportPages()){
       for(final node in page.nodes){
         for(final entry in node.events.entries){
