@@ -431,7 +431,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   String _flutterNode(_Node n){
     final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
-    final dynamicText="(_visualState['visual_text_${n.id}'] ?? '$t').toString()";
+    final dynamicText=n.textVariable==null?"(_visualState['visual_text_${n.id}'] ?? '$t').toString()":"this.${n.textVariable}.toString()";
     final dynamicColor="(_visualState['visual_color_${n.id}'] as int? ?? 0x${n.color.toRadixString(16).padLeft(8,'0').toUpperCase()})";
     final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
     final navItems=n.text.split('|').asMap().entries.map((entry){
@@ -453,6 +453,19 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
       default:return '      const SizedBox(height: 18),';
     }
+  }
+  String _dartVariableInitial(String name,dynamic raw) {
+    final definition=_variableDefinition(raw);
+    final type=definition['type']?.toString()??'String';
+    final value=definition['initial'];
+    if(type=='String')return "String $name = '${_dEsc(value?.toString()??'')}';";
+    if(type=='int')return 'int $name = ${int.tryParse(value?.toString()??'')??0};';
+    if(type=='double'){
+      final number=double.tryParse(value?.toString()??'')??0.0;
+      return 'double $name = ${number.toString()};';
+    }
+    if(type=='bool')return 'bool $name = ${value==true||value?.toString().toLowerCase()=='true'};';
+    return 'dynamic $name;';
   }
   String _flutterAlignment(String value)=>switch(value){'start'=>'AlignmentDirectional.centerStart','center'=>'AlignmentDirectional.center','end'=>'AlignmentDirectional.centerEnd',_=>'AlignmentDirectional.center'};
 
@@ -486,14 +499,22 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _flutterCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
-      final variables=<String>{};
+      final variables=<String,dynamic>{};
+      for(final entry in page.variables.entries) {
+        if(_isValidVisualIdentifier(entry.key))variables[entry.key]=entry.value;
+      }
       for(final node in page.nodes) {
+        if(node.textVariable!=null)variables.putIfAbsent(node.textVariable!,()=>{'type':'String','initial':''});
+        if(node.visibleVariable!=null)variables.putIfAbsent(node.visibleVariable!,()=>{'type':'bool','initial':true});
         for(final blocks in node.events.values) {
-          variables.addAll(_collectVisualVariables(blocks));
+          for(final name in _collectVisualVariables(blocks))variables.putIfAbsent(name,()=>{'type':'dynamic','initial':null});
         }
       }
-      final variableFields=variables.map((name)=>'  dynamic $name;').join('\n');
-      final body=page.nodes.map((n)=>"      Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),").join('\n');
+      final variableFields=variables.entries.map((entry)=>'  ${_dartVariableInitial(entry.key,entry.value)}').join('\n');
+      final body=page.nodes.map((n){
+        final widget="Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)})))";
+        return n.visibleVariable==null?'      $widget,':'      if (this.${n.visibleVariable} == ${n.visibleWhen}) $widget,';
+      }).join('\n');
       final title=_dEsc(page.title);
       final initBody=page.nodes.map((node)=>_flutterEventStatements(node.events['onInit']??const <Map<String,dynamic>>[],indent:'      ')).join();
       final disposeBody=page.nodes.map((node)=>_flutterEventStatements(node.events['onDispose']??const <Map<String,dynamic>>[],indent:'    ')).join();
@@ -2462,8 +2483,7 @@ class MainActivity : ComponentActivity() {
           final name=inputs['name']?.toString()??'value';
           final expression=inputs['expression']?.toString()??'null';
           // Evaluate user expressions once; side effects must not run twice.
-          out.writeln('${indent}this.$name = $expression;');
-          out.writeln("${indent}_visualState['$name'] = this.$name;");
+          out.writeln("${indent}if (mounted) setState(() { this.$name = $expression; _visualState['$name'] = this.$name; });");
           break;
         case 'callFunction':
           out.writeln("${indent}${inputs['expression']??''};");
@@ -2538,9 +2558,10 @@ class MainActivity : ComponentActivity() {
 
   String _flutterInputCallback(_Node node) {
     final blocks=node.events['onChanged']??const <Map<String,dynamic>>[];
-    if(blocks.isEmpty)return 'null';
+    final binding=node.textVariable==null?'':'if (mounted) setState(() { this.${node.textVariable} = value; });';
+    if(blocks.isEmpty&&binding.isEmpty)return 'null';
     final statements=_flutterEventStatements(blocks,indent:'      ');
-    return '(value) async {\n$statements    }';
+    return '(value) async {\n      $binding\n$statements    }';
   }
 
   bool _containsVisualEventType(List<Map<String,dynamic>> blocks,String expectedType) {
