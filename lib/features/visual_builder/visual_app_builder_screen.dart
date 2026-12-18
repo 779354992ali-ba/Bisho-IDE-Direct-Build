@@ -1062,7 +1062,7 @@ class MainActivity : ComponentActivity() {
     if(mounted)Navigator.of(context).pop(result);
   }
 
-  Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
+  Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:Material(color:Colors.transparent,child:child));
   void _applyTemplate(String key){
     if(key=='app_store'||key=='app_dashboard'){_applyMultiScreenTemplate(key);return;}
     final template=VisualTemplateCatalog.byKey(key);
