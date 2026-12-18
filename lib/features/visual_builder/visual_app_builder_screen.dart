@@ -1394,14 +1394,14 @@ class MainActivity : ComponentActivity() {
     final left=await ask('الطرف الأول',kind=='compare'?'counter':'isLoggedIn','تعبير Dart');
     if(!mounted||left==null||left.trim().isEmpty)return null;
     final operators=kind=='compare'?const ['==','!=','>','<','>=','<=']:const ['&&','||'];
-    final operator=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+    final selectedOperator=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
       title:Text(kind=='compare'?'عامل المقارنة':'العامل المنطقي'),
       children:operators.map((value)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,value),child:Text(value))).toList(),
     ));
-    if(!mounted||operator==null)return null;
+    if(!mounted||selectedOperator==null)return null;
     final right=await ask('الطرف الثاني',kind=='compare'?'0':'hasPermission','تعبير Dart');
     if(!mounted||right==null||right.trim().isEmpty)return null;
-    return {'kind':kind,'left':left,'operator':operator,'right':right};
+    return {'kind':kind,'left':left,'operator':selectedOperator,'right':right};
   }
 
   String _visualConditionExpression(dynamic raw) {
