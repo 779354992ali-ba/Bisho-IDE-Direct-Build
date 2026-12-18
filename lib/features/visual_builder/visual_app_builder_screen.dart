@@ -231,7 +231,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
-      case 'card':return "      Card(margin: EdgeInsets.zero, elevation: 0, color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($dynamicColor), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'card':return "      Card(margin: EdgeInsets.zero, elevation: 0, color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text($dynamicText, style: TextStyle(fontSize: $sz, color: Color($dynamicColor), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(onChanged: ${_flutterInputCallback(n)}, decoration: InputDecoration(hintText: $dynamicText, border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
@@ -940,6 +940,7 @@ class MainActivity : ComponentActivity() {
     List<Map<String, dynamic>> blocks, {
     int loopDepth = 0,
     required String eventName,
+    required List<_Node> targetNodes,
   }) {
     for (final block in blocks) {
       final type = block['type']?.toString() ?? '';
@@ -958,7 +959,7 @@ class MainActivity : ComponentActivity() {
         return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
       }
       if (eventName == 'onDispose' &&
-          const {'await', 'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal', 'navigate'}.contains(type)) {
+          const {'await', 'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal', 'navigate', 'setText', 'setColor'}.contains(type)) {
         return 'العمليات غير المتزامنة وعرض الرسائل أو فتح الروابط غير مسموحة أثناء إغلاق الشاشة.';
       }
       if (type == 'ifElse' &&
@@ -978,7 +979,9 @@ class MainActivity : ComponentActivity() {
       }
       if(type=='setText'||type=='setColor'){
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final target=nodes.where((node)=>node.id==targetId&&const {'heading','text','button','card','input'}.contains(node.kind)).firstOrNull;
+        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        _Node? target;
+        for(final candidate in targetNodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){target=candidate;break;}}
         if(target==null||(inputs['expression']?.toString().trim().isEmpty??true)){
           return 'تغيير النص أو اللون يحتاج عنصراً مستهدفاً وتعبيراً صالحاً.';
         }
@@ -1055,6 +1058,7 @@ class MainActivity : ComponentActivity() {
         _mutableEventList(block, 'children'),
         loopDepth: nestedDepth,
         eventName: eventName,
+        targetNodes: targetNodes,
       );
       if (childError != null) return childError;
       for (final branch in _mutableEventList(block, 'elseIf')) {
@@ -1066,6 +1070,7 @@ class MainActivity : ComponentActivity() {
           _mutableEventList(branch, 'children'),
           loopDepth: loopDepth,
           eventName: eventName,
+          targetNodes: targetNodes,
         );
         if (error != null) return error;
       }
@@ -1096,7 +1101,7 @@ class MainActivity : ComponentActivity() {
           }
           if(entry.key=='onPressed'&&node.kind!='button')return 'حدث onPressed يحتاج إلى عنصر زر.';
           if(entry.key=='onChanged'&&node.kind!='input')return 'حدث onChanged يحتاج إلى حقل إدخال.';
-          final error=_validateEventTree(entry.value,eventName:entry.key);
+          final error=_validateEventTree(entry.value,eventName:entry.key,targetNodes:page.nodes);
           if(error!=null)return 'العنصر ${node.id} · ${entry.key}: $error';
         }
       }
@@ -1474,8 +1479,9 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-  Future<_Node?> _chooseVisualTargetNode() async {
-    final candidates=nodes.where((node)=>const {'heading','text','button','card','input'}.contains(node.kind)).toList();
+  Future<_Node?> _chooseVisualTargetNode(String eventType) async {
+    final allowedKinds=eventType=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+    final candidates=nodes.where((node)=>allowedKinds.contains(node.kind)).toList();
     if(candidates.isEmpty)return null;
     return showDialog<_Node>(context:context,builder:(ctx)=>SimpleDialog(
       title:const Text('اختيار العنصر المستهدف'),
@@ -1492,7 +1498,7 @@ class MainActivity : ComponentActivity() {
     switch(type){
       case 'setText':
       case 'setColor':
-        final targetNode=await _chooseVisualTargetNode();
+        final targetNode=await _chooseVisualTargetNode(type);
         if(!mounted||targetNode==null)return null;
         if(type=='setText'){
           final value=await ask('تغيير نص العنصر',targetNode.text,'النص الجديد');
@@ -1656,7 +1662,9 @@ class MainActivity : ComponentActivity() {
       case 'setText':
       case 'setColor':
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final targetNode=nodes.where((node)=>node.id==targetId&&const {'heading','text','button','card','input'}.contains(node.kind)).firstOrNull;
+        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        _Node? targetNode;
+        for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
         if(targetNode==null)return;
         final value=await ask(type=='setText'?'النص الجديد':'تعبير اللون','expression',type=='setText'?"'${_dEsc(targetNode.text)}'":'0xFF2563EB');
         if(!mounted||value==null||value.trim().isEmpty)return;
