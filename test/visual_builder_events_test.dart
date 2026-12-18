@@ -1379,6 +1379,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('For expressions cannot access generated loop temporaries', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    final button = <String, dynamic>{
+      'id': 1,
+      'kind': 'button',
+      'text': 'تشغيل',
+      'events': {
+        'onPressed': [
+          {
+            'id': 'reserved-for-expression',
+            'type': 'for',
+            'inputs': {
+              'initializer': '_visualIndex = 0',
+              'condition': '_visualIndex < 1',
+              'update': '_visualIndex++',
+            },
+            'children': <dynamic>[],
+          },
+        ],
+      },
+    };
+    await prefs.setString('bisho_visual_builder_draft', jsonEncode({
+      'title': 'تعارض متغير داخلي',
+      'target': 0,
+      'activePageId': 1,
+      'nodes': [button],
+      'pages': [
+        {'id': 1, 'title': 'تعارض متغير داخلي', 'nodes': [button]},
+      ],
+    }));
+
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('أسماء داخلية محجوزة للمولّد'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('valid saved pages restore even when legacy root nodes are malformed', (tester) async {
     SharedPreferences.setMockInitialValues({});
     const draft =
