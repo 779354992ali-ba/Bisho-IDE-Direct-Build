@@ -2917,6 +2917,10 @@ class MainActivity : ComponentActivity() {
     // subsequently overwriting that write during export synchronization.
     if(isActive)_syncActivePage();
     setState((){});
+    // The mobile editor lives in a modal route with its own subtree. Refresh
+    // that route explicitly after committing so newly added blocks and their
+    // branch controls appear immediately instead of waiting for a reopen.
+    _mobilePanelRevision?.value++;
     return true;
   }
   Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed',VoidCallback? onCommitted}) async {
