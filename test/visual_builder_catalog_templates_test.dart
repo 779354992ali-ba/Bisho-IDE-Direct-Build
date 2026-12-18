@@ -182,14 +182,20 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.text('تشغيل الإشعارات'), findsWidgets);
-    for (var attempt = 0;
-        attempt < 8 && find.text('اكتب وصفاً تفصيلياً').evaluate().isEmpty;
-        attempt++) {
-      await tester.drag(restoredCanvasScroll, const Offset(0, -360));
-      await tester.pumpAndSettle();
-    }
-    expect(find.text('اكتب وصفاً تفصيلياً'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_canvas_node_45')),
+      280,
+      scrollable: restoredCanvasScroll,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('عنصر القائمة'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_canvas_node_36')),
+      280,
+      scrollable: restoredCanvasScroll,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('اكتب وصفاً تفصيلياً'), findsWidgets);
     await tester.tap(find.text('تفعيل الخيار').last);
     await tester.pumpAndSettle();
     final restoredCheckbox = find.byType(CheckboxListTile).last;
