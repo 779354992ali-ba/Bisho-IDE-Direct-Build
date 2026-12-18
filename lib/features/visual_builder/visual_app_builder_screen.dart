@@ -657,7 +657,7 @@ $screenCode
 
   String _composeCode(){
     final all=_exportPages();
-    final inputs=all.expand((page)=>page.nodes).where((n)=>n.kind=='input')
+    final inputs=all.expand((page)=>page.nodes).where((n)=>const {'input','text_area','search'}.contains(n.kind))
       .map((n)=>'    var input${n.id} by remember { mutableStateOf("") }').join('\n');
     final branches=all.map((page){
       final body=page.nodes.map((n){
@@ -682,6 +682,30 @@ $screenCode
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { $image }';
           case 'input':
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, modifier = $common) }';
+          case 'outlined_button':
+            return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { OutlinedButton(onClick = { }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp)) { Text("$text") } }';
+          case 'text_area':
+            return '            OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, minLines = 3, maxLines = 5, modifier = $common)';
+          case 'search':
+            return '            OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, placeholder = { Text("$text") }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, singleLine = true, modifier = $common)';
+          case 'checkbox':
+            return '            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = ${n.checked}, onCheckedChange = null); Text("$text") }';
+          case 'switch':
+            return '            Row(verticalAlignment = Alignment.CenterVertically) { Text("$text", modifier = Modifier.weight(1f)); Switch(checked = ${n.checked}, onCheckedChange = null) }';
+          case 'slider':
+            return '            Slider(value = ${n.value.clamp(0.0,1.0)}f, onValueChange = { })';
+          case 'dropdown':
+            final options=n.text.split('|').map(_kotlinEsc).toList();
+            final menuItems=options.map((option)=>'DropdownMenuItem(text = { Text("$option") }, onClick = { expanded = false })').join('; ');
+            return '            Box { var expanded by remember { mutableStateOf(false) }; TextButton(onClick = { expanded = true }) { Text("$text ▾") }; DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { $menuItems } }';
+          case 'avatar':
+            return '            AsyncImage(model = "$text", contentDescription = null, modifier = Modifier.size(${n.size*2}.dp).clip(CircleShape), contentScale = ContentScale.Crop)';
+          case 'progress':
+            return '            LinearProgressIndicator(progress = { ${n.value.clamp(0.0,1.0)}f }, modifier = Modifier.fillMaxWidth())';
+          case 'badge':
+            return '            AssistChip(onClick = { }, label = { Text("$text") })';
+          case 'list_tile':
+            return '            ListItem(headlineContent = { Text("$text") }, leadingContent = { Icon(Icons.Default.Label, contentDescription = null) })';
           case 'divider':
             return '            HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp))';
           case 'nav':
@@ -711,9 +735,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalLayoutDirection
