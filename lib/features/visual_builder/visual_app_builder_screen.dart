@@ -979,7 +979,7 @@ class MainActivity : ComponentActivity() {
       }
       if(type=='setText'||type=='setColor'){
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        final targetKinds=type=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
         _Node? target;
         for(final candidate in targetNodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){target=candidate;break;}}
         final expression=inputs['expression']?.toString().trim()??'';
@@ -1483,7 +1483,7 @@ class MainActivity : ComponentActivity() {
   }
 
   Future<_Node?> _chooseVisualTargetNode(String eventType) async {
-    final allowedKinds=eventType=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+    final allowedKinds=eventType=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
     final candidates=nodes.where((node)=>allowedKinds.contains(node.kind)).toList();
     if(candidates.isEmpty)return null;
     return showDialog<_Node>(context:context,builder:(ctx)=>SimpleDialog(
@@ -1661,7 +1661,7 @@ class MainActivity : ComponentActivity() {
       case 'setText':
       case 'setColor':
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        final targetKinds=type=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
         _Node? targetNode;
         for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
         if(targetNode==null)return;
@@ -2833,7 +2833,7 @@ class _SketchPainter extends CustomPainter {
   }
 
   Future<_Node?> _chooseVisualTargetNode(String eventType) async {
-    final allowedKinds=eventType=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+    final allowedKinds=eventType=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
     final candidates=nodes.where((node)=>allowedKinds.contains(node.kind)).toList();
     if(candidates.isEmpty)return null;
     return showDialog<_Node>(context:context,builder:(ctx)=>SimpleDialog(
@@ -3015,7 +3015,7 @@ class _SketchPainter extends CustomPainter {
       case 'setText':
       case 'setColor':
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        final targetKinds=type=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
         _Node? targetNode;
         for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
         if(targetNode==null)return;
@@ -4856,7 +4856,7 @@ class _SketchPainter extends CustomPainter {
   }
 
   Future<_Node?> _chooseVisualTargetNode(String eventType) async {
-    final allowedKinds=eventType=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+    final allowedKinds=eventType=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
     final candidates=nodes.where((node)=>allowedKinds.contains(node.kind)).toList();
     if(candidates.isEmpty)return null;
     return showDialog<_Node>(context:context,builder:(ctx)=>SimpleDialog(
@@ -5038,7 +5038,7 @@ class _SketchPainter extends CustomPainter {
       case 'setText':
       case 'setColor':
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        final targetKinds=type=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
         _Node? targetNode;
         for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
         if(targetNode==null)return;
@@ -5866,7 +5866,7 @@ class _SketchPainter extends CustomPainter {
       case 'setText':
       case 'setColor':
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        final targetKinds=type=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
         _Node? targetNode;
         for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
         if(targetNode==null)return;
@@ -7038,7 +7038,7 @@ class _SketchPainter extends CustomPainter {
   }
 
   Future<_Node?> _chooseVisualTargetNode(String eventType) async {
-    final allowedKinds=eventType=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+    final allowedKinds=eventType=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
     final candidates=nodes.where((node)=>allowedKinds.contains(node.kind)).toList();
     if(candidates.isEmpty)return null;
     return showDialog<_Node>(context:context,builder:(ctx)=>SimpleDialog(
@@ -7220,7 +7220,7 @@ class _SketchPainter extends CustomPainter {
       case 'setText':
       case 'setColor':
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        final targetKinds=type=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
         _Node? targetNode;
         for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
         if(targetNode==null)return;
@@ -9061,7 +9061,7 @@ class _SketchPainter extends CustomPainter {
   }
 
   Future<_Node?> _chooseVisualTargetNode(String eventType) async {
-    final allowedKinds=eventType=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+    final allowedKinds=eventType=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
     final candidates=nodes.where((node)=>allowedKinds.contains(node.kind)).toList();
     if(candidates.isEmpty)return null;
     return showDialog<_Node>(context:context,builder:(ctx)=>SimpleDialog(
@@ -9243,7 +9243,7 @@ class _SketchPainter extends CustomPainter {
       case 'setText':
       case 'setColor':
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
+        final targetKinds=type=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
         _Node? targetNode;
         for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
         if(targetNode==null)return;
