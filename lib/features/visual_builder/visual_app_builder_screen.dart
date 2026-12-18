@@ -1535,7 +1535,7 @@ class MainActivity : ComponentActivity() {
       default:child=const SizedBox(height:18);
     }
     final active=n.id==selectedId||selectedIds.contains(n.id);
-    return GestureDetector(key:ValueKey('visual_builder_canvas_node_${n.id}'),onLongPress:()=>_toggleGroupNode(n),onTap:()=>_selectNode(n),child:Container(margin:EdgeInsets.symmetric(vertical:n.spacing),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:child)))),ReorderableDragStartListener(
+    return GestureDetector(key:ValueKey('visual_builder_canvas_node_${n.id}_$index'),onLongPress:()=>_toggleGroupNode(n),onTap:()=>_selectNode(n),child:Container(margin:EdgeInsets.symmetric(vertical:n.spacing),padding:EdgeInsets.all(active?4:1),decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:1.5),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),child:Row(children:[Expanded(child:Padding(padding:EdgeInsets.all(n.kind=='image'||n.kind=='divider'||n.kind=='spacer'?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:child)))),ReorderableDragStartListener(
       index:index,
       child:Tooltip(
         message:'اسحب لإعادة الترتيب',
@@ -1562,7 +1562,7 @@ class MainActivity : ComponentActivity() {
         children:[
           for(var index=0;index<nodes.length;index++)
             KeyedSubtree(
-              key:ValueKey('visual_builder_node_${nodes[index].id}'),
+              key:ValueKey('visual_builder_node_${nodes[index].id}_$index'),
               child:_previewNode(nodes[index],index:index),
             ),
           if(nodes.isEmpty)
