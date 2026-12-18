@@ -960,7 +960,7 @@ class MainActivity : ComponentActivity() {
       }
       if (eventName == 'onDispose' &&
           const {'await', 'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal', 'navigate', 'setText', 'setColor'}.contains(type)) {
-        return 'العمليات غير المتزامنة وعرض الرسائل أو فتح الروابط غير مسموحة أثناء إغلاق الشاشة.';
+        return 'لا يمكن تنفيذ عمليات غير متزامنة أو عرض رسائل أو فتح روابط أو تحديث عناصر الواجهة أثناء إغلاق الشاشة.';
       }
       if (type == 'ifElse' &&
           (inputs['condition'] == null ||
