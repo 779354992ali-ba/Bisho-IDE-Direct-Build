@@ -627,6 +627,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('UI mutation events are rejected during onDispose', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    const draft =
+        '{"title":"إغلاق الشاشة","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"text","text":"النص","events":{"onDispose":[{"id":"dispose-color","type":"setColor","inputs":{"targetId":1,"expression":"0xFF00AA11"}}]}}],"pages":[{"id":1,"title":"إغلاق الشاشة","nodes":[{"id":1,"kind":"text","text":"النص","events":{"onDispose":[{"id":"dispose-color","type":"setColor","inputs":{"targetId":1,"expression":"0xFF00AA11"}}]}}]}]}';
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('تحديث عناصر الواجهة أثناء إغلاق الشاشة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('setText rejects input placeholders as text targets', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     const draft =
