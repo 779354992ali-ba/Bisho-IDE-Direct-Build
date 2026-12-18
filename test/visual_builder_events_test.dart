@@ -937,4 +937,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('sequential fixed-count loops use isolated counter scopes', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    for (final count in ['2', '3']) {
+      await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('تكرار بعدد محدد'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).last, count);
+      await tester.tap(find.text('متابعة'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    final source = exported!.source;
+    expect(RegExp(r'var _visualIndex').allMatches(source).length, 2);
+    expect(source, contains('for (var _visualIndex = 0; _visualIndex < 2; _visualIndex++)'));
+    expect(source, contains('for (var _visualIndex = 0; _visualIndex < 3; _visualIndex++)'));
+    expect(source, contains('      {\n        for (var _visualIndex'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
