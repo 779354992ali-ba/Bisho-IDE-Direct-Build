@@ -145,4 +145,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('compound conditions can read and update visual variables', (tester) async {
+    await _openEvents(tester);
+
+    await tester.ensureVisible(find.text('متغير').last);
+    await tester.tap(find.text('متغير').last);
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'counter');
+    await _enterVisualValue(tester, '3');
+
+    await tester.ensureVisible(find.text('شرط').last);
+    await tester.tap(find.text('شرط').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شرط منطقي AND / OR'));
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'counter > 0');
+    await tester.tap(find.text('AND · &&'));
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'isLoggedIn');
+    await _enterVisualValue(tester, 'نجح الشرط');
+    await _enterVisualValue(tester, '');
+
+    await _openCodePreview(tester);
+    expect(find.textContaining('var counter = 3;'), findsOneWidget);
+    expect(find.textContaining('(counter > 0 && isLoggedIn)'), findsOneWidget);
+    expect(find.textContaining('نجح الشرط'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('break outside a loop is rejected before code generation', (tester) async {
+    await _openEvents(tester);
+
+    await tester.ensureVisible(find.text('Break').last);
+    await tester.tap(find.text('Break').last);
+    await tester.pumpAndSettle();
+
+    await _openCodePreview(tester);
+    expect(find.textContaining('يجب أن تكون داخل حلقة تكرار'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
