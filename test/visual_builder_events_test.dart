@@ -542,7 +542,7 @@ void main() {
     await tester.tap(find.text('متابعة'));
     await tester.pumpAndSettle();
 
-    expect(find.text('متغير: counter'), findsNothing);
+    expect(find.textContaining('متغير counter ='), findsNothing);
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
