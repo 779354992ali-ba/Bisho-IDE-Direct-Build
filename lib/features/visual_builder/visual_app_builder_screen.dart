@@ -540,6 +540,140 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   String _flutterAlignment(String value)=>switch(value){'start'=>'AlignmentDirectional.centerStart','center'=>'AlignmentDirectional.center','end'=>'AlignmentDirectional.centerEnd',_=>'AlignmentDirectional.center'};
 
+  VisualBlockCompileResult _compileVisualBlockTree(
+    List<Map<String,dynamic>> blocks, {
+    required Set<int> validScreenIds,
+    Set<int>? validNodeIds,
+    Set<String>? validVariableNames,
+    int loopDepth=0,
+  }) {
+    final imports=<String>{};
+    final diagnostics=<String>[];
+    final output=<String>[];
+    var isAsync=false;
+    String conditionExpression(dynamic raw) {
+      if(raw is! Map)return raw?.toString()??'false';
+      final value=Map<String,dynamic>.from(raw);
+      final inputs=Map<String,dynamic>.from((value['inputs'] as Map?)??const {});
+      switch(value['type']) {
+        case 'literal': return inputs['value']==true?'true':'false';
+        case 'compare':
+          final op=inputs['operator']?.toString()??'==';
+          if(!const {'==','!=','>','<','>=','<='}.contains(op)){diagnostics.add('عامل مقارنة غير مدعوم: $op');return 'false';}
+          return '(${inputs['left']??'false'} $op ${inputs['right']??'false'})';
+        case 'logical':
+          final op=inputs['operator']?.toString()??'&&';
+          if(op!='&&'&&op!='||'){diagnostics.add('عامل منطقي غير مدعوم: $op');return 'false';}
+          return '(${inputs['left']??'false'} $op ${inputs['right']??'false'})';
+        case 'condition': return inputs['expression']?.toString()??'false';
+        case 'expression': return inputs['value']?.toString()??'false';
+        default: diagnostics.add('نوع شرط غير معروف: ${value['type']}');return 'false';
+      }
+    }
+    bool validIdentifier(String? value) => value!=null &&
+        RegExp(r'^[A-Za-z_][A-Za-z0-9_]*').matchAsPrefix(value)?.end==value.length;
+    void appendLegacy(Map<String,dynamic> block) {
+      final result=const VisualBlockDartCompiler().compile(
+        [block],
+        validScreenIds:validScreenIds,
+        validNodeIds:validNodeIds,
+        validVariableNames:validVariableNames,
+      );
+      if(result.code.isNotEmpty)output.add(result.code);
+      imports.addAll(result.imports);
+      diagnostics.addAll(result.diagnostics);
+      isAsync=isAsync||result.isAsync;
+    }
+    void visit(List<Map<String,dynamic>> items,int depth) {
+      for(final block in items) {
+        final type=block['type']?.toString()??'';
+        final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+        List<Map<String,dynamic>> list(dynamic raw)=>raw is List
+            ? raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
+            : <Map<String,dynamic>>[];
+        final children=list(block['children']);
+        switch(type) {
+          case 'ifElse':
+            final condition=inputs['condition'];
+            final expression=condition is Map?conditionExpression(Map<String,dynamic>.from(condition)):inputs['expression']?.toString()??'false';
+            output.add('if ($expression) {');
+            visit(children,depth);
+            for(final rawBranch in list(block['elseIf'])) {
+              final branch=Map<String,dynamic>.from(rawBranch);
+              output.add('} else if (${conditionExpression(branch['condition'])}) {');
+              visit(list(branch['children']),depth);
+            }
+            final elseBlocks=list(inputs['elseBlocks']);
+            if(elseBlocks.isNotEmpty){output.add('} else {');visit(elseBlocks,depth);}
+            output.add('}');
+            break;
+          case 'for':
+            final initializer=inputs['initializer']?.toString().trim()??'';
+            final condition=inputs['condition']?.toString().trim()??'';
+            final update=inputs['update']?.toString().trim()??'';
+            if(initializer.isEmpty||condition.isEmpty||update.isEmpty){diagnostics.add('حلقة For تحتاج التهيئة والشرط والتحديث.');break;}
+            output.add('for ($initializer; $condition; $update) {');
+            visit(children,depth+1);
+            output.add('}');
+            break;
+          case 'while':
+            final condition=inputs['condition']?.toString().trim()??'';
+            if(condition.isEmpty){diagnostics.add('حلقة While تحتاج شرطاً.');break;}
+            output.add('while ($condition) {');
+            visit(children,depth+1);
+            output.add('}');
+            break;
+          case 'forEach':
+            final item=inputs['item']?.toString()??'item';
+            final iterable=inputs['iterable']?.toString().trim()??'';
+            if(!validIdentifier(item)||iterable.isEmpty){diagnostics.add('حلقة ForEach تحتاج اسم عنصر وقائمة صالحين.');break;}
+            output.add('for (final $item in ($iterable)) {');
+            visit(children,depth+1);
+            output.add('}');
+            break;
+          case 'loop':
+            final count=(inputs['count'] as num?)?.toInt();
+            if(count==null||count<0||count>10000){diagnostics.add('عدد التكرارات يجب أن يكون بين 0 و10000.');break;}
+            final index=inputs['index']?.toString()??'visualIndex';
+            if(!validIdentifier(index)){diagnostics.add('اسم متغير الحلقة غير صالح.');break;}
+            output.add('for (var $index = 0; $index < $count; $index++) {');
+            visit(children,depth+1);
+            output.add('}');
+            break;
+          case 'tryCatch':
+            final errorName=inputs['errorVariable']?.toString()??'error';
+            if(!validIdentifier(errorName)){diagnostics.add('اسم متغير الخطأ غير صالح.');break;}
+            output.add('try {');
+            visit(children,depth);
+            output.add('} catch ($errorName) {');
+            visit(list(block['catchBlocks']),depth);
+            output.add('}');
+            break;
+          case 'await':
+            final expression=inputs['expression']?.toString().trim()??'';
+            if(expression.isEmpty){diagnostics.add('كتلة Await تحتاج تعبيراً.');break;}
+            output.add('await $expression;');
+            isAsync=true;
+            break;
+          case 'break':
+          case 'continue':
+            if(depth<=loopDepth){diagnostics.add('كتلة $type يجب أن تكون داخل حلقة تكرار.');break;}
+            output.add('$type;');
+            break;
+          default:
+            appendLegacy(block);
+        }
+      }
+    }
+    visit(blocks,loopDepth);
+    return VisualBlockCompileResult(
+      code:output.join('\\n'),
+      imports:Set.unmodifiable(imports),
+      isAsync:isAsync,
+      diagnostics:List.unmodifiable(diagnostics),
+    );
+  }
+
   String _flutterCode(){
     final all=_exportPages();
     final validScreenIds=all.map((page)=>page.id).toSet();
@@ -554,7 +688,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             .map((key)=>key.substring('__visualBlocks_'.length)),
       };
       for(final eventName in eventNames){
-        final compiled=const VisualBlockDartCompiler().compile(
+        final compiled=_compileVisualBlockTree(
           _visualBlocks(node,eventName),
           validScreenIds:validScreenIds,
           validNodeIds:validNodeIds,
@@ -581,7 +715,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final audioCleanup=usesAudio?'for(final player in _visualAudioPlayers.values){ player.dispose(); }':'';
     final screenCode=all.map((page){
       final initCode=_walkNodes(page.nodes).map((node)=>node.events['onInit']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
-      final initVisualCompilations=_walkNodes(page.nodes).map((node)=>const VisualBlockDartCompiler().compile(
+      final initVisualCompilations=_walkNodes(page.nodes).map((node)=>_compileVisualBlockTree(
         _visualBlocks(node,'onInit'),
         validScreenIds:validScreenIds,
         validNodeIds:validNodeIds,
@@ -1383,7 +1517,7 @@ class MainActivity : ComponentActivity() {
         };
         for(final eventName in eventNames){
           final eventBlocks=_visualBlocks(node,eventName);
-          final compiled=const VisualBlockDartCompiler().compile(
+          final compiled=_compileVisualBlockTree(
             eventBlocks,
             validScreenIds:validPageIds,
             validNodeIds:nodeIds,
@@ -3419,7 +3553,7 @@ class MainActivity : ComponentActivity() {
     }
   }
   String _eventCallback(_Node node,String eventName,{String? argument}){
-    final compiled=const VisualBlockDartCompiler().compile(
+    final compiled=_compileVisualBlockTree(
       _visualBlocks(node,eventName),
       validScreenIds:pages.map((page)=>page.id).toSet(),
       validNodeIds:_walkNodes(pages.expand((page)=>page.nodes)).map((item)=>item.id).toSet(),
