@@ -2902,8 +2902,11 @@ class MainActivity : ComponentActivity() {
     final pageIndex=pages.indexWhere((page)=>page.id==pageId);
     if(pageIndex<0)return false;
     final page=pages[pageIndex];
+    // The event sheet belongs to the currently selected canvas element.
+    // Prefer that live selection after async dialogs, then fall back to the
+    // originally captured id if the selection has not changed.
     var targetNode=isActive
-      ? _findNodeById(nodeId)
+      ? (selectedId==null?null:_findNodeById(selectedId!))??_findNodeById(nodeId)
       : _findNodeById(nodeId,page.nodes);
 
     // The compact inspector can outlive a canvas-tree refresh while its
@@ -2917,7 +2920,7 @@ class MainActivity : ComponentActivity() {
       final recoveryId=selectedId;
       final storedNode=_findNodeById(nodeId,page.nodes);
       final selectedStoredNode=recoveryId==null?null:_findNodeById(recoveryId,page.nodes);
-      final resolvedId=storedNode!=null?nodeId:(selectedStoredNode!=null?recoveryId:null);
+      final resolvedId=selectedStoredNode!=null?recoveryId:(storedNode!=null?nodeId:null);
       if(resolvedId!=null){
         nodes
           ..clear()
@@ -3450,7 +3453,7 @@ class MainActivity : ComponentActivity() {
   Widget _eventEditor(_Node node)=>StatefulBuilder(builder:(context,refresh){
       // Resolve the current node on every local rebuild. The modal editor owns
       // its subtree, so commit completion must refresh this subtree directly.
-      final editorNode=_findNodeById(node.id)??node;
+      final editorNode=(selectedId==null?null:_findNodeById(selectedId!))??_findNodeById(node.id)??node;
       Future<void> addBlock(String type)=>_addVisualBlock(
         editorNode,type,
         eventName:_activeEventName,
