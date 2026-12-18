@@ -623,11 +623,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         switch(type) {
           case 'ifElse':
             final condition=inputs['condition'];
-            final expression=condition is Map?conditionExpression(Map<String,dynamic>.from(condition)):inputs['expression']?.toString()??'false';
+            final rawExpression=inputs['expression']?.toString().trim()??'';
+            if(condition==null&&rawExpression.isEmpty)diagnostics.add('كتلة If تحتاج شرطاً صالحاً.');
+            final expression=condition is Map?conditionExpression(Map<String,dynamic>.from(condition)):rawExpression.isEmpty?'false':rawExpression;
             output.add('if ($expression) {');
             visit(children,depth);
             for(final rawBranch in list(block['elseIf'],'Else If')) {
               final branch=Map<String,dynamic>.from(rawBranch);
+              if(branch['condition']==null||(branch['condition'] is String&&(branch['condition'] as String).trim().isEmpty))diagnostics.add('فرع Else If يحتاج شرطاً صالحاً.');
               output.add('} else if (${conditionExpression(branch['condition'])}) {');
               visit(list(branch['children'],'Else If children'),depth);
             }
