@@ -1771,8 +1771,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة متغير'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'displayName');
-    await tester.enterText(find.byType(TextField).last, 'بشير');
+    final variableDialog=find.byType(AlertDialog).last;
+    final variableFields=find.descendant(of:variableDialog,matching:find.byType(TextField));
+    await tester.enterText(variableFields.first, 'displayName');
+    await tester.enterText(variableFields.last, 'بشير');
     await tester.tap(find.text('إضافة').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('حفظ المتغيرات'));
