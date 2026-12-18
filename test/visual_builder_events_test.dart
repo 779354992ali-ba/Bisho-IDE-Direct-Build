@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1228,6 +1229,62 @@ void main() {
     expect(exported, isNull);
     expect(find.textContaining('أثناء إغلاق الشاشة'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('all UI and async event types are rejected during screen disposal', (tester) async {
+    final cases = <Map<String, dynamic>>[
+      {'type': 'await', 'inputs': {'expression': 'Future<void>.value()'}},
+      {'type': 'showMessage', 'inputs': {'message': 'لا تعرض'}},
+      {'type': 'showDialog', 'inputs': {'title': 'تنبيه', 'message': 'لا تعرض', 'buttonLabel': 'موافق'}},
+      {'type': 'openUrl', 'inputs': {'url': 'https://example.com'}},
+      {'type': 'saveLocal', 'inputs': {'key': 'x', 'expression': "'value'"}},
+      {'type': 'readLocal', 'inputs': {'name': 'savedValue', 'key': 'x', 'fallback': 'null'}},
+      {'type': 'navigate', 'inputs': {'pageId': 1}},
+      {'type': 'setText', 'inputs': {'targetId': 1, 'expression': "'نص'"}},
+      {'type': 'setColor', 'inputs': {'targetId': 1, 'expression': '0xFF00AA11'}},
+    ];
+
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (var index = 0; index < cases.length; index++) {
+      final block = <String, dynamic>{
+        'id': 'dispose-${cases[index]['type']}',
+        ...cases[index],
+      };
+      final node = <String, dynamic>{
+        'id': 1,
+        'kind': 'text',
+        'text': 'نص',
+        'events': {'onDispose': [block]},
+      };
+      final draft = jsonEncode({
+        'title': 'اختبار إغلاق الشاشة',
+        'target': 0,
+        'activePageId': 1,
+        'nodes': [node],
+        'pages': [
+          {'id': 1, 'title': 'الشاشة', 'nodes': [node]},
+        ],
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('bisho_visual_builder_draft', draft);
+      VisualBuilderExport? exported;
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey('dispose-case-$index'),
+        home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+      ));
+      await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('توليد الكود'));
+      await tester.pumpAndSettle();
+
+      expect(exported, isNull, reason: '${cases[index]['type']} must be rejected in onDispose');
+      expect(find.textContaining('أثناء إغلاق الشاشة'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('valid saved pages restore even when legacy root nodes are malformed', (tester) async {
