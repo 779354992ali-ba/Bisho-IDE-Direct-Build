@@ -667,7 +667,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
     visit(blocks,loopDepth);
     return VisualBlockCompileResult(
-      code:output.join('\\n'),
+      code:output.join('\n'),
       imports:Set.unmodifiable(imports),
       isAsync:isAsync,
       diagnostics:List.unmodifiable(diagnostics),
@@ -3173,6 +3173,36 @@ class MainActivity : ComponentActivity() {
       if(elseMessage.trim().isNotEmpty){
         block['inputs']['elseBlocks']=[{'id':'${block['id']}-else','type':'showMessage','inputs':{'message':elseMessage}}];
       }
+    }else if(type=='for'){
+      final initializer=await _requestText(title:'تهيئة حلقة For',initialValue:'var i = 0',label:'تعريف المتغير',confirmLabel:'التالي');
+      if(!mounted||initializer==null||initializer.trim().isEmpty)return;
+      final condition=await _requestText(title:'شرط حلقة For',initialValue:'i < 10',label:'شرط الاستمرار',confirmLabel:'التالي');
+      if(!mounted||condition==null||condition.trim().isEmpty)return;
+      final update=await _requestText(title:'تحديث حلقة For',initialValue:'i++',label:'تعبير التحديث',confirmLabel:'إضافة');
+      if(!mounted||update==null||update.trim().isEmpty)return;
+      block['inputs']={'initializer':initializer,'condition':condition,'update':update};
+    }else if(type=='while'){
+      final condition=await _requestText(title:'شرط حلقة While',initialValue:'isRunning',label:'تعبير منطقي Dart',confirmLabel:'إضافة');
+      if(!mounted||condition==null||condition.trim().isEmpty)return;
+      block['inputs']={'condition':condition};
+    }else if(type=='forEach'){
+      final item=await _requestText(title:'متغير ForEach',initialValue:'item',label:'اسم متغير العنصر',confirmLabel:'التالي');
+      if(!mounted||item==null||item.trim().isEmpty)return;
+      final iterable=await _requestText(title:'قائمة ForEach',initialValue:'items',label:'تعبير Iterable Dart',confirmLabel:'إضافة');
+      if(!mounted||iterable==null||iterable.trim().isEmpty)return;
+      block['inputs']={'item':item.trim(),'iterable':iterable};
+    }else if(type=='tryCatch'){
+      final errorVariable=await _requestText(title:'معالجة الأخطاء',initialValue:'error',label:'اسم متغير الخطأ',confirmLabel:'إضافة');
+      if(!mounted||errorVariable==null||errorVariable.trim().isEmpty)return;
+      block['inputs']={'errorVariable':errorVariable.trim()};
+      block['children']=<Map<String,dynamic>>[];
+      block['catchBlocks']=<Map<String,dynamic>>[];
+    }else if(type=='await'){
+      final expression=await _requestText(title:'انتظار Async / Await',initialValue:'Future<void>.delayed(const Duration(milliseconds: 300))',label:'تعبير Dart قابل للانتظار',confirmLabel:'إضافة');
+      if(!mounted||expression==null||expression.trim().isEmpty)return;
+      block['inputs']={'expression':expression};
+    }else if(type=='break'||type=='continue'){
+      block['inputs']=<String,dynamic>{};
     }else if(type=='loop'){
       final rawCount=await _requestText(title:'حلقة تكرار',initialValue:'3',label:'عدد التكرارات (0 - 10000)',confirmLabel:'التالي');
       if(!mounted||rawCount==null)return;
@@ -3679,6 +3709,13 @@ class MainActivity : ComponentActivity() {
         _draggableBlockTool('setVariable', OutlinedButton.icon(onPressed:()=>addBlock('setVariable'),icon:const Icon(Icons.data_object,size:16),label:const Text('متغير'))),
         _draggableBlockTool('ifElse', OutlinedButton.icon(onPressed:()=>addBlock('ifElse'),icon:const Icon(Icons.call_split,size:16),label:const Text('شرط'))),
         _draggableBlockTool('loop', OutlinedButton.icon(onPressed:()=>addBlock('loop'),icon:const Icon(Icons.repeat,size:16),label:const Text('تكرار'))),
+        _draggableBlockTool('for', OutlinedButton.icon(onPressed:()=>addBlock('for'),icon:const Icon(Icons.loop,size:16),label:const Text('For'))),
+        _draggableBlockTool('while', OutlinedButton.icon(onPressed:()=>addBlock('while'),icon:const Icon(Icons.sync,size:16),label:const Text('While'))),
+        _draggableBlockTool('forEach', OutlinedButton.icon(onPressed:()=>addBlock('forEach'),icon:const Icon(Icons.list_alt,size:16),label:const Text('ForEach'))),
+        _draggableBlockTool('tryCatch', OutlinedButton.icon(onPressed:()=>addBlock('tryCatch'),icon:const Icon(Icons.bug_report_outlined,size:16),label:const Text('Try/Catch'))),
+        _draggableBlockTool('await', OutlinedButton.icon(onPressed:()=>addBlock('await'),icon:const Icon(Icons.hourglass_bottom,size:16),label:const Text('Await'))),
+        _draggableBlockTool('break', OutlinedButton.icon(onPressed:()=>addBlock('break'),icon:const Icon(Icons.stop_circle_outlined,size:16),label:const Text('Break'))),
+        _draggableBlockTool('continue', OutlinedButton.icon(onPressed:()=>addBlock('continue'),icon:const Icon(Icons.skip_next,size:16),label:const Text('Continue'))),
         _draggableBlockTool('httpRequest', OutlinedButton.icon(onPressed:()=>addBlock('httpRequest'),icon:const Icon(Icons.cloud_outlined,size:16),label:const Text('HTTP'))),
         _draggableBlockTool('saveLocal', OutlinedButton.icon(onPressed:()=>addBlock('saveLocal'),icon:const Icon(Icons.save_outlined,size:16),label:const Text('حفظ'))),
         _draggableBlockTool('readLocal', OutlinedButton.icon(onPressed:()=>addBlock('readLocal'),icon:const Icon(Icons.folder_open,size:16),label:const Text('قراءة'))),
