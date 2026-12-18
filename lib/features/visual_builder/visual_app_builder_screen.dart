@@ -219,6 +219,21 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'card':return "      Card(color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t'))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
+      case 'outlined_button':return "      Padding(padding: EdgeInsets.all($p), child: OutlinedButton(onPressed: ${n.actionTargetPageId==null?'() {}':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()))'}, style: OutlinedButton.styleFrom(foregroundColor: Color($c), side: BorderSide(color: Color($b)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t'))),";
+      case 'text_area':return "      Padding(padding: EdgeInsets.all($p), child: TextField(maxLines: 4, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
+      case 'search':return "      Padding(padding: EdgeInsets.all($p), child: SearchBar(hintText: '$t', leading: const Icon(Icons.search))),";
+      case 'checkbox':return "      CheckboxListTile(value: ${n.checked}, onChanged: null, title: Text('$t'), contentPadding: EdgeInsets.zero),";
+      case 'switch':return "      SwitchListTile(value: ${n.checked}, onChanged: null, title: Text('$t'), contentPadding: EdgeInsets.zero),";
+      case 'slider':return "      Slider(value: ${n.value.clamp(0.0,1.0)}, onChanged: null),";
+      case 'dropdown':
+        final options=n.text.split('|').map(_dEsc).toList();
+        final first=options.isEmpty?'':options.first;
+        final entries=options.map((option)=>"DropdownMenuItem<String>(value:'$option',child:Text('$option'))").join(',');
+        return "      DropdownButton<String>(value:'$first', items:[$entries], onChanged:null),";
+      case 'avatar':return "      CircleAvatar(radius: ${n.size}, backgroundImage: NetworkImage('$t')),";
+      case 'progress':return "      LinearProgressIndicator(value: ${n.value.clamp(0.0,1.0)}, color: Color($b)),";
+      case 'badge':return "      Chip(label: Text('$t'), backgroundColor: Color($b), labelStyle: TextStyle(color: Color($c))),";
+      case 'list_tile':return "      ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.label_outline, color: Color($c)), title: Text('$t')),";
       case 'divider':return '      const Divider(),';
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
       default:return '      const SizedBox(height: 18),';
