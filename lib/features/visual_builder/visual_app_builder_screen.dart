@@ -1078,6 +1078,8 @@ class MainActivity : ComponentActivity() {
     IconButton(tooltip:'تكرار العنصر المحدد',onPressed:selectedId==null?null:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,color:cyan)),
     IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
     IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
+    IconButton(tooltip:'حفظ الشاشة كقالب',onPressed:_saveAsTemplate,icon:const Icon(Icons.bookmark_add_outlined,color:cyan)),
+    IconButton(tooltip:'إدراج قالب محفوظ',onPressed:_loadSavedTemplate,icon:const Icon(Icons.bookmarks_outlined,color:cyan)),
     PopupMenuButton<String>(tooltip:'لوحات ألوان جاهزة',icon:const Icon(Icons.color_lens_outlined,color:cyan),onSelected:_applyPalette,itemBuilder:(_)=>const [PopupMenuItem(value:'ocean',child:Text('محيط أزرق')),PopupMenuItem(value:'violet',child:Text('بنفسجي')),PopupMenuItem(value:'emerald',child:Text('زمردي')),PopupMenuItem(value:'sunset',child:Text('غروب'))]),
     IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
     IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
@@ -1492,6 +1494,72 @@ class MainActivity : ComponentActivity() {
       selectedId=nodes.isEmpty?null:nodes.last.id;
       selectedIds.clear();
     });
+  }
+
+  Future<void> _saveAsTemplate() async {
+    final name=await _requestText(
+      title:'حفظ الشاشة كقالب',
+      initialValue:screenTitle,
+      label:'اسم القالب',
+      hint:'صفحة تفاصيل المنتج',
+      confirmLabel:'حفظ القالب',
+    );
+    if(!mounted||name==null||name.trim().isEmpty)return;
+    _syncActivePage();
+    final prefs=await SharedPreferences.getInstance();
+    final saved=jsonDecode(prefs.getString('bisho_visual_builder_saved_templates')??'[]') as List<dynamic>;
+    saved.removeWhere((entry)=>(entry as Map)['name']?.toString()==name.trim());
+    saved.add({
+      'name':name.trim(),
+      'screenTitle':screenTitle,
+      'nodes':nodes.map((node)=>node.toJson()).toList(),
+    });
+    await prefs.setString('bisho_visual_builder_saved_templates',jsonEncode(saved));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ القالب "$name".')));
+  }
+
+  Future<void> _loadSavedTemplate() async {
+    final prefs=await SharedPreferences.getInstance();
+    final saved=jsonDecode(prefs.getString('bisho_visual_builder_saved_templates')??'[]') as List<dynamic>;
+    if(saved.isEmpty){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا توجد قوالب محفوظة بعد.')));
+      return;
+    }
+    final choice=await showDialog<Map<String,dynamic>>(
+      context:context,
+      builder:(dialogContext)=>SimpleDialog(
+        title:const Text('القوالب المحفوظة'),
+        children:saved.map((entry)=>SimpleDialogOption(
+          onPressed:()=>Navigator.pop(dialogContext,Map<String,dynamic>.from(entry as Map)),
+          child:Text((entry as Map)['name']?.toString()??'قالب محفوظ'),
+        )).toList(),
+      ),
+    );
+    if(!mounted||choice==null)return;
+    final restored=(choice['nodes'] as List<dynamic>)
+      .map((entry)=>_Node.fromJson(Map<String,dynamic>.from(entry as Map)))
+      .where((node)=>VisualComponentCatalog.byKind(node.kind)!=null)
+      .toList();
+    if(restored.isEmpty){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القالب لا يحتوي مكونات صالحة.')));
+      return;
+    }
+    _snapshot();
+    setState((){
+      nodes
+        ..clear()
+        ..addAll(restored.map((node)=>_Node(
+          nextId++,node.kind,node.text,
+          color:node.color,background:node.background,size:node.size,
+          padding:node.padding,radius:node.radius,height:node.height,
+          width:node.width,spacing:node.spacing,alignment:node.alignment,
+          fontFamily:node.fontFamily,checked:node.checked,value:node.value,
+        )));
+      selectedId=nodes.first.id;
+      selectedIds.clear();
+      screenTitle=choice['screenTitle']?.toString()??choice['name']?.toString()??'قالب محفوظ';
+    });
+    _syncActivePage();
   }
 
   void _applyPalette(String key){
