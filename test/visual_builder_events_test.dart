@@ -1227,4 +1227,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('valid saved pages restore even when legacy root nodes are malformed', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"مسودة مختلطة","target":0,"activePageId":9,"nodes":"corrupt-root-nodes","pages":[{"id":9,"title":"صفحة سليمة","nodes":[{"id":41,"kind":"heading","text":"استعادة الصفحات"}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('class VisualScreen9'));
+    expect(exported!.source, contains('استعادة الصفحات'));
+    expect(find.text('تعذر قراءة التصميم المحفوظ.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
 }
