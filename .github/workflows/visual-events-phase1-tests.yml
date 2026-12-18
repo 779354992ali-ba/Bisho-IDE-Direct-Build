@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   visual-events-tests:
-    name: Analyze and test Visual Designer events
+    name: Analyze and test Visual Designer Phase 1 + 2
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -31,7 +31,7 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
-      - name: Analyze Visual Designer implementation and tests
+      - name: Analyze Visual Designer components, templates, variables and events
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib/features/visual_builder/visual_app_builder_screen.dart test/visual_builder_events_test.dart
 
       - name: Run complete Visual Designer Phase 1 + 2 tests
