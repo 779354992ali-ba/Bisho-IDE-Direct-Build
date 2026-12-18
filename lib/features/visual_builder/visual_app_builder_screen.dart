@@ -938,8 +938,12 @@ class MainActivity : ComponentActivity() {
         (block['inputs'] as Map?) ?? const {},
       );
       if (!const {
-        'showMessage', 'setVariable', 'ifElse', 'for', 'while', 'forEach',
-        'loop', 'await', 'tryCatch', 'callFunction', 'break', 'continue',
+        // Preserve every event block that existed before the control-flow expansion.
+        'showMessage', 'showDialog', 'callFunction', 'navigate', 'setVariable',
+        'ifElse', 'loop', 'for', 'while', 'forEach', 'await', 'tryCatch',
+        'break', 'continue', 'httpRequest', 'saveLocal', 'readLocal',
+        'setText', 'setColor', 'openUrl', 'pickFile', 'pickImage', 'playAudio',
+        'hiveSave', 'hiveRead', 'firebaseSignIn', 'firestoreWrite', 'firestoreRead',
       }.contains(type)) {
         return 'نوع كتلة غير مدعوم: $type';
       }
