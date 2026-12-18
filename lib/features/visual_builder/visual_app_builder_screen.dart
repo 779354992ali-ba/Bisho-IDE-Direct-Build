@@ -2266,7 +2266,7 @@ class MainActivity : ComponentActivity() {
     if(raw==null){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تصميم محفوظ بعد.')));return;}
     try{
       final data=jsonDecode(raw) as Map<String,dynamic>;
-      final saved=(data['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+      final saved=((data['nodes'] as List<dynamic>?)??const <dynamic>[]).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
       final savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList());}).toList()??<_BuilderPage>[];
       _snapshot();
       setState((){
