@@ -74,9 +74,33 @@ void main() {
     expect(find.byWidgetPredicate((widget) => widget is TextField && widget.decoration?.hintText == 'اكتب وصفاً تفصيلياً'), findsWidgets);
     expect(find.text('ابحث هنا'), findsWidgets);
     expect(find.text('تفعيل الخيار'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_canvas_node_18')),
+      280,
+      scrollable: find.descendant(of: find.byType(ReorderableListView), matching: find.byType(Scrollable)).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('تشغيل الإشعارات'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_canvas_node_19')),
+      280,
+      scrollable: find.descendant(of: find.byType(ReorderableListView), matching: find.byType(Scrollable)).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_19')));
+    await tester.pumpAndSettle();
     expect(find.text('الخيار الأول'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('التقدم'),
+      280,
+      scrollable: find.descendant(of: find.byType(ReorderableListView), matching: find.byType(Scrollable)).first,
+    );
     expect(find.text('التقدم'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('عنصر القائمة'),
+      280,
+      scrollable: find.descendant(of: find.byType(ReorderableListView), matching: find.byType(Scrollable)).first,
+    );
     expect(find.text('عنصر القائمة'), findsWidgets);
   });
 
@@ -147,7 +171,17 @@ void main() {
     await tester.tap(find.text('قالب تجريبي'));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_canvas_node_18')),
+      280,
+      scrollable: find.descendant(of: find.byType(ReorderableListView), matching: find.byType(Scrollable)).first,
+    );
     expect(find.text('تشغيل الإشعارات'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('اكتب وصفاً تفصيلياً'),
+      280,
+      scrollable: find.descendant(of: find.byType(ReorderableListView), matching: find.byType(Scrollable)).first,
+    );
     expect(find.text('اكتب وصفاً تفصيلياً'), findsWidgets);
     expect(find.text('عنصر القائمة'), findsWidgets);
     await tester.tap(find.text('تفعيل الخيار').last);
