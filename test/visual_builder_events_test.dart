@@ -1167,4 +1167,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('sequential URL actions keep generated temporary variables scoped', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    Future<void> addUrl(String url) async {
+      final add = find.byKey(const ValueKey('visual_event_add_block'));
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('فتح رابط'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).last, url);
+      await tester.tap(find.text('متابعة'));
+      await tester.pumpAndSettle();
+    }
+
+    await addUrl('https://example.com/first');
+    await addUrl('https://example.org/second');
+    await tester.ensureVisible(find.byTooltip('توليد الكود'));
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect('final _visualUri ='.allMatches(exported!.source).length, 2);
+    expect(exported!.source, contains("Uri.tryParse('https://example.com/first')"));
+    expect(exported!.source, contains("Uri.tryParse('https://example.org/second')"));
+    expect(tester.takeException(), isNull);
+  });
+
 }
