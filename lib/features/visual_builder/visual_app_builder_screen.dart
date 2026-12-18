@@ -216,6 +216,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   String _flutterNode(_Node n){
     final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
+    final dynamicText="(_visualState['visual_text_${n.id}'] ?? '$t').toString()";
+    final dynamicColor="(_visualState['visual_color_${n.id}'] as int? ?? $c)";
     final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
     final navItems=n.text.split('|').asMap().entries.map((entry){
       final page=entry.key<pages.length?pages[entry.key]:null;
@@ -223,14 +225,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
     }).join(', ');
     switch(n.kind){
-      case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), height: 1.6, fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${_flutterEventCallback(n)}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text($dynamicText, style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($dynamicColor), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
+      case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text($dynamicText, style: TextStyle(fontSize: $sz, color: Color($dynamicColor), height: 1.6, fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
+      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${_flutterEventCallback(n)}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($dynamicColor), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($dynamicText, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
-      case 'card':return "      Card(margin: EdgeInsets.zero, elevation: 0, color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
-      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(onChanged: ${_flutterInputCallback(n)}, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
+      case 'card':return "      Card(margin: EdgeInsets.zero, elevation: 0, color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($dynamicColor), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(onChanged: ${_flutterInputCallback(n)}, decoration: InputDecoration(hintText: $dynamicText, border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
@@ -946,7 +948,7 @@ class MainActivity : ComponentActivity() {
       );
       if (!const {
         // These are the only event types currently emitted by the Flutter code generator.
-        'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal',
+        'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal', 'setText', 'setColor',
         'callFunction', 'setVariable', 'navigate', 'ifElse', 'for', 'while',
         'forEach', 'loop', 'await', 'tryCatch', 'break', 'continue',
       }.contains(type)) {
@@ -973,6 +975,13 @@ class MainActivity : ComponentActivity() {
       if (type == 'showMessage' &&
           (inputs['message']?.toString().trim().isEmpty ?? true)) {
         return 'كتلة عرض الرسالة تحتاج نصاً غير فارغ.';
+      }
+      if(type=='setText'||type=='setColor'){
+        final targetId=int.tryParse(inputs['targetId']?.toString()??'');
+        final target=nodes.where((node)=>node.id==targetId&&const {'heading','text','button','card','input'}.contains(node.kind)).firstOrNull;
+        if(target==null||(inputs['expression']?.toString().trim().isEmpty??true)){
+          return 'تغيير النص أو اللون يحتاج عنصراً مستهدفاً وتعبيراً صالحاً.';
+        }
       }
       if (type == 'openUrl') {
         final parsedUrl = Uri.tryParse(inputs['url']?.toString() ?? '');
@@ -1465,10 +1474,38 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  Future<_Node?> _chooseVisualTargetNode() async {
+    final candidates=nodes.where((node)=>const {'heading','text','button','card','input'}.contains(node.kind)).toList();
+    if(candidates.isEmpty)return null;
+    return showDialog<_Node>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('اختيار العنصر المستهدف'),
+      children:candidates.map((node)=>SimpleDialogOption(
+        onPressed:()=>Navigator.pop(ctx,node),
+        child:Text('${node.kind} · ${node.text.isEmpty?'عنصر بلا نص':node.text} · #${node.id}',maxLines:1,overflow:TextOverflow.ellipsis),
+      )).toList(),
+    ));
+  }
+
   Future<Map<String,dynamic>?> _configureVisualEventBlock(String type) async {
     final inputs=<String,dynamic>{};
     Future<String?> ask(String title,String initial,String label)=>_requestText(title:title,initialValue:initial,label:label,confirmLabel:'متابعة');
     switch(type){
+      case 'setText':
+      case 'setColor':
+        final targetNode=await _chooseVisualTargetNode();
+        if(!mounted||targetNode==null)return null;
+        if(type=='setText'){
+          final value=await ask('تغيير نص العنصر',targetNode.text,'النص الجديد');
+          if(!mounted||value==null||value.trim().isEmpty)return null;
+          inputs['targetId']=targetNode.id;
+          inputs['expression']="'${_dEsc(value)}'";
+        }else{
+          final value=await ask('تغيير لون النص','0xFF2563EB','تعبير لون Dart من نوع int');
+          if(!mounted||value==null||value.trim().isEmpty)return null;
+          inputs['targetId']=targetNode.id;
+          inputs['expression']=value.trim();
+        }
+        break;
       case 'showMessage':
         final message=await ask('رسالة مرئية','تم تنفيذ الإجراء','نص الرسالة');
         if(!mounted||message==null)return null;
@@ -1595,7 +1632,7 @@ class MainActivity : ComponentActivity() {
     final type=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
       title:const Text('إضافة كتلة منطقية'),
       children:const [
-        ('showMessage','عرض رسالة'),('showDialog','عرض مربع حوار'),('openUrl','فتح رابط'),('navigate','الانتقال إلى شاشة'),('saveLocal','حفظ محلي'),('readLocal','قراءة محلية'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
+        ('showMessage','عرض رسالة'),('setText','تغيير نص عنصر'),('setColor','تغيير لون نص عنصر'),('showDialog','عرض مربع حوار'),('openUrl','فتح رابط'),('navigate','الانتقال إلى شاشة'),('saveLocal','حفظ محلي'),('readLocal','قراءة محلية'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
       ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
     ));
     if(!mounted||type==null)return;
@@ -1616,6 +1653,16 @@ class MainActivity : ComponentActivity() {
     );
     final updated=Map<String,dynamic>.from(inputs);
     switch(type){
+      case 'setText':
+      case 'setColor':
+        final targetId=int.tryParse(inputs['targetId']?.toString()??'');
+        final targetNode=nodes.where((node)=>node.id==targetId&&const {'heading','text','button','card','input'}.contains(node.kind)).firstOrNull;
+        if(targetNode==null)return;
+        final value=await ask(type=='setText'?'النص الجديد':'تعبير اللون','expression',type=='setText'?"'${_dEsc(targetNode.text)}'":'0xFF2563EB');
+        if(!mounted||value==null||value.trim().isEmpty)return;
+        updated['targetId']=targetNode.id;
+        updated['expression']=value.trim();
+        break;
       case 'showMessage':
         final value=await ask('نص الرسالة','message','تم تنفيذ الإجراء');
         if(!mounted||value==null)return;
@@ -1891,6 +1938,12 @@ class MainActivity : ComponentActivity() {
       final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
       final children=(block['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
       switch(type){
+        case 'setText':
+        case 'setColor':
+          final targetId=int.parse(inputs['targetId'].toString());
+          final key=type=='setText'?'visual_text_$targetId':'visual_color_$targetId';
+          out.writeln("${indent}if (mounted) setState(() { _visualState['$key'] = ${inputs['expression']}; });");
+          break;
         case 'showMessage':
           out.writeln("${indent}ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));");
           break;
