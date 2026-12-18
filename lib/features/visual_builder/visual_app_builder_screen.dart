@@ -262,7 +262,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   Future<Map<String,dynamic>?> _editVariable(BuildContext dialogContext,String name,dynamic raw) async {
     final definition=_variableDefinition(raw);
     final valueController=TextEditingController(text:definition['initial']?.toString()??'');
-    String type=definition['type']?.toString()??'String';
+    final storedType=definition['type']?.toString()??'String';
+    String type=const {'String','int','double','bool'}.contains(storedType)?storedType:'String';
     final updated=await showDialog<Map<String,dynamic>>(
       context:dialogContext,
       builder:(subContext)=>StatefulBuilder(builder:(subCtx,setSubState)=>AlertDialog(
