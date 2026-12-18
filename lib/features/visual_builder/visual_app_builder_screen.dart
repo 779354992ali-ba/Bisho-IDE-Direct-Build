@@ -380,7 +380,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   void _addFromPalette(String kind,bool compact,{bool nestInSelection=false}){
     final parent=selected;
     final canNest=nestInSelection&&parent!=null&&
-        const {'column','row','container','card','listView','drawer'}.contains(parent.kind);
+        const {'column','row','container','card','listView','drawer','expanded','padding','center'}.contains(parent.kind);
     _snapshot();
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
@@ -401,7 +401,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     // The active editor tree is the write model. Resolve by stable id after
     // snapshot synchronization, then persist the same tree into its page.
     final parent=_findNodeById(parentId);
-    if(parent==null||!const {'column','row','container','card','listView','drawer'}.contains(parent.kind))return;
+    if(parent==null||!const {'column','row','container','card','listView','drawer','expanded','padding','center'}.contains(parent.kind))return;
     const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
     final child=_addModel(kind,labels[kind]??'عنصر جديد');
     if(const {'column','row','container','listView','drawer'}.contains(kind)){child.height=kind=='container'?112:kind=='drawer'?160:64;}
