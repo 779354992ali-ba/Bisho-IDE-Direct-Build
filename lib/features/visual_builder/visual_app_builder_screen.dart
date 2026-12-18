@@ -540,6 +540,20 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   String _flutterAlignment(String value)=>switch(value){'start'=>'AlignmentDirectional.centerStart','center'=>'AlignmentDirectional.center','end'=>'AlignmentDirectional.centerEnd',_=>'AlignmentDirectional.center'};
 
+  bool _hasUnsafeVisualDisposeBlock(List<Map<String,dynamic>> blocks) {
+    for(final block in blocks) {
+      if(block['type']!='callFunction')return true;
+      final children=(block['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      if(_hasUnsafeVisualDisposeBlock(children))return true;
+      final branches=(block['elseIf'] as List?)?.whereType<Map>()??const <Map>[];
+      for(final branch in branches){
+        final nested=(branch['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+        if(_hasUnsafeVisualDisposeBlock(nested))return true;
+      }
+    }
+    return false;
+  }
+
   VisualBlockCompileResult _compileVisualBlockTree(
     List<Map<String,dynamic>> blocks, {
     required Set<int> validScreenIds,
@@ -694,6 +708,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           validNodeIds:validNodeIds,
           validVariableNames:variables.map((item)=>item.name).toSet(),
         );
+        if(eventName=='onDispose'&&_hasUnsafeVisualDisposeBlock(_visualBlocks(node,eventName))){
+          blockDiagnostics.add('حدث onDispose يقبل استدعاءات دوال التنظيف المتزامنة فقط.');
+        }
         blockImports.addAll(compiled.imports);
         for(final diagnostic in compiled.diagnostics){
           blockDiagnostics.add('العنصر ${node.text.isEmpty?node.kind:node.text} · $eventName: $diagnostic');
@@ -725,6 +742,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final initVisualIsAsync=initVisualCompilations.any((result)=>result.isAsync&&result.code.trim().isNotEmpty);
       final initVisualRunner=initVisualCode.isEmpty?'':'WidgetsBinding.instance.addPostFrameCallback((_) { if (!mounted) return; () ${initVisualIsAsync?'async ':''}{\n      $initVisualCode\n    }(); });';
       final disposeCode=_walkNodes(page.nodes).map((node)=>node.events['onDispose']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
+      final disposeVisualCompilations=_walkNodes(page.nodes).map((node)=>_compileVisualBlockTree(
+        _visualBlocks(node,'onDispose'),
+        validScreenIds:validScreenIds,
+        validNodeIds:validNodeIds,
+        validVariableNames:variables.map((item)=>item.name).toSet(),
+      )).toList();
+      final disposeVisualCode=disposeVisualCompilations.map((result)=>result.code).where((code)=>code.trim().isNotEmpty).join('\n    ');
       final drawerNodes=page.nodes.where((n)=>n.kind=='drawer').toList();
       if(drawerNodes.length>1)throw ArgumentError('كل شاشة تدعم قائمة جانبية واحدة فقط.');
       final drawerCode=drawerNodes.isEmpty?'':'drawer: ${_flutterNode(drawerNodes.first)}';
@@ -761,6 +785,7 @@ $variableDeclarations
   }
   @override void dispose() {
     $disposeCode
+    $disposeVisualCode
     $audioCleanup
     super.dispose();
   }
@@ -3843,9 +3868,9 @@ class MainActivity : ComponentActivity() {
         onEditingComplete:()=>_editingEventKey=null,
         onFieldSubmitted:(_)=>_editingEventKey=null,
       ),
-      if(_activeEventName=='onPressed'||_activeEventName=='onChanged'||_activeEventName=='onInit') ...[
+      if(_activeEventName=='onPressed'||_activeEventName=='onChanged'||_activeEventName=='onInit'||_activeEventName=='onDispose') ...[
       const SizedBox(height:12),
-      Text(_activeEventName=='onInit'?'كتل بدء الشاشة — تعمل بعد ظهور الواجهة':'كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:const TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+      Text(_activeEventName=='onInit'?'كتل بدء الشاشة — تعمل بعد ظهور الواجهة':_activeEventName=='onDispose'?'تنظيف الشاشة — استخدم استدعاءات دوال متزامنة فقط':'كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:const TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
       Wrap(spacing:7,runSpacing:7,children:[
         _draggableBlockTool('showMessage', OutlinedButton.icon(onPressed:()=>addBlock('showMessage'),icon:const Icon(Icons.message_outlined,size:16),label:const Text('رسالة'))),
