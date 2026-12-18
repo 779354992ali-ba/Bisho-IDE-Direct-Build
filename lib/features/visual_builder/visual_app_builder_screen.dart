@@ -947,7 +947,7 @@ class MainActivity : ComponentActivity() {
       if (!const {
         // These are the only event types currently emitted by the Flutter code generator.
         'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal',
-        'callFunction', 'setVariable', 'ifElse', 'for', 'while',
+        'callFunction', 'setVariable', 'navigate', 'ifElse', 'for', 'while',
         'forEach', 'loop', 'await', 'tryCatch', 'break', 'continue',
       }.contains(type)) {
         return 'كتلة "$type" محفوظة من تصميم قديم أو غير مدعومة بعد؛ لم نحذفها، لكن أوقفنا التصدير حتى لا يُفقد منطقها بصمت.';
@@ -956,7 +956,7 @@ class MainActivity : ComponentActivity() {
         return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
       }
       if (eventName == 'onDispose' &&
-          const {'await', 'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal'}.contains(type)) {
+          const {'await', 'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal', 'navigate'}.contains(type)) {
         return 'العمليات غير المتزامنة وعرض الرسائل أو فتح الروابط غير مسموحة أثناء إغلاق الشاشة.';
       }
       if (type == 'ifElse' &&
@@ -990,6 +990,12 @@ class MainActivity : ComponentActivity() {
       if (type == 'setVariable' &&
           !_isValidVisualIdentifier(inputs['name']?.toString())) {
         return 'اسم المتغير غير صالح؛ استخدم أحرفاً إنجليزية وأرقاماً وشرطة سفلية.';
+      }
+      if (type == 'navigate') {
+        final destinationId=int.tryParse(inputs['pageId']?.toString()??'');
+        if(destinationId==null||!_exportPages().any((page)=>page.id==destinationId)) {
+          return 'كتلة التنقل تشير إلى شاشة غير موجودة؛ اختر شاشة محفوظة في المشروع.';
+        }
       }
       if (type == 'setVariable' &&
           (inputs['expression']?.toString().trim().isEmpty ?? true)) {
@@ -1501,6 +1507,14 @@ class MainActivity : ComponentActivity() {
         inputs['key']=key.trim();
         inputs['fallback']=fallback;
         break;
+      case 'navigate':
+        final destination=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('اختيار الشاشة للانتقال'),
+          children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+        ));
+        if(!mounted||destination==null)return null;
+        inputs['pageId']=destination;
+        break;
       case 'setVariable':
         final name=await ask('اسم المتغير','counter','اسم المتغير');
         if(!mounted||name==null||name.trim().isEmpty)return null;
@@ -1579,7 +1593,7 @@ class MainActivity : ComponentActivity() {
     final type=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
       title:const Text('إضافة كتلة منطقية'),
       children:const [
-        ('showMessage','عرض رسالة'),('showDialog','عرض مربع حوار'),('openUrl','فتح رابط'),('saveLocal','حفظ محلي'),('readLocal','قراءة محلية'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
+        ('showMessage','عرض رسالة'),('showDialog','عرض مربع حوار'),('openUrl','فتح رابط'),('navigate','الانتقال إلى شاشة'),('saveLocal','حفظ محلي'),('readLocal','قراءة محلية'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
       ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
     ));
     if(!mounted||type==null)return;
@@ -1639,6 +1653,14 @@ class MainActivity : ComponentActivity() {
         updated['name']=name.trim();
         updated['key']=key.trim();
         updated['fallback']=fallback;
+        break;
+      case 'navigate':
+        final destination=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('اختيار الشاشة للانتقال'),
+          children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+        ));
+        if(!mounted||destination==null)return;
+        updated['pageId']=destination;
         break;
       case 'setVariable':
         final name=await ask('اسم المتغير','name','counter');
@@ -1754,6 +1776,7 @@ class MainActivity : ComponentActivity() {
             'showMessage'=>'رسالة: ${inputs['message']??''}',
             'showDialog'=>'مربع حوار: ${inputs['title']??''}',
             'openUrl'=>'فتح رابط: ${inputs['url']??''}',
+            'navigate'=>'انتقال إلى: ${pages.where((page)=>page.id==int.tryParse(inputs['pageId']?.toString()??'')).map((page)=>page.title).join()}',
             'saveLocal'=>'حفظ محلي: ${inputs['key']??''}',
             'readLocal'=>'قراءة محلية: ${inputs['name']??''}',
             'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
@@ -1871,6 +1894,10 @@ class MainActivity : ComponentActivity() {
           break;
         case 'showDialog':
           out.writeln("${indent}await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text('${_dEsc(inputs['title']?.toString()??'تنبيه')}'), content: Text('${_dEsc(inputs['message']?.toString()??'')}'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text('${_dEsc(inputs['buttonLabel']?.toString()??'موافق')}'))]));");
+          break;
+        case 'navigate':
+          final destinationId=int.parse(inputs['pageId'].toString());
+          out.writeln("${indent}await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VisualScreen$destinationId()));");
           break;
         case 'openUrl':
           out.writeln('${indent}{');
