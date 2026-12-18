@@ -252,6 +252,38 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final value=_previewVariable(name)==true;
     return value==node.visibleWhen;
   }
+
+  dynamic _coerceVariableInitial(String type,String raw) {
+    if(type=='int')return int.tryParse(raw)??0;
+    if(type=='double')return double.tryParse(raw)??0.0;
+    if(type=='bool')return raw.toLowerCase()=='true';
+    return raw;
+  }
+  Future<Map<String,dynamic>?> _editVariable(BuildContext dialogContext,String name,dynamic raw) async {
+    final definition=_variableDefinition(raw);
+    final valueController=TextEditingController(text:definition['initial']?.toString()??'');
+    String type=definition['type']?.toString()??'String';
+    final updated=await showDialog<Map<String,dynamic>>(
+      context:dialogContext,
+      builder:(subContext)=>StatefulBuilder(builder:(subCtx,setSubState)=>AlertDialog(
+        title:Text('تعديل المتغير $name'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          Text(name,style:const TextStyle(fontWeight:FontWeight.w700)),
+          DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'النوع'),items:const [
+            DropdownMenuItem(value:'String',child:Text('String · نص')),
+            DropdownMenuItem(value:'int',child:Text('int · عدد صحيح')),
+            DropdownMenuItem(value:'double',child:Text('double · عدد عشري')),
+            DropdownMenuItem(value:'bool',child:Text('bool · منطقي')),
+          ],onChanged:(value)=>setSubState(()=>type=value??'String')),
+          TextField(controller:valueController,decoration:InputDecoration(labelText:'القيمة الابتدائية',hintText:type=='bool'?'true / false':type=='String'?'اكتب قيمة نصية':'0')),
+        ]),
+        actions:[TextButton(onPressed:()=>Navigator.pop(subContext),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(subContext,{'type':type,'initial':_coerceVariableInitial(type,valueController.text.trim())}),child:const Text('حفظ'))],
+      )),
+    );
+    valueController.dispose();
+    return updated;
+  }
+
   Future<void> _manageVariables() async {
     final draft=Map<String,dynamic>.from(_activeVariables);
     final result=await showDialog<Map<String,dynamic>>(
@@ -269,7 +301,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
                 dense:true,
                 title:Text(entry.key),
                 subtitle:Text('${definition['type']} · ${definition['initial']}'),
-                trailing:IconButton(tooltip:'حذف المتغير ${entry.key}',icon:const Icon(Icons.delete_outline,color:Colors.redAccent),onPressed:()=>setDialogState(()=>draft.remove(entry.key))),
+                trailing:Wrap(spacing:0,children:[
+                  IconButton(tooltip:'تعديل المتغير ${entry.key}',icon:const Icon(Icons.edit_outlined,color:cyan),onPressed:() async {final updated=await _editVariable(ctx,entry.key,entry.value);if(updated!=null)setDialogState(()=>draft[entry.key]=updated);}),
+                  IconButton(tooltip:'حذف المتغير ${entry.key}',icon:const Icon(Icons.delete_outline,color:Colors.redAccent),onPressed:()=>setDialogState(()=>draft.remove(entry.key))),
+                ]),
               );
             }).toList())),
           FilledButton.icon(
