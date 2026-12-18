@@ -1346,7 +1346,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(exported, isNotNull);
-    expect(exported!.source, contains(r"قيمة \'مهمة\' \\$price\nالسطر الثاني"));
+    expect(exported!.source, contains(r"قيمة \'مهمة\' \$price\nالسطر الثاني"));
     expect(exported!.source, isNot(contains(r"قيمة 'مهمة' \$price")));
     expect(tester.takeException(), isNull);
   });
