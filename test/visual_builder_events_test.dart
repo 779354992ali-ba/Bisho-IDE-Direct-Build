@@ -1914,7 +1914,7 @@ void main() {
 
     final savedWidgets=jsonDecode(prefs.getString('bisho_visual_builder_widgets')!) as List;
     final widget=savedWidgets.first as Map<String,dynamic>;
-    expect(widget['variables'],contains('headline'));
+    expect(widget['variables'],containsPair('headline',containsPair('type','String')));
     await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('عنوان مرتبط'));
