@@ -276,7 +276,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _flutterNode(_Node n){
     final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
     final dynamicText="(_visualState['visual_text_${n.id}'] ?? '$t').toString()";
-    final dynamicColor="(_visualState['visual_color_${n.id}'] as int? ?? $c)";
+    final dynamicColor="(_visualState['visual_color_${n.id}'] as int? ?? 0x${n.color.toRadixString(16).padLeft(8,'0').toUpperCase()})";
     final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
     final navItems=n.text.split('|').asMap().entries.map((entry){
       final page=entry.key<pages.length?pages[entry.key]:null;
@@ -1107,6 +1107,10 @@ class MainActivity : ComponentActivity() {
         return 'الحفظ المحلي يحتاج مفتاحاً وقيمة.';
       }
       if (type == 'readLocal' &&
+          !_isValidVisualIdentifier(inputs['name']?.toString())) {
+        return 'اسم المتغير غير صالح أو محجوز في Dart؛ استخدم اسماً فريداً صالحاً.';
+      }
+      if (type == 'readLocal' &&
           (!_isValidVisualIdentifier(inputs['name']?.toString()) ||
            (inputs['key']?.toString().trim().isEmpty ?? true) ||
            (inputs['fallback']?.toString().trim().isEmpty ?? true))) {
@@ -1148,7 +1152,7 @@ class MainActivity : ComponentActivity() {
         if (RegExp(
           r'\b(?:_visualIndex|_visualUri|_visualPrefs|_visualLoopGuard_[A-Za-z0-9_]*)\b',
         ).hasMatch(loopExpressions)) {
-          return 'تعبيرات حلقة For لا يمكنها استخدام أسماء داخلية محجوزة للمولّد.';
+          return 'متغير حلقة For غير صالح: لا تستخدم أسماء داخلية محجوزة للمولّد.';
         }
         final declaration = RegExp(
           r'^\s*(?:(?:late\s+)?(?:final|const)\s+(?:(?:var|dynamic|[A-Za-z_][A-Za-z0-9_]*(?:\s*<[^;=]+>)?(?:\?)?)\s+)?|(?:var|dynamic|[A-Za-z_][A-Za-z0-9_]*(?:\s*<[^;=]+>)?(?:\?)?)\s+)([A-Za-z_][A-Za-z0-9_]*)\s*=',
@@ -1673,7 +1677,8 @@ class MainActivity : ComponentActivity() {
     if(raw is String)return raw.trim().isNotEmpty;
     if(raw is! Map)return false;
     final condition=Map<String,dynamic>.from(raw);
-    switch(condition['kind']) {
+    final kind=condition['kind']??condition['type'];
+    switch(kind) {
       case 'literal':
         return condition['value'] is bool;
       case 'expression':
@@ -1694,7 +1699,8 @@ class MainActivity : ComponentActivity() {
   String _visualConditionExpression(dynamic raw) {
     if(raw is! Map)return raw?.toString()??'false';
     final condition=Map<String,dynamic>.from(raw);
-    switch(condition['kind']){
+    final kind=condition['kind']??condition['type'];
+    switch(kind){
       case 'literal':return condition['value']==true?'true':'false';
       case 'compare':return '(${condition['left']??'0'} ${condition['operator']??'=='} ${condition['right']??'0'})';
       case 'logical':return '(${condition['left']??'false'} ${condition['operator']=='||'?'||':'&&'} ${condition['right']??'false'})';
@@ -2058,6 +2064,8 @@ class MainActivity : ComponentActivity() {
           final type=block['type']?.toString()??'unknown';
           final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
           final title=switch(type){
+            'setText'=>'تغيير نص عنصر: ${inputs['expression']??''}',
+            'setColor'=>'تغيير لون عنصر: ${inputs['expression']??''}',
             'showMessage'=>'رسالة: ${inputs['message']??''}',
             'showDialog'=>'مربع حوار: ${inputs['title']??''}',
             'openUrl'=>'فتح رابط: ${inputs['url']??''}',
@@ -2147,7 +2155,8 @@ class MainActivity : ComponentActivity() {
       title:const Text('الأحداث والبرمجة المرئية',style:TextStyle(color:cyan,fontSize:12,fontWeight:FontWeight.w800)),
       children:[
         DropdownButton<String>(
-          isExpanded:true,value:activeEvent,dropdownColor:panel,
+          key:ValueKey('visual_event_selector_${node.id}'),
+          isExpanded:true,value:activeEvent,
           style:const TextStyle(color:Colors.white,fontSize:11),
           items:[
             if(node.kind=='button')const DropdownMenuItem(value:'onPressed',child:Text('عند الضغط onPressed')),
