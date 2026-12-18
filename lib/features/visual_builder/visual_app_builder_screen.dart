@@ -1915,18 +1915,22 @@ class MainActivity : ComponentActivity() {
           out.writeln('$indent}');
           break;
         case 'for':
-          out.writeln("${indent}for (${inputs['initializer']??'var i = 0'}; ${inputs['condition']??'false'}; ${inputs['update']??'i++'}) {");
-          out.write(_flutterEventStatements(children,indent:'$indent  '));
-          out.writeln('$indent}');
-          break;
         case 'while':
-          out.writeln("${indent}while (${_visualConditionExpression(inputs['condition'])}) {");
-          out.write(_flutterEventStatements(children,indent:'$indent  '));
-          out.writeln('$indent}');
-          break;
         case 'forEach':
-          out.writeln("${indent}for (final ${inputs['item']??'item'} in (${inputs['iterable']??'const []'})) {");
-          out.write(_flutterEventStatements(children,indent:'$indent  '));
+          final guardSuffix=(block['id']?.toString()??'loop').replaceAll(RegExp(r'[^A-Za-z0-9_]'),'_');
+          final guardName='_visualLoopGuard_$guardSuffix';
+          out.writeln('${indent}{');
+          out.writeln('${indent}  var $guardName = 0;');
+          if(type=='for') {
+            out.writeln("${indent}  for (${inputs['initializer']??'var i = 0'}; ${inputs['condition']??'false'}; ${inputs['update']??'i++'}) {");
+          } else if(type=='while') {
+            out.writeln("${indent}  while (${_visualConditionExpression(inputs['condition'])}) {");
+          } else {
+            out.writeln("${indent}  for (final ${inputs['item']??'item'} in (${inputs['iterable']??'const []'})) {");
+          }
+          out.writeln("${indent}    if (++$guardName > 10000) { debugPrint('Visual loop safety limit reached'); break; }");
+          out.write(_flutterEventStatements(children,indent:'$indent    '));
+          out.writeln('${indent}  }');
           out.writeln('$indent}');
           break;
         case 'loop':
