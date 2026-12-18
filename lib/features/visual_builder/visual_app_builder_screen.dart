@@ -33,10 +33,11 @@ class _Node {
   int? actionTargetPageId;
   String? textVariable;
   String? visibleVariable;
+  String? controlVariable;
   bool visibleWhen=true;
   Map<String,List<Map<String,dynamic>>> events;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,events:_copyVisualEvents(events))..actionTargetPageId=actionTargetPageId..textVariable=textVariable..visibleVariable=visibleVariable..visibleWhen=visibleWhen;
-  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId,'textVariable':textVariable,'visibleVariable':visibleVariable,'visibleWhen':visibleWhen,'events':events};
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,events:_copyVisualEvents(events))..actionTargetPageId=actionTargetPageId..textVariable=textVariable..visibleVariable=visibleVariable..controlVariable=controlVariable..visibleWhen=visibleWhen;
+  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId,'textVariable':textVariable,'visibleVariable':visibleVariable,'controlVariable':controlVariable,'visibleWhen':visibleWhen,'events':events};
   factory _Node.fromJson(Map<String,dynamic> value)=>_Node(
     (value['id'] as num?)?.toInt()??0,
     value['kind']?.toString()??'text',
@@ -52,7 +53,7 @@ class _Node {
     alignment:value['alignment']?.toString()??'stretch',
     fontFamily:value['fontFamily']?.toString()??'Cairo',
     events:_decodeVisualEvents(value['events']),
-  )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt()..textVariable=value['textVariable']?.toString()..visibleVariable=value['visibleVariable']?.toString()..visibleWhen=value['visibleWhen'] is bool?value['visibleWhen'] as bool:true;
+  )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt()..textVariable=value['textVariable']?.toString()..visibleVariable=value['visibleVariable']?.toString()..controlVariable=value['controlVariable']?.toString()..visibleWhen=value['visibleWhen'] is bool?value['visibleWhen'] as bool:true;
 }
 
 Map<String,List<Map<String,dynamic>>> _copyVisualEvents(Map<String,List<Map<String,dynamic>>> source) {
@@ -415,7 +416,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _add(String kind){
     _snapshot();
-    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':''};
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','switch':'مفتاح تشغيل'};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
     setState(() { nodes.add(n); selectedId=n.id; });
   }
@@ -506,6 +507,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       for(final node in page.nodes) {
         if(node.textVariable!=null)variables.putIfAbsent(node.textVariable!,()=>{'type':'String','initial':''});
         if(node.visibleVariable!=null)variables.putIfAbsent(node.visibleVariable!,()=>{'type':'bool','initial':true});
+        if(node.controlVariable!=null)variables.putIfAbsent(node.controlVariable!,()=>{'type':'bool','initial':false});
         for(final blocks in node.events.values) {
           for(final name in _collectVisualVariables(blocks))variables.putIfAbsent(name,()=>{'type':'dynamic','initial':null});
         }
@@ -1158,7 +1160,7 @@ class MainActivity : ComponentActivity() {
         if(!nodeIds.add(node.id)) {
           issues.add('يوجد عنصر بمعرف مكرر داخل الشاشة "${page.title}".');
         }
-        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer'}.contains(node.kind)) {
+        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer','switch'}.contains(node.kind)) {
           issues.add('العنصر "${node.text}" يستخدم نوعاً غير مدعوم.');
         }
         if(const {'heading','text','button','card','input'}.contains(node.kind)&&node.text.trim().isEmpty) {
@@ -1170,6 +1172,13 @@ class MainActivity : ComponentActivity() {
         if(node.actionTargetPageId!=null&&!validPageIds.contains(node.actionTargetPageId)) {
           issues.add('يوجد زر في "${page.title}" يشير إلى شاشة غير موجودة.');
         }
+        if(node.controlVariable!=null) {
+          final definition=page.variables[node.controlVariable];
+          if(definition==null)issues.add('مفتاح التشغيل يشير إلى متغير غير موجود: ${node.controlVariable}.');
+          else if(_variableDefinition(definition)['type']!='bool')issues.add('مفتاح التشغيل يتطلب متغيراً من النوع bool.');
+          if(node.kind!='switch')issues.add('متغير التحكم لا يستخدم إلا مع عنصر مفتاح التشغيل.');
+        }
+        if(node.kind=='switch'&&node.controlVariable==null)issues.add('اربط عنصر مفتاح التشغيل بمتغير bool.');
         if(node.textVariable!=null) {
           final definition=page.variables[node.textVariable];
           if(definition==null)issues.add('العنصر "${node.text}" مرتبط بمتغير نصي غير موجود: ${node.textVariable}.');
@@ -1734,7 +1743,7 @@ class MainActivity : ComponentActivity() {
     const items=<(String,IconData,String)>[
       ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
-      ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
+      ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),('switch',Icons.toggle_on_outlined,'مفتاح'),
     ];
     if(horizontal){
       return _panel(
