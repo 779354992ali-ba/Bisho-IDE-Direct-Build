@@ -3130,6 +3130,7 @@ class MainActivity : ComponentActivity() {
           SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'compare'),child:const Text('مقارنة قيمتين')),
           SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'logical'),child:const Text('شرط منطقي AND / OR')),
           SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'literal'),child:const Text('شرط مباشر true / false')),
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'expression'),child:const Text('تعبير منطقي مباشر')),
         ],
       ));
       if(!mounted||conditionType==null)return;
@@ -3156,13 +3157,17 @@ class MainActivity : ComponentActivity() {
         final right=await _requestText(title:'الشرط الثاني',initialValue:'hasPermission',label:'تعبير Dart منطقي',confirmLabel:'إضافة الشرط');
         if(!mounted||right==null||right.isEmpty)return;
         condition={'id':'${block['id']}-condition','type':'logical','inputs':{'left':left,'operator':operator,'right':right}};
-      }else{
+      }else if(conditionType=='literal'){
         final value=await showDialog<bool>(context:context,builder:(ctx)=>SimpleDialog(
           title:const Text('قيمة الشرط'),
           children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,true),child:const Text('صحيح · true')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,false),child:const Text('خطأ · false'))],
         ));
         if(!mounted||value==null)return;
         condition={'id':'${block['id']}-condition','type':'literal','inputs':{'value':value}};
+      }else{
+        final expression=await _requestText(title:'التعبير المنطقي',initialValue:'isLoggedIn && hasPermission',label:'تعبير Dart يُرجع bool',confirmLabel:'إضافة الشرط');
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        condition={'id':'${block['id']}-condition','type':'condition','inputs':{'expression':expression}};
       }
       final message=await _requestText(title:'إجراء عند تحقق الشرط',initialValue:'الشرط تحقق',label:'رسالة فرع If',confirmLabel:'التالي');
       if(!mounted||message==null)return;
@@ -3373,6 +3378,40 @@ class MainActivity : ComponentActivity() {
         if(!mounted||value==null)return;
         inputs['name']=name;inputs['expression']=value;
         break;
+      case 'for':
+        final initializer=await ask('تعديل تهيئة For','تعريف المتغير','initializer',fallback:'var i = 0');
+        if(!mounted||initializer==null||initializer.trim().isEmpty)return;
+        final condition=await ask('تعديل شرط For','شرط الاستمرار','condition',fallback:'i < 10');
+        if(!mounted||condition==null||condition.trim().isEmpty)return;
+        final update=await ask('تعديل تحديث For','تعبير التحديث','update',fallback:'i++');
+        if(!mounted||update==null||update.trim().isEmpty)return;
+        inputs['initializer']=initializer;inputs['condition']=condition;inputs['update']=update;
+        break;
+      case 'while':
+        final condition=await ask('تعديل شرط While','تعبير منطقي','condition',fallback:'isRunning');
+        if(!mounted||condition==null||condition.trim().isEmpty)return;
+        inputs['condition']=condition;
+        break;
+      case 'forEach':
+        final item=await ask('تعديل متغير ForEach','اسم العنصر','item',fallback:'item');
+        if(!mounted||item==null||item.trim().isEmpty)return;
+        final iterable=await ask('تعديل قائمة ForEach','تعبير Iterable','iterable',fallback:'items');
+        if(!mounted||iterable==null||iterable.trim().isEmpty)return;
+        inputs['item']=item.trim();inputs['iterable']=iterable;
+        break;
+      case 'tryCatch':
+        final errorName=await ask('تعديل متغير الخطأ','اسم المتغير','errorVariable',fallback:'error');
+        if(!mounted||errorName==null||errorName.trim().isEmpty)return;
+        inputs['errorVariable']=errorName.trim();
+        break;
+      case 'await':
+        final expression=await ask('تعديل تعبير Await','تعبير قابل للانتظار','expression',fallback:'Future<void>.value()');
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        inputs['expression']=expression;
+        break;
+      case 'break':
+      case 'continue':
+        return;
       case 'httpRequest':
         final url=await ask('تعديل طلب HTTP','رابط API','url',fallback:'https://example.com/api');
         if(!mounted||url==null||url.isEmpty)return;
