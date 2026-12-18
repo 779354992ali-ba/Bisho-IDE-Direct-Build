@@ -635,7 +635,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             final condition=inputs['condition'];
             final rawExpression=inputs['expression']?.toString().trim()??'';
             if(condition==null&&rawExpression.isEmpty)diagnostics.add('كتلة If تحتاج شرطاً صالحاً.');
-            final expression=condition is Map?conditionExpression(Map<String,dynamic>.from(condition)):rawExpression.isEmpty?'false':rawExpression;
+            final expression=condition is Map?conditionExpression(Map<String,dynamic>.from(condition)):condition?.toString().trim().isNotEmpty==true?condition.toString().trim():rawExpression.isEmpty?'false':rawExpression;
             output.add('if ($expression) {');
             visit(children,depth);
             for(final rawBranch in list(block['elseIf'],'Else If')) {
