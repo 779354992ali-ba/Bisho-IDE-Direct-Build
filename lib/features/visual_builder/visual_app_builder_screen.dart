@@ -417,7 +417,7 @@ $screenCode
         child='<label style={{${common},display:"flex",alignItems:"center",gap:10,color:"$color"}}><input type="checkbox" defaultChecked={${n.checked}} />{${text}}</label>';
         break;
       case 'slider':
-        child='<input type="range" min="0" max="100" defaultValue={${Math.round(n.value*100)}} style={{${common},accentColor:"$background"}} />';
+        child='<input type="range" min="0" max="100" defaultValue={${(n.value*100).round()}} style={{${common},accentColor:"$background"}} />';
         break;
       case 'dropdown':
         final options=jsonEncode(n.text.split('|'));
