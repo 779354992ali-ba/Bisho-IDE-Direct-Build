@@ -473,4 +473,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('URL and local storage events generate required imports and dependencies', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    Future<void> addBlock(String label) async {
+      final add = find.byKey(const ValueKey('visual_event_add_block'));
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await addBlock('فتح رابط');
+    await tester.enterText(find.byType(TextFormField).last, 'https://example.com/help');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await addBlock('حفظ محلي');
+    await tester.enterText(find.byType(TextFormField).last, 'profile_name');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, "'Ali'");
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await addBlock('قراءة محلية');
+    await tester.enterText(find.byType(TextFormField).last, 'storedName');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'profile_name');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, "'Guest'");
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byTooltip('توليد الكود'));
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('launchUrl(_visualUri'));
+    expect(exported!.source, contains('SharedPreferences.getInstance()'));
+    expect(exported!.source, contains("_visualPrefs.setString('profile_name'"));
+    expect(exported!.source, contains("storedName = _visualPrefs.getString('profile_name')"));
+    expect(exported!.files['pubspec.yaml'], contains('shared_preferences:'));
+    expect(exported!.files['pubspec.yaml'], contains('url_launcher:'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
