@@ -963,6 +963,8 @@ void main() {
     final cases = <(String, String, String)>[
       ('forEach', 'item', 'class'),
       ('tryCatch', 'errorVariable', 'context'),
+      ('forEach', 'item', '_visualLoopGuard_invalid_forEach'),
+      ('tryCatch', 'errorVariable', '_visualIndex'),
     ];
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
