@@ -2100,11 +2100,11 @@ class MainActivity : ComponentActivity() {
           }
           return Card(color:const Color(0xFF1E2B40),margin:EdgeInsetsDirectional.only(start:depth*8.0,top:3,bottom:3),child:Padding(padding:const EdgeInsets.all(7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Row(children:[
-              Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w600))),
-              IconButton(tooltip:'تحرير الكتلة',onPressed:()=>_editVisualEventBlock(block),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
-              IconButton(tooltip:'تحريك الكتلة للأعلى',onPressed:()=>_moveVisualEventBlock(blocks,i,-1),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:17)),
-              IconButton(tooltip:'تحريك الكتلة للأسفل',onPressed:()=>_moveVisualEventBlock(blocks,i,1),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:17)),
-              IconButton(tooltip:'حذف الكتلة',onPressed:(){_snapshot();blocks.removeAt(i);_syncActivePage();setState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:17)),
+              Expanded(child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w600))),
+              IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'تحرير الكتلة',onPressed:()=>_editVisualEventBlock(block),icon:const Icon(Icons.edit_outlined,color:cyan,size:15)),
+              IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'تحريك الكتلة للأعلى',onPressed:()=>_moveVisualEventBlock(blocks,i,-1),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:16)),
+              IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'تحريك الكتلة للأسفل',onPressed:()=>_moveVisualEventBlock(blocks,i,1),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:16)),
+              IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'حذف الكتلة',onPressed:(){_snapshot();blocks.removeAt(i);_syncActivePage();setState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:16)),
             ]),
             if(inputs['condition']!=null)Text('الشرط: ${inputs['condition']}',style:const TextStyle(color:Colors.white54,fontSize:9)),
             ...nested,
@@ -2122,7 +2122,9 @@ class MainActivity : ComponentActivity() {
     final activeEvent=availableEvents.contains(_activeVisualEventName)
         ? _activeVisualEventName
         : availableEvents.first;
-    return ExpansionTile(
+    return Material(
+      color:Colors.transparent,
+      child:ExpansionTile(
       key:ValueKey('visual_events_${node.id}'),
       initiallyExpanded:true,
       tilePadding:EdgeInsets.zero,
@@ -2149,7 +2151,7 @@ class MainActivity : ComponentActivity() {
         )),
         _nestedEventList(node,activeEvent,_eventBlocks(node,activeEvent),depth:0),
       ],
-    );
+    ));
   }
 
   String _flutterEventStatements(List<Map<String,dynamic>> blocks,{String indent='      '}) {
