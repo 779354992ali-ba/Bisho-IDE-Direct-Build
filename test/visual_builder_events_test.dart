@@ -422,6 +422,6 @@ void main() {
     expect(exported, isNull);
     expect(find.textContaining('محفوظة من تصميم قديم'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });;
+  });
 
 }
