@@ -195,4 +195,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('declared state variables are updated through setState in visual events', (tester) async {
+    await _openEvents(tester);
+
+    await tester.tap(find.text('المتغيرات والحالة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('متغير جديد'));
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'counter');
+    await tester.tap(find.text('int'));
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, '0');
+    await tester.tap(find.text('إنشاء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('متغير').last);
+    await tester.tap(find.text('متغير').last);
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'counter');
+    await _enterVisualValue(tester, '3');
+
+    await _openCodePreview(tester);
+    expect(find.textContaining('int counter = 0;'), findsOneWidget);
+    expect(find.textContaining('setState(() { counter = 3; });'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
