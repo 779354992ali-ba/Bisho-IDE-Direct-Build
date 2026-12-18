@@ -1490,7 +1490,7 @@ class MainActivity : ComponentActivity() {
     setState((){});
   }
 
-  Future<void> _addElseIfBranch(_Node node,String eventName,Map<String,dynamic> parent) async {
+  Future<void> _addElseIfBranch(Map<String,dynamic> parent) async {
     final condition=await _configureVisualCondition();
     if(!mounted||condition==null)return;
     _snapshot();
@@ -1549,7 +1549,7 @@ class MainActivity : ComponentActivity() {
                 IconButton(tooltip:'إضافة داخل Else',onPressed:()=>_addVisualEventBlock(node,eventName,into:elseBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
               ]));
               nested.add(_nestedEventList(node,eventName,elseBlocks,depth:depth+1));
-              nested.add(TextButton.icon(onPressed:()=>_addElseIfBranch(node,eventName,block),icon:const Icon(Icons.alt_route,size:15),label:const Text('إضافة Else If')));
+              nested.add(TextButton.icon(onPressed:()=>_addElseIfBranch(block),icon:const Icon(Icons.alt_route,size:15),label:const Text('إضافة Else If')));
             }
             if(type=='tryCatch'){
               final catchBlocks=_mutableEventList(block,'catchBlocks');
