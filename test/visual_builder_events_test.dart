@@ -39,6 +39,14 @@ void main() {
     await _enterVisualValue(tester, 'i < 3');
     await _enterVisualValue(tester, 'i++');
 
+    final addNestedCondition = find.byTooltip('إضافة شرط متداخل');
+    await tester.ensureVisible(addNestedCondition);
+    await tester.tap(addNestedCondition);
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'i > 0');
+    await _enterVisualValue(tester, 'تكرار متداخل');
+    await _enterVisualValue(tester, '');
+
     final addBreak = find.byTooltip('إضافة Break داخل الحلقة');
     await tester.ensureVisible(addBreak);
     await tester.tap(addBreak);
@@ -62,6 +70,8 @@ void main() {
     expect(find.textContaining('for (var i = 0; i < 3; i++)'), findsOneWidget);
     expect(find.textContaining('break;'), findsOneWidget);
     expect(find.textContaining('continue;'), findsOneWidget);
+    expect(find.textContaining('if (i > 0)'), findsOneWidget);
+    expect(find.textContaining('تكرار متداخل'), findsOneWidget);
     expect(find.textContaining('while (isRunning)'), findsOneWidget);
     expect(find.textContaining('for (final product in (products))'), findsOneWidget);
     expect(tester.takeException(), isNull);
