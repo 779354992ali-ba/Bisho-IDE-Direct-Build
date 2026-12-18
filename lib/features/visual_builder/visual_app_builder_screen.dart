@@ -3469,14 +3469,35 @@ class MainActivity : ComponentActivity() {
     blocks[index]={...original,'inputs':inputs};
     setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
   }
+  Future<void> _addVisualElseIfBranch(_Node node,int blockIndex,{String eventName='onPressed'}) async {
+    final expression=await _requestText(title:'شرط فرع Else If',initialValue:'isAdmin',label:'تعبير Dart يُرجع bool',confirmLabel:'إضافة الفرع');
+    if(!mounted||expression==null||expression.trim().isEmpty)return;
+    final blocks=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=blocks.length)return;
+    final root=Map<String,dynamic>.from(blocks[blockIndex]);
+    final branches=(root['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    branches.add({
+      'id':'elseif-${root['id']}-${DateTime.now().microsecondsSinceEpoch}',
+      'condition':{'id':'condition-${root['id']}-${branches.length}','type':'condition','inputs':{'expression':expression}},
+      'children':<Map<String,dynamic>>[],
+    });
+    root['elseIf']=branches;
+    _snapshot();
+    blocks[blockIndex]=root;
+    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    _syncActivePage();
+    setState((){});
+  }
+
   Future<void> _appendNestedMessageBlock(
     _Node node,
     int blockIndex, {
     String eventName='onPressed',
     String branch='children',
+    int branchIndex=0,
   }) async {
     final message=await _requestText(
-      title:branch=='else'?'إضافة إجراء لفرع لا':'إضافة إجراء داخل الكتلة',
+      title:branch=='else'?'إضافة إجراء لفرع لا':branch=='catch'?'إضافة إجراء لمعالجة الخطأ':branch=='elseIf'?'إضافة إجراء لفرع Else If':'إضافة إجراء داخل الكتلة',
       initialValue:'تم تنفيذ الإجراء',
       label:'نص الرسالة',
       confirmLabel:'إضافة الإجراء',
@@ -3486,22 +3507,22 @@ class MainActivity : ComponentActivity() {
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
-    final nestedKey=branch=='else'?'elseBlocks':'children';
-    final raw=branch=='else'?inputs['elseBlocks']:root['children'];
-    final nested=raw is List
-      ? raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
-      : <Map<String,dynamic>>[];
-    nested.add({
-      'id':'nested-${root['id']}-${DateTime.now().microsecondsSinceEpoch}',
-      'type':'showMessage',
-      'inputs':{'message':message},
-    });
-    if(branch=='else'){
-      inputs[nestedKey]=nested;
-      root['inputs']=inputs;
-    }else{
-      root[nestedKey]=nested;
-    }
+    final branches=(root['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    Map<String,dynamic>? selectedBranch;
+    dynamic raw;
+    if(branch=='else'){raw=inputs['elseBlocks'];}
+    else if(branch=='catch'){raw=root['catchBlocks'];}
+    else if(branch=='elseIf'){
+      if(branchIndex<0||branchIndex>=branches.length)return;
+      selectedBranch=branches[branchIndex];
+      raw=selectedBranch['children'];
+    }else{raw=root['children'];}
+    final nested=raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():<Map<String,dynamic>>[];
+    nested.add({'id':'nested-${root['id']}-${DateTime.now().microsecondsSinceEpoch}','type':'showMessage','inputs':{'message':message}});
+    if(branch=='else'){inputs['elseBlocks']=nested;root['inputs']=inputs;}
+    else if(branch=='elseIf'){selectedBranch!['children']=nested;branches[branchIndex]=selectedBranch;root['elseIf']=branches;}
+    else if(branch=='catch'){root['catchBlocks']=nested;}
+    else{root['children']=nested;}
     _snapshot();
     blocks[blockIndex]=root;
     node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
