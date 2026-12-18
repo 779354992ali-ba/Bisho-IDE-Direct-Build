@@ -989,6 +989,7 @@ class MainActivity : ComponentActivity() {
         if(type=='setColor'&&(expression.length!=10||!expression.startsWith('0x')||int.tryParse(expression.substring(2),radix:16)==null)){
           return 'لون العنصر يجب أن يكون بصيغة ARGB مثل 0xFF2563EB.';
         }
+      }
       if (type == 'openUrl') {
         final parsedUrl = Uri.tryParse(inputs['url']?.toString() ?? '');
         if (parsedUrl == null || !const {'http','https'}.contains(parsedUrl.scheme) || parsedUrl.host.isEmpty) {
