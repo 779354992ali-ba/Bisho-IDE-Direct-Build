@@ -343,14 +343,15 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Divider(color:Colors.white12),
       const Text('ربط البيانات والظهور',style:TextStyle(color:cyan,fontSize:11,fontWeight:FontWeight.w800)),
-      DropdownButtonFormField<String>(
-        value:textVariables.contains(node.textVariable)?node.textVariable!:'',
-        isExpanded:true,
-        dropdownColor:panel,
-        decoration:const InputDecoration(labelText:'مصدر النص',isDense:true),
-        items:[const DropdownMenuItem(value:'',child:Text('نص ثابت')),for(final name in textVariables)DropdownMenuItem(value:name,child:Text(name))],
-        onChanged:(value){_snapshot();setState(()=>node.textVariable=value==null||value.isEmpty?null:value);},
-      ),
+      if(const {'heading','text','button','card','input'}.contains(node.kind))
+        DropdownButtonFormField<String>(
+          value:textVariables.contains(node.textVariable)?node.textVariable!:'',
+          isExpanded:true,
+          dropdownColor:panel,
+          decoration:const InputDecoration(labelText:'مصدر النص',isDense:true),
+          items:[const DropdownMenuItem(value:'',child:Text('نص ثابت')),for(final name in textVariables)DropdownMenuItem(value:name,child:Text(name))],
+          onChanged:(value){_snapshot();setState(()=>node.textVariable=value==null||value.isEmpty?null:value);},
+        ),
       DropdownButtonFormField<String>(
         value:booleanVariables.contains(node.visibleVariable)?node.visibleVariable!:'',
         isExpanded:true,
@@ -628,7 +629,7 @@ $screenCode
 <body>$screens<script>
  const visualState={};
  function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}
- function setVisualVar(page,name,value){visualState[page]=visualState[page]||{};visualState[page][name]=value;document.querySelectorAll('[data-bind-text="'+name+'"][data-page-id="'+page+'"]').forEach(e=>e.textContent=value);document.querySelectorAll('[data-visible-var="'+name+'"][data-page-id="'+page+'"]').forEach(e=>e.hidden=((value==='true'||value===true)!==(e.dataset.visibleWhen==='true')))}
+ function setVisualVar(page,name,value){visualState[page]=visualState[page]||{};visualState[page][name]=value;document.querySelectorAll('[data-bind-text="'+name+'"][data-page-id="'+page+'"]').forEach(e=>e.textContent=value);document.querySelectorAll('[data-bind-input="'+name+'"][data-page-id="'+page+'"]').forEach(e=>{if(e!==document.activeElement)e.value=value});document.querySelectorAll('[data-visible-var="'+name+'"][data-page-id="'+page+'"]').forEach(e=>e.hidden=((value==='true'||value===true)!==(e.dataset.visibleWhen==='true')))}
  </script></body></html>''';
   }
   String _reactNode(_Node n,{List<_BuilderPage>? exportPages,Map<String,dynamic>? variables,int pageId=0}){
