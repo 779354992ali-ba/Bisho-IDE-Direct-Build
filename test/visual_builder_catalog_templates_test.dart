@@ -44,10 +44,9 @@ void main() {
     final showcase = VisualTemplateCatalog.byKey('component_showcase');
     expect(showcase, isNotNull);
     final kinds = showcase!.elements.map((item) => item.kind).toSet();
-    expect(kinds, containsAll([
-      'outlined_button', 'text_area', 'search', 'checkbox', 'switch',
-      'slider', 'dropdown', 'avatar', 'progress', 'badge', 'list_tile',
-    ]));
+    expect(kinds, containsAll(
+      VisualComponentCatalog.definitions.map((definition) => definition.kind),
+    ));
   });
 
   testWidgets('component showcase is visible and editable in the visual designer', (tester) async {
