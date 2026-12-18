@@ -2046,8 +2046,10 @@ class MainActivity : ComponentActivity() {
           final name=inputs['name']?.toString()??'savedValue';
           out.writeln('${indent}{');
           out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
-          out.writeln("${indent}  this.$name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
-          out.writeln("${indent}  _visualState['$name'] = this.$name;");
+          out.writeln("${indent}  if (mounted) setState(() {");
+          out.writeln("${indent}    this.$name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
+          out.writeln("${indent}    _visualState['$name'] = this.$name;");
+          out.writeln("${indent}  });");
           out.writeln('${indent}}');
           break;
         case 'setVariable':
