@@ -1503,4 +1503,30 @@ void main() {
   });
 
 
+  testWidgets('visual event identifiers must be unique across nodes', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"تعارض أحداث","target":0,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","nodes":[{"id":11,"kind":"button","text":"الأول","events":{"onPressed":[{"id":"shared-event","type":"showMessage","inputs":{"message":"الأول"}}]}},{"id":12,"kind":"button","text":"الثاني","events":{"onPressed":[{"id":"shared-event","type":"showMessage","inputs":{"message":"الثاني"}}]}}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('معرّف كتلة الحدث "shared-event" مكرر'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
 }
