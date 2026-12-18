@@ -514,7 +514,7 @@ button,input{font:inherit}img{display:block}
   String _swiftCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
-      final inputState=page.nodes.where((n)=>n.kind=='input').map((n)=>'    @State private var input${n.id} = ""').join('\n');
+      final inputState=page.nodes.where((n)=>const {'input','text_area','search'}.contains(n.kind)).map((n)=>'    @State private var input${n.id} = ""').join('\n');
       final body=page.nodes.map((n){
         final t=_swiftEsc(n.text), color=_hex(n.color), bg=_hex(n.background);
         final font=_swiftEsc(n.fontFamily);
@@ -539,6 +539,39 @@ button,input{font:inherit}img{display:block}
             break;
           case 'input':
             element='TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)';
+            break;
+          case 'outlined_button':
+            element='Button("$t") {}.buttonStyle(.bordered).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color"))';
+            break;
+          case 'text_area':
+            element='TextEditor(text: \\$input${n.id}).frame(minHeight: 90).overlay(RoundedRectangle(cornerRadius: ${n.radius}).stroke(Color(hex: "$bg")))';
+            break;
+          case 'search':
+            element='TextField("$t", text: \\$input${n.id}).textFieldStyle(.roundedBorder)';
+            break;
+          case 'checkbox':
+          case 'switch':
+            element='Toggle("$t", isOn: .constant(${n.checked}))';
+            break;
+          case 'slider':
+            element='Slider(value: .constant(${n.value.clamp(0.0,1.0)}), in: 0...1)';
+            break;
+          case 'dropdown':
+            final options=n.text.split('|').map(_swiftEsc).toList();
+            final first=options.isEmpty?'':options.first;
+            element='Menu("$first") { ${options.map((option)=>'Button("$option") {}').join(' ')} }';
+            break;
+          case 'avatar':
+            element='AsyncImage(url: URL(string: "$t")) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }.frame(width: ${n.size*2}, height: ${n.size*2}).clipShape(Circle())';
+            break;
+          case 'progress':
+            element='ProgressView(value: ${n.value.clamp(0.0,1.0)}).tint(Color(hex: "$bg"))';
+            break;
+          case 'badge':
+            element='Text("$t").font(.custom("$font", size: ${n.size})).padding(.horizontal, 12).padding(.vertical, 5).background(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(Capsule())';
+            break;
+          case 'list_tile':
+            element='Label("$t", systemImage: "tag").foregroundColor(Color(hex: "$color"))';
             break;
           case 'divider':
             element='Divider()';
