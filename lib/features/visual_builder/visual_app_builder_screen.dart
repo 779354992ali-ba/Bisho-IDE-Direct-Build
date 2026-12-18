@@ -3423,6 +3423,10 @@ class MainActivity : ComponentActivity() {
   );
 
   Widget _eventEditor(_Node node)=>StatefulBuilder(
+    // Recreate the editor state when its block list changes. The event editor
+    // is hosted in a modal route; relying only on the parent StateSetter can
+    // leave controls for newly committed branches stale in that route.
+    key:ValueKey('event-editor-${node.id}-$_activeEventName-${_visualBlocks(_findNodeById(node.id)??node,_activeEventName).length}'),
     builder:(context,refresh){
       // The bottom sheet may outlive the node instance captured when it opened.
       // Resolve the latest node by its stable id whenever the editor rebuilds.
