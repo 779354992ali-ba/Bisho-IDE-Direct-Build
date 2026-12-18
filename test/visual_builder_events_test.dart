@@ -1989,4 +1989,16 @@ void main() {
     expect(tester.takeException(),isNull);
   });
 
+
+  testWidgets('custom component library safely ignores corrupted saved JSON', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_widgets':'{"broken":true}',
+    });
+    await openBuilder(tester,onExport: (_) {});
+    await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('لا توجد مكونات صالحة محفوظة'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
 }
