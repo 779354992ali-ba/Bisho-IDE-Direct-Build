@@ -3406,6 +3406,70 @@ class MainActivity : ComponentActivity() {
         if(!mounted||value==null)return;
         inputs['name']=name;inputs['expression']=value;inputs['state']=variables.any((item)=>item.name==name);
         break;
+      case 'ifElse':
+        final currentCondition=Map<String,dynamic>.from((inputs['condition'] as Map?)??const {});
+        final currentConditionInputs=Map<String,dynamic>.from((currentCondition['inputs'] as Map?)??const {});
+        final initialCondition=currentConditionInputs['expression']?.toString()??'true';
+        final conditionExpression=await _requestText(title:'تعديل شرط If',initialValue:initialCondition,label:'تعبير Dart يُرجع bool',confirmLabel:'حفظ الشرط');
+        if(!mounted||conditionExpression==null||conditionExpression.trim().isEmpty)return;
+        inputs['condition']={'id':currentCondition['id']??'condition-${original['id']}','type':'condition','inputs':{'expression':conditionExpression}};
+        break;
+      case 'loop':
+        final rawCount=await ask('تعديل عدد التكرارات','عدد صحيح من 0 إلى 10000','count',fallback:'3');
+        if(!mounted||rawCount==null)return;
+        final count=int.tryParse(rawCount);
+        if(count==null||count<0||count>10000){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل عدداً بين 0 و10000.')));return;}
+        inputs['count']=count;
+        break;
+      case 'navigate':
+        final pageId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('انتقال إلى شاشة'),children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList()));
+        if(!mounted||pageId==null)return;
+        inputs['screenId']=pageId;
+        break;
+      case 'setText':
+      case 'setColor':
+        final targets=_walkNodes(nodes).toList();
+        if(targets.isEmpty)return;
+        final targetId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('اختر العنصر المستهدف'),children:targets.map((target)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,target.id),child:Text(target.text.isEmpty?target.kind:target.text))).toList()));
+        if(!mounted||targetId==null)return;
+        inputs['targetNodeId']=targetId;
+        if(type=='setText'){
+          final value=await ask('تعديل نص العنصر','النص الجديد','text',fallback:'نص جديد');
+          if(!mounted||value==null)return;
+          inputs['text']=value;
+        }else{
+          final property=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('نوع اللون'),children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'background'),child:const Text('لون الخلفية')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'text'),child:const Text('لون النص'))]));
+          if(!mounted||property==null)return;
+          final color=await ask('تعديل اللون','HEX مثل #2563EB','color',fallback:'#2563EB');
+          if(!mounted||color==null)return;
+          inputs['property']=property;inputs['color']=color;
+        }
+        break;
+      case 'firebaseSignIn':
+        final inputNodes=_walkNodes(nodes).where((item)=>item.kind=='input').toList();
+        if(inputNodes.length<2){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أضف حقلي إدخال للبريد وكلمة المرور أولاً.')));return;}
+        final emailNodeId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('اختر حقل البريد الإلكتروني'),children:inputNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList()));
+        if(!mounted||emailNodeId==null)return;
+        final passwordNodes=inputNodes.where((item)=>item.id!=emailNodeId).toList();
+        final passwordNodeId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('اختر حقل كلمة المرور'),children:passwordNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList()));
+        if(!mounted||passwordNodeId==null)return;
+        inputs['emailNodeId']=emailNodeId;inputs['passwordNodeId']=passwordNodeId;
+        break;
+      case 'saveLocal':
+      case 'readLocal':
+        final key=await ask('تعديل مفتاح التخزين','مفتاح التخزين','key',fallback:'user_value');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        inputs['key']=key;
+        if(type=='saveLocal'){
+          final value=await ask('تعديل قيمة التخزين','القيمة النصية','value',fallback:'hello');
+          if(!mounted||value==null)return;
+          inputs['value']=value;
+        }else{
+          final variable=await ask('تعديل متغير القراءة','اسم المتغير','variable',fallback:'savedValue');
+          if(!mounted||variable==null||variable.trim().isEmpty)return;
+          inputs['variable']=variable;
+        }
+        break;
       case 'for':
         final initializer=await ask('تعديل تهيئة For','تعريف المتغير','initializer',fallback:'var i = 0');
         if(!mounted||initializer==null||initializer.trim().isEmpty)return;
