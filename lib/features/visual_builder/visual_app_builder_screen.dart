@@ -1147,6 +1147,16 @@ class MainActivity : ComponentActivity() {
 
   List<Map<String,dynamic>> _eventBlocks(_Node node,String eventName)=>node.events.putIfAbsent(eventName,()=> <Map<String,dynamic>>[]);
 
+  List<Map<String,dynamic>> _mutableEventList(Map<String,dynamic> owner,String key) {
+    final raw=owner[key];
+    if(raw is List<Map<String,dynamic>>)return raw;
+    final converted=raw is List
+        ? raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
+        : <Map<String,dynamic>>[];
+    owner[key]=converted;
+    return converted;
+  }
+
   Future<Map<String,dynamic>?> _configureVisualEventBlock(String type) async {
     final inputs=<String,dynamic>{};
     Future<String?> ask(String title,String initial,String label)=>_requestText(title:title,initialValue:initial,label:label,confirmLabel:'متابعة');
@@ -1244,7 +1254,7 @@ class MainActivity : ComponentActivity() {
   }
 
   Future<void> _addElseIfBranch(_Node node,String eventName,Map<String,dynamic> parent) async {
-    final condition=await _requestText(title:'شرط Else If',initialValue:'hasPermission','تعبير منطقي Dart',confirmLabel:'إضافة الفرع');
+    final condition=await _requestText(title:'شرط Else If',initialValue:'hasPermission',label:'تعبير منطقي Dart',confirmLabel:'إضافة الفرع');
     if(!mounted||condition==null||condition.trim().isEmpty)return;
     _snapshot();
     final branches=(parent['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
@@ -1275,7 +1285,7 @@ class MainActivity : ComponentActivity() {
             'callFunction'=>'دالة: ${inputs['expression']??''}',
             _=>type,
           };
-          final children=(block['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+          final children=_mutableEventList(block,'children');
           final nested=<Widget>[];
           if(const {'ifElse','for','while','forEach','loop','tryCatch'}.contains(type)){
             nested.add(Row(children:[
@@ -1284,17 +1294,17 @@ class MainActivity : ComponentActivity() {
             ]));
             nested.add(_nestedEventList(node,eventName,children,depth:depth+1));
             if(type=='ifElse'){
-              final elseIf=(block['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+              final elseIf=_mutableEventList(block,'elseIf');
               for(var branchIndex=0;branchIndex<elseIf.length;branchIndex++){
                 final branch=elseIf[branchIndex];
-                final branchChildren=(branch['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+                final branchChildren=_mutableEventList(branch,'children');
                 nested.add(Row(children:[
                   Expanded(child:Text('Else If: ${branch['condition']}',style:const TextStyle(color:Colors.orangeAccent,fontSize:10))),
                   IconButton(tooltip:'إضافة داخل Else If',onPressed:()=>_addVisualEventBlock(node,eventName,into:branchChildren),icon:const Icon(Icons.add,color:cyan,size:17)),
                 ]));
                 nested.add(_nestedEventList(node,eventName,branchChildren,depth:depth+1));
               }
-              final elseBlocks=(block['elseBlocks'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+              final elseBlocks=_mutableEventList(block,'elseBlocks');
               nested.add(Row(children:[
                 const Expanded(child:Text('Else · وإلا',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
                 IconButton(tooltip:'إضافة داخل Else',onPressed:()=>_addVisualEventBlock(node,eventName,into:elseBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
@@ -1303,7 +1313,7 @@ class MainActivity : ComponentActivity() {
               nested.add(TextButton.icon(onPressed:()=>_addElseIfBranch(node,eventName,block),icon:const Icon(Icons.alt_route,size:15),label:const Text('إضافة Else If')));
             }
             if(type=='tryCatch'){
-              final catchBlocks=(block['catchBlocks'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+              final catchBlocks=_mutableEventList(block,'catchBlocks');
               nested.add(Row(children:[
                 const Expanded(child:Text('Catch · عند الخطأ',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
                 IconButton(tooltip:'إضافة داخل Catch',onPressed:()=>_addVisualEventBlock(node,eventName,into:catchBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
@@ -1384,7 +1394,7 @@ class MainActivity : ComponentActivity() {
             final branchChildren=(branch['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
             out.write(_flutterEventStatements(branchChildren,indent:'$indent  '));
           }
-          final elseBlocks=(inputs['elseBlocks'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+          final elseBlocks=_mutableEventList(block,'elseBlocks');
           if(elseBlocks.isNotEmpty){
             out.writeln('$indent} else {');
             out.write(_flutterEventStatements(elseBlocks,indent:'$indent  '));
@@ -1421,7 +1431,7 @@ class MainActivity : ComponentActivity() {
           out.writeln('${indent}try {');
           out.write(_flutterEventStatements(children,indent:'$indent  '));
           out.writeln("${indent}} catch (${inputs['errorVariable']??'error'}) {");
-          final catchBlocks=(block['catchBlocks'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+          final catchBlocks=_mutableEventList(block,'catchBlocks');
           out.write(_flutterEventStatements(catchBlocks,indent:'$indent  '));
           out.writeln('$indent}');
           break;
