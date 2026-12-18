@@ -82,7 +82,21 @@ Map<String,List<Map<String,dynamic>>> _cloneVisualEventsWithFreshIds(
 }
 
 Map<String,List<Map<String,dynamic>>> _decodeVisualEvents(dynamic raw) {
-  if(raw is! Map)return <String,List<Map<String,dynamic>>>{};
+  if(raw==null)return <String,List<Map<String,dynamic>>>{};
+  if(raw is! Map) {
+    // Preserve a malformed events container instead of silently dropping all
+    // callbacks from a legacy draft. Validation will block export until fixed.
+    return <String,List<Map<String,dynamic>>>{
+      'onInvalidLegacyEvents': <Map<String,dynamic>>[
+        {
+          'id':'legacy-invalid-events-map',
+          'type':'__invalid_legacy_event__',
+          'inputs':<String,dynamic>{},
+          'legacyValue':raw,
+        },
+      ],
+    };
+  }
   final result=<String,List<Map<String,dynamic>>>{};
   for(final entry in raw.entries){
     final rawBlocks = entry.value is List ? entry.value as List : <dynamic>[entry.value];
