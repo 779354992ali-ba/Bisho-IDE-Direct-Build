@@ -1764,4 +1764,118 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('variable manager creates typed variables and persists component bindings', (tester) async {
+    await openBuilder(tester, onExport: (_) {});
+    await tester.tap(find.byKey(const ValueKey('visual_builder_variables')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة متغير'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'displayName');
+    await tester.enterText(find.byType(TextField).last, 'بشير');
+    await tester.tap(find.text('إضافة').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ المتغيرات'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('مرحباً بك 👋'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مصدر النص'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('displayName').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+
+    final prefs=await SharedPreferences.getInstance();
+    final saved=jsonDecode(prefs.getString('bisho_visual_builder_draft')!) as Map<String,dynamic>;
+    final page=(saved['pages'] as List).first as Map<String,dynamic>;
+    final variables=page['variables'] as Map<String,dynamic>;
+    final savedNodes=page['nodes'] as List;
+    final heading=savedNodes.first as Map<String,dynamic>;
+    expect(variables['displayName'],containsPair('type','String'));
+    expect(variables['displayName'],containsPair('initial','بشير'));
+    expect(heading['textVariable'],'displayName');
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('boolean switch preview controls visibility and all six targets export variable bindings', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft='{"title":"متغيرات","target":0,"devicePreset":1,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","variables":{"displayName":{"type":"String","initial":"سارة"},"showDetails":{"type":"bool","initial":true}},"nodes":[{"id":1,"kind":"heading","text":"اسم العميل","textVariable":"displayName"},{"id":2,"kind":"text","text":"تفاصيل تظهر عند التفعيل","visibleVariable":"showDetails"},{"id":3,"kind":"switch","text":"إظهار التفاصيل","controlVariable":"showDetails"},{"id":4,"kind":"input","text":"اكتب الاسم","textVariable":"displayName"}]}]}';
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft',draft);
+    VisualBuilderExport? exported;
+    await openBuilder(tester,onExport:(value)=>exported=value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تفاصيل تظهر عند التفعيل'),findsOneWidget);
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    expect(find.text('تفاصيل تظهر عند التفعيل'),findsNothing);
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    expect(find.text('تفاصيل تظهر عند التفعيل'),findsOneWidget);
+
+    const targets=<int,String>{0:'Flutter',1:'HTML / CSS',2:'React',3:'Vue 3',4:'SwiftUI',5:'Jetpack Compose'};
+    for(final entry in targets.entries){
+      await tester.tap(find.byKey(const ValueKey('visual_builder_target')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(entry.value).last);
+      await tester.pumpAndSettle();
+      exported=null;
+      await tester.tap(find.byTooltip('توليد الكود'));
+      await tester.pumpAndSettle();
+      expect(exported,isNotNull,reason:'${entry.value} export should preserve variables');
+      switch(entry.key){
+        case 0:
+          expect(exported!.source,contains("String displayName = 'سارة';"));
+          expect(exported!.source,contains('SwitchListTile'));
+          expect(exported!.source,contains('this.displayName.toString()'));
+          break;
+        case 1:
+          expect(exported!.source,contains('data-bind-text="displayName"'));
+          expect(exported!.source,contains('setVisualVar'));
+          break;
+        case 2:
+          expect(exported!.source,contains('visualVars[1]?.displayName'));
+          expect(exported!.source,contains('setVisualVar'));
+          break;
+        case 3:
+          expect(exported!.source,contains('visualVars[1].displayName'));
+          expect(exported!.source,contains('v-model'));
+          break;
+        case 4:
+          expect(exported!.source,contains('@State private var displayName: String = "سارة"'));
+          expect(exported!.source,contains('Toggle("إظهار التفاصيل", isOn: $showDetails)'));
+          break;
+        case 5:
+          expect(exported!.source,contains('visual_1_displayName'));
+          expect(exported!.source,contains('Switch(checked = visual_1_showDetails'));
+          break;
+      }
+    }
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('component library inserts styled search and pricing components', (tester) async {
+    await openBuilder(tester,onExport: (_) {});
+    await tester.tap(find.byKey(const ValueKey('visual_builder_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مكوّن: شريط البحث'));
+    await tester.pumpAndSettle();
+    expect(find.text('ابحث عما تريد'),findsOneWidget);
+    expect(find.text('اكتب كلمة البحث هنا'),findsOneWidget);
+    expect(find.text('بحث'),findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مكوّن: بطاقة الأسعار'));
+    await tester.pumpAndSettle();
+    expect(find.text('الخطة الاحترافية'),findsOneWidget);
+    expect(find.text('99 ر.س / شهرياً'),findsOneWidget);
+    expect(find.text('اشترك الآن'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
 }
