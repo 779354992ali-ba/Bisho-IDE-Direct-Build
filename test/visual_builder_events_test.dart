@@ -1088,4 +1088,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('duplicate page identifiers block visual export', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"شاشات متكررة","target":0,"devicePreset":1,"activePageId":1,"nextPageId":3,"nodes":[{"id":1,"kind":"button","text":"تشغيل"}],"pages":[{"id":1,"title":"الرئيسية","nodes":[{"id":1,"kind":"button","text":"تشغيل"}]},{"id":1,"title":"نسخة مكررة","nodes":[]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('معرّف الشاشة 1 مكرر'), findsOneWidget);
+    expect(prefs.getString('bisho_visual_builder_draft'), contains('نسخة مكررة'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('duplicate node identifiers block visual event export', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"عناصر متكررة","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"show-1","type":"showMessage","inputs":{"message":"اختبار"}}]}},{"id":1,"kind":"text","text":"هدف"}],"pages":[{"id":1,"title":"عناصر متكررة","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"show-1","type":"showMessage","inputs":{"message":"اختبار"}}]}},{"id":1,"kind":"text","text":"هدف"}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('معرّف العنصر 1 مكرر'), findsOneWidget);
+    expect(prefs.getString('bisho_visual_builder_draft'), contains('عناصر متكررة'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
