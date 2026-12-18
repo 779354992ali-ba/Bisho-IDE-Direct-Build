@@ -1854,7 +1854,7 @@ void main() {
           break;
         case 4:
           expect(exported!.source,contains('@State private var displayName: String = "سارة"'));
-          expect(exported!.source,contains('Toggle("إظهار التفاصيل", isOn: $showDetails)'));
+          expect(exported!.source,contains('Toggle("إظهار التفاصيل", isOn: \$showDetails)'));
           break;
         case 5:
           expect(exported!.source,contains('visual_1_displayName'));
