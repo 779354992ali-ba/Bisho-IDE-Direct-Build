@@ -3469,6 +3469,43 @@ class MainActivity : ComponentActivity() {
     blocks[index]={...original,'inputs':inputs};
     setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
   }
+  Future<void> _appendNestedLoopControl(_Node node,int blockIndex,String type,{String eventName='onPressed'}) async {
+    if(type!='break'&&type!='continue')return;
+    final blocks=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=blocks.length)return;
+    final root=Map<String,dynamic>.from(blocks[blockIndex]);
+    final children=(root['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    children.add({'id':'nested-${root['id']}-${type}-${DateTime.now().microsecondsSinceEpoch}','type':type,'inputs':<String,dynamic>{}});
+    root['children']=children;
+    _snapshot();
+    blocks[blockIndex]=root;
+    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    _syncActivePage();
+    setState((){});
+  }
+
+  Future<void> _appendNestedIfElseBlock(_Node node,int blockIndex,{String eventName='onPressed'}) async {
+    final expression=await _requestText(title:'شرط متداخل',initialValue:'isReady',label:'تعبير Dart يُرجع bool',confirmLabel:'التالي');
+    if(!mounted||expression==null||expression.trim().isEmpty)return;
+    final yesMessage=await _requestText(title:'إجراء فرع نعم',initialValue:'تم تحقق الشرط المتداخل',label:'رسالة فرع If',confirmLabel:'التالي');
+    if(!mounted||yesMessage==null)return;
+    final noMessage=await _requestText(title:'إجراء فرع لا',initialValue:'',label:'اتركه فارغاً إذا لا تريد Else',confirmLabel:'إضافة الشرط');
+    if(!mounted||noMessage==null)return;
+    final blocks=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=blocks.length)return;
+    final root=Map<String,dynamic>.from(blocks[blockIndex]);
+    final nested={'id':'nested-${root['id']}-if-${DateTime.now().microsecondsSinceEpoch}','type':'ifElse','inputs':{'condition':{'id':'nested-condition','type':'condition','inputs':{'expression':expression}}},'children':[{'id':'nested-yes','type':'showMessage','inputs':{'message':yesMessage}}]};
+    if(noMessage.trim().isNotEmpty)(nested['inputs'] as Map<String,dynamic>)['elseBlocks']=[{'id':'nested-no','type':'showMessage','inputs':{'message':noMessage}}];
+    final children=(root['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    children.add(nested);
+    root['children']=children;
+    _snapshot();
+    blocks[blockIndex]=root;
+    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    _syncActivePage();
+    setState((){});
+  }
+
   Future<void> _addVisualElseIfBranch(_Node node,int blockIndex,{String eventName='onPressed'}) async {
     final expression=await _requestText(title:'شرط فرع Else If',initialValue:'isAdmin',label:'تعبير Dart يُرجع bool',confirmLabel:'إضافة الفرع');
     if(!mounted||expression==null||expression.trim().isEmpty)return;
@@ -3934,6 +3971,9 @@ class MainActivity : ComponentActivity() {
                       IconButton(tooltip:'إضافة إجراء إلى Catch',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
                     ] else if(type=='loop'||type=='for'||type=='while'||type=='forEach') ...[
                       IconButton(tooltip:'إضافة إجراء داخل التكرار',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة شرط متداخل',onPressed:()=>_appendNestedIfElseBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.call_split,color:cyan,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة Break داخل الحلقة',onPressed:()=>_appendNestedLoopControl(editorNode,index,'break',eventName:_activeEventName),icon:const Icon(Icons.stop_circle_outlined,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة Continue داخل الحلقة',onPressed:()=>_appendNestedLoopControl(editorNode,index,'continue',eventName:_activeEventName),icon:const Icon(Icons.skip_next,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) ...[
                         IconButton(tooltip:'تعديل إجراء داخل التكرار',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
                         IconButton(tooltip:'حذف إجراء داخل التكرار',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
