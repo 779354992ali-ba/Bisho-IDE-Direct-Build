@@ -898,7 +898,9 @@ class MainActivity : ComponentActivity() {
   }
 
   Future<void> _export() async {
-    final eventError=_validateAllVisualEvents();\n    if(eventError!=null){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(eventError)));return;}\n    final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
+    final eventError=_validateAllVisualEvents();
+    if(eventError!=null){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(eventError)));return;}
+    final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
     final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
     final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
     final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
@@ -1499,7 +1501,8 @@ class MainActivity : ComponentActivity() {
     final blocks=node.events['onChanged']??const <Map<String,dynamic>>[];
     if(blocks.isEmpty)return 'null';
     final statements=_flutterEventStatements(blocks,indent:'      ');
-    return '(value) async { final Map<String,dynamic> _visualState = <String,dynamic>{};\\n$statements    }';
+    return '(value) async { final Map<String,dynamic> _visualState = <String,dynamic>{};\
+$statements    }';
   }
 
   String _flutterEventCallback(_Node node) {
@@ -1507,7 +1510,9 @@ class MainActivity : ComponentActivity() {
     final navigation=node.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()));';
     if(blocks.isEmpty)return node.actionTargetPageId==null?'() {}':'() { $navigation }';
     final statements=_flutterEventStatements(blocks,indent:'      ');
-    return '() async { final Map<String,dynamic> _visualState = <String,dynamic>{};\n$statements      $navigation\n    }';
+    return '() async { final Map<String,dynamic> _visualState = <String,dynamic>{};
+$statements      $navigation
+    }';
   }
 
   Widget _properties(){final n=selected;return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -1563,14 +1568,18 @@ class MainActivity : ComponentActivity() {
         ),
       );
       if(!mounted)return;
-      final normalized=recognized.replaceAll('\r\n','\n').replaceAll('\r','\n').trim();
+      final normalized=recognized.replaceAll('\r
+','
+').replaceAll('\r','
+').trim();
       if(normalized.isEmpty){
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content:Text('لم يعثر OCR على نص واضح. جرّب صورة أوضح وبإضاءة أفضل.')),
         );
         return;
       }
-      final lines=normalized.split('\n').map((line)=>line.trim()).where((line)=>line.isNotEmpty).toList();
+      final lines=normalized.split('
+').map((line)=>line.trim()).where((line)=>line.isNotEmpty).toList();
       _snapshot();
       setState((){
         nodes.clear();
