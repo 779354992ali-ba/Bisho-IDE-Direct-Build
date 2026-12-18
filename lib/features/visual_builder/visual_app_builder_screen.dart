@@ -59,9 +59,19 @@ Map<String,List<Map<String,dynamic>>> _decodeVisualEvents(dynamic raw) {
   if(raw is! Map)return <String,List<Map<String,dynamic>>>{};
   final result=<String,List<Map<String,dynamic>>>{};
   for(final entry in raw.entries){
-    if(entry.value is List){
-      result[entry.key.toString()]=(entry.value as List).whereType<Map>().map((block)=>Map<String,dynamic>.from(block)).toList();
-    }
+    final rawBlocks = entry.value is List ? entry.value as List : <dynamic>[entry.value];
+    result[entry.key.toString()] = rawBlocks.asMap().entries.map((item) {
+      final block = item.value;
+      if (block is Map) return Map<String, dynamic>.from(block);
+      // Keep malformed legacy entries visible to validation instead of silently
+      // discarding them while loading an older visual design.
+      return <String, dynamic>{
+        'id': 'legacy-invalid-${item.key}',
+        'type': '__invalid_legacy_event__',
+        'inputs': <String, dynamic>{},
+        'legacyValue': block,
+      };
+    }).toList();
   }
   return result;
 }
