@@ -865,7 +865,7 @@ class MainActivity : ComponentActivity() {
       final type=block['type']?.toString()??'';
       final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
       if((type=='break'||type=='continue')&&loopDepth==0)return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
-      if(eventName=='onDispose'&&type=='await')return 'لا يمكن استخدام Await داخل حدث إغلاق الشاشة.';
+      if(eventName=='onDispose'&&const {'await','showMessage'}.contains(type))return 'كتل الانتظار والرسائل غير مسموحة أثناء إغلاق الشاشة.';
       if(type=='ifElse'&&inputs['condition']==null)return 'كتلة If تحتاج شرطاً صالحاً.';
       if(type=='for'&&((inputs['condition']?.toString().trim().isEmpty??true)||(inputs['initializer']?.toString().trim().isEmpty??true)||(inputs['update']?.toString().trim().isEmpty??true)))return 'حلقة For تحتاج التهيئة والشرط والتحديث.';
       if(type=='while'&&inputs['condition']==null)return 'حلقة While تحتاج شرطاً صالحاً.';
@@ -1517,7 +1517,7 @@ class MainActivity : ComponentActivity() {
           out.writeln('$indent}');
           break;
         case 'while':
-          out.writeln("${indent}while (${inputs['condition']??'false'}) {");
+          out.writeln("${indent}while (${_visualConditionExpression(inputs['condition'])}) {");
           out.write(_flutterEventStatements(children,indent:'$indent  '));
           out.writeln('$indent}');
           break;
