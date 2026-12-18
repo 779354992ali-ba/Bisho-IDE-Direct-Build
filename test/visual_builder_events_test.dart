@@ -1653,4 +1653,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('malformed else-if children are preserved through save and block export', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"فرع بديل تالف","target":0,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","nodes":[{"id":11,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"if-else-if-malformed","type":"ifElse","inputs":{"condition":"true"},"children":[],"elseIf":[{"id":"branch-1","condition":"false","children":["legacy-else-if-child"]}],"elseBlocks":[]}]}}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('فروع منطقية غير سليمة'), findsOneWidget);
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+
+    final saved = jsonDecode(prefs.getString('bisho_visual_builder_draft')!) as Map<String, dynamic>;
+    final savedPages = saved['pages'] as List;
+    final savedNodes = (savedPages.first as Map<String, dynamic>)['nodes'] as List;
+    final savedEvents = (savedNodes.first as Map<String, dynamic>)['events'] as Map<String, dynamic>;
+    final rootEvent = (savedEvents['onPressed'] as List).first as Map<String, dynamic>;
+    final branches = rootEvent['elseIf'] as List;
+    final branch = branches.first as Map<String, dynamic>;
+    final preserved = (branch['children'] as List).first as Map<String, dynamic>;
+    expect(preserved['legacyValue'], 'legacy-else-if-child');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('duplicate event identifiers inside else-if children block export', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"تكرار داخل Else If","target":0,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","nodes":[{"id":11,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"same-event","type":"ifElse","inputs":{"condition":"true"},"children":[],"elseIf":[{"id":"branch-1","condition":"false","children":[{"id":"same-event","type":"showMessage","inputs":{"message":"تكرار"}}]}],"elseBlocks":[]}]}}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('معرّف كتلة الحدث "same-event" مكرر'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
