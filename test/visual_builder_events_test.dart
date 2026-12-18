@@ -1756,7 +1756,7 @@ void main() {
     await tester.tap(find.text('home').last);
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.home_rounded), findsOneWidget);
+    expect(find.textContaining('اختيار أيقونة · home'), findsOneWidget);
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
