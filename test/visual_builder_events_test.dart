@@ -2026,13 +2026,14 @@ void main() {
       'bisho_visual_builder_widgets':jsonEncode([
         {
           'name':'مجموعة مرتبطة',
-          'variables':{},
+          'variables':{'counter':{'type':'int','initial':0}},
           'nodes':[
             {
               'id':100,'kind':'button','text':'تحديث',
               'events':{
                 'onPressed':[
-                  {'id':'saved-event','type':'setText','inputs':{'targetId':101,'expression':"'النص المحدث'"}}
+                  {'id':'saved-event','type':'setText','inputs':{'targetId':101,'expression':"'النص المحدث'"}},
+                  {'id':'saved-variable-event','type':'setVariable','inputs':{'name':'counter','expression':'counter + 1'}}
                 ]
               }
             },
@@ -2052,6 +2053,8 @@ void main() {
 
     expect(exported,isNotNull);
     expect(exported!.source,contains("'النص المحدث'"));
+    expect(exported!.source,contains('int counter = 0;'));
+    expect(exported!.source,contains('this.counter = counter + 1'));
     expect(exported!.source,contains("_visualState['visual_text_"));
     expect(exported!.source,isNot(contains("_visualState['visual_text_101']")));
     expect(tester.takeException(),isNull);
