@@ -395,7 +395,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
     expect(exported!.source, contains("counter = 3;"));
-    expect(exported!.source, contains("_visualState['counter'] = counter;"));
+    expect(exported!.source, contains("_visualState['counter'] = this.counter;"));
     expect(exported!.source, contains('dynamic counter;'));
     expect(exported!.source, matches(RegExp(r'\n\s+dynamic counter;')));
     expect(exported!.source, contains('counter = 3;'));
@@ -983,7 +983,7 @@ void main() {
     expect(exported, isNotNull);
     expect(exported!.source, contains('dynamic value;'));
     expect(exported!.source, contains('this.value = 42;'));
-    expect(exported!.source, contains("_visualState['value'] = value;"));
+    expect(exported!.source, contains("_visualState['value'] = this.value;"));
     expect(tester.takeException(), isNull);
   });
 
