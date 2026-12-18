@@ -86,6 +86,35 @@ Map<String,List<Map<String,dynamic>>> _cloneVisualEventsWithFreshIds(
   return cloned;
 }
 
+Map<String,List<Map<String,dynamic>>> _remapVisualEventTargets(
+  Map<String,List<Map<String,dynamic>>> source,
+  Map<int,int> nodeIds,
+) {
+  final cloned=_cloneVisualEventsWithFreshIds(source);
+  void visit(dynamic rawBlocks) {
+    if(rawBlocks is! List)return;
+    for(final rawBlock in rawBlocks) {
+      if(rawBlock is! Map)continue;
+      final inputs=rawBlock['inputs'];
+      if(inputs is Map) {
+        final targetId=int.tryParse(inputs['targetId']?.toString()??'');
+        if(targetId!=null&&nodeIds.containsKey(targetId)) {
+          inputs['targetId']=nodeIds[targetId].toString();
+        }
+      }
+      visit(rawBlock['children']);
+      visit(rawBlock['elseBlocks']);
+      visit(rawBlock['catchBlocks']);
+      final branches=rawBlock['elseIf'];
+      if(branches is List)for(final branch in branches) {
+        if(branch is Map)visit(branch['children']);
+      }
+    }
+  }
+  for(final blocks in cloned.values)visit(blocks);
+  return cloned;
+}
+
 Map<String,List<Map<String,dynamic>>> _decodeVisualEvents(dynamic raw) {
   if(raw==null)return <String,List<Map<String,dynamic>>>{};
   if(raw is! Map) {
@@ -3127,6 +3156,8 @@ class MainActivity : ComponentActivity() {
     final rawVariables=choice['variables'];
     final componentVariables=rawVariables is Map?Map<String,dynamic>.from(rawVariables):<String,dynamic>{};
     _snapshot();
+    var nextNodeId=nextId;
+    final nodeIdRemap=<int,int>{for(final old in saved)old.id:nextNodeId++};
     final variableRemap=<String,String>{};
     for(final entry in componentVariables.entries){
       var destination=entry.key;
@@ -3143,12 +3174,13 @@ class MainActivity : ComponentActivity() {
         _activeVariables.putIfAbsent(destination,()=>entry.value);
         _previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{}).putIfAbsent(destination,()=>_variableInitial(destination));
       }
+      nextId=nextNodeId;
       for(final old in saved){
         final n=old.copy();
         n.textVariable=n.textVariable==null?null:variableRemap[n.textVariable];
         n.visibleVariable=n.visibleVariable==null?null:variableRemap[n.visibleVariable];
         n.controlVariable=n.controlVariable==null?null:variableRemap[n.controlVariable];
-        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_cloneVisualEventsWithFreshIds(n.events))
+        nodes.add(_Node(nodeIdRemap[old.id]!,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_remapVisualEventTargets(n.events,nodeIdRemap))
           ..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null)
           ..textVariable=n.textVariable
           ..visibleVariable=n.visibleVariable
