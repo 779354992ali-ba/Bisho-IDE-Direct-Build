@@ -2,6 +2,13 @@ name: Visual Designer Phase 1 + 2 Tests (No APK)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - work/visual-events-phase1
+    paths:
+      - lib/features/visual_builder/visual_app_builder_screen.dart
+      - test/visual_builder_events_test.dart
+      - .github/workflows/visual-events-phase1-tests.yml
 
 permissions:
   contents: read
