@@ -31,7 +31,7 @@ void main() {
     await tester.tap(find.text('متابعة'));
     await tester.pumpAndSettle();
 
-    expect(find.text('رسالة: تم تعديل الحدث'), findsOneWidget);
+    expect(find.text('رسالة: تم حفظ الحدث'), findsOneWidget);
     await tester.tap(find.byTooltip('تحرير الكتلة'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last, 'تم تعديل الحدث');
@@ -47,7 +47,7 @@ void main() {
 
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
-    expect(find.text('رسالة: تم حفظ الحدث'), findsOneWidget);
+    expect(find.text('رسالة: تم تعديل الحدث'), findsOneWidget);
 
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
