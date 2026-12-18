@@ -275,7 +275,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           variables.addAll(_collectVisualVariables(blocks));
         }
       }
-      final variableFields=variables.map((name)=>'  dynamic $name;').join('\\n');
+      final variableFields=variables.map((name)=>'  dynamic $name;').join('\n');
       final body=page.nodes.map((n)=>"      Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),").join('\n');
       final title=_dEsc(page.title);
       final initBody=page.nodes.map((node)=>_flutterEventStatements(node.events['onInit']??const <Map<String,dynamic>>[],indent:'      ')).join();
