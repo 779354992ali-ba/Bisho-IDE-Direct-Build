@@ -76,6 +76,20 @@ class VisualTemplateCatalog {
       VisualTemplateElement('divider', ''),
       VisualTemplateElement('nav', 'الرئيسية|بحث|حسابي'),
     ]),
+    VisualTemplateDefinition(key: 'component_showcase', title: 'معرض المكونات', screenTitle: 'معرض المكونات', description: 'صفحة تجريبية تعرض المكونات التفاعلية والإدخالات الجديدة.', elements: [
+      VisualTemplateElement('heading', 'معرض المكونات'),
+      VisualTemplateElement('outlined_button', 'زر بإطار'),
+      VisualTemplateElement('text_area', 'اكتب وصفاً تفصيلياً'),
+      VisualTemplateElement('search', 'ابحث هنا'),
+      VisualTemplateElement('checkbox', 'تفعيل الخيار'),
+      VisualTemplateElement('switch', 'تشغيل الإشعارات'),
+      VisualTemplateElement('slider', 'مستوى القيمة'),
+      VisualTemplateElement('dropdown', 'الخيار الأول|الخيار الثاني|الخيار الثالث'),
+      VisualTemplateElement('avatar', 'https://i.pravatar.cc/240'),
+      VisualTemplateElement('progress', 'التقدم'),
+      VisualTemplateElement('badge', 'جديد'),
+      VisualTemplateElement('list_tile', 'عنصر القائمة'),
+    ]),
   ];
 
   static VisualTemplateDefinition? byKey(String key) {
