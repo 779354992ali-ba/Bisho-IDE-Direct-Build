@@ -942,7 +942,7 @@ class MainActivity : ComponentActivity() {
       );
       if (!const {
         // These are the only event types currently emitted by the Flutter code generator.
-        'showMessage', 'callFunction', 'setVariable', 'ifElse', 'for', 'while',
+        'showMessage', 'showDialog', 'callFunction', 'setVariable', 'ifElse', 'for', 'while',
         'forEach', 'loop', 'await', 'tryCatch', 'break', 'continue',
       }.contains(type)) {
         return 'كتلة "$type" محفوظة من تصميم قديم أو غير مدعومة بعد؛ لم نحذفها، لكن أوقفنا التصدير حتى لا يُفقد منطقها بصمت.';
@@ -958,6 +958,12 @@ class MainActivity : ComponentActivity() {
           (inputs['condition'] == null ||
               _visualConditionExpression(inputs['condition']).trim().isEmpty)) {
         return 'كتلة If تحتاج شرطاً صالحاً.';
+      }
+      if (type == 'showDialog' &&
+          ((inputs['title']?.toString().trim().isEmpty ?? true) ||
+           (inputs['message']?.toString().trim().isEmpty ?? true) ||
+           (inputs['buttonLabel']?.toString().trim().isEmpty ?? true))) {
+        return 'مربع الحوار يحتاج عنواناً ورسالة ونص زر الإغلاق.';
       }
       if (type == 'setVariable' &&
           !_isValidVisualIdentifier(inputs['name']?.toString())) {
@@ -1430,6 +1436,17 @@ class MainActivity : ComponentActivity() {
         if(!mounted||message==null)return null;
         inputs['message']=message;
         break;
+      case 'showDialog':
+        final title=await ask('عنوان مربع الحوار','تنبيه','العنوان');
+        if(!mounted||title==null||title.trim().isEmpty)return null;
+        final message=await ask('محتوى مربع الحوار','يرجى مراجعة البيانات.','الرسالة');
+        if(!mounted||message==null||message.trim().isEmpty)return null;
+        final buttonLabel=await ask('نص زر الإغلاق','موافق','نص الزر');
+        if(!mounted||buttonLabel==null||buttonLabel.trim().isEmpty)return null;
+        inputs['title']=title;
+        inputs['message']=message;
+        inputs['buttonLabel']=buttonLabel;
+        break;
       case 'setVariable':
         final name=await ask('اسم المتغير','counter','اسم المتغير');
         if(!mounted||name==null||name.trim().isEmpty)return null;
@@ -1508,7 +1525,7 @@ class MainActivity : ComponentActivity() {
     final type=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
       title:const Text('إضافة كتلة منطقية'),
       children:const [
-        ('showMessage','عرض رسالة'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
+        ('showMessage','عرض رسالة'),('showDialog','عرض مربع حوار'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
       ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
     ));
     if(!mounted||type==null)return;
@@ -1533,6 +1550,17 @@ class MainActivity : ComponentActivity() {
         final value=await ask('نص الرسالة','message','تم تنفيذ الإجراء');
         if(!mounted||value==null)return;
         updated['message']=value;
+        break;
+      case 'showDialog':
+        final title=await ask('عنوان مربع الحوار','title','تنبيه');
+        if(!mounted||title==null||title.trim().isEmpty)return;
+        final message=await ask('محتوى مربع الحوار','message','يرجى مراجعة البيانات.');
+        if(!mounted||message==null||message.trim().isEmpty)return;
+        final buttonLabel=await ask('نص زر الإغلاق','buttonLabel','موافق');
+        if(!mounted||buttonLabel==null||buttonLabel.trim().isEmpty)return;
+        updated['title']=title;
+        updated['message']=message;
+        updated['buttonLabel']=buttonLabel;
         break;
       case 'setVariable':
         final name=await ask('اسم المتغير','name','counter');
@@ -1646,6 +1674,7 @@ class MainActivity : ComponentActivity() {
           final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
           final title=switch(type){
             'showMessage'=>'رسالة: ${inputs['message']??''}',
+            'showDialog'=>'مربع حوار: ${inputs['title']??''}',
             'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
             'ifElse'=>'شرط If / Else',
             'for'=>'حلقة For',
@@ -1758,6 +1787,9 @@ class MainActivity : ComponentActivity() {
       switch(type){
         case 'showMessage':
           out.writeln("${indent}ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));");
+          break;
+        case 'showDialog':
+          out.writeln("${indent}await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text('${_dEsc(inputs['title']?.toString()??'تنبيه')}'), content: Text('${_dEsc(inputs['message']?.toString()??'')}'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text('${_dEsc(inputs['buttonLabel']?.toString()??'موافق')}'))]));");
           break;
         case 'setVariable':
           final name=inputs['name']?.toString()??'value';
