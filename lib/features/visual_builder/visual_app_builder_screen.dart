@@ -2982,7 +2982,16 @@ class MainActivity : ComponentActivity() {
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
     final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
-    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList()});
+    final requiredVariables=<String>{
+      for(final node in chosen)if(node.textVariable!=null)node.textVariable!,
+      for(final node in chosen)if(node.visibleVariable!=null)node.visibleVariable!,
+      for(final node in chosen)if(node.controlVariable!=null)node.controlVariable!,
+    };
+    final componentVariables=<String,dynamic>{
+      for(final variable in requiredVariables)
+        if(_activeVariables.containsKey(variable))variable:_activeVariables[variable],
+    };
+    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList(),'variables':componentVariables});
     await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
   }
@@ -3000,11 +3009,36 @@ class MainActivity : ComponentActivity() {
     ));
     if(!mounted||choice==null)return;
     final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+    final rawVariables=choice['variables'];
+    final componentVariables=rawVariables is Map?Map<String,dynamic>.from(rawVariables):<String,dynamic>{};
     _snapshot();
+    final variableRemap=<String,String>{};
+    for(final entry in componentVariables.entries){
+      var destination=entry.key;
+      if(_activeVariables.containsKey(destination)&&jsonEncode(_activeVariables[destination])!=jsonEncode(entry.value)){
+        var suffix=2;
+        while(_activeVariables.containsKey('${entry.key}_$suffix')){suffix++;}
+        destination='${entry.key}_$suffix';
+      }
+      variableRemap[entry.key]=destination;
+    }
     setState((){
+      for(final entry in componentVariables.entries){
+        final destination=variableRemap[entry.key]!;
+        _activeVariables.putIfAbsent(destination,()=>entry.value);
+        _previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{}).putIfAbsent(destination,()=>_variableInitial(destination));
+      }
       for(final old in saved){
         final n=old.copy();
-        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_cloneVisualEventsWithFreshIds(n.events))..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+        n.textVariable=n.textVariable==null?null:variableRemap[n.textVariable];
+        n.visibleVariable=n.visibleVariable==null?null:variableRemap[n.visibleVariable];
+        n.controlVariable=n.controlVariable==null?null:variableRemap[n.controlVariable];
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_cloneVisualEventsWithFreshIds(n.events))
+          ..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null)
+          ..textVariable=n.textVariable
+          ..visibleVariable=n.visibleVariable
+          ..controlVariable=n.controlVariable
+          ..visibleWhen=n.visibleWhen);
       }
       selectedId=nodes.isEmpty?null:nodes.last.id;
       selectedIds.clear();
