@@ -3705,12 +3705,17 @@ class MainActivity : ComponentActivity() {
     final conditionInputs=Map<String,dynamic>.from((condition['inputs'] as Map?)??const {});
     final expression=await _requestText(title:'تعديل شرط Else If',initialValue:conditionInputs['expression']?.toString()??'',label:'تعبير Dart يُرجع bool',confirmLabel:'حفظ الشرط');
     if(!mounted||expression==null||expression.trim().isEmpty)return;
-    branch['condition']={'id':condition['id']??'condition-${root['id']}-$branchIndex','type':'condition','inputs':{'expression':expression}};
-    branches[branchIndex]=branch;
-    root['elseIf']=branches;
     _snapshot();
-    blocks[blockIndex]=root;
-    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    final currentNode=_currentVisualNode(node);
+    final latest=_visualBlocks(currentNode,eventName);
+    if(blockIndex<0||blockIndex>=latest.length)return;
+    final latestRoot=Map<String,dynamic>.from(latest[blockIndex]);
+    final latestBranches=(latestRoot['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    if(branchIndex<0||branchIndex>=latestBranches.length)return;
+    latestBranches[branchIndex]['condition']={'id':condition['id']??'condition-${latestRoot['id']}-$branchIndex','type':'condition','inputs':{'expression':expression}};
+    latestRoot['elseIf']=latestBranches;
+    latest[blockIndex]=latestRoot;
+    currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(latest);
     _syncActivePage();
     setState((){});
   }
