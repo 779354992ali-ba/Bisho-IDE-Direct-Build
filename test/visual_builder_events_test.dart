@@ -1948,4 +1948,45 @@ void main() {
     expect(tester.takeException(),isNull);
   });
 
+
+  testWidgets('custom component library saves, inserts and deletes reusable groups', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await openBuilder(tester,onExport: (_) {});
+    await tester.tap(find.byKey(const ValueKey('visual_builder_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مكوّن: شريط البحث'));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('ابحث عما تريد'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('حفظ كمكوّن قابل لإعادة الاستخدام'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last,'شريط بحث محفوظ');
+    await tester.tap(find.text('حفظ').last);
+    await tester.pumpAndSettle();
+
+    var prefs=await SharedPreferences.getInstance();
+    var saved=jsonDecode(prefs.getString('bisho_visual_builder_widgets')!) as List<dynamic>;
+    expect(saved,hasLength(1));
+    expect((saved.single as Map)['name'],'شريط بحث محفوظ');
+    expect((saved.single as Map)['nodes'],isNotEmpty);
+
+    await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شريط بحث محفوظ').last);
+    await tester.pumpAndSettle();
+    expect(find.text('ابحث عما تريد'),findsWidgets);
+
+    await tester.tap(find.byTooltip('إدارة المكونات المحفوظة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شريط بحث محفوظ').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف').last);
+    await tester.pumpAndSettle();
+    prefs=await SharedPreferences.getInstance();
+    saved=jsonDecode(prefs.getString('bisho_visual_builder_widgets')!) as List<dynamic>;
+    expect(saved,isEmpty);
+    expect(tester.takeException(),isNull);
+  });
+
 }
