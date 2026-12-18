@@ -31,9 +31,12 @@ class _Node {
   String alignment;
   String fontFamily;
   int? actionTargetPageId;
+  String? textVariable;
+  String? visibleVariable;
+  bool visibleWhen=true;
   Map<String,List<Map<String,dynamic>>> events;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,events:_copyVisualEvents(events))..actionTargetPageId=actionTargetPageId;
-  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId,'events':events};
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,events:_copyVisualEvents(events))..actionTargetPageId=actionTargetPageId..textVariable=textVariable..visibleVariable=visibleVariable..visibleWhen=visibleWhen;
+  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId,'textVariable':textVariable,'visibleVariable':visibleVariable,'visibleWhen':visibleWhen,'events':events};
   factory _Node.fromJson(Map<String,dynamic> value)=>_Node(
     (value['id'] as num?)?.toInt()??0,
     value['kind']?.toString()??'text',
@@ -49,7 +52,7 @@ class _Node {
     alignment:value['alignment']?.toString()??'stretch',
     fontFamily:value['fontFamily']?.toString()??'Cairo',
     events:_decodeVisualEvents(value['events']),
-  )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt();
+  )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt()..textVariable=value['textVariable']?.toString()..visibleVariable=value['visibleVariable']?.toString()..visibleWhen=value['visibleWhen'] is bool?value['visibleWhen'] as bool:true;
 }
 
 Map<String,List<Map<String,dynamic>>> _copyVisualEvents(Map<String,List<Map<String,dynamic>>> source) {
@@ -127,11 +130,13 @@ Map<String,List<Map<String,dynamic>>> _decodeVisualEvents(dynamic raw) {
 }
 
 class _BuilderPage {
-  _BuilderPage(this.id,this.title,this.nodes);
+  _BuilderPage(this.id,this.title,this.nodes,{Map<String,dynamic>? variables})
+      : variables=variables==null?<String,dynamic>{}:Map<String,dynamic>.from(jsonDecode(jsonEncode(variables)) as Map);
   final int id;
   String title;
   List<_Node> nodes;
-  Map<String,dynamic> toJson()=>{'id':id,'title':title,'nodes':nodes.map((n)=>n.toJson()).toList()};
+  Map<String,dynamic> variables;
+  Map<String,dynamic> toJson()=>{'id':id,'title':title,'nodes':nodes.map((n)=>n.toJson()).toList(),'variables':variables};
 }
 
 class _BuilderSnapshot {
@@ -167,6 +172,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int nextId=1, target=0, devicePreset=1;
   int? selectedId;
   final Set<int> selectedIds=<int>{};
+  final Map<int,Map<String,dynamic>> _previewValues=<int,Map<String,dynamic>>{};
   int? _editingNodeId;
   int _propertyFieldRevision=0;
   bool _isRecognizingImage=false;
@@ -215,10 +221,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     );
   }
 
-  Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_snapshot();_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
+  Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_snapshot();_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();_previewValues[p.id]=<String,dynamic>{};});}
   void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_snapshot();_syncActivePage();final removedId=activePageId;final i=pages.indexWhere((p)=>p.id==removedId);for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId==removedId)node.actionTargetPageId=null;}}setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1).toInt()];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
   _Node _addModel(String kind,String text,{int color=0xFF1F2937,double size=16})=>_Node(nextId++,kind,text,color:color,size:size);
-  List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())).toList();
+  List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),variables:page.variables)).toList();
   _BuilderSnapshot _captureSnapshot(){
     _syncActivePage();
     return _BuilderSnapshot(
@@ -237,7 +243,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _restore(_BuilderSnapshot snapshot)=>setState((){
     _propertyFieldRevision++;
-    pages..clear()..addAll(snapshot.pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())));
+    pages..clear()..addAll(snapshot.pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),variables:page.variables)));
     activePageId=snapshot.activePageId;
     nextPageId=snapshot.nextPageId;
     nextId=snapshot.nextId;
