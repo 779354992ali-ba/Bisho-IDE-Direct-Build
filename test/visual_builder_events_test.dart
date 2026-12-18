@@ -574,4 +574,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('navigate event selects a saved page and generates route code', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الانتقال إلى شاشة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شاشتي الجديدة').last);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('انتقال إلى:'), findsOneWidget);
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('Navigator.of(context).push(MaterialPageRoute<void>'));
+    expect(exported!.source, contains('VisualScreen1()'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
