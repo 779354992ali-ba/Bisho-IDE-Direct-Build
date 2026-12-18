@@ -3643,9 +3643,8 @@ class MainActivity : ComponentActivity() {
     final children=(root['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
     children.add({'id':'nested-${root['id']}-${type}-${DateTime.now().microsecondsSinceEpoch}','type':type,'inputs':<String,dynamic>{}});
     root['children']=children;
-    _snapshot();
     blocks[blockIndex]=root;
-    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
     _syncActivePage();
     setState((){});
   }
@@ -3745,7 +3744,9 @@ class MainActivity : ComponentActivity() {
       confirmLabel:'إضافة الإجراء',
     );
     if(!mounted||message==null)return;
-    final blocks=_visualBlocks(node,eventName);
+    _snapshot();
+    final currentNode=_currentVisualNode(node);
+    final blocks=_visualBlocks(currentNode,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
@@ -3799,7 +3800,9 @@ class MainActivity : ComponentActivity() {
       confirmLabel:'حفظ التعديل',
     );
     if(!mounted||message==null)return;
-    final latest=_visualBlocks(node,eventName);
+    _snapshot();
+    final currentNode=_currentVisualNode(node);
+    final latest=_visualBlocks(currentNode,eventName);
     if(blockIndex<0||blockIndex>=latest.length)return;
     final updatedRoot=Map<String,dynamic>.from(latest[blockIndex]);
     final updatedInputs=Map<String,dynamic>.from((updatedRoot['inputs'] as Map?)??const {});
@@ -3818,9 +3821,8 @@ class MainActivity : ComponentActivity() {
     else if(branch=='catch'){updatedRoot['catchBlocks']=nested;}
     else if(branch=='elseIf'){updatedBranches[branchIndex]['children']=nested;updatedRoot['elseIf']=updatedBranches;}
     else{updatedRoot['children']=nested;}
-    _snapshot();
     latest[blockIndex]=updatedRoot;
-    node.events[_visualBlocksKey(eventName)]=jsonEncode(latest);
+    currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(latest);
     _syncActivePage();
     setState((){});
   }
