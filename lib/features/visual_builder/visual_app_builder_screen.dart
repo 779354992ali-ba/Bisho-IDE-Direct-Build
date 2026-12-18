@@ -1083,7 +1083,7 @@ class MainActivity : ComponentActivity() {
       if (type == 'for') {
         final initializer = inputs['initializer']?.toString() ?? '';
         final declaration = RegExp(
-          r'^\\s*(?:(?:late\\s+)?(?:final|const)\\s+|var\\s+|(?:int|double|num|String|bool)\\s+)([A-Za-z_][A-Za-z0-9_]*)\\s*=',
+          r'^\s*(?:(?:late\s+)?(?:final|const)\s+|var\s+|(?:int|double|num|String|bool)\s+)([A-Za-z_][A-Za-z0-9_]*)\s*=',
         ).firstMatch(initializer);
         if (declaration != null &&
             !_isValidVisualIdentifier(declaration.group(1))) {
