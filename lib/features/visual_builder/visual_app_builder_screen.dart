@@ -3122,7 +3122,7 @@ class MainActivity : ComponentActivity() {
       if(!mounted||name==null||name.isEmpty)return;
       final expression=await _requestText(title:'قيمة المتغير',initialValue:'0',label:'قيمة Dart أو نص',confirmLabel:'إضافة');
       if(!mounted||expression==null)return;
-      block['inputs']={'name':name,'expression':expression};
+      block['inputs']={'name':name,'expression':expression,'state':variables.any((item)=>item.name==name)};
     }else if(type=='ifElse'){
       final conditionType=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
         title:const Text('نوع الشرط'),
