@@ -2266,8 +2266,27 @@ class MainActivity : ComponentActivity() {
     if(raw==null){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تصميم محفوظ بعد.')));return;}
     try{
       final data=jsonDecode(raw) as Map<String,dynamic>;
-      final saved=((data['nodes'] as List<dynamic>?)??const <dynamic>[]).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
-      final savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList());}).toList()??<_BuilderPage>[];
+      final rawPages=data['pages'];
+      final savedPages=rawPages is List
+          ? rawPages.map((entry){
+              final p=Map<String,dynamic>.from(entry as Map);
+              final rawPageNodes=p['nodes'];
+              final pageNodes=rawPageNodes is List
+                  ? rawPageNodes.map((node)=>_Node.fromJson(Map<String,dynamic>.from(node as Map))).toList()
+                  : <_Node>[];
+              return _BuilderPage(
+                (p['id'] as num?)?.toInt()??0,
+                p['title']?.toString()??'شاشة',
+                pageNodes,
+              );
+            }).toList()
+          : <_BuilderPage>[];
+      // Page-based drafts are authoritative. Only read legacy root nodes when
+      // no valid page collection exists, and tolerate absent/non-list root data.
+      final rawRootNodes=data['nodes'];
+      final saved=savedPages.isEmpty&&rawRootNodes is List
+          ? rawRootNodes.map((entry)=>_Node.fromJson(Map<String,dynamic>.from(entry as Map))).toList()
+          : <_Node>[];
       _snapshot();
       setState((){
         _propertyFieldRevision++;
