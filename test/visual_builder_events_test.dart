@@ -394,7 +394,8 @@ void main() {
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
-    expect(exported!.source, contains("_visualState['counter'] = 3;"));
+    expect(exported!.source, contains("counter = 3;"));
+    expect(exported!.source, contains("_visualState['counter'] = counter;"));
     expect(exported!.source, contains('dynamic counter;'));
     expect(exported!.source, matches(RegExp(r'\n\s+dynamic counter;')));
     expect(exported!.source, contains('counter = 3;'));
