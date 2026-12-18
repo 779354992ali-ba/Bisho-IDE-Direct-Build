@@ -1753,7 +1753,7 @@ void main() {
     expect(find.text('اختيار أيقونة Material / Cupertino'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'home');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('home').last);
+    await tester.tap(find.byKey(const ValueKey('visual_icon_choice_home')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('اختيار أيقونة · home'), findsOneWidget);
