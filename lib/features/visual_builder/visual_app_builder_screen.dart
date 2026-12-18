@@ -1993,7 +1993,7 @@ class MainActivity : ComponentActivity() {
     final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
     _snapshot();
     final copies=source.map((node){
-      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,events:_cloneVisualEventsWithFreshIds(node.events))..actionTargetPageId=node.actionTargetPageId;
+      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,events:_cloneVisualEventsWithFreshIds(node.events))..actionTargetPageId=node.actionTargetPageId..textVariable=node.textVariable..visibleVariable=node.visibleVariable..controlVariable=node.controlVariable..visibleWhen=node.visibleWhen;
       return copy;
     }).toList();
     setState((){
