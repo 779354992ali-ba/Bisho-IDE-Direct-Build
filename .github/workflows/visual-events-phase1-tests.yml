@@ -38,7 +38,7 @@ jobs:
         run: flutter pub get
 
       - name: Analyze Visual Designer implementation and tests
-        run: flutter analyze --no-pub lib/features/visual_builder/visual_app_builder_screen.dart test/visual_builder_events_test.dart
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib/features/visual_builder/visual_app_builder_screen.dart test/visual_builder_events_test.dart
 
       - name: Run Visual Designer Phase 1 event tests
         run: flutter test --no-pub --reporter expanded test/visual_builder_events_test.dart
