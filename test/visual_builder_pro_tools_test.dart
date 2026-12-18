@@ -241,10 +241,9 @@ void main() {
     ).first;
     await tester.scrollUntilVisible(editYes, 240, scrollable: editScrollable);
     await tester.pumpAndSettle();
-    // Tap the actual IconButton rather than its Tooltip wrapper. The
-    // editor is hosted in a modal bottom sheet, so explicitly verify that the
-    // edit dialog is mounted before typing into its field.
-    await tester.tap(find.descendant(of: editYes, matching: find.byType(IconButton)));
+    // IconButton exposes its tooltip as the finder target in this tree;
+    // tapping the tooltip finder itself activates the button's hit region.
+    await tester.tap(editYes);
     await tester.pump();
     await tester.pumpAndSettle();
     final editRequestField = find.byKey(const ValueKey('visual_builder_request_text_field'));
