@@ -344,7 +344,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       const Divider(color:Colors.white12),
       const Text('ربط البيانات والظهور',style:TextStyle(color:cyan,fontSize:11,fontWeight:FontWeight.w800)),
       DropdownButtonFormField<String>(
-        value:node.textVariable??'',
+        value:textVariables.contains(node.textVariable)?node.textVariable!:'',
         isExpanded:true,
         dropdownColor:panel,
         decoration:const InputDecoration(labelText:'مصدر النص',isDense:true),
@@ -352,7 +352,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         onChanged:(value){_snapshot();setState(()=>node.textVariable=value==null||value.isEmpty?null:value);},
       ),
       DropdownButtonFormField<String>(
-        value:node.visibleVariable??'',
+        value:booleanVariables.contains(node.visibleVariable)?node.visibleVariable!:'',
         isExpanded:true,
         dropdownColor:panel,
         decoration:const InputDecoration(labelText:'إظهار العنصر حسب متغير منطقي',isDense:true),
@@ -360,7 +360,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         onChanged:(value){_snapshot();setState(()=>node.visibleVariable=value==null||value.isEmpty?null:value);},
       ),
       if(node.kind=='switch')
-        DropdownButtonFormField<String>(value:node.controlVariable??'',isExpanded:true,dropdownColor:panel,decoration:const InputDecoration(labelText:'متغير المفتاح bool',isDense:true),items:[const DropdownMenuItem(value:'',child:Text('اختر متغيراً')),for(final name in booleanVariables)DropdownMenuItem(value:name,child:Text(name))],onChanged:(value){_snapshot();setState(()=>node.controlVariable=value==null||value.isEmpty?null:value);}),
+        DropdownButtonFormField<String>(value:booleanVariables.contains(node.controlVariable)?node.controlVariable!:'',isExpanded:true,dropdownColor:panel,decoration:const InputDecoration(labelText:'متغير المفتاح bool',isDense:true),items:[const DropdownMenuItem(value:'',child:Text('اختر متغيراً')),for(final name in booleanVariables)DropdownMenuItem(value:name,child:Text(name))],onChanged:(value){_snapshot();setState(()=>node.controlVariable=value==null||value.isEmpty?null:value);}),
       if(node.visibleVariable!=null)
         SwitchListTile(
           dense:true,
@@ -1686,6 +1686,14 @@ class MainActivity : ComponentActivity() {
       if(key=='product_card'&&nodes.length>=5){nodes[0].height=150;nodes[0].radius=16;nodes[1].size=21;nodes[3].color=0xFF0066FF;nodes[4].background=0xFF0066FF;}
       if(key=='profile_header'&&nodes.length>=4){nodes[0].height=112;nodes[0].width=112;nodes[0].alignment='center';nodes[0].radius=56;nodes[1].size=23;nodes[1].alignment='center';nodes[2].alignment='center';}
       if(key=='bottom_navigation'&&nodes.isNotEmpty){nodes.last.background=0xFFF8FAFC;}
+      if(key=='search_bar'&&nodes.length>=3){nodes[1].background=0xFFF1F5F9;nodes[1].radius=24;nodes[2].background=0xFF0066FF;}
+      if(key=='pricing_card'&&nodes.length>=7){nodes[0].size=22;nodes[1].size=28;nodes[1].color=0xFF0066FF;nodes[0].alignment='center';nodes[1].alignment='center';nodes[6].background=0xFF0066FF;}
+      if(key=='stats_card'&&nodes.length>=3){nodes[0].size=12;nodes[1].size=30;nodes[1].color=0xFF0066FF;nodes[1].alignment='center';}
+      if(key=='empty_state'&&nodes.length>=4){nodes[0].alignment='center';nodes[0].size=30;nodes[1].alignment='center';nodes[2].alignment='center';}
+      if(key=='hero_section'&&nodes.length>=4){nodes[0].size=26;nodes[0].alignment='center';nodes[1].alignment='center';nodes[2].height=190;nodes[3].background=0xFF0066FF;}
+      if(key=='review_card'&&nodes.length>=4){nodes[0].color=0xFFF59E0B;nodes[0].alignment='center';nodes[1].alignment='center';nodes[2].size=18;nodes[2].alignment='center';nodes[3].alignment='center';}
+      if(key=='contact_form'&&nodes.length>=5){nodes[0].size=22;nodes[0].alignment='center';nodes.last.background=0xFF0066FF;}
+      if(key=='profile_stats'&&nodes.length>=3){nodes[0].size=22;nodes[0].alignment='center';nodes[1].background=0xFFF1F5F9;}
       screenTitle=key=='login'?'تسجيل الدخول':key=='store'?'المتجر':key=='dashboard'?'لوحة التحكم':key=='profile'||key=='profile_header'||key=='profile_stats'?'الملف الشخصي':key=='products'||key=='product_card'?'بطاقة المنتج':key=='navigation'||key=='bottom_navigation'?'التنقل السفلي':key=='pricing_card'?'بطاقة الأسعار':key=='settings_row'?'الإعدادات':key=='contact_form'?'نموذج التواصل':key=='search_bar'?'البحث':key=='stats_card'?'بطاقة إحصائية':key=='empty_state'?'حالة فارغة':key=='hero_section'?'قسم ترحيبي':key=='review_card'?'تقييم العميل':'الصفحة الرئيسية';
     });
     _syncActivePage();
