@@ -924,7 +924,7 @@ class MainActivity : ComponentActivity() {
       'abstract','external','extension','implements','mixin','required',
     };
     return !reserved.contains(name) &&
-        RegExp(r'^[A-Za-z_][A-Za-z0-9_]*
+        RegExp(r'^[A-Za-z_][A-Za-z0-9_]*').matchAsPrefix(name)?.end == name.length;
 
   String? _validateEventTree(
     List<Map<String, dynamic>> blocks, {
