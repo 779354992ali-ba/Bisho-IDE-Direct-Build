@@ -147,7 +147,7 @@ void main() {
       (0, 'Flutter', ['OutlinedButton', 'TextField(maxLines: 4', 'SearchBar', 'CheckboxListTile', 'SwitchListTile', 'Slider(value:', 'DropdownButton', 'CircleAvatar', 'LinearProgressIndicator', 'Chip(label:', 'ListTile(', 'Icons.favorite_rounded', 'SizedBox(height:']),
       (1, 'HTML', ['<button', '<textarea', 'type="search"', 'type="checkbox"', 'type="range"', '<select', 'border-radius:50%', '<progress', 'border-radius:999px', 'display:flex', '♥', 'height:']),
       (2, 'React', ['<button', '<textarea', 'type="search"', 'defaultChecked', 'type="range"', '<select', 'borderRadius:"50%"', '<progress', 'borderRadius:999', 'display:"flex"', '♥', 'height:']),
-      (3, 'Vue', ['<button', '<textarea', 'type="search"', 'type="checkbox"', 'type="range"', '<select', 'border-radius:50%', '<progress', 'border-radius:999px', 'display:flex']),
+      (3, 'Vue', ['<button', '<textarea', 'type="search"', 'type="checkbox"', 'type="range"', '<select', 'border-radius:50%', '<progress', 'border-radius:999px', 'display:flex', '♥', 'height:']),
       (4, 'SwiftUI', ['buttonStyle(.bordered)', 'TextEditor', 'TextField(', 'Toggle(', 'Slider(value:', 'Menu(', 'AsyncImage', 'ProgressView(value:', 'Capsule()', 'Label(', 'heart.fill', 'frame(height:']),
       (5, 'Jetpack Compose', ['OutlinedButton', 'OutlinedTextField', 'Icons.Default.Search', 'Checkbox(', 'Switch(', 'Slider(value', 'DropdownMenu(', 'CircleShape', 'LinearProgressIndicator', 'AssistChip(', 'ListItem(', '♥', 'height(']),
     ];
