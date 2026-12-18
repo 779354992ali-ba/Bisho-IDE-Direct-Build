@@ -1088,7 +1088,7 @@ class MainActivity : ComponentActivity() {
           inputs['update']?.toString() ?? '',
         ].join(' ');
         if (RegExp(
-          r'\\b(?:_visualIndex|_visualUri|_visualPrefs|_visualLoopGuard_[A-Za-z0-9_]*)\\b',
+          r'\b(?:_visualIndex|_visualUri|_visualPrefs|_visualLoopGuard_[A-Za-z0-9_]*)\b',
         ).hasMatch(loopExpressions)) {
           return 'تعبيرات حلقة For لا يمكنها استخدام أسماء داخلية محجوزة للمولّد.';
         }
