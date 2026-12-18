@@ -2017,6 +2017,19 @@ void main() {
     expect(RegExp(r'class VisualScreen\\d+').allMatches(exported!.source).length,3);
     expect(exported!.source,contains('VisualScreen2'));
     expect(exported!.source,contains('VisualScreen3'));
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تطبيق إدارة · 3 شاشات'));
+    await tester.pumpAndSettle();
+    expect(find.text('لوحة التحكم'),findsOneWidget);
+    exported=null;
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported,isNotNull);
+    expect(RegExp(r'class VisualScreen\\d+').allMatches(exported!.source).length,3);
+    expect(exported!.source,contains('التقارير'));
+    expect(exported!.source,contains('الإعدادات'));
     expect(tester.takeException(),isNull);
   });
 
