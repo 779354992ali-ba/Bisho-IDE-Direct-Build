@@ -3932,7 +3932,7 @@ class MainActivity : ComponentActivity() {
         final elseCount=(inputs['elseBlocks'] is List?(inputs['elseBlocks'] as List).length:0);
         final elseIfBranches=block['elseIf'] is List?(block['elseIf'] as List).whereType<Map>().toList():<Map>[];
         final catchCount=block['catchBlocks'] is List?(block['catchBlocks'] as List).length:0;
-        final nestedSummary=type=='ifElse'?' · نعم $nestedCount / لا $elseCount / Else If ${elseIfBranches.length}':type=='loop'||type=='for'||type=='while'||type=='forEach'?' · داخلها $nestedCount':type=='tryCatch'?' · Catch $catchCount':'';
+        final nestedSummary=type=='ifElse'?' · نعم $nestedCount / لا $elseCount / Else If ${elseIfBranches.length}':type=='loop'||type=='for'||type=='while'||type=='forEach'?' · داخلها $nestedCount':type=='tryCatch'?' · Try $nestedCount / Catch $catchCount':'';
         final matchingPages=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt());
         final page=matchingPages.isEmpty?null:matchingPages.first;
         final label=switch(type){
