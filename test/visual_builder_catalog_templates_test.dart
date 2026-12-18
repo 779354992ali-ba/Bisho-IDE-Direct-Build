@@ -172,10 +172,14 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('visual_builder_canvas_node_18')),
+      find.text('تشغيل الإشعارات').last,
       280,
-      scrollable: find.descendant(of: find.byType(ReorderableListView), matching: find.byType(Scrollable)).first,
+      scrollable: find.descendant(
+        of: find.byType(ReorderableListView),
+        matching: find.byType(Scrollable),
+      ).first,
     );
+    await tester.pumpAndSettle();
     expect(find.text('تشغيل الإشعارات'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('اكتب وصفاً تفصيلياً'),
