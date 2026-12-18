@@ -970,10 +970,11 @@ class MainActivity : ComponentActivity() {
            (inputs['buttonLabel']?.toString().trim().isEmpty ?? true))) {
         return 'مربع الحوار يحتاج عنواناً ورسالة ونص زر الإغلاق.';
       }
-      if (type == 'openUrl' &&
-          (Uri.tryParse(inputs['url']?.toString() ?? '')?.hasAbsolutePath != true ||
-           !{'http','https'}.contains(Uri.tryParse(inputs['url']?.toString() ?? '')?.scheme))) {
-        return 'الرابط يجب أن يكون عنوان HTTP أو HTTPS صالحاً.';
+      if (type == 'openUrl') {
+        final parsedUrl = Uri.tryParse(inputs['url']?.toString() ?? '');
+        if (parsedUrl == null || !const {'http','https'}.contains(parsedUrl.scheme) || parsedUrl.host.isEmpty) {
+          return 'الرابط يجب أن يكون عنوان HTTP أو HTTPS صالحاً.';
+        }
       }
       if (type == 'saveLocal' &&
           ((inputs['key']?.toString().trim().isEmpty ?? true) ||
@@ -1864,18 +1865,24 @@ class MainActivity : ComponentActivity() {
           out.writeln("${indent}await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text('${_dEsc(inputs['title']?.toString()??'تنبيه')}'), content: Text('${_dEsc(inputs['message']?.toString()??'')}'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text('${_dEsc(inputs['buttonLabel']?.toString()??'موافق')}'))]));");
           break;
         case 'openUrl':
-          out.writeln("${indent}final _visualUri = Uri.tryParse('${_dEsc(inputs['url']?.toString()??'')}');");
-          out.writeln("${indent}if (_visualUri != null) await launchUrl(_visualUri, mode: LaunchMode.externalApplication);");
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualUri = Uri.tryParse('${_dEsc(inputs['url']?.toString()??'')}');");
+          out.writeln("${indent}  if (_visualUri != null) await launchUrl(_visualUri, mode: LaunchMode.externalApplication);");
+          out.writeln('${indent}}');
           break;
         case 'saveLocal':
-          out.writeln("${indent}final _visualPrefs = await SharedPreferences.getInstance();");
-          out.writeln("${indent}await _visualPrefs.setString('${_dEsc(inputs['key']?.toString()??'')}', (${inputs['expression']??'null'}).toString());");
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}  await _visualPrefs.setString('${_dEsc(inputs['key']?.toString()??'')}', (${inputs['expression']??'null'}).toString());");
+          out.writeln('${indent}}');
           break;
         case 'readLocal':
           final name=inputs['name']?.toString()??'savedValue';
-          out.writeln("${indent}final _visualPrefs = await SharedPreferences.getInstance();");
-          out.writeln("${indent}$name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
-          out.writeln("${indent}_visualState['$name'] = $name;");
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}  $name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
+          out.writeln("${indent}  _visualState['$name'] = $name;");
+          out.writeln('${indent}}');
           break;
         case 'setVariable':
           final name=inputs['name']?.toString()??'value';
