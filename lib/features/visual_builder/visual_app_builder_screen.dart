@@ -102,7 +102,16 @@ Map<String,List<Map<String,dynamic>>> _decodeVisualEvents(dynamic raw) {
     final rawBlocks = entry.value is List ? entry.value as List : <dynamic>[entry.value];
     result[entry.key.toString()] = rawBlocks.asMap().entries.map((item) {
       final block = item.value;
-      if (block is Map) return Map<String, dynamic>.from(block);
+      if (block is Map) {
+        final decoded = Map<String, dynamic>.from(block);
+        if (decoded['inputs'] != null && decoded['inputs'] is! Map) {
+          // Preserve malformed inputs without letting widget construction cast
+          // an arbitrary legacy value to Map. Validation blocks export later.
+          decoded['legacyInputs'] = decoded['inputs'];
+          decoded['inputs'] = <String, dynamic>{};
+        }
+        return decoded;
+      }
       // Keep malformed legacy entries visible to validation instead of silently
       // discarding them while loading an older visual design.
       return <String, dynamic>{
@@ -1034,6 +1043,9 @@ class MainActivity : ComponentActivity() {
         return 'تحتوي الكتلة على فروع منطقية غير سليمة؛ احتفظنا بالبيانات وأوقفنا التصدير لمنع فقدانها.';
       }
       final type = block['type']?.toString() ?? '';
+      if (block.containsKey('legacyInputs')) {
+        return 'مدخلات الكتلة "$type" تالفة؛ احتفظنا بها وأوقفنا التصدير حتى لا تضيع.';
+      }
       final rawInputs = block['inputs'];
       if (rawInputs != null && rawInputs is! Map) {
         return 'مدخلات الكتلة "$type" تالفة؛ احتفظنا بها وأوقفنا التصدير حتى لا تضيع.';
@@ -1809,7 +1821,10 @@ class MainActivity : ComponentActivity() {
         final raw=await ask('عدد التكرارات','3','عدد صحيح من 0 إلى 10000');
         if(!mounted||raw==null)return null;
         final count=int.tryParse(raw);
-        if(count==null||count<0||count>10000)return null;
+        if(count==null||count<0)return null;
+        // Keep oversized values in the event model so export validation can
+        // show the actionable safety-limit error instead of silently dropping
+        // the user's block from the design.
         inputs['count']=count;
         break;
       case 'await':
@@ -2125,7 +2140,6 @@ class MainActivity : ComponentActivity() {
     return Material(
       color:Colors.transparent,
       child:ExpansionTile(
-      key:ValueKey('visual_events_${node.id}'),
       initiallyExpanded:true,
       tilePadding:EdgeInsets.zero,
       collapsedIconColor:cyan,
@@ -2133,7 +2147,6 @@ class MainActivity : ComponentActivity() {
       title:const Text('الأحداث والبرمجة المرئية',style:TextStyle(color:cyan,fontSize:12,fontWeight:FontWeight.w800)),
       children:[
         DropdownButton<String>(
-          key:ValueKey('visual_event_selector_${node.id}'),
           isExpanded:true,value:activeEvent,dropdownColor:panel,
           style:const TextStyle(color:Colors.white,fontSize:11),
           items:[
