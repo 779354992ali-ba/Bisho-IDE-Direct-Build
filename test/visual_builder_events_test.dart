@@ -1141,4 +1141,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('page-only legacy drafts restore without a root nodes list', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"صفحات قديمة","target":0,"devicePreset":1,"activePageId":7,"pages":[{"id":7,"title":"الصفحة المحفوظة","nodes":[{"id":31,"kind":"heading","text":"عنوان محفوظ"}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('class VisualScreen7'));
+    expect(exported!.source, contains('عنوان محفوظ'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
