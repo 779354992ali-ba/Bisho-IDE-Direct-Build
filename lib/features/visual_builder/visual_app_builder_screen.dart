@@ -889,7 +889,7 @@ class MainActivity : ComponentActivity() {
       if(type=='for'&&((inputs['condition']?.toString().trim().isEmpty??true)||(inputs['initializer']?.toString().trim().isEmpty??true)||(inputs['update']?.toString().trim().isEmpty??true)))return 'حلقة For تحتاج التهيئة والشرط والتحديث.';
       if(type=='while'&&inputs['condition']==null)return 'حلقة While تحتاج شرطاً صالحاً.';
       if(type=='forEach'&&(inputs['iterable']?.toString().trim().isEmpty??true))return 'حلقة ForEach تحتاج قائمة أو تعبير Iterable.';
-      if(type=='loop'&&((inputs['count'] as num?)==null||(inputs['count'] as num).toInt()<0||(inputs['count'] as num).toInt()>10000))return 'عدد تكرارات الحلقة يجب أن يكون بين 0 و10000.';
+      if(type=='loop'){final count=int.tryParse(inputs['count']?.toString()??'');if(count==null||count<0||count>10000)return 'عدد تكرارات الحلقة يجب أن يكون بين 0 و10000.';}
       if(type=='await'&&(inputs['expression']?.toString().trim().isEmpty??true))return 'كتلة Await تحتاج تعبيراً قابلاً للانتظار.';
       if(type=='callFunction'&&(inputs['expression']?.toString().trim().isEmpty??true))return 'كتلة استدعاء الدالة تحتاج تعبيراً صالحاً.';
       final nestedDepth=loopDepth+(const {'for','while','forEach','loop'}.contains(type)?1:0);
