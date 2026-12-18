@@ -1817,10 +1817,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('تفاصيل تظهر عند التفعيل'),findsOneWidget);
-    await tester.tap(find.byType(Switch).first);
+    await tester.tap(find.descendant(of:find.byKey(const ValueKey('visual_preview_switch_3')),matching:find.byType(Switch)));
     await tester.pumpAndSettle();
     expect(find.text('تفاصيل تظهر عند التفعيل'),findsNothing);
-    await tester.tap(find.byType(Switch).first);
+    await tester.tap(find.descendant(of:find.byKey(const ValueKey('visual_preview_switch_3')),matching:find.byType(Switch)));
     await tester.pumpAndSettle();
     expect(find.text('تفاصيل تظهر عند التفعيل'),findsOneWidget);
 
