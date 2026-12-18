@@ -943,7 +943,7 @@ class MainActivity : ComponentActivity() {
       'didUpdateWidget','deactivate','dispose','reassemble','build',
       'debugFillProperties','debugDescribeChildren','toDiagnosticsNode',
       'toStringShort','toStringDeep','toStringShallow','key','hashCode',
-      'runtimeType','noSuchMethod','toString','_visualState',
+      'runtimeType','noSuchMethod','toString','_visualState','_',
     };
     // These identifiers are emitted by the visual code generator itself.
     // Reject them for user-defined fields and loop/catch locals to avoid
