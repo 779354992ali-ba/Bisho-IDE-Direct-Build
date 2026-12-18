@@ -2001,4 +2001,23 @@ void main() {
     expect(tester.takeException(),isNull);
   });
 
+
+  testWidgets('multi-screen app templates create linked screens and export navigation targets', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester,onExport:(value)=>exported=value);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
+    await tester.pumpAndSettle();
+    expect(find.text('متجري'),findsOneWidget);
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported,isNotNull);
+    expect(exported!.source,contains('class VisualScreen'));
+    expect(RegExp(r'class VisualScreen\\d+').allMatches(exported!.source).length,3);
+    expect(exported!.source,contains('VisualScreen2'));
+    expect(exported!.source,contains('VisualScreen3'));
+    expect(tester.takeException(),isNull);
+  });
+
 }
