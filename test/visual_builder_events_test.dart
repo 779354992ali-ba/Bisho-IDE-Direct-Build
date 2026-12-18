@@ -31,13 +31,19 @@ void main() {
     await tester.tap(find.text('متابعة'));
     await tester.pumpAndSettle();
 
-    expect(find.text('رسالة: تم حفظ الحدث'), findsOneWidget);
+    expect(find.text('رسالة: تم تعديل الحدث'), findsOneWidget);
+    await tester.tap(find.byTooltip('تحرير الكتلة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'تم تعديل الحدث');
+    await tester.tap(find.text('حفظ التعديل'));
+    await tester.pumpAndSettle();
+    expect(find.text('رسالة: تم تعديل الحدث'), findsOneWidget);
     await tester.tap(find.byTooltip('حفظ التصميم'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('حذف الكتلة'));
     await tester.pumpAndSettle();
-    expect(find.text('رسالة: تم حفظ الحدث'), findsNothing);
+    expect(find.text('رسالة: تم تعديل الحدث'), findsNothing);
 
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
@@ -46,7 +52,7 @@ void main() {
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
-    expect(exported!.source, contains('تم حفظ الحدث'));
+    expect(exported!.source, contains('تم تعديل الحدث'));
     expect(exported!.source, contains('ScaffoldMessenger.of(context).showSnackBar'));
     expect(tester.takeException(), isNull);
   });
@@ -259,6 +265,34 @@ void main() {
     expect(exported!.source, contains('catch (failure)'));
     expect(exported!.source, contains('loadData();'));
     expect(exported!.source, contains('حدث خطأ'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('input on-changed event is generated as a TextField callback', (tester) async {
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: VisualAppBuilderScreen(
+      initialTemplateKey: 'login',
+      onExport: (value) => exported = value,
+    )));
+    await tester.tap(find.text('البريد الإلكتروني'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'تم تغيير الحقل');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('onChanged: (value) async'));
+    expect(exported!.source, contains('تم تغيير الحقل'));
     expect(tester.takeException(), isNull);
   });
 }
