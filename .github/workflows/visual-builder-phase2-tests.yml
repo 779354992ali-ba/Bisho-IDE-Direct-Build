@@ -1,0 +1,48 @@
+name: Visual Builder Phase 2 Tests
+
+on:
+  push:
+    branches:
+      - feat/visual-builder-phase2-components
+    paths:
+      - 'lib/features/visual_builder/**'
+      - 'test/visual_builder_catalog_templates_test.dart'
+      - '.github/workflows/visual-builder-phase2-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-builder-phase2-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual-builder-tests:
+    name: Analyze and test Visual Builder Phase 2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5.1.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Resolve locked Flutter dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze Visual Builder Phase 2 files
+        run: |
+          flutter analyze --no-pub --no-fatal-infos \
+            lib/features/visual_builder/catalog/visual_component_catalog.dart \
+            lib/features/visual_builder/catalog/visual_template_catalog.dart \
+            lib/features/visual_builder/visual_app_builder_screen.dart \
+            test/visual_builder_catalog_templates_test.dart
+
+      - name: Run complete Phase 2 test suite
+        run: flutter test --no-pub --reporter expanded test/visual_builder_catalog_templates_test.dart
