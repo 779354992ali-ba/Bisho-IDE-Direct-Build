@@ -3089,6 +3089,7 @@ class MainActivity : ComponentActivity() {
   }
 
   String _visualBlocksKey(String eventName)=>'__visualBlocks_$eventName';
+  _Node _currentVisualNode(_Node fallback)=>_findNodeById(fallback.id)??fallback;
   List<Map<String,dynamic>> _visualBlocks(_Node node,String eventName){
     try{
       final decoded=jsonDecode(node.events[_visualBlocksKey(eventName)]??'[]');
@@ -3619,16 +3620,17 @@ class MainActivity : ComponentActivity() {
     if(count==null||count<0||count>10000){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل عدداً بين 0 و10000.')));return;}
     final message=await _requestText(title:'إجراء الحلقة المتداخلة',initialValue:'تكرار داخلي',label:'رسالة داخل الحلقة',confirmLabel:'إضافة الحلقة');
     if(!mounted||message==null)return;
-    final blocks=_visualBlocks(node,eventName);
+    _snapshot();
+    final currentNode=_currentVisualNode(node);
+    final blocks=_visualBlocks(currentNode,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final children=(root['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
     final suffix=DateTime.now().microsecondsSinceEpoch;
     children.add({'id':'nested-${root['id']}-loop-$suffix','type':'loop','inputs':{'count':count,'index':'nestedIndex_$suffix'},'children':[{'id':'nested-$suffix-message','type':'showMessage','inputs':{'message':message}}]});
     root['children']=children;
-    _snapshot();
     blocks[blockIndex]=root;
-    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
     _syncActivePage();
     setState((){});
   }
@@ -3655,7 +3657,9 @@ class MainActivity : ComponentActivity() {
     if(!mounted||yesMessage==null)return;
     final noMessage=await _requestText(title:'إجراء فرع لا',initialValue:'',label:'اتركه فارغاً إذا لا تريد Else',confirmLabel:'إضافة الشرط');
     if(!mounted||noMessage==null)return;
-    final blocks=_visualBlocks(node,eventName);
+    _snapshot();
+    final currentNode=_currentVisualNode(node);
+    final blocks=_visualBlocks(currentNode,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final nestedInputs=<String,dynamic>{'condition':{'id':'nested-condition','type':'condition','inputs':{'expression':expression}}};
@@ -3664,9 +3668,8 @@ class MainActivity : ComponentActivity() {
     final children=(root['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
     children.add(nested);
     root['children']=children;
-    _snapshot();
     blocks[blockIndex]=root;
-    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
     _syncActivePage();
     setState((){});
   }
@@ -3674,7 +3677,9 @@ class MainActivity : ComponentActivity() {
   Future<void> _addVisualElseIfBranch(_Node node,int blockIndex,{String eventName='onPressed'}) async {
     final expression=await _requestText(title:'شرط فرع Else If',initialValue:'isAdmin',label:'تعبير Dart يُرجع bool',confirmLabel:'إضافة الفرع');
     if(!mounted||expression==null||expression.trim().isEmpty)return;
-    final blocks=_visualBlocks(node,eventName);
+    _snapshot();
+    final currentNode=_currentVisualNode(node);
+    final blocks=_visualBlocks(currentNode,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final branches=(root['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
@@ -3684,9 +3689,8 @@ class MainActivity : ComponentActivity() {
       'children':<Map<String,dynamic>>[],
     });
     root['elseIf']=branches;
-    _snapshot();
     blocks[blockIndex]=root;
-    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
     _syncActivePage();
     setState((){});
   }
