@@ -527,4 +527,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('empty visual variable expressions cannot be added', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تعيين متغير'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'counter');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, '');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('متغير: counter'), findsNothing);
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, isNot(contains("_visualState['counter'] = ;")));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unknown legacy callback names are preserved and block export', (tester) async {
+    const draft =
+        '{"title":"تصميم قديم","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onTap":[{"id":"legacy-tap-1","type":"showMessage","inputs":{"message":"لا تفقدني"}}]}}],"pages":[{"id":1,"title":"تصميم قديم","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onTap":[{"id":"legacy-tap-1","type":"showMessage","inputs":{"message":"لا تفقدني"}}]}}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('الحدث "onTap" غير مدعوم'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
