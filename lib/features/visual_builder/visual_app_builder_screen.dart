@@ -584,8 +584,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         default: diagnostics.add('نوع شرط غير معروف: ${value['type']}');return 'false';
       }
     }
-    bool validIdentifier(String? value) => value!=null &&
-        RegExp(r'^[A-Za-z_][A-Za-z0-9_]*').matchAsPrefix(value)?.end==value.length;
+    bool validIdentifier(String? value) {
+      if(value==null||RegExp(r'^[A-Za-z_][A-Za-z0-9_]*').matchAsPrefix(value)?.end!=value.length)return false;
+      const reserved=<String>{'assert','break','case','catch','class','const','continue','default','do','else','enum','extends','false','final','finally','for','if','in','is','new','null','rethrow','return','super','switch','this','throw','true','try','var','void','while','with','yield','await','async','import','library','part','typedef','operator','factory','get','set','static','abstract','external','extension','implements','mixin','required'};
+      return !reserved.contains(value);
+    }
     void appendLegacy(Map<String,dynamic> block) {
       final result=const VisualBlockDartCompiler().compile(
         [block],
@@ -3519,8 +3522,9 @@ class MainActivity : ComponentActivity() {
     final blocks=_visualBlocks(node,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
-    final nested=<String,dynamic>{'id':'nested-${root['id']}-if-${DateTime.now().microsecondsSinceEpoch}','type':'ifElse','inputs':{'condition':{'id':'nested-condition','type':'condition','inputs':{'expression':expression}}},'children':[{'id':'nested-yes','type':'showMessage','inputs':{'message':yesMessage}}]};
-    if(noMessage.trim().isNotEmpty)(nested['inputs'] as Map<String,dynamic>)['elseBlocks']=[{'id':'nested-no','type':'showMessage','inputs':{'message':noMessage}}];
+    final nestedInputs=<String,dynamic>{'condition':{'id':'nested-condition','type':'condition','inputs':{'expression':expression}}};
+    final nested=<String,dynamic>{'id':'nested-${root['id']}-if-${DateTime.now().microsecondsSinceEpoch}','type':'ifElse','inputs':nestedInputs,'children':[{'id':'nested-yes','type':'showMessage','inputs':{'message':yesMessage}}]};
+    if(noMessage.trim().isNotEmpty)nestedInputs['elseBlocks']=[{'id':'nested-no','type':'showMessage','inputs':{'message':noMessage}}];
     final children=(root['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
     children.add(nested);
     root['children']=children;
@@ -3606,19 +3610,17 @@ class MainActivity : ComponentActivity() {
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
     final branches=(root['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
-    Map<String,dynamic>? selectedBranch;
     dynamic raw;
     if(branch=='else'){raw=inputs['elseBlocks'];}
     else if(branch=='catch'){raw=root['catchBlocks'];}
     else if(branch=='elseIf'){
       if(branchIndex<0||branchIndex>=branches.length)return;
-      selectedBranch=branches[branchIndex];
-      raw=selectedBranch['children'];
+      raw=branches[branchIndex]['children'];
     }else{raw=root['children'];}
     final nested=raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():<Map<String,dynamic>>[];
     nested.add({'id':'nested-${root['id']}-${DateTime.now().microsecondsSinceEpoch}','type':'showMessage','inputs':{'message':message}});
     if(branch=='else'){inputs['elseBlocks']=nested;root['inputs']=inputs;}
-    else if(branch=='elseIf'){selectedBranch!['children']=nested;branches[branchIndex]=selectedBranch;root['elseIf']=branches;}
+    else if(branch=='elseIf'){branches[branchIndex]['children']=nested;root['elseIf']=branches;}
     else if(branch=='catch'){root['catchBlocks']=nested;}
     else{root['children']=nested;}
     _snapshot();
