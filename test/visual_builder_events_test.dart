@@ -1779,6 +1779,16 @@ void main() {
     await tester.tap(find.text('حفظ المتغيرات'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey('visual_builder_variables')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('تعديل المتغير displayName'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('visual_variable_initial')), 'بشير المطور');
+    await tester.tap(find.text('حفظ').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ المتغيرات'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('مرحباً بك 👋'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('مصدر النص'));
@@ -1795,7 +1805,7 @@ void main() {
     final savedNodes=page['nodes'] as List;
     final heading=savedNodes.first as Map<String,dynamic>;
     expect(variables['displayName'],containsPair('type','String'));
-    expect(variables['displayName'],containsPair('initial','بشير'));
+    expect(variables['displayName'],containsPair('initial','بشير المطور'));
     expect(heading['textVariable'],'displayName');
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
