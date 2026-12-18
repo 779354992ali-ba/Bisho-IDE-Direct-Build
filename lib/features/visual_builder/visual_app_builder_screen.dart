@@ -938,14 +938,11 @@ class MainActivity : ComponentActivity() {
         (block['inputs'] as Map?) ?? const {},
       );
       if (!const {
-        // Preserve every event block that existed before the control-flow expansion.
-        'showMessage', 'showDialog', 'callFunction', 'navigate', 'setVariable',
-        'ifElse', 'loop', 'for', 'while', 'forEach', 'await', 'tryCatch',
-        'break', 'continue', 'httpRequest', 'saveLocal', 'readLocal',
-        'setText', 'setColor', 'openUrl', 'pickFile', 'pickImage', 'playAudio',
-        'hiveSave', 'hiveRead', 'firebaseSignIn', 'firestoreWrite', 'firestoreRead',
+        // These are the only event types currently emitted by the Flutter code generator.
+        'showMessage', 'callFunction', 'setVariable', 'ifElse', 'for', 'while',
+        'forEach', 'loop', 'await', 'tryCatch', 'break', 'continue',
       }.contains(type)) {
-        return 'نوع كتلة غير مدعوم: $type';
+        return 'كتلة "$type" محفوظة من تصميم قديم أو غير مدعومة بعد؛ لم نحذفها، لكن أوقفنا التصدير حتى لا يُفقد منطقها بصمت.';
       }
       if ((type == 'break' || type == 'continue') && loopDepth == 0) {
         return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
