@@ -945,7 +945,13 @@ class MainActivity : ComponentActivity() {
       'toStringShort','toStringDeep','toStringShallow','key','hashCode',
       'runtimeType','noSuchMethod','toString','_visualState',
     };
-    return !reserved.contains(name) &&
+    // These identifiers are emitted by the visual code generator itself.
+    // Reject them for user-defined fields and loop/catch locals to avoid
+    // collisions between generated temporaries and user-authored names.
+    final generatedName = name == '_visualIndex' ||
+        name.startsWith('_visualLoopGuard_') ||
+        const {'_visualUri', '_visualPrefs'}.contains(name);
+    return !generatedName && !reserved.contains(name) &&
         RegExp(r'^[A-Za-z_][A-Za-z0-9_]*').matchAsPrefix(name)?.end == name.length;
   }
 
