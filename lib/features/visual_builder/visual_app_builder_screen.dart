@@ -1080,6 +1080,16 @@ class MainActivity : ComponentActivity() {
               (inputs['update']?.toString().trim().isEmpty ?? true))) {
         return 'حلقة For تحتاج التهيئة والشرط والتحديث.';
       }
+      if (type == 'for') {
+        final initializer = inputs['initializer']?.toString() ?? '';
+        final declaration = RegExp(
+          r'^\\s*(?:(?:late\\s+)?(?:final|const)\\s+|var\\s+|(?:int|double|num|String|bool)\\s+)([A-Za-z_][A-Za-z0-9_]*)\\s*=',
+        ).firstMatch(initializer);
+        if (declaration != null &&
+            !_isValidVisualIdentifier(declaration.group(1))) {
+          return 'اسم متغير حلقة For غير صالح أو محجوز في Dart أو يتعارض مع متغير داخلي للمولّد.';
+        }
+      }
       if (type == 'while' &&
           !_isValidVisualCondition(inputs['condition'])) {
         return 'حلقة While تحتاج شرطاً صالحاً.';
