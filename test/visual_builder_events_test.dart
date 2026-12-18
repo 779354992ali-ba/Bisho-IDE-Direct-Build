@@ -190,4 +190,75 @@ void main() {
     expect(exported!.source, contains('releaseResources();'));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('while and for-each loops generate their conditions and bodies', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حلقة While'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تعبير منطقي مباشر'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'isReady');
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حلقة ForEach'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'product');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'products');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('while (isReady)'));
+    expect(exported!.source, contains('for (final product in (products))'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('try-catch supports nested try and catch actions', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('معالجة الأخطاء Try / Catch'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'failure');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إضافة كتلة داخل الفرع'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('استدعاء دالة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'loadData()');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إضافة داخل Catch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'حدث خطأ');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('try {'));
+    expect(exported!.source, contains('catch (failure)'));
+    expect(exported!.source, contains('loadData();'));
+    expect(exported!.source, contains('حدث خطأ'));
+    expect(tester.takeException(), isNull);
+  });
 }
