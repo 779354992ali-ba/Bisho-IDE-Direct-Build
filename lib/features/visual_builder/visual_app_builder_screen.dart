@@ -374,6 +374,38 @@ $screenCode
       case 'input':
         child='<input placeholder={${text}} style={{${common},border:"1px solid #CBD5E1"}} />';
         break;
+      case 'outlined_button':
+        child='<button style={{${common},background:"transparent",color:"$color",border:"1px solid $background",borderRadius:${n.radius},padding:${n.padding}}}>{${text}}</button>';
+        break;
+      case 'text_area':
+        child='<textarea placeholder={${text}} rows={4} style={{${common},border:"1px solid #CBD5E1"}} />';
+        break;
+      case 'search':
+        child='<input type="search" placeholder={${text}} style={{${common},border:"1px solid #CBD5E1",borderRadius:999}} />';
+        break;
+      case 'checkbox':
+      case 'switch':
+        child='<label style={{${common},display:"flex",alignItems:"center",gap:10,color:"$color"}}><input type="checkbox" defaultChecked={${n.checked}} />{${text}}</label>';
+        break;
+      case 'slider':
+        child='<input type="range" min="0" max="100" defaultValue={${Math.round(n.value*100)}} style={{${common},accentColor:"$background"}} />';
+        break;
+      case 'dropdown':
+        final options=jsonEncode(n.text.split('|'));
+        child='<select style={{${common},padding:12,border:"1px solid #CBD5E1"}}>{${options}.map((option,index)=><option key={index}>{option}</option>)}</select>';
+        break;
+      case 'avatar':
+        child='<img src={${text}} alt="" style={{width:${n.size*2},height:${n.size*2},borderRadius:"50%",objectFit:"cover"}} />';
+        break;
+      case 'progress':
+        child='<progress max="1" value={${n.value.clamp(0.0,1.0)}} style={{${common},accentColor:"$background"}} />';
+        break;
+      case 'badge':
+        child='<span style={{${common},display:"inline-block",background:"$background",color:"$color",borderRadius:999,padding:"5px 12px"}}>{${text}}</span>';
+        break;
+      case 'list_tile':
+        child='<div style={{${common},display:"flex",alignItems:"center",gap:12,padding:${n.padding},borderBottom:"1px solid #E2E8F0",color:"$color"}}>● {${text}}</div>';
+        break;
       case 'icon':
         child='<span style={{${common},fontSize:30,color:"$color"}}>★</span>';
         break;
