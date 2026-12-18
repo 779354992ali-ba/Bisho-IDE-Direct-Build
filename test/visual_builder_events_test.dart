@@ -92,6 +92,14 @@ void main() {
     await tester.tap(find.text('التالي'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip('إضافة داخل Else If'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'فرع Else If');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byTooltip('إضافة داخل Else'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('عرض رسالة'));
@@ -106,6 +114,7 @@ void main() {
     expect(exported!.source, contains('if ((isLoggedIn && hasPermission))'));
     expect(exported!.source, contains('else if (isAdmin)'));
     expect(exported!.source, contains('فرع If'));
+    expect(exported!.source, contains('فرع Else If'));
     expect(exported!.source, contains('فرع Else'));
     expect(tester.takeException(), isNull);
   });
@@ -363,8 +372,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
     expect(exported!.source, contains("_visualState['counter'] = 3;"));
+    expect(exported!.source, contains('dynamic counter;'));
+    expect(exported!.source, contains('counter = 3;'));
     expect(exported!.source, contains('if ((counter >= 3))'));
     expect(exported!.source, contains('القيمة كافية'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reserved Dart identifiers are rejected as visual variable names', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تعيين متغير'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'class');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, '1');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNull);
+    expect(find.textContaining('اسم المتغير غير صالح'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
