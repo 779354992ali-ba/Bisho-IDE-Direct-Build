@@ -3426,7 +3426,10 @@ class MainActivity : ComponentActivity() {
       case 'ifElse':
         final currentCondition=Map<String,dynamic>.from((inputs['condition'] as Map?)??const {});
         final currentConditionInputs=Map<String,dynamic>.from((currentCondition['inputs'] as Map?)??const {});
-        final initialCondition=currentConditionInputs['expression']?.toString()??'true';
+        var initialCondition=currentConditionInputs['expression']?.toString()??'true';
+        if(currentCondition['type']=='compare'){initialCondition='${currentConditionInputs['left']??'false'} ${currentConditionInputs['operator']??'=='} ${currentConditionInputs['right']??'false'}';}
+        else if(currentCondition['type']=='logical'){initialCondition='(${currentConditionInputs['left']??'false'}) ${currentConditionInputs['operator']??'&&'} (${currentConditionInputs['right']??'false'})';}
+        else if(currentCondition['type']=='literal'){initialCondition=currentConditionInputs['value']==true?'true':'false';}
         final conditionExpression=await _requestText(title:'تعديل شرط If',initialValue:initialCondition,label:'تعبير Dart يُرجع bool',confirmLabel:'حفظ الشرط');
         if(!mounted||conditionExpression==null||conditionExpression.trim().isEmpty)return;
         inputs['condition']={'id':currentCondition['id']??'condition-${original['id']}','type':'condition','inputs':{'expression':conditionExpression}};
