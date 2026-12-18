@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:bisho_ide/features/visual_builder/catalog/visual_component_catalog.dart';
+import 'package:bisho_ide/features/visual_builder/catalog/visual_template_catalog.dart';
+import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
+
+void main() {
+  test('component catalog has unique kinds and complete category metadata', () {
+    final definitions = VisualComponentCatalog.definitions;
+    final kinds = definitions.map((item) => item.kind).toList();
+    expect(kinds.toSet().length, kinds.length);
+    expect(definitions.length, greaterThanOrEqualTo(20));
+    expect(VisualComponentCatalog.categories, containsAll([
+      'المحتوى', 'التخطيط', 'التفاعل', 'الإدخال', 'البيانات', 'التنقل',
+    ]));
+    for (final item in definitions) {
+      expect(item.label, isNotEmpty, reason: item.kind);
+      expect(item.category, isNotEmpty, reason: item.kind);
+      expect(item.defaultText, isA<String>(), reason: item.kind);
+      expect(VisualComponentCatalog.byKind(item.kind), same(item));
+    }
+  });
+
+  test('every starter template references only registered components', () {
+    expect(VisualTemplateCatalog.definitions.length, greaterThanOrEqualTo(8));
+    final keys = VisualTemplateCatalog.definitions.map((item) => item.key).toSet();
+    expect(keys.length, VisualTemplateCatalog.definitions.length);
+    for (final template in VisualTemplateCatalog.definitions) {
+      expect(template.title, isNotEmpty, reason: template.key);
+      expect(template.screenTitle, isNotEmpty, reason: template.key);
+      expect(template.elements, isNotEmpty, reason: template.key);
+      for (final element in template.elements) {
+        expect(
+          VisualComponentCatalog.byKind(element.kind),
+          isNotNull,
+          reason: '${template.key} uses unknown component ${element.kind}',
+        );
+      }
+    }
+  });
+
+  test('component showcase covers the extended interactive component set', () {
+    final showcase = VisualTemplateCatalog.byKey('component_showcase');
+    expect(showcase, isNotNull);
+    final kinds = showcase!.elements.map((item) => item.kind).toSet();
+    expect(kinds, containsAll([
+      'outlined_button', 'text_area', 'search', 'checkbox', 'switch',
+      'slider', 'dropdown', 'avatar', 'progress', 'badge', 'list_tile',
+    ]));
+  });
+
+  testWidgets('component showcase is visible and editable in the visual designer', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(
+      home: VisualAppBuilderScreen(initialTemplateKey: 'component_showcase'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('مكتبة المكونات'), findsOneWidget);
+    expect(find.text('زر بإطار'), findsWidgets);
+    expect(find.text('اكتب وصفاً تفصيلياً'), findsWidgets);
+    expect(find.text('ابحث هنا'), findsWidgets);
+    expect(find.text('تفعيل الخيار'), findsWidgets);
+    expect(find.text('تشغيل الإشعارات'), findsWidgets);
+    expect(find.text('الخيار الأول|الخيار الثاني|الخيار الثالث'), findsWidgets);
+    expect(find.text('التقدم'), findsWidgets);
+    expect(find.text('عنصر القائمة'), findsWidgets);
+  });
+
+  testWidgets('all six exporters include the component showcase', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const targets = <(int, String, String)>[
+      (0, 'Flutter', 'OutlinedButton'),
+      (1, 'HTML', '<textarea'),
+      (2, 'React', '<textarea'),
+      (3, 'Vue', '<textarea'),
+      (4, 'SwiftUI', 'TextEditor'),
+      (5, 'Jetpack Compose', 'OutlinedTextField'),
+    ];
+
+    for (final target in targets) {
+      VisualBuilderExport? exported;
+      await tester.pumpWidget(MaterialApp(
+        home: VisualAppBuilderScreen(
+          key: ValueKey('showcase-export-${target.$1}'),
+          initialTemplateKey: 'component_showcase',
+          initialTarget: target.$1,
+          onExport: (value) => exported = value,
+          exportOnInit: true,
+        ),
+      ));
+      await tester.pump();
+      expect(exported, isNotNull, reason: target.$2);
+      expect(exported!.source, contains(target.$3), reason: target.$2);
+      expect(exported!.source, contains('الخيار الأول'), reason: target.$2);
+      expect(exported!.source, contains('تشغيل الإشعارات'), reason: target.$2);
+      expect(exported!.files, isNotEmpty, reason: target.$2);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+}
