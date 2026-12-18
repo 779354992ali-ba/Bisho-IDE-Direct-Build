@@ -965,6 +965,7 @@ void main() {
       ('tryCatch', 'errorVariable', 'context'),
       ('forEach', 'item', '_visualLoopGuard_invalid_forEach'),
       ('tryCatch', 'errorVariable', '_visualIndex'),
+      ('tryCatch', 'errorVariable', '_'),
     ];
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
