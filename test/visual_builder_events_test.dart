@@ -53,7 +53,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
     expect(exported!.source, contains('تم تعديل الحدث'));
-    expect(exported!.source, contains('ScaffoldMessenger.of(context).showSnackBar'));
+    expect(exported!.source, contains('if (mounted) ScaffoldMessenger.of(context).showSnackBar'));
     expect(tester.takeException(), isNull);
   });
 
@@ -872,6 +872,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
     expect(exported!.source, contains('Navigator.of(context).push(MaterialPageRoute<void>'));
+    expect(exported!.source, contains('if (mounted) await Navigator.of(context).push(MaterialPageRoute<void>'));
     expect(exported!.source, contains('VisualScreen1()'));
     expect(tester.takeException(), isNull);
   });
