@@ -333,6 +333,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('fixed-count loop rejects counts above the safety ceiling', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تكرار بعدد محدد'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, '10001');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('بين 0 و10000'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('typed visual variables and comparison conditions generate Dart', (tester) async {
     VisualBuilderExport? exported;
     await openBuilder(tester, onExport: (value) => exported = value);
