@@ -1531,24 +1531,28 @@ void main() {
 
 
   testWidgets('duplicating a node refreshes nested event identifiers before export', (tester) async {
+    const draft =
+        '{"title":"نسخ الأحداث المتداخلة","target":0,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","nodes":[{"id":11,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"parent-event","type":"ifElse","inputs":{"condition":"true"},"children":[{"id":"child-event","type":"showMessage","inputs":{"message":"حدث متداخل"}}],"elseIf":[],"elseBlocks":[]}]}}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
     VisualBuilderExport? exported;
-    await openBuilder(tester, onExport: (value) => exported = value);
-
-    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('عرض رسالة'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'حدث النسخة');
-    await tester.tap(find.text('متابعة'));
-    await tester.pumpAndSettle();
-
     await tester.tap(find.byTooltip('تكرار العنصر المحدد'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
 
     expect(exported, isNotNull);
-    expect('حدث النسخة'.allMatches(exported!.source).length, 2);
+    expect('حدث متداخل'.allMatches(exported!.source).length, 2);
     expect(tester.takeException(), isNull);
   });
 
