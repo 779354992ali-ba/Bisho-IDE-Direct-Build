@@ -20,7 +20,8 @@ class VisualBuilderExport {
 }
 
 class _Node {
-  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.alignment='stretch',this.fontFamily='Cairo'});
+  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.alignment='stretch',this.fontFamily='Cairo',Map<String,List<Map<String,dynamic>>>? events})
+      : events=events??<String,List<Map<String,dynamic>>>{};
   final int id;
   final String kind;
   String text;
@@ -29,8 +30,9 @@ class _Node {
   String alignment;
   String fontFamily;
   int? actionTargetPageId;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily)..actionTargetPageId=actionTargetPageId;
-  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId};
+  Map<String,List<Map<String,dynamic>>> events;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,events:_copyVisualEvents(events))..actionTargetPageId=actionTargetPageId;
+  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId,'events':events};
   factory _Node.fromJson(Map<String,dynamic> value)=>_Node(
     (value['id'] as num?)?.toInt()??0,
     value['kind']?.toString()??'text',
@@ -45,7 +47,23 @@ class _Node {
     spacing:(value['spacing'] as num?)?.toDouble()??6,
     alignment:value['alignment']?.toString()??'stretch',
     fontFamily:value['fontFamily']?.toString()??'Cairo',
+    events:_decodeVisualEvents(value['events']),
   )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt();
+}
+
+Map<String,List<Map<String,dynamic>>> _copyVisualEvents(Map<String,List<Map<String,dynamic>>> source) {
+  return source.map((key,blocks)=>MapEntry(key,blocks.map((block)=>Map<String,dynamic>.from(jsonDecode(jsonEncode(block)) as Map)).toList()));
+}
+
+Map<String,List<Map<String,dynamic>>> _decodeVisualEvents(dynamic raw) {
+  if(raw is! Map)return <String,List<Map<String,dynamic>>>{};
+  final result=<String,List<Map<String,dynamic>>>{};
+  for(final entry in raw.entries){
+    if(entry.value is List){
+      result[entry.key.toString()]=(entry.value as List).whereType<Map>().map((block)=>Map<String,dynamic>.from(block)).toList();
+    }
+  }
+  return result;
 }
 
 class _BuilderPage {
@@ -1115,7 +1133,7 @@ class MainActivity : ComponentActivity() {
     final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
     _snapshot();
     final copies=source.map((node){
-      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily)..actionTargetPageId=node.actionTargetPageId;
+      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,events:_copyVisualEvents(node.events))..actionTargetPageId=node.actionTargetPageId;
       return copy;
     }).toList();
     setState((){
