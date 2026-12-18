@@ -1347,7 +1347,7 @@ void main() {
 
     expect(exported, isNotNull);
     expect(exported!.source, contains(r"قيمة \'مهمة\' \\$price\nالسطر الثاني"));
-    expect(exported!.source, isNot(contains("قيمة 'مهمة' \\$price")));
+    expect(exported!.source, isNot(contains(r"قيمة 'مهمة' \$price")));
     expect(tester.takeException(), isNull);
   });
 
