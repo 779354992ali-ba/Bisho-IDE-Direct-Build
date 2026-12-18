@@ -1161,6 +1161,38 @@ class MainActivity : ComponentActivity() {
     return null;
   }
 
+  String? _findDuplicateVisualEventId(List<Map<String,dynamic>> blocks, Set<String> seen) {
+    for(final block in blocks) {
+      final rawId=block['id'];
+      final id=rawId?.toString().trim()??'';
+      if(id.isNotEmpty&&!seen.add(id))return id;
+      List<Map<String,dynamic>> nested(String key) {
+        final raw=block[key];
+        if(raw is! List)return <Map<String,dynamic>>[];
+        return raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+      }
+      final childDuplicate=_findDuplicateVisualEventId(nested('children'),seen);
+      if(childDuplicate!=null)return childDuplicate;
+      final elseDuplicate=_findDuplicateVisualEventId(nested('elseBlocks'),seen);
+      if(elseDuplicate!=null)return elseDuplicate;
+      final catchDuplicate=_findDuplicateVisualEventId(nested('catchBlocks'),seen);
+      if(catchDuplicate!=null)return catchDuplicate;
+      final rawBranches=block['elseIf'];
+      if(rawBranches is List) {
+        for(final rawBranch in rawBranches.whereType<Map>()) {
+          final branch=Map<String,dynamic>.from(rawBranch);
+          final rawChildren=branch['children'];
+          if(rawChildren is List) {
+            final branchChildren=rawChildren.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+            final branchDuplicate=_findDuplicateVisualEventId(branchChildren,seen);
+            if(branchDuplicate!=null)return branchDuplicate;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   String? _validateAllVisualEvents() {
     final exportPages=_exportPages();
     final pageIds=<int>{};
@@ -1176,6 +1208,15 @@ class MainActivity : ComponentActivity() {
       }
     }
     if(target!=0&&exportPages.expand((page)=>page.nodes).any((node)=>node.events.values.any((blocks)=>blocks.isNotEmpty)))return 'توليد الأحداث المرئية متاح حالياً لمشاريع Flutter فقط؛ اختر Flutter حتى لا تفقد منطق الأحداث.';
+    final eventIds=<String>{};
+    for(final page in exportPages) {
+      for(final node in page.nodes) {
+        for(final blocks in node.events.values) {
+          final duplicateId=_findDuplicateVisualEventId(blocks,eventIds);
+          if(duplicateId!=null)return 'معرّف كتلة الحدث "$duplicateId" مكرر؛ أصلح التكرار حتى تبقى كتل الأحداث مستقلة ويمكن تعديلها بأمان.';
+        }
+      }
+    }
     const supportedEventNames={'onPressed','onChanged','onInit','onDispose'};
     for(final page in exportPages){
       for(final node in page.nodes){
