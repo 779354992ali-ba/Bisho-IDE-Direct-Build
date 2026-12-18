@@ -889,6 +889,8 @@ class MainActivity : ComponentActivity() {
     for(final page in _exportPages()){
       for(final node in page.nodes){
         for(final entry in node.events.entries){
+          if(entry.key=='onPressed'&&node.kind!='button')return 'حدث onPressed يحتاج إلى عنصر زر.';
+          if(entry.key=='onChanged'&&node.kind!='input')return 'حدث onChanged يحتاج إلى حقل إدخال.';
           final error=_validateEventTree(entry.value,eventName:entry.key);
           if(error!=null)return 'العنصر ${node.id} · ${entry.key}: $error';
         }
@@ -1443,34 +1445,44 @@ class MainActivity : ComponentActivity() {
     ]);
   }
 
-  Widget _visualEventsPanel(_Node node)=>ExpansionTile(
-    key:ValueKey('visual_events_${node.id}'),
-    initiallyExpanded:true,
-    tilePadding:EdgeInsets.zero,
-    collapsedIconColor:cyan,
-    iconColor:cyan,
-    title:const Text('الأحداث والبرمجة المرئية',style:TextStyle(color:cyan,fontSize:12,fontWeight:FontWeight.w800)),
-    children:[
-      DropdownButton<String>(
-        key:ValueKey('visual_event_selector_${node.id}'),
-        isExpanded:true,value:_activeVisualEventName,dropdownColor:panel,
-        style:const TextStyle(color:Colors.white,fontSize:11),
-        items:const [
-          DropdownMenuItem(value:'onPressed',child:Text('عند الضغط onPressed')),
-          DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged')),
-          DropdownMenuItem(value:'onInit',child:Text('عند بدء الشاشة onInit')),
-          DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة onDispose')),
-        ],
-        onChanged:(value){if(value!=null)setState(()=>_activeVisualEventName=value);},
-      ),
-      Align(alignment:AlignmentDirectional.centerStart,child:OutlinedButton.icon(
-        key:const ValueKey('visual_event_add_block'),
-        onPressed:()=>_addVisualEventBlock(node,_activeVisualEventName),
-        icon:const Icon(Icons.add,size:16),label:const Text('إضافة كتلة'),
-      )),
-      _nestedEventList(node,_activeVisualEventName,_eventBlocks(node,_activeVisualEventName),depth:0),
-    ],
-  );
+  Widget _visualEventsPanel(_Node node) {
+    final availableEvents=node.kind=='button'
+        ? const ['onPressed','onInit','onDispose']
+        : node.kind=='input'
+            ? const ['onChanged','onInit','onDispose']
+            : const ['onInit','onDispose'];
+    final activeEvent=availableEvents.contains(_activeVisualEventName)
+        ? _activeVisualEventName
+        : availableEvents.first;
+    return ExpansionTile(
+      key:ValueKey('visual_events_${node.id}'),
+      initiallyExpanded:true,
+      tilePadding:EdgeInsets.zero,
+      collapsedIconColor:cyan,
+      iconColor:cyan,
+      title:const Text('الأحداث والبرمجة المرئية',style:TextStyle(color:cyan,fontSize:12,fontWeight:FontWeight.w800)),
+      children:[
+        DropdownButton<String>(
+          key:ValueKey('visual_event_selector_${node.id}'),
+          isExpanded:true,value:activeEvent,dropdownColor:panel,
+          style:const TextStyle(color:Colors.white,fontSize:11),
+          items:[
+            if(node.kind=='button')const DropdownMenuItem(value:'onPressed',child:Text('عند الضغط onPressed')),
+            if(node.kind=='input')const DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged')),
+            const DropdownMenuItem(value:'onInit',child:Text('عند بدء الشاشة onInit')),
+            const DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة onDispose')),
+          ],
+          onChanged:(value){if(value!=null)setState(()=>_activeVisualEventName=value);},
+        ),
+        Align(alignment:AlignmentDirectional.centerStart,child:OutlinedButton.icon(
+          key:const ValueKey('visual_event_add_block'),
+          onPressed:()=>_addVisualEventBlock(node,activeEvent),
+          icon:const Icon(Icons.add,size:16),label:const Text('إضافة كتلة'),
+        )),
+        _nestedEventList(node,activeEvent,_eventBlocks(node,activeEvent),depth:0),
+      ],
+    );
+  }
 
   String _flutterEventStatements(List<Map<String,dynamic>> blocks,{String indent='      '}) {
     final out=StringBuffer();
