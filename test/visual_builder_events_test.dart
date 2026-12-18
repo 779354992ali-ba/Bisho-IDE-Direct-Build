@@ -59,8 +59,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('If / Else'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('شرط مركب AND / OR'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last, 'isLoggedIn');
-    await tester.tap(find.text('متابعة'));
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('&&'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'hasPermission');
+    await tester.tap(find.text('التالي'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('إضافة كتلة داخل الفرع'));
@@ -73,8 +80,10 @@ void main() {
 
     await tester.tap(find.text('إضافة Else If'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'hasPermission');
-    await tester.tap(find.text('إضافة الفرع'));
+    await tester.tap(find.text('تعبير منطقي مباشر'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'isAdmin');
+    await tester.tap(find.text('التالي'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('إضافة داخل Else'));
@@ -88,8 +97,8 @@ void main() {
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
-    expect(exported!.source, contains('if (isLoggedIn)'));
-    expect(exported!.source, contains('else if (hasPermission)'));
+    expect(exported!.source, contains('if ((isLoggedIn && hasPermission))'));
+    expect(exported!.source, contains('else if (isAdmin)'));
     expect(exported!.source, contains('فرع If'));
     expect(exported!.source, contains('فرع Else'));
     expect(tester.takeException(), isNull);
