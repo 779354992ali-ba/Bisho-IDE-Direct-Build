@@ -1335,6 +1335,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('For initializer cannot redeclare generated loop identifiers', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    final button = <String, dynamic>{
+      'id': 1,
+      'kind': 'button',
+      'text': 'تشغيل',
+      'events': {
+        'onPressed': [
+          {
+            'id': 'reserved-for-index',
+            'type': 'for',
+            'inputs': {
+              'initializer': 'var _visualIndex = 0',
+              'condition': '_visualIndex < 1',
+              'update': '_visualIndex++',
+            },
+            'children': <dynamic>[],
+          },
+        ],
+      },
+    };
+    final draft = jsonEncode({
+      'title': 'اسم داخلي محجوز',
+      'target': 0,
+      'activePageId': 1,
+      'nodes': [button],
+      'pages': [
+        {'id': 1, 'title': 'اسم داخلي محجوز', 'nodes': [button]},
+      ],
+    });
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('متغير حلقة For غير صالح'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('valid saved pages restore even when legacy root nodes are malformed', (tester) async {
     SharedPreferences.setMockInitialValues({});
     const draft =
