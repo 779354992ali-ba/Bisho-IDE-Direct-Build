@@ -3021,7 +3021,19 @@ class MainActivity : ComponentActivity() {
         final rawNodes=entry['nodes'];
         final rawVariables=entry['variables'];
         if(name is! String||name.trim().isEmpty||rawNodes is! List||rawNodes.isEmpty||rawNodes.length>200)continue;
-        if(rawNodes.any((node)=>node is! Map||!supportedKinds.contains(node['kind'])))continue;
+        final nodeIds=<int>{};
+        var nodesValid=true;
+        for(final rawNode in rawNodes) {
+          if(rawNode is! Map||!supportedKinds.contains(rawNode['kind'])||rawNode['id'] is! num) {
+            nodesValid=false;
+            break;
+          }
+          if(!nodeIds.add((rawNode['id'] as num).toInt())) {
+            nodesValid=false;
+            break;
+          }
+        }
+        if(!nodesValid)continue;
         final variables=rawVariables is Map?Map<String,dynamic>.from(rawVariables):<String,dynamic>{};
         var bindingsValid=true;
         for(final entry in variables.entries) {
