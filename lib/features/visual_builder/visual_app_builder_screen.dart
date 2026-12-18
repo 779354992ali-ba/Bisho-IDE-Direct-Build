@@ -970,6 +970,10 @@ class MainActivity : ComponentActivity() {
            (inputs['buttonLabel']?.toString().trim().isEmpty ?? true))) {
         return 'مربع الحوار يحتاج عنواناً ورسالة ونص زر الإغلاق.';
       }
+      if (type == 'showMessage' &&
+          (inputs['message']?.toString().trim().isEmpty ?? true)) {
+        return 'كتلة عرض الرسالة تحتاج نصاً غير فارغ.';
+      }
       if (type == 'openUrl') {
         final parsedUrl = Uri.tryParse(inputs['url']?.toString() ?? '');
         if (parsedUrl == null || !const {'http','https'}.contains(parsedUrl.scheme) || parsedUrl.host.isEmpty) {
