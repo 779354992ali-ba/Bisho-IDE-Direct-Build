@@ -964,4 +964,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('visual variables use State fields when callback parameters share their names', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تعيين متغير'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'value');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, '42');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('dynamic value;'));
+    expect(exported!.source, contains('this.value = 42;'));
+    expect(exported!.source, contains("_visualState['value'] = value;"));
+    expect(tester.takeException(), isNull);
+  });
+
 }
