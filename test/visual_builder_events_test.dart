@@ -2020,4 +2020,41 @@ void main() {
     expect(tester.takeException(),isNull);
   });
 
+
+  testWidgets('custom component insertion remaps internal event targets to fresh node IDs', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_widgets':jsonEncode([
+        {
+          'name':'مجموعة مرتبطة',
+          'variables':{},
+          'nodes':[
+            {
+              'id':100,'kind':'button','text':'تحديث',
+              'events':{
+                'onPressed':[
+                  {'id':'saved-event','type':'setText','inputs':{'targetId':101,'expression':"'النص المحدث'"}}
+                ]
+              }
+            },
+            {'id':101,'kind':'text','text':'قبل التحديث'}
+          ]
+        }
+      ])
+    });
+    VisualBuilderExport? exported;
+    await openBuilder(tester,onExport:(value)=>exported=value);
+    await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مجموعة مرتبطة').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported,isNotNull);
+    expect(exported!.source,contains("'النص المحدث'"));
+    expect(exported!.source,contains("_visualState['visual_text_"));
+    expect(exported!.source,isNot(contains("_visualState['visual_text_101']")));
+    expect(tester.takeException(),isNull);
+  });
+
 }
