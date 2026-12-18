@@ -1618,4 +1618,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('For initializer validates every declared variable name', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"متغيرات For المتعددة","target":0,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","nodes":[{"id":11,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"multi-for-vars","type":"for","inputs":{"initializer":"var index = 0, context = 1","condition":"false","update":"index++"},"children":[]} ]}}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('اسم متغير حلقة For غير صالح'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
