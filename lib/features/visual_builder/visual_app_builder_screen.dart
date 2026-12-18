@@ -1365,6 +1365,88 @@ class MainActivity : ComponentActivity() {
     setState((){});
   }
 
+  Future<void> _editVisualEventBlock(Map<String,dynamic> block) async {
+    final type=block['type']?.toString()??'';
+    final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+    Future<String?> ask(String title,String key,String fallback)=>_requestText(
+      title:title,initialValue:inputs[key]?.toString()??fallback,label:title,confirmLabel:'حفظ التعديل',
+    );
+    final updated=Map<String,dynamic>.from(inputs);
+    switch(type){
+      case 'showMessage':
+        final value=await ask('نص الرسالة','message','تم تنفيذ الإجراء');
+        if(!mounted||value==null)return;
+        updated['message']=value;
+        break;
+      case 'setVariable':
+        final name=await ask('اسم المتغير','name','counter');
+        if(!mounted||name==null||name.trim().isEmpty)return;
+        final expression=await ask('قيمة المتغير','expression','0');
+        if(!mounted||expression==null)return;
+        updated..['name']=name.trim()..['expression']=expression;
+        break;
+      case 'ifElse':
+      case 'while':
+        final condition=await _configureVisualCondition();
+        if(!mounted||condition==null)return;
+        updated['condition']=condition;
+        break;
+      case 'for':
+        final initializer=await ask('تهيئة حلقة For','initializer','var i = 0');
+        if(!mounted||initializer==null||initializer.trim().isEmpty)return;
+        final condition=await ask('شرط حلقة For','condition','i < 10');
+        if(!mounted||condition==null||condition.trim().isEmpty)return;
+        final update=await ask('تحديث حلقة For','update','i++');
+        if(!mounted||update==null||update.trim().isEmpty)return;
+        updated..['initializer']=initializer..['condition']=condition..['update']=update;
+        break;
+      case 'forEach':
+        final item=await ask('متغير العنصر','item','item');
+        if(!mounted||item==null||item.trim().isEmpty)return;
+        final iterable=await ask('القائمة','iterable','items');
+        if(!mounted||iterable==null||iterable.trim().isEmpty)return;
+        updated..['item']=item.trim()..['iterable']=iterable;
+        break;
+      case 'loop':
+        final raw=await ask('عدد التكرارات','count','3');
+        if(!mounted||raw==null)return;
+        final count=int.tryParse(raw);
+        if(count==null||count<0||count>10000)return;
+        updated['count']=count;
+        break;
+      case 'await':
+      case 'callFunction':
+        final value=await ask(type=='await'?'تعبير Async':'استدعاء الدالة','expression',type=='await'?'Future<void>.value()':'refreshData()');
+        if(!mounted||value==null||value.trim().isEmpty)return;
+        updated['expression']=value;
+        break;
+      case 'tryCatch':
+        final variable=await ask('متغير الخطأ','errorVariable','error');
+        if(!mounted||variable==null||variable.trim().isEmpty)return;
+        updated['errorVariable']=variable.trim();
+        break;
+      case 'break':
+      case 'continue':
+        return;
+      default:
+        return;
+    }
+    _snapshot();
+    block['inputs']=updated;
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _moveVisualEventBlock(List<Map<String,dynamic>> blocks,int index,int delta) {
+    final next=index+delta;
+    if(index<0||index>=blocks.length||next<0||next>=blocks.length)return;
+    _snapshot();
+    final moving=blocks.removeAt(index);
+    blocks.insert(next,moving);
+    _syncActivePage();
+    setState((){});
+  }
+
   Future<void> _addElseIfBranch(_Node node,String eventName,Map<String,dynamic> parent) async {
     final condition=await _configureVisualCondition();
     if(!mounted||condition==null)return;
@@ -1436,6 +1518,9 @@ class MainActivity : ComponentActivity() {
           return Card(color:const Color(0xFF1E2B40),margin:EdgeInsetsDirectional.only(start:depth*8.0,top:3,bottom:3),child:Padding(padding:const EdgeInsets.all(7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Row(children:[
               Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w600))),
+              IconButton(tooltip:'تحرير الكتلة',onPressed:()=>_editVisualEventBlock(block),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+              IconButton(tooltip:'تحريك الكتلة للأعلى',onPressed:()=>_moveVisualEventBlock(blocks,i,-1),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:17)),
+              IconButton(tooltip:'تحريك الكتلة للأسفل',onPressed:()=>_moveVisualEventBlock(blocks,i,1),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:17)),
               IconButton(tooltip:'حذف الكتلة',onPressed:(){_snapshot();blocks.removeAt(i);_syncActivePage();setState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:17)),
             ]),
             if(inputs['condition']!=null)Text('الشرط: ${inputs['condition']}',style:const TextStyle(color:Colors.white54,fontSize:9)),
