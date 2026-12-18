@@ -703,7 +703,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('setText rejects input placeholders as text targets', (tester) async {
+  testWidgets('setText accepts input hint text targets', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     const draft =
         '{"title":"حقل إدخال","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"input-target","type":"setText","inputs":{"targetId":2,"expression":"\'قيمة\'"}}]}},{"id":2,"kind":"input","text":"اكتب هنا"}],"pages":[{"id":1,"title":"حقل إدخال","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"input-target","type":"setText","inputs":{"targetId":2,"expression":"\'قيمة\'"}}]}},{"id":2,"kind":"input","text":"اكتب هنا"}]}]}';
@@ -722,8 +722,9 @@ void main() {
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
 
-    expect(exported, isNull);
-    expect(find.textContaining('تغيير النص أو اللون يحتاج عنصراً مستهدفاً'), findsOneWidget);
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("_visualState['visual_text_2'] = 'قيمة'"));
+    expect(exported!.source, contains("hintText: (_visualState['visual_text_2'] ?? 'اكتب هنا').toString()"));
     expect(tester.takeException(), isNull);
   });
 
