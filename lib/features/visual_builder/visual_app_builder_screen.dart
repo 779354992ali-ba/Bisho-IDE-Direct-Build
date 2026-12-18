@@ -578,7 +578,10 @@ $screenCode
         final action=page==null?'':' onclick="showScreen(${page.id})"';
         return '<button$action type="button" style="border:0;background:transparent;padding:8px 12px">${_esc(entry.value)}</button>';
       }).join('');
-      return '<div style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;align-items:center;padding:8px;background:#F8FAFC;border-top:1px solid #E2E8F0">$items</nav></div>';
+      final rendered='<div style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;align-items:center;padding:8px;background:#F8FAFC;border-top:1px solid #E2E8F0">$items</nav></div>';
+      if(n.visibleVariable==null)return rendered;
+      final visible=_variableDefinition(pageVariables[n.visibleVariable])['initial']==true;
+      return visible==n.visibleWhen?rendered:'';
     }
     String element;
     if(n.kind=='heading') element='<h1$textAttribute style="$common;font-size:${sz}px;color:$c;padding:${p}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$boundText</h1>';
@@ -805,7 +808,7 @@ button,input{font:inherit}img{display:block}
             element='Color.clear.frame(height: 18)';
             break;
           default:
-            element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color")).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "$bg")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+            element='Text($textValue).font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color")).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "$bg")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
         }
         final alignment=n.alignment=='start'?'.leading':n.alignment=='end'?'.trailing':n.alignment=='center'?'.center':'.leading';
         final width=n.width>0?'.frame(width: ${n.width}, alignment: $alignment)':n.alignment=='stretch'?'.frame(maxWidth: .infinity, alignment: $alignment)':' .fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: $alignment)';
@@ -880,7 +883,7 @@ $screenCode
     if(type=='int')return '    var $stateName by remember { mutableStateOf(${int.tryParse(value?.toString()??'')??0}) }';
     if(type=='double')return '    var $stateName by remember { mutableStateOf(${double.tryParse(value?.toString()??'')??0.0}) }';
     if(type=='bool')return '    var $stateName by remember { mutableStateOf(${value==true||value?.toString().toLowerCase()=='true'}) }';
-    return '    var $stateName by remember { mutableStateOf("\${_kotlinEsc(value?.toString()??'')}") }';
+    return '    var $stateName by remember { mutableStateOf("${_kotlinEsc(value?.toString()??'')}") }';
   }
   String _composeCode(){
     final all=_exportPages();
@@ -910,11 +913,11 @@ $screenCode
             final image=n.text.startsWith('data:image/')
               ? 'Image(bitmap = BitmapFactory.decodeByteArray(Base64.decode("${n.text.split(',').last}", Base64.DEFAULT), 0, Base64.decode("${n.text.split(',').last}", Base64.DEFAULT).size).asImageBitmap(), contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)'
               : 'AsyncImage(model = "$text", contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)';
-            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { $image }';
+            return wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { $image }');
           case 'input':
             return n.textVariable==null?wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, modifier = $common) }'):wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { OutlinedTextField(value = ${_composeVariableName(page.id,n.textVariable!)}, onValueChange = { ${_composeVariableName(page.id,n.textVariable!)} = it }, label = { Text("$text") }, modifier = $common) }');
           case 'divider':
-            return '            HorizontalDivider(modifier = Modifier.fillMaxWidth()${n.height>0?'.height(${n.height}.dp)':''}.padding(vertical = ${n.spacing}.dp))';
+            return wrap('            HorizontalDivider(modifier = Modifier.fillMaxWidth()${n.height>0?'.height(${n.height}.dp)':''}.padding(vertical = ${n.spacing}.dp))');
           case 'nav':
             final labels=n.text.split('|');
             final buttons=labels.asMap().entries.map((entry){
