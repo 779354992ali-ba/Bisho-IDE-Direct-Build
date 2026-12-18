@@ -2977,6 +2977,24 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  List<Map<String,dynamic>> _readCustomWidgets(SharedPreferences prefs) {
+    final raw=prefs.getString('bisho_visual_builder_widgets');
+    if(raw==null||raw.trim().isEmpty)return <Map<String,dynamic>>[];
+    try {
+      final decoded=jsonDecode(raw);
+      if(decoded is! List)return <Map<String,dynamic>>[];
+      return decoded.whereType<Map>().map((entry)=>Map<String,dynamic>.from(entry))
+        .where((entry)=>entry['name'] is String&&
+          (entry['name'] as String).trim().isNotEmpty&&
+          entry['nodes'] is List&&
+          (entry['nodes'] as List).isNotEmpty&&
+          (entry['nodes'] as List).length<=200)
+        .toList();
+    } catch (_) {
+      return <Map<String,dynamic>>[];
+    }
+  }
+
   Future<void> _saveAsCustomWidget() async {
     final name=await _requestText(
       title:'حفظ كمكوّن قابل لإعادة الاستخدام',
@@ -2990,7 +3008,7 @@ class MainActivity : ComponentActivity() {
     if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
-    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    final all=_readCustomWidgets(prefs);
     final requiredVariables=<String>{
       for(final node in chosen)if(node.textVariable!=null)node.textVariable!,
       for(final node in chosen)if(node.visibleVariable!=null)node.visibleVariable!,
@@ -3000,20 +3018,31 @@ class MainActivity : ComponentActivity() {
       for(final variable in requiredVariables)
         if(_activeVariables.containsKey(variable))variable:_activeVariables[variable],
     };
-    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList(),'variables':componentVariables});
+    final normalizedName=name.trim();
+    final existingIndex=all.indexWhere((entry)=>(entry['name'] as String).trim().toLowerCase()==normalizedName.toLowerCase());
+    final record=<String,dynamic>{'name':normalizedName,'nodes':chosen.map((n)=>n.toJson()).toList(),'variables':componentVariables};
+    if(existingIndex>=0) {
+      all[existingIndex]=record;
+    } else {
+      if(all.length>=100) {
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('وصلت مكتبة المكونات إلى الحد الأقصى (100). احذف مكوّناً قبل إضافة آخر.')));
+        return;
+      }
+      all.add(record);
+    }
     await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
   }
 
   Future<void> _loadCustomWidget() async {
     final prefs=await SharedPreferences.getInstance();
-    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
-    if(all.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم تحفظ أي مكوّن بعد. اضغط مطولاً لتحديد مجموعة ثم احفظها.')));return;}
+    final all=_readCustomWidgets(prefs);
+    if(all.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا توجد مكونات صالحة محفوظة. حدد عناصر بالضغط المطوّل ثم احفظها كمكوّن.')));return;}
     final choice=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>SimpleDialog(
       title:const Text('المكونات المحفوظة'),
       children:all.map((entry)=>SimpleDialogOption(
-        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry as Map)),
-        child:Text((entry as Map)['name']?.toString()??'مكوّن محفوظ'),
+        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry)),
+        child:Text(entry['name']?.toString()??'مكوّن محفوظ'),
       )).toList(),
     ));
     if(!mounted||choice==null)return;
