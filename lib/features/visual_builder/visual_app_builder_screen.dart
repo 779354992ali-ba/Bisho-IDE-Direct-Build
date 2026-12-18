@@ -1082,6 +1082,16 @@ class MainActivity : ComponentActivity() {
       }
       if (type == 'for') {
         final initializer = inputs['initializer']?.toString() ?? '';
+        final loopExpressions = [
+          initializer,
+          inputs['condition']?.toString() ?? '',
+          inputs['update']?.toString() ?? '',
+        ].join(' ');
+        if (RegExp(
+          r'\\b(?:_visualIndex|_visualUri|_visualPrefs|_visualLoopGuard_[A-Za-z0-9_]*)\\b',
+        ).hasMatch(loopExpressions)) {
+          return 'تعبيرات حلقة For لا يمكنها استخدام أسماء داخلية محجوزة للمولّد.';
+        }
         final declaration = RegExp(
           r'^\s*(?:(?:late\s+)?(?:final|const)\s+(?:(?:var|dynamic|[A-Za-z_][A-Za-z0-9_]*(?:\s*<[^;=]+>)?(?:\?)?)\s+)?|(?:var|dynamic|[A-Za-z_][A-Za-z0-9_]*(?:\s*<[^;=]+>)?(?:\?)?)\s+)([A-Za-z_][A-Za-z0-9_]*)\s*=',
         ).firstMatch(initializer);
