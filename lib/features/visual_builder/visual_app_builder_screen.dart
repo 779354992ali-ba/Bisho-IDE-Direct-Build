@@ -3850,7 +3850,8 @@ class MainActivity : ComponentActivity() {
     if(statements.isNotEmpty){
       final body=statements.join(' ');
       final signature=argument==null?'()':'($argument)';
-      return compiled.isAsync?'$signature async { $body }':'$signature { $body }';
+      final isAsync=compiled.isAsync||RegExp(r'\\bawait\\b').hasMatch(source);
+      return isAsync?'$signature async { $body }':'$signature { $body }';
     }
     if(eventName=='onPressed'&&node.actionTargetPageId!=null)return '() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()))';
     return argument==null?'() {}':'($argument) {}';
