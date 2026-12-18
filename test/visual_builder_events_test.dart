@@ -1724,4 +1724,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('component library inserts a styled product card template', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مكوّن: بطاقة المنتج'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('اسم المنتج'), findsOneWidget);
+    expect(find.text('وصف مختصر يوضح أهم مزايا المنتج'), findsOneWidget);
+    expect(find.text('أضف إلى السلة'), findsOneWidget);
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('49.99 ر.س'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('searchable Material and Cupertino icon picker updates preview and Flutter export', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.text('أيقونة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('اختيار أيقونة'));
+    await tester.pumpAndSettle();
+    expect(find.text('اختيار أيقونة Material / Cupertino'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'home');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('home').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.home_rounded), findsOneWidget);
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('Icon(Icons.home_rounded'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
