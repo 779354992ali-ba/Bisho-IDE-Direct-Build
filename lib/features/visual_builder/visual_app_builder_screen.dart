@@ -796,7 +796,7 @@ export default function App() {
     final gap=n.spacing.toString(), padding=n.padding.toString(), radius=n.radius.toString();
     final wrapper='display:flex;justify-content:$justify;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap 0';
     final common='box-sizing:border-box;max-width:100%;width:$width';
-    if(const {'column','row','container','card','listView','drawer'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','drawer','expanded','padding','center'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_vueNode(node,exportPages:exportPages)).join('');
