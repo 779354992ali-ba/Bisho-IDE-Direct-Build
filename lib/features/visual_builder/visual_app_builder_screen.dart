@@ -3494,7 +3494,7 @@ class MainActivity : ComponentActivity() {
     final blocks=_visualBlocks(node,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
-    final nested={'id':'nested-${root['id']}-if-${DateTime.now().microsecondsSinceEpoch}','type':'ifElse','inputs':{'condition':{'id':'nested-condition','type':'condition','inputs':{'expression':expression}}},'children':[{'id':'nested-yes','type':'showMessage','inputs':{'message':yesMessage}}]};
+    final nested=<String,dynamic>{'id':'nested-${root['id']}-if-${DateTime.now().microsecondsSinceEpoch}','type':'ifElse','inputs':{'condition':{'id':'nested-condition','type':'condition','inputs':{'expression':expression}}},'children':[{'id':'nested-yes','type':'showMessage','inputs':{'message':yesMessage}}]};
     if(noMessage.trim().isNotEmpty)(nested['inputs'] as Map<String,dynamic>)['elseBlocks']=[{'id':'nested-no','type':'showMessage','inputs':{'message':noMessage}}];
     final children=(root['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
     children.add(nested);
@@ -3572,13 +3572,19 @@ class MainActivity : ComponentActivity() {
     int blockIndex, {
     String eventName='onPressed',
     String branch='children',
+    int branchIndex=0,
     int childIndex=0,
   }) async {
     final currentBlocks=_visualBlocks(node,eventName);
     if(blockIndex<0||blockIndex>=currentBlocks.length)return;
     final root=Map<String,dynamic>.from(currentBlocks[blockIndex]);
     final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
-    final raw=branch=='else'?inputs['elseBlocks']:root['children'];
+    final branches=(root['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    dynamic raw;
+    if(branch=='else')raw=inputs['elseBlocks'];
+    else if(branch=='catch')raw=root['catchBlocks'];
+    else if(branch=='elseIf'){if(branchIndex<0||branchIndex>=branches.length)return;raw=branches[branchIndex]['children'];}
+    else raw=root['children'];
     if(raw is! List||childIndex<0||childIndex>=raw.length)return;
     final child=Map<String,dynamic>.from(raw[childIndex] as Map);
     if(child['type']!='showMessage')return;
@@ -3594,18 +3600,21 @@ class MainActivity : ComponentActivity() {
     if(blockIndex<0||blockIndex>=latest.length)return;
     final updatedRoot=Map<String,dynamic>.from(latest[blockIndex]);
     final updatedInputs=Map<String,dynamic>.from((updatedRoot['inputs'] as Map?)??const {});
-    final latestRaw=branch=='else'?updatedInputs['elseBlocks']:updatedRoot['children'];
+    final updatedBranches=(updatedRoot['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    dynamic latestRaw;
+    if(branch=='else')latestRaw=updatedInputs['elseBlocks'];
+    else if(branch=='catch')latestRaw=updatedRoot['catchBlocks'];
+    else if(branch=='elseIf'){if(branchIndex<0||branchIndex>=updatedBranches.length)return;latestRaw=updatedBranches[branchIndex]['children'];}
+    else latestRaw=updatedRoot['children'];
     if(latestRaw is! List||childIndex<0||childIndex>=latestRaw.length)return;
     final nested=latestRaw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
     final edited=Map<String,dynamic>.from(nested[childIndex]);
     edited['inputs']={...Map<String,dynamic>.from((edited['inputs'] as Map?)??const {}),'message':message};
     nested[childIndex]=edited;
-    if(branch=='else'){
-      updatedInputs['elseBlocks']=nested;
-      updatedRoot['inputs']=updatedInputs;
-    }else{
-      updatedRoot['children']=nested;
-    }
+    if(branch=='else'){updatedInputs['elseBlocks']=nested;updatedRoot['inputs']=updatedInputs;}
+    else if(branch=='catch'){updatedRoot['catchBlocks']=nested;}
+    else if(branch=='elseIf'){updatedBranches[branchIndex]['children']=nested;updatedRoot['elseIf']=updatedBranches;}
+    else{updatedRoot['children']=nested;}
     _snapshot();
     latest[blockIndex]=updatedRoot;
     node.events[_visualBlocksKey(eventName)]=jsonEncode(latest);
@@ -3618,23 +3627,27 @@ class MainActivity : ComponentActivity() {
     int blockIndex, {
     String eventName='onPressed',
     String branch='children',
+    int branchIndex=0,
     int childIndex=0,
   }) {
     final blocks=_visualBlocks(node,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
-    final raw=branch=='else'?inputs['elseBlocks']:root['children'];
+    final branches=(root['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+    dynamic raw;
+    if(branch=='else')raw=inputs['elseBlocks'];
+    else if(branch=='catch')raw=root['catchBlocks'];
+    else if(branch=='elseIf'){if(branchIndex<0||branchIndex>=branches.length)return;raw=branches[branchIndex]['children'];}
+    else raw=root['children'];
     if(raw is! List||childIndex<0||childIndex>=raw.length)return;
     final nested=raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
     _snapshot();
     nested.removeAt(childIndex);
-    if(branch=='else'){
-      if(nested.isEmpty){inputs.remove('elseBlocks');}else{inputs['elseBlocks']=nested;}
-      root['inputs']=inputs;
-    }else{
-      root['children']=nested;
-    }
+    if(branch=='else'){if(nested.isEmpty){inputs.remove('elseBlocks');}else{inputs['elseBlocks']=nested;}root['inputs']=inputs;}
+    else if(branch=='catch'){if(nested.isEmpty){root.remove('catchBlocks');}else{root['catchBlocks']=nested;}}
+    else if(branch=='elseIf'){if(branchIndex<0||branchIndex>=branches.length)return;branches[branchIndex]['children']=nested;root['elseIf']=branches;}
+    else{root['children']=nested;}
     blocks[blockIndex]=root;
     node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
     _syncActivePage();
