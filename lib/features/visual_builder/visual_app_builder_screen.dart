@@ -3817,7 +3817,9 @@ class MainActivity : ComponentActivity() {
         final type=block['type']?.toString()??'unknown';
         final nestedCount=(block['children'] is List?(block['children'] as List).length:0);
         final elseCount=(inputs['elseBlocks'] is List?(inputs['elseBlocks'] as List).length:0);
-        final nestedSummary=type=='ifElse'?' · نعم $nestedCount / لا $elseCount':type=='loop'?' · داخلها $nestedCount':'';
+        final elseIfBranches=block['elseIf'] is List?(block['elseIf'] as List).whereType<Map>().toList():<Map>[];
+        final catchCount=block['catchBlocks'] is List?(block['catchBlocks'] as List).length:0;
+        final nestedSummary=type=='ifElse'?' · نعم $nestedCount / لا $elseCount / Else If ${elseIfBranches.length}':type=='loop'||type=='for'||type=='while'||type=='forEach'?' · داخلها $nestedCount':type=='tryCatch'?' · Catch $catchCount':'';
         final matchingPages=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt());
         final page=matchingPages.isEmpty?null:matchingPages.first;
         final label=switch(type){
@@ -3904,6 +3906,8 @@ class MainActivity : ComponentActivity() {
                     if(type=='ifElse') ...[
                       IconButton(tooltip:'إضافة إجراء لفرع نعم',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة إجراء لفرع لا',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة فرع Else If',onPressed:()=>_addVisualElseIfBranch(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.alt_route,color:cyan,size:18),visualDensity:VisualDensity.compact),
+                      for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'إضافة إجراء لفرع Else If',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) ...[
                         IconButton(tooltip:'تعديل إجراء فرع نعم',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
                         IconButton(tooltip:'حذف إجراء فرع نعم',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
@@ -3912,7 +3916,9 @@ class MainActivity : ComponentActivity() {
                         IconButton(tooltip:'تعديل إجراء فرع لا',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.edit_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
                         IconButton(tooltip:'حذف إجراء فرع لا',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       ],
-                    ] else if(type=='loop') ...[
+                    ] else if(type=='tryCatch') ...[
+                      IconButton(tooltip:'إضافة إجراء إلى Catch',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
+                    ] else if(type=='loop'||type=='for'||type=='while'||type=='forEach') ...[
                       IconButton(tooltip:'إضافة إجراء داخل التكرار',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) ...[
                         IconButton(tooltip:'تعديل إجراء داخل التكرار',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
