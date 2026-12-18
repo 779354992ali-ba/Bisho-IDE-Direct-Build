@@ -999,7 +999,11 @@ class MainActivity : ComponentActivity() {
     for (final key in const ['children', 'elseBlocks', 'catchBlocks']) {
       final raw = block[key];
       if (raw == null) continue;
-      if (raw is! List || raw.any((item) => item is! Map)) return true;
+      if (raw is! List ||
+          raw.any((item) => item is! Map ||
+              (item is Map && item['type'] == '__invalid_legacy_event__'))) {
+        return true;
+      }
     }
     final rawElseIf = block['elseIf'];
     if (rawElseIf != null) {
@@ -1009,7 +1013,9 @@ class MainActivity : ComponentActivity() {
         final branchChildren = branch['children'];
         if (branchChildren != null &&
             (branchChildren is! List ||
-                branchChildren.any((item) => item is! Map))) {
+                branchChildren.any((item) => item is! Map ||
+                    (item is Map &&
+                        item['type'] == '__invalid_legacy_event__')))) {
           return true;
         }
       }
@@ -1590,7 +1596,18 @@ class MainActivity : ComponentActivity() {
     final raw=owner[key];
     if(raw is List<Map<String,dynamic>>)return raw;
     final converted=raw is List
-        ? raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
+        ? raw.asMap().entries.map((entry) {
+            final item=entry.value;
+            if(item is Map)return Map<String,dynamic>.from(item);
+            // Keep malformed nested actions editable/serializable as legacy data.
+            // The validator recognizes this sentinel and blocks unsafe export.
+            return <String,dynamic>{
+              'id':'legacy-invalid-nested-${entry.key}',
+              'type':'__invalid_legacy_event__',
+              'inputs':<String,dynamic>{},
+              'legacyValue':item,
+            };
+          }).toList()
         : <Map<String,dynamic>>[];
     owner[key]=converted;
     return converted;
