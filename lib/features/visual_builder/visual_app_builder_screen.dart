@@ -3640,7 +3640,8 @@ class MainActivity : ComponentActivity() {
 
   Future<void> _appendNestedLoopControl(_Node node,int blockIndex,String type,{String eventName='onPressed'}) async {
     if(type!='break'&&type!='continue')return;
-    final blocks=_visualBlocks(node,eventName);
+    final currentNode=_currentVisualNode(node);
+    final blocks=_visualBlocks(currentNode,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final children=(root['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
