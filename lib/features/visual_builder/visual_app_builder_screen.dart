@@ -803,7 +803,7 @@ button,input{font:inherit}img{display:block}
             }
             break;
           case 'switch':
-            element='Toggle("$t", isOn: \${n.controlVariable})';
+            element='Toggle("$t", isOn: \$${n.controlVariable})';
             break;
           case 'input':
             element=n.textVariable==null?'TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)':'TextField("$t", text: \$${n.textVariable}).textFieldStyle(.roundedBorder)';
