@@ -1766,7 +1766,8 @@ void main() {
 
 
   testWidgets('variable manager creates typed variables and persists component bindings', (tester) async {
-    await openBuilder(tester, onExport: (_) {});
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
     await tester.tap(find.byKey(const ValueKey('visual_builder_variables')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة متغير'));
@@ -1800,10 +1801,10 @@ void main() {
     expect(heading['textVariable'],'displayName');
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
-    VisualBuilderExport? restoredExport;
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
-    expect(restoredExport,isNull);
+    expect(exported,isNotNull);
+    expect(exported!.source,contains('this.displayName.toString()'));
     expect(tester.takeException(),isNull);
   });
 
