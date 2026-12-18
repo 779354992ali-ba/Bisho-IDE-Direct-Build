@@ -1254,4 +1254,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('explicit navigate event does not duplicate the button destination', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"تنقل","target":0,"devicePreset":1,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","nodes":[{"id":11,"kind":"button","text":"افتح","actionTargetPageId":2,"events":{"onPressed":[{"id":"nav-1","type":"navigate","inputs":{"pageId":2}}]}}]},{"id":2,"title":"التفاصيل","nodes":[{"id":22,"kind":"heading","text":"التفاصيل"}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    final source = exported!.source;
+    expect(source, contains('if (mounted) await Navigator.of(context).push(MaterialPageRoute<void>'));
+    expect(source, isNot(contains('await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VisualScreen2()));\n    }')));
+    expect(tester.takeException(), isNull);
+  });
+
 }
