@@ -394,7 +394,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     });
   }
   void _add(String kind){
-    _addFromPalette(kind,MediaQuery.sizeOf(context).width<760);
+    // Palette additions follow the selected container when it can own children.
+    // This keeps the palette workflow consistent with the nested drop target.
+    _addFromPalette(
+      kind,
+      MediaQuery.sizeOf(context).width<760,
+      nestInSelection:true,
+    );
   }
   void _addChild(int parentId,String kind){
     _snapshot();
