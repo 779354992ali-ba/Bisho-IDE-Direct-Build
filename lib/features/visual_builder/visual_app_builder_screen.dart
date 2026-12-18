@@ -618,8 +618,10 @@ $screenCode
  function setVisualVar(page,name,value){visualState[page]=visualState[page]||{};visualState[page][name]=value;document.querySelectorAll('[data-bind-text="'+name+'"][data-page-id="'+page+'"]').forEach(e=>e.textContent=value);document.querySelectorAll('[data-visible-var="'+name+'"][data-page-id="'+page+'"]').forEach(e=>e.hidden=((value==='true'||value===true)!==(e.dataset.visibleWhen==='true')))}
  </script></body></html>''';
   }
-  String _reactNode(_Node n,{List<_BuilderPage>? exportPages}){
-    final text=jsonEncode(n.text), color=_hex(n.color), background=_hex(n.background);
+  String _reactNode(_Node n,{List<_BuilderPage>? exportPages,Map<String,dynamic>? variables,int pageId=0}){
+    final pageVariables=variables??_activeVariables;
+    final text=n.textVariable==null?jsonEncode(n.text):'(visualVars[$pageId]?.${n.textVariable} ?? ${jsonEncode(_variableDefinition(pageVariables[n.textVariable])['initial']?.toString()??n.text)})';
+    final color=_hex(n.color), background=_hex(n.background);
     final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
     final justify=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
     final wrapper='display:"flex",justifyContent:"$justify",width:"100%",height:${n.height>0?'${n.height}':'"auto"'},margin:"${n.spacing}px 0"';
@@ -648,7 +650,7 @@ $screenCode
         child='<article style={{${common},fontSize:${n.size},background:"$background",color:"$color"}}>{${text}}</article>';
         break;
       case 'input':
-        child='<input placeholder={${text}} style={{${common},border:"1px solid #CBD5E1"}} />';
+        child=n.textVariable==null?'<input placeholder={${text}} style={{${common},border:"1px solid #CBD5E1"}} />':'<input value={visualVars[$pageId]?.${n.textVariable} ?? ${jsonEncode(_variableDefinition(pageVariables[n.textVariable])['initial']?.toString()??'')}} onChange={event => setVisualVar($pageId, "${n.textVariable}", event.target.value)} style={{${common},border:"1px solid #CBD5E1"}} />';
         break;
       case 'icon':
         child='<span style={{${common},fontSize:30,color:"$color"}}>★</span>';
@@ -659,17 +661,23 @@ $screenCode
       default:
         child='<div style={{${common},height:18}} />';
     }
-    return '<div style={{${wrapper}}}>$child</div>';
+    final rendered='<div style={{${wrapper}}}>$child</div>';
+    if(n.visibleVariable==null)return rendered;
+    final initial=_variableDefinition(pageVariables[n.visibleVariable])['initial']==true;
+    return '{((visualVars[$pageId]?.${n.visibleVariable} ?? $initial) === ${n.visibleWhen}) && ($rendered)}';
   }
   String _reactCode(){
     final all=_exportPages();
+    final initialVariables=<String,dynamic>{for(final page in all)page.id.toString():{for(final entry in page.variables.entries)entry.key:_variableDefinition(entry.value)['initial']}};
     final screens=all.map((page){
-      final body=page.nodes.map((node)=>_reactNode(node,exportPages:all)).join('\n      ');
+      final body=page.nodes.map((node)=>_reactNode(node,exportPages:all,variables:page.variables,pageId:page.id)).join('\n      ');
       return '<section style={{display:activeScreen===${page.id}?"block":"none"}}><h2>{${jsonEncode(page.title)}}</h2>\n      $body\n      </section>';
     }).join('\n      ');
     return '''import React from "react";
 export default function App() {
   const [activeScreen, setActiveScreen] = React.useState(${all.first.id});
+  const [visualVars, setVisualVars] = React.useState(${jsonEncode(initialVariables)});
+  const setVisualVar = (page, name, value) => setVisualVars(previous => ({...previous, [page]: {...(previous[page] || {}), [name]: value}}));
   return <main dir="rtl" style={{maxWidth:768,minHeight:"100vh",margin:"0 auto",padding:24,background:"#fff",fontFamily:"Cairo, system-ui"}}><style>{`@font-face{font-family:Cairo;src:url('/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}`}</style>
       $screens
   </main>;
