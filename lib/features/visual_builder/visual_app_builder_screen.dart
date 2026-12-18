@@ -2150,10 +2150,33 @@ class MainActivity : ComponentActivity() {
     return '(value) async {\n$statements    }';
   }
 
+  bool _containsVisualEventType(List<Map<String,dynamic>> blocks,String expectedType) {
+    for(final block in blocks) {
+      if(block['type']==expectedType)return true;
+      List<Map<String,dynamic>> children(String key)=>
+          (block[key] as List?)?.whereType<Map>()
+              .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      if(_containsVisualEventType(children('children'),expectedType) ||
+          _containsVisualEventType(children('elseBlocks'),expectedType) ||
+          _containsVisualEventType(children('catchBlocks'),expectedType))return true;
+      for(final branch in (block['elseIf'] as List?)?.whereType<Map>()??const <Map>[]) {
+        final nested=(branch['children'] as List?)?.whereType<Map>()
+            .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+        if(_containsVisualEventType(nested,expectedType))return true;
+      }
+    }
+    return false;
+  }
+
   String _flutterEventCallback(_Node node) {
     final blocks=node.events['onPressed']??const <Map<String,dynamic>>[];
-    final navigation=node.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()));';
-    if(blocks.isEmpty)return node.actionTargetPageId==null?'() {}':'() { $navigation }';
+    // An explicit navigate block is the action chosen in the event graph.
+    // Do not also append the button's optional implicit destination.
+    final hasExplicitNavigation=_containsVisualEventType(blocks,'navigate');
+    final navigation=node.actionTargetPageId==null||hasExplicitNavigation
+        ? ''
+        : 'await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VisualScreen${node.actionTargetPageId}()));';
+    if(blocks.isEmpty)return node.actionTargetPageId==null?'() {}':'() async { $navigation }';
     final statements=_flutterEventStatements(blocks,indent:'      ');
     return '() async {\n$statements      $navigation\n    }';
   }
