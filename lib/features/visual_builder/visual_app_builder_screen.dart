@@ -951,8 +951,8 @@ class MainActivity : ComponentActivity() {
         return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
       }
       if (eventName == 'onDispose' &&
-          const {'await', 'showMessage'}.contains(type)) {
-        return 'كتل الانتظار والرسائل غير مسموحة أثناء إغلاق الشاشة.';
+          const {'await', 'showMessage', 'showDialog'}.contains(type)) {
+        return 'كتل الانتظار وعرض الرسائل أو مربعات الحوار غير مسموحة أثناء إغلاق الشاشة.';
       }
       if (type == 'ifElse' &&
           (inputs['condition'] == null ||
