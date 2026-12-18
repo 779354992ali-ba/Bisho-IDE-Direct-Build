@@ -575,10 +575,10 @@ button,input{font:inherit}img{display:block}
             element='Button("$t") { ${action} }.buttonStyle(.bordered).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color"))';
             break;
           case 'text_area':
-            element='TextEditor(text: \\$input${n.id}).frame(minHeight: 90).overlay(RoundedRectangle(cornerRadius: ${n.radius}).stroke(Color(hex: "$bg")))';
+            element='TextEditor(text: \$input${n.id}).frame(minHeight: 90).overlay(RoundedRectangle(cornerRadius: ${n.radius}).stroke(Color(hex: "$bg")))';
             break;
           case 'search':
-            element='TextField("$t", text: \\$input${n.id}).textFieldStyle(.roundedBorder)';
+            element='TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)';
             break;
           case 'checkbox':
           case 'switch':
