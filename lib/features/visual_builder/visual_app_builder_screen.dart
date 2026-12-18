@@ -684,8 +684,10 @@ export default function App() {
 }
 ''';
   }
-  String _vueNode(_Node n,{List<_BuilderPage>? exportPages}){
-    final t=_esc(n.text), color=_hex(n.color), background=_hex(n.background);
+  String _vueNode(_Node n,{List<_BuilderPage>? exportPages,Map<String,dynamic>? variables,int pageId=0}){
+    final pageVariables=variables??_activeVariables;
+    final t=n.textVariable==null?_esc(n.text):'{{ visualVars[$pageId].${n.textVariable} ?? ${jsonEncode(_variableDefinition(pageVariables[n.textVariable])['initial']?.toString()??n.text)} }}';
+    final color=_hex(n.color), background=_hex(n.background);
     final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
     final justify=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
     final gap=n.spacing.toString(), padding=n.padding.toString(), radius=n.radius.toString();
@@ -709,7 +711,7 @@ export default function App() {
     }else if(n.kind=='image'){
       element='<img src="$t" alt="" style="$common;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${radius}px">';
     }else if(n.kind=='input'){
-      element='<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${radius}px">';
+      element=n.textVariable==null?'<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${radius}px">':'<input v-model="visualVars[$pageId].${n.textVariable}" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${radius}px">';
     }else if(n.kind=='divider'){
       element='<hr style="$common;border:0;border-top:1px solid #CBD5E1">';
     }else if(n.kind=='icon'){
@@ -719,19 +721,23 @@ export default function App() {
     }else{
       element='<article style="$common;padding:${padding}px;border-radius:${radius}px;background:$background;color:$color;font-size:${n.size}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</article>';
     }
-    return '<div style="$wrapper">$element</div>';
+    final rendered='<div style="$wrapper">$element</div>';
+    if(n.visibleVariable==null)return rendered;
+    return '<div v-if="visualVars[$pageId].${n.visibleVariable} === ${n.visibleWhen}">$rendered</div>';
   }
   String _vueCode(){
     final all=_exportPages();
-    final screens=all.map((page)=>'<section v-show="activeScreen === ${page.id}"><h2>${_esc(page.title)}</h2>${page.nodes.map((node)=>_vueNode(node,exportPages:all)).join('\n    ')}</section>').join('\n    ');
+    final initialVariables=<String,dynamic>{for(final page in all)page.id.toString():{for(final entry in page.variables.entries)entry.key:_variableDefinition(entry.value)['initial']}};
+    final screens=all.map((page)=>'<section v-show="activeScreen === ${page.id}"><h2>${_esc(page.title)}</h2>${page.nodes.map((node)=>_vueNode(node,exportPages:all,variables:page.variables,pageId:page.id)).join('\n    ')}</section>').join('\n    ');
     return '''<template>
   <main dir="rtl" class="screen">
     $screens
   </main>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
 const activeScreen = ref(${all.first.id})
+const visualVars = reactive(${jsonEncode(initialVariables)})
 </script>
 <style>
 @font-face{font-family:Cairo;src:url('/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}
