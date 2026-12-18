@@ -2041,10 +2041,10 @@ class MainActivity : ComponentActivity() {
         case 'loop':
           // Scope the generated counter to this block. Multiple sequential fixed
           // loops otherwise redeclare _visualIndex in the same callback.
-          out.writeln('\${indent}{');
-          out.writeln("\${indent}  for (var _visualIndex = 0; _visualIndex < \${inputs['count']??0}; _visualIndex++) {");
+          out.writeln('${indent}{');
+          out.writeln("${indent}  for (var _visualIndex = 0; _visualIndex < ${inputs['count']??0}; _visualIndex++) {");
           out.write(_flutterEventStatements(children,indent:'$indent    '));
-          out.writeln('\${indent}  }');
+          out.writeln('${indent}  }');
           out.writeln('$indent}');
           break;
         case 'break':
