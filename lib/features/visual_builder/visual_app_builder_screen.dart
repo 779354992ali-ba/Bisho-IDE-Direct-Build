@@ -1982,14 +1982,14 @@ class MainActivity : ComponentActivity() {
           out.writeln("${indent}if (mounted) setState(() { _visualState['$key'] = ${inputs['expression']}; });");
           break;
         case 'showMessage':
-          out.writeln("${indent}ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));");
+          out.writeln("${indent}if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));");
           break;
         case 'showDialog':
           out.writeln("${indent}await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text('${_dEsc(inputs['title']?.toString()??'تنبيه')}'), content: Text('${_dEsc(inputs['message']?.toString()??'')}'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text('${_dEsc(inputs['buttonLabel']?.toString()??'موافق')}'))]));");
           break;
         case 'navigate':
           final destinationId=int.parse(inputs['pageId'].toString());
-          out.writeln("${indent}await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VisualScreen$destinationId()));");
+          out.writeln("${indent}if (mounted) await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VisualScreen$destinationId()));");
           break;
         case 'openUrl':
           out.writeln('${indent}{');
