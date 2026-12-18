@@ -747,23 +747,34 @@ button,input{font:inherit}img{display:block}
 ''';
   }
 
+  String _swiftVariableState(String name,dynamic raw) {
+    final definition=_variableDefinition(raw);
+    final type=definition['type']?.toString()??'String';
+    final value=definition['initial'];
+    if(type=='int')return '    @State private var $name: Int = ${int.tryParse(value?.toString()??'')??0}';
+    if(type=='double')return '    @State private var $name: Double = ${double.tryParse(value?.toString()??'')??0.0}';
+    if(type=='bool')return '    @State private var $name: Bool = ${value==true||value?.toString().toLowerCase()=='true'}';
+    return '    @State private var $name: String = "${_swiftEsc(value?.toString()??'')}"';
+  }
   String _swiftCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
-      final inputState=page.nodes.where((n)=>n.kind=='input').map((n)=>'    @State private var input${n.id} = ""').join('\n');
+      final variableState=page.variables.entries.map((entry)=>_swiftVariableState(entry.key,entry.value)).join('\n');
+      final inputState=page.nodes.where((n)=>n.kind=='input'&&n.textVariable==null).map((n)=>'    @State private var input${n.id} = ""').join('\n');
       final body=page.nodes.map((n){
         final t=_swiftEsc(n.text), color=_hex(n.color), bg=_hex(n.background);
+        final textValue=n.textVariable==null?'"$t"':n.textVariable!;
         final font=_swiftEsc(n.fontFamily);
         String element;
         switch(n.kind){
           case 'heading':
-            element='Text("$t").font(.custom("$font", size: ${n.size})).fontWeight(.bold).foregroundColor(Color(hex: "$color"))';
+            element='Text($textValue).font(.custom("$font", size: ${n.size})).fontWeight(.bold).foregroundColor(Color(hex: "$color"))';
             break;
           case 'text':
-            element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color"))';
+            element='Text($textValue).font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color"))';
             break;
           case 'button':
-            element=n.actionTargetPageId==null?'Button("$t") {}.buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))':'NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}()).buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+            element=n.actionTargetPageId==null?'Button(\($textValue)) {}.buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))':'NavigationLink(\($textValue), destination: VisualScreen${n.actionTargetPageId}()).buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
             break;
           case 'image':
             if(n.text.startsWith('data:image/')){
@@ -774,7 +785,7 @@ button,input{font:inherit}img{display:block}
             }
             break;
           case 'input':
-            element='TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)';
+            element=n.textVariable==null?'TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)':'TextField("$t", text: \${n.textVariable}).textFieldStyle(.roundedBorder)';
             break;
           case 'divider':
             element='Divider()';
@@ -798,9 +809,11 @@ button,input{font:inherit}img{display:block}
         }
         final alignment=n.alignment=='start'?'.leading':n.alignment=='end'?'.trailing':n.alignment=='center'?'.center':'.leading';
         final width=n.width>0?'.frame(width: ${n.width}, alignment: $alignment)':n.alignment=='stretch'?'.frame(maxWidth: .infinity, alignment: $alignment)':' .fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: $alignment)';
-        return '            Group { $element }.frame(height: ${n.height>0?n.height:'nil'}).padding(.vertical, ${n.spacing}).padding(${n.padding})$width';
+        final rendered='            Group { $element }.frame(height: ${n.height>0?n.height:'nil'}).padding(.vertical, ${n.spacing}).padding(${n.padding})$width';
+        return n.visibleVariable==null?rendered:'            if ${n.visibleVariable} == ${n.visibleWhen} { Group { $rendered } }';
       }).join('\n');
       return '''struct VisualScreen${page.id}: View {
+$variableState
 $inputState
     var body: some View {
         ScrollView {
