@@ -89,6 +89,7 @@ Map<String,List<Map<String,dynamic>>> _cloneVisualEventsWithFreshIds(
 Map<String,List<Map<String,dynamic>>> _remapVisualEventTargets(
   Map<String,List<Map<String,dynamic>>> source,
   Map<int,int> nodeIds,
+  Map<String,String> variableNames,
 ) {
   final cloned=_cloneVisualEventsWithFreshIds(source);
   void visit(dynamic rawBlocks) {
@@ -100,6 +101,11 @@ Map<String,List<Map<String,dynamic>>> _remapVisualEventTargets(
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
         if(targetId!=null&&nodeIds.containsKey(targetId)) {
           inputs['targetId']=nodeIds[targetId].toString();
+        }
+        final type=rawBlock['type']?.toString()??'';
+        if((type=='setVariable'||type=='readLocal')&&inputs['name'] is String) {
+          final oldName=inputs['name'] as String;
+          if(variableNames.containsKey(oldName))inputs['name']=variableNames[oldName];
         }
       }
       visit(rawBlock['children']);
@@ -3130,6 +3136,7 @@ class MainActivity : ComponentActivity() {
       for(final node in chosen)if(node.textVariable!=null)node.textVariable!,
       for(final node in chosen)if(node.visibleVariable!=null)node.visibleVariable!,
       for(final node in chosen)if(node.controlVariable!=null)node.controlVariable!,
+      for(final node in chosen)for(final blocks in node.events.values)for(final name in _collectVisualVariables(blocks))name,
     };
     if(requiredVariables.any((variable)=>!_activeVariables.containsKey(variable))) {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر حفظ المكوّن: أحد المتغيرات المرتبطة غير موجود في الشاشة الحالية.')));
@@ -3230,7 +3237,7 @@ class MainActivity : ComponentActivity() {
         n.textVariable=n.textVariable==null?null:variableRemap[n.textVariable];
         n.visibleVariable=n.visibleVariable==null?null:variableRemap[n.visibleVariable];
         n.controlVariable=n.controlVariable==null?null:variableRemap[n.controlVariable];
-        nodes.add(_Node(nodeIdRemap[old.id]!,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_remapVisualEventTargets(n.events,nodeIdRemap))
+        nodes.add(_Node(nodeIdRemap[old.id]!,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_remapVisualEventTargets(n.events,nodeIdRemap,variableRemap))
           ..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null)
           ..textVariable=n.textVariable
           ..visibleVariable=n.visibleVariable
