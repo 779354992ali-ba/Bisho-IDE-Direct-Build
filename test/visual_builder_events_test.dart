@@ -566,6 +566,8 @@ void main() {
 
     expect(exported, isNotNull);
     expect(exported!.source, contains('launchUrl(_visualUri'));
+    expect(exported!.source, contains('if (mounted) setState(() {'));
+    expect(exported!.source, contains("_visualState['storedName'] = this.storedName;"));
     expect(exported!.source, contains('SharedPreferences.getInstance()'));
     expect(exported!.source, contains("_visualPrefs.setString('profile_name'"));
     expect(exported!.source, contains("storedName = _visualPrefs.getString('profile_name')"));
