@@ -3024,6 +3024,22 @@ class MainActivity : ComponentActivity() {
         if(rawNodes.any((node)=>node is! Map||!supportedKinds.contains(node['kind'])))continue;
         final variables=rawVariables is Map?Map<String,dynamic>.from(rawVariables):<String,dynamic>{};
         var bindingsValid=true;
+        for(final entry in variables.entries) {
+          if(!_isValidVisualIdentifier(entry.key)) {
+            bindingsValid=false;
+            break;
+          }
+          final definition=_variableDefinition(entry.value);
+          final type=definition['type']?.toString()??'String';
+          final initial=definition['initial'];
+          if(!const {'String','int','double','bool'}.contains(type)||
+            (type=='int'&&int.tryParse(initial?.toString()??'')==null)||
+            (type=='double'&&double.tryParse(initial?.toString()??'')==null)||
+            (type=='bool'&&initial is! bool&&!const {'true','false'}.contains(initial?.toString().toLowerCase()))) {
+            bindingsValid=false;
+            break;
+          }
+        }
         for(final rawNode in rawNodes) {
           final node=Map<String,dynamic>.from(rawNode as Map);
           for(final key in ['textVariable','visibleVariable','controlVariable']) {
