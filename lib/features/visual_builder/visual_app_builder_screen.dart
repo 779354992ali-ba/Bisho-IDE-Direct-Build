@@ -331,7 +331,7 @@ $screenCode
     }else if(n.kind=='divider'){
       element='<hr style="$common;border:0;border-top:1px solid #CBD5E1">';
     }else{
-      element='<div style="$common;height:18px"></div>';
+      element='<div style="$common;height:${n.height==0?18:n.height}px"></div>';
     }
     return '<div style="$wrapper">$element</div>';
   }
@@ -418,7 +418,7 @@ $screenCode
         child='<hr style={{${common},border:0,borderTop:"1px solid #CBD5E1"}} />';
         break;
       default:
-        child='<div style={{${common},height:18}} />';
+        child='<div style={{${common},height:${n.height==0?18:n.height}}} />';
     }
     return '<div style={{${wrapper}}}>$child</div>';
   }
@@ -489,7 +489,7 @@ export default function App() {
     }else if(n.kind=='list_tile'){
       element='<div style="$common;display:flex;align-items:center;gap:12px;padding:${padding}px;border-bottom:1px solid #E2E8F0;color:$color">● $t</div>';
     }else if(n.kind=='icon'){
-      element='<span style="$common;font-size:30px;color:$color">★</span>';
+      element='<span style="$common;font-size:${n.size}px;color:$color">${_esc(_iconGlyph(n.text))}</span>';
     }else if(n.kind=='spacer'){
       element='<div style="$common;height:18px"></div>';
     }else{
@@ -596,7 +596,7 @@ button,input{font:inherit}img{display:block}
             element='Image(systemName: "${_swiftIconName(n.text)}").font(.system(size: ${n.size})).foregroundColor(Color(hex: "$color"))';
             break;
           case 'spacer':
-            element='Color.clear.frame(height: 18)';
+            element='Color.clear.frame(height: ${n.height==0?18:n.height})';
             break;
           default:
             element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color")).padding(${n.padding}).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "$bg")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
@@ -728,7 +728,7 @@ $screenCode
           case 'icon':
             return '            Text("${_kotlinEsc(_iconGlyph(n.text))}", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, color = Color($color)))';
           case 'spacer':
-            return '            Spacer(modifier = Modifier.height(18.dp).padding(vertical = ${n.spacing}.dp))';
+            return '            Spacer(modifier = Modifier.height(${n.height==0?18:n.height}.dp).padding(vertical = ${n.spacing}.dp))';
           default:
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Card(modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color($background))) { Text("$text", modifier = Modifier.padding(${n.padding}.dp), color = Color($color), fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }';
         }
@@ -1268,7 +1268,7 @@ class MainActivity : ComponentActivity() {
       case 'badge':child=Chip(label:Text(n.text),backgroundColor:Color(n.background),labelStyle:TextStyle(color:c));break;
       case 'list_tile':child=ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.label_outline,color:c),title:Text(n.text));break;
       case 'icon':child=Icon(_iconData(n.text),color:c,size:n.size);break;
-      case 'spacer':child:SizedBox(height:n.height==0?18:n.height);break;
+      case 'spacer':child=SizedBox(height:n.height==0?18:n.height);break;
       case 'divider':child=const Divider();break;
       default:child=const SizedBox(height:18);
     }
@@ -1865,7 +1865,7 @@ $screenCode
         child='<div style={{${common},display:"flex",alignItems:"center",gap:12,padding:${n.padding},borderBottom:"1px solid #E2E8F0",color:"$color"}}>● {${text}}</div>';
         break;
       case 'icon':
-        child='<span style={{${common},fontSize:30,color:"$color"}}>★</span>';
+        child='<span style={{${common},fontSize:${n.size},color:"$color"}}>{${jsonEncode(_iconGlyph(n.text))}}</span>';
         break;
       case 'divider':
         child='<hr style={{${common},border:0,borderTop:"1px solid #CBD5E1"}} />';
@@ -2179,7 +2179,7 @@ $screenCode
             }).join('; ');
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = Arrangement.SpaceEvenly) { $buttons }';
           case 'icon':
-            return '            Text("★", modifier = $common, style = TextStyle(fontSize = 30.sp, color = Color($color)))';
+            return '            Text("${_kotlinEsc(_iconGlyph(n.text))}", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, color = Color($color)))';
           case 'spacer':
             return '            Spacer(modifier = Modifier.height(18.dp).padding(vertical = ${n.spacing}.dp))';
           default:
