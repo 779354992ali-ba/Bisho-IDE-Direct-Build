@@ -503,6 +503,40 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     return names;
   }
 
+
+  String? _validateReadLocalVariableTypes(List<Map<String,dynamic>> blocks,Map<String,dynamic> variables) {
+    for(final block in blocks) {
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      if(type=='readLocal') {
+        final name=inputs['name']?.toString()??'';
+        final definition=variables[name];
+        if(definition!=null&&_variableDefinition(definition)['type']!='String') {
+          return 'الكتلة readLocal تحفظ نصاً؛ المتغير "$name" يجب أن يكون من النوع String.';
+        }
+        if(definition!=null&&(inputs['fallback']?.toString().trim()=='null')) {
+          return 'القيمة الاحتياطية للمتغير النصي "$name" لا يمكن أن تكون null.';
+        }
+      }
+      List<Map<String,dynamic>> nested(String key)=>
+          (block[key] as List?)?.whereType<Map>()
+              .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      final childrenError=_validateReadLocalVariableTypes(nested('children'),variables);
+      if(childrenError!=null)return childrenError;
+      final elseError=_validateReadLocalVariableTypes(nested('elseBlocks'),variables);
+      if(elseError!=null)return elseError;
+      final catchError=_validateReadLocalVariableTypes(nested('catchBlocks'),variables);
+      if(catchError!=null)return catchError;
+      for(final branch in (block['elseIf'] as List?)?.whereType<Map>()??const <Map>[]) {
+        final branchChildren=(branch['children'] as List?)?.whereType<Map>()
+            .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+        final branchError=_validateReadLocalVariableTypes(branchChildren,variables);
+        if(branchError!=null)return branchError;
+      }
+    }
+    return null;
+  }
+
   String _flutterCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
@@ -1611,6 +1645,8 @@ class MainActivity : ComponentActivity() {
           }
           if(entry.key=='onPressed'&&node.kind!='button')return 'حدث onPressed يحتاج إلى عنصر زر.';
           if(entry.key=='onChanged'&&node.kind!='input')return 'حدث onChanged يحتاج إلى حقل إدخال.';
+          final variableError=_validateReadLocalVariableTypes(entry.value,page.variables);
+          if(variableError!=null)return 'العنصر ${node.id} · ${entry.key}: $variableError';
           final error=_validateEventTree(entry.value,eventName:entry.key,targetNodes:page.nodes);
           if(error!=null)return 'العنصر ${node.id} · ${entry.key}: $error';
         }
