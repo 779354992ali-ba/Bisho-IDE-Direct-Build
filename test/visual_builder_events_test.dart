@@ -1287,6 +1287,56 @@ void main() {
     }
   });
 
+  testWidgets('setText safely escapes quotes dollars and newlines in generated Dart', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    const targetText = "قيمة 'مهمة' \\$price\nالسطر الثاني";
+    final button = <String, dynamic>{
+      'id': 1,
+      'kind': 'button',
+      'text': 'تحديث',
+      'events': {
+        'onPressed': [
+          {
+            'id': 'escaped-text',
+            'type': 'setText',
+            'inputs': {
+              'targetId': 2,
+              'expression': "'قيمة \\'مهمة\\' \\\$price\\nالسطر الثاني'",
+            },
+          },
+        ],
+      },
+    };
+    final textNode = <String, dynamic>{
+      'id': 2,
+      'kind': 'text',
+      'text': 'قديم',
+    };
+    final draft = jsonEncode({
+      'title': 'اختبار الهروب',
+      'target': 0,
+      'activePageId': 1,
+      'nodes': [button, textNode],
+      'pages': [
+        {'id': 1, 'title': 'اختبار الهروب', 'nodes': [button, textNode]},
+      ],
+    });
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect(exported!.source, contains(r"قيمة \'مهمة\' \\$price\nالسطر الثاني"));
+    expect(exported!.source, isNot(contains("قيمة 'مهمة' \\$price")));
+    expect(tester.takeException(), isNull);
+    expect(targetText, contains('السطر الثاني'));
+  });
+
   testWidgets('valid saved pages restore even when legacy root nodes are malformed', (tester) async {
     SharedPreferences.setMockInitialValues({});
     const draft =
