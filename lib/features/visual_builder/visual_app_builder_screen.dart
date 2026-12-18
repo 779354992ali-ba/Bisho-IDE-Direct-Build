@@ -491,7 +491,7 @@ export default function App() {
     }else if(n.kind=='icon'){
       element='<span style="$common;font-size:${n.size}px;color:$color">${_esc(_iconGlyph(n.text))}</span>';
     }else if(n.kind=='spacer'){
-      element='<div style="$common;height:18px"></div>';
+      element='<div style="$common;height:${n.height==0?18:n.height}px"></div>';
     }else{
       element='<article style="$common;padding:${padding}px;border-radius:${radius}px;background:$background;color:$color;font-size:${n.size}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</article>';
     }
