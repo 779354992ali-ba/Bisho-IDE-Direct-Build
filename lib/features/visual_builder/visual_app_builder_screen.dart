@@ -991,6 +991,10 @@ class MainActivity : ComponentActivity() {
           !_isValidVisualIdentifier(inputs['name']?.toString())) {
         return 'اسم المتغير غير صالح؛ استخدم أحرفاً إنجليزية وأرقاماً وشرطة سفلية.';
       }
+      if (type == 'setVariable' &&
+          (inputs['expression']?.toString().trim().isEmpty ?? true)) {
+        return 'تعيين المتغير يحتاج قيمة أو تعبير Dart صالحاً.';
+      }
       if (type == 'forEach' &&
           !_isValidVisualIdentifier(inputs['item']?.toString())) {
         return 'اسم متغير ForEach غير صالح.';
@@ -1066,9 +1070,13 @@ class MainActivity : ComponentActivity() {
 
   String? _validateAllVisualEvents() {
     if(target!=0&&_exportPages().expand((page)=>page.nodes).any((node)=>node.events.values.any((blocks)=>blocks.isNotEmpty)))return 'توليد الأحداث المرئية متاح حالياً لمشاريع Flutter فقط؛ اختر Flutter حتى لا تفقد منطق الأحداث.';
+    const supportedEventNames={'onPressed','onChanged','onInit','onDispose'};
     for(final page in _exportPages()){
       for(final node in page.nodes){
         for(final entry in node.events.entries){
+          if(!supportedEventNames.contains(entry.key)) {
+            return 'الحدث "${entry.key}" غير مدعوم في مولّد Flutter؛ احتفظنا به وأوقفنا التصدير لتجنب فقدانه.';
+          }
           if(entry.key=='onPressed'&&node.kind!='button')return 'حدث onPressed يحتاج إلى عنصر زر.';
           if(entry.key=='onChanged'&&node.kind!='input')return 'حدث onChanged يحتاج إلى حقل إدخال.';
           final error=_validateEventTree(entry.value,eventName:entry.key);
@@ -1497,7 +1505,7 @@ class MainActivity : ComponentActivity() {
         final name=await ask('اسم المتغير','counter','اسم المتغير');
         if(!mounted||name==null||name.trim().isEmpty)return null;
         final expression=await ask('قيمة المتغير','0','تعبير Dart');
-        if(!mounted||expression==null)return null;
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
         inputs['name']=name.trim();
         inputs['expression']=expression;
         break;
