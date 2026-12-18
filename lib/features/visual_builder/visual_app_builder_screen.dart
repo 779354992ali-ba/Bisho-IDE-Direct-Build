@@ -2911,19 +2911,27 @@ class MainActivity : ComponentActivity() {
     // selected node, recover the active tree from the synchronized page
     // snapshot before applying the edit; never silently discard the block.
     if(isActive&&targetNode==null){
+      // Dialogs opened from the compact inspector can leave the callback with
+      // an obsolete node id after a page/tree replacement. Prefer the current
+      // selection when it still exists in the synchronized page snapshot.
+      final recoveryId=selectedId;
       final storedNode=_findNodeById(nodeId,page.nodes);
-      if(storedNode!=null){
-        final previousSelection=selectedId;
+      final selectedStoredNode=recoveryId==null?null:_findNodeById(recoveryId,page.nodes);
+      final resolvedId=storedNode!=null?nodeId:(selectedStoredNode!=null?recoveryId:null);
+      if(resolvedId!=null){
         nodes
           ..clear()
           ..addAll(page.nodes.map((item)=>item.copy()));
-        selectedId=previousSelection!=null&&_findNodeById(previousSelection)!=null
-          ?previousSelection
-          :nodeId;
-        targetNode=_findNodeById(nodeId);
+        selectedId=resolvedId;
+        targetNode=_findNodeById(resolvedId);
       }
     }
-    if(targetNode==null)return false;
+    if(targetNode==null){
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('تعذر حفظ الكتلة: لم يعد العنصر المستهدف موجوداً في الشاشة الحالية. أعد تحديد العنصر وحاول مجدداً.')),
+      );
+      return false;
+    }
 
     final updated=_visualBlocks(targetNode,eventName)
       ..add(Map<String,dynamic>.from(block));
