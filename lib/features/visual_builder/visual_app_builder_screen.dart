@@ -939,6 +939,28 @@ class MainActivity : ComponentActivity() {
         RegExp(r'^[A-Za-z_][A-Za-z0-9_]*').matchAsPrefix(name)?.end == name.length;
   }
 
+  bool _hasMalformedVisualEventData(Map<String, dynamic> block) {
+    for (final key in const ['children', 'elseBlocks', 'catchBlocks']) {
+      final raw = block[key];
+      if (raw == null) continue;
+      if (raw is! List || raw.any((item) => item is! Map)) return true;
+    }
+    final rawElseIf = block['elseIf'];
+    if (rawElseIf != null) {
+      if (rawElseIf is! List) return true;
+      for (final branch in rawElseIf) {
+        if (branch is! Map) return true;
+        final branchChildren = branch['children'];
+        if (branchChildren != null &&
+            (branchChildren is! List ||
+                branchChildren.any((item) => item is! Map))) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   String? _validateEventTree(
     List<Map<String, dynamic>> blocks, {
     int loopDepth = 0,
@@ -946,6 +968,9 @@ class MainActivity : ComponentActivity() {
     required List<_Node> targetNodes,
   }) {
     for (final block in blocks) {
+      if (_hasMalformedVisualEventData(block)) {
+        return 'تحتوي الكتلة على فروع منطقية غير سليمة؛ احتفظنا بالبيانات وأوقفنا التصدير لمنع فقدانها.';
+      }
       final type = block['type']?.toString() ?? '';
       final inputs = Map<String, dynamic>.from(
         (block['inputs'] as Map?) ?? const {},
