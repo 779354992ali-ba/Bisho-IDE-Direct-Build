@@ -929,8 +929,11 @@ class MainActivity : ComponentActivity() {
       'library','part','typedef','operator','factory','get','set','static',
       'abstract','external','extension','implements','mixin','required',
       // Avoid shadowing members inherited from State or generated lifecycle members.
-      'context','widget','mounted','setState','initState','dispose','build',
-      'key','hashCode','runtimeType','noSuchMethod','toString','_visualState',
+      'context','widget','mounted','setState','initState','didChangeDependencies',
+      'didUpdateWidget','deactivate','dispose','reassemble','build',
+      'debugFillProperties','debugDescribeChildren','toDiagnosticsNode',
+      'toStringShort','toStringDeep','toStringShallow','key','hashCode',
+      'runtimeType','noSuchMethod','toString','_visualState',
     };
     return !reserved.contains(name) &&
         RegExp(r'^[A-Za-z_][A-Za-z0-9_]*').matchAsPrefix(name)?.end == name.length;
