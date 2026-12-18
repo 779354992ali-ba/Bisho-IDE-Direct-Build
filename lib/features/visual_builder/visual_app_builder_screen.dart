@@ -1085,6 +1085,17 @@ class MainActivity : ComponentActivity() {
       if(page.nodes.isEmpty) {
         issues.add('الشاشة "${title}" فارغة؛ أضف إليها عناصر قبل التصدير.');
       }
+      for(final entry in page.variables.entries) {
+        final name=entry.key;
+        final definition=_variableDefinition(entry.value);
+        final type=definition['type']?.toString()??'String';
+        if(!_isValidVisualIdentifier(name))issues.add('اسم المتغير "$name" غير صالح في الشاشة "$title".');
+        if(!const {'String','int','double','bool'}.contains(type))issues.add('نوع المتغير "$name" غير مدعوم.');
+        final initial=definition['initial'];
+        if(type=='int'&&int.tryParse(initial?.toString()??'')==null)issues.add('القيمة الابتدائية للمتغير "$name" يجب أن تكون عدداً صحيحاً.');
+        if(type=='double'&&double.tryParse(initial?.toString()??'')==null)issues.add('القيمة الابتدائية للمتغير "$name" يجب أن تكون عدداً عشرياً.');
+        if(type=='bool'&&initial is! bool&& !const {'true','false'}.contains(initial?.toString().toLowerCase()))issues.add('القيمة الابتدائية للمتغير "$name" يجب أن تكون true أو false.');
+      }
     }
     final validPageIds=pageIds.toSet();
     final nodeIds=<int>{};
@@ -1104,6 +1115,17 @@ class MainActivity : ComponentActivity() {
         }
         if(node.actionTargetPageId!=null&&!validPageIds.contains(node.actionTargetPageId)) {
           issues.add('يوجد زر في "${page.title}" يشير إلى شاشة غير موجودة.');
+        }
+        if(node.textVariable!=null) {
+          final definition=page.variables[node.textVariable];
+          if(definition==null)issues.add('العنصر "${node.text}" مرتبط بمتغير نصي غير موجود: ${node.textVariable}.');
+          else if(_variableDefinition(definition)['type']!='String')issues.add('مصدر نص العنصر "${node.text}" يجب أن يكون من النوع String.');
+          if(!const {'heading','text','button','card','input'}.contains(node.kind))issues.add('ربط النص غير متاح لنوع العنصر "${node.kind}".');
+        }
+        if(node.visibleVariable!=null) {
+          final definition=page.variables[node.visibleVariable];
+          if(definition==null)issues.add('شرط ظهور العنصر "${node.text}" يشير إلى متغير غير موجود.');
+          else if(_variableDefinition(definition)['type']!='bool')issues.add('شرط ظهور العنصر "${node.text}" يتطلب متغيراً من النوع bool.');
         }
         final dimensions=<double>[node.size,node.padding,node.spacing,node.radius,node.width,node.height];
         if(dimensions.any((value)=>!value.isFinite||value<0)) {
