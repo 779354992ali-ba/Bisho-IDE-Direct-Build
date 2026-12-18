@@ -212,7 +212,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
       case 'card':return "      Card(margin: EdgeInsets.zero, elevation: 0, color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
-      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
+      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(onChanged: ${_flutterInputCallback(n)}, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'icon':return "      Icon(Icons.star_rounded, color: Color($c), size: 32),";
       case 'divider':return '      const Divider(),';
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
@@ -226,8 +226,26 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final screenCode=all.map((page){
       final body=page.nodes.map((n)=>"      Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),").join('\n');
       final title=_dEsc(page.title);
-      return '''class VisualScreen${page.id} extends StatelessWidget {
+      final initBody=page.nodes.map((node)=>_flutterEventStatements(node.events['onInit']??const <Map<String,dynamic>>[],indent:'      ')).join();
+      final disposeBody=page.nodes.map((node)=>_flutterEventStatements(node.events['onDispose']??const <Map<String,dynamic>>[],indent:'    ')).join();
+      return '''class VisualScreen${page.id} extends StatefulWidget {
   const VisualScreen${page.id}({super.key});
+  @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
+}
+class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
+  @override void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final Map<String,dynamic> _visualState = <String,dynamic>{};
+$initBody
+    });
+  }
+  @override void dispose() {
+    final Map<String,dynamic> _visualState = <String,dynamic>{};
+$disposeBody
+    super.dispose();
+  }
   @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('$title')),
     body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -842,8 +860,45 @@ class MainActivity : ComponentActivity() {
     4=>'Sources/VisualApp/Resources/Cairo.ttf',
     _=>'app/src/main/res/font/cairo.ttf',
   };
+  String? _validateEventTree(List<Map<String,dynamic>> blocks,{int loopDepth=0,required String eventName}) {
+    for(final block in blocks){
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      if((type=='break'||type=='continue')&&loopDepth==0)return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
+      if(eventName=='onDispose'&&type=='await')return 'لا يمكن استخدام Await داخل حدث إغلاق الشاشة.';
+      if(type=='ifElse'&&(inputs['condition']?.toString().trim().isEmpty??true))return 'كتلة If تحتاج شرطاً صالحاً.';
+      if(type=='for'&&((inputs['condition']?.toString().trim().isEmpty??true)||(inputs['initializer']?.toString().trim().isEmpty??true)||(inputs['update']?.toString().trim().isEmpty??true)))return 'حلقة For تحتاج التهيئة والشرط والتحديث.';
+      if((type=='while')&&(inputs['condition']?.toString().trim().isEmpty??true))return 'حلقة While تحتاج شرطاً صالحاً.';
+      final nestedDepth=loopDepth+(const {'for','while','forEach','loop'}.contains(type)?1:0);
+      final children=_mutableEventList(block,'children');
+      final childError=_validateEventTree(children,loopDepth:nestedDepth,eventName:eventName);
+      if(childError!=null)return childError;
+      for(final branch in _mutableEventList(block,'elseIf')){
+        final error=_validateEventTree(_mutableEventList(branch,'children'),loopDepth:loopDepth,eventName:eventName);
+        if(error!=null)return error;
+      }
+      final elseError=_validateEventTree(_mutableEventList(block,'elseBlocks'),loopDepth:loopDepth,eventName:eventName);
+      if(elseError!=null)return elseError;
+      final catchError=_validateEventTree(_mutableEventList(block,'catchBlocks'),loopDepth:loopDepth,eventName:eventName);
+      if(catchError!=null)return catchError;
+    }
+    return null;
+  }
+
+  String? _validateAllVisualEvents() {
+    for(final page in _exportPages()){
+      for(final node in page.nodes){
+        for(final entry in node.events.entries){
+          final error=_validateEventTree(entry.value,eventName:entry.key);
+          if(error!=null)return 'العنصر ${node.id} · ${entry.key}: $error';
+        }
+      }
+    }
+    return null;
+  }
+
   Future<void> _export() async {
-    final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
+    final eventError=_validateAllVisualEvents();\n    if(eventError!=null){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(eventError)));return;}\n    final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
     final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
     final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
     final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
@@ -1438,6 +1493,13 @@ class MainActivity : ComponentActivity() {
       }
     }
     return out.toString();
+  }
+
+  String _flutterInputCallback(_Node node) {
+    final blocks=node.events['onChanged']??const <Map<String,dynamic>>[];
+    if(blocks.isEmpty)return 'null';
+    final statements=_flutterEventStatements(blocks,indent:'      ');
+    return '(value) async { final Map<String,dynamic> _visualState = <String,dynamic>{};\\n$statements    }';
   }
 
   String _flutterEventCallback(_Node node) {
