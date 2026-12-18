@@ -1573,6 +1573,7 @@ class MainActivity : ComponentActivity() {
           if(definition==null)return 'شرط ظهور العنصر ${node.id} يشير إلى متغير غير موجود.';
           if(_variableDefinition(definition)['type']!='bool')return 'شرط ظهور العنصر ${node.id} يتطلب متغير bool.';
         }
+        if(node.controlVariable!=null&&node.kind!='switch')return 'متغير التحكم في العنصر ${node.id} لا يستخدم إلا مع مفتاح التشغيل.';
         if(node.kind=='switch'){
           final definition=page.variables[node.controlVariable];
           if(definition==null||_variableDefinition(definition)['type']!='bool')return 'مفتاح التشغيل في العنصر ${node.id} يحتاج متغير bool صالحاً.';
