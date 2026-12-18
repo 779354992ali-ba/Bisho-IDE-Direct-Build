@@ -871,13 +871,27 @@ $screenCode
 ''';
   }
 
+  String _composeVariableName(int pageId,String name)=>'visual_${pageId}_$name';
+  String _composeVariableState(int pageId,String name,dynamic raw) {
+    final definition=_variableDefinition(raw);
+    final type=definition['type']?.toString()??'String';
+    final value=definition['initial'];
+    final stateName=_composeVariableName(pageId,name);
+    if(type=='int')return '    var $stateName by remember { mutableStateOf(${int.tryParse(value?.toString()??'')??0}) }';
+    if(type=='double')return '    var $stateName by remember { mutableStateOf(${double.tryParse(value?.toString()??'')??0.0}) }';
+    if(type=='bool')return '    var $stateName by remember { mutableStateOf(${value==true||value?.toString().toLowerCase()=='true'}) }';
+    return '    var $stateName by remember { mutableStateOf("\${_kotlinEsc(value?.toString()??'')}") }';
+  }
   String _composeCode(){
     final all=_exportPages();
-    final inputs=all.expand((page)=>page.nodes).where((n)=>n.kind=='input')
+    final variableStates=all.expand((page)=>page.variables.entries.map((entry)=>_composeVariableState(page.id,entry.key,entry.value))).join('\n');
+    final inputs=all.expand((page)=>page.nodes).where((n)=>n.kind=='input'&&n.textVariable==null)
       .map((n)=>'    var input${n.id} by remember { mutableStateOf("") }').join('\n');
     final branches=all.map((page){
       final body=page.nodes.map((n){
         final text=_kotlinEsc(n.text);
+        final textValue=n.textVariable==null?'"$text"':_composeVariableName(page.id,n.textVariable!);
+        String wrap(String code)=>n.visibleVariable==null?code:'            if (${_composeVariableName(page.id,n.visibleVariable!)} == ${n.visibleWhen}) {\n$code\n            }';
         final color='0xFF${n.color.toRadixString(16).substring(2).toUpperCase()}';
         final background='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
         final width=n.width>0?'.width(${n.width}.dp)':n.alignment=='stretch'?'.fillMaxWidth()':'.wrapContentWidth()';
@@ -886,19 +900,19 @@ $screenCode
         final common='Modifier${width}${n.height>0?'.height(${n.height}.dp)':''}.padding(${n.padding}.dp)';
         switch(n.kind){
           case 'heading':
-            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color($color), fontFamily = FontFamily(Font(R.font.cairo)))) }';
+            return wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Text($textValue, modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color($color), fontFamily = FontFamily(Font(R.font.cairo)))) }');
           case 'text':
-            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, color = Color($color), fontFamily = FontFamily(Font(R.font.cairo)))) }';
+            return wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Text($textValue, modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, color = Color($color), fontFamily = FontFamily(Font(R.font.cairo)))) }');
           case 'button':
             final action=n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
-            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = ButtonDefaults.buttonColors(containerColor = Color($background), contentColor = Color($color))) { Text("$text", fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }';
+            return wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = ButtonDefaults.buttonColors(containerColor = Color($background), contentColor = Color($color))) { Text($textValue, fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }');
           case 'image':
             final image=n.text.startsWith('data:image/')
               ? 'Image(bitmap = BitmapFactory.decodeByteArray(Base64.decode("${n.text.split(',').last}", Base64.DEFAULT), 0, Base64.decode("${n.text.split(',').last}", Base64.DEFAULT).size).asImageBitmap(), contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)'
               : 'AsyncImage(model = "$text", contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)';
             return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { $image }';
           case 'input':
-            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, modifier = $common) }';
+            return n.textVariable==null?wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, modifier = $common) }'):wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { OutlinedTextField(value = ${_composeVariableName(page.id,n.textVariable!)}, onValueChange = { ${_composeVariableName(page.id,n.textVariable!)} = it }, label = { Text("$text") }, modifier = $common) }');
           case 'divider':
             return '            HorizontalDivider(modifier = Modifier.fillMaxWidth()${n.height>0?'.height(${n.height}.dp)':''}.padding(vertical = ${n.spacing}.dp))';
           case 'nav':
@@ -908,13 +922,13 @@ $screenCode
               final action=page==null?'':'activeScreen = ${page.id}';
               return 'Button(onClick = { $action }) { Text("${_kotlinEsc(entry.value)}") }';
             }).join('; ');
-            return '            Row(modifier = $rowModifier, horizontalArrangement = Arrangement.SpaceEvenly) { $buttons }';
+            return wrap('            Row(modifier = $rowModifier, horizontalArrangement = Arrangement.SpaceEvenly) { $buttons }');
           case 'icon':
-            return '            Text("★", modifier = $common, style = TextStyle(fontSize = 30.sp, color = Color($color)))';
+            return wrap('            Text("★", modifier = $common, style = TextStyle(fontSize = 30.sp, color = Color($color)))');
           case 'spacer':
-            return '            Spacer(modifier = Modifier.height(18.dp).padding(vertical = ${n.spacing}.dp))';
+            return wrap('            Spacer(modifier = Modifier.height(18.dp).padding(vertical = ${n.spacing}.dp))');
           default:
-            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Card(modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color($background))) { Text("$text", color = Color($color), fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }';
+            return wrap('            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Card(modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color($background))) { Text($textValue, color = Color($color), fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }');
         }
       }).join('\n');
       return '                ${page.id} -> {\n                    Text("${_kotlinEsc(page.title)}", style = MaterialTheme.typography.titleLarge)\n$body\n                }';
@@ -949,6 +963,7 @@ import coil.compose.AsyncImage
 @Composable
 fun VisualScreen() {
     var activeScreen by remember { mutableIntStateOf(${all.first.id}) }
+$variableStates
 $inputs
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
       Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
