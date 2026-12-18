@@ -71,6 +71,27 @@ void main() {
     expect(find.text('عنصر القائمة'), findsWidgets);
   });
 
+  testWidgets('every catalog component can be inserted and selected for property editing', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.pumpAndSettle();
+
+    for (final definition in VisualComponentCatalog.definitions) {
+      final paletteItem = find.text(definition.label).first;
+      await tester.ensureVisible(paletteItem);
+      await tester.tap(paletteItem);
+      await tester.pumpAndSettle();
+      expect(find.text(definition.kind.toUpperCase()), findsOneWidget,
+          reason: 'The ${definition.kind} component should be selectable.');
+      expect(find.byType(TextFormField), findsOneWidget,
+          reason: 'The ${definition.kind} component should expose editable content.');
+    }
+  });
+
   testWidgets('user-defined templates preserve and restore the current component set', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1200, 1800);
