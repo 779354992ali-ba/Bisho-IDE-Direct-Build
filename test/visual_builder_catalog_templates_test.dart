@@ -171,21 +171,23 @@ void main() {
     await tester.tap(find.text('قالب تجريبي'));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('تشغيل الإشعارات').last,
-      280,
-      scrollable: find.descendant(
-        of: find.byType(ReorderableListView),
-        matching: find.byType(Scrollable),
-      ).first,
-    );
-    await tester.pumpAndSettle();
+    final restoredCanvasScroll = find.descendant(
+      of: find.byType(ReorderableListView),
+      matching: find.byType(Scrollable),
+    ).first;
+    for (var attempt = 0;
+        attempt < 8 && find.text('تشغيل الإشعارات').evaluate().isEmpty;
+        attempt++) {
+      await tester.drag(restoredCanvasScroll, const Offset(0, -360));
+      await tester.pumpAndSettle();
+    }
     expect(find.text('تشغيل الإشعارات'), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.text('اكتب وصفاً تفصيلياً'),
-      280,
-      scrollable: find.descendant(of: find.byType(ReorderableListView), matching: find.byType(Scrollable)).first,
-    );
+    for (var attempt = 0;
+        attempt < 8 && find.text('اكتب وصفاً تفصيلياً').evaluate().isEmpty;
+        attempt++) {
+      await tester.drag(restoredCanvasScroll, const Offset(0, -360));
+      await tester.pumpAndSettle();
+    }
     expect(find.text('اكتب وصفاً تفصيلياً'), findsWidgets);
     expect(find.text('عنصر القائمة'), findsWidgets);
     await tester.tap(find.text('تفعيل الخيار').last);
