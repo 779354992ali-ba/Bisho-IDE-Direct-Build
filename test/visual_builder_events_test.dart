@@ -1928,4 +1928,24 @@ void main() {
     expect(tester.takeException(),isNull);
   });
 
+
+  testWidgets('setVariable events update declared typed variables inside Flutter setState', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft='{"title":"تحديث المتغير","target":0,"activePageId":1,"pages":[{"id":1,"title":"الرئيسية","variables":{"counter":{"type":"int","initial":0}},"nodes":[{"id":1,"kind":"button","text":"زيادة العداد","events":{"onPressed":[{"id":"increment-counter","type":"setVariable","inputs":{"name":"counter","expression":"counter + 1"}}]}}]}]}';
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft',draft);
+    VisualBuilderExport? exported;
+    await openBuilder(tester,onExport:(value)=>exported=value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported,isNotNull);
+    expect(exported!.source,contains('int counter = 0;'));
+    expect(exported!.source,contains('if (mounted) setState(() { this.counter = counter + 1;'));
+    expect(exported!.source,contains("_visualState['counter'] = this.counter;"));
+    expect(tester.takeException(),isNull);
+  });
+
 }
