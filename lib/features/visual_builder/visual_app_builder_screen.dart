@@ -3613,72 +3613,88 @@ class MainActivity : ComponentActivity() {
           'firestoreRead'=>'Firestore قراءة: ${inputs['collection']??''}',
           _=>'كتلة غير معروفة: $type',
         };
-        return Card(key:ValueKey(block['id']??'block-$index'),color:const Color(0xFF1E293B),child:ListTile(
-          dense:true,
-          leading:Icon(switch(type){'showMessage'=>Icons.message_outlined,'showDialog'=>Icons.chat_bubble_outline,'callFunction'=>Icons.functions,'navigate'=>Icons.navigation_outlined,'setVariable'=>Icons.data_object,'ifElse'=>Icons.call_split,'loop'=>Icons.repeat,'httpRequest'=>Icons.cloud_outlined,'saveLocal'=>Icons.save_outlined,'readLocal'=>Icons.folder_open,'setText'=>Icons.text_fields,'setColor'=>Icons.palette_outlined,'openUrl'=>Icons.open_in_new,'pickFile'=>Icons.attach_file,'pickImage'=>Icons.camera_alt_outlined,'playAudio'=>Icons.volume_up_outlined,'hiveSave'=>Icons.storage,'hiveRead'=>Icons.storage_outlined,'firebaseSignIn'=>Icons.verified_user_outlined,'firestoreWrite'=>Icons.cloud_upload_outlined,'firestoreRead'=>Icons.cloud_download_outlined,_=>Icons.widgets_outlined},color:cyan),
-          title:Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
-          subtitle:Text('اضغط للتعديل · كتلة ${index+1} · $_activeEventName$nestedSummary',style:const TextStyle(color:Colors.white54,fontSize:10)),
-          onTap:()=>_editVisualBlock(editorNode,index,eventName:_activeEventName),
-          trailing:SizedBox(width:144,child:Wrap(alignment:WrapAlignment.end,spacing:-8,runSpacing:-12,children:[
-            IconButton(tooltip:'تحريك لأعلى',onPressed:index==0?null:()=>_moveVisualBlock(editorNode,index,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18)),
-            IconButton(tooltip:'تحريك لأسفل',onPressed:index==_visualBlocks(editorNode,_activeEventName).length-1?null:()=>_moveVisualBlock(editorNode,index,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18)),
-            if(type=='ifElse') ...[
-              IconButton(
-                tooltip:'إضافة إجراء لفرع نعم',
-                onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),
-                icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),
+        return Card(
+          key:ValueKey(block['id']??'block-$index'),
+          color:const Color(0xFF1E293B),
+          child:Column(
+            crossAxisAlignment:CrossAxisAlignment.stretch,
+            children:[
+              InkWell(
+                onTap:()=>_editVisualBlock(editorNode,index,eventName:_activeEventName),
+                borderRadius:BorderRadius.circular(10),
+                child:Padding(
+                  padding:const EdgeInsetsDirectional.fromSTEB(12,10,8,4),
+                  child:Row(children:[
+                    Icon(switch(type){
+                      'showMessage'=>Icons.message_outlined,
+                      'showDialog'=>Icons.chat_bubble_outline,
+                      'callFunction'=>Icons.functions,
+                      'navigate'=>Icons.navigation_outlined,
+                      'setVariable'=>Icons.data_object,
+                      'ifElse'=>Icons.call_split,
+                      'loop'=>Icons.repeat,
+                      'httpRequest'=>Icons.cloud_outlined,
+                      'saveLocal'=>Icons.save_outlined,
+                      'readLocal'=>Icons.folder_open,
+                      'setText'=>Icons.text_fields,
+                      'setColor'=>Icons.palette_outlined,
+                      'openUrl'=>Icons.open_in_new,
+                      'pickFile'=>Icons.attach_file,
+                      'pickImage'=>Icons.camera_alt_outlined,
+                      'playAudio'=>Icons.volume_up_outlined,
+                      'hiveSave'=>Icons.storage,
+                      'hiveRead'=>Icons.storage_outlined,
+                      'firebaseSignIn'=>Icons.verified_user_outlined,
+                      'firestoreWrite'=>Icons.cloud_upload_outlined,
+                      'firestoreRead'=>Icons.cloud_download_outlined,
+                      _=>Icons.widgets_outlined,
+                    },color:cyan),
+                    const SizedBox(width:9),
+                    Expanded(child:Column(
+                      crossAxisAlignment:CrossAxisAlignment.start,
+                      children:[
+                        Text(label,style:const TextStyle(color:Colors.white,fontSize:12)),
+                        const SizedBox(height:3),
+                        Text('اضغط للتعديل · كتلة ${index+1} · $_activeEventName$nestedSummary',style:const TextStyle(color:Colors.white54,fontSize:10)),
+                      ],
+                    )),
+                  ]),
+                ),
               ),
-              IconButton(
-                tooltip:'إضافة إجراء لفرع لا',
-                onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),
-                icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),
+              Padding(
+                padding:const EdgeInsetsDirectional.fromSTEB(4,0,4,4),
+                child:Wrap(
+                  alignment:WrapAlignment.end,
+                  spacing:0,
+                  runSpacing:0,
+                  children:[
+                    IconButton(tooltip:'تحريك لأعلى',onPressed:index==0?null:()=>_moveVisualBlock(editorNode,index,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18),visualDensity:VisualDensity.compact),
+                    IconButton(tooltip:'تحريك لأسفل',onPressed:index==_visualBlocks(editorNode,_activeEventName).length-1?null:()=>_moveVisualBlock(editorNode,index,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18),visualDensity:VisualDensity.compact),
+                    if(type=='ifElse') ...[
+                      IconButton(tooltip:'إضافة إجراء لفرع نعم',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء لفرع لا',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
+                      if(nestedCount>0) ...[
+                        IconButton(tooltip:'تعديل إجراء فرع نعم',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'حذف إجراء فرع نعم',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
+                      ],
+                      if(elseCount>0) ...[
+                        IconButton(tooltip:'تعديل إجراء فرع لا',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.edit_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'حذف إجراء فرع لا',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
+                      ],
+                    ] else if(type=='loop') ...[
+                      IconButton(tooltip:'إضافة إجراء داخل التكرار',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
+                      if(nestedCount>0) ...[
+                        IconButton(tooltip:'تعديل إجراء داخل التكرار',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'حذف إجراء داخل التكرار',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
+                      ],
+                    ],
+                    IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18),visualDensity:VisualDensity.compact),
+                  ],
+                ),
               ),
-              if(nestedCount>0) ...[
-                IconButton(
-                  tooltip:'تعديل إجراء فرع نعم',
-                  onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),
-                  icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),
-                ),
-                IconButton(
-                  tooltip:'حذف إجراء فرع نعم',
-                  onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),
-                  icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),
-                ),
-              ],
-              if(elseCount>0) ...[
-                IconButton(
-                  tooltip:'تعديل إجراء فرع لا',
-                  onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),
-                  icon:const Icon(Icons.edit_outlined,color:Colors.orangeAccent,size:17),
-                ),
-                IconButton(
-                  tooltip:'حذف إجراء فرع لا',
-                  onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),
-                  icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),
-                ),
-              ],
-            ] else if(type=='loop') ...[
-              IconButton(
-                tooltip:'إضافة إجراء داخل التكرار',
-                onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),
-                icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),
-              ),
-              if(nestedCount>0) ...[
-                IconButton(
-                  tooltip:'تعديل إجراء داخل التكرار',
-                  onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),
-                  icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),
-                ),
-                IconButton(
-                  tooltip:'حذف إجراء داخل التكرار',
-                  onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),
-                  icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),
-                ),
-              ],
             ],
-            IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18)),
-          ])),
-        ));
+          ),
+        );
             })(),
           ],
         ),
