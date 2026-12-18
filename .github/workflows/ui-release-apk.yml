@@ -184,15 +184,52 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | grep -F 'af64065501b4b1c8ae7db5c04ea6a10d68efab496d88f77b345e3fda76edc27f'
           echo "BISHO_RELEASE_APK_VERIFIED"
 
-      - name: Confirm clean-install release validation
+      - name: Download the installed 1.0.406 APK as an upgrade baseline
+        uses: actions/download-artifact@v7
+        with:
+          name: Bisho-IDE-Release-APK-1.0.406
+          path: build/previous-release
+          repository: ${{ github.repository }}
+          run-id: 49137011253
+          github-token: ${{ github.token }}
+
+      - name: Verify 1.0.406 upgrade baseline and signing identity
         shell: bash
         run: |
           set -euo pipefail
-          APK='build/app/outputs/flutter-apk/app-release.apk'
-          test -s "$APK"
+          OLD_APK=build/previous-release/app-release.apk
+          test -s "$OLD_APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.bisho.myapp' versionCode='${{ steps.release-version.outputs.version_code }}' versionName='${{ steps.release-version.outputs.version_name }}'"
-          echo "BISHO_CLEAN_INSTALL_APK_READY"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$OLD_APK" | grep -F "package: name='com.bisho.myapp' versionCode='1000406' versionName='1.0.406'"
+          "$APKSIGNER" verify "$OLD_APK"
+          "$APKSIGNER" verify --print-certs "$OLD_APK" | grep -F 'af64065501b4b1c8ae7db5c04ea6a10d68efab496d88f77b345e3fda76edc27f'
+
+      - name: Install 1.0.406 and verify in-place upgrade on Android 11 ARM64 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # The release APK ships ARM64 native libraries only. Use an ARM64 Android 11 image under QEMU TCG on hosted x86_64 runners.
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 30
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_2
+          cores: 2
+          ram-size: 4096M
+          heap-size: 1024M
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics
+          script: |
+            set -euo pipefail
+            adb install build/previous-release/app-release.apk
+            adb shell dumpsys package com.bisho.myapp | grep -F 'versionCode=1000406'
+            adb install -r build/app/outputs/flutter-apk/app-release.apk
+            adb shell dumpsys package com.bisho.myapp | grep -F "versionCode=${{ steps.release-version.outputs.version_code }}"
+            adb shell pm path com.bisho.myapp | grep -F 'package:'
+            adb shell monkey -p com.bisho.myapp 1
+            echo "BISHO_406_TO_CURRENT_ARM64_IN_PLACE_UPGRADE_AND_LAUNCH_VERIFIED"
 
       - name: Prepare release artifact and checksum
         shell: bash
