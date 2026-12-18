@@ -1277,7 +1277,7 @@ void main() {
     expect(exported, isNotNull);
     final source = exported!.source;
     expect(source, contains('if (mounted) await Navigator.of(context).push(MaterialPageRoute<void>'));
-    expect(source, isNot(contains('await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VisualScreen2()));\n    }')));
+    expect('Navigator.of(context).push(MaterialPageRoute<void>'.allMatches(source).length, 1);
     expect(tester.takeException(), isNull);
   });
 
