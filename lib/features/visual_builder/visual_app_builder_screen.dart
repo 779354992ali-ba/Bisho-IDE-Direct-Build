@@ -1897,15 +1897,14 @@ class MainActivity : ComponentActivity() {
     final selectedNodeId=selectedId;
     if(selectedNodeId==null)return;
     const choices=<String>['star','home','person','search','settings','favorite','shopping_cart','shopping_bag','notifications','mail','phone','camera','image','menu','add','check','close','edit','delete','share','download','upload','calendar','location','map','lock','visibility','help','info','dashboard','analytics','payments','language','wifi','cloud','play','pause','arrow_back','arrow_forward','more','cupertino_home','cupertino_person','cupertino_search','cupertino_settings','cupertino_heart','cupertino_cart','cupertino_bell','cupertino_mail','cupertino_camera','cupertino_photo','cupertino_add','cupertino_check','cupertino_close','cupertino_edit','cupertino_trash','cupertino_share','cupertino_download','cupertino_location','cupertino_lock','cupertino_info'];
-    final search=TextEditingController();
+    var query='';
     final chosen=await showDialog<String>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,setDialogState){
-      final filtered=choices.where((name)=>name.toLowerCase().contains(search.text.toLowerCase())).toList();
-      return AlertDialog(title:const Text('اختيار أيقونة Material / Cupertino'),content:SizedBox(width:360,height:390,child:Column(children:[
-        TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'ابحث باسم الأيقونة...'),onChanged:(_)=>setDialogState((){})),
-        const SizedBox(height:8),Expanded(child:GridView.builder(gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,childAspectRatio:1.15),itemCount:filtered.length,itemBuilder:(_,index){final name=filtered[index];return InkWell(key:ValueKey('visual_icon_choice_$name'),onTap:()=>Navigator.pop(ctx,name),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(_iconForNode(name),color:cyan,size:25),Text(name,style:const TextStyle(fontSize:8),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis)]));})),
+      final filtered=choices.where((name)=>name.toLowerCase().contains(query.toLowerCase())).toList();
+      return AlertDialog(title:const Text('اختيار أيقونة Material / Cupertino'),content:SizedBox(width:360,height:390,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'ابحث باسم الأيقونة...'),onChanged:(value){query=value;setDialogState((){});}),
+        const SizedBox(height:8),SizedBox(height:310,child:GridView.builder(primary:false,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,childAspectRatio:1.15),itemCount:filtered.length,itemBuilder:(_,index){final name=filtered[index];return InkWell(key:ValueKey('visual_icon_choice_$name'),onTap:()=>Navigator.pop(ctx,name),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(_iconForNode(name),color:cyan,size:25),Text(name,style:const TextStyle(fontSize:8),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis)]));})),
       ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء'))]);
     }));
-    search.dispose();
     if(!mounted||chosen==null)return;
     final selectedIndex=nodes.indexWhere((node)=>node.id==selectedNodeId);
     if(selectedIndex<0)return;
