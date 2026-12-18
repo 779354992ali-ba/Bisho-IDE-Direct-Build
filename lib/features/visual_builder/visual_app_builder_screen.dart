@@ -262,7 +262,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'badge':return "      Chip(label: Text('$t'), backgroundColor: Color($b), labelStyle: TextStyle(color: Color($c))),";
       case 'list_tile':return "      ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.label_outline, color: Color($c)), title: Text('$t')),";
       case 'spacer':return "      SizedBox(height: ${n.height==0?18:n.height}),";
-      case 'divider':return '      const Divider(),';
+      case 'divider':return "      Divider(color: Color($c)),";
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
       default:return '      const SizedBox(height: 18),';
     }
@@ -353,7 +353,7 @@ $screenCode
     }else if(n.kind=='icon'){
       element='<span style="$common;font-size:${sz}px;color:$c">${_esc(_iconGlyph(n.text))}</span>';
     }else if(n.kind=='divider'){
-      element='<hr style="$common;border:0;border-top:1px solid #CBD5E1">';
+      element='<hr style="$common;border:0;border-top:1px solid $c">';
     }else{
       element='<div style="$common;height:${n.height==0?18:n.height}px"></div>';
     }
@@ -439,7 +439,7 @@ $screenCode
         child='<span style={{${common},fontSize:${n.size},color:"$color"}}>{${jsonEncode(_iconGlyph(n.text))}}</span>';
         break;
       case 'divider':
-        child='<hr style={{${common},border:0,borderTop:"1px solid #CBD5E1"}} />';
+        child='<hr style={{${common},border:0,borderTop:"1px solid $color"}} />';
         break;
       default:
         child='<div style={{${common},height:${n.height==0?18:n.height}}} />';
@@ -488,7 +488,7 @@ export default function App() {
     }else if(n.kind=='input'){
       element='<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${radius}px">';
     }else if(n.kind=='divider'){
-      element='<hr style="$common;border:0;border-top:1px solid #CBD5E1">';
+      element='<hr style="$common;border:0;border-top:1px solid $color">';
     }else if(n.kind=='outlined_button'){
       final action=n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
       element='<button$action type="button" style="$common;background:transparent;color:$color;border:1px solid $background;border-radius:${radius}px;padding:${padding}px">${t}</button>';
@@ -605,7 +605,7 @@ button,input{font:inherit}img{display:block}
             element='Label("$t", systemImage: "tag").foregroundColor(Color(hex: "$color"))';
             break;
           case 'divider':
-            element='Divider()';
+            element='Rectangle().fill(Color(hex: "$color")).frame(height: 1)';
             break;
           case 'nav':
             final labels=n.text.split('|');
@@ -739,7 +739,7 @@ $screenCode
           case 'list_tile':
             return '            ListItem(headlineContent = { Text("$text") }, leadingContent = { Icon(Icons.Default.Label, contentDescription = null) })';
           case 'divider':
-            return '            HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp))';
+            return '            HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), color = Color($color))';
           case 'nav':
             final labels=n.text.split('|');
             final buttons=labels.asMap().entries.map((entry){
@@ -1292,7 +1292,7 @@ class MainActivity : ComponentActivity() {
       case 'list_tile':child=ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.label_outline,color:c),title:Text(n.text));break;
       case 'icon':child=Icon(_iconData(n.text),color:c,size:n.size);break;
       case 'spacer':child=SizedBox(height:n.height==0?18:n.height);break;
-      case 'divider':child=const Divider();break;
+      case 'divider':child=Divider(color:c);break;
       default:child=const SizedBox(height:18);
     }
     final active=n.id==selectedId||selectedIds.contains(n.id);
@@ -1355,7 +1355,7 @@ class MainActivity : ComponentActivity() {
   Widget _properties(){final n=selected;return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Row(children:[const Expanded(child:Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:17)),IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:17)),IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:18))]),
     if(n==null)const Expanded(child:Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11))))
-    else Expanded(child:ListView(children:[_groupTools(),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:InputDecoration(labelText:n.kind=='dropdown'?'الخيارات (افصل بينها |)':(n.kind=='image'||n.kind=='avatar')?'رابط الصورة':'النص أو العنوان',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);},onEditingComplete:()=>_editingNodeId=null,onFieldSubmitted:(_)=>_editingNodeId=null),const SizedBox(height:8),if(n.kind=='checkbox'||n.kind=='switch')CheckboxListTile(contentPadding:EdgeInsets.zero,title:const Text('الحالة',style:TextStyle(color:Colors.white70,fontSize:10)),value:n.checked,onChanged:(v){_snapshot();setState(()=>n.checked=v??false);}),if(n.kind=='slider'||n.kind=='progress')_slider('القيمة',n.value*100,0,100,(v)=>setState(()=>n.value=v/100)),_slider(n.kind=='avatar'?'قطر الصورة':'حجم الخط',n.size,10,120,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),if(n.kind=='spacer')_slider('ارتفاع المسافة',n.height==0?18:n.height,0,400,(v)=>setState(()=>n.height=v)),if(n.kind=='image')_slider('ارتفاع الصورة',n.height==0?140:n.height,60,300,(v)=>setState(()=>n.height=v)),if(n.kind=='button'||n.kind=='outlined_button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(n.kind=='button'||n.kind=='outlined_button'||n.kind=='card'||n.kind=='badge'||n.kind=='progress')... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.background=v),n.background)]]))
+    else Expanded(child:ListView(children:[_groupTools(),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:InputDecoration(labelText:n.kind=='dropdown'?'الخيارات (افصل بينها |)':(n.kind=='image'||n.kind=='avatar')?'رابط الصورة':n.kind=='icon'?'اسم الأيقونة (home/search/heart/cart/settings/mail/check/star)':'النص أو العنوان',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);},onEditingComplete:()=>_editingNodeId=null,onFieldSubmitted:(_)=>_editingNodeId=null),const SizedBox(height:8),if(n.kind=='checkbox'||n.kind=='switch')CheckboxListTile(contentPadding:EdgeInsets.zero,title:const Text('الحالة',style:TextStyle(color:Colors.white70,fontSize:10)),value:n.checked,onChanged:(v){_snapshot();setState(()=>n.checked=v??false);}),if(n.kind=='slider'||n.kind=='progress')_slider('القيمة',n.value*100,0,100,(v)=>setState(()=>n.value=v/100)),_slider(n.kind=='avatar'?'قطر الصورة':'حجم الخط',n.size,10,120,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),if(n.kind=='spacer')_slider('ارتفاع المسافة',n.height==0?18:n.height,0,400,(v)=>setState(()=>n.height=v)),if(n.kind=='image')_slider('ارتفاع الصورة',n.height==0?140:n.height,60,300,(v)=>setState(()=>n.height=v)),if(n.kind=='button'||n.kind=='outlined_button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(n.kind=='button'||n.kind=='outlined_button'||n.kind=='card'||n.kind=='badge'||n.kind=='progress')... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.background=v),n.background)]]))
   ]));}
   Future<void> _pickImage() async {
     final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
@@ -1606,7 +1606,7 @@ class MainActivity : ComponentActivity() {
     setState((){
       for(final n in nodes){
         if(n.kind=='button'||n.kind=='outlined_button'||n.kind=='card'||n.kind=='badge'||n.kind=='progress'){n.background=pair.$1;n.color=pair.$2;}
-        else if(n.kind=='heading'||n.kind=='text'){n.color=pair.$1;}
+        else if(n.kind=='heading'||n.kind=='text'||n.kind=='icon'||n.kind=='divider'){n.color=pair.$1;}
       }
     });
   }
