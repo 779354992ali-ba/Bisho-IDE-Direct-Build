@@ -116,8 +116,17 @@ class VisualTemplateCatalog {
       VisualTemplateElement('progress', 'مستوى التقييم'),
       VisualTemplateElement('button', 'أضف إلى السلة'),
     ]),
-    VisualTemplateDefinition(key: 'component_showcase', title: 'معرض المكونات', screenTitle: 'معرض المكونات', description: 'صفحة تجريبية تعرض المكونات التفاعلية والإدخالات الجديدة.', elements: [
+    VisualTemplateDefinition(key: 'component_showcase', title: 'معرض المكونات', screenTitle: 'معرض المكونات', description: 'صفحة تجريبية تعرض جميع مكونات المصمم.', elements: [
       VisualTemplateElement('heading', 'معرض المكونات'),
+      VisualTemplateElement('text', 'نص تجريبي'),
+      VisualTemplateElement('button', 'زر ممتلئ'),
+      VisualTemplateElement('image', 'https://picsum.photos/640/200'),
+      VisualTemplateElement('card', 'بطاقة تجريبية'),
+      VisualTemplateElement('icon', 'heart'),
+      VisualTemplateElement('divider', ''),
+      VisualTemplateElement('spacer', ''),
+      VisualTemplateElement('input', 'حقل تجريبي'),
+      VisualTemplateElement('nav', 'الرئيسية|بحث|حسابي'),
       VisualTemplateElement('outlined_button', 'زر بإطار'),
       VisualTemplateElement('text_area', 'اكتب وصفاً تفصيلياً'),
       VisualTemplateElement('search', 'ابحث هنا'),
