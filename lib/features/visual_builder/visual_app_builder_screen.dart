@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1512,7 +1511,7 @@ class MainActivity : ComponentActivity() {
     final choice=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>SimpleDialog(
       title:const Text('المكونات المحفوظة'),
       children:all.map((entry)=>SimpleDialogOption(
-        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry as Map)),
+        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry)),
         child:Text((entry as Map)['name']?.toString()??'مكوّن محفوظ'),
       )).toList(),
     ));
