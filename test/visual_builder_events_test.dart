@@ -445,4 +445,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('dialog event configures and generates an accessible Flutter dialog', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض مربع حوار'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'تأكيد الحذف');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'هل تريد حذف العنصر؟');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'حذف');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('مربع حوار: تأكيد الحذف'), findsOneWidget);
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('await showDialog<void>'));
+    expect(exported!.source, contains('هل تريد حذف العنصر؟'));
+    expect(exported!.source, contains("Text('حذف')"));
+    expect(tester.takeException(), isNull);
+  });
+
 }
