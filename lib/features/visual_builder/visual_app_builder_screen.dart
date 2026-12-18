@@ -986,7 +986,9 @@ class MainActivity : ComponentActivity() {
         if(target==null||expression.isEmpty){
           return 'تغيير النص أو اللون يحتاج عنصراً مستهدفاً وتعبيراً صالحاً.';
         }
-        if(type=='setColor'&&(value.trim().length!=10||!value.trim().startsWith('0x')||int.tryParse(value.trim().substring(2),radix:16)==null))return;
+        if(type=='setColor'&&(expression.length!=10||!expression.startsWith('0x')||int.tryParse(expression.substring(2),radix:16)==null)){
+          return 'لون العنصر يجب أن يكون بصيغة ARGB مثل 0xFF2563EB.';
+        }
       if (type == 'openUrl') {
         final parsedUrl = Uri.tryParse(inputs['url']?.toString() ?? '');
         if (parsedUrl == null || !const {'http','https'}.contains(parsedUrl.scheme) || parsedUrl.host.isEmpty) {
@@ -1509,8 +1511,12 @@ class MainActivity : ComponentActivity() {
           inputs['targetId']=targetNode.id;
           inputs['expression']="'${_dEsc(value)}'";
         }else{
-          final value=await ask('تغيير لون النص','0xFF2563EB','تعبير لون Dart من نوع int');
+          final value=await ask('تغيير لون النص','0xFF2563EB','لون ARGB بصيغة 0xFF2563EB');
           if(!mounted||value==null||value.trim().length!=10||!value.trim().startsWith('0x')||int.tryParse(value.trim().substring(2),radix:16)==null)return null;
+          inputs['targetId']=targetNode.id;
+          inputs['expression']=value.trim();
+        }
+        break;
       case 'showMessage':
         final message=await ask('رسالة مرئية','تم تنفيذ الإجراء','نص الرسالة');
         if(!mounted||message==null)return null;
@@ -1668,6 +1674,8 @@ class MainActivity : ComponentActivity() {
         final value=await ask(type=='setText'?'النص الجديد':'لون ARGB مثل 0xFF2563EB','expression',type=='setText'?targetNode.text:'0xFF2563EB');
         if(!mounted||value==null||value.trim().isEmpty)return;
         if(type=='setColor'&&(value.trim().length!=10||!value.trim().startsWith('0x')||int.tryParse(value.trim().substring(2),radix:16)==null))return;
+        updated['targetId']=targetNode.id;
+        updated['expression']=type=='setText'?"'${_dEsc(value)}'":value.trim();
         break;
       case 'showMessage':
         final value=await ask('نص الرسالة','message','تم تنفيذ الإجراء');
