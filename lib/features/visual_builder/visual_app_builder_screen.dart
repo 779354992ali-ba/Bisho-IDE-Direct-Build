@@ -1007,7 +1007,7 @@ class MainActivity : ComponentActivity() {
         return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
       }
       if (eventName == 'onDispose' &&
-          const {'await', 'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal', 'navigate', 'setText', 'setColor'}.contains(type)) {
+          const {'await', 'callFunction', 'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal', 'navigate', 'setText', 'setColor'}.contains(type)) {
         return 'لا يمكن تنفيذ عمليات غير متزامنة أو عرض رسائل أو فتح روابط أو تحديث عناصر الواجهة أثناء إغلاق الشاشة.';
       }
       if (type == 'ifElse' &&
