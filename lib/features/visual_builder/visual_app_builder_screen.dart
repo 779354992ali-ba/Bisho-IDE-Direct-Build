@@ -1278,7 +1278,20 @@ $branches
 }
 ''';
   }
-  String _generate()=>switch(target){0=>_flutterCode(),1=>_htmlCode(),2=>_reactCode(),3=>_vueCode(),4=>_swiftCode(),_=>_composeCode()};
+  String _generate(){
+    final hasVisualEvents=_walkNodes(_exportPages().expand((page)=>page.nodes)).any((node){
+      return node.events.entries.any((entry){
+        if(entry.key.startsWith('__visualBlocks_')){
+          try{final decoded=jsonDecode(entry.value);return decoded is List&&decoded.isNotEmpty;}catch(_){return false;}
+        }
+        return !entry.key.startsWith('__')&&entry.value.trim().isNotEmpty;
+      });
+    });
+    if(target!=0&&hasVisualEvents){
+      throw ArgumentError('تصدير الأحداث المرئية متاح حالياً لمشاريع Flutter فقط؛ اختر Flutter حتى لا تفقد منطق الأحداث عند التصدير.');
+    }
+    return switch(target){0=>_flutterCode(),1=>_htmlCode(),2=>_reactCode(),3=>_vueCode(),4=>_swiftCode(),_=>_composeCode()};
+  }
   Map<String,String> _projectFiles(){
     final source=_generate();
     final generatedDependencies=<String>[
