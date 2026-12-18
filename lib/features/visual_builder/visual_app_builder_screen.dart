@@ -1472,6 +1472,24 @@ class MainActivity : ComponentActivity() {
     setState((){});
   }
 
+  Future<void> _editElseIfBranch(Map<String,dynamic> branch) async {
+    final condition=await _configureVisualCondition();
+    if(!mounted||condition==null)return;
+    _snapshot();
+    branch['condition']=condition;
+    _syncActivePage();
+    setState((){});
+  }
+
+  void _removeElseIfBranch(Map<String,dynamic> parent,int index) {
+    final branches=_mutableEventList(parent,'elseIf');
+    if(index<0||index>=branches.length)return;
+    _snapshot();
+    branches.removeAt(index);
+    _syncActivePage();
+    setState((){});
+  }
+
   Future<void> _addElseIfBranch(_Node node,String eventName,Map<String,dynamic> parent) async {
     final condition=await _configureVisualCondition();
     if(!mounted||condition==null)return;
@@ -1518,7 +1536,9 @@ class MainActivity : ComponentActivity() {
                 final branch=elseIf[branchIndex];
                 final branchChildren=_mutableEventList(branch,'children');
                 nested.add(Row(children:[
-                  Expanded(child:Text('Else If: ${branch['condition']}',style:const TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                  Expanded(child:Text('Else If: ${_visualConditionExpression(branch['condition'])}',style:const TextStyle(color:Colors.orangeAccent,fontSize:10))),
+                  IconButton(tooltip:'تحرير شرط Else If',onPressed:()=>_editElseIfBranch(branch),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+                  IconButton(tooltip:'حذف فرع Else If',onPressed:()=>_removeElseIfBranch(block,branchIndex),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:16)),
                   IconButton(tooltip:'إضافة داخل Else If',onPressed:()=>_addVisualEventBlock(node,eventName,into:branchChildren),icon:const Icon(Icons.add,color:cyan,size:17)),
                 ]));
                 nested.add(_nestedEventList(node,eventName,branchChildren,depth:depth+1));
