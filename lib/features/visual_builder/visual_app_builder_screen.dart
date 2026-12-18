@@ -221,6 +221,155 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     );
   }
 
+
+  Map<String,dynamic> get _activeVariables {
+    final index=pages.indexWhere((page)=>page.id==activePageId);
+    return index<0?<String,dynamic>{}:pages[index].variables;
+  }
+  Map<String,dynamic> _variableDefinition(dynamic raw) =>
+      raw is Map?Map<String,dynamic>.from(raw):<String,dynamic>{'type':'String','initial':raw?.toString()??''};
+  dynamic _variableInitial(String name) {
+    final definition=_variableDefinition(_activeVariables[name]);
+    final type=definition['type']?.toString()??'String';
+    final raw=definition['initial'];
+    if(type=='int')return int.tryParse(raw?.toString()??'')??0;
+    if(type=='double')return double.tryParse(raw?.toString()??'')??0.0;
+    if(type=='bool')return raw==true||raw?.toString().toLowerCase()=='true';
+    return raw?.toString()??'';
+  }
+  dynamic _previewVariable(String name) =>
+      _previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})
+          .putIfAbsent(name,()=>_variableInitial(name));
+  String _resolvedNodeText(_Node node) {
+    final name=node.textVariable;
+    if(name==null||!_activeVariables.containsKey(name))return node.text;
+    return _previewVariable(name)?.toString()??'';
+  }
+  bool _nodeIsVisible(_Node node) {
+    final name=node.visibleVariable;
+    if(name==null||!_activeVariables.containsKey(name))return true;
+    final value=_previewVariable(name)==true;
+    return value==node.visibleWhen;
+  }
+  Future<void> _manageVariables() async {
+    final draft=Map<String,dynamic>.from(_activeVariables);
+    final result=await showDialog<Map<String,dynamic>>(
+      context:context,
+      builder:(dialogContext)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+        title:const Text('متغيرات الشاشة'),
+        content:SizedBox(width:380,height:360,child:Column(children:[
+          const Text('أنشئ متغيرات قابلة للربط بالنصوص والتحكم في ظهور العناصر.',style:TextStyle(fontSize:12)),
+          const SizedBox(height:8),
+          Expanded(child:draft.isEmpty
+            ?const Center(child:Text('لا توجد متغيرات بعد.'))
+            :ListView(children:draft.entries.map((entry){
+              final definition=_variableDefinition(entry.value);
+              return ListTile(
+                dense:true,
+                title:Text(entry.key),
+                subtitle:Text('${definition['type']} · ${definition['initial']}'),
+                trailing:IconButton(tooltip:'حذف المتغير ${entry.key}',icon:const Icon(Icons.delete_outline,color:Colors.redAccent),onPressed:()=>setDialogState(()=>draft.remove(entry.key))),
+              );
+            }).toList())),
+          FilledButton.icon(
+            onPressed:() async {
+              final nameController=TextEditingController();
+              final valueController=TextEditingController();
+              String type='String';
+              final created=await showDialog<Map<String,dynamic>>(context:ctx,builder:(subContext)=>StatefulBuilder(builder:(subCtx,setSubState)=>AlertDialog(
+                title:const Text('إضافة متغير'),
+                content:Column(mainAxisSize:MainAxisSize.min,children:[
+                  TextField(controller:nameController,decoration:const InputDecoration(labelText:'اسم المتغير',hintText:'userName')),
+                  DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'النوع'),items:const [
+                    DropdownMenuItem(value:'String',child:Text('String · نص')),
+                    DropdownMenuItem(value:'int',child:Text('int · عدد صحيح')),
+                    DropdownMenuItem(value:'double',child:Text('double · عدد عشري')),
+                    DropdownMenuItem(value:'bool',child:Text('bool · منطقي')),
+                  ],onChanged:(value)=>setSubState(()=>type=value??'String')),
+                  TextField(controller:valueController,decoration:InputDecoration(labelText:'القيمة الابتدائية',hintText:type=='bool'?'true / false':type=='String'?'اكتب قيمة نصية':'0')),
+                ]),
+                actions:[TextButton(onPressed:()=>Navigator.pop(subContext),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(subContext,{'name':nameController.text.trim(),'type':type,'initial':valueController.text.trim()}),child:const Text('إضافة'))],
+              )));
+              nameController.dispose();valueController.dispose();
+              if(created==null)return;
+              final name=created['name']?.toString()??'';
+              if(!_isValidVisualIdentifier(name)||draft.containsKey(name)){
+                if(ctx.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم مسبقاً.')));
+                return;
+              }
+              final raw=created['initial']?.toString()??'';
+              final chosenType=created['type']?.toString()??'String';
+              dynamic initial=raw;
+              if(chosenType=='int'){
+                initial=int.tryParse(raw)??0;
+              }else if(chosenType=='double'){
+                initial=double.tryParse(raw)??0.0;
+              }else if(chosenType=='bool'){
+                initial=raw.toLowerCase()=='true';
+              }
+              setDialogState(()=>draft[name]={'type':chosenType,'initial':initial});
+            },
+            icon:const Icon(Icons.add),label:const Text('إضافة متغير'),
+          ),
+        ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,draft),child:const Text('حفظ المتغيرات'))],
+      )),
+    );
+    if(!mounted||result==null)return;
+    _snapshot();
+    setState((){
+      final index=pages.indexWhere((page)=>page.id==activePageId);
+      if(index>=0){
+        pages[index].variables
+          ..clear()
+          ..addAll(result);
+      }
+      final values=_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{});
+      values.removeWhere((name,_)=>!result.containsKey(name));
+      for(final name in result.keys){values.putIfAbsent(name,()=>_variableInitial(name));}
+      for(final node in nodes){
+        if(node.textVariable!=null&&!result.containsKey(node.textVariable))node.textVariable=null;
+        if(node.visibleVariable!=null&&!result.containsKey(node.visibleVariable))node.visibleVariable=null;
+      }
+    });
+  }
+
+  Widget _nodeDataBindingControls(_Node node) {
+    final variables=_activeVariables;
+    final textVariables=variables.entries.where((entry)=>_variableDefinition(entry.value)['type']=='String').map((entry)=>entry.key).toList();
+    final booleanVariables=variables.entries.where((entry)=>_variableDefinition(entry.value)['type']=='bool').map((entry)=>entry.key).toList();
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Divider(color:Colors.white12),
+      const Text('ربط البيانات والظهور',style:TextStyle(color:cyan,fontSize:11,fontWeight:FontWeight.w800)),
+      DropdownButtonFormField<String>(
+        value:node.textVariable??'',
+        isExpanded:true,
+        dropdownColor:panel,
+        decoration:const InputDecoration(labelText:'مصدر النص',isDense:true),
+        items:[const DropdownMenuItem(value:'',child:Text('نص ثابت')),for(final name in textVariables)DropdownMenuItem(value:name,child:Text(name))],
+        onChanged:(value){_snapshot();setState(()=>node.textVariable=value==null||value.isEmpty?null:value);},
+      ),
+      DropdownButtonFormField<String>(
+        value:node.visibleVariable??'',
+        isExpanded:true,
+        dropdownColor:panel,
+        decoration:const InputDecoration(labelText:'إظهار العنصر حسب متغير منطقي',isDense:true),
+        items:[const DropdownMenuItem(value:'',child:Text('ظاهر دائماً')),for(final name in booleanVariables)DropdownMenuItem(value:name,child:Text(name))],
+        onChanged:(value){_snapshot();setState(()=>node.visibleVariable=value==null||value.isEmpty?null:value);},
+      ),
+      if(node.visibleVariable!=null)
+        SwitchListTile(
+          dense:true,
+          contentPadding:EdgeInsets.zero,
+          title:const Text('إظهار عندما تكون القيمة True',style:TextStyle(color:Colors.white70,fontSize:11)),
+          value:node.visibleWhen,
+          onChanged:(value){_snapshot();setState(()=>node.visibleWhen=value);},
+        ),
+      if(variables.isEmpty)
+        const Text('أضف متغيراً من زر «متغيرات الشاشة» أولاً.',style:TextStyle(color:Colors.white54,fontSize:10)),
+    ]);
+  }
+
   Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_snapshot();_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();_previewValues[p.id]=<String,dynamic>{};});}
   void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_snapshot();_syncActivePage();final removedId=activePageId;final i=pages.indexWhere((p)=>p.id==removedId);for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId==removedId)node.actionTargetPageId=null;}}setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1).toInt()];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
   _Node _addModel(String kind,String text,{int color=0xFF1F2937,double size=16})=>_Node(nextId++,kind,text,color:color,size:size);
