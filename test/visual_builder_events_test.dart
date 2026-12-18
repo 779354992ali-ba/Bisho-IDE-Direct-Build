@@ -295,4 +295,29 @@ void main() {
     expect(exported!.source, contains('تم تغيير الحقل'));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('fixed-count loop and async await blocks generate executable Dart statements', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تكرار بعدد محدد'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, '2');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إضافة كتلة داخل الفرع'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('انتظار Async / Await'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'Future<void>.delayed(const Duration(milliseconds: 1))');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('for (var _visualIndex = 0; _visualIndex < 2; _visualIndex++)'));
+    expect(exported!.source, contains('await Future<void>.delayed'));
+    expect(tester.takeException(), isNull);
+  });
 }
