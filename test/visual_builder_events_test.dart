@@ -399,4 +399,58 @@ void main() {
     expect(find.textContaining('اسم المتغير غير صالح'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('legacy event blocks are preserved but block unsafe export', (tester) async {
+    final legacyNode = <String, dynamic>{
+      'id': 1,
+      'kind': 'button',
+      'text': 'تشغيل',
+      'events': {
+        'onPressed': [
+          {
+            'id': 'legacy-http-1',
+            'type': 'httpRequest',
+            'inputs': {'url': 'https://example.invalid/api'},
+          },
+        ],
+      },
+    };
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_draft': {
+        'title': 'تصميم قديم',
+        'target': 0,
+        'devicePreset': 1,
+        'activePageId': 1,
+        'nextPageId': 2,
+        'nodes': [legacyNode],
+        'pages': [
+          {'id': 1, 'title': 'تصميم قديم', 'nodes': [legacyNode]},
+        ],
+      }.toString(),
+    });
+    // Store valid JSON rather than a Dart map's debug representation.
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'bisho_visual_builder_draft',
+      '{"title":"تصميم قديم","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"legacy-http-1","type":"httpRequest","inputs":{"url":"https://example.invalid/api"}}]}}],"pages":[{"id":1,"title":"تصميم قديم","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"legacy-http-1","type":"httpRequest","inputs":{"url":"https://example.invalid/api"}}]}}]}]}',
+    );
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNull);
+    expect(
+      find.textContaining('محفوظة من تصميم قديم'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
 }
