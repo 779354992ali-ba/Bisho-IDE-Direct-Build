@@ -1286,7 +1286,7 @@ class MainActivity : ComponentActivity() {
       case 'switch':child=SwitchListTile(value:n.checked,onChanged:null,title:Text(n.text),contentPadding:EdgeInsets.zero);break;
       case 'slider':child=Slider(value:n.value.clamp(0.0,1.0).toDouble(),onChanged:null);break;
       case 'dropdown':child=DropdownButton<String>(value:n.text.split('|').first,items:n.text.split('|').map((option)=>DropdownMenuItem(value:option,child:Text(option))).toList(),onChanged:null);break;
-      case 'avatar':child=CircleAvatar(radius:n.size,backgroundImage:NetworkImage(n.text));break;
+      case 'avatar':child=CircleAvatar(radius:n.size,backgroundImage:NetworkImage(n.text),onBackgroundImageError:(_,__){} ,child:const Icon(Icons.person_outline));break;
       case 'progress':child=Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(n.text,style:TextStyle(color:c,fontSize:11)),LinearProgressIndicator(value:n.value,color:Color(n.background))]);break;
       case 'badge':child=Chip(label:Text(n.text),backgroundColor:Color(n.background),labelStyle:TextStyle(color:c));break;
       case 'list_tile':child=ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.label_outline,color:c),title:Text(n.text));break;
