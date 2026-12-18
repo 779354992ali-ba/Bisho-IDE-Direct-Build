@@ -298,4 +298,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('async onInit blocks run after the first frame in an async lifecycle runner', (tester) async {
+    await _openEvents(tester);
+    await tester.tap(find.byType(DropdownButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عند بدء الشاشة initState').last);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Await').last);
+    await tester.tap(find.text('Await').last);
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'Future<void>.delayed(const Duration(milliseconds: 1))');
+
+    await _openCodePreview(tester);
+    expect(find.textContaining('WidgetsBinding.instance.addPostFrameCallback'), findsOneWidget);
+    expect(find.textContaining('() async {'), findsOneWidget);
+    expect(find.textContaining('await Future<void>.delayed'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
