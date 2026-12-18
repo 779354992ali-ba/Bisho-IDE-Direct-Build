@@ -147,6 +147,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
     expect(exported!.source, contains('for (var i = 0; i < 5; i++)'));
+    expect(exported!.source, contains('Visual loop safety limit reached'));
+    expect(exported!.source, contains('> 10000'));
     expect(exported!.source, contains('break;'));
     expect(exported!.source, contains('continue;'));
     expect(tester.takeException(), isNull);
@@ -236,6 +238,7 @@ void main() {
     expect(exported, isNotNull);
     expect(exported!.source, contains('while (isReady)'));
     expect(exported!.source, contains('for (final product in (products))'));
+    expect(exported!.source, contains('Visual loop safety limit reached'));
     expect(tester.takeException(), isNull);
   });
 
