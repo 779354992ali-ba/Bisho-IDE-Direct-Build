@@ -194,9 +194,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('استدعاء دالة'));
+    await tester.tap(find.text('تعيين متغير'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'releaseResources()');
+    await tester.enterText(find.byType(TextFormField).last, 'cleanupFlag');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'true');
     await tester.tap(find.text('متابعة'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('توليد الكود'));
@@ -205,7 +208,7 @@ void main() {
     expect(exported!.source, contains('addPostFrameCallback'));
     expect(exported!.source, contains('بدأت الشاشة'));
     expect(exported!.source, contains('void dispose()'));
-    expect(exported!.source, contains('releaseResources();'));
+    expect(exported!.source, contains('this.cleanupFlag = true;'));
     expect(tester.takeException(), isNull);
   });
 
