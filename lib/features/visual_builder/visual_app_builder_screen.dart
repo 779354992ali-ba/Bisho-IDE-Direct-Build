@@ -2075,16 +2075,16 @@ class MainActivity : ComponentActivity() {
                 final branchChildren=_mutableEventList(branch,'children');
                 nested.add(Row(children:[
                   Expanded(child:Text('Else If: ${_visualConditionExpression(branch['condition'])}',style:const TextStyle(color:Colors.orangeAccent,fontSize:10))),
-                  IconButton(tooltip:'تحرير شرط Else If',onPressed:()=>_editElseIfBranch(branch),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
-                  IconButton(tooltip:'حذف فرع Else If',onPressed:()=>_removeElseIfBranch(block,branchIndex),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:16)),
-                  IconButton(tooltip:'إضافة داخل Else If',onPressed:()=>_addVisualEventBlock(node,eventName,into:branchChildren),icon:const Icon(Icons.add,color:cyan,size:17)),
+                  IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'تحرير شرط Else If',onPressed:()=>_editElseIfBranch(branch),icon:const Icon(Icons.edit_outlined,color:cyan,size:16)),
+                  IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'حذف فرع Else If',onPressed:()=>_removeElseIfBranch(block,branchIndex),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:16)),
+                  IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'إضافة داخل Else If',onPressed:()=>_addVisualEventBlock(node,eventName,into:branchChildren),icon:const Icon(Icons.add,color:cyan,size:17)),
                 ]));
                 nested.add(_nestedEventList(node,eventName,branchChildren,depth:depth+1));
               }
               final elseBlocks=_mutableEventList(block,'elseBlocks');
               nested.add(Row(children:[
                 const Expanded(child:Text('Else · وإلا',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
-                IconButton(tooltip:'إضافة داخل Else',onPressed:()=>_addVisualEventBlock(node,eventName,into:elseBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
+                IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'إضافة داخل Else',onPressed:()=>_addVisualEventBlock(node,eventName,into:elseBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
               ]));
               nested.add(_nestedEventList(node,eventName,elseBlocks,depth:depth+1));
               nested.add(TextButton.icon(onPressed:()=>_addElseIfBranch(block),icon:const Icon(Icons.alt_route,size:15),label:const Text('إضافة Else If')));
@@ -2093,7 +2093,7 @@ class MainActivity : ComponentActivity() {
               final catchBlocks=_mutableEventList(block,'catchBlocks');
               nested.add(Row(children:[
                 const Expanded(child:Text('Catch · عند الخطأ',style:TextStyle(color:Colors.orangeAccent,fontSize:10))),
-                IconButton(tooltip:'إضافة داخل Catch',onPressed:()=>_addVisualEventBlock(node,eventName,into:catchBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
+                IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'إضافة داخل Catch',onPressed:()=>_addVisualEventBlock(node,eventName,into:catchBlocks),icon:const Icon(Icons.add,color:cyan,size:17)),
               ]));
               nested.add(_nestedEventList(node,eventName,catchBlocks,depth:depth+1));
             }
