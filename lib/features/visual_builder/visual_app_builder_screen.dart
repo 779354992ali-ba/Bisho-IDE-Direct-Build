@@ -224,14 +224,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'search':return "      Padding(padding: EdgeInsets.all($p), child: SearchBar(hintText: '$t', leading: const Icon(Icons.search))),";
       case 'checkbox':return "      CheckboxListTile(value: ${n.checked}, onChanged: null, title: Text('$t'), contentPadding: EdgeInsets.zero),";
       case 'switch':return "      SwitchListTile(value: ${n.checked}, onChanged: null, title: Text('$t'), contentPadding: EdgeInsets.zero),";
-      case 'slider':return "      Slider(value: ${n.value.clamp(0.0,1.0)}, onChanged: null),";
+      case 'slider':return "      Slider(value: ${n.value.clamp(0.0,1.0).toDouble()}, onChanged: null),";
       case 'dropdown':
         final options=n.text.split('|').map(_dEsc).toList();
         final first=options.isEmpty?'':options.first;
         final entries=options.map((option)=>"DropdownMenuItem<String>(value:'$option',child:Text('$option'))").join(',');
         return "      DropdownButton<String>(value:'$first', items:[$entries], onChanged:null),";
       case 'avatar':return "      CircleAvatar(radius: ${n.size}, backgroundImage: NetworkImage('$t')),";
-      case 'progress':return "      LinearProgressIndicator(value: ${n.value.clamp(0.0,1.0)}, color: Color($b)),";
+      case 'progress':return "      LinearProgressIndicator(value: ${n.value.clamp(0.0,1.0).toDouble()}, color: Color($b)),";
       case 'badge':return "      Chip(label: Text('$t'), backgroundColor: Color($b), labelStyle: TextStyle(color: Color($c))),";
       case 'list_tile':return "      ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.label_outline, color: Color($c)), title: Text('$t')),";
       case 'divider':return '      const Divider(),';
@@ -543,14 +543,15 @@ button,input{font:inherit}img{display:block}
             element='TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)';
             break;
           case 'outlined_button':
-            final action=n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
-            element='Button("$t") { ${action} }.buttonStyle(.bordered).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color"))';
+            element=n.actionTargetPageId==null
+              ? 'Button("$t") {}.buttonStyle(.bordered).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color"))'
+              : 'NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}()).buttonStyle(.bordered).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color"))';
             break;
           case 'text_area':
-            element='TextEditor(text: \\$input${n.id}).frame(minHeight: 90).overlay(RoundedRectangle(cornerRadius: ${n.radius}).stroke(Color(hex: "$bg")))';
+            element='TextEditor(text: \$input${n.id}).frame(minHeight: 90).overlay(RoundedRectangle(cornerRadius: ${n.radius}).stroke(Color(hex: "$bg")))';
             break;
           case 'search':
-            element='TextField("$t", text: \\$input${n.id}).textFieldStyle(.roundedBorder)';
+            element='TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)';
             break;
           case 'checkbox':
           case 'switch':
