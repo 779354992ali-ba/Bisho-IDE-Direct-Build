@@ -3610,8 +3610,11 @@ class MainActivity : ComponentActivity() {
         return;
     }
     _snapshot();
-    blocks[index]={...original,'inputs':inputs};
-    setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
+    final currentNode=_currentVisualNode(node);
+    final latestBlocks=_visualBlocks(currentNode,eventName);
+    if(index<0||index>=latestBlocks.length)return;
+    latestBlocks[index]={...latestBlocks[index],'inputs':inputs};
+    setState(()=>currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(latestBlocks));
   }
   Future<void> _appendNestedLoopBlock(_Node node,int blockIndex,{String eventName='onPressed'}) async {
     final rawCount=await _requestText(title:'حلقة تكرار متداخلة',initialValue:'2',label:'عدد التكرارات من 0 إلى 10000',confirmLabel:'التالي');
