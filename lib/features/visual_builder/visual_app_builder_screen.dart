@@ -251,16 +251,15 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
 }
 class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
+  final Map<String,dynamic> _visualState = <String,dynamic>{};
   @override void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final Map<String,dynamic> _visualState = <String,dynamic>{};
 $initBody
     });
   }
   @override void dispose() {
-    final Map<String,dynamic> _visualState = <String,dynamic>{};
 $disposeBody
     super.dispose();
   }
