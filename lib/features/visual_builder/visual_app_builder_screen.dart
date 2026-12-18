@@ -1288,7 +1288,7 @@ class MainActivity : ComponentActivity() {
       case 'avatar':child=CircleAvatar(radius:n.size,backgroundImage:NetworkImage(n.text),onBackgroundImageError:(_,__){} );break;
       case 'progress':child=Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(n.text,style:TextStyle(color:c,fontSize:11)),LinearProgressIndicator(value:n.value,color:Color(n.background))]);break;
       case 'badge':child=Chip(label:Text(n.text),backgroundColor:Color(n.background),labelStyle:TextStyle(color:c));break;
-      case 'list_tile':child=ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.label_outline,color:c),title:Text(n.text));break;
+      case 'list_tile':child=Material(color:Colors.transparent,child:ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.label_outline,color:c),title:Text(n.text)));break;
       case 'icon':child=Icon(_iconData(n.text),color:c,size:n.size);break;
       case 'spacer':child=SizedBox(height:n.height==0?18:n.height);break;
       case 'divider':child=Divider(color:c);break;
