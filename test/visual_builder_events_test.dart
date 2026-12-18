@@ -167,7 +167,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('visual_event_selector_1')));
     await tester.tap(find.byKey(const ValueKey('visual_event_selector_1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('عند بدء الشاشة onInit'));
+    await tester.tap(find.text('عند بدء الشاشة onInit').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
     await tester.pumpAndSettle();
@@ -178,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_event_selector_1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('عند إغلاق الشاشة onDispose'));
+    await tester.tap(find.text('عند إغلاق الشاشة onDispose').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
     await tester.pumpAndSettle();
