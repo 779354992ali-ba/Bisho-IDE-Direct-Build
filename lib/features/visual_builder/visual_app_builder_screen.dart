@@ -310,7 +310,7 @@ $screenCode
       final checked=n.checked?' checked':'';
       element='<label style="$common;display:flex;align-items:center;gap:10px;color:$c"><input type="checkbox"$checked style="accent-color:$b">${t}</label>';
     }else if(n.kind=='slider'){
-      element='<input type="range" min="0" max="100" value=${(n.value*100).round()}" style="$common;accent-color:$b">';
+      element='<input type="range" min="0" max="100" value="${(n.value*100).round()}" style="$common;accent-color:$b">';
     }else if(n.kind=='dropdown'){
       final options=n.text.split('|').map(_esc).toList();
       element='<select style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">${options.map((option)=>'<option>$option</option>').join()}</select>';
@@ -950,6 +950,15 @@ class MainActivity : ComponentActivity() {
         if(node.actionTargetPageId!=null&&!validPageIds.contains(node.actionTargetPageId)) {
           issues.add('يوجد زر في "${page.title}" يشير إلى شاشة غير موجودة.');
         }
+        if(!node.value.isFinite||node.value<0||node.value>1) {
+          issues.add('قيمة المكوّن "${node.text}" يجب أن تكون بين 0 و1.');
+        }
+        if(node.kind=='dropdown'&&node.text.split('|').where((option)=>option.trim().isNotEmpty).isEmpty) {
+          issues.add('قائمة الاختيار في "${page.title}" تحتاج خياراً واحداً على الأقل.');
+        }
+        if(const {'heading','text','button','outlined_button','card','input','text_area','search','checkbox','switch','slider','dropdown','badge','list_tile'}.contains(node.kind)&&node.text.trim().isEmpty) {
+          issues.add('يوجد مكوّن بلا محتوى في "${page.title}".');
+        }
         final dimensions=<double>[node.size,node.padding,node.spacing,node.radius,node.width,node.height];
         if(dimensions.any((value)=>!value.isFinite||value<0)) {
           issues.add('توجد قيمة حجم أو مسافة غير صالحة في "${page.title}".');
@@ -1076,26 +1085,45 @@ class MainActivity : ComponentActivity() {
   ]));
   Widget _paletteItem(String kind,IconData icon,String label)=>LongPressDraggable<String>(data:kind,feedback:Material(color:Colors.transparent,child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet)),child:InkWell(onTap:()=>_add(kind),child:Container(width:132,padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:const Color(0xFF24334A),borderRadius:BorderRadius.circular(10)),child:Row(children:[Icon(icon,size:17,color:cyan),const SizedBox(width:7),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:11))),const Icon(Icons.add,color:Colors.white38,size:14)]))));
   Widget _palette({bool horizontal=false}){
-    final items=VisualComponentCatalog.definitions;
+    final categories=VisualComponentCatalog.categories;
     if(horizontal){
       return _panel(
         SingleChildScrollView(
           scrollDirection:Axis.horizontal,
-          child:Row(children:items.map((e)=>Padding(
-            padding:const EdgeInsetsDirectional.only(end:7),
-            child:_paletteItem(e.kind,e.icon,e.label),
-          )).toList()),
+          child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            for(final category in categories)
+              Padding(
+                padding:const EdgeInsetsDirectional.only(end:12),
+                child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Padding(padding:const EdgeInsets.only(bottom:5),child:Text(category,style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800))),
+                  Row(children:[
+                    for(final item in VisualComponentCatalog.inCategory(category))
+                      Padding(padding:const EdgeInsetsDirectional.only(end:7),child:_paletteItem(item.kind,item.icon,item.label)),
+                  ]),
+                ]),
+              ),
+          ]),
         ),
         padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),
       );
     }
     return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('العناصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      const Text('مكتبة المكونات',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
-      Expanded(child:ListView.separated(
-        itemCount:items.length,
-        separatorBuilder:(_,__)=>const SizedBox(height:7),
-        itemBuilder:(_,i)=>_paletteItem(items[i].kind,items[i].icon,items[i].label),
+      Expanded(child:ListView(
+        children:[
+          for(final category in categories)
+            Padding(
+              padding:const EdgeInsets.only(bottom:12),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Padding(padding:const EdgeInsets.only(bottom:6),child:Text(category,style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800))),
+                Wrap(spacing:6,runSpacing:6,children:[
+                  for(final item in VisualComponentCatalog.inCategory(category))
+                    _paletteItem(item.kind,item.icon,item.label),
+                ]),
+              ]),
+            ),
+        ],
       )),
       const SizedBox(height:7),
       const Text('اضغط للإضافة أو اسحب إلى المعاينة',style:TextStyle(color:Colors.white54,fontSize:9)),
