@@ -609,22 +609,29 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       for(final block in items) {
         final type=block['type']?.toString()??'';
         final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
-        List<Map<String,dynamic>> list(dynamic raw)=>raw is List
-            ? raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
-            : <Map<String,dynamic>>[];
-        final children=list(block['children']);
+        List<Map<String,dynamic>> list(dynamic raw,[String label='children']) {
+          if(raw==null)return <Map<String,dynamic>>[];
+          if(raw is! List){diagnostics.add('بنية $label يجب أن تكون قائمة كتل.');return <Map<String,dynamic>>[];}
+          final result=<Map<String,dynamic>>[];
+          for(final item in raw){
+            if(item is! Map){diagnostics.add('تحتوي $label على كتلة غير صالحة.');continue;}
+            result.add(Map<String,dynamic>.from(item));
+          }
+          return result;
+        }
+        final children=list(block['children'],'children');
         switch(type) {
           case 'ifElse':
             final condition=inputs['condition'];
             final expression=condition is Map?conditionExpression(Map<String,dynamic>.from(condition)):inputs['expression']?.toString()??'false';
             output.add('if ($expression) {');
             visit(children,depth);
-            for(final rawBranch in list(block['elseIf'])) {
+            for(final rawBranch in list(block['elseIf'],'Else If')) {
               final branch=Map<String,dynamic>.from(rawBranch);
               output.add('} else if (${conditionExpression(branch['condition'])}) {');
-              visit(list(branch['children']),depth);
+              visit(list(branch['children'],'Else If children'),depth);
             }
-            final elseBlocks=list(inputs['elseBlocks']);
+            final elseBlocks=list(inputs['elseBlocks'],'Else blocks');
             if(elseBlocks.isNotEmpty){output.add('} else {');visit(elseBlocks,depth);}
             output.add('}');
             break;
@@ -667,7 +674,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             output.add('try {');
             visit(children,depth);
             output.add('} catch ($errorName) {');
-            visit(list(block['catchBlocks']),depth);
+            visit(list(block['catchBlocks'],'Catch blocks'),depth);
             output.add('}');
             break;
           case 'await':
@@ -708,6 +715,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             .where((key)=>key.startsWith('__visualBlocks_'))
             .map((key)=>key.substring('__visualBlocks_'.length)),
       };
+      for(final entry in node.events.entries.where((entry)=>entry.key.startsWith('__visualBlocks_'))){
+        try{if(jsonDecode(entry.value) is! List)blockDiagnostics.add('بنية الأحداث المحفوظة غير صالحة: ${entry.key}');}
+        catch(_){blockDiagnostics.add('تعذر قراءة الأحداث المحفوظة: ${entry.key}');}
+      }
       for(final eventName in eventNames){
         final compiled=_compileVisualBlockTree(
           _visualBlocks(node,eventName),
