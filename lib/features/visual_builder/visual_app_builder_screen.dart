@@ -979,7 +979,7 @@ class MainActivity : ComponentActivity() {
       }
       if(type=='setText'||type=='setColor'){
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final targetKinds=type=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
+        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
         _Node? target;
         for(final candidate in targetNodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){target=candidate;break;}}
         final expression=inputs['expression']?.toString().trim()??'';
