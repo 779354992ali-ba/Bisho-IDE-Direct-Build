@@ -1196,4 +1196,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('async operations are rejected in screen disposal events', (tester) async {
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+
+    final selector = find.byKey(const ValueKey('visual_event_selector_1'));
+    await tester.ensureVisible(selector);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عند إغلاق الشاشة onDispose').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('انتظار Async / Await'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'Future<void>.delayed(const Duration(seconds: 1))');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNull);
+    expect(find.textContaining('أثناء إغلاق الشاشة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
