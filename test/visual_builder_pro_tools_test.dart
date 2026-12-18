@@ -292,4 +292,67 @@ void main() {
     expect(find.text('int = 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('palette additions nest correctly inside Expanded, Center and Padding wrappers', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+
+    Future<void> wrapSelected(String label) async {
+      await tester.tap(find.byTooltip('تغليف بـ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('مرحباً بك 👋').first);
+    await tester.pumpAndSettle();
+    await wrapSelected('Expanded');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_child_drop_7')),
+        matching: find.text('زر جديد'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('زر جديد').first);
+    await tester.pumpAndSettle();
+    await wrapSelected('Center');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_add_text')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_child_drop_9')),
+        matching: find.text('اكتب النص هنا'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('اكتب النص هنا').first);
+    await tester.pumpAndSettle();
+    await wrapSelected('Padding');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_add_heading')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_child_drop_11')),
+        matching: find.text('عنوان رئيسي'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
 }
