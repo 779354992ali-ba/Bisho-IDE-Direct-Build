@@ -1668,7 +1668,7 @@ class MainActivity : ComponentActivity() {
       case 'setText':
       case 'setColor':
         final targetId=int.tryParse(inputs['targetId']?.toString()??'');
-        final targetKinds=type=='setText'?const {'heading','text','button','card'}:const {'heading','text','button','card'};
+        final targetKinds=type=='setText'?const {'heading','text','button','card','input'}:const {'heading','text','button','card'};
         _Node? targetNode;
         for(final candidate in nodes){if(candidate.id==targetId&&targetKinds.contains(candidate.kind)){targetNode=candidate;break;}}
         if(targetNode==null)return;
