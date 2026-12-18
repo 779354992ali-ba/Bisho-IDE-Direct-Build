@@ -245,7 +245,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       for(final block in items) {
         final type=block['type']?.toString()??'';
         final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
-        if(type=='setVariable') {
+        if(type=='setVariable'||type=='readLocal') {
           final name=inputs['name']?.toString()??'';
           if(_isValidVisualIdentifier(name))names.add(name);
         }
@@ -309,6 +309,8 @@ $body
     return '''
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 void main() => runApp(const VisualApp());
 class VisualApp extends StatelessWidget {
   const VisualApp({super.key});
@@ -701,6 +703,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  shared_preferences: ^2.3.2
+  url_launcher: ^6.3.1
 flutter:
   uses-material-design: true
   fonts:
@@ -942,7 +946,8 @@ class MainActivity : ComponentActivity() {
       );
       if (!const {
         // These are the only event types currently emitted by the Flutter code generator.
-        'showMessage', 'showDialog', 'callFunction', 'setVariable', 'ifElse', 'for', 'while',
+        'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal',
+        'callFunction', 'setVariable', 'ifElse', 'for', 'while',
         'forEach', 'loop', 'await', 'tryCatch', 'break', 'continue',
       }.contains(type)) {
         return 'كتلة "$type" محفوظة من تصميم قديم أو غير مدعومة بعد؛ لم نحذفها، لكن أوقفنا التصدير حتى لا يُفقد منطقها بصمت.';
@@ -951,8 +956,8 @@ class MainActivity : ComponentActivity() {
         return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
       }
       if (eventName == 'onDispose' &&
-          const {'await', 'showMessage', 'showDialog'}.contains(type)) {
-        return 'كتل الانتظار وعرض الرسائل أو مربعات الحوار غير مسموحة أثناء إغلاق الشاشة.';
+          const {'await', 'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal'}.contains(type)) {
+        return 'العمليات غير المتزامنة وعرض الرسائل أو فتح الروابط غير مسموحة أثناء إغلاق الشاشة.';
       }
       if (type == 'ifElse' &&
           (inputs['condition'] == null ||
@@ -964,6 +969,22 @@ class MainActivity : ComponentActivity() {
            (inputs['message']?.toString().trim().isEmpty ?? true) ||
            (inputs['buttonLabel']?.toString().trim().isEmpty ?? true))) {
         return 'مربع الحوار يحتاج عنواناً ورسالة ونص زر الإغلاق.';
+      }
+      if (type == 'openUrl' &&
+          (Uri.tryParse(inputs['url']?.toString() ?? '')?.hasAbsolutePath != true ||
+           !{'http','https'}.contains(Uri.tryParse(inputs['url']?.toString() ?? '')?.scheme))) {
+        return 'الرابط يجب أن يكون عنوان HTTP أو HTTPS صالحاً.';
+      }
+      if (type == 'saveLocal' &&
+          ((inputs['key']?.toString().trim().isEmpty ?? true) ||
+           (inputs['expression']?.toString().trim().isEmpty ?? true))) {
+        return 'الحفظ المحلي يحتاج مفتاحاً وقيمة.';
+      }
+      if (type == 'readLocal' &&
+          (!_isValidVisualIdentifier(inputs['name']?.toString()) ||
+           (inputs['key']?.toString().trim().isEmpty ?? true) ||
+           (inputs['fallback']?.toString().trim().isEmpty ?? true))) {
+        return 'القراءة المحلية تحتاج اسماً صالحاً ومفتاحاً وقيمة افتراضية.';
       }
       if (type == 'setVariable' &&
           !_isValidVisualIdentifier(inputs['name']?.toString())) {
@@ -1447,6 +1468,30 @@ class MainActivity : ComponentActivity() {
         inputs['message']=message;
         inputs['buttonLabel']=buttonLabel;
         break;
+      case 'openUrl':
+        final url=await ask('فتح رابط','https://example.com','رابط HTTPS');
+        if(!mounted||url==null||url.trim().isEmpty)return null;
+        inputs['url']=url.trim();
+        break;
+      case 'saveLocal':
+        final key=await ask('مفتاح التخزين','user_name','مفتاح فريد');
+        if(!mounted||key==null||key.trim().isEmpty)return null;
+        final expression=await ask('القيمة المراد حفظها',"'Bisho'",'تعبير Dart');
+        if(!mounted||expression==null||expression.trim().isEmpty)return null;
+        inputs['key']=key.trim();
+        inputs['expression']=expression;
+        break;
+      case 'readLocal':
+        final name=await ask('اسم متغير النتيجة','savedValue','اسم متغير');
+        if(!mounted||name==null||name.trim().isEmpty)return null;
+        final key=await ask('مفتاح التخزين','user_name','المفتاح نفسه المستخدم عند الحفظ');
+        if(!mounted||key==null||key.trim().isEmpty)return null;
+        final fallback=await ask('القيمة الافتراضية','null','تعبير Dart عند عدم وجود قيمة');
+        if(!mounted||fallback==null||fallback.trim().isEmpty)return null;
+        inputs['name']=name.trim();
+        inputs['key']=key.trim();
+        inputs['fallback']=fallback;
+        break;
       case 'setVariable':
         final name=await ask('اسم المتغير','counter','اسم المتغير');
         if(!mounted||name==null||name.trim().isEmpty)return null;
@@ -1525,7 +1570,7 @@ class MainActivity : ComponentActivity() {
     final type=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
       title:const Text('إضافة كتلة منطقية'),
       children:const [
-        ('showMessage','عرض رسالة'),('showDialog','عرض مربع حوار'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
+        ('showMessage','عرض رسالة'),('showDialog','عرض مربع حوار'),('openUrl','فتح رابط'),('saveLocal','حفظ محلي'),('readLocal','قراءة محلية'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
       ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
     ));
     if(!mounted||type==null)return;
@@ -1561,6 +1606,30 @@ class MainActivity : ComponentActivity() {
         updated['title']=title;
         updated['message']=message;
         updated['buttonLabel']=buttonLabel;
+        break;
+      case 'openUrl':
+        final url=await ask('فتح رابط','url','https://example.com');
+        if(!mounted||url==null||url.trim().isEmpty)return;
+        updated['url']=url.trim();
+        break;
+      case 'saveLocal':
+        final key=await ask('مفتاح التخزين','key','user_name');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final expression=await ask('القيمة المراد حفظها','expression',"'Bisho'");
+        if(!mounted||expression==null||expression.trim().isEmpty)return;
+        updated['key']=key.trim();
+        updated['expression']=expression;
+        break;
+      case 'readLocal':
+        final name=await ask('اسم متغير النتيجة','name','savedValue');
+        if(!mounted||name==null||name.trim().isEmpty)return;
+        final key=await ask('مفتاح التخزين','key','user_name');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final fallback=await ask('القيمة الافتراضية','fallback','null');
+        if(!mounted||fallback==null||fallback.trim().isEmpty)return;
+        updated['name']=name.trim();
+        updated['key']=key.trim();
+        updated['fallback']=fallback;
         break;
       case 'setVariable':
         final name=await ask('اسم المتغير','name','counter');
@@ -1675,6 +1744,9 @@ class MainActivity : ComponentActivity() {
           final title=switch(type){
             'showMessage'=>'رسالة: ${inputs['message']??''}',
             'showDialog'=>'مربع حوار: ${inputs['title']??''}',
+            'openUrl'=>'فتح رابط: ${inputs['url']??''}',
+            'saveLocal'=>'حفظ محلي: ${inputs['key']??''}',
+            'readLocal'=>'قراءة محلية: ${inputs['name']??''}',
             'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
             'ifElse'=>'شرط If / Else',
             'for'=>'حلقة For',
@@ -1790,6 +1862,20 @@ class MainActivity : ComponentActivity() {
           break;
         case 'showDialog':
           out.writeln("${indent}await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text('${_dEsc(inputs['title']?.toString()??'تنبيه')}'), content: Text('${_dEsc(inputs['message']?.toString()??'')}'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text('${_dEsc(inputs['buttonLabel']?.toString()??'موافق')}'))]));");
+          break;
+        case 'openUrl':
+          out.writeln("${indent}final _visualUri = Uri.tryParse('${_dEsc(inputs['url']?.toString()??'')}');");
+          out.writeln("${indent}if (_visualUri != null) await launchUrl(_visualUri, mode: LaunchMode.externalApplication);");
+          break;
+        case 'saveLocal':
+          out.writeln("${indent}final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}await _visualPrefs.setString('${_dEsc(inputs['key']?.toString()??'')}', (${inputs['expression']??'null'}).toString());");
+          break;
+        case 'readLocal':
+          final name=inputs['name']?.toString()??'savedValue';
+          out.writeln("${indent}final _visualPrefs = await SharedPreferences.getInstance();");
+          out.writeln("${indent}$name = _visualPrefs.getString('${_dEsc(inputs['key']?.toString()??'')}') ?? (${inputs['fallback']??'null'});");
+          out.writeln("${indent}_visualState['$name'] = $name;");
           break;
         case 'setVariable':
           final name=inputs['name']?.toString()??'value';
