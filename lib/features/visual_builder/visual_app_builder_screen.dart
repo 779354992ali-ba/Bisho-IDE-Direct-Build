@@ -3401,7 +3401,7 @@ class MainActivity : ComponentActivity() {
         if(!mounted||name==null||name.isEmpty)return;
         final value=await ask('تعديل القيمة','تعبير Dart','expression',fallback:'0');
         if(!mounted||value==null)return;
-        inputs['name']=name;inputs['expression']=value;
+        inputs['name']=name;inputs['expression']=value;inputs['state']=variables.any((item)=>item.name==name);
         break;
       case 'for':
         final initializer=await ask('تعديل تهيئة For','تعريف المتغير','initializer',fallback:'var i = 0');
