@@ -55,6 +55,33 @@ Map<String,List<Map<String,dynamic>>> _copyVisualEvents(Map<String,List<Map<Stri
   return source.map((key,blocks)=>MapEntry(key,blocks.map((block)=>Map<String,dynamic>.from(jsonDecode(jsonEncode(block)) as Map)).toList()));
 }
 
+int _visualClonedEventSequence=0;
+
+Map<String,List<Map<String,dynamic>>> _cloneVisualEventsWithFreshIds(
+  Map<String,List<Map<String,dynamic>>> source,
+) {
+  final cloned=_copyVisualEvents(source);
+  void refresh(List<Map<String,dynamic>> blocks) {
+    for(final block in blocks) {
+      block['id']='event-clone-${DateTime.now().microsecondsSinceEpoch}-${_visualClonedEventSequence++}';
+      List<Map<String,dynamic>> nested(String key) =>
+          (block[key] as List?)?.whereType<Map>()
+              .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      refresh(nested('children'));
+      refresh(nested('elseBlocks'));
+      refresh(nested('catchBlocks'));
+      final branches=(block['elseIf'] as List?)?.whereType<Map>()??const <Map>[];
+      for(final rawBranch in branches) {
+        final branch=Map<String,dynamic>.from(rawBranch);
+        refresh((branch['children'] as List?)?.whereType<Map>()
+            .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[]);
+      }
+    }
+  }
+  for(final blocks in cloned.values) refresh(blocks);
+  return cloned;
+}
+
 Map<String,List<Map<String,dynamic>>> _decodeVisualEvents(dynamic raw) {
   if(raw is! Map)return <String,List<Map<String,dynamic>>>{};
   final result=<String,List<Map<String,dynamic>>>{};
@@ -1449,7 +1476,7 @@ class MainActivity : ComponentActivity() {
     final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
     _snapshot();
     final copies=source.map((node){
-      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,events:_copyVisualEvents(node.events))..actionTargetPageId=node.actionTargetPageId;
+      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,events:_cloneVisualEventsWithFreshIds(node.events))..actionTargetPageId=node.actionTargetPageId;
       return copy;
     }).toList();
     setState((){
@@ -2437,7 +2464,7 @@ class MainActivity : ComponentActivity() {
     setState((){
       for(final old in saved){
         final n=old.copy();
-        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_copyVisualEvents(n.events))..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,events:_cloneVisualEventsWithFreshIds(n.events))..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
       }
       selectedId=nodes.isEmpty?null:nodes.last.id;
       selectedIds.clear();
