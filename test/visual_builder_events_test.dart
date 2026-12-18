@@ -827,7 +827,19 @@ void main() {
 
     expect(exported, isNull);
     expect(find.textContaining('فروع منطقية غير سليمة'), findsOneWidget);
-    expect(prefs.getString('bisho_visual_builder_draft'), contains('legacy-invalid-entry'));
+
+    // The editor normalizes nested lists for its widgets; saving afterward must
+    // still retain the malformed legacy value instead of dropping it.
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+    final saved = jsonDecode(prefs.getString('bisho_visual_builder_draft')!) as Map<String, dynamic>;
+    final savedPages = saved['pages'] as List;
+    final savedNodes = (savedPages.first as Map<String, dynamic>)['nodes'] as List;
+    final savedEvents = (savedNodes.first as Map<String, dynamic>)['events'] as Map<String, dynamic>;
+    final rootEvent = (savedEvents['onPressed'] as List).first as Map<String, dynamic>;
+    final nestedChildren = rootEvent['children'] as List;
+    final preserved = nestedChildren.first as Map<String, dynamic>;
+    expect(preserved['legacyValue'], 'legacy-invalid-entry');
     expect(tester.takeException(), isNull);
   });
 
