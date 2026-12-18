@@ -3076,6 +3076,25 @@ class MainActivity : ComponentActivity() {
     if(!mounted||name==null||name.isEmpty)return;
     final chosen=selectedIds.isEmpty?nodes.where((n)=>n.id==selectedId).toList():nodes.where((n)=>selectedIds.contains(n.id)).toList();
     if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
+    final chosenIds=chosen.map((node)=>node.id).toSet();
+    bool hasExternalTarget(List<Map<String,dynamic>> blocks) {
+      for(final block in blocks) {
+        final type=block['type']?.toString()??'';
+        final inputs=block['inputs'] is Map?Map<String,dynamic>.from(block['inputs'] as Map):<String,dynamic>{};
+        if((type=='setText'||type=='setColor')&&!chosenIds.contains(int.tryParse(inputs['targetId']?.toString()??'')))return true;
+        List<Map<String,dynamic>> nested(String key)=>(block[key] as List?)?.whereType<Map>().map((entry)=>Map<String,dynamic>.from(entry)).toList()??<Map<String,dynamic>>[];
+        if(hasExternalTarget(nested('children'))||hasExternalTarget(nested('elseBlocks'))||hasExternalTarget(nested('catchBlocks')))return true;
+        for(final branch in (block['elseIf'] as List?)?.whereType<Map>()??const <Map>[]) {
+          final branchChildren=(branch['children'] as List?)?.whereType<Map>().map((entry)=>Map<String,dynamic>.from(entry)).toList()??<Map<String,dynamic>>[];
+          if(hasExternalTarget(branchChildren))return true;
+        }
+      }
+      return false;
+    }
+    if(chosen.any((node)=>node.events.values.any(hasExternalTarget))) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يمكن حفظ المجموعة كمكوّن: بعض أحداث تغيير النص أو اللون تستهدف عناصر خارج المجموعة. أضف العناصر المستهدفة إلى التحديد أولاً.')));
+      return;
+    }
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
     final all=_readCustomWidgets(prefs);
@@ -3084,9 +3103,12 @@ class MainActivity : ComponentActivity() {
       for(final node in chosen)if(node.visibleVariable!=null)node.visibleVariable!,
       for(final node in chosen)if(node.controlVariable!=null)node.controlVariable!,
     };
+    if(requiredVariables.any((variable)=>!_activeVariables.containsKey(variable))) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر حفظ المكوّن: أحد المتغيرات المرتبطة غير موجود في الشاشة الحالية.')));
+      return;
+    }
     final componentVariables=<String,dynamic>{
-      for(final variable in requiredVariables)
-        if(_activeVariables.containsKey(variable))variable:_activeVariables[variable],
+      for(final variable in requiredVariables)variable:_activeVariables[variable],
     };
     final normalizedName=name.trim();
     final existingIndex=all.indexWhere((entry)=>(entry['name'] as String).trim().toLowerCase()==normalizedName.toLowerCase());
