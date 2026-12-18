@@ -1347,9 +1347,9 @@ void main() {
             'id': 'reserved-for-index',
             'type': 'for',
             'inputs': {
-              'initializer': 'var _visualIndex = 0',
-              'condition': '_visualIndex < 1',
-              'update': '_visualIndex++',
+              'initializer': 'final List<String> _visualIndex = <String>[]',
+              'condition': 'false',
+              'update': '_visualIndex.clear()',
             },
             'children': <dynamic>[],
           },
