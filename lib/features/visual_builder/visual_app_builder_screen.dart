@@ -3090,6 +3090,19 @@ class MainActivity : ComponentActivity() {
           }
         }
         if(!bindingsValid)continue;
+        final parsedNodes=rawNodes.map((rawNode)=>_Node.fromJson(Map<String,dynamic>.from(rawNode as Map))).toList();
+        for(final node in parsedNodes) {
+          for(final eventEntry in node.events.entries) {
+            final eventError=_validateEventTree(eventEntry.value,eventName:eventEntry.key,targetNodes:parsedNodes);
+            final variableError=_validateReadLocalVariableTypes(eventEntry.value,variables);
+            if(eventError!=null||variableError!=null) {
+              bindingsValid=false;
+              break;
+            }
+          }
+          if(!bindingsValid)break;
+        }
+        if(!bindingsValid)continue;
         entry['variables']=variables;
         valid.add(entry);
       }
