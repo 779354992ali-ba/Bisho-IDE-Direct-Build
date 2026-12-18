@@ -627,6 +627,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('setText rejects input placeholders as text targets', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    const draft =
+        '{"title":"حقل إدخال","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"input-target","type":"setText","inputs":{"targetId":2,"expression":"\'قيمة\'"}}]}},{"id":2,"kind":"input","text":"اكتب هنا"}],"pages":[{"id":1,"title":"حقل إدخال","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"input-target","type":"setText","inputs":{"targetId":2,"expression":"\'قيمة\'"}}]}},{"id":2,"kind":"input","text":"اكتب هنا"}]}]}';
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('تغيير النص أو اللون يحتاج عنصراً مستهدفاً'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('setText target validation reaches nested else blocks', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    const draft =
+        '{"title":"فرع بديل","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"if-nested","type":"ifElse","inputs":{"condition":{"type":"literal","value":true}},"children":[],"elseBlocks":[{"id":"nested-set-text","type":"setText","inputs":{"targetId":2,"expression":"\'تم التحديث\'"}}]}]}},{"id":2,"kind":"text","text":"قبل"}],"pages":[{"id":1,"title":"فرع بديل","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"if-nested","type":"ifElse","inputs":{"condition":{"type":"literal","value":true}},"children":[],"elseBlocks":[{"id":"nested-set-text","type":"setText","inputs":{"targetId":2,"expression":"\'تم التحديث\'"}}]}]}},{"id":2,"kind":"text","text":"قبل"}]}]}';
+    await prefs.setString('bisho_visual_builder_draft', draft);
+
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("_visualState['visual_text_2'] = 'تم التحديث'"));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('setText rejects a missing target widget before export', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     const draft =
