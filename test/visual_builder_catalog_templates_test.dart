@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/features/visual_builder/catalog/visual_component_catalog.dart';
 import 'package:bisho_ide/features/visual_builder/catalog/visual_template_catalog.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
@@ -66,8 +67,42 @@ void main() {
     expect(find.text('ابحث هنا'), findsWidgets);
     expect(find.text('تفعيل الخيار'), findsWidgets);
     expect(find.text('تشغيل الإشعارات'), findsWidgets);
-    expect(find.text('الخيار الأول|الخيار الثاني|الخيار الثالث'), findsWidgets);
+    expect(find.text('الخيار الأول'), findsWidgets);
     expect(find.text('التقدم'), findsWidgets);
+    expect(find.text('عنصر القائمة'), findsWidgets);
+  });
+
+  testWidgets('user-defined templates preserve and restore the current component set', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(
+      home: VisualAppBuilderScreen(initialTemplateKey: 'component_showcase'),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('حفظ الشاشة كقالب'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'قالب تجريبي');
+    await tester.tap(find.text('حفظ القالب'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تسجيل الدخول'));
+    await tester.pumpAndSettle();
+    expect(find.text('البريد الإلكتروني'), findsWidgets);
+
+    await tester.tap(find.byTooltip('إدراج قالب محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('قالب تجريبي'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تشغيل الإشعارات'), findsWidgets);
+    expect(find.text('اكتب وصفاً تفصيلياً'), findsWidgets);
     expect(find.text('عنصر القائمة'), findsWidgets);
   });
 
