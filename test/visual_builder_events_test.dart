@@ -620,6 +620,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reserved local names are rejected in ForEach and Catch blocks', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    final cases = <(String, String, String)>[
+      ('forEach', 'item', 'class'),
+      ('tryCatch', 'errorVariable', 'context'),
+    ];
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final testCase in cases) {
+      final type = testCase.$1;
+      final field = testCase.$2;
+      final invalidName = testCase.$3;
+      final block = type == 'forEach'
+          ? '{"id":"invalid-$type","type":"$type","inputs":{"item":"$invalidName","iterable":"items"},"children":[]}'
+          : '{"id":"invalid-$type","type":"$type","inputs":{"errorVariable":"$invalidName"},"children":[],"catchBlocks":[]}';
+      final draft =
+          '{"title":"اختبار الأسماء","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[$block]}}],"pages":[{"id":1,"title":"اختبار الأسماء","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[$block]}}]}]}';
+      await prefs.setString('bisho_visual_builder_draft', draft);
+
+      VisualBuilderExport? exported;
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(type),
+        home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+      ));
+      await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('توليد الكود'));
+      await tester.pumpAndSettle();
+
+      expect(exported, isNull, reason: '$type should reject the reserved name in $field');
+      expect(find.textContaining('اسم المتغير المحلي غير صالح'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('reserved names are rejected for local-storage result variables', (tester) async {
     SharedPreferences.setMockInitialValues({});
     const draft =
