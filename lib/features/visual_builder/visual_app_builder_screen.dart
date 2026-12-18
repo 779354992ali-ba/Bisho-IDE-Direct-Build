@@ -982,8 +982,12 @@ class MainActivity : ComponentActivity() {
         return 'تحتوي الكتلة على فروع منطقية غير سليمة؛ احتفظنا بالبيانات وأوقفنا التصدير لمنع فقدانها.';
       }
       final type = block['type']?.toString() ?? '';
+      final rawInputs = block['inputs'];
+      if (rawInputs != null && rawInputs is! Map) {
+        return 'مدخلات الكتلة "$type" تالفة؛ احتفظنا بها وأوقفنا التصدير حتى لا تضيع.';
+      }
       final inputs = Map<String, dynamic>.from(
-        (block['inputs'] as Map?) ?? const {},
+        (rawInputs as Map?) ?? const {},
       );
       if (!const {
         // These are the only event types currently emitted by the Flutter code generator.
