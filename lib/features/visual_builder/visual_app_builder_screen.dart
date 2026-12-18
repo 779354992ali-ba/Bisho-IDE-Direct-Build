@@ -1297,7 +1297,7 @@ $branches
     final hasVisualEvents=_walkNodes(_exportPages().expand((page)=>page.nodes)).any((node){
       return node.events.entries.any((entry){
         if(entry.key.startsWith('__visualBlocks_')){
-          try{final decoded=jsonDecode(entry.value);return decoded is List&&decoded.isNotEmpty;}catch(_){return false;}
+          try{final decoded=jsonDecode(entry.value);return decoded is! List||decoded.isNotEmpty;}catch(_){return true;}
         }
         return !entry.key.startsWith('__')&&entry.value.trim().isNotEmpty;
       });
