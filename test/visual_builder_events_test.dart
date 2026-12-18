@@ -255,4 +255,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('async onChanged event callbacks are awaited by the generated input handler', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+
+    final emailInput = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.hintText == 'البريد الإلكتروني',
+    );
+    await tester.ensureVisible(emailInput);
+    await tester.tap(emailInput);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عند التغيير onChanged').last);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Await').last);
+    await tester.tap(find.text('Await').last);
+    await tester.pumpAndSettle();
+    await _enterVisualValue(tester, 'Future<void>.delayed(const Duration(milliseconds: 1))');
+
+    await _openCodePreview(tester);
+    expect(find.textContaining('onChanged: (value) async'), findsOneWidget);
+    expect(find.textContaining('await ((value) async'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
