@@ -320,4 +320,51 @@ void main() {
     expect(exported!.source, contains('await Future<void>.delayed'));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('typed visual variables and comparison conditions generate Dart', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تعيين متغير'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'counter');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, '3');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('If / Else'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مقارنة قيمتين'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'counter');
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('>='));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, '3');
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إضافة كتلة داخل الفرع'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'القيمة كافية');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("_visualState['counter'] = 3;"));
+    expect(exported!.source, contains('if ((counter >= 3))'));
+    expect(exported!.source, contains('القيمة كافية'));
+    expect(tester.takeException(), isNull);
+  });
 }
