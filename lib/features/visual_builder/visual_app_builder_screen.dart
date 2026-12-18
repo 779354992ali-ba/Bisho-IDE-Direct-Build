@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
+import 'catalog/visual_component_catalog.dart';
+import 'catalog/visual_template_catalog.dart';
 
 class VisualBuilderExport {
   const VisualBuilderExport({required this.fileName, required this.language, required this.source, this.files=const {}, this.binaryFiles=const {}});
@@ -20,7 +22,7 @@ class VisualBuilderExport {
 }
 
 class _Node {
-  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.alignment='stretch',this.fontFamily='Cairo'});
+  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.alignment='stretch',this.fontFamily='Cairo',this.checked=false,this.value=0.5});
   final int id;
   final String kind;
   String text;
@@ -28,9 +30,11 @@ class _Node {
   double size, padding, radius, height, width, spacing;
   String alignment;
   String fontFamily;
+  bool checked;
+  double value;
   int? actionTargetPageId;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily)..actionTargetPageId=actionTargetPageId;
-  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'actionTargetPageId':actionTargetPageId};
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,checked:checked,value:value)..actionTargetPageId=actionTargetPageId;
+  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'checked':checked,'value':value,'actionTargetPageId':actionTargetPageId};
   factory _Node.fromJson(Map<String,dynamic> value)=>_Node(
     (value['id'] as num?)?.toInt()??0,
     value['kind']?.toString()??'text',
@@ -45,6 +49,8 @@ class _Node {
     spacing:(value['spacing'] as num?)?.toDouble()??6,
     alignment:value['alignment']?.toString()??'stretch',
     fontFamily:value['fontFamily']?.toString()??'Cairo',
+    checked:value['checked'] as bool? ?? false,
+    value:(value['value'] as num?)?.toDouble() ?? 0.5,
   )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt();
 }
 
@@ -181,8 +187,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _add(String kind){
     _snapshot();
-    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':''};
-    final n=_addModel(kind,labels[kind]??'عنصر جديد');
+    final definition=VisualComponentCatalog.byKind(kind);
+    final n=_addModel(kind,definition?.defaultText??'عنصر جديد');
     setState(() { nodes.add(n); selectedId=n.id; });
   }
   void _delete(){if(selected==null)return;_snapshot();setState(() { if(selectedIds.isNotEmpty){nodes.removeWhere((n)=>selectedIds.contains(n.id));selectedIds.clear();}else{nodes.removeWhere((n)=>n.id==selectedId);} selectedId=nodes.isEmpty?null:nodes.last.id; });}
@@ -779,7 +785,7 @@ class MainActivity : ComponentActivity() {
         if(!nodeIds.add(node.id)) {
           issues.add('يوجد عنصر بمعرف مكرر داخل الشاشة "${page.title}".');
         }
-        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer'}.contains(node.kind)) {
+        if(VisualComponentCatalog.byKind(node.kind)==null) {
           issues.add('العنصر "${node.text}" يستخدم نوعاً غير مدعوم.');
         }
         if(const {'heading','text','button','card','input'}.contains(node.kind)&&node.text.trim().isEmpty) {
@@ -1043,7 +1049,7 @@ class MainActivity : ComponentActivity() {
     final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
     _snapshot();
     final copies=source.map((node){
-      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily)..actionTargetPageId=node.actionTargetPageId;
+      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,checked:node.checked,value:node.value)..actionTargetPageId=node.actionTargetPageId;
       return copy;
     }).toList();
     setState((){
@@ -1301,7 +1307,7 @@ class MainActivity : ComponentActivity() {
     setState((){
       for(final old in saved){
         final n=old.copy();
-        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily)..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,checked:n.checked,value:n.value)..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
       }
       selectedId=nodes.isEmpty?null:nodes.last.id;
       selectedIds.clear();
