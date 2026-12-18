@@ -61,20 +61,19 @@ Map<String,List<Map<String,dynamic>>> _cloneVisualEventsWithFreshIds(
   Map<String,List<Map<String,dynamic>>> source,
 ) {
   final cloned=_copyVisualEvents(source);
-  void refresh(List<Map<String,dynamic>> blocks) {
-    for(final block in blocks) {
-      block['id']='event-clone-${DateTime.now().microsecondsSinceEpoch}-${_visualClonedEventSequence++}';
-      List<Map<String,dynamic>> nested(String key) =>
-          (block[key] as List?)?.whereType<Map>()
-              .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
-      refresh(nested('children'));
-      refresh(nested('elseBlocks'));
-      refresh(nested('catchBlocks'));
-      final branches=(block['elseIf'] as List?)?.whereType<Map>()??const <Map>[];
-      for(final rawBranch in branches) {
-        final branch=Map<String,dynamic>.from(rawBranch);
-        refresh((branch['children'] as List?)?.whereType<Map>()
-            .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[]);
+  void refresh(dynamic rawBlocks) {
+    if(rawBlocks is! List)return;
+    for(final rawBlock in rawBlocks) {
+      if(rawBlock is! Map)continue;
+      rawBlock['id']='event-clone-${DateTime.now().microsecondsSinceEpoch}-${_visualClonedEventSequence++}';
+      refresh(rawBlock['children']);
+      refresh(rawBlock['elseBlocks']);
+      refresh(rawBlock['catchBlocks']);
+      final branches=rawBlock['elseIf'];
+      if(branches is List) {
+        for(final rawBranch in branches) {
+          if(rawBranch is Map)refresh(rawBranch['children']);
+        }
       }
     }
   }
