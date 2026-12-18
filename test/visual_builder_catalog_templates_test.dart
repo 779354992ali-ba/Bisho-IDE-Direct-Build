@@ -23,7 +23,7 @@ void main() {
   });
 
   test('every starter template references only registered components', () {
-    expect(VisualTemplateCatalog.definitions.length, greaterThanOrEqualTo(8));
+    expect(VisualTemplateCatalog.definitions.length, greaterThanOrEqualTo(13));
     final keys = VisualTemplateCatalog.definitions.map((item) => item.key).toSet();
     expect(keys.length, VisualTemplateCatalog.definitions.length);
     for (final template in VisualTemplateCatalog.definitions) {
