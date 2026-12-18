@@ -788,7 +788,7 @@ button,input{font:inherit}img{display:block}
             }
             break;
           case 'input':
-            element=n.textVariable==null?'TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)':'TextField("$t", text: \${n.textVariable}).textFieldStyle(.roundedBorder)';
+            element=n.textVariable==null?'TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)':'TextField("$t", text: \$${n.textVariable}).textFieldStyle(.roundedBorder)';
             break;
           case 'divider':
             element='Divider()';
