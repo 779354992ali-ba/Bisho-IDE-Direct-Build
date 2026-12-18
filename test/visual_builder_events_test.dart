@@ -594,4 +594,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reserved names are rejected for local-storage result variables', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const draft =
+        '{"title":"تصميم قديم","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"read-reserved-1","type":"readLocal","inputs":{"name":"context","key":"profile","fallback":"null"}}]}}],"pages":[{"id":1,"title":"تصميم قديم","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"read-reserved-1","type":"readLocal","inputs":{"name":"context","key":"profile","fallback":"null"}}]}}]}]}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft', draft);
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('اسم المتغير غير صالح أو محجوز'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
