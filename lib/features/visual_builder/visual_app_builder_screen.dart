@@ -602,8 +602,6 @@ $screenCode
       element='<img src="$t" alt="" style="$common;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${r}px">';
     }else if(n.kind=='card'){
       element='<article$textAttribute style="$common;padding:${p}px;border-radius:${r}px;background:$b;color:$c;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$boundText</article>';
-    }else if(n.kind=='switch'){
-      element='<label><input type="checkbox" v-model="visualVars[$pageId].${n.controlVariable}"> $t</label>';
     }else if(n.kind=='input'){
       element=n.textVariable==null?'<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">':'<input value="${_esc(_variableDefinition(pageVariables[n.textVariable])['initial']?.toString()??'')}" data-bind-input="${n.textVariable}" data-page-id="$pageId" oninput="setVisualVar($pageId, \'${n.textVariable}\', this.value)" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">';
     }else if(n.kind=='icon'){
@@ -728,6 +726,8 @@ export default function App() {
       element='<button$action style="$common;background:$background;color:$color;border:0;border-radius:${radius}px;padding:${padding}px 20px;font-size:${n.size}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</button>';
     }else if(n.kind=='image'){
       element='<img src="$t" alt="" style="$common;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${radius}px">';
+    }else if(n.kind=='switch'){
+      element='<label><input type="checkbox" v-model="visualVars[$pageId].${n.controlVariable}"> $t</label>';
     }else if(n.kind=='input'){
       element=n.textVariable==null?'<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${radius}px">':'<input v-model="visualVars[$pageId].${n.textVariable}" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${radius}px">';
     }else if(n.kind=='divider'){
