@@ -3132,7 +3132,7 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'key':key,'variable':'saved_${node.id}'};
       }
     }
-    final committed=_commitVisualBlock(
+    _commitVisualBlock(
       pageId:pageId,
       nodeId:nodeId,
       eventName:targetEvent,
