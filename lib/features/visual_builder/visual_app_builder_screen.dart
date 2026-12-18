@@ -2763,7 +2763,7 @@ class MainActivity : ComponentActivity() {
                 ]),
                 const Divider(color:Colors.white12,height:1),
                 const SizedBox(height:8),
-                Expanded(child:KeyedSubtree(key:ValueKey('mobile-designer-panel-content-$revision'),child:buildChild())),
+                Expanded(child:buildChild()),
               ]),
             ),
           ),
