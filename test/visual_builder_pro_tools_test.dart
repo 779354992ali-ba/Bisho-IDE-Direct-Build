@@ -313,6 +313,8 @@ void main() {
     await wrapSelected('Expanded');
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('visual_builder_add_button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
     await tester.pumpAndSettle();
     expect(
@@ -328,6 +330,8 @@ void main() {
     await wrapSelected('Center');
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('visual_builder_add_text')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_add_text')));
     await tester.pumpAndSettle();
     expect(
@@ -342,6 +346,8 @@ void main() {
     await tester.pumpAndSettle();
     await wrapSelected('Padding');
     await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('visual_builder_add_heading')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_add_heading')));
     await tester.pumpAndSettle();
