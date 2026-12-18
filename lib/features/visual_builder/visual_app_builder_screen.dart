@@ -2902,9 +2902,27 @@ class MainActivity : ComponentActivity() {
     final pageIndex=pages.indexWhere((page)=>page.id==pageId);
     if(pageIndex<0)return false;
     final page=pages[pageIndex];
-    final targetNode=isActive
+    var targetNode=isActive
       ? _findNodeById(nodeId)
       : _findNodeById(nodeId,page.nodes);
+
+    // The compact inspector can outlive a canvas-tree refresh while its
+    // bottom sheet remains open. If the active tree no longer contains the
+    // selected node, recover the active tree from the synchronized page
+    // snapshot before applying the edit; never silently discard the block.
+    if(isActive&&targetNode==null){
+      final storedNode=_findNodeById(nodeId,page.nodes);
+      if(storedNode!=null){
+        final previousSelection=selectedId;
+        nodes
+          ..clear()
+          ..addAll(page.nodes.map((item)=>item.copy()));
+        selectedId=previousSelection!=null&&_findNodeById(previousSelection)!=null
+          ?previousSelection
+          :nodeId;
+        targetNode=_findNodeById(nodeId);
+      }
+    }
     if(targetNode==null)return false;
 
     final updated=_visualBlocks(targetNode,eventName)
