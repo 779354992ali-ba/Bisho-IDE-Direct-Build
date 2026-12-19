@@ -131,7 +131,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   Future<void> _manageVariables() async {
     final nameController=TextEditingController();
     var type=VisualVariableType.string;
-    await showDialog<void>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setDialogState)=>AlertDialog(
+    await showDialog<void>(context:context,builder:(_)=>StatefulBuilder(builder:(dialogContext,setDialogState)=>AlertDialog(
       title:const Text('متغيرات التطبيق'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         TextField(key:const ValueKey('visual_variable_name'),controller:nameController,decoration:const InputDecoration(labelText:'اسم المتغير',hintText:'userName')),
