@@ -519,8 +519,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'outlined_button':final outlinedMutation=_flutterMutation(n);final outlinedLogic=_flutterLogicStatements(n.logic.actions);final outlinedNavigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';final outlinedUpdates=[outlinedMutation,outlinedLogic].where((v)=>v.isNotEmpty).join(' ');final runOutlined=outlinedUpdates.isEmpty?'':'setState(() { $outlinedUpdates });';return "      Padding(padding: EdgeInsets.all($p), child: OutlinedButton(onPressed: () { $runOutlined $outlinedNavigation }, style: OutlinedButton.styleFrom(foregroundColor: Color($c), side: BorderSide(color: Color($b)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue))),";
       case 'text_area':return "      Padding(padding: EdgeInsets.all($p), child: TextField(maxLines: 4, decoration: InputDecoration(hintText: $textValue, border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'search':return "      Padding(padding: EdgeInsets.all($p), child: SearchBar(hintText: $textValue, leading: const Icon(Icons.search))),";
-      case 'checkbox':final checkboxName=n.actionVariable;final checkboxBound= checkboxName!=null&&variables.booleanValue(checkboxName)!=null;final checkboxValue=checkboxBound?"visualState['$checkboxName'] as bool":n.checked.toString();final checkboxEvent=_flutterLogicStatements(n.logic.actions);final checkboxChange=checkboxBound?"(next) { setState(() { visualState['$checkboxName'] = next ?? false; $checkboxEvent }); }":'null';return "      CheckboxListTile(value: $checkboxValue, onChanged: $checkboxChange, title: Text($textValue), contentPadding: EdgeInsets.zero),";
-      case 'switch':final switchName=n.actionVariable;final switchBound= switchName!=null&&variables.booleanValue(switchName)!=null;final switchValue=switchBound?"visualState['$switchName'] as bool":n.checked.toString();final switchEvent=_flutterLogicStatements(n.logic.actions);final switchChange=switchBound?"(next) { setState(() { visualState['$switchName'] = next; $switchEvent }); }":'null';return "      SwitchListTile(value: $switchValue, onChanged: $switchChange, title: Text($textValue), contentPadding: EdgeInsets.zero),";
+      case 'checkbox':final checkboxName=n.actionVariable;final checkboxBound= checkboxName!=null&&variables.booleanValue(checkboxName)!=null;final checkboxKey=checkboxBound?checkboxName:'__node_${n.id}';final checkboxValue="visualState['$checkboxKey'] as bool";final checkboxEvent=_flutterLogicStatements(n.logic.actions);final checkboxChange=checkboxBound||n.logic.actions.isNotEmpty?"(next) { setState(() { visualState['$checkboxKey'] = next ?? false; $checkboxEvent }); }":'null';return "      CheckboxListTile(value: $checkboxValue, onChanged: $checkboxChange, title: Text($textValue), contentPadding: EdgeInsets.zero),";
+      case 'switch':final switchName=n.actionVariable;final switchBound= switchName!=null&&variables.booleanValue(switchName)!=null;final switchKey=switchBound?switchName:'__node_${n.id}';final switchValue="visualState['$switchKey'] as bool";final switchEvent=_flutterLogicStatements(n.logic.actions);final switchChange=switchBound||n.logic.actions.isNotEmpty?"(next) { setState(() { visualState['$switchKey'] = next; $switchEvent }); }":'null';return "      SwitchListTile(value: $switchValue, onChanged: $switchChange, title: Text($textValue), contentPadding: EdgeInsets.zero),";
       case 'slider':return "      Slider(value: ${n.value.clamp(0.0,1.0).toDouble()}, onChanged: null),";
       case 'dropdown':
         final options=n.text.split('|').map(_dEsc).toList();
@@ -594,15 +594,17 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   String _flutterCode(){
     final all=_exportPages();
-    final hasState=variables.length>0;
-    final initialState=variables.values.map((variable){
+    final eventStateNodes=all.expand((page)=>page.nodes).where((node)=>(node.kind=='checkbox'||node.kind=='switch')&&node.actionVariable==null&&node.logic.actions.isNotEmpty).toList();
+    final hasState=variables.length>0||eventStateNodes.isNotEmpty;
+    final variableState=variables.values.map((variable){
       final value=switch(variable.type){
         VisualVariableType.string=>"'${_dEsc(variable.value.toString())}'",
         VisualVariableType.integer=>variable.value.toString(),
         VisualVariableType.boolean=>variable.value.toString(),
       };
       return "'${variable.name}': $value";
-    }).join(',');
+    }).toList();
+    final initialState=[...variableState,...eventStateNodes.map((node)=>"'__node_${node.id}': ${node.checked}")].join(',');
     final screenCode=all.map((page){
       final body=page.nodes.map((n){
         final content="Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, child: ${_flutterNode(n)})))";
@@ -1634,8 +1636,8 @@ class MainActivity : ComponentActivity() {
       case 'outlined_button':child=OutlinedButton(onPressed:()=>_runNodeAction(n),child:Text(_resolvedText(n)));break;
       case 'text_area':child=TextField(enabled:false,maxLines:4,decoration:InputDecoration(hintText:_resolvedText(n),border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
       case 'search':child=TextField(enabled:false,decoration:InputDecoration(hintText:_resolvedText(n),prefixIcon:const Icon(Icons.search),border:OutlineInputBorder(borderRadius:BorderRadius.circular(30))));break;
-      case 'checkbox':final checkboxVariable=n.actionVariable;final checkboxValue=checkboxVariable==null?null:variables.booleanValue(checkboxVariable);child=Material(color:Colors.transparent,child:CheckboxListTile(value:checkboxValue??n.checked,onChanged:checkboxValue==null?null:(value){_snapshot();variables.setValue(checkboxVariable!,value??false);_runNodeAction(n);setState((){});},title:Text(_resolvedText(n)),contentPadding:EdgeInsets.zero));break;
-      case 'switch':final switchVariable=n.actionVariable;final switchValue=switchVariable==null?null:variables.booleanValue(switchVariable);child=Material(color:Colors.transparent,child:SwitchListTile(value:switchValue??n.checked,onChanged:switchValue==null?null:(value){_snapshot();variables.setValue(switchVariable!,value);_runNodeAction(n);setState((){});},title:Text(_resolvedText(n)),contentPadding:EdgeInsets.zero));break;
+      case 'checkbox':final checkboxVariable=n.actionVariable;final checkboxValue=checkboxVariable==null?null:variables.booleanValue(checkboxVariable);child=Material(color:Colors.transparent,child:CheckboxListTile(value:checkboxValue??n.checked,onChanged:(value){_snapshot();if(checkboxVariable!=null)variables.setValue(checkboxVariable,value??false);n.checked=value??false;_runNodeAction(n);setState((){});},title:Text(_resolvedText(n)),contentPadding:EdgeInsets.zero));break;
+      case 'switch':final switchVariable=n.actionVariable;final switchValue=switchVariable==null?null:variables.booleanValue(switchVariable);child=Material(color:Colors.transparent,child:SwitchListTile(value:switchValue??n.checked,onChanged:(value){_snapshot();if(switchVariable!=null)variables.setValue(switchVariable,value);n.checked=value;_runNodeAction(n);setState((){});},title:Text(_resolvedText(n)),contentPadding:EdgeInsets.zero));break;
       case 'slider':child=Slider(value:n.value.clamp(0.0,1.0).toDouble(),onChanged:null);break;
       case 'dropdown':child=DropdownButton<String>(value:n.text.split('|').first,items:n.text.split('|').map((option)=>DropdownMenuItem(value:option,child:Text(option))).toList(),onChanged:null);break;
       case 'avatar':child=CircleAvatar(radius:n.size,backgroundImage:NetworkImage(n.text),onBackgroundImageError:(_,__){} );break;
