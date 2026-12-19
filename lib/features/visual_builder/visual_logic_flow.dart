@@ -235,8 +235,10 @@ class VisualLogicEngine {
       switch (condition.operator) {
         case VisualLogicOperator.equal: return left == right;
         case VisualLogicOperator.notEqual: return left != right;
-        case VisualLogicOperator.isTrue: return left == true;
-        case VisualLogicOperator.isFalse: return left == false;
+        case VisualLogicOperator.isTrue:
+        case VisualLogicOperator.isFalse:
+          if (left is! bool) throw const VisualLogicException('Boolean condition requires a boolean value');
+          return condition.operator == VisualLogicOperator.isTrue ? left : !left;
         case VisualLogicOperator.greater:
         case VisualLogicOperator.greaterOrEqual:
         case VisualLogicOperator.less:
