@@ -19,6 +19,7 @@ void main() {
       expect(item.label, isNotEmpty, reason: item.kind);
       expect(item.category, isNotEmpty, reason: item.kind);
       expect(item.defaultText, isA<String>(), reason: item.kind);
+      expect(item.description, isNotEmpty, reason: '${item.kind} needs palette guidance');
       expect(VisualComponentCatalog.byKind(item.kind), same(item));
     }
   });
