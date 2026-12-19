@@ -1,13 +1,6 @@
 name: Visual Builder Phase 3 Tests
 
 on:
-  push:
-    branches:
-      - feat/visual-builder-phase3-state-binding
-    paths:
-      - 'lib/features/visual_builder/**'
-      - 'test/visual_builder_state_bindings_test.dart'
-      - '.github/workflows/visual-builder-phase3-tests.yml'
   workflow_dispatch:
 
 permissions:
