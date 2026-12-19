@@ -129,10 +129,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('showTitle · boolean').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تفعيل الخيار').last);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_4')));
     await tester.pumpAndSettle();
     expect(find.text('مرحبا'), findsNothing);
-    await tester.tap(find.text('تفعيل الخيار').last);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_4')));
     await tester.pumpAndSettle();
     expect(find.text('مرحبا'), findsOneWidget);
 
