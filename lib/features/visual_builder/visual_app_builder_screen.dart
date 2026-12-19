@@ -296,7 +296,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       title:const Text('إضافة إجراء إلى الحدث'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState(()=>type=value??type)),
-        if(type!='navigate'&&type!='repeat'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:const InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values)DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
+        if(type!='navigate'&&type!='repeat'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:const InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
         if(type=='set')TextField(controller:valueController,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
         if(type=='if')...[
           DropdownButtonFormField<String>(value:operator,decoration:const InputDecoration(labelText:'المقارنة'),items:const [DropdownMenuItem(value:'equals',child:Text('يساوي')),DropdownMenuItem(value:'notEquals',child:Text('لا يساوي')),DropdownMenuItem(value:'greaterThan',child:Text('أكبر من')),DropdownMenuItem(value:'lessThan',child:Text('أصغر من')),DropdownMenuItem(value:'isTrue',child:Text('true')),DropdownMenuItem(value:'isFalse',child:Text('false'))],onChanged:(value)=>setDialogState(()=>operator=value??operator)),
@@ -308,14 +308,22 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),FilledButton(onPressed:(){
         if((type=='set'||type=='toggle'||type=='if')&&variable==null)return;
-        Object? parseValue(String raw){final trimmed=raw.trim();final selectedType=variable==null?null:variables[variable]?.type;if(selectedType==VisualVariableType.string)return raw;if(selectedType==VisualVariableType.integer)return int.tryParse(trimmed);if(selectedType==VisualVariableType.boolean){if(trimmed.toLowerCase()=='true')return true;if(trimmed.toLowerCase()=='false')return false;return null;}if(trimmed=='true')return true;if(trimmed=='false')return false;return num.tryParse(trimmed)??raw;}
+        final selectedVariable=variable;
+        final selectedType=selectedVariable==null?null:variables[selectedVariable]?.type;
+        Object? parseValue(String raw){final trimmed=raw.trim();if(selectedType==VisualVariableType.string)return raw;if(selectedType==VisualVariableType.integer)return int.tryParse(trimmed);if(selectedType==VisualVariableType.boolean){if(trimmed.toLowerCase()=='true')return true;if(trimmed.toLowerCase()=='false')return false;return null;}if(trimmed=='true')return true;if(trimmed=='false')return false;return num.tryParse(trimmed)??raw;}
         try{
+          if(type=='toggle'&&selectedType!=VisualVariableType.boolean){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اختر متغيراً من النوع boolean.')));return;}
+          if(type=='if'&&(operator=='greaterThan'||operator=='lessThan')&&selectedType!=VisualVariableType.integer){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('المقارنة العددية تتطلب متغيراً من النوع integer.')));return;}
+          final parsedValue=type=='set'?parseValue(valueController.text):null;
+          final parsedExpected=type=='if'&&operator!='isTrue'&&operator!='isFalse'?parseValue(expectedController.text):null;
+          if(type=='set'&&parsedValue==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل قيمة صحيحة للمتغير المحدد.')));return;}
+          if(type=='if'&&operator!='isTrue'&&operator!='isFalse'&&parsedExpected==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل قيمة صالحة للمقارنة.')));return;}
           final step=VisualFlowStep.fromJson({
             'type':type,
             if(variable!=null)'variable':variable,
-            if(type=='set')'value':parseValue(valueController.text),
+            if(type=='set')'value':parsedValue,
             if(type=='if')'operator':operator,
-            if(type=='if'&&operator!='isTrue'&&operator!='isFalse')'expected':parseValue(expectedController.text),
+            if(type=='if'&&operator!='isTrue'&&operator!='isFalse')'expected':parsedExpected,
             if(type=='repeat')'times':int.tryParse(countController.text)??-1,
             if(type=='navigate')'targetPageId':pageId,
           });
