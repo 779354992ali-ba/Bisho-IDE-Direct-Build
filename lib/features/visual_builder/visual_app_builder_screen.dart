@@ -3611,3 +3611,19 @@ class _GridPainter extends CustomPainter{
   @override void paint(Canvas canvas,Size size){final p=Paint()..color=const Color(0x0F64748B)..strokeWidth=.6;for(double x=0;x<size.width;x+=18){canvas.drawLine(Offset(x,0),Offset(x,size.height),p);}for(double y=0;y<size.height;y+=18){canvas.drawLine(Offset(0,y),Offset(size.width,y),p);}}
   @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
 }
+
+class _SketchPainter extends CustomPainter {
+  const _SketchPainter(this.strokes,this.current);
+  final List<List<Offset>> strokes;
+  final List<Offset> current;
+  @override void paint(Canvas canvas,Size size){
+    final paint=Paint()..color=const Color(0xFF1E293B)..strokeWidth=3..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+    for(final stroke in [...strokes,current]){
+      if(stroke.length<2)continue;
+      final path=Path()..moveTo(stroke.first.dx,stroke.first.dy);
+      for(final point in stroke.skip(1)){path.lineTo(point.dx,point.dy);}
+      canvas.drawPath(path,paint);
+    }
+  }
+  @override bool shouldRepaint(covariant _SketchPainter oldDelegate)=>true;
+}
