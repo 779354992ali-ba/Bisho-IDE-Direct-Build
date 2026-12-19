@@ -282,7 +282,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),FilledButton(onPressed:(){
         if((type=='set'||type=='toggle'||type=='if')&&variable==null)return;
-        Object? parseValue(String raw){final trimmed=raw.trim();if(trimmed=='true')return true;if(trimmed=='false')return false;final number=num.tryParse(trimmed);return number??raw;}
+        Object? parseValue(String raw){final trimmed=raw.trim();final selectedType=variable==null?null:variables[variable]?.type;if(selectedType==VisualVariableType.string)return raw;if(selectedType==VisualVariableType.integer)return int.tryParse(trimmed);if(selectedType==VisualVariableType.boolean){if(trimmed.toLowerCase()=='true')return true;if(trimmed.toLowerCase()=='false')return false;return null;}if(trimmed=='true')return true;if(trimmed=='false')return false;return num.tryParse(trimmed)??raw;}
         try{
           final step=VisualFlowStep.fromJson({
             'type':type,
