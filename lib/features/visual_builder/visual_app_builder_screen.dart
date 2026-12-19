@@ -320,6 +320,63 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _=>'إجراء غير معروف',
   };
 
+  Future<VisualFlowCondition?> _showConditionTreeEditor({VisualFlowCondition? initial}) async {
+    Map<String,dynamic> clone(VisualFlowCondition? value) => value==null
+      ? {'operator':'equals','variable':variables.values.firstOrNull?.name??'','expected':''}
+      : {'operator':value.operator,'variable':value.variable??'','expected':value.expected?.toString()??'','conditions':value.conditions.map((item)=>clone(item)).toList()};
+    final root=clone(initial);
+    final operators=<String,String>{'and':'AND · كل الشروط','or':'OR · أي شرط','not':'NOT · عكس الشرط','equals':'يساوي','notEquals':'لا يساوي','greaterThan':'أكبر من','lessThan':'أصغر من','isTrue':'true','isFalse':'false'};
+    return showDialog<VisualFlowCondition>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(context,setDialogState){
+      Widget editor(Map<String,dynamic> node,String path,{bool canRemove=false,VoidCallback? onRemove}) {
+        final op=node['operator']?.toString()??'equals';
+        final group=VisualFlowCondition.groupOperators.contains(op);
+        final children=(node['conditions'] as List<dynamic>?)??<dynamic>[];
+        return Card(margin:const EdgeInsets.symmetric(vertical:5),child:Padding(padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Row(children:[
+            Expanded(child:DropdownButtonFormField<String>(key:ValueKey('condition-op-$path'),isExpanded:true,value:operators.containsKey(op)?op:'equals',decoration:const InputDecoration(labelText:'نوع الشرط',isDense:true),items:[for(final entry in operators.entries)DropdownMenuItem(value:entry.key,child:Text(entry.value))],onChanged:(value)=>setDialogState((){
+              final next=value??op;node['operator']=next;
+              if(VisualFlowCondition.groupOperators.contains(next)){node.remove('variable');node.remove('expected');node.putIfAbsent('conditions',()=>[{'operator':'equals','variable':variables.values.firstOrNull?.name??'','expected':''},{'operator':'equals','variable':variables.values.firstOrNull?.name??'','expected':''}]);if(next=='not'&&(node['conditions'] as List).length>1)(node['conditions'] as List).removeRange(1,(node['conditions'] as List).length);}
+              else{node.remove('conditions');node['variable']??=variables.values.firstOrNull?.name??'';node['expected']??='';}
+            }))),
+            if(canRemove)IconButton(tooltip:'حذف الشرط',onPressed:onRemove,icon:const Icon(Icons.delete_outline,color:Colors.redAccent)),
+          ]),
+          if(!group)...[
+            DropdownButtonFormField<String>(key:ValueKey('condition-var-$path'),isExpanded:true,value:variables.any((item)=>item.name==node['variable'])?node['variable'] as String:null,decoration:const InputDecoration(labelText:'المتغير',isDense:true),items:[for(final item in variables.values)DropdownMenuItem(value:item.name,child:Text('\${item.name} · \${item.type.name}'))],onChanged:(value)=>setDialogState(()=>node['variable']=value??'')),
+            if(op!='isTrue'&&op!='isFalse')TextFormField(key:ValueKey('condition-value-$path'),initialValue:node['expected']?.toString()??'',decoration:const InputDecoration(labelText:'القيمة للمقارنة',isDense:true),onChanged:(value)=>node['expected']=value),
+          ],
+          if(group)...[
+            for(var index=0;index<children.length;index++)editor(Map<String,dynamic>.from(children[index] as Map),'$path-$index',canRemove:op!='not'&&children.length>2,onRemove:()=>setDialogState(()=>children.removeAt(index))),
+            if(op!='not')TextButton.icon(onPressed:()=>setDialogState(()=>children.add({'operator':'equals','variable':variables.values.firstOrNull?.name??'','expected':''})),icon:const Icon(Icons.add),label:const Text('إضافة شرط فرعي')),
+            if(op!='not')TextButton.icon(onPressed:()=>setDialogState(()=>children.add({'operator':'and','conditions':[{'operator':'equals','variable':variables.values.firstOrNull?.name??'','expected':''},{'operator':'equals','variable':variables.values.firstOrNull?.name??'','expected':''}]})),icon:const Icon(Icons.account_tree_outlined),label:const Text('إضافة مجموعة متداخلة')),
+          ],
+        ])));
+      }
+      VisualFlowCondition build(Map<String,dynamic> node){
+        final op=node['operator'].toString();
+        if(VisualFlowCondition.groupOperators.contains(op)){
+          final children=(node['conditions'] as List).map((item)=>build(Map<String,dynamic>.from(item as Map))).toList();
+          if(children.isEmpty||(op=='not'&&children.length!=1)||(op!='not'&&children.length<2))throw const FormatException('يجب أن تحتوي المجموعة على شروط صالحة.');
+          return VisualFlowCondition(operator:op,conditions:children);
+        }
+        final name=node['variable']?.toString()??'';
+        final variable=variables[name];
+        if(variable==null)throw const FormatException('اختر متغيراً صالحاً لكل شرط.');
+        Object? expected;
+        if(op!='isTrue'&&op!='isFalse'){
+          final raw=node['expected']?.toString()??'';
+          expected=switch(variable.type){VisualVariableType.string=>raw,VisualVariableType.integer=>int.tryParse(raw.trim()),VisualVariableType.boolean=>raw.trim().toLowerCase()=='true'?true:raw.trim().toLowerCase()=='false'?false:null};
+          if(expected==null)throw FormatException('قيمة المقارنة غير صالحة للمتغير \${name}.');
+          if((op=='greaterThan'||op=='lessThan')&&expected is! num)throw const FormatException('المقارنة العددية تتطلب قيمة رقمية.');
+        }
+        return VisualFlowCondition(operator:op,variable:name,expected:expected);
+      }
+      return AlertDialog(title:const Text('محرر الشروط المركبة'),content:SizedBox(width:440,child:SingleChildScrollView(child:editor(root,'root'))),actions:[
+        TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
+        FilledButton(onPressed:(){try{Navigator.pop(dialogContext,build(root));}catch(error){ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content:Text(error.toString())));}},child:const Text('اعتماد الشرط')),
+      ]);
+    }));
+  }
+
   Future<VisualFlowStep?> _showAddFlowStep() async {
     var type='set';
     var variable=variables.values.isEmpty?null:variables.values.first.name;
@@ -338,6 +395,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     var incrementText='1';
     var waitText='250';
     var asyncActionName='';
+    VisualFlowCondition? conditionDraft;
     final result=await showDialog<VisualFlowStep>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(context,setDialogState)=>AlertDialog(
       title:const Text('إضافة إجراء إلى الحدث'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -345,6 +403,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         if(type!='navigate'&&type!='repeat'&&type!='for'&&type!='let'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:InputDecoration(labelText:type=='if'?'متغير الشرط':type=='forEach'?'مصدر القائمة النصية':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
         if(type=='set')TextFormField(key:const ValueKey('visual_flow_step_value'),initialValue:valueText,onChanged:(value)=>valueText=value,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
         if(type=='if'||type=='while')...[
+          OutlinedButton.icon(key:const ValueKey('visual_compound_condition_editor'),onPressed:()async{final draft=await _showConditionTreeEditor(initial:conditionDraft);if(draft!=null)setDialogState(()=>conditionDraft=draft);},icon:const Icon(Icons.account_tree_outlined),label:Text(conditionDraft==null?'فتح محرر الشروط المتداخلة':'تعديل مجموعة الشروط')),
           DropdownButtonFormField<String>(value:conditionMode,decoration:const InputDecoration(labelText:'تركيب الشرط المنطقي'),items:const [DropdownMenuItem(value:'single',child:Text('شرط واحد')),DropdownMenuItem(value:'and',child:Text('AND · كل الشروط صحيحة')),DropdownMenuItem(value:'or',child:Text('OR · يكفي شرط واحد')),DropdownMenuItem(value:'not',child:Text('NOT · عكس الشرط'))],onChanged:(value)=>setDialogState(()=>conditionMode=value??conditionMode)),
           DropdownButtonFormField<String>(value:operator,decoration:const InputDecoration(labelText:'المقارنة'),items:const [DropdownMenuItem(value:'equals',child:Text('يساوي')),DropdownMenuItem(value:'notEquals',child:Text('لا يساوي')),DropdownMenuItem(value:'greaterThan',child:Text('أكبر من')),DropdownMenuItem(value:'lessThan',child:Text('أصغر من')),DropdownMenuItem(value:'isTrue',child:Text('true')),DropdownMenuItem(value:'isFalse',child:Text('false'))],onChanged:(value)=>setDialogState(()=>operator=value??operator)),
           if(operator!='isTrue'&&operator!='isFalse')TextFormField(initialValue:expectedText,onChanged:(value)=>expectedText=value,decoration:const InputDecoration(labelText:'القيمة للمقارنة')),
@@ -405,7 +464,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(variable!=null)'variable':variable,
             if(type=='set')'value':parsedValue,
             if(type=='if'||type=='while')'operator':operator,
-            if((type=='if'||type=='while')&&compound!=null)'condition':compound,
+            if((type=='if'||type=='while')&&conditionDraft!=null)'condition':conditionDraft!.toJson(),
+            if((type=='if'||type=='while')&&conditionDraft==null&&compound!=null)'condition':compound,
             if((type=='if'||type=='while')&&operator!='isTrue'&&operator!='isFalse')'expected':parsedExpected,
             if(type=='repeat')'times':int.tryParse(countText)??-1,
             if(type=='for')'start':int.tryParse(startText)??0,
