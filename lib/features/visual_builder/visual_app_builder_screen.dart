@@ -250,6 +250,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final conditionVariable=TextEditingController(text:selectedVariable??'');
     final nestedVariable=TextEditingController(text:selectedVariable??'');
     final nestedValue=TextEditingController(text:'true');
+    final elseValue=TextEditingController(text:'false');
     final result=await showDialog<VisualLogicAction>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState){
       Widget variablePicker(String label,String? value,ValueChanged<String?> onChanged)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(label),DropdownButton<String>(isExpanded:true,value:value,items:variables.values.map((v)=>DropdownMenuItem(value:v.name,child:Text('${v.name} · ${v.type.name}'))).toList(),onChanged:onChanged),
@@ -276,6 +277,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             TextField(controller:valueController,decoration:const InputDecoration(labelText:'القيمة المقارنة')),
             variablePicker('متغير الإجراء عند تحقق الشرط',selectedVariable,(v)=>setDialogState(()=>selectedVariable=v)),
             TextField(controller:nestedValue,decoration:const InputDecoration(labelText:'القيمة عند تحقق الشرط')),
+            TextField(controller:elseValue,decoration:const InputDecoration(labelText:'القيمة عند عدم تحقق الشرط (else)')),
           ],
           if(type=='repeat')...[
             TextField(controller:countController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد مرات التكرار (0–100)')),
@@ -299,8 +301,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
               if(variable?.type==VisualVariableType.integer)compare=int.tryParse(raw);
               if(variable?.type==VisualVariableType.boolean)compare=raw=='true'?true:raw=='false'?false:null;
               if(compare==null)return;
-              final next=parse(nestedValue.text);if(next==null||!variables.contains(selectedVariable!))return;
-              Navigator.pop(ctx,VisualLogicAction('if',condition:VisualLogicCondition(left:VisualLogicValue.variable(selectedVariable!),operator:operator,right:VisualLogicValue.literal(compare)),thenActions:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(next))]));
+              final next=parse(nestedValue.text);final otherwise=parse(elseValue.text);if(next==null||!variables.contains(selectedVariable!))return;
+              Navigator.pop(ctx,VisualLogicAction('if',condition:VisualLogicCondition(left:VisualLogicValue.variable(selectedVariable!),operator:operator,right:VisualLogicValue.literal(compare)),thenActions:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(next))],elseActions:otherwise==null?const []:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(otherwise))]));
             }else if(type=='repeat'){
               final count=int.tryParse(countController.text);final next=parse(nestedValue.text);
               if(count==null||count<0||count>100||next==null)return;
@@ -310,7 +312,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         ],
       );
     }));
-    variableController.dispose();valueController.dispose();countController.dispose();conditionVariable.dispose();nestedVariable.dispose();nestedValue.dispose();
+    variableController.dispose();valueController.dispose();countController.dispose();conditionVariable.dispose();nestedVariable.dispose();nestedValue.dispose();elseValue.dispose();
     return result;
   }
 
@@ -1819,7 +1821,7 @@ class MainActivity : ComponentActivity() {
       for(final variable in savedVariables.values){if(!variables.contains(variable.name))variables.add(variable.name,variable.type,initialValue:variable.value);}
       for(final old in saved){
         final n=old.copy();
-        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,checked:n.checked,value:n.value,textBinding:n.textBinding,visibilityBinding:n.visibilityBinding,actionVariable:n.actionVariable,actionValue:n.actionValue)..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,checked:n.checked,value:n.value,textBinding:n.textBinding,visibilityBinding:n.visibilityBinding,actionVariable:n.actionVariable,actionValue:n.actionValue,logic:VisualLogicProgram.fromJson(n.logic.toJson()))..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
       }
       selectedId=nodes.isEmpty?null:nodes.last.id;
       selectedIds.clear();
@@ -1886,7 +1888,7 @@ class MainActivity : ComponentActivity() {
           padding:node.padding,radius:node.radius,height:node.height,
           width:node.width,spacing:node.spacing,alignment:node.alignment,
           fontFamily:node.fontFamily,checked:node.checked,value:node.value,
-          textBinding:node.textBinding,visibilityBinding:node.visibilityBinding,actionVariable:node.actionVariable,actionValue:node.actionValue,
+          textBinding:node.textBinding,visibilityBinding:node.visibilityBinding,actionVariable:node.actionVariable,actionValue:node.actionValue,logic:VisualLogicProgram.fromJson(node.logic.toJson()),
         )));
       selectedId=nodes.first.id;
       selectedIds.clear();
