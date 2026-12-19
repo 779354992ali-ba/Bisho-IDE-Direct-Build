@@ -1,6 +1,9 @@
 name: Visual Builder Phase 3 Tests
 
 on:
+  push:
+    branches:
+      - feat/visual-builder-phase3-state-binding
   workflow_dispatch:
 
 permissions:
