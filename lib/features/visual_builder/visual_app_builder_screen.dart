@@ -297,9 +297,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
               final condition=conditionName==null?null:variables[conditionName!];
               if(condition==null)return;
               final raw=valueController.text.trim();
-              Object? compare=raw;
-              if(condition.type==VisualVariableType.integer)compare=int.tryParse(raw);
-              if(condition.type==VisualVariableType.boolean)compare=raw=='true'?true:raw=='false'?false:null;
+              Object? compare=operator==VisualLogicOperator.isTrue?true:operator==VisualLogicOperator.isFalse?false:raw;
+              if(operator!=VisualLogicOperator.isTrue&&operator!=VisualLogicOperator.isFalse&&condition.type==VisualVariableType.integer)compare=int.tryParse(raw);
+              if(operator!=VisualLogicOperator.isTrue&&operator!=VisualLogicOperator.isFalse&&condition.type==VisualVariableType.boolean)compare=raw=='true'?true:raw=='false'?false:null;
               if(compare==null)return;
               final next=parse(nestedValue.text);final otherwise=parse(elseValue.text);if(next==null||!variables.contains(selectedVariable!))return;
               Navigator.pop(ctx,VisualLogicAction('if',condition:VisualLogicCondition(left:VisualLogicValue.variable(conditionName!),operator:operator,right:VisualLogicValue.literal(compare)),thenActions:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(next))],elseActions:otherwise==null?const []:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(otherwise))]));
