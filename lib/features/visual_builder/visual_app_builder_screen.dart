@@ -349,7 +349,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
                 title:const Text('إضافة متغير'),
                 content:Column(mainAxisSize:MainAxisSize.min,children:[
                   TextField(key:const ValueKey('visual_variable_name'),decoration:const InputDecoration(labelText:'اسم المتغير',hintText:'userName'),onChanged:(value)=>variableName=value),
-                  DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'النوع'),items:const [
+                  DropdownButtonFormField<String>(initialValue:type,decoration:const InputDecoration(labelText:'النوع'),items:const [
                     DropdownMenuItem(value:'String',child:Text('String · نص')),
                     DropdownMenuItem(value:'int',child:Text('int · عدد صحيح')),
                     DropdownMenuItem(value:'double',child:Text('double · عدد عشري')),
