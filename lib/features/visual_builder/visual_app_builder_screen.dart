@@ -241,14 +241,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
 
   Future<VisualLogicAction?> _promptLogicAction(String type) async {
-    final variableController=TextEditingController();
     final valueController=TextEditingController();
     final countController=TextEditingController(text:'3');
     var selectedVariable=variables.values.isEmpty?null:variables.values.first.name;
+    var conditionName=selectedVariable;
     var selectedPage=pages.isEmpty?null:pages.first.id;
     var operator=VisualLogicOperator.isTrue;
-    final conditionVariable=TextEditingController(text:selectedVariable??'');
-    final nestedVariable=TextEditingController(text:selectedVariable??'');
     final nestedValue=TextEditingController(text:'true');
     final elseValue=TextEditingController(text:'false');
     final result=await showDialog<VisualLogicAction>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState){
@@ -263,7 +261,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             TextField(controller:valueController,decoration:const InputDecoration(labelText:'القيمة الجديدة (اكتب true/false للمنطقي)')),
           ],
           if(type=='if')...[
-            variablePicker('المتغير المراد فحصه',selectedVariable,(v)=>setDialogState(()=>selectedVariable=v)),
+            variablePicker('المتغير المراد فحصه',conditionName,(v)=>setDialogState(()=>conditionName=v)),
             DropdownButton<VisualLogicOperator>(isExpanded:true,value:operator,items:const [
               DropdownMenuItem(value:VisualLogicOperator.isTrue,child:Text('يساوي true')),
               DropdownMenuItem(value:VisualLogicOperator.isFalse,child:Text('يساوي false')),
@@ -296,13 +294,15 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(type=='set'){
               final v=parse(valueController.text);if(v!=null)Navigator.pop(ctx,VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(v)));
             }else if(type=='if'){
+              final condition=conditionName==null?null:variables[conditionName!];
+              if(condition==null)return;
               final raw=valueController.text.trim();
               Object? compare=raw;
-              if(variable?.type==VisualVariableType.integer)compare=int.tryParse(raw);
-              if(variable?.type==VisualVariableType.boolean)compare=raw=='true'?true:raw=='false'?false:null;
+              if(condition.type==VisualVariableType.integer)compare=int.tryParse(raw);
+              if(condition.type==VisualVariableType.boolean)compare=raw=='true'?true:raw=='false'?false:null;
               if(compare==null)return;
               final next=parse(nestedValue.text);final otherwise=parse(elseValue.text);if(next==null||!variables.contains(selectedVariable!))return;
-              Navigator.pop(ctx,VisualLogicAction('if',condition:VisualLogicCondition(left:VisualLogicValue.variable(selectedVariable!),operator:operator,right:VisualLogicValue.literal(compare)),thenActions:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(next))],elseActions:otherwise==null?const []:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(otherwise))]));
+              Navigator.pop(ctx,VisualLogicAction('if',condition:VisualLogicCondition(left:VisualLogicValue.variable(conditionName!),operator:operator,right:VisualLogicValue.literal(compare)),thenActions:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(next))],elseActions:otherwise==null?const []:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(otherwise))]));
             }else if(type=='repeat'){
               final count=int.tryParse(countController.text);final next=parse(nestedValue.text);
               if(count==null||count<0||count>100||next==null)return;
@@ -312,7 +312,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         ],
       );
     }));
-    variableController.dispose();valueController.dispose();countController.dispose();conditionVariable.dispose();nestedVariable.dispose();nestedValue.dispose();elseValue.dispose();
+    valueController.dispose();countController.dispose();nestedValue.dispose();elseValue.dispose();
     return result;
   }
 
