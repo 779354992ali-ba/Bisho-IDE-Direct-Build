@@ -223,7 +223,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         if(actions.isEmpty)const Text('لا توجد إجراءات. أضف إجراءات متسلسلة أو شروطاً أو تكراراً.'),
         for(var i=0;i<actions.length;i++)Card(child:ListTile(
           leading:CircleAvatar(child:Text('${i+1}')),
-          title:Text(switch(actions[i].type){'set'=>'تغيير متغير: ${actions[i].variable}','if'=>'شرط: ${actions[i].condition?.left.variable??'قيمة'}','repeat'=>'تكرار ${actions[i].count} مرات','navigate'=>'انتقال إلى شاشة ${actions[i].targetPageId}',_=>actions[i].type}),
+          title:Text(switch(actions[i].type){'set'=>'تغيير متغير: ${actions[i].variable}','increment'=>'زيادة: ${actions[i].variable}','if'=>'شرط: ${actions[i].condition?.left.variable??'قيمة'}','repeat'=>'تكرار ${actions[i].count} مرات','navigate'=>'انتقال إلى شاشة ${actions[i].targetPageId}',_=>actions[i].type}),
           subtitle:Text(actions[i].type=='if'?'إذا تحقق الشرط: ${actions[i].thenActions.length} إجراءات · وإلا: ${actions[i].elseActions.length}':actions[i].type=='repeat'?'داخل الحلقة: ${actions[i].actions.length} إجراءات':'إجراء متسلسل'),
           trailing:IconButton(tooltip:'حذف الإجراء',icon:const Icon(Icons.delete_outline),onPressed:()=>setDialogState(()=>actions.removeAt(i))),
         )),
