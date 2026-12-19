@@ -174,7 +174,7 @@ class VisualFlowEngine {
             run(matches(state[step.variable], step)
                 ? step.thenSteps : step.elseSteps, depth + 1);
           case 'repeat':
-            for (var i = 0; i < step.times && !truncated; i++) {
+            for (var i = 0; i < step.times.clamp(1, 100) && !truncated; i++) {
               run(step.thenSteps, depth + 1);
             }
           case 'navigate':
