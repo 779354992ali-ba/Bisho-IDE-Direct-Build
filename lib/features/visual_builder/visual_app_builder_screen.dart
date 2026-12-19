@@ -631,13 +631,15 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       for(final step in batch){
         switch(step.type){
           case 'set':
+            if(scope.contains(step.variable)){output.writeln("${step.variable} = ${_flutterFlowValue(step.value)};");break;}
             final variable=variables[step.variable!];
             if(variable==null)break;
             final valid=(variable.type==VisualVariableType.string&&step.value is String)||(variable.type==VisualVariableType.integer&&step.value is int)||(variable.type==VisualVariableType.boolean&&step.value is bool);
             if(valid)output.writeln("visualState['${step.variable}'] = ${_flutterFlowValue(step.value)};");
             break;
           case 'toggle':
-            if(variables[step.variable!]?.type==VisualVariableType.boolean)output.writeln("visualState['${step.variable}'] = !(visualState['${step.variable}'] as bool);");
+            if(scope.contains(step.variable))output.writeln("${step.variable} = !${step.variable};");
+            else if(variables[step.variable!]?.type==VisualVariableType.boolean)output.writeln("visualState['${step.variable}'] = !(visualState['${step.variable}'] as bool);");
             break;
           case 'if':
             output.writeln('if (${_flutterFlowCondition(step,localVariables:scope)}) {');
