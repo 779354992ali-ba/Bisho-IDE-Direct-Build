@@ -1174,8 +1174,34 @@ flutter:
 ''',
         'README.md': '''# Flutter visual app
 
-Run `flutter pub get`, then `flutter run`. Main entry: `lib/main.dart`. The Cairo Arabic font is bundled locally in `assets/fonts/`.
+Run `flutter pub get`, then `flutter run`. For a browser build, run `flutter build web`. Main entry: `lib/main.dart`; web bootstrap: `web/index.html`. The Cairo Arabic font is bundled locally in `assets/fonts/`.
 ''',
+        'web/index.html': '''<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Generated with Bisho IDE Visual Builder">
+  <meta name="theme-color" content="#2563EB">
+  <title>Visual App</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
+''',
+        'web/manifest.json': jsonEncode({
+          'name': 'Bisho Visual App',
+          'short_name': 'Visual App',
+          'start_url': '.',
+          'display': 'standalone',
+          'background_color': '#FFFFFF',
+          'theme_color': '#2563EB',
+          'description': 'Generated with Bisho IDE Visual Builder',
+        }),
         'lib/main.dart':source,
       };
       case 1:return {
@@ -1387,7 +1413,7 @@ class MainActivity : ComponentActivity() {
   List<String> _exportArtifactIssues(Map<String,String> files,Map<String,Uint8List> binaryFiles) {
     final issues=<String>[];
     final requiredFiles=switch(target){
-      0=>const ['pubspec.yaml','lib/main.dart'],
+      0=>const ['pubspec.yaml','lib/main.dart','web/index.html','web/manifest.json'],
       1=>const ['index.html'],
       2=>const ['package.json','index.html','src/main.jsx','src/App.jsx','vite.config.js'],
       3=>const ['package.json','index.html','src/main.js','src/App.vue','vite.config.js'],
