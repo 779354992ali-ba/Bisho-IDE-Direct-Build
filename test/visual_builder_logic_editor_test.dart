@@ -23,6 +23,11 @@ void main() {
     expect(find.text('شرط if / else'), findsOneWidget);
     expect(find.text('تكرار'), findsOneWidget);
     expect(find.text('تنقل'), findsOneWidget);
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('visual_logic_editor')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
