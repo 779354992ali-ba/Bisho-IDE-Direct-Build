@@ -276,6 +276,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       _previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})
           .putIfAbsent(name,()=>_variableInitial(name));
   String _resolvedNodeText(_Node node) {
+    final override=_previewValues[activePageId]?['visual_text_${node.id}'];
+    if(override!=null)return override.toString();
     final name=node.textVariable;
     if(name==null||!_activeVariables.containsKey(name))return node.text;
     return _previewVariable(name)?.toString()??'';
@@ -2052,17 +2054,151 @@ class MainActivity : ComponentActivity() {
     });
   }
 
+  dynamic _previewExpressionValue(String expression) {
+    final value=expression.trim();
+    if(value.isEmpty||value=='null')return null;
+    if(value=='true')return true;
+    if(value=='false')return false;
+    if(value.startsWith("'")&&value.endsWith("'")&&value.length>=2) {
+      return value.substring(1,value.length-1).replaceAll(r"\\'", "'").replaceAll(r"\\\\", r"\\");
+    }
+    if(value.startsWith('"')&&value.endsWith('"')) {
+      try{return jsonDecode(value);}catch(_){return value.substring(1,value.length-1);}
+    }
+    final integer=int.tryParse(value);
+    if(integer!=null)return integer;
+    final decimal=double.tryParse(value);
+    if(decimal!=null)return decimal;
+    final preview=_previewValues[activePageId];
+    if(preview!=null&&preview.containsKey(value))return preview[value];
+    if(_activeVariables.containsKey(value))return _previewVariable(value);
+    return value;
+  }
+
+  bool _previewConditionValue(dynamic raw) {
+    if(raw is! Map)return false;
+    final condition=Map<String,dynamic>.from(raw);
+    final kind=condition['kind']?.toString()??'';
+    if(kind=='literal')return condition['value']==true;
+    if(kind=='expression') {
+      final value=_previewExpressionValue(condition['expression']?.toString()??'');
+      return value==true||value?.toString().toLowerCase()=='true';
+    }
+    if(kind=='compare') {
+      final left=_previewExpressionValue(condition['left']?.toString()??'');
+      final right=_previewExpressionValue(condition['right']?.toString()??'');
+      final op=condition['operator']?.toString()??'==';
+      final a=left is num?left:num.tryParse(left?.toString()??'');
+      final b=right is num?right:num.tryParse(right?.toString()??'');
+      if(a!=null&&b!=null) {
+        switch(op){case '==':return a==b;case '!=':return a!=b;case '>':return a>b;case '>=':return a>=b;case '<':return a<b;case '<=':return a<=b;}
+      }
+      switch(op){case '==':return left==right;case '!=':return left!=right;default:return false;}
+    }
+    if(kind=='logical') {
+      final left=_previewConditionValue(condition['left']);
+      final right=_previewConditionValue(condition['right']);
+      return condition['operator']=='||'?left||right:left&&right;
+    }
+    return false;
+  }
+
+  Future<void> _runPreviewEvents(_Node node,String eventName) async {
+    final blocks=List<Map<String,dynamic>>.from(_eventBlocks(node,eventName));
+    for(final block in blocks) {
+      if(!mounted)return;
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      switch(type) {
+        case 'showMessage':
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(inputs['message']?.toString()??'')));
+          break;
+        case 'showDialog':
+          await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
+            title:Text(inputs['title']?.toString()??'تنبيه'),
+            content:Text(inputs['message']?.toString()??''),
+            actions:[TextButton(onPressed:()=>Navigator.of(dialogContext).pop(),child:Text(inputs['buttonLabel']?.toString()??'موافق'))],
+          ));
+          break;
+        case 'setVariable':
+          final name=inputs['name']?.toString()??'';
+          if(_isValidVisualIdentifier(name)) {
+            setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[name]=_previewExpressionValue(inputs['expression']?.toString()??''));
+          }
+          break;
+        case 'setText':
+          final targetId=int.tryParse(inputs['targetId']?.toString()??'');
+          if(targetId!=null) {
+            final value=_previewExpressionValue(inputs['expression']?.toString()??'');
+            setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})['visual_text_$targetId']=value?.toString()??'');
+          }
+          break;
+        case 'setColor':
+          final targetId=int.tryParse(inputs['targetId']?.toString()??'');
+          final expression=inputs['expression']?.toString()??'';
+          final colorValue=int.tryParse(expression.replaceFirst('0x',''),radix:16);
+          if(targetId!=null&&colorValue!=null) {
+            setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})['visual_color_$targetId']=colorValue);
+          }
+          break;
+        case 'saveLocal':
+          final prefs=await SharedPreferences.getInstance();
+          await prefs.setString(inputs['key']?.toString()??'',(_previewExpressionValue(inputs['expression']?.toString()??'')??'').toString());
+          break;
+        case 'readLocal':
+          final prefs=await SharedPreferences.getInstance();
+          final name=inputs['name']?.toString()??'';
+          if(_isValidVisualIdentifier(name)) {
+            final stored=prefs.getString(inputs['key']?.toString()??'');
+            final value=stored??(_previewExpressionValue(inputs['fallback']?.toString()??'null')?.toString()??'');
+            setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[name]=value);
+          }
+          break;
+        case 'navigate':
+          final pageId=int.tryParse(inputs['pageId']?.toString()??'');
+          if(pageId!=null&&pages.any((page)=>page.id==pageId))_openPage(pageId);
+          break;
+        case 'ifElse':
+          final condition=_previewConditionValue(inputs['condition']);
+          List<dynamic> selected=condition?(block['children'] as List? ?? const []):(block['elseBlocks'] as List? ?? const []);
+          if(!condition) {
+            final branches=block['elseIf'];
+            if(branches is List) {
+              for(final rawBranch in branches) {
+                if(rawBranch is Map) {
+                  final branch=Map<String,dynamic>.from(rawBranch);
+                  if(_previewConditionValue(branch['condition'])) {selected=branch['children'] as List? ?? const [];break;}
+                }
+              }
+            }
+          }
+          for(final nested in selected.whereType<Map>()) {
+            final nestedBlock=Map<String,dynamic>.from(nested);
+            final nestedType=nestedBlock['type']?.toString()??'';
+            final nestedInputs=Map<String,dynamic>.from((nestedBlock['inputs'] as Map?)??const {});
+            if(nestedType=='showMessage')ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(nestedInputs['message']?.toString()??'')));
+            if(nestedType=='setVariable') {
+              final name=nestedInputs['name']?.toString()??'';
+              if(_isValidVisualIdentifier(name))setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[name]=_previewExpressionValue(nestedInputs['expression']?.toString()??''));
+            }
+          }
+          break;
+      }
+    }
+  }
+
   Widget _previewNode(_Node n,{required int index}){
-    final c=Color(n.color);final displayText=_resolvedNodeText(n);Widget child;
+    final previewColor=_previewValues[activePageId]?['visual_color_${n.id}'];
+    final c=Color(previewColor is num?previewColor.toInt():n.color);final displayText=_resolvedNodeText(n);Widget child;
     switch(n.kind){
       case 'heading':child=Text(displayText,style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:c,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
       case 'text':child=Text(displayText,style:TextStyle(fontSize:n.size,color:c,height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
-      case 'button':child=FilledButton(onPressed:(){if(n.actionTargetPageId!=null){_openPage(n.actionTargetPageId!);}},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(displayText,style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+      case 'button':child=FilledButton(onPressed:() async {await _runPreviewEvents(n,'onPressed');if(!mounted)return;if(n.actionTargetPageId!=null){_openPage(n.actionTargetPageId!);}},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:EdgeInsets.all(n.padding),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(displayText,style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
       case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
       case 'card':child=Container(decoration:BoxDecoration(color:Color(n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(displayText,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
       case 'nav':child=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
       case 'switch':child=Material(color:Colors.transparent,child:SwitchListTile(key:ValueKey('visual_preview_switch_${n.id}'),contentPadding:EdgeInsets.zero,title:Text(n.text),value:n.controlVariable!=null&&_previewVariable(n.controlVariable!)==true,onChanged:n.controlVariable==null?null:(value)=>setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[n.controlVariable!]=value)));break;
-       case 'input':child=TextFormField(key:ValueKey('visual_preview_input_${n.id}_${n.textVariable}'),initialValue:n.textVariable==null?'':_previewVariable(n.textVariable!).toString(),enabled:n.textVariable!=null,onChanged:n.textVariable==null?null:(value)=>setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[n.textVariable!]=value),decoration:InputDecoration(hintText:displayText,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
+       case 'input':child=TextFormField(key:ValueKey('visual_preview_input_${n.id}_${n.textVariable}'),initialValue:n.textVariable==null?'':_previewVariable(n.textVariable!).toString(),enabled:n.textVariable!=null,onChanged:n.textVariable==null?null:(value) async {setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[n.textVariable!]=value);await _runPreviewEvents(n,'onChanged');},decoration:InputDecoration(hintText:displayText,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
       case 'icon':child=Icon(_iconForNode(n.text),color:c,size:32);break;
       case 'divider':child=const Divider();break;
       default:child=const SizedBox(height:18);
