@@ -15,6 +15,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('visual_builder_measurement_readout')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('المقاس الفعلي:'), findsOneWidget);
     await tester.ensureVisible(find.text('حقل إدخال').first);
     await tester.tap(find.text('حقل إدخال').first);
     await tester.pumpAndSettle();
