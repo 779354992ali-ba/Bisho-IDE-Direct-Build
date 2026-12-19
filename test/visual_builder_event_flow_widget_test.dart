@@ -252,7 +252,13 @@ void main() {
                     'operator': 'and',
                     'conditions': [
                       {'operator': 'greaterThan', 'variable': 'score', 'expected': 1},
-                      {'operator': 'isTrue', 'variable': 'enabled'}
+                      {
+                        'operator': 'or',
+                        'conditions': [
+                          {'operator': 'isTrue', 'variable': 'enabled'},
+                          {'operator': 'lessThan', 'variable': 'score', 'expected': 10}
+                        ]
+                      }
                     ]
                   },
                   'then': [
@@ -289,7 +295,7 @@ void main() {
     await tester.tap(find.text('توليد الكود'));
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
-    expect(exported!.source, contains("visualState['score'] > 1 && visualState['enabled'] == true"));
+    expect(exported!.source, contains("visualState['score'] > 1 && (visualState['enabled'] == true || visualState['score'] < 10)"));
     expect(exported!.source, contains('for (var index = 0; index < 3; index += 1)'));
     expect(exported!.source, contains("visualState['result'] = 'ready';"));
     expect(exported!.source, contains('await Future<void>.delayed(Duration(milliseconds: 10));'));
