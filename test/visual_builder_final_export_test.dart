@@ -71,13 +71,13 @@ void main() {
         home: VisualAppBuilderScreen(
           initialTarget: target,
           initialTemplateKey: 'app_store',
-          exportOnInit: true,
+          exportOnInit: false,
           onExport: (value) => exported = value,
         ),
       )));
-      // The designer contains repeating visual animations, so pumpAndSettle never
-      // reaches an idle frame. Advance only the frames needed by the post-frame
-      // export callback and its bundled-asset futures instead.
+      // Exercise the same explicit action a user takes. The designer has
+      // repeating animations, so avoid pumpAndSettle and advance bounded frames.
+      await tester.tap(find.text('توليد الكود'));
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
