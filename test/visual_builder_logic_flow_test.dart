@@ -58,6 +58,18 @@ void main() {
     expect(result.variables['next'], 2);
   });
 
+  test('bounded repeat supports numeric increments', () {
+    final result = engine.execute(
+      const VisualLogicProgram(actions: [
+        VisualLogicAction('repeat', count: 5, actions: [
+          VisualLogicAction('increment', variable: 'counter', value: VisualLogicValue.literal(2)),
+        ]),
+      ]),
+      variables: {'counter': 0},
+    );
+    expect(result.variables['counter'], 10);
+  });
+
   test('rejects unknown variables and incompatible value types', () {
     expect(
       () => engine.execute(
