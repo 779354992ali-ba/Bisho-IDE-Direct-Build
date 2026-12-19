@@ -187,6 +187,23 @@ void registerVisualLogicFlowTests() {
     );
   });
 
+  test('rejects boolean conditions over non-boolean values', () {
+    expect(
+      () => engine.execute(
+        const VisualLogicProgram(actions: [
+          VisualLogicAction('if',
+            condition: VisualLogicCondition(
+              left: VisualLogicValue.literal('yes'),
+              operator: VisualLogicOperator.isTrue,
+            ),
+          ),
+        ]),
+        variables: {},
+      ),
+      throwsA(isA<VisualLogicException>()),
+    );
+  });
+
   test('rejects invalid numeric comparisons and missing navigation targets', () {
     expect(
       () => engine.execute(
