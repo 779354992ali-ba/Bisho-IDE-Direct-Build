@@ -341,7 +341,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(canRemove)IconButton(tooltip:'حذف الشرط',onPressed:onRemove,icon:const Icon(Icons.delete_outline,color:Colors.redAccent)),
           ]),
           if(!group)...[
-            DropdownButtonFormField<String>(key:ValueKey('condition-var-$path'),isExpanded:true,value:variables.any((item)=>item.name==node['variable'])?node['variable'] as String:null,decoration:const InputDecoration(labelText:'المتغير',isDense:true),items:[for(final item in variables.values)DropdownMenuItem(value:item.name,child:Text('\${item.name} · \${item.type.name}'))],onChanged:(value)=>setDialogState(()=>node['variable']=value??'')),
+            DropdownButtonFormField<String>(key:ValueKey('condition-var-$path'),isExpanded:true,value:variables.values.any((item)=>item.name==node['variable'])?node['variable'] as String:null,decoration:const InputDecoration(labelText:'المتغير',isDense:true),items:[for(final item in variables.values)DropdownMenuItem(value:item.name,child:Text('\${item.name} · \${item.type.name}'))],onChanged:(value)=>setDialogState(()=>node['variable']=value??'')),
             if(op!='isTrue'&&op!='isFalse')TextFormField(key:ValueKey('condition-value-$path'),initialValue:node['expected']?.toString()??'',decoration:const InputDecoration(labelText:'القيمة للمقارنة',isDense:true),onChanged:(value)=>node['expected']=value),
           ],
           if(group)...[
