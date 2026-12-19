@@ -85,7 +85,7 @@ class VisualFlowStep {
       throw FormatException('Unsupported visual flow step: $type');
     }
     final operator = json['operator']?.toString() ?? 'equals';
-    if (type == 'if' && json['condition'] == null && !supportedOperators.contains(operator)) {
+    if ((type == 'if' || type == 'while') && json['condition'] == null && !supportedOperators.contains(operator)) {
       throw FormatException('Unsupported visual flow operator: $operator');
     }
     VisualFlowCondition? condition;
