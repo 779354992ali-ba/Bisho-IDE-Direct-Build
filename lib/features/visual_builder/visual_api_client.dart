@@ -8,6 +8,68 @@ import 'visual_variable_store.dart';
 class VisualApiClient {
   const VisualApiClient();
 
+
+  /// Emits a self-contained REST handler for exported Flutter projects.
+  static String generateDartSource(
+    List<VisualApiBinding> bindings,
+    Map<String, VisualVariableType> variableTypes,
+  ) {
+    final out = StringBuffer();
+    out.writeln("import 'dart:convert';");
+    out.writeln("import 'dart:io';");
+    out.writeln();
+    out.writeln('dynamic _readVisualApiPath(dynamic source, String path) {');
+    out.writeln("  var normalized = path.trim();");
+    out.writeln("  if (normalized.startsWith(String.fromCharCode(36))) normalized = normalized.substring(1);");
+    out.writeln("  if (normalized.startsWith('.')) normalized = normalized.substring(1);");
+    out.writeln("  final segments = normalized.replaceAll('[', '.').replaceAll(']', '').split('.').where((part) => part.isNotEmpty);");
+    out.writeln('  dynamic current = source;');
+    out.writeln('  for (final segment in segments) {');
+    out.writeln('    if (current is Map) { if (!current.containsKey(segment)) return null; current = current[segment]; }');
+    out.writeln('    else if (current is List) { final index = int.tryParse(segment); if (index == null || index < 0 || index >= current.length) return null; current = current[index]; }');
+    out.writeln('    else { return null; }');
+    out.writeln('  }');
+    out.writeln('  return current;');
+    out.writeln('}');
+    out.writeln('Future<void> runVisualApi(String actionName, Map<String, dynamic> state) async {');
+    out.writeln('  switch (actionName) {');
+    for (final binding in bindings) {
+      final type = variableTypes[binding.targetVariable];
+      if (type == null) continue;
+      out.writeln('    case ${jsonEncode(binding.name)}:');
+      out.writeln('      final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);');
+      out.writeln('      try {');
+      out.writeln('        final request = await client.openUrl(${jsonEncode(binding.method)}, Uri.parse(${jsonEncode(binding.url)})).timeout(const Duration(seconds: 15));');
+      out.writeln("        request.headers.set(HttpHeaders.acceptHeader, 'application/json');");
+      for (final header in binding.headers.entries) {
+        out.writeln('        request.headers.set(${jsonEncode(header.key)}, ${jsonEncode(header.value)});');
+      }
+      if (binding.body.trim().isNotEmpty) {
+        out.writeln("        request.headers.set(HttpHeaders.contentTypeHeader, 'application/json; charset=utf-8');");
+        out.writeln('        request.write(${jsonEncode(binding.body)});');
+      }
+      out.writeln('        final response = await request.close().timeout(const Duration(seconds: 20));');
+      out.writeln('        final bytes = await response.fold<List<int>>(<int>[], (all, chunk) { if (all.length + chunk.length > 1048576) throw const FormatException("API response exceeds 1 MB"); return all..addAll(chunk); });');
+      out.writeln('        final responseText = utf8.decode(bytes);');
+      out.writeln('        if (response.statusCode < 200 || response.statusCode >= 300) throw HttpException("HTTP " + response.statusCode.toString() + ": " + responseText.substring(0, responseText.length > 240 ? 240 : responseText.length));');
+      out.writeln('        final decoded = jsonDecode(responseText);');
+      out.writeln('        final rawValue = _readVisualApiPath(decoded, ${jsonEncode(binding.responsePath)});');
+      out.writeln('        if (rawValue == null) throw FormatException("Missing JSON path: " + ${jsonEncode(binding.responsePath)});');
+      final converted = switch (type) {
+        VisualVariableType.string => 'rawValue is String ? rawValue : jsonEncode(rawValue)',
+        VisualVariableType.integer => 'rawValue is num ? rawValue.toInt() : int.parse(rawValue.toString())',
+        VisualVariableType.boolean => "rawValue is bool ? rawValue : (rawValue.toString().toLowerCase() == 'true' ? true : rawValue.toString().toLowerCase() == 'false' ? false : throw const FormatException('Expected boolean'))",
+      };
+      out.writeln('        state[${jsonEncode(binding.targetVariable)}] = $converted;');
+      out.writeln('      } finally { client.close(force: true); }');
+      out.writeln('      break;');
+    }
+    out.writeln("    default: throw StateError('Unknown API action: ' + actionName);");
+    out.writeln('  }');
+    out.writeln('}');
+    return out.toString();
+  }
+
   Future<Object?> execute(
     VisualApiBinding binding, {
     required VisualVariableType targetType,
