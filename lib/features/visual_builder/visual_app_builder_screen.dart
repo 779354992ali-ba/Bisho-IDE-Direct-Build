@@ -598,6 +598,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           return 'القيمة الاحتياطية للمتغير النصي "$name" لا يمكن أن تكون null.';
         }
       }
+      if(type=='httpRequest') {
+        final name=inputs['resultVariable']?.toString()??'';
+        final definition=variables[name];
+        if(definition!=null&&_variableDefinition(definition)['type']!='String') {
+          return 'متغير نتيجة API "$name" يجب أن يكون String لأنه يحمل نص الاستجابة.';
+        }
+      }
       List<Map<String,dynamic>> nested(String key) {
         final raw=block[key];
         if(raw is! List)return <Map<String,dynamic>>[];
