@@ -297,4 +297,78 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('async actions are configurable, invoked in preview, and exported with bounded while loops', (tester) async {
+    final draft = {
+      'title': 'Async flow',
+      'target': 0,
+      'devicePreset': 1,
+      'activePageId': 1,
+      'nextPageId': 2,
+      'variables': [
+        {'name': 'enabled', 'type': 'boolean', 'value': true},
+      ],
+      'pages': [
+        {
+          'id': 1,
+          'title': 'Async flow',
+          'nodes': [
+            {
+              'id': 3,
+              'kind': 'button',
+              'text': 'Run async',
+              'eventFlow': [
+                {'type': 'asyncAction', 'value': 'refreshData'},
+                {
+                  'type': 'while',
+                  'variable': 'enabled',
+                  'operator': 'isTrue',
+                  'then': [
+                    {'type': 'set', 'variable': 'enabled', 'value': false}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      'nodes': [],
+    };
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_draft': jsonEncode(draft),
+    });
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final invoked = <String>[];
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(
+        onExport: (value) => exported = value,
+        onAsyncAction: (name, state) async {
+          invoked.add(name);
+          state['enabled'] = false;
+        },
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("visualAsyncActionHandler?.call('refreshData', visualState)"));
+    expect(exported!.source, contains('visualWhileCount0 < 100'));
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_toggle_interactive_preview')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Run async').first);
+    await tester.pumpAndSettle();
+    expect(invoked, ['refreshData']);
+    expect(tester.takeException(), isNull);
+  });
+
 }
