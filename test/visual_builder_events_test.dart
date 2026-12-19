@@ -2228,4 +2228,25 @@ void main() {
   });
 
 
+  testWidgets('live preview evaluates basic arithmetic when updating a bound numeric variable', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_draft': r'''{"title":"عداد مباشر","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"pages":[{"id":1,"title":"عداد مباشر","variables":{"counter":{"type":"int","initial":0}},"nodes":[{"id":1,"kind":"button","text":"زيادة","events":{"onPressed":[{"id":"increment-preview-counter","type":"setVariable","inputs":{"name":"counter","expression":"counter + 1"}}]}},{"id":2,"kind":"text","text":"0","textVariable":"counter"}]}]}''',
+    });
+
+    await openBuilder(tester,onExport: (_) {});
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    expect(find.text('0'),findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton,'زيادة'));
+    await tester.pumpAndSettle();
+    expect(find.text('1'),findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton,'زيادة'));
+    await tester.pumpAndSettle();
+    expect(find.text('2'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
+
 }
