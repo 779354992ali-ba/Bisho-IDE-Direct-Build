@@ -1156,8 +1156,10 @@ $screenCode
       return '<section style={{display:activeScreen===${page.id}?"block":"none"}}><h2>{${jsonEncode(page.title)}}</h2>\n      $body\n      </section>';
     }).join('\n      ');
     return '''import React from "react";
+${apiBindings.isNotEmpty?'import { runVisualApi } from \'./visualApi.js\';':''}
 export default function App() {
   const [activeScreen, setActiveScreen] = React.useState(${all.first.id});
+  const [visualState, setVisualState] = React.useState({});
   return <main dir="rtl" style={{maxWidth:768,minHeight:"100vh",margin:"0 auto",padding:24,background:"#fff",fontFamily:"Cairo, system-ui"}}><style>{`@font-face{font-family:Cairo;src:url('/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}`}</style>
       $screens
   </main>;
@@ -1233,7 +1235,9 @@ export default function App() {
   </main>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
+${apiBindings.isNotEmpty?"import { runVisualApi } from './visualApi.js'":''}
+const visualState = reactive({})
 const activeScreen = ref(${all.first.id})
 </script>
 <style>
