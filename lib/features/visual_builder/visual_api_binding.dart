@@ -115,6 +115,7 @@ class VisualApiBinding {
       if (item is! Map) continue;
       try {
         final binding = VisualApiBinding.fromJson(Map<String, dynamic>.from(item));
+        if (binding.validate() != null) continue;
         final key = binding.name.trim().toLowerCase();
         if (key.isNotEmpty && names.add(key)) result.add(binding);
       } catch (_) {
