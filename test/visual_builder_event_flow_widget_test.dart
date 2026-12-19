@@ -35,7 +35,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة إجراء'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'Ready');
+    await tester.enterText(find.byKey(const ValueKey('visual_flow_step_value')), 'Ready');
     await tester.tap(find.text('إضافة').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('حفظ التدفق'));
