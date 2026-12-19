@@ -79,6 +79,28 @@ void main() {
     );
   });
 
+
+  test('renames and removes variable references inside nested actions', () {
+    const program = VisualLogicProgram(actions: [
+      VisualLogicAction('if',
+        condition: VisualLogicCondition(
+          left: VisualLogicValue.variable('oldName'),
+          operator: VisualLogicOperator.isTrue,
+        ),
+        thenActions: [
+          VisualLogicAction('set', variable: 'oldName', value: VisualLogicValue.literal(true)),
+        ],
+      ),
+      VisualLogicAction('navigate', targetPageId: 2),
+    ]);
+    final renamed = program.renameVariable('oldName', 'newName');
+    expect(renamed.actions.first.condition!.left.variable, 'newName');
+    expect(renamed.actions.first.thenActions.first.variable, 'newName');
+    final removed = renamed.withoutVariable('newName');
+    expect(removed.actions, hasLength(1));
+    expect(removed.actions.single.type, 'navigate');
+  });
+
   test('rejects invalid repeat bounds and enforces the execution budget', () {
     expect(
       () => engine.execute(
