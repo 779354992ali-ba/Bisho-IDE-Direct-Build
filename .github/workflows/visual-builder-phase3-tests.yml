@@ -1,0 +1,54 @@
+name: Visual Builder Phase 3 Tests
+
+on:
+  push:
+    branches:
+      - feat/visual-builder-phase3-state-binding
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-builder-phase3-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual-builder-phase3:
+    name: Analyze and test Visual Builder Phase 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5.1.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Verify tested revision
+        run: git rev-parse HEAD
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Visual Builder Phase 3 files
+        run: |
+          flutter analyze --no-pub --no-fatal-infos \
+            lib/features/visual_builder/visual_variable_store.dart \
+            lib/features/visual_builder/catalog/visual_component_catalog.dart \
+            lib/features/visual_builder/catalog/visual_template_catalog.dart \
+            lib/features/visual_builder/visual_app_builder_screen.dart \
+            test/visual_builder_state_bindings_test.dart \
+            test/visual_builder_catalog_templates_test.dart \
+            test/visual_builder_multi_screen_test.dart
+
+      - name: Run complete Visual Builder Phase 3 tests
+        run: |
+          flutter test --no-pub --reporter expanded \
+            test/visual_builder_state_bindings_test.dart \
+            test/visual_builder_catalog_templates_test.dart \
+            test/visual_builder_multi_screen_test.dart

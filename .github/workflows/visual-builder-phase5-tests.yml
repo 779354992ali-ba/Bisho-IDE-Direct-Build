@@ -1,0 +1,61 @@
+name: Visual Builder Phase 5 Tests
+
+on:
+  push:
+    branches:
+      - feat/visual-builder-phase5-design-tools
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-builder-phase5-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual-builder-phase5:
+    name: Analyze and test Visual Builder Phases 2–5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5.1.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Verify tested revision
+        run: git rev-parse HEAD
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Visual Builder Phase 5 files
+        run: |
+          flutter analyze --no-pub --no-fatal-infos \
+            lib/features/visual_builder/visual_event_flow.dart \
+            lib/features/visual_builder/visual_variable_store.dart \
+            lib/features/visual_builder/catalog/visual_component_catalog.dart \
+            lib/features/visual_builder/catalog/visual_template_catalog.dart \
+            lib/features/visual_builder/visual_app_builder_screen.dart \
+            test/visual_builder_event_flow_test.dart \
+            test/visual_builder_event_flow_widget_test.dart \
+            test/visual_builder_state_bindings_test.dart \
+            test/visual_builder_catalog_templates_test.dart \
+            test/visual_builder_multi_screen_test.dart \
+            test/visual_builder_design_tools_test.dart
+
+      - name: Run complete Visual Builder Phase 2, 3, 4 and 5 tests
+        run: |
+          flutter test --no-pub --reporter expanded \
+            test/visual_builder_event_flow_test.dart \
+            test/visual_builder_event_flow_widget_test.dart \
+            test/visual_builder_state_bindings_test.dart \
+            test/visual_builder_catalog_templates_test.dart \
+            test/visual_builder_multi_screen_test.dart \
+            test/visual_builder_design_tools_test.dart
