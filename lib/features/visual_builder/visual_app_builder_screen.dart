@@ -1179,7 +1179,7 @@ Run `flutter pub get`, then `flutter run`. For a browser build, run `flutter bui
         'web/index.html': '''<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <base href="$FLUTTER_BASE_HREF">
+  <base href="\\$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=Edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
