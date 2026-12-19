@@ -310,6 +310,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     'for'=>'حلقة For: ${step.start} إلى ${step.end}',
     'while'=>'حلقة While: ${step.variable}',
     'let'=>'متغير محلي: ${step.variable}',
+    'wait'=>'انتظار ${step.durationMs} مللي ثانية',
     'navigate'=>'الانتقال إلى الشاشة ${step.targetPageId}',
     _=>'إجراء غير معروف',
   };
@@ -330,10 +331,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     var startText='0';
     var endText='5';
     var incrementText='1';
+    var waitText='250';
     final result=await showDialog<VisualFlowStep>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(context,setDialogState)=>AlertDialog(
       title:const Text('إضافة إجراء إلى الحدث'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'for',child:Text('حلقة For')),DropdownMenuItem(value:'while',child:Text('حلقة While')),DropdownMenuItem(value:'let',child:Text('متغير محلي')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState((){type=value??type;final options=variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean).toList();variable=options.isEmpty?null:options.first.name;})),
+        DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'for',child:Text('حلقة For')),DropdownMenuItem(value:'while',child:Text('حلقة While')),DropdownMenuItem(value:'let',child:Text('متغير محلي')),DropdownMenuItem(value:'wait',child:Text('انتظار غير متزامن')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState((){type=value??type;final options=variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean).toList();variable=options.isEmpty?null:options.first.name;})),
         if(type!='navigate'&&type!='repeat'&&type!='for'&&type!='let'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
         if(type=='set')TextFormField(key:const ValueKey('visual_flow_step_value'),initialValue:valueText,onChanged:(value)=>valueText=value,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
         if(type=='if'||type=='while')...[
@@ -356,6 +358,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           TextFormField(initialValue:localName,onChanged:(value)=>localName=value,decoration:const InputDecoration(labelText:'اسم المتغير المحلي')),
           TextFormField(initialValue:valueText,onChanged:(value)=>valueText=value,decoration:const InputDecoration(labelText:'قيمة المتغير المحلي')),
         ],
+        if(type=='wait')TextFormField(initialValue:waitText,onChanged:(value)=>waitText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'مدة الانتظار بالمللي ثانية (0–30000)')),
         if(type=='repeat')TextFormField(initialValue:countText,onChanged:(value)=>countText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد مرات التكرار (1–100)')),
         if(type=='navigate')DropdownButtonFormField<int>(value:pageId,decoration:const InputDecoration(labelText:'الشاشة المستهدفة'),items:[for(final page in pages)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(value)=>setDialogState(()=>pageId=value??pageId)),
         if((type=='set'||type=='toggle'||type=='if'||type=='while')&&variables.length==0)const Text('أنشئ متغيراً أولاً من زر إدارة المتغيرات.'),
@@ -403,6 +406,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(type=='for')'variable':localName,
             if(type=='let')'variable':localName,
             if(type=='let')'value':parseValue(valueText),
+            if(type=='wait')'durationMs':int.tryParse(waitText)??-1,
             if(type=='navigate')'targetPageId':pageId,
           });
           Navigator.pop(dialogContext,step);
@@ -558,14 +562,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     switch(n.kind){
       case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
       case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'button':final mutation=_flutterMutation(n);final navigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: () { ${mutation.isEmpty?'':'setState(() { '+mutation+' });'} $navigation }, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'button':final mutation=_flutterMutation(n);final navigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: () async { ${mutation.isEmpty?'':'setState(() { '+mutation+' });'} $navigation }, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
       case 'card':return "      Card(color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: $textValue))),";
       case 'icon':return "      Icon(Icons.${_flutterIconName(n.text)}, color: Color($c), size: $sz),";
-      case 'outlined_button':final outlinedMutation=_flutterMutation(n);final outlinedNavigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';return "      Padding(padding: EdgeInsets.all($p), child: OutlinedButton(onPressed: () { ${outlinedMutation.isEmpty?'':'setState(() { '+outlinedMutation+' });'} $outlinedNavigation }, style: OutlinedButton.styleFrom(foregroundColor: Color($c), side: BorderSide(color: Color($b)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue))),";
+      case 'outlined_button':final outlinedMutation=_flutterMutation(n);final outlinedNavigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';return "      Padding(padding: EdgeInsets.all($p), child: OutlinedButton(onPressed: () async { ${outlinedMutation.isEmpty?'':'setState(() { '+outlinedMutation+' });'} $outlinedNavigation }, style: OutlinedButton.styleFrom(foregroundColor: Color($c), side: BorderSide(color: Color($b)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue))),";
       case 'text_area':return "      Padding(padding: EdgeInsets.all($p), child: TextField(maxLines: 4, decoration: InputDecoration(hintText: $textValue, border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'search':return "      Padding(padding: EdgeInsets.all($p), child: SearchBar(hintText: $textValue, leading: const Icon(Icons.search))),";
       case 'checkbox':final checkboxName=n.actionVariable;final checkboxBound= checkboxName!=null&&variables.booleanValue(checkboxName)!=null;final checkboxValue=checkboxBound?"visualState['$checkboxName'] as bool":n.checked.toString();final checkboxChange=checkboxBound?"(next) { setState(() { visualState['$checkboxName'] = next ?? false; }); }":'null';return "      CheckboxListTile(value: $checkboxValue, onChanged: $checkboxChange, title: Text($textValue), contentPadding: EdgeInsets.zero),";
@@ -659,6 +663,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             output.writeln('while (${_flutterFlowCondition(step)}) {');
             output.write(compile(step.thenSteps));
             output.writeln('}');
+            break;
+          case 'wait':
+            output.writeln('await Future<void>.delayed(Duration(milliseconds: ${step.durationMs}));');
             break;
           case 'forEach':
             if(step.source!=null&&step.itemVariable!=null){
