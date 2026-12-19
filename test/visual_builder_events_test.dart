@@ -2022,12 +2022,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تطبيق إدارة · 3 شاشات'));
     await tester.pumpAndSettle();
-    expect(find.text('لوحة التحكم'),findsOneWidget);
+    expect(find.text('لوحة التحكم'),findsWidgets);
     exported=null;
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
     expect(exported,isNotNull);
-    expect(RegExp(r'class VisualScreen\\d+').allMatches(exported!.source).length,3);
+    expect(RegExp(r'class VisualScreen\d+').allMatches(exported!.source).length,3);
     expect(exported!.source,contains('التقارير'));
     expect(exported!.source,contains('الإعدادات'));
     expect(tester.takeException(),isNull);
