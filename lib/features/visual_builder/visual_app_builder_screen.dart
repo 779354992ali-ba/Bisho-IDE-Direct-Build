@@ -2060,7 +2060,7 @@ class MainActivity : ComponentActivity() {
     if(value=='true')return true;
     if(value=='false')return false;
     if(value.startsWith("'")&&value.endsWith("'")&&value.length>=2) {
-      return value.substring(1,value.length-1).replaceAll(r"\\'", "'").replaceAll(r"\\\\", r"\\");
+      return value.substring(1,value.length-1).replaceAll("\\'", "'").replaceAll("\\\\", "\\");
     }
     if(value.startsWith('"')&&value.endsWith('"')) {
       try{return jsonDecode(value);}catch(_){return value.substring(1,value.length-1);}
