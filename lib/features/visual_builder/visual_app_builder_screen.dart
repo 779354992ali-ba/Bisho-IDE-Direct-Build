@@ -800,7 +800,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   };
 
 
-  String _flutterNode(_Node n){
+  String _flutterNodeContent(_Node n){
     final t=_dEsc(n.text), textValue=n.textBinding!=null&&variables.contains(n.textBinding!)?"visualState['${n.textBinding}'].toString()":"'$t'", c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
     final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
     final navItems=n.text.split('|').asMap().entries.map((entry){
@@ -839,6 +839,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       default:return '      const SizedBox(height: 18),';
     }
   }
+  String _flutterNode(_Node node){
+    final source=_flutterNodeContent(node);
+    if(node.height<=0||node.kind=='image'||node.kind=='spacer')return source;
+    final child=source.trim().replaceFirst(RegExp(r',$'),'');
+    return "      ConstrainedBox(constraints: BoxConstraints(minHeight: ${node.height}), child: $child),";
+  }
+
   String _flutterFlowValue(Object? value)=>value is String?"'${_dEsc(value)}'":value?.toString()??'null';
   String _flutterConditionExpression(VisualFlowCondition condition,{Set<String> localVariables=const {},bool nested=false}){
     if(condition.operator=='and'||condition.operator=='or'){
@@ -1006,7 +1013,7 @@ $screenCode
     final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
     final align=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
     final wrapper='display:flex;justify-content:$align;width:100%;margin:$gap 0';
-    final common='box-sizing:border-box;max-width:100%;width:$width';
+    final common='box-sizing:border-box;max-width:100%;width:$width;min-height:${n.height}px';
     if(n.kind=='nav'){
       final labels=n.text.split('|');
       final items=labels.asMap().entries.map((entry){
@@ -1082,7 +1089,7 @@ $screenCode
     final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
     final justify=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
     final wrapper='display:"flex",justifyContent:"$justify",width:"100%",margin:"${n.spacing}px 0"';
-    final common='boxSizing:"border-box",maxWidth:"100%",width:"$width",padding:${n.padding},borderRadius:${n.radius},fontFamily:${jsonEncode('${n.fontFamily}, Noto Sans Arabic, Noto Naskh Arabic, Tahoma, Arial, sans-serif')}';
+    final common='boxSizing:"border-box",maxWidth:"100%",width:"$width",minHeight:${n.height},padding:${n.padding},borderRadius:${n.radius},fontFamily:${jsonEncode('${n.fontFamily}, Noto Sans Arabic, Noto Naskh Arabic, Tahoma, Arial, sans-serif')}';
     String child;
     switch(n.kind){
       case 'nav':
@@ -1182,7 +1189,7 @@ export default function App() {
     final justify=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
     final gap=n.spacing.toString(), padding=n.padding.toString(), radius=n.radius.toString();
     final wrapper='display:flex;justify-content:$justify;width:100%;margin:$gap 0';
-    final common='box-sizing:border-box;max-width:100%;width:$width';
+    final common='box-sizing:border-box;max-width:100%;width:$width;min-height:${n.height}px';
     if(n.kind=='nav'){
       final labels=n.text.split('|');
       final items=labels.asMap().entries.map((entry){
@@ -1355,7 +1362,7 @@ button,input{font:inherit}img{display:block}
         }
         final alignment=n.alignment=='start'?'.leading':n.alignment=='end'?'.trailing':n.alignment=='center'?'.center':'.leading';
         final width=n.width>0?'.frame(width: ${n.width}, alignment: $alignment)':n.alignment=='stretch'?'.frame(maxWidth: .infinity, alignment: $alignment)':' .fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: $alignment)';
-        return '            Group { $element }.padding(.vertical, ${n.spacing}).padding(${n.padding})$width';
+        return '            Group { $element }.padding(.vertical, ${n.spacing}).padding(${n.padding}).frame(minHeight: ${n.height})$width';
       }).join('\n');
       return '''struct VisualScreen${page.id}: View {
 $inputState
@@ -1426,7 +1433,7 @@ $screenCode
         final background='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
         final width=n.width>0?'.width(${n.width}.dp)':n.alignment=='stretch'?'.fillMaxWidth()':'.wrapContentWidth()';
         final horizontal=n.alignment=='start'?'Arrangement.Start':n.alignment=='end'?'Arrangement.End':n.alignment=='center'?'Arrangement.Center':'Arrangement.Start';
-        final common='Modifier${width}.padding(${n.padding}.dp)';
+        final common='Modifier${width}.heightIn(min = ${n.height}.dp).padding(${n.padding}.dp)';
         switch(n.kind){
           case 'heading':
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color($color), fontFamily = FontFamily(Font(R.font.cairo)))) }';
