@@ -119,6 +119,26 @@ void main() {
   });
 
 
+  test('removes navigation actions whose destination screen no longer exists', () {
+    const program = VisualLogicProgram(actions: [
+      VisualLogicAction('navigate', targetPageId: 9),
+      VisualLogicAction('if',
+        condition: VisualLogicCondition(
+          left: VisualLogicValue.literal(true),
+          operator: VisualLogicOperator.isTrue,
+        ),
+        thenActions: [
+          VisualLogicAction('navigate', targetPageId: 2),
+          VisualLogicAction('navigate', targetPageId: 3),
+        ],
+      ),
+    ]);
+    final sanitized = program.withValidTargets({2});
+    expect(sanitized.actions, hasLength(1));
+    expect(sanitized.actions.single.thenActions, hasLength(1));
+    expect(sanitized.actions.single.thenActions.single.targetPageId, 2);
+  });
+
   test('renames and removes variable references inside nested actions', () {
     const program = VisualLogicProgram(actions: [
       VisualLogicAction('if',
