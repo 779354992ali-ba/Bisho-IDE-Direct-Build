@@ -7,6 +7,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -105,6 +106,9 @@ Map<String,List<Map<String,dynamic>>> _remapVisualEventTargets(
         if((type=='setVariable'||type=='readLocal')&&inputs['name'] is String) {
           final oldName=inputs['name'] as String;
           if(variableNames.containsKey(oldName))inputs['name']=variableNames[oldName];
+        } else if(type=='httpRequest'&&inputs['resultVariable'] is String) {
+          final oldName=inputs['resultVariable'] as String;
+          if(variableNames.containsKey(oldName))inputs['resultVariable']=variableNames[oldName];
         }
       }
       visit(rawBlock['children']);
@@ -554,6 +558,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         if(type=='setVariable'||type=='readLocal') {
           final name=inputs['name']?.toString()??'';
           if(_isValidVisualIdentifier(name))names.add(name);
+        } else if(type=='httpRequest') {
+          final name=inputs['resultVariable']?.toString()??'';
+          if(_isValidVisualIdentifier(name))names.add(name);
         }
         List<Map<String,dynamic>> nested(String key)=>
             (block[key] as List?)?.whereType<Map>()
@@ -667,6 +674,7 @@ $body
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 void main() => runApp(const VisualApp());
 class VisualApp extends StatelessWidget {
@@ -1131,6 +1139,7 @@ dependencies:
     sdk: flutter
   shared_preferences: ^2.3.2
   url_launcher: ^6.3.1
+  http: ^1.2.2
 flutter:
   uses-material-design: true
   fonts:
@@ -1454,7 +1463,7 @@ class MainActivity : ComponentActivity() {
       );
       if (!const {
         // These are the only event types currently emitted by the Flutter code generator.
-        'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal', 'setText', 'setColor',
+        'showMessage', 'showDialog', 'openUrl', 'httpRequest', 'saveLocal', 'readLocal', 'setText', 'setColor',
         'callFunction', 'setVariable', 'navigate', 'ifElse', 'for', 'while',
         'forEach', 'loop', 'await', 'tryCatch', 'break', 'continue',
       }.contains(type)) {
@@ -1464,7 +1473,7 @@ class MainActivity : ComponentActivity() {
         return 'كتلة $type يجب أن تكون داخل حلقة تكرار.';
       }
       if (eventName == 'onDispose' &&
-          const {'await', 'callFunction', 'showMessage', 'showDialog', 'openUrl', 'saveLocal', 'readLocal', 'navigate', 'setText', 'setColor'}.contains(type)) {
+          const {'await', 'callFunction', 'showMessage', 'showDialog', 'openUrl', 'httpRequest', 'saveLocal', 'readLocal', 'navigate', 'setText', 'setColor'}.contains(type)) {
         return 'لا يمكن تنفيذ عمليات غير متزامنة أو عرض رسائل أو فتح روابط أو تحديث عناصر الواجهة أثناء إغلاق الشاشة.';
       }
       if (type == 'ifElse' &&
@@ -1494,10 +1503,22 @@ class MainActivity : ComponentActivity() {
           return 'لون العنصر يجب أن يكون بصيغة ARGB مثل 0xFF2563EB.';
         }
       }
-      if (type == 'openUrl') {
-        final parsedUrl = Uri.tryParse(inputs['url']?.toString() ?? '');
-        if (parsedUrl == null || !const {'http','https'}.contains(parsedUrl.scheme) || parsedUrl.host.isEmpty) {
-          return 'الرابط يجب أن يكون عنوان HTTP أو HTTPS صالحاً.';
+      if (type == 'httpRequest') {
+        final parsedUrl=Uri.tryParse(inputs['url']?.toString()??'');
+        if(parsedUrl==null||!const {'http','https'}.contains(parsedUrl.scheme)||parsedUrl.host.isEmpty) {
+          return 'طلب API يحتاج رابط HTTP أو HTTPS صالحاً.';
+        }
+        final method=inputs['method']?.toString().toUpperCase()??'';
+        if(!const {'GET','POST','PUT','DELETE'}.contains(method)) {
+          return 'طريقة طلب API يجب أن تكون GET أو POST أو PUT أو DELETE.';
+        }
+        if(!_isValidVisualIdentifier(inputs['resultVariable']?.toString())) {
+          return 'اسم متغير نتيجة API غير صالح أو محجوز في Dart.';
+        }
+        if(method!='GET') {
+          final body=inputs['body']?.toString()??'';
+          if(body.trim().isEmpty) return 'طلب API يحتاج جسم JSON صالحاً لهذه الطريقة.';
+          try{jsonDecode(body);}catch(_){return 'جسم طلب API ليس JSON صالحاً.';}
         }
       }
       if (type == 'saveLocal' &&
@@ -2413,6 +2434,26 @@ class MainActivity : ComponentActivity() {
         if(!mounted||url==null||url.trim().isEmpty)return null;
         inputs['url']=url.trim();
         break;
+      case 'httpRequest':
+        final url=await ask('عنوان API','https://api.example.com/items','رابط HTTP أو HTTPS');
+        if(!mounted||url==null||url.trim().isEmpty)return null;
+        final method=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('طريقة طلب API'),
+          children:const ['GET','POST','PUT','DELETE'].map((value)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,value),child:Text(value))).toList(),
+        ));
+        if(!mounted||method==null)return null;
+        final resultName=await ask('اسم متغير الاستجابة','apiResponse','متغير نصي سيحمل محتوى الاستجابة');
+        if(!mounted||resultName==null||!_isValidVisualIdentifier(resultName.trim()))return null;
+        inputs['url']=url.trim();
+        inputs['method']=method;
+        inputs['resultVariable']=resultName.trim();
+        if(method!='GET') {
+          final body=await ask('جسم JSON للطلب','{}','JSON صالح');
+          if(!mounted||body==null)return null;
+          try{jsonDecode(body);}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('جسم الطلب يجب أن يكون JSON صالحاً.')));return null;}
+          inputs['body']=body;
+        }
+        break;
       case 'saveLocal':
         final key=await ask('مفتاح التخزين','user_name','مفتاح فريد');
         if(!mounted||key==null||key.trim().isEmpty)return null;
@@ -2521,7 +2562,7 @@ class MainActivity : ComponentActivity() {
     final type=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
       title:const Text('إضافة كتلة منطقية'),
       children:const [
-        ('showMessage','عرض رسالة'),('setText','تغيير نص عنصر'),('setColor','تغيير لون نص عنصر'),('showDialog','عرض مربع حوار'),('openUrl','فتح رابط'),('navigate','الانتقال إلى شاشة'),('saveLocal','حفظ محلي'),('readLocal','قراءة محلية'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
+        ('showMessage','عرض رسالة'),('setText','تغيير نص عنصر'),('setColor','تغيير لون نص عنصر'),('showDialog','عرض مربع حوار'),('openUrl','فتح رابط'),('httpRequest','طلب API HTTP'),('navigate','الانتقال إلى شاشة'),('saveLocal','حفظ محلي'),('readLocal','قراءة محلية'),('setVariable','تعيين متغير'),('ifElse','If / Else'),('for','حلقة For'),('while','حلقة While'),('forEach','حلقة ForEach'),('loop','تكرار بعدد محدد'),('await','انتظار Async / Await'),('tryCatch','معالجة الأخطاء Try / Catch'),('callFunction','استدعاء دالة'),('break','إيقاف الحلقة Break'),('continue','تخطي التكرار Continue'),
       ].map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.$1),child:Text(item.$2))).toList(),
     ));
     if(!mounted||type==null)return;
@@ -2575,6 +2616,28 @@ class MainActivity : ComponentActivity() {
         final url=await ask('فتح رابط','url','https://example.com');
         if(!mounted||url==null||url.trim().isEmpty)return;
         updated['url']=url.trim();
+        break;
+      case 'httpRequest':
+        final url=await ask('عنوان API','url','https://api.example.com/items');
+        if(!mounted||url==null||url.trim().isEmpty)return;
+        final method=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+          title:const Text('طريقة طلب API'),
+          children:const ['GET','POST','PUT','DELETE'].map((value)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,value),child:Text(value))).toList(),
+        ));
+        if(!mounted||method==null)return;
+        final resultName=await ask('اسم متغير الاستجابة','resultVariable','apiResponse');
+        if(!mounted||resultName==null||!_isValidVisualIdentifier(resultName.trim()))return;
+        updated['url']=url.trim();
+        updated['method']=method;
+        updated['resultVariable']=resultName.trim();
+        if(method!='GET') {
+          final body=await ask('جسم JSON للطلب','body','{}');
+          if(!mounted||body==null)return;
+          try{jsonDecode(body);}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('جسم الطلب يجب أن يكون JSON صالحاً.')));return;}
+          updated['body']=body;
+        } else {
+          updated.remove('body');
+        }
         break;
       case 'saveLocal':
         final key=await ask('مفتاح التخزين','key','user_name');
@@ -2853,6 +2916,34 @@ class MainActivity : ComponentActivity() {
           out.writeln('${indent}{');
           out.writeln("${indent}  final _visualUri = Uri.tryParse('${_dEsc(inputs['url']?.toString()??'')}');");
           out.writeln("${indent}  if (_visualUri != null) await launchUrl(_visualUri, mode: LaunchMode.externalApplication);");
+          out.writeln('${indent}}');
+          break;
+        case 'httpRequest':
+          final method=inputs['method']?.toString().toUpperCase()??'GET';
+          final resultName=inputs['resultVariable']?.toString()??'apiResponse';
+          final url=_dEsc(inputs['url']?.toString()??'');
+          final body=_dEsc(inputs['body']?.toString()??'{}');
+          final call=method=='GET'
+              ?'http.get(_visualApiUri)'
+              :method=='POST'
+                  ?"http.post(_visualApiUri, headers: const {'Content-Type':'application/json'}, body: '$body')"
+                  :method=='PUT'
+                      ?"http.put(_visualApiUri, headers: const {'Content-Type':'application/json'}, body: '$body')"
+                      :"http.delete(_visualApiUri, headers: const {'Content-Type':'application/json'}, body: '$body')";
+          out.writeln('${indent}{');
+          out.writeln("${indent}  final _visualApiUri = Uri.tryParse('$url');");
+          out.writeln('${indent}  if (_visualApiUri != null) {');
+          out.writeln('${indent}    try {');
+          out.writeln("${indent}      final _visualApiResponse = await $call.timeout(const Duration(seconds: 30));");
+          out.writeln("${indent}      if (_visualApiResponse.statusCode >= 200 && _visualApiResponse.statusCode < 300) {");
+          out.writeln("${indent}        if (mounted) setState(() { this.$resultName = _visualApiResponse.body; _visualState['$resultName'] = this.$resultName; });");
+          out.writeln('${indent}      } else if (mounted) {');
+          out.writeln("${indent}        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فشل طلب API: ${_visualApiResponse.statusCode}')));");
+          out.writeln('${indent}      }');
+          out.writeln('${indent}    } catch (error) {');
+          out.writeln("${indent}      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الاتصال بواجهة API: $error')));");
+          out.writeln('${indent}    }');
+          out.writeln('${indent}  }');
           out.writeln('${indent}}');
           break;
         case 'saveLocal':
