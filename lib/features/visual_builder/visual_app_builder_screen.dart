@@ -13,6 +13,7 @@ import 'catalog/visual_template_catalog.dart';
 import 'visual_text_to_ui_generator.dart';
 import 'visual_variable_store.dart';
 import 'visual_event_flow.dart';
+import 'visual_api_binding.dart';
 
 typedef VisualBuilderAsyncAction = Future<void> Function(String actionName, Map<String, Object?> state);
 
@@ -83,8 +84,10 @@ class _BuilderSnapshot {
     required this.selectedId,
     required this.selectedIds,
     required this.variables,
+    required this.apiBindings,
   });
   final List<Map<String,Object>> variables;
+  final List<VisualApiBinding> apiBindings;
   final List<_BuilderPage> pages;
   final int activePageId, nextPageId, nextId;
   final int? selectedId;
@@ -111,6 +114,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int? selectedId;
   final Set<int> selectedIds=<int>{};
   final VisualVariableStore variables=VisualVariableStore();
+  final List<VisualApiBinding> apiBindings=<VisualApiBinding>[];
   int? _editingNodeId;
   int _propertyFieldRevision=0;
   bool _isRecognizingImage=false;
@@ -549,6 +553,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       selectedId:selectedId,
       selectedIds:Set<int>.from(selectedIds),
       variables:variables.toJson(),
+      apiBindings:List<VisualApiBinding>.from(apiBindings),
     );
   }
   void _snapshot(){
@@ -569,6 +574,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     selectedId=snapshot.selectedId!=null&&nodes.any((node)=>node.id==snapshot.selectedId)?snapshot.selectedId:(nodes.isEmpty?null:nodes.first.id);
     selectedIds..clear()..addAll(snapshot.selectedIds.where((id)=>nodes.any((node)=>node.id==id)));
     variables.replaceFromJson(snapshot.variables);
+    apiBindings..clear()..addAll(snapshot.apiBindings);
   });
   void _undo(){
     if(undoStack.isEmpty)return;
@@ -586,6 +592,50 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final n=_addModel(kind,definition?.defaultText??'عنصر جديد');
     if(kind=='spacer')n.height=18;
     setState(() { nodes.add(n); selectedId=n.id; });
+  }
+
+
+  Future<void> _manageApiBindings() async {
+    final name=TextEditingController(),url=TextEditingController(),headers=TextEditingController(text:'{}'),body=TextEditingController(),path=TextEditingController(text:r'$.data');
+    String method='GET';
+    String? targetVariable=variables.values.isEmpty?null:variables.values.first.name;
+    VisualApiBinding? editing;
+    String? errorText;
+    final result=await showDialog<VisualApiBinding>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      backgroundColor:panel,title:const Text('ربط البيانات وواجهات API'),
+      content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:540,maxHeight:620),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        const Text('أنشئ طلب REST واربط قيمة من استجابة JSON بمتغير. شغّل الإجراء من محرر الأحداث بإضافة asyncAction يحمل اسم الإجراء نفسه.'),
+        DropdownButtonFormField<String>(value:method,decoration:const InputDecoration(labelText:'طريقة HTTP'),items:[for(final item in VisualApiBinding.methods)DropdownMenuItem(value:item,child:Text(item))],onChanged:(value)=>setDialogState(()=>method=value??method)),
+        TextField(controller:name,decoration:const InputDecoration(labelText:'اسم الإجراء',hintText:'loadProfile')),
+        TextField(controller:url,keyboardType:TextInputType.url,decoration:const InputDecoration(labelText:'رابط API')),
+        TextField(controller:headers,maxLines:2,decoration:const InputDecoration(labelText:'Headers بصيغة JSON')),
+        TextField(controller:body,maxLines:3,decoration:const InputDecoration(labelText:'Body بصيغة JSON (اختياري)')),
+        TextField(controller:path,decoration:const InputDecoration(labelText:'مسار JSON',hintText:r'$.data.user.name')),
+        DropdownButtonFormField<String>(value:targetVariable,decoration:const InputDecoration(labelText:'المتغير المستهدف'),items:[for(final item in variables.values)DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>targetVariable=value)),
+        if(variables.values.isEmpty)const Text('أنشئ متغيراً أولاً من إدارة المتغيرات.'),
+        if(errorText!=null)Text(errorText!,style:const TextStyle(color:Colors.orangeAccent)),
+        const Divider(),
+        for(final item in apiBindings)ListTile(dense:true,title:Text('${item.name} · ${item.method}'),subtitle:Text('${item.url}\n${item.responsePath} → ${item.targetVariable}'),trailing:Wrap(children:[
+          IconButton(tooltip:'تعديل ${item.name}',onPressed:(){editing=item;name.text=item.name;url.text=item.url;method=item.method;headers.text=jsonEncode(item.headers);body.text=item.body;path.text=item.responsePath;targetVariable=item.targetVariable;setDialogState((){});},icon:const Icon(Icons.edit_outlined)),
+          IconButton(tooltip:'حذف ${item.name}',onPressed:(){_snapshot();setState(()=>apiBindings.removeWhere((entry)=>entry.name==item.name));setDialogState((){});},icon:const Icon(Icons.delete_outline)),
+        ])),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق')),FilledButton(onPressed:variables.values.isEmpty?null:(){
+        try{
+          final decoded=jsonDecode(headers.text);
+          if(decoded is! Map||decoded.keys.any((key)=>key is! String)||decoded.values.any((value)=>value is! String))throw const FormatException('Headers يجب أن تكون كائن JSON من نصوص.');
+          final binding=VisualApiBinding(name:name.text.trim(),method:method,url:url.text.trim(),headers:Map<String,String>.from(decoded),body:body.text.trim(),responsePath:path.text.trim(),targetVariable:targetVariable??'');
+          final issue=binding.validate(variableNames:variables.values.map((item)=>item.name).toSet());
+          if(issue!=null){setDialogState(()=>errorText=issue);return;}
+          if(apiBindings.any((item)=>item.name.toLowerCase()==binding.name.toLowerCase()&&item.name!=editing?.name)){setDialogState(()=>errorText='اسم الإجراء مستخدم بالفعل.');return;}
+          Navigator.pop(dialogContext,binding);
+        }catch(error){setDialogState(()=>errorText=error.toString());}
+      },child:Text(editing==null?'حفظ الربط':'حفظ التعديل'))],
+    )));
+    name.dispose();url.dispose();headers.dispose();body.dispose();path.dispose();
+    if(!mounted||result==null)return;
+    _snapshot();
+    setState(() { apiBindings.removeWhere((item)=>item.name.toLowerCase()==result.name.toLowerCase()); apiBindings.add(result); });
   }
 
   Future<void> _openTextToUiGenerator() async {
@@ -1784,6 +1834,7 @@ class MainActivity : ComponentActivity() {
     DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue 3')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Jetpack Compose'))],onChanged:(v)=>setState(()=>target=v??target)),
     IconButton(key:const ValueKey('visual_text_to_ui_open'),tooltip:'إنشاء واجهة من وصف نصي',onPressed:_openTextToUiGenerator,icon:const Icon(Icons.auto_awesome_outlined,color:cyan)),
     IconButton(tooltip:'إدارة متغيرات التطبيق',onPressed:_manageVariables,icon:const Icon(Icons.data_object,color:cyan)),
+     IconButton(key:const ValueKey('visual_api_bindings_open'),tooltip:'ربط البيانات وواجهات API',onPressed:_manageApiBindings,icon:const Icon(Icons.cloud_sync_outlined,color:cyan)),
     IconButton(tooltip:'استيراد صورة / لقطة شاشة',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
     IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
     IconButton(tooltip:'تكرار العنصر المحدد',onPressed:selectedId==null?null:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,color:cyan)),
@@ -2146,6 +2197,7 @@ class MainActivity : ComponentActivity() {
       'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList()}).toList(),
       'nodes':nodes.map((n)=>n.toJson()).toList(),
       'variables':variables.toJson(),
+      'apiBindings':apiBindings.map((binding)=>binding.toJson()).toList(),
     }));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ التصميم محلياً على الجهاز.')));
   }
@@ -2163,6 +2215,7 @@ class MainActivity : ComponentActivity() {
       setState((){
         _propertyFieldRevision++;
         variables.replaceFromJson(data['variables']);
+        apiBindings..clear()..addAll(VisualApiBinding.decodeList(data['apiBindings']));
         pages..clear()..addAll(savedPages);
         if(pages.isEmpty)pages.add(_BuilderPage(1,data['title']?.toString()??'شاشتي الجديدة',saved));
         activePageId=(data['activePageId'] as num?)?.toInt()??pages.first.id;
