@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart' as http_testing;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -76,49 +78,21 @@ void main() {
   });
 
   group('VisualApiClient', () {
-    late HttpServer server;
-    late String endpoint;
-    late String receivedMethod;
-    late String receivedBody;
-    late String receivedHeader;
-
-    setUp(() async {
-      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      endpoint = 'http://127.0.0.1:${server.port}';
-      receivedMethod = '';
-      receivedBody = '';
-      receivedHeader = '';
-      server.listen((request) async {
-        receivedMethod = request.method;
-        receivedHeader = request.headers.value('x-client-tag') ?? '';
-        final requestBytes = await request.fold<List<int>>(<int>[], (all, chunk) => all..addAll(chunk));
-        receivedBody = utf8.decode(requestBytes);
-        request.response.headers.contentType = ContentType.json;
-        if (request.uri.path == '/error') {
-          request.response.statusCode = HttpStatus.badRequest;
-          request.response.write(jsonEncode({'error': 'invalid'}));
-        } else {
-          request.response.write(jsonEncode({
-            'data': {
-              'user': {'name': 'سارة', 'active': true},
-              'items': [{'count': 12}],
-            },
-          }));
-        }
-        await request.response.close();
-      });
-    });
-
-    tearDown(() async {
-      await server.close(force: true);
-    });
-
     test('executes GET and extracts Arabic string response', () async {
-      final result = await const VisualApiClient().execute(
+      var receivedMethod = '';
+      final client = http_testing.MockClient((request) async {
+        receivedMethod = request.method;
+        return http.Response(
+          jsonEncode({'data': {'user': {'name': 'سارة'}}}),
+          HttpStatus.ok,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      addTearDown(client.close);
+      final result = await VisualApiClient(client: client).execute(
         VisualApiBinding(
-          name: 'loadName', method: 'GET',
-          url: '$endpoint/profile', responsePath: r'$.data.user.name',
-          targetVariable: 'name',
+          name: 'loadName', method: 'GET', url: 'https://api.example.com/profile',
+          responsePath: r'$.data.user.name', targetVariable: 'name',
         ),
         targetType: VisualVariableType.string,
         variableNames: {'name'},
@@ -128,9 +102,23 @@ void main() {
     });
 
     test('executes POST with JSON body and headers and converts integer', () async {
-      final result = await const VisualApiClient().execute(
+      var receivedMethod = '';
+      var receivedHeader = '';
+      var receivedBody = '';
+      final client = http_testing.MockClient((request) async {
+        receivedMethod = request.method;
+        receivedHeader = request.headers['X-Client-Tag'] ?? '';
+        receivedBody = request.body;
+        return http.Response(
+          jsonEncode({'data': {'items': [{'count': 12}]}}),
+          HttpStatus.ok,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      addTearDown(client.close);
+      final result = await VisualApiClient(client: client).execute(
         VisualApiBinding(
-          name: 'createItem', method: 'POST', url: '$endpoint/items',
+          name: 'createItem', method: 'POST', url: 'https://api.example.com/items',
           headers: const {'X-Client-Tag': 'bisho-test'},
           body: jsonEncode({'title': 'اختبار'}),
           responsePath: r'$.data.items[0].count', targetVariable: 'count',
@@ -145,9 +133,15 @@ void main() {
     });
 
     test('converts boolean response values', () async {
-      final result = await const VisualApiClient().execute(
-        VisualApiBinding(
-          name: 'loadActive', method: 'GET', url: '$endpoint/profile',
+      final client = http_testing.MockClient((request) async => http.Response(
+        jsonEncode({'data': {'user': {'active': true}}}),
+        HttpStatus.ok,
+        headers: {'content-type': 'application/json'},
+      ));
+      addTearDown(client.close);
+      final result = await VisualApiClient(client: client).execute(
+        const VisualApiBinding(
+          name: 'loadActive', method: 'GET', url: 'https://api.example.com/profile',
           responsePath: r'$.data.user.active', targetVariable: 'active',
         ),
         targetType: VisualVariableType.boolean,
@@ -157,10 +151,17 @@ void main() {
     });
 
     test('reports non-success HTTP responses and missing paths', () async {
+      final client = http_testing.MockClient((request) async {
+        if (request.url.path == '/error') {
+          return http.Response('{"error":"invalid"}', HttpStatus.badRequest);
+        }
+        return http.Response('{"data":{}}', HttpStatus.ok);
+      });
+      addTearDown(client.close);
       await expectLater(
-        const VisualApiClient().execute(
-          VisualApiBinding(
-            name: 'badRequest', method: 'GET', url: '$endpoint/error',
+        VisualApiClient(client: client).execute(
+          const VisualApiBinding(
+            name: 'badRequest', method: 'GET', url: 'https://api.example.com/error',
             responsePath: r'$.data', targetVariable: 'result',
           ),
           targetType: VisualVariableType.string,
@@ -169,9 +170,9 @@ void main() {
         throwsA(isA<HttpException>()),
       );
       await expectLater(
-        const VisualApiClient().execute(
-          VisualApiBinding(
-            name: 'missingPath', method: 'GET', url: '$endpoint/profile',
+        VisualApiClient(client: client).execute(
+          const VisualApiBinding(
+            name: 'missingPath', method: 'GET', url: 'https://api.example.com/profile',
             responsePath: r'$.data.unknown', targetVariable: 'result',
           ),
           targetType: VisualVariableType.string,
@@ -181,11 +182,17 @@ void main() {
       );
     });
 
-    test('rejects unknown or incompatible target variables before network access', () async {
+    test('rejects unknown target variables before making a request', () async {
+      var requestCount = 0;
+      final client = http_testing.MockClient((request) async {
+        requestCount++;
+        return http.Response('{}', HttpStatus.ok);
+      });
+      addTearDown(client.close);
       await expectLater(
-        const VisualApiClient().execute(
-          VisualApiBinding(
-            name: 'missingTarget', method: 'GET', url: '$endpoint/profile',
+        VisualApiClient(client: client).execute(
+          const VisualApiBinding(
+            name: 'missingTarget', method: 'GET', url: 'https://api.example.com/profile',
             responsePath: r'$.data.user.name', targetVariable: 'missing',
           ),
           targetType: VisualVariableType.string,
@@ -193,6 +200,7 @@ void main() {
         ),
         throwsA(isA<FormatException>()),
       );
+      expect(requestCount, 0);
     });
   });
 
