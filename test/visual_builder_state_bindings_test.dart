@@ -89,7 +89,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_variable_create')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('visual-variable-headline')), 'مرحبا');
-    tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const ValueKey('visual_variable_name')), 'showTitle');
@@ -100,7 +100,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_variable_create')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('visual-variable-showTitle')), 'true');
-    tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const ValueKey('visual_variable_name')), 'counter');
