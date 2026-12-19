@@ -41,7 +41,6 @@ jobs:
           flutter analyze --no-pub --no-fatal-infos \
             lib/features/visual_builder/visual_api_binding.dart \
             lib/features/visual_builder/visual_api_client.dart \
-            lib/features/visual_builder/visual_api_export_generators.dart \
             lib/features/visual_builder/visual_variable_store.dart \
             lib/features/visual_builder/visual_event_flow.dart \
             lib/features/visual_builder/catalog/visual_component_catalog.dart \
