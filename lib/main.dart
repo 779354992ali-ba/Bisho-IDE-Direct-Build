@@ -8077,13 +8077,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (generatedTabs.isEmpty || generatedEntryUri == null) {
         throw StateError('لم يتم إنشاء ملف نقطة تشغيل المشروع.');
       }
-      if (projectUri == null || projectUri!.isEmpty) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('bisho_project_uri', root.uri);
-        await prefs.setString('bisho_project_name', folderName);
-        projectUri = root.uri;
-        projectName = folderName;
-      }
+      final projectPrefs = await SharedPreferences.getInstance();
+      await projectPrefs.setString('bisho_project_uri', root.uri);
+      await projectPrefs.setString('bisho_project_name', folderName);
+      projectUri = root.uri;
+      projectName = folderName;
+
       setState(() {
         tabs.addAll(generatedTabs);
         tabsAdded = true;
@@ -8096,6 +8095,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         status = 'تم إنشاء مشروع ${generated.language} داخل $folderName — ${generatedTabs.length} ملف';
       });
       await saveTabStateSilently();
+      final savedTabsJson = projectPrefs.getString('bisho_tabs');
+      final savedTabs = savedTabsJson == null
+          ? const <dynamic>[]
+          : jsonDecode(savedTabsJson) as List<dynamic>;
+      final entryRestored = savedTabs.any((item) =>
+          item is Map &&
+          item['fileUri'] == generatedEntryUri &&
+          item['code'] == generated.source);
+      if (!entryRestored ||
+          projectPrefs.getString('bisho_project_uri') != root.uri) {
+        throw StateError('تعذر التحقق من حفظ نقطة الدخول ومسار المشروع للاستعادة.');
+      }
       if (mounted) _openEditorFullScreen();
     } catch (error) {
       if (!tabsAdded) {
