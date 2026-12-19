@@ -644,7 +644,32 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             output.writeln('}');
             break;
           case 'let':
-            if(step.variable!=null&&RegExp(r'^[A-Za-z_][A-Za-z0-9_]*
+            if(step.variable!=null)output.writeln('dynamic ${step.variable} = ${_flutterFlowValue(step.value)};');
+            break;
+          case 'for':
+            if(step.variable!=null){
+              final name=step.variable!;
+              final comparison=step.increment>0?'<':'>';
+              output.writeln('for (var $name = ${step.start}; $name $comparison ${step.end}; $name += ${step.increment}) {');
+              output.write(compile(step.thenSteps));
+              output.writeln('}');
+            }
+            break;
+          case 'while':
+            output.writeln('while (${_flutterFlowCondition(step)}) {');
+            output.write(compile(step.thenSteps));
+            output.writeln('}');
+            break;
+          case 'forEach':
+            if(step.source!=null&&step.itemVariable!=null){
+              output.writeln("for (final ${step.itemVariable} in (visualState['${step.source}'] as List)) {");
+              output.write(compile(step.thenSteps));
+              output.writeln('}');
+            }
+            break;
+          case 'navigate':
+            if(pages.any((page)=>page.id==step.targetPageId))output.writeln('Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${step.targetPageId}()));');
+            break;
         }
       }
       return output.toString();
