@@ -311,7 +311,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'card':return "      Card(color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t'))),";
       case 'icon':return "      Icon(Icons.${_flutterIconName(n.text)}, color: Color($c), size: $sz),";
-      case 'outlined_button':return "      Padding(padding: EdgeInsets.all($p), child: OutlinedButton(onPressed: ${n.actionTargetPageId==null?'() {}':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()))'}, style: OutlinedButton.styleFrom(foregroundColor: Color($c), side: BorderSide(color: Color($b)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t'))),";
+      case 'outlined_button':final mutation=_flutterMutation(n);final navigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';return "      Padding(padding: EdgeInsets.all($p), child: OutlinedButton(onPressed: () { ${mutation.isEmpty?'':'setState(() { '+mutation+' });'} $navigation }, style: OutlinedButton.styleFrom(foregroundColor: Color($c), side: BorderSide(color: Color($b)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue))),";
       case 'text_area':return "      Padding(padding: EdgeInsets.all($p), child: TextField(maxLines: 4, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'search':return "      Padding(padding: EdgeInsets.all($p), child: SearchBar(hintText: '$t', leading: const Icon(Icons.search))),";
       case 'checkbox':return "      CheckboxListTile(value: ${n.checked}, onChanged: null, title: Text('$t'), contentPadding: EdgeInsets.zero),";
@@ -351,25 +351,25 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final hasState=variables.length>0;
     final initialState=variables.values.map((variable){
       final value=switch(variable.type){
-        VisualVariableType.string=>"'\u0024{_dEsc(variable.value.toString())}'",
+        VisualVariableType.string=>"'${_dEsc(variable.value.toString())}'",
         VisualVariableType.integer=>variable.value.toString(),
         VisualVariableType.boolean=>variable.value.toString(),
       };
-      return "'\u0024{variable.name}': \u0024value";
+      return "'${variable.name}': $value";
     }).join(',');
     final screenCode=all.map((page){
       final body=page.nodes.map((n){
-        final content="Padding(padding: EdgeInsets.symmetric(vertical: \u0024{n.spacing}), child: Align(alignment: \u0024{_flutterAlignment(n.alignment)}, child: SizedBox(width: \u0024{n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, child: \u0024{_flutterNode(n)})))";
-        final visible=n.visibilityBinding!=null&&variables.booleanValue(n.visibilityBinding!)!=null?"Visibility(visible: visualState['\u0024{n.visibilityBinding}'] == true, child: \u0024content)":content;
-        return '      \u0024visible,';
-      }).join('\\n');
+        final content="Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, child: ${_flutterNode(n)})))";
+        final visible=n.visibilityBinding!=null&&variables.booleanValue(n.visibilityBinding!)!=null?"Visibility(visible: visualState['${n.visibilityBinding}'] == true, child: $content)":content;
+        return '      $visible,';
+      }).join('\n');
       final title=_dEsc(page.title);
       if(hasState){
-        return '''class VisualScreen\u0024{page.id} extends StatefulWidget {
-  const VisualScreen\u0024{page.id}({super.key});
-  @override State<VisualScreen\u0024{page.id}> createState() => _VisualScreen\u0024{page.id}State();
+        return '''class VisualScreen${page.id} extends StatefulWidget {
+  const VisualScreen${page.id}({super.key});
+  @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
 }
-class _VisualScreen\u0024{page.id}State extends State<VisualScreen\u0024{page.id}> {
+class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
   @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('$title')),
     body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -378,8 +378,8 @@ $body
   ));
 }''';
       }
-      return '''class VisualScreen\u0024{page.id} extends StatelessWidget {
-  const VisualScreen\u0024{page.id}({super.key});
+      return '''class VisualScreen${page.id} extends StatelessWidget {
+  const VisualScreen${page.id}({super.key});
   @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('$title')),
     body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -387,21 +387,21 @@ $body
     ])))),
   ));
 }''';
-    }).join('\\n\\n');
+    }).join('\n\n');
     return '''
 import 'dart:convert';
 import 'package:flutter/material.dart';
-\u0024{hasState?'final Map<String, dynamic> visualState = <String, dynamic>{\u0024initialState};':''}
+${hasState?'final Map<String, dynamic> visualState = <String, dynamic>{$initialState};':''}
 void main() => runApp(const VisualApp());
 class VisualApp extends StatelessWidget {
   const VisualApp({super.key});
   @override Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF2563EB), fontFamily: 'Cairo'),
-    home: const VisualScreen\u0024{all.first.id}(),
+    home: const VisualScreen${all.first.id}(),
   );
 }
-\u0024screenCode
+$screenCode
 ''';
   }
   String _webNode(_Node n,{List<_BuilderPage>? exportPages}){
