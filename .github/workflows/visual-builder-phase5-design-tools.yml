@@ -1,0 +1,42 @@
+name: Visual Builder Phase 5 Design Tools
+
+on:
+  push:
+    branches:
+      - feat/visual-builder-phase5-design-tools-final
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-builder-phase5-design-tools-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual-builder-phase5:
+    name: Analyze and test Visual Designer design tools
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5.1.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Verify tested revision
+        run: git rev-parse HEAD
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Visual Designer
+        run: flutter analyze --no-pub --no-fatal-infos lib/features/visual_builder test/visual_builder_design_tools_test.dart
+
+      - name: Run complete Visual Builder regression suite
+        run: flutter test --no-pub test/visual_builder_catalog_templates_test.dart test/visual_builder_data_api_test.dart test/visual_builder_design_tools_test.dart test/visual_builder_event_flow_test.dart test/visual_builder_event_flow_widget_test.dart test/visual_builder_final_export_test.dart test/visual_builder_multi_screen_test.dart test/visual_builder_state_bindings_test.dart test/visual_builder_text_to_ui_test.dart
