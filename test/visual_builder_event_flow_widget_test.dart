@@ -36,10 +36,13 @@ void main() {
     await tester.tap(find.text('إضافة إجراء'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('visual_flow_step_value')), 'Ready');
-    await tester.tap(find.text('إضافة').last);
+    await tester.tap(find.widgetWithText(FilledButton, 'إضافة'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('حفظ التدفق'));
+    expect(find.text('إضافة إلى الحدث'), findsNothing);
+    expect(find.text('إضافة إجراء'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ التدفق'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('محرر تدفق أحداث:'), findsNothing);
 
     await tester.tap(find.byTooltip('حفظ التصميم'));
     await tester.pumpAndSettle();
@@ -92,10 +95,13 @@ void main() {
     await tester.tap(find.text('إضافة إجراء'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('visual_flow_step_value')), 'Again');
-    await tester.tap(find.text('إضافة').last);
+    await tester.tap(find.widgetWithText(FilledButton, 'إضافة'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('حفظ التدفق'));
+    expect(find.text('إضافة إلى الحدث'), findsNothing);
+    expect(find.text('إضافة إجراء'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ التدفق'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('محرر تدفق أحداث:'), findsNothing);
 
     await tester.tap(find.byTooltip('تراجع'));
     await tester.pumpAndSettle();
