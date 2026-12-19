@@ -392,7 +392,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             'operator':conditionMode,
             'conditions':conditionMode=='not'
               ?[leaf(selectedVariable!,operator,expectedText)]
-              :[leaf(selectedVariable!,operator,expectedText),leaf(secondVariable??selectedVariable!,secondOperator,secondExpectedText)]
+              :[leaf(selectedVariable!,operator,expectedText),leaf(secondVariable??selectedVariable,secondOperator,secondExpectedText)]
           };
           final step=VisualFlowStep.fromJson({
             'type':type,
