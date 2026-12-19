@@ -204,6 +204,40 @@ void main() {
     });
   });
 
+
+  test('all non-Flutter export targets receive native REST clients', () {
+    const binding = VisualApiBinding(
+      name: 'loadProfile',
+      method: 'POST',
+      url: 'https://api.example.com/profile',
+      headers: {'X-App': 'Bisho'},
+      body: '{"active":true}',
+      responsePath: r'$.data.users[0].active',
+      targetVariable: 'isActive',
+    );
+    final types = {'isActive': VisualVariableType.boolean};
+
+    final javascript = VisualApiClient.generateJavaScriptSource([binding], types);
+    expect(javascript, contains('export async function runVisualApi'));
+    expect(javascript, contains('AbortController'));
+    expect(javascript, contains('X-App'));
+    expect(javascript, contains('isActive'));
+    expect(javascript, contains('1048576'));
+
+    final swift = VisualApiClient.generateSwiftSource([binding], types);
+    expect(swift, contains('URLSession.shared.data(for: request)'));
+    expect(swift, contains('VisualApiClient'));
+    expect(swift, contains('isActive'));
+    expect(swift, contains('CFBooleanGetTypeID'));
+
+    final kotlin = VisualApiClient.generateKotlinSource([binding], types);
+    expect(kotlin, contains('HttpURLConnection'));
+    expect(kotlin, contains('withContext(Dispatchers.IO)'));
+    expect(kotlin, contains('isActive'));
+    expect(kotlin, contains('1_048_576'));
+    expect(kotlin, contains('X-App'));
+  });
+
   test('Flutter API source generator emits typed handlers and safe bounds', () {
     const binding = VisualApiBinding(
       name: 'loadProfile', method: 'GET',
