@@ -2081,7 +2081,7 @@ class MainActivity : ComponentActivity() {
     final kind=condition['kind']?.toString()??'';
     if(kind=='literal')return condition['value']==true;
     if(kind=='expression') {
-      final value=_previewExpressionValue(condition['expression']?.toString()??'');
+      final value=_previewExpressionValue(condition['value']?.toString()??'');
       return value==true||value?.toString().toLowerCase()=='true';
     }
     if(kind=='compare') {
@@ -2096,15 +2096,20 @@ class MainActivity : ComponentActivity() {
       switch(op){case '==':return left==right;case '!=':return left!=right;default:return false;}
     }
     if(kind=='logical') {
-      final left=_previewConditionValue(condition['left']);
-      final right=_previewConditionValue(condition['right']);
+      final leftValue=_previewExpressionValue(condition['left']?.toString()??'');
+      final rightValue=_previewExpressionValue(condition['right']?.toString()??'');
+      final left=leftValue==true||leftValue?.toString().toLowerCase()=='true';
+      final right=rightValue==true||rightValue?.toString().toLowerCase()=='true';
       return condition['operator']=='||'?left||right:left&&right;
     }
     return false;
   }
 
   Future<void> _runPreviewEvents(_Node node,String eventName) async {
-    final blocks=List<Map<String,dynamic>>.from(_eventBlocks(node,eventName));
+    await _runPreviewEventBlocks(List<Map<String,dynamic>>.from(_eventBlocks(node,eventName)));
+  }
+
+  Future<void> _runPreviewEventBlocks(List<Map<String,dynamic>> blocks) async {
     for(final block in blocks) {
       if(!mounted)return;
       final type=block['type']?.toString()??'';
@@ -2172,16 +2177,8 @@ class MainActivity : ComponentActivity() {
               }
             }
           }
-          for(final nested in selected.whereType<Map>()) {
-            final nestedBlock=Map<String,dynamic>.from(nested);
-            final nestedType=nestedBlock['type']?.toString()??'';
-            final nestedInputs=Map<String,dynamic>.from((nestedBlock['inputs'] as Map?)??const {});
-            if(nestedType=='showMessage')ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(nestedInputs['message']?.toString()??'')));
-            if(nestedType=='setVariable') {
-              final name=nestedInputs['name']?.toString()??'';
-              if(_isValidVisualIdentifier(name))setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[name]=_previewExpressionValue(nestedInputs['expression']?.toString()??''));
-            }
-          }
+          final nestedBlocks=selected.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+          await _runPreviewEventBlocks(nestedBlocks);
           break;
       }
     }
