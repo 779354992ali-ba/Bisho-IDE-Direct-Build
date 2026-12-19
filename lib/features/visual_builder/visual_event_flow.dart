@@ -279,8 +279,9 @@ class VisualFlowEngine {
             if(iterations==100)errors.add('While loop reached iteration limit');
             break;
           case 'forEach':
-            final source=state[step.source];
-            if(source is! List){errors.add('ForEach source must be a list: ${step.source}');break;}
+            final rawSource=state[step.source];
+            final source=rawSource is List?rawSource:rawSource is String?rawSource.split(',').map((e)=>e.trim()).toList():null;
+            if(source==null){errors.add('ForEach source must be a list or comma-separated string: ${step.source}');break;}
             final key=step.itemVariable!,had=locals.containsKey(key),previous=locals[key];
             for(final item in source.take(100)){if(truncated)break;locals[key]=item;run(step.thenSteps,depth+1);}
             if(had)locals[key]=previous;else locals.remove(key);
