@@ -1384,26 +1384,83 @@ class MainActivity : ComponentActivity() {
     4=>'Sources/VisualApp/Resources/Cairo.ttf',
     _=>'app/src/main/res/font/cairo.ttf',
   };
-  Future<void> _export() async {
-    final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
-    final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
-    final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
-    final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
-    final files=_projectFiles();
-    final binaryFiles=<String,Uint8List>{
-      _exportedFontPath:fontBytes,
-      'LICENSES/Cairo-OFL.txt':licenseBytes,
+  List<String> _exportArtifactIssues(Map<String,String> files,Map<String,Uint8List> binaryFiles) {
+    final issues=<String>[];
+    final requiredFiles=switch(target){
+      0=>const ['pubspec.yaml','lib/main.dart'],
+      1=>const ['index.html'],
+      2=>const ['package.json','index.html','src/main.jsx','src/App.jsx','vite.config.js'],
+      3=>const ['package.json','index.html','src/main.js','src/App.vue','vite.config.js'],
+      4=>const ['Package.swift','Sources/VisualApp/VisualScreen.swift'],
+      _=>const ['settings.gradle.kts','build.gradle.kts','app/build.gradle.kts','app/src/main/AndroidManifest.xml','app/src/main/java/com/example/visualapp/MainActivity.kt','app/src/main/java/com/example/visualapp/VisualScreen.kt'],
     };
-    final result=VisualBuilderExport(
-      fileName:fileName,
-      language:language,
-      source:files[fileName]??_generate(),
-      files:files,
-      binaryFiles:binaryFiles,
-    );
-    final callback=widget.onExport;
-    if(callback!=null){callback(result);return;}
-    if(mounted)Navigator.of(context).pop(result);
+    for(final path in [...files.keys,...binaryFiles.keys]){
+      final parts=path.split('/');
+      if(path.trim().isEmpty||path.startsWith('/')||parts.any((part)=>part.isEmpty||part=='.'||part=='..')){
+        issues.add('مسار ملف غير آمن أو غير صالح: $path');
+      }
+      if(files.containsKey(path)&&binaryFiles.containsKey(path)){
+        issues.add('يوجد تعارض بين ملف نصي وثنائي: $path');
+      }
+    }
+    for(final path in requiredFiles){
+      if(!files.containsKey(path)||files[path]!.trim().isEmpty){
+        issues.add('ملف أساسي مفقود أو فارغ: $path');
+      }
+    }
+    if(!files.containsKey(fileName)||files[fileName]!.trim().isEmpty){
+      issues.add('ملف نقطة الدخول غير موجود: $fileName');
+    }
+    final font=binaryFiles[_exportedFontPath];
+    if(font==null||font.length<4){
+      issues.add('ملف خط Cairo غير موجود أو تالف.');
+    }else{
+      final signature=font.sublist(0,4);
+      final validFont=signature[0]==0&&signature[1]==1&&signature[2]==0&&signature[3]==0||
+        String.fromCharCodes(signature)=='OTTO'||
+        String.fromCharCodes(signature)=='true';
+      if(!validFont)issues.add('ترويسة ملف خط Cairo غير صالحة.');
+    }
+    if(!binaryFiles.containsKey('LICENSES/Cairo-OFL.txt')||binaryFiles['LICENSES/Cairo-OFL.txt']!.isEmpty){
+      issues.add('ملف ترخيص خط Cairo مفقود.');
+    }
+    return issues;
+  }
+
+  Future<void> _export() async {
+    try{
+      final designIssues=_designIssues();
+      if(designIssues.isNotEmpty){
+        await _showDesignReport();
+        return;
+      }
+      final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
+      final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
+      final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
+      final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
+      final files=_projectFiles();
+      final binaryFiles=<String,Uint8List>{
+        _exportedFontPath:fontBytes,
+        'LICENSES/Cairo-OFL.txt':licenseBytes,
+      };
+      final issues=_exportArtifactIssues(files,binaryFiles);
+      if(issues.isNotEmpty){
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('أوقف التصدير: ${issues.join(' • ')}')));
+        return;
+      }
+      final result=VisualBuilderExport(
+        fileName:fileName,
+        language:language,
+        source:files[fileName]!,
+        files:Map<String,String>.unmodifiable(files),
+        binaryFiles:Map<String,Uint8List>.unmodifiable(binaryFiles),
+      );
+      final callback=widget.onExport;
+      if(callback!=null){callback(result);return;}
+      if(mounted)Navigator.of(context).pop(result);
+    }catch(error){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر توليد المشروع بأمان: $error')));
+    }
   }
 
   Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:Material(color:Colors.transparent,child:child));
