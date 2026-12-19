@@ -182,7 +182,7 @@ class VisualApiClient {
     return '''
 const VISUAL_API_BINDINGS = ${jsonEncode(config)};
 function visualApiPath(source, path) {
-  const parts = path.trim().replace(/^\\\$\\.?/, '').replace(/\\[(\\d+)\\]/g, '.$1').split('.').filter(Boolean);
+  const parts = path.trim().replace(/^\\\$\\.?/, '').replace(/\\[(\\d+)\\]/g, '.\$1').split('.').filter(Boolean);
   return parts.reduce((value, key) => value == null ? undefined : value[key], source);
 }
 export async function runVisualApi(actionName, state = {}) {
