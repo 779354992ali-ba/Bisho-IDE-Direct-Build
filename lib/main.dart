@@ -7958,6 +7958,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final files = generated.files.isEmpty
         ? <String, String>{generated.fileName: generated.source}
         : generated.files;
+    if (generated.fileName.trim().isEmpty ||
+        generated.source.trim().isEmpty ||
+        files[generated.fileName] != generated.source) {
+      showMessage('توقف التصدير: ملف نقطة الدخول غير موجود أو لا يطابق المصدر المولّد.');
+      return;
+    }
+    final exportedPaths = <String>{};
+    for (final path in <String>[...files.keys, ...generated.binaryFiles.keys]) {
+      final segments = path.split('/');
+      if (path.trim().isEmpty ||
+          path.startsWith('/') ||
+          segments.any((part) => part.isEmpty || part == '.' || part == '..') ||
+          !exportedPaths.add(path)) {
+        showMessage('توقف التصدير: مسار ملف غير صالح أو مكرر ($path).');
+        return;
+      }
+    }
+    if (files.keys.any(generated.binaryFiles.containsKey)) {
+      showMessage('توقف التصدير: يوجد تعارض بين الملفات النصية والثنائية.');
+      return;
+    }
     String? parentUri = projectUri;
     if (parentUri == null || parentUri.isEmpty) {
       final picked = await safFiles.pickProjectFolder();
@@ -7966,6 +7987,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
     final folderName = 'VisualApp_${DateTime.now().millisecondsSinceEpoch}';
     String? generatedRootUri;
+    String? generatedEntryUri;
     var tabsAdded = false;
     final generatedTabs = <EditorTab>[];
     try {
@@ -7997,13 +8019,22 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           }
         }
         final fileName = segments.last;
+        final textBytes = Uint8List.fromList(utf8.encode(entry.value));
         final document = await safFiles.saveFile(
           parentUri: targetParentUri,
           fileName: fileName,
           mimeType: _mimeType(fileName),
-          bytes: Uint8List.fromList(utf8.encode(entry.value)),
+          bytes: textBytes,
           overwrite: false,
         );
+        final savedTextBytes = await safFiles.readFile(document.uri);
+        if (savedTextBytes.length != textBytes.length ||
+            !Iterable<int>.generate(textBytes.length).every(
+              (index) => savedTextBytes[index] == textBytes[index],
+            )) {
+          throw StateError('فشل التحقق من الملف النصي بعد حفظه: ${entry.key}');
+        }
+        if (entry.key == generated.fileName) generatedEntryUri = document.uri;
         generatedTabs.add(createTab(
           fileName: fileName,
           language: _visualBuilderLanguageForPath(fileName, generated.language),
@@ -8028,28 +8059,35 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           }
         }
         final fileName = segments.last;
-        await safFiles.saveFile(
+        final document = await safFiles.saveFile(
           parentUri: targetParentUri,
           fileName: fileName,
           mimeType: fileName.toLowerCase().endsWith('.ttf') ? 'font/ttf' : _mimeType(fileName),
           bytes: entry.value,
           overwrite: false,
         );
+        final savedBinaryBytes = await safFiles.readFile(document.uri);
+        if (savedBinaryBytes.length != entry.value.length ||
+            !Iterable<int>.generate(entry.value.length).every(
+              (index) => savedBinaryBytes[index] == entry.value[index],
+            )) {
+          throw StateError('فشل التحقق من الملف الثنائي بعد حفظه: ${entry.key}');
+        }
       }
-      if (generatedTabs.isEmpty) {
-        throw StateError('لم يتم إنشاء أي ملف للمشروع.');
+      if (generatedTabs.isEmpty || generatedEntryUri == null) {
+        throw StateError('لم يتم إنشاء ملف نقطة تشغيل المشروع.');
       }
-      if (projectUri == null || projectUri!.isEmpty) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('bisho_project_uri', root.uri);
-        await prefs.setString('bisho_project_name', folderName);
-        projectUri = root.uri;
-        projectName = folderName;
-      }
+      final projectPrefs = await SharedPreferences.getInstance();
+      await projectPrefs.setString('bisho_project_uri', root.uri);
+      await projectPrefs.setString('bisho_project_name', folderName);
+      projectUri = root.uri;
+      projectName = folderName;
+
       setState(() {
         tabs.addAll(generatedTabs);
         tabsAdded = true;
-        activeIndex = tabs.length - 1;
+        activeIndex = tabs.indexWhere((tab) => tab.fileUri == generatedEntryUri);
+        if (activeIndex < 0) activeIndex = tabs.length - 1;
         _showEditorWorkspace = true;
         _bottomNavigationIndex = 1;
         _explorerVisibleCounts.clear();
@@ -8057,6 +8095,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         status = 'تم إنشاء مشروع ${generated.language} داخل $folderName — ${generatedTabs.length} ملف';
       });
       await saveTabStateSilently();
+      final savedTabsJson = projectPrefs.getString('bisho_tabs');
+      final savedTabs = savedTabsJson == null
+          ? const <dynamic>[]
+          : jsonDecode(savedTabsJson) as List<dynamic>;
+      final entryRestored = savedTabs.any((item) =>
+          item is Map &&
+          item['fileUri'] == generatedEntryUri &&
+          item['code'] == generated.source);
+      if (!entryRestored ||
+          projectPrefs.getString('bisho_project_uri') != root.uri) {
+        throw StateError('تعذر التحقق من حفظ نقطة الدخول ومسار المشروع للاستعادة.');
+      }
       if (mounted) _openEditorFullScreen();
     } catch (error) {
       if (!tabsAdded) {

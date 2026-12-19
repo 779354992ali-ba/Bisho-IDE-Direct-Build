@@ -1,0 +1,197 @@
+name: Visual Builder Phase 6 Final Export Tests
+# Full export validation runs after each phase-six branch update; APK packaging is intentionally excluded.
+
+on:
+  push:
+    branches:
+      - feat/visual-builder-phase6-final-export
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-builder-phase6-final-export-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-test-and-build:
+    name: Analyze, test and verify generated projects
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5.1.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Android platform and build tools
+        run: |
+          sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort | tail -n 1)"
+          test -n "$sdkmanager_path"
+          yes | "$sdkmanager_path" --licenses >/dev/null
+          "$sdkmanager_path" --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Verify tested revision
+        run: git rev-parse HEAD
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze final export integration and Visual Builder
+        run: |
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings \
+            lib/main.dart \
+            lib/features/visual_builder/visual_event_flow.dart \
+            lib/features/visual_builder/visual_variable_store.dart \
+            lib/features/visual_builder/catalog/visual_component_catalog.dart \
+            lib/features/visual_builder/catalog/visual_template_catalog.dart \
+            lib/features/visual_builder/visual_app_builder_screen.dart \
+            test/visual_builder_event_flow_test.dart \
+            test/visual_builder_event_flow_widget_test.dart \
+            test/visual_builder_state_bindings_test.dart \
+            test/visual_builder_catalog_templates_test.dart \
+            test/visual_builder_multi_screen_test.dart \
+            test/visual_builder_design_tools_test.dart \
+            test/visual_builder_final_export_test.dart
+
+      - name: Run complete Visual Builder Phase 2–6 test suite
+        run: |
+          flutter test --no-pub --reporter expanded \
+            test/visual_builder_event_flow_test.dart \
+            test/visual_builder_event_flow_widget_test.dart \
+            test/visual_builder_state_bindings_test.dart \
+            test/visual_builder_catalog_templates_test.dart \
+            test/visual_builder_multi_screen_test.dart \
+            test/visual_builder_design_tools_test.dart \
+            test/visual_builder_final_export_test.dart
+
+      - name: Build generated Flutter project for Web (no APK)
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_0
+        run: |
+          flutter pub get
+          flutter build web --release
+          test -s build/web/index.html
+          test -s build/web/main.dart.js
+
+      - name: Smoke-test generated Flutter Web runtime
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_0
+        run: |
+          python3 -m http.server 8765 --directory build/web >/tmp/bisho-flutter-web.log 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8765/ >/tmp/bisho-flutter-index.html; then break; fi
+            sleep 1
+          done
+          test -s /tmp/bisho-flutter-index.html
+          grep -q 'flutter_bootstrap.js' /tmp/bisho-flutter-index.html
+
+      - name: Validate and smoke-test generated standalone HTML project
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_1
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Check(HTMLParser):
+              pass
+          source = Path("index.html").read_text(encoding="utf-8")
+          parser = Check()
+          parser.feed(source)
+          parser.close()
+          assert "<html" in source.lower() and "<body" in source.lower()
+          assert Path("fonts/Cairo.ttf").is_file()
+          print("HTML parsed; bundled font exists.")
+          PY
+          python3 -m http.server 8766 >/tmp/bisho-html.log 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8766/index.html >/tmp/bisho-static-index.html; then break; fi
+            sleep 1
+          done
+          test -s /tmp/bisho-static-index.html
+          curl -fsS http://127.0.0.1:8766/fonts/Cairo.ttf -o /tmp/bisho-cairo.ttf
+          test -s /tmp/bisho-cairo.ttf
+
+      - name: Build generated React project
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_2
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Smoke-test generated React preview
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_2
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 >/tmp/bisho-react-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4173/ >/tmp/bisho-react-index.html; then break; fi
+            sleep 1
+          done
+          grep -q 'id="root"' /tmp/bisho-react-index.html
+
+      - name: Build generated Vue project
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_3
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Smoke-test generated Vue preview
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_3
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4174 >/tmp/bisho-vue-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4174/ >/tmp/bisho-vue-index.html; then break; fi
+            sleep 1
+          done
+          grep -q 'id="app"' /tmp/bisho-vue-index.html
+
+      - name: Compile generated Jetpack Compose Kotlin sources (no APK)
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_5
+        run: gradle --no-daemon :app:compileDebugKotlin
+
+      - name: Upload generated SwiftUI project fixture
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-builder-phase6-swiftui-project
+          path: .dart_tool/visual_builder_phase6_fixtures/target_4
+          if-no-files-found: error
+          retention-days: 2
+
+  build-generated-swiftui:
+    name: Build generated SwiftUI project
+    needs: analyze-test-and-build
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Download generated SwiftUI project
+        uses: actions/download-artifact@v4
+        with:
+          name: visual-builder-phase6-swiftui-project
+          path: generated-swiftui
+
+      - name: Build generated SwiftUI package
+        working-directory: generated-swiftui
+        run: swift build
