@@ -1,6 +1,27 @@
 /// Serializable, bounded visual event-flow model used by the Visual Builder.
 typedef VisualFlowNavigate = void Function(int pageId);
 
+class VisualFlowCondition {
+  const VisualFlowCondition({required this.operator, this.variable, this.expected, this.conditions = const []});
+  final String operator;
+  final String? variable;
+  final Object? expected;
+  final List<VisualFlowCondition> conditions;
+  static const leafOperators = <String>{'equals','notEquals','greaterThan','lessThan','isTrue','isFalse'};
+  static const groupOperators = <String>{'and','or','not'};
+  Map<String,Object?> toJson()=>{'operator':operator,if(variable!=null)'variable':variable,if(expected!=null)'expected':expected,if(conditions.isNotEmpty)'conditions':conditions.map((e)=>e.toJson()).toList()};
+  factory VisualFlowCondition.fromJson(Map<String,dynamic> json) {
+    final op=json['operator']?.toString()??'';
+    if(!leafOperators.contains(op)&&!groupOperators.contains(op)) throw FormatException('Unsupported condition operator: $op');
+    final raw=json['conditions'];
+    if(raw!=null&&raw is! List) throw const FormatException('Invalid condition children');
+    final children=(raw as List? ?? const []).map((e){if(e is! Map)throw const FormatException('Invalid condition child');return VisualFlowCondition.fromJson(Map<String,dynamic>.from(e));}).toList();
+    if(groupOperators.contains(op)&&(children.isEmpty||(op=='not'&&children.length!=1)))throw const FormatException('Invalid logical condition arity');
+    if(leafOperators.contains(op)&&(json['variable']?.toString().trim().isNotEmpty!=true))throw const FormatException('Condition variable is required');
+    return VisualFlowCondition(operator:op,variable:json['variable']?.toString(),expected:json['expected'],conditions:children);
+  }
+}
+
 class VisualFlowStep {
   const VisualFlowStep({
     required this.type,
@@ -8,6 +29,7 @@ class VisualFlowStep {
     this.value,
     this.operator = 'equals',
     this.expected,
+    this.condition,
     this.thenSteps = const [],
     this.elseSteps = const [],
     this.times = 1,
@@ -19,6 +41,7 @@ class VisualFlowStep {
   final Object? value;
   final String operator;
   final Object? expected;
+  final VisualFlowCondition? condition;
   final List<VisualFlowStep> thenSteps;
   final List<VisualFlowStep> elseSteps;
   final int times;
@@ -52,6 +75,11 @@ class VisualFlowStep {
     if (type == 'if' && !supportedOperators.contains(operator)) {
       throw FormatException('Unsupported visual flow operator: $operator');
     }
+    VisualFlowCondition? condition;
+    if(json['condition']!=null){
+      if(json['condition'] is! Map) throw const FormatException('Invalid condition');
+      condition=VisualFlowCondition.fromJson(Map<String,dynamic>.from(json['condition'] as Map));
+    }
     List<VisualFlowStep> readSteps(String key) {
       final raw = json[key];
       if (raw == null) return const [];
@@ -83,6 +111,7 @@ class VisualFlowStep {
       value: json['value'],
       operator: operator,
       expected: json['expected'],
+      condition: condition,
       thenSteps: readSteps('then'),
       elseSteps: readSteps('else'),
       times: times,
@@ -115,7 +144,30 @@ class VisualFlowEngine {
     var truncated = false;
     final errors = <String>[];
 
+    bool evaluate(VisualFlowCondition condition) {
+      if(condition.operator=='and'){
+        for(final child in condition.conditions){if(!evaluate(child))return false;}return true;
+      }
+      if(condition.operator=='or'){
+        for(final child in condition.conditions){if(evaluate(child))return true;}return false;
+      }
+      if(condition.operator=='not')return !evaluate(condition.conditions.single);
+      final key=condition.variable!;
+      if(!state.containsKey(key)){errors.add('Unknown variable: $key');return false;}
+      final actual=state[key],expected=condition.expected;
+      switch(condition.operator){
+        case 'equals':return actual==expected;
+        case 'notEquals':return actual!=expected;
+        case 'greaterThan':if(actual is num&&expected is num)return actual>expected;errors.add('greaterThan requires numeric values');return false;
+        case 'lessThan':if(actual is num&&expected is num)return actual<expected;errors.add('lessThan requires numeric values');return false;
+        case 'isTrue':return actual==true;
+        case 'isFalse':return actual==false;
+        default:errors.add('Unsupported condition operator');return false;
+      }
+    }
+
     bool matches(Object? actual, VisualFlowStep step) {
+      if(step.condition!=null)return evaluate(step.condition!);
       final key = step.variable!;
       if (!state.containsKey(key)) {
         errors.add('Unknown variable: $key');
