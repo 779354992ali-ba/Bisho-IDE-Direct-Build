@@ -7987,6 +7987,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
     final folderName = 'VisualApp_${DateTime.now().millisecondsSinceEpoch}';
     String? generatedRootUri;
+    String? generatedEntryUri;
     var tabsAdded = false;
     final generatedTabs = <EditorTab>[];
     try {
@@ -8033,6 +8034,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             )) {
           throw StateError('فشل التحقق من الملف النصي بعد حفظه: ${entry.key}');
         }
+        if (entry.key == generated.fileName) generatedEntryUri = document.uri;
         generatedTabs.add(createTab(
           fileName: fileName,
           language: _visualBuilderLanguageForPath(fileName, generated.language),
@@ -8072,8 +8074,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           throw StateError('فشل التحقق من الملف الثنائي بعد حفظه: ${entry.key}');
         }
       }
-      if (generatedTabs.isEmpty) {
-        throw StateError('لم يتم إنشاء أي ملف للمشروع.');
+      if (generatedTabs.isEmpty || generatedEntryUri == null) {
+        throw StateError('لم يتم إنشاء ملف نقطة تشغيل المشروع.');
       }
       if (projectUri == null || projectUri!.isEmpty) {
         final prefs = await SharedPreferences.getInstance();
@@ -8085,7 +8087,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       setState(() {
         tabs.addAll(generatedTabs);
         tabsAdded = true;
-        activeIndex = tabs.length - 1;
+        activeIndex = tabs.indexWhere((tab) => tab.fileUri == generatedEntryUri);
+        if (activeIndex < 0) activeIndex = tabs.length - 1;
         _showEditorWorkspace = true;
         _bottomNavigationIndex = 1;
         _explorerVisibleCounts.clear();
