@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bisho_myapp/features/visual_builder/visual_text_to_ui_generator.dart';
-import 'package:bisho_myapp/features/visual_builder/catalog/visual_component_catalog.dart';
+import 'package:bisho_ide/features/visual_builder/visual_text_to_ui_generator.dart';
+import 'package:bisho_ide/features/visual_builder/catalog/visual_component_catalog.dart';
 
 void main() {
   const generator = VisualTextToUiGenerator();
