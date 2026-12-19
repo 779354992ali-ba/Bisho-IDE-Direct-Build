@@ -321,7 +321,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             }else if(type=='repeat'){
               final count=int.tryParse(countController.text);final next=parse(nestedValue.text);
               if(count==null||count<0||count>100||next==null)return;
-              Navigator.pop(ctx,VisualLogicAction('repeat',count:count,actions:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(next))]));
+              Navigator.pop(ctx,VisualLogicAction('repeat',count:count,actions:[VisualLogicAction(variable?.type==VisualVariableType.integer?'increment':'set',variable:selectedVariable,value:VisualLogicValue.literal(next))]));
             }
           },child:const Text('إضافة')),
         ],
