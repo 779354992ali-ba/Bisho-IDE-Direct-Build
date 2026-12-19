@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
-void main() {
+void main() => registerVisualLogicEditorTests();
+
+void registerVisualLogicEditorTests() {
   testWidgets('selected button exposes the visual event-flow editor', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
