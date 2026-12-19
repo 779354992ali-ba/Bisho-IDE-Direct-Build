@@ -258,7 +258,7 @@ export async function runVisualApi(actionName, state = {}) {
     out.writeln('    switch config.type {');
     out.writeln('    case "integer": guard let number = value as? NSNumber else { throw URLError(.cannotParseResponse) }; state[config.target] = number.intValue');
     out.writeln('    case "boolean": guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { throw URLError(.cannotParseResponse) }; state[config.target] = number.boolValue');
-    out.writeln('    default: if let string = value as? String { state[config.target] = string } else { let encoded = try JSONSerialization.data(withJSONObject: value); state[config.target] = String(data: encoded, encoding: .utf8) ?? "" }');
+    out.writeln('    default: if let string = value as? String { state[config.target] = string } else { let encoded = try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]); state[config.target] = String(data: encoded, encoding: .utf8) ?? "" }');
     out.writeln('    }');
     out.writeln('  }');
     out.writeln('  private static func readPath(_ root: Any, _ path: String) -> Any? {');
@@ -310,7 +310,7 @@ export async function runVisualApi(actionName, state = {}) {
     out.writeln('      require(bytes.size <= 1_048_576) { "API response exceeds 1 MB" }');
     out.writeln('      val responseText = bytes.toString(Charsets.UTF_8)');
     out.writeln('      check(status in 200..299) { "HTTP \$status: \${responseText.take(240)}" }');
-    out.writeln('      var value: Any? = JSONObject(responseText)');
+    out.writeln('      var value: Any? = if (responseText.trimStart().startsWith("[")) JSONArray(responseText) else JSONObject(responseText)');
     out.writeln('      val path = config.path.trim().removePrefix("\$.").removePrefix("\\\$").replace("[", ".").replace("]", "").split(".").filter { it.isNotEmpty() }');
     out.writeln('      for (part in path) { value = when (val current = value) { is JSONObject -> current.opt(part).takeUnless { it == JSONObject.NULL }; is JSONArray -> current.opt(part.toIntOrNull() ?: -1).takeUnless { it == JSONObject.NULL }; else -> null } }');
     out.writeln('      require(value != null) { "Missing JSON path: \${config.path}" }');
