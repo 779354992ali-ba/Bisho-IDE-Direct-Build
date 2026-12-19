@@ -160,7 +160,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       _variableSelector('إظهار العنصر عندما تكون القيمة true',node.visibilityBinding,booleans,(value){_snapshot();setState(()=>node.visibilityBinding=value);},key:const ValueKey('visual_binding_visibility')),
       if(node.kind=='button'||node.kind=='outlined_button')...[
         _variableSelector('المتغير الذي يتغير عند الضغط',node.actionVariable,variables.values,(value){_snapshot();setState(()=>node.actionVariable=value);},key:const ValueKey('visual_binding_action')),
-        if(node.actionVariable!=null)TextFormField(initialValue:node.actionValue,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'القيمة الجديدة · اكتب toggle لعكس bool'),onChanged:(value)=>node.actionValue=value,onEditingComplete:()=>_snapshot()),
+        if(node.actionVariable!=null)TextFormField(key:const ValueKey('visual_binding_action_value'),initialValue:node.actionValue,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'القيمة الجديدة · اكتب toggle لعكس bool'),onChanged:(value)=>node.actionValue=value,onEditingComplete:()=>_snapshot()),
       ],
     ]);
   }
