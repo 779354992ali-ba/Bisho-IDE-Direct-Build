@@ -19,6 +19,11 @@ class VisualLogicValue {
     return VisualLogicValue.literal(source['value']);
   }
 
+  VisualLogicValue renameVariable(String oldName, String newName) =>
+      variable == oldName ? VisualLogicValue.variable(newName) : this;
+
+  bool references(String name) => variable == name;
+
   Map<String, Object?> toJson() => variable == null
       ? <String, Object?>{'value': value}
       : <String, Object?>{'variable': variable};
@@ -43,6 +48,11 @@ class VisualLogicCondition {
         ),
         right: VisualLogicValue.fromJson(source['right']),
       );
+
+  VisualLogicCondition renameVariable(String oldName, String newName) =>
+      VisualLogicCondition(left: left.renameVariable(oldName, newName), operator: operator, right: right.renameVariable(oldName, newName));
+
+  bool references(String name) => left.references(name) || right.references(name);
 
   Map<String, Object?> toJson() => {
         'left': left.toJson(),
@@ -82,6 +92,37 @@ class VisualLogicAction {
       ? source.whereType<Map>().map(VisualLogicAction.fromJson).toList()
       : const [];
 
+  VisualLogicAction renameVariable(String oldName, String newName) => VisualLogicAction(
+        type,
+        variable: variable == oldName ? newName : variable,
+        value: value?.renameVariable(oldName, newName),
+        targetPageId: targetPageId,
+        condition: condition?.renameVariable(oldName, newName),
+        thenActions: thenActions.map((a) => a.renameVariable(oldName, newName)).toList(),
+        elseActions: elseActions.map((a) => a.renameVariable(oldName, newName)).toList(),
+        actions: actions.map((a) => a.renameVariable(oldName, newName)).toList(),
+        count: count,
+      );
+
+  bool references(String name) =>
+      variable == name || value?.references(name) == true ||
+      condition?.references(name) == true ||
+      thenActions.any((a) => a.references(name)) ||
+      elseActions.any((a) => a.references(name)) ||
+      actions.any((a) => a.references(name));
+
+  VisualLogicAction withoutVariable(String name) => VisualLogicAction(
+        type,
+        variable: variable,
+        value: value,
+        targetPageId: targetPageId,
+        condition: condition,
+        thenActions: thenActions.where((a) => !a.references(name)).map((a) => a.withoutVariable(name)).toList(),
+        elseActions: elseActions.where((a) => !a.references(name)).map((a) => a.withoutVariable(name)).toList(),
+        actions: actions.where((a) => !a.references(name)).map((a) => a.withoutVariable(name)).toList(),
+        count: count,
+      );
+
   Map<String, Object?> toJson() => {
         'type': type,
         if (variable != null) 'variable': variable,
@@ -101,6 +142,13 @@ class VisualLogicProgram {
 
   factory VisualLogicProgram.fromJson(Object? source) => VisualLogicProgram(
         actions: VisualLogicAction._actions(source is Map ? source['actions'] : source),
+      );
+
+  VisualLogicProgram renameVariable(String oldName, String newName) =>
+      VisualLogicProgram(actions: actions.map((a) => a.renameVariable(oldName, newName)).toList());
+
+  VisualLogicProgram withoutVariable(String name) => VisualLogicProgram(
+        actions: actions.where((a) => !a.references(name)).map((a) => a.withoutVariable(name)).toList(),
       );
 
   Map<String, Object?> toJson() => {
