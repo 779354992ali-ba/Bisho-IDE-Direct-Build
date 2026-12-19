@@ -115,6 +115,30 @@ void main() {
   });
 
 
+
+  test('executes asynchronous waits and awaits registered async actions', () async {
+    final state = <String, Object?>{'loaded': false};
+    final result = await const VisualFlowEngine().executeAsync([
+      const VisualFlowStep(type: 'wait', durationMs: 0),
+      const VisualFlowStep(type: 'asyncAction', value: 'loadRemoteData'),
+    ], state, onAsyncAction: (step) async {
+      await Future<void>.delayed(Duration.zero);
+      state['loaded'] = step.value == 'loadRemoteData';
+    });
+    expect(state['loaded'], isTrue);
+    expect(result.executedSteps, 2);
+    expect(result.errors, isEmpty);
+  });
+
+  test('validates asynchronous wait bounds and action identifiers', () {
+    expect(() => VisualFlowStep.fromJson({
+      'type': 'wait', 'durationMs': 30001,
+    }), throwsFormatException);
+    expect(() => VisualFlowStep.fromJson({
+      'type': 'asyncAction',
+    }), throwsFormatException);
+  });
+
   test('runs while loops until their condition becomes false', () {
     final state = <String, Object?>{'enabled': true};
     final flow = VisualFlowStep(
