@@ -97,7 +97,11 @@ class VisualBlockDartCompiler {
       }
     }
 
-    String compileList(List<Map<String, dynamic>> items, [int depth = 0]) {
+    String compileList(List<Map<String, dynamic>> items, [int depth = 0, int loopDepth = 0]) {
+      if (depth > 64) {
+        diagnostics.add('تجاوز تداخل الكتل الحد الآمن (64 مستوى).');
+        return '';
+      }
       final output = <String>[];
       final indent = '  ' * depth;
 
@@ -165,11 +169,11 @@ class VisualBlockDartCompiler {
                 .map((item) => Map<String, dynamic>.from(item))
                 .toList();
             output.add('${indent}if ($condition) {');
-            final yesCode = compileList(yesBlocks, depth + 1);
+            final yesCode = compileList(yesBlocks, depth + 1, loopDepth);
             if (yesCode.isNotEmpty) output.add(yesCode);
             if (noBlocks.isNotEmpty) {
               output.add('${indent}} else {');
-              final noCode = compileList(noBlocks, depth + 1);
+              final noCode = compileList(noBlocks, depth + 1, loopDepth);
               if (noCode.isNotEmpty) output.add(noCode);
             }
             output.add('${indent}}');
@@ -186,9 +190,51 @@ class VisualBlockDartCompiler {
                 .map((item) => Map<String, dynamic>.from(item))
                 .toList();
             output.add('${indent}for (var $index = 0; $index < $count; $index++) {');
-            final body = compileList(children, depth + 1);
+            final body = compileList(children, depth + 1, loopDepth + 1);
             if (body.isNotEmpty) output.add(body);
             output.add('${indent}}');
+            break;
+          case 'while':
+            final conditionBlock = inputs['condition'];
+            final condition = conditionBlock is Map
+                ? expression(Map<String, dynamic>.from(conditionBlock))
+                : (inputs['expression']?.toString().trim() ?? '');
+            if (condition.isEmpty) {
+              diagnostics.add('حلقة while تحتاج إلى شرط غير فارغ.');
+              break;
+            }
+            final children = (block['children'] as List? ?? const [])
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .toList();
+            output.add('${indent}while ($condition) {');
+            final body = compileList(children, depth + 1, loopDepth + 1);
+            if (body.isNotEmpty) output.add(body);
+            output.add('${indent}}');
+            break;
+          case 'forEach':
+            final iterable = inputs['iterable']?.toString().trim() ?? '';
+            if (iterable.isEmpty) {
+              diagnostics.add('حلقة forEach تحتاج إلى تعبير قائمة أو Iterable.');
+              break;
+            }
+            final itemName = identifier(inputs['item'] ?? 'item', 'item');
+            final children = (block['children'] as List? ?? const [])
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .toList();
+            output.add('${indent}for (final $itemName in $iterable) {');
+            final body = compileList(children, depth + 1, loopDepth + 1);
+            if (body.isNotEmpty) output.add(body);
+            output.add('${indent}}');
+            break;
+          case 'break':
+          case 'continue':
+            if (loopDepth == 0) {
+              diagnostics.add('كتلة $type لا يمكن استخدامها خارج حلقة تكرار.');
+            } else {
+              output.add('${indent}$type;');
+            }
             break;
           case 'callFunction':
             final name = identifier(inputs['name'] ?? block['value'], 'runAction');
