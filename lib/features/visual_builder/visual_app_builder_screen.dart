@@ -2108,7 +2108,7 @@ class MainActivity : ComponentActivity() {
     // arithmetic expressions used by visual variable blocks (for example
     // counter + 1). This deliberately supports only a single binary operation;
     // complex Dart expressions remain the responsibility of code generation.
-    final arithmetic=RegExp(r'^([A-Za-z_][A-Za-z0-9_]*)\\s*([+\\-*/])\\s*(-?\\d+(?:\\.\\d+)?)
+    final arithmetic=RegExp(r'^([A-Za-z_][A-Za-z0-9_]*)\s*([+\-*/])\s*(-?\d+(?:\.\d+)?)$').firstMatch(value);
   }
 
   bool _previewConditionValue(dynamic raw) {
