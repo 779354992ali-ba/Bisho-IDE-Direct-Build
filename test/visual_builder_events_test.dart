@@ -2249,4 +2249,17 @@ void main() {
   });
 
 
+  testWidgets('live preview executes fixed-count loop blocks and updates variables', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_draft': r'''{"title":"حلقة مباشرة","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"pages":[{"id":1,"title":"حلقة مباشرة","variables":{"counter":{"type":"int","initial":0}},"nodes":[{"id":1,"kind":"button","text":"تنفيذ الحلقة","events":{"onPressed":[{"id":"preview-fixed-loop","type":"loop","inputs":{"count":3},"children":[{"id":"preview-loop-increment","type":"setVariable","inputs":{"name":"counter","expression":"counter + 1"}}]}]}},{"id":2,"kind":"text","text":"0","textVariable":"counter"}]}]}''',
+    });
+    await openBuilder(tester,onExport: (_) {});
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'تنفيذ الحلقة'));
+    await tester.pumpAndSettle();
+    expect(find.text('3'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
 }
