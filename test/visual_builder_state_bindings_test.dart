@@ -169,6 +169,30 @@ void main() {
     );
     await tester.tap(find.text('إغلاق'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('تراجع'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextFormField>(
+        find.byKey(const ValueKey('visual-variable-counter')),
+      ).initialValue,
+      '0',
+    );
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إعادة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextFormField>(
+        find.byKey(const ValueKey('visual-variable-counter')),
+      ).initialValue,
+      '8',
+    );
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('حفظ التصميم'));
     await tester.pumpAndSettle();
