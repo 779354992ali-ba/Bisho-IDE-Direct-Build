@@ -662,9 +662,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
   }
   String _flutterFlowValue(Object? value)=>value is String?"'${_dEsc(value)}'":value?.toString()??'null';
-  String _flutterConditionExpression(VisualFlowCondition condition,{Set<String> localVariables=const {}}){
-    if(condition.operator=='and')return condition.conditions.map((item)=>_flutterConditionExpression(item,localVariables:localVariables)).join(' && ');
-    if(condition.operator=='or')return condition.conditions.map((item)=>_flutterConditionExpression(item,localVariables:localVariables)).join(' || ');
+  String _flutterConditionExpression(VisualFlowCondition condition,{Set<String> localVariables=const {},bool nested=false}){
+    if(condition.operator=='and'||condition.operator=='or'){
+      final separator=condition.operator=='and'?' && ':' || ';
+      final expression=condition.conditions.map((item)=>_flutterConditionExpression(item,localVariables:localVariables,nested:true)).join(separator);
+      return nested?'($expression)':expression;
+    }
     if(condition.operator=='not')return '!('+_flutterConditionExpression(condition.conditions.single,localVariables:localVariables)+')';
     final left=localVariables.contains(condition.variable)?condition.variable!:"visualState['${condition.variable}']";
     return switch(condition.operator){
