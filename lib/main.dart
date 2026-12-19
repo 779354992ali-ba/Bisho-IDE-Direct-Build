@@ -7958,6 +7958,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final files = generated.files.isEmpty
         ? <String, String>{generated.fileName: generated.source}
         : generated.files;
+    if (generated.fileName.trim().isEmpty ||
+        generated.source.trim().isEmpty ||
+        files[generated.fileName] != generated.source) {
+      showMessage('توقف التصدير: ملف نقطة الدخول غير موجود أو لا يطابق المصدر المولّد.');
+      return;
+    }
+    final exportedPaths = <String>{};
+    for (final path in <String>[...files.keys, ...generated.binaryFiles.keys]) {
+      final segments = path.split('/');
+      if (path.trim().isEmpty ||
+          path.startsWith('/') ||
+          segments.any((part) => part.isEmpty || part == '.' || part == '..') ||
+          !exportedPaths.add(path)) {
+        showMessage('توقف التصدير: مسار ملف غير صالح أو مكرر ($path).');
+        return;
+      }
+    }
+    if (files.keys.any(generated.binaryFiles.containsKey)) {
+      showMessage('توقف التصدير: يوجد تعارض بين الملفات النصية والثنائية.');
+      return;
+    }
     String? parentUri = projectUri;
     if (parentUri == null || parentUri.isEmpty) {
       final picked = await safFiles.pickProjectFolder();
@@ -7997,13 +8018,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           }
         }
         final fileName = segments.last;
+        final textBytes = Uint8List.fromList(utf8.encode(entry.value));
         final document = await safFiles.saveFile(
           parentUri: targetParentUri,
           fileName: fileName,
           mimeType: _mimeType(fileName),
-          bytes: Uint8List.fromList(utf8.encode(entry.value)),
+          bytes: textBytes,
           overwrite: false,
         );
+        final savedTextBytes = await safFiles.readFile(document.uri);
+        if (savedTextBytes.length != textBytes.length ||
+            !Iterable<int>.generate(textBytes.length).every(
+              (index) => savedTextBytes[index] == textBytes[index],
+            )) {
+          throw StateError('فشل التحقق من الملف النصي بعد حفظه: ${entry.key}');
+        }
         generatedTabs.add(createTab(
           fileName: fileName,
           language: _visualBuilderLanguageForPath(fileName, generated.language),
@@ -8028,13 +8057,20 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           }
         }
         final fileName = segments.last;
-        await safFiles.saveFile(
+        final document = await safFiles.saveFile(
           parentUri: targetParentUri,
           fileName: fileName,
           mimeType: fileName.toLowerCase().endsWith('.ttf') ? 'font/ttf' : _mimeType(fileName),
           bytes: entry.value,
           overwrite: false,
         );
+        final savedBinaryBytes = await safFiles.readFile(document.uri);
+        if (savedBinaryBytes.length != entry.value.length ||
+            !Iterable<int>.generate(entry.value.length).every(
+              (index) => savedBinaryBytes[index] == entry.value[index],
+            )) {
+          throw StateError('فشل التحقق من الملف الثنائي بعد حفظه: ${entry.key}');
+        }
       }
       if (generatedTabs.isEmpty) {
         throw StateError('لم يتم إنشاء أي ملف للمشروع.');
