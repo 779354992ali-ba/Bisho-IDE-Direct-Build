@@ -116,6 +116,11 @@ class VisualFlowEngine {
     final errors = <String>[];
 
     bool matches(Object? actual, VisualFlowStep step) {
+      final key = step.variable!;
+      if (!state.containsKey(key)) {
+        errors.add('Unknown variable: $key');
+        return false;
+      }
       final expected = step.expected;
       switch (step.operator) {
         case 'equals': return actual == expected;
