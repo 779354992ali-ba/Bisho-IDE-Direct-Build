@@ -102,7 +102,7 @@ class VisualFlowStep {
         (json['variable']?.toString().trim().isEmpty ?? true)) {
       throw const FormatException('Variable name is required');
     }
-    if (type == 'if' &&
+    if (type == 'if' && condition == null &&
         (json['variable']?.toString().trim().isEmpty ?? true)) {
       throw const FormatException('Condition variable is required');
     }
