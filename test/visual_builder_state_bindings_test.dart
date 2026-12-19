@@ -3,8 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 import 'package:bisho_ide/features/visual_builder/visual_variable_store.dart';
+import 'visual_builder_logic_flow_test.dart' as phase4_logic;
+import 'visual_builder_logic_editor_test.dart' as phase4_editor;
+import 'visual_builder_logic_persistence_test.dart' as phase4_persistence;
 
 void main() {
+  phase4_logic.registerVisualLogicFlowTests();
+  phase4_editor.registerVisualLogicEditorTests();
+  phase4_persistence.registerVisualLogicPersistenceTests();
   group('VisualVariableStore', () {
     test('creates typed variables with safe defaults', () {
       final store = VisualVariableStore();
