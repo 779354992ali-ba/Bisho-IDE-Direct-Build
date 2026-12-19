@@ -407,7 +407,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(type=='for')'increment':int.tryParse(incrementText)??0,
             if(type=='for')'variable':localName,
             if(type=='let')'variable':localName,
-            if(type=='let')'value':parseValue(valueText),
+            if(type=='let')'value':valueText.trim().toLowerCase()=='true'?true:valueText.trim().toLowerCase()=='false'?false:int.tryParse(valueText.trim())??valueText,
             if(type=='forEach')'source':variable,
             if(type=='forEach')'itemVariable':localName,
             if(type=='wait')'durationMs':int.tryParse(waitText)??-1,
