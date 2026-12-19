@@ -1,0 +1,110 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('all six export targets produce complete multi-screen project artifacts', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const requiredFiles = <int, List<String>>{
+      0: ['pubspec.yaml', 'lib/main.dart'],
+      1: ['index.html'],
+      2: ['package.json', 'index.html', 'src/main.jsx', 'src/App.jsx', 'vite.config.js'],
+      3: ['package.json', 'index.html', 'src/main.js', 'src/App.vue', 'vite.config.js'],
+      4: ['Package.swift', 'Sources/VisualApp/VisualScreen.swift'],
+      5: [
+        'settings.gradle.kts',
+        'build.gradle.kts',
+        'app/build.gradle.kts',
+        'app/src/main/AndroidManifest.xml',
+        'app/src/main/java/com/example/visualapp/MainActivity.kt',
+        'app/src/main/java/com/example/visualapp/VisualScreen.kt',
+      ],
+    };
+    const fontPaths = <int, String>{
+      0: 'assets/fonts/Cairo.ttf',
+      1: 'fonts/Cairo.ttf',
+      2: 'public/fonts/Cairo.ttf',
+      3: 'public/fonts/Cairo.ttf',
+      4: 'Sources/VisualApp/Resources/Cairo.ttf',
+      5: 'app/src/main/res/font/cairo.ttf',
+    };
+
+    for (var target = 0; target < 6; target++) {
+      VisualBuilderExport? exported;
+      await tester.pumpWidget(MaterialApp(
+        home: VisualAppBuilderScreen(
+          initialTarget: target,
+          initialTemplateKey: 'app_store',
+          exportOnInit: true,
+          onExport: (value) => exported = value,
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(exported, isNotNull, reason: 'target $target should export');
+      final artifact = exported!;
+      expect(artifact.source, isNotEmpty);
+      expect(artifact.files[artifact.fileName], artifact.source);
+      for (final path in requiredFiles[target]!) {
+        expect(artifact.files[path], isNotNull, reason: 'missing $path for target $target');
+        expect(artifact.files[path]!.trim(), isNotEmpty);
+      }
+      final font = artifact.binaryFiles[fontPaths[target]];
+      expect(font, isNotNull, reason: 'missing bundled font for target $target');
+      expect(font!.length, greaterThan(4));
+      expect(artifact.binaryFiles['LICENSES/Cairo-OFL.txt'], isNotNull);
+      expect(artifact.binaryFiles['LICENSES/Cairo-OFL.txt'], isNotEmpty);
+      expect(artifact.files.values.every((value) => value.trim().isNotEmpty), isTrue);
+      expect(
+        [...artifact.files.keys, ...artifact.binaryFiles.keys].toSet().length,
+        artifact.files.length + artifact.binaryFiles.length,
+        reason: 'project paths must be unique',
+      );
+
+      if (target == 2 || target == 3) {
+        final package = jsonDecode(artifact.files['package.json']!) as Map<String, dynamic>;
+        expect(package['scripts']['build'], 'vite build');
+      }
+      if (target == 0) {
+        expect(artifact.files['pubspec.yaml'], contains('flutter:'));
+      }
+      if (target == 5) {
+        expect(artifact.files['app/src/main/AndroidManifest.xml'], contains('android.intent.action.MAIN'));
+      }
+    }
+  });
+
+  testWidgets('multi-screen design survives local save and restore', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(
+      home: VisualAppBuilderScreen(initialTemplateKey: 'app_store'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إضافة شاشة'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('4 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 شاشات'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
