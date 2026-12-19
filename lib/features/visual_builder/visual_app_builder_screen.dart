@@ -76,7 +76,9 @@ class _BuilderSnapshot {
     required this.nextId,
     required this.selectedId,
     required this.selectedIds,
+    required this.variables,
   });
+  final List<Map<String,Object>> variables;
   final List<_BuilderPage> pages;
   final int activePageId, nextPageId, nextId;
   final int? selectedId;
@@ -132,9 +134,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     await showDialog<void>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setDialogState)=>AlertDialog(
       title:const Text('متغيرات التطبيق'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        TextField(controller:nameController,decoration:const InputDecoration(labelText:'اسم المتغير',hintText:'userName')),
-        DropdownButton<VisualVariableType>(isExpanded:true,value:type,items:const [DropdownMenuItem(value:VisualVariableType.string,child:Text('String · نص')),DropdownMenuItem(value:VisualVariableType.integer,child:Text('int · عدد صحيح')),DropdownMenuItem(value:VisualVariableType.boolean,child:Text('bool · منطقي'))],onChanged:(next)=>setDialogState(()=>type=next??type)),
-        FilledButton.icon(onPressed:(){if(variables.add(nameController.text,type)){nameController.clear();setState((){});setDialogState((){});}else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));}},icon:const Icon(Icons.add),label:const Text('إضافة متغير')),
+        TextField(key:const ValueKey('visual_variable_name'),controller:nameController,decoration:const InputDecoration(labelText:'اسم المتغير',hintText:'userName')),
+        DropdownButton<VisualVariableType>(key:const ValueKey('visual_variable_type'),isExpanded:true,value:type,items:const [DropdownMenuItem(value:VisualVariableType.string,child:Text('String · نص')),DropdownMenuItem(value:VisualVariableType.integer,child:Text('int · عدد صحيح')),DropdownMenuItem(value:VisualVariableType.boolean,child:Text('bool · منطقي'))],onChanged:(next)=>setDialogState(()=>type=next??type)),
+        FilledButton.icon(key:const ValueKey('visual_variable_create'),onPressed:(){if(variables.add(nameController.text,type)){nameController.clear();setState((){});setDialogState((){});}else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));}},icon:const Icon(Icons.add),label:const Text('إضافة متغير')),
         const Divider(),
         if(variables.values.isEmpty)const Text('لا توجد متغيرات بعد.'),
         for(final variable in variables.values)Padding(padding:const EdgeInsets.only(top:8),child:Row(children:[Expanded(child:TextFormField(key:ValueKey('visual-variable-${variable.name}'),initialValue:variable.value.toString(),decoration:InputDecoration(labelText:'${variable.name} · ${variable.type.name}',isDense:true),onFieldSubmitted:(raw){if(variables.setValue(variable.name,raw)){setState((){});setDialogState((){});}else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));}})),IconButton(tooltip:'حذف المتغير ${variable.name}',onPressed:(){variables.remove(variable.name);setState((){});setDialogState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent))])),
@@ -143,10 +145,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     )));
     nameController.dispose();
   }
-  Widget _variableSelector(String label,String? current,Iterable<VisualVariable> candidates,ValueChanged<String?> onChanged){
+  Widget _variableSelector(String label,String? current,Iterable<VisualVariable> candidates,ValueChanged<String?> onChanged,{Key? key}){
     final available=candidates.toList();
     final selectedValue=available.any((variable)=>variable.name==current)?current:null;
-    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String?>(isExpanded:true,value:selectedValue,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem<String?>(value:null,child:Text('بدون ربط')),for(final variable in available)DropdownMenuItem<String?>(value:variable.name,child:Text('${variable.name} · ${variable.type.name}'))],onChanged:onChanged)]);
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String?>(key:key,isExpanded:true,value:selectedValue,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem<String?>(value:null,child:Text('بدون ربط')),for(final variable in available)DropdownMenuItem<String?>(value:variable.name,child:Text('${variable.name} · ${variable.type.name}'))],onChanged:onChanged)]);
   }
   Widget _bindingControls(_Node node){
     final strings=variables.values.where((item)=>item.type==VisualVariableType.string);
@@ -154,10 +156,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Divider(color:Colors.white12),
       const Text('ربط البيانات والحالة',style:TextStyle(color:cyan,fontSize:11,fontWeight:FontWeight.w800)),
-      _variableSelector('مصدر النص',node.textBinding,strings,(value){_snapshot();setState(()=>node.textBinding=value);}),
-      _variableSelector('إظهار العنصر عندما تكون القيمة true',node.visibilityBinding,booleans,(value){_snapshot();setState(()=>node.visibilityBinding=value);}),
+      _variableSelector('مصدر النص',node.textBinding,strings,(value){_snapshot();setState(()=>node.textBinding=value);},key:const ValueKey('visual_binding_text')),
+      _variableSelector('إظهار العنصر عندما تكون القيمة true',node.visibilityBinding,booleans,(value){_snapshot();setState(()=>node.visibilityBinding=value);},key:const ValueKey('visual_binding_visibility')),
       if(node.kind=='button'||node.kind=='outlined_button')...[
-        _variableSelector('المتغير الذي يتغير عند الضغط',node.actionVariable,variables.values,(value){_snapshot();setState(()=>node.actionVariable=value);}),
+        _variableSelector('المتغير الذي يتغير عند الضغط',node.actionVariable,variables.values,(value){_snapshot();setState(()=>node.actionVariable=value);},key:const ValueKey('visual_binding_action')),
         if(node.actionVariable!=null)TextFormField(initialValue:node.actionValue,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'القيمة الجديدة · اكتب toggle لعكس bool'),onChanged:(value)=>node.actionValue=value,onEditingComplete:()=>_snapshot()),
       ],
     ]);
@@ -216,6 +218,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       nextId:nextId,
       selectedId:selectedId,
       selectedIds:Set<int>.from(selectedIds),
+      variables:variables.toJson(),
     );
   }
   void _snapshot(){
@@ -235,6 +238,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     nodes..clear()..addAll(active.nodes.map((node)=>node.copy()));
     selectedId=snapshot.selectedId!=null&&nodes.any((node)=>node.id==snapshot.selectedId)?snapshot.selectedId:(nodes.isEmpty?null:nodes.first.id);
     selectedIds..clear()..addAll(snapshot.selectedIds.where((id)=>nodes.any((node)=>node.id==id)));
+    variables.replaceFromJson(snapshot.variables);
   });
   void _undo(){
     if(undoStack.isEmpty)return;
@@ -290,7 +294,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
 
   String _flutterNode(_Node n){
-    final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
+    final t=_dEsc(n.text), textValue=n.textBinding!=null&&variables.contains(n.textBinding!)?"visualState['${n.textBinding}'].toString()":"'$t'", c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
     final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
     final navItems=n.text.split('|').asMap().entries.map((entry){
       final page=entry.key<pages.length?pages[entry.key]:null;
@@ -298,13 +302,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
     }).join(', ');
     switch(n.kind){
-      case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${n.actionTargetPageId==null?'() {}':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()))'}, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t', style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
+      case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
+      case 'button':final mutation=_flutterMutation(n);final navigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: () { ${mutation.isEmpty?'':'setState(() { '+mutation+' });'} $navigation }, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
-      case 'card':return "      Card(color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text('$t', style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'card':return "      Card(color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t'))),";
       case 'icon':return "      Icon(Icons.${_flutterIconName(n.text)}, color: Color($c), size: $sz),";
       case 'outlined_button':return "      Padding(padding: EdgeInsets.all($p), child: OutlinedButton(onPressed: ${n.actionTargetPageId==null?'() {}':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()))'}, style: OutlinedButton.styleFrom(foregroundColor: Color($c), side: BorderSide(color: Color($b)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text('$t'))),";
@@ -328,15 +332,44 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       default:return '      const SizedBox(height: 18),';
     }
   }
+  String _flutterMutation(_Node node){
+    final name=node.actionVariable;
+    if(name==null)return '';
+    final variable=variables[name];
+    if(variable==null)return '';
+    final value=switch(variable.type){
+      VisualVariableType.string=>"'${_dEsc(node.actionValue)}'",
+      VisualVariableType.integer=>int.tryParse(node.actionValue.trim())?.toString()??'',
+      VisualVariableType.boolean=>node.actionValue.trim().toLowerCase()=='toggle'?"!(visualState['$name'] as bool)":node.actionValue.trim().toLowerCase()=='true'?'true':node.actionValue.trim().toLowerCase()=='false'?'false':'',
+    };
+    return value.isEmpty?'':"visualState['$name'] = $value;";
+  }
   String _flutterAlignment(String value)=>switch(value){'start'=>'AlignmentDirectional.centerStart','center'=>'AlignmentDirectional.center','end'=>'AlignmentDirectional.centerEnd',_=>'AlignmentDirectional.center'};
 
   String _flutterCode(){
     final all=_exportPages();
+    final hasState=variables.length>0;
+    final initialState=variables.values.map((variable){
+      final value=switch(variable.type){
+        VisualVariableType.string=>"'\u0024{_dEsc(variable.value.toString())}'",
+        VisualVariableType.integer=>variable.value.toString(),
+        VisualVariableType.boolean=>variable.value.toString(),
+      };
+      return "'\u0024{variable.name}': \u0024value";
+    }).join(',');
     final screenCode=all.map((page){
-      final body=page.nodes.map((n)=>"      Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, child: ${_flutterNode(n)}))),").join('\n');
+      final body=page.nodes.map((n){
+        final content="Padding(padding: EdgeInsets.symmetric(vertical: \u0024{n.spacing}), child: Align(alignment: \u0024{_flutterAlignment(n.alignment)}, child: SizedBox(width: \u0024{n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, child: \u0024{_flutterNode(n)})))";
+        final visible=n.visibilityBinding!=null&&variables.booleanValue(n.visibilityBinding!)!=null?"Visibility(visible: visualState['\u0024{n.visibilityBinding}'] == true, child: \u0024content)":content;
+        return '      \u0024visible,';
+      }).join('\\n');
       final title=_dEsc(page.title);
-      return '''class VisualScreen${page.id} extends StatelessWidget {
-  const VisualScreen${page.id}({super.key});
+      if(hasState){
+        return '''class VisualScreen\u0024{page.id} extends StatefulWidget {
+  const VisualScreen\u0024{page.id}({super.key});
+  @override State<VisualScreen\u0024{page.id}> createState() => _VisualScreen\u0024{page.id}State();
+}
+class _VisualScreen\u0024{page.id}State extends State<VisualScreen\u0024{page.id}> {
   @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('$title')),
     body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -344,20 +377,31 @@ $body
     ])))),
   ));
 }''';
-    }).join('\n\n');
+      }
+      return '''class VisualScreen\u0024{page.id} extends StatelessWidget {
+  const VisualScreen\u0024{page.id}({super.key});
+  @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+    appBar: AppBar(title: const Text('$title')),
+    body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
+$body
+    ])))),
+  ));
+}''';
+    }).join('\\n\\n');
     return '''
 import 'dart:convert';
 import 'package:flutter/material.dart';
+\u0024{hasState?'final Map<String, dynamic> visualState = <String, dynamic>{\u0024initialState};':''}
 void main() => runApp(const VisualApp());
 class VisualApp extends StatelessWidget {
   const VisualApp({super.key});
   @override Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF2563EB), fontFamily: 'Cairo'),
-    home: const VisualScreen${all.first.id}(),
+    home: const VisualScreen\u0024{all.first.id}(),
   );
 }
-$screenCode
+\u0024screenCode
 ''';
   }
   String _webNode(_Node n,{List<_BuilderPage>? exportPages}){
