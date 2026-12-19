@@ -111,6 +111,28 @@ void main() {
       expect(state['passed'], isTrue);
     });
 
+    test('reports unknown condition variables and invalid numeric comparisons', () {
+      final state = <String, Object?>{'label': 'ready'};
+      final result = const VisualFlowEngine().execute([
+        VisualFlowStep(
+          type: 'if',
+          variable: 'missing',
+          operator: 'isTrue',
+          thenSteps: [VisualFlowStep(type: 'set', variable: 'label', value: 'wrong')],
+        ),
+        VisualFlowStep(
+          type: 'if',
+          variable: 'label',
+          operator: 'greaterThan',
+          expected: 1,
+          thenSteps: [VisualFlowStep(type: 'set', variable: 'label', value: 'wrong')],
+        ),
+      ], state);
+      expect(state['label'], 'ready');
+      expect(result.errors, contains('Unknown variable: missing'));
+      expect(result.errors, contains('greaterThan requires numeric values'));
+    });
+
     test('rejects type mismatches without corrupting state', () {
       final state = <String, Object?>{'count': 3, 'flag': false};
       final result = const VisualFlowEngine().execute([
