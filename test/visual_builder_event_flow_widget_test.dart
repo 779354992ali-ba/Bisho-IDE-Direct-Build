@@ -36,6 +36,8 @@ void main() {
     await tester.tap(find.text('إضافة إجراء'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('visual_flow_step_value')), 'Ready');
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'إضافة'));
     await tester.pumpAndSettle();
     expect(find.text('إضافة إلى الحدث'), findsNothing);
@@ -95,6 +97,8 @@ void main() {
     await tester.tap(find.text('إضافة إجراء'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('visual_flow_step_value')), 'Again');
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'إضافة'));
     await tester.pumpAndSettle();
     expect(find.text('إضافة إلى الحدث'), findsNothing);
