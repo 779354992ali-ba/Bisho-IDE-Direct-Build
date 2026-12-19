@@ -1021,7 +1021,7 @@ $screenCode
     else if(n.kind=='button'){
       final apiNames=_apiActionNames(n);
       final action=apiNames.isNotEmpty
-          ? ' onclick="window.runVisualApi(\\'${_esc(apiNames.first)}\\', window.visualState).catch(console.error)"'
+          ? ' onclick="window.runVisualApi(\'${_esc(apiNames.first)}\', window.visualState).catch(console.error)"'
           : n.actionTargetPageId==null?'':' onclick="showScreen(\${n.actionTargetPageId})"';
       element='<button$action type="button" style="$common;background:$b;color:$c;border:0;border-radius:${r}px;padding:${p}px 20px;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</button>';
     }else if(n.kind=='image'){
@@ -1031,7 +1031,10 @@ $screenCode
     }else if(n.kind=='input'){
       element='<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">';
     }else if(n.kind=='outlined_button'){
-      final action=n.actionTargetPageId==null?'':' onclick="showScreen(${n.actionTargetPageId})"';
+      final apiNames=_apiActionNames(n);
+      final action=apiNames.isNotEmpty
+          ? ' onclick="window.runVisualApi(\'\${_esc(apiNames.first)}\', window.visualState).catch(console.error)"'
+          : n.actionTargetPageId==null?'':' onclick="showScreen(\${n.actionTargetPageId})"';
       element='<button$action type="button" style="$common;background:transparent;color:$c;border:1px solid $b;border-radius:${r}px;padding:${p}px 20px">$t</button>';
     }else if(n.kind=='text_area'){
       element='<textarea placeholder="$t" rows="4" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px"></textarea>';
