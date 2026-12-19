@@ -117,7 +117,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _nodeVisible(_Node node)=>node.visibilityBinding==null||variables.booleanValue(node.visibilityBinding!)!=false;
   void _runNodeAction(_Node node){
     final hasLogic=node.logic.actions.isNotEmpty;
-    final hasLegacy=node.actionVariable!=null||node.actionTargetPageId!=null;
+    final hasLegacy=((node.kind=='button'||node.kind=='outlined_button')&&node.actionVariable!=null)||node.actionTargetPageId!=null;
     if(hasLogic||hasLegacy)_snapshot();
     try{
       if(hasLogic){
@@ -126,7 +126,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         for(final entry in result.variables.entries){variables.setValue(entry.key,entry.value);}
         if(result.targetPageId!=null)_openPage(result.targetPageId!);
       }
-      final name=node.actionVariable;
+      final name=(node.kind=='button'||node.kind=='outlined_button')?node.actionVariable:null;
       if(name!=null){
         final variable=variables[name];
         if(variable!=null){
