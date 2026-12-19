@@ -221,7 +221,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
     )));
     if(mounted)setState((){});
-    nameController.dispose();
+    // The dialog route may still be completing its reverse transition when
+    // showDialog resolves. Keep the controller alive until the field is detached.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 300), nameController.dispose);
+    });
   }
   Widget _variableSelector(String label,String? current,Iterable<VisualVariable> candidates,ValueChanged<String?> onChanged,{Key? key}){
     final available=candidates.toList();
