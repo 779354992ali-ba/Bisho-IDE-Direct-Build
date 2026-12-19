@@ -2113,4 +2113,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('multi-screen save and restore preserves page content and navigation targets', (tester) async {
+    VisualBuilderExport? exported;
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(
+        initialTemplateKey: 'app_store',
+        onExport: (value) => exported = value,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إضافة شاشة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'شاشة مؤقتة');
+    await tester.tap(find.text('إنشاء').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('4 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('class VisualScreen2'));
+    expect(exported!.source, contains('class VisualScreen3'));
+    expect(exported!.source, contains('class VisualScreen4'));
+    expect(exported!.source, contains('متجري'));
+    expect(exported!.source, contains('المنتجات'));
+    expect(exported!.source, contains('حسابي'));
+    expect(exported!.source, contains('تصفح المنتجات'));
+    expect(exported!.source, contains('VisualScreen3'));
+    expect(exported!.source, contains('VisualScreen4'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
