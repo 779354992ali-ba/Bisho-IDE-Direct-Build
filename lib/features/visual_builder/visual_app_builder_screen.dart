@@ -151,6 +151,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       if(node.textBinding==name)node.textBinding=null;
       if(node.visibilityBinding==name)node.visibilityBinding=null;
       if(node.actionVariable==name){node.actionVariable=null;node.actionValue='';}
+      node.logic=node.logic.withoutVariable(name);
     }
     for(final page in pages){for(final node in page.nodes){clearBinding(node);}}
     for(final node in nodes){clearBinding(node);}
@@ -168,6 +169,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       if(node.textBinding==variable.name)node.textBinding=nextName.trim();
       if(node.visibilityBinding==variable.name)node.visibilityBinding=nextName.trim();
       if(node.actionVariable==variable.name)node.actionVariable=nextName.trim();
+      node.logic=node.logic.renameVariable(variable.name,nextName.trim());
     }
     for(final page in pages){for(final node in page.nodes){updateBinding(node);}}
     for(final node in nodes){updateBinding(node);}
