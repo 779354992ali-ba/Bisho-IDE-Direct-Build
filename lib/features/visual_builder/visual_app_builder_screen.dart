@@ -3423,6 +3423,34 @@ class MainActivity : ComponentActivity() {
     setState((){});
   }
 
+  void _appendNestedLoopControlBlock(
+    _Node node,
+    int blockIndex, {
+    required String type,
+    String eventName='onPressed',
+  }) {
+    if(type!='break'&&type!='continue')return;
+    final blocks=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=blocks.length)return;
+    final root=Map<String,dynamic>.from(blocks[blockIndex]);
+    if(!const {'loop','while','forEach'}.contains(root['type']))return;
+    final raw=root['children'];
+    final children=raw is List
+        ? raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
+        : <Map<String,dynamic>>[];
+    children.add({
+      'id':'nested-${root['id']}-$type-${DateTime.now().microsecondsSinceEpoch}',
+      'type':type,
+      'inputs':<String,dynamic>{},
+    });
+    _snapshot();
+    root['children']=children;
+    blocks[blockIndex]=root;
+    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    _syncActivePage();
+    setState((){});
+  }
+
   void _removeVisualBlock(_Node node,int index,{String eventName='onPressed'}){
     final blocks=_visualBlocks(node,eventName);
     if(index<0||index>=blocks.length)return;
@@ -3736,6 +3764,8 @@ class MainActivity : ComponentActivity() {
                       ],
                     ] else if(type=='loop'||type=='while'||type=='forEach') ...[
                       IconButton(tooltip:'إضافة إجراء داخل التكرار',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إنهاء الحلقة هنا',onPressed:()=>_appendNestedLoopControlBlock(editorNode,index,eventName:_activeEventName,type:'break'),icon:const Icon(Icons.stop_circle_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'تخطي التكرار الحالي',onPressed:()=>_appendNestedLoopControlBlock(editorNode,index,eventName:_activeEventName,type:'continue'),icon:const Icon(Icons.skip_next,color:Colors.lightBlueAccent,size:17),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) ...[
                         IconButton(tooltip:'تعديل إجراء داخل التكرار',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
                         IconButton(tooltip:'حذف إجراء داخل التكرار',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
