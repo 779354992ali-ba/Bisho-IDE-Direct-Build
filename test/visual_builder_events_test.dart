@@ -294,7 +294,10 @@ void main() {
       initialTemplateKey: 'login',
       onExport: (value) => exported = value,
     )));
-    await tester.tap(find.text('البريد الإلكتروني'));
+    final emailOption=find.text('البريد الإلكتروني');
+    await tester.ensureVisible(emailOption);
+    await tester.pumpAndSettle();
+    await tester.tap(emailOption);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('visual_event_add_block')));
     await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
