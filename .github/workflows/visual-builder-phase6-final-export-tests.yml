@@ -2,6 +2,9 @@ name: Visual Builder Phase 6 Final Export Tests
 # Full export validation runs after each phase-six branch update; APK packaging is intentionally excluded.
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - feat/visual-builder-phase6-final-export
