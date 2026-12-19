@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -1409,7 +1408,7 @@ class MainActivity : ComponentActivity() {
       if (raw == null) continue;
       if (raw is! List ||
           raw.any((item) => item is! Map ||
-              (item is Map && item['type'] == '__invalid_legacy_event__'))) {
+              item['type'] == '__invalid_legacy_event__')) {
         return true;
       }
     }
@@ -1422,8 +1421,7 @@ class MainActivity : ComponentActivity() {
         if (branchChildren != null &&
             (branchChildren is! List ||
                 branchChildren.any((item) => item is! Map ||
-                    (item is Map &&
-                        item['type'] == '__invalid_legacy_event__')))) {
+                    item['type'] == '__invalid_legacy_event__'))) {
           return true;
         }
       }
