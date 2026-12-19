@@ -2098,6 +2098,71 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  Future<Map<String,dynamic>?> _pickSavedLibraryEntry({
+    required String storageKey,
+    required String title,
+    required String itemLabel,
+    required String emptyLabel,
+    required String deleteKeyPrefix,
+  }) async {
+    final prefs=await SharedPreferences.getInstance();
+    List<Map<String,dynamic>> readEntries(){
+      try{
+        final decoded=jsonDecode(prefs.getString(storageKey)??'[]');
+        if(decoded is! List)return <Map<String,dynamic>>[];
+        return decoded.whereType<Map>().map((entry)=>Map<String,dynamic>.from(entry)).where((entry)=>entry['name']?.toString().trim().isNotEmpty==true).toList();
+      }catch(_){return <Map<String,dynamic>>[];}
+    }
+    final entries=readEntries();
+    if(entries.isEmpty){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(emptyLabel)));
+      return null;
+    }
+    if(!mounted)return null;
+    return showDialog<Map<String,dynamic>>(
+      context:context,
+      builder:(dialogContext)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+        title:Text(title),
+        content:SizedBox(
+          width:420,
+          child:ConstrainedBox(
+            constraints:const BoxConstraints(maxHeight:420),
+            child:ListView(
+              shrinkWrap:true,
+              children:[
+                for(var index=0;index<entries.length;index++)
+                  ListTile(
+                    key:ValueKey('$deleteKeyPrefix-entry-$index'),
+                    title:Text(entries[index]['name'].toString()),
+                    subtitle:Text('\${(entries[index]['nodes'] as List?)?.length??0} عنصر'),
+                    onTap:()=>Navigator.pop(dialogContext,entries[index]),
+                    trailing:IconButton(
+                      key:ValueKey('$deleteKeyPrefix-$index'),
+                      tooltip:'حذف $itemLabel',
+                      icon:const Icon(Icons.delete_outline,color:Colors.redAccent),
+                      onPressed:()async{
+                        final removed=entries.removeAt(index);
+                        await prefs.setString(storageKey,jsonEncode(entries));
+                        setDialogState((){});
+                        if(entries.isEmpty){
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حذف \${removed['name']} من المكتبة.')));
+                        }
+                      },
+                    ),
+                  ),
+                if(entries.isEmpty)Padding(
+                  padding:const EdgeInsets.all(16),
+                  child:Text('لا توجد $itemLabel محفوظة حالياً.'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
+      )),
+    );
+  }
+
   Future<void> _saveAsCustomWidget() async {
     final name=await _requestText(
       title:'حفظ كمكوّن قابل لإعادة الاستخدام',
@@ -2111,36 +2176,38 @@ class MainActivity : ComponentActivity() {
     if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
-    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
+    final all=(jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>).whereType<Map>().map((entry)=>Map<String,dynamic>.from(entry)).where((entry)=>(entry['name']?.toString().toLowerCase()??'')!=name.toLowerCase()).toList();
     all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList(),'variables':variables.toJson()});
     await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
   }
 
   Future<void> _loadCustomWidget() async {
-    final prefs=await SharedPreferences.getInstance();
-    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
-    if(all.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم تحفظ أي مكوّن بعد. اضغط مطولاً لتحديد مجموعة ثم احفظها.')));return;}
-    final choice=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>SimpleDialog(
-      title:const Text('المكونات المحفوظة'),
-      children:all.map((entry)=>SimpleDialogOption(
-        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry)),
-        child:Text((entry as Map)['name']?.toString()??'مكوّن محفوظ'),
-      )).toList(),
-    ));
+    final choice=await _pickSavedLibraryEntry(
+      storageKey:'bisho_visual_builder_widgets',
+      title:'المكونات المحفوظة',
+      itemLabel:'المكونات',
+      emptyLabel:'لم تحفظ أي مكوّن بعد. حدد عناصر ثم احفظها كمكوّن قابل لإعادة الاستخدام.',
+      deleteKeyPrefix:'visual_saved_component_delete',
+    );
     if(!mounted||choice==null)return;
-    final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
-    final savedVariables=VisualVariableStore()..replaceFromJson(choice['variables']);
-    _snapshot();
-    setState((){
-      for(final variable in savedVariables.values){if(!variables.contains(variable.name))variables.add(variable.name,variable.type,initialValue:variable.value);}
-      for(final old in saved){
-        final n=old.copy();
-        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,checked:n.checked,value:n.value,textBinding:n.textBinding,visibilityBinding:n.visibilityBinding,actionVariable:n.actionVariable,actionValue:n.actionValue)..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
-      }
-      selectedId=nodes.isEmpty?null:nodes.last.id;
-      selectedIds.clear();
-    });
+    try{
+      final saved=(choice['nodes'] as List<dynamic>).map((entry)=>_Node.fromJson(Map<String,dynamic>.from(entry as Map))).where((node)=>VisualComponentCatalog.byKind(node.kind)!=null).toList();
+      if(saved.isEmpty)throw const FormatException('المكوّن المحفوظ لا يحتوي عناصر صالحة.');
+      final savedVariables=VisualVariableStore()..replaceFromJson(choice['variables']);
+      _snapshot();
+      setState((){
+        for(final variable in savedVariables.values){if(!variables.contains(variable.name))variables.add(variable.name,variable.type,initialValue:variable.value);}
+        for(final old in saved){
+          final n=old.copy();
+          nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,checked:n.checked,value:n.value,textBinding:n.textBinding,visibilityBinding:n.visibilityBinding,actionVariable:n.actionVariable,actionValue:n.actionValue,eventFlow:List<VisualFlowStep>.from(n.eventFlow))..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+        }
+        selectedId=nodes.isEmpty?null:nodes.last.id;
+        selectedIds.clear();
+      });
+    }catch(error){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر إدراج المكوّن: $error')));
+    }
   }
 
   Future<void> _saveAsTemplate() async {
@@ -2167,49 +2234,44 @@ class MainActivity : ComponentActivity() {
   }
 
   Future<void> _loadSavedTemplate() async {
-    final prefs=await SharedPreferences.getInstance();
-    final saved=jsonDecode(prefs.getString('bisho_visual_builder_saved_templates')??'[]') as List<dynamic>;
-    if(saved.isEmpty){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا توجد قوالب محفوظة بعد.')));
-      return;
-    }
-    final choice=await showDialog<Map<String,dynamic>>(
-      context:context,
-      builder:(dialogContext)=>SimpleDialog(
-        title:const Text('القوالب المحفوظة'),
-        children:saved.map((entry)=>SimpleDialogOption(
-          onPressed:()=>Navigator.pop(dialogContext,Map<String,dynamic>.from(entry)),
-          child:Text((entry as Map)['name']?.toString()??'قالب محفوظ'),
-        )).toList(),
-      ),
+    final choice=await _pickSavedLibraryEntry(
+      storageKey:'bisho_visual_builder_saved_templates',
+      title:'القوالب المحفوظة',
+      itemLabel:'القوالب',
+      emptyLabel:'لا توجد قوالب محفوظة بعد.',
+      deleteKeyPrefix:'visual_saved_template_delete',
     );
     if(!mounted||choice==null)return;
-    final restored=(choice['nodes'] as List<dynamic>)
-      .map((entry)=>_Node.fromJson(Map<String,dynamic>.from(entry)))
-      .where((node)=>VisualComponentCatalog.byKind(node.kind)!=null)
-      .toList();
-    if(restored.isEmpty){
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القالب لا يحتوي مكونات صالحة.')));
-      return;
+    try{
+      final restored=(choice['nodes'] as List<dynamic>)
+        .map((entry)=>_Node.fromJson(Map<String,dynamic>.from(entry as Map)))
+        .where((node)=>VisualComponentCatalog.byKind(node.kind)!=null)
+        .toList();
+      if(restored.isEmpty)throw const FormatException('القالب لا يحتوي مكونات صالحة.');
+      final restoredVariables=VisualVariableStore()..replaceFromJson(choice['variables']);
+      _snapshot();
+      setState((){
+        variables.replaceFromJson(restoredVariables.toJson());
+        nodes
+          ..clear()
+          ..addAll(restored.map((node)=>_Node(
+            nextId++,node.kind,node.text,
+            color:node.color,background:node.background,size:node.size,
+            padding:node.padding,radius:node.radius,height:node.height,
+            width:node.width,spacing:node.spacing,alignment:node.alignment,
+            fontFamily:node.fontFamily,checked:node.checked,value:node.value,
+            textBinding:node.textBinding,visibilityBinding:node.visibilityBinding,
+            actionVariable:node.actionVariable,actionValue:node.actionValue,
+            eventFlow:List<VisualFlowStep>.from(node.eventFlow),
+          )..actionTargetPageId=(node.actionTargetPageId!=null&&pages.any((page)=>page.id==node.actionTargetPageId)?node.actionTargetPageId:null)));
+        selectedId=nodes.first.id;
+        selectedIds.clear();
+        screenTitle=choice['screenTitle']?.toString()??choice['name']?.toString()??'قالب محفوظ';
+      });
+      _syncActivePage();
+    }catch(error){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر استعادة القالب: $error')));
     }
-    _snapshot();
-    setState((){
-      variables.replaceFromJson(choice['variables']);
-      nodes
-        ..clear()
-        ..addAll(restored.map((node)=>_Node(
-          nextId++,node.kind,node.text,
-          color:node.color,background:node.background,size:node.size,
-          padding:node.padding,radius:node.radius,height:node.height,
-          width:node.width,spacing:node.spacing,alignment:node.alignment,
-          fontFamily:node.fontFamily,checked:node.checked,value:node.value,
-          textBinding:node.textBinding,visibilityBinding:node.visibilityBinding,actionVariable:node.actionVariable,actionValue:node.actionValue,
-        )));
-      selectedId=nodes.first.id;
-      selectedIds.clear();
-      screenTitle=choice['screenTitle']?.toString()??choice['name']?.toString()??'قالب محفوظ';
-    });
-    _syncActivePage();
   }
 
   void _applyPalette(String key){
