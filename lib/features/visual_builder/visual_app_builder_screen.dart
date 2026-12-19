@@ -345,7 +345,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(op!='isTrue'&&op!='isFalse')TextFormField(key:ValueKey('condition-value-$path'),initialValue:node['expected']?.toString()??'',decoration:const InputDecoration(labelText:'القيمة للمقارنة',isDense:true),onChanged:(value)=>node['expected']=value),
           ],
           if(group)...[
-            for(var index=0;index<children.length;index++)editor(Map<String,dynamic>.from(children[index] as Map),'$path-$index',canRemove:op!='not'&&children.length>2,onRemove:()=>setDialogState(()=>children.removeAt(index))),
+            for(var index=0;index<children.length;index++)editor(children[index] as Map<String,dynamic>,'$path-$index',canRemove:op!='not'&&children.length>2,onRemove:()=>setDialogState(()=>children.removeAt(index))),
             if(op!='not')TextButton.icon(onPressed:()=>setDialogState(()=>children.add({'operator':'equals','variable':variables.values.firstOrNull?.name??'','expected':''})),icon:const Icon(Icons.add),label:const Text('إضافة شرط فرعي')),
             if(op!='not')TextButton.icon(onPressed:()=>setDialogState(()=>children.add({'operator':'and','conditions':[{'operator':'equals','variable':variables.values.firstOrNull?.name??'','expected':''},{'operator':'equals','variable':variables.values.firstOrNull?.name??'','expected':''}]})),icon:const Icon(Icons.account_tree_outlined),label:const Text('إضافة مجموعة متداخلة')),
           ],
