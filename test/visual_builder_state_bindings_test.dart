@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 import 'package:bisho_ide/features/visual_builder/visual_variable_store.dart';
 
 void main() {
@@ -64,5 +66,77 @@ void main() {
       expect(restored['count']?.value, 7);
       expect(restored.booleanValue('enabled'), isTrue);
     });
+  });
+
+  testWidgets('designer binds text and visibility, mutates state, and exports Stateful Flutter code',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('visual_variable_name')), 'headline');
+    await tester.tap(find.byKey(const ValueKey('visual_variable_create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('visual-variable-headline')), 'مرحبا');
+    tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('visual_variable_name')), 'showTitle');
+    await tester.tap(find.byKey(const ValueKey('visual_variable_type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('bool · منطقي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_variable_create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('visual-variable-showTitle')), 'true');
+    tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('visual_variable_name')), 'counter');
+    await tester.tap(find.byKey(const ValueKey('visual_variable_type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('int · عدد صحيح'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_variable_create')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('visual_binding_text')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('headline · string').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_binding_visibility')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('showTitle · boolean').last);
+    await tester.pumpAndSettle();
+    expect(find.text('مرحبا'), findsOneWidget);
+
+    await tester.tap(find.text('زر ممتلئ').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_binding_action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('counter · integer').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('visual_binding_action_value')), '8');
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('final Map<String, dynamic> visualState'));
+    expect(exported!.source, contains("visualState['headline'].toString()"));
+    expect(exported!.source, contains("visualState['showTitle'] == true"));
+    expect(exported!.source, contains("visualState['counter'] = 8;"));
+    expect(exported!.source, contains('extends StatefulWidget'));
+    expect(exported!.source, contains('setState(()'));
   });
 }
