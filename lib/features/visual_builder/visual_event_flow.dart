@@ -240,7 +240,7 @@ class VisualFlowEngine {
           case 'set':
           case 'let':
             final key = step.variable!;
-            final target = step.type == 'let' ? locals : state;
+            final target = step.type == 'let' || locals.containsKey(key) ? locals : state;
             if (step.type == 'let' && target.containsKey(key)) { errors.add('Local variable already exists: $key'); break; }
             if (step.type == 'set' && !target.containsKey(key)) { errors.add('Unknown variable: $key'); break; }
             final current = target[key];
@@ -333,7 +333,7 @@ class VisualFlowEngine {
         if(executed>=maxExecutedSteps){truncated=true;return;} executed++;
         switch(step.type){
           case 'set':case 'let':
-            final key=step.variable!, target=step.type=='let'?locals:state;
+            final key=step.variable!, target=step.type=='let'||locals.containsKey(step.variable)?locals:state;
             if(step.type=='let'&&target.containsKey(key)){errors.add('Local variable already exists: $key');}
             else if(step.type=='set'&&!target.containsKey(key)){errors.add('Unknown variable: $key');}
             else if(step.type=='let'||(target[key] is bool&&step.value is bool)||(target[key] is int&&step.value is int)||(target[key] is String&&step.value is String)){target[key]=step.value;}
