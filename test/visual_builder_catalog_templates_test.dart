@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -208,6 +209,112 @@ void main() {
     await tester.pumpAndSettle();
     final restoredCheckbox = find.byType(CheckboxListTile).last;
     expect(tester.widget<CheckboxListTile>(restoredCheckbox).value, isTrue);
+  });
+
+  testWidgets('saved component and template restore event flows and all editable fields', (tester) async {
+    final savedNode = <String, Object?>{
+      'id': 1,
+      'kind': 'button',
+      'text': 'زر بإجراء محفوظ',
+      'color': 0xFFFFFFFF,
+      'background': 0xFF2563EB,
+      'size': 16,
+      'padding': 12,
+      'radius': 12,
+      'height': 0,
+      'width': 0,
+      'spacing': 6,
+      'alignment': 'stretch',
+      'fontFamily': 'Cairo',
+      'checked': false,
+      'value': 0.5,
+      'actionValue': '',
+      'eventFlow': [
+        {'type': 'set', 'variable': 'score', 'value': 9},
+      ],
+    };
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_widgets': jsonEncode([
+        {'name': 'زر بإجراء', 'nodes': [savedNode], 'variables': [
+          {'name': 'score', 'type': 'integer', 'value': 0},
+        ]},
+      ]),
+      'bisho_visual_builder_saved_templates': jsonEncode([
+        {'name': 'قالب بإجراء', 'screenTitle': 'قالب الأحداث', 'nodes': [savedNode], 'variables': [
+          {'name': 'score', 'type': 'integer', 'value': 0},
+        ]},
+      ]),
+    });
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('زر بإجراء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("visualState['score'] = 9;"));
+
+    exported = null;
+    await tester.tap(find.byTooltip('إدراج قالب محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('قالب بإجراء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("visualState['score'] = 9;"));
+    expect(exported!.source, contains('قالب الأحداث'));
+  });
+
+  testWidgets('saved component and template entries can be deleted from their libraries', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_widgets': jsonEncode([
+        {'name': 'مكوّن للحذف', 'nodes': [
+          {'id': 1, 'kind': 'text', 'text': 'عنصر محفوظ'},
+        ], 'variables': []},
+      ]),
+      'bisho_visual_builder_saved_templates': jsonEncode([
+        {'name': 'قالب للحذف', 'screenTitle': 'قالب', 'nodes': [
+          {'id': 1, 'kind': 'text', 'text': 'عنصر محفوظ'},
+        ], 'variables': []},
+      ]),
+    });
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_saved_component_delete-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إدراج قالب محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_saved_template_delete-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(jsonDecode(prefs.getString('bisho_visual_builder_widgets')!), isEmpty);
+    expect(jsonDecode(prefs.getString('bisho_visual_builder_saved_templates')!), isEmpty);
   });
 
   testWidgets('all six exporters include the component showcase', (tester) async {
