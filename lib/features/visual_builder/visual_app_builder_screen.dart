@@ -288,7 +288,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     var variable=variables.values.isEmpty?null:variables.values.first.name;
     var operator='equals';
     var pageId=pages.isEmpty?1:pages.first.id;
-    var times=2;
     final valueController=TextEditingController();
     final expectedController=TextEditingController();
     final countController=TextEditingController(text:'2');
@@ -296,7 +295,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       title:const Text('إضافة إجراء إلى الحدث'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState((){type=value??type;final options=variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean).toList();variable=options.isEmpty?null:options.first.name;})),
-        if(type!='navigate'&&type!='repeat'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:const InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
+        if(type!='navigate'&&type!='repeat'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
         if(type=='set')TextField(controller:valueController,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
         if(type=='if')...[
           DropdownButtonFormField<String>(value:operator,decoration:const InputDecoration(labelText:'المقارنة'),items:const [DropdownMenuItem(value:'equals',child:Text('يساوي')),DropdownMenuItem(value:'notEquals',child:Text('لا يساوي')),DropdownMenuItem(value:'greaterThan',child:Text('أكبر من')),DropdownMenuItem(value:'lessThan',child:Text('أصغر من')),DropdownMenuItem(value:'isTrue',child:Text('true')),DropdownMenuItem(value:'isFalse',child:Text('false'))],onChanged:(value)=>setDialogState(()=>operator=value??operator)),
