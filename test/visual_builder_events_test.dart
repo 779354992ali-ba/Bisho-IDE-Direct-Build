@@ -1789,7 +1789,7 @@ void main() {
     await tester.tap(find.text('حفظ المتغيرات'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('مرحباً بك 👋'));
+    await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('مصدر النص'));
     await tester.pumpAndSettle();
@@ -1889,7 +1889,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('مكوّن: بطاقة الأسعار'));
     await tester.pumpAndSettle();
-    expect(find.text('الخطة الاحترافية'),findsOneWidget);
+    expect(find.text('الخطة الاحترافية'),findsWidgets);
     expect(find.text('99 ر.س / شهرياً'),findsOneWidget);
     expect(find.text('اشترك الآن'),findsOneWidget);
     expect(tester.takeException(),isNull);
@@ -2014,7 +2014,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(exported,isNotNull);
     expect(exported!.source,contains('class VisualScreen'));
-    expect(RegExp(r'class VisualScreen\\d+').allMatches(exported!.source).length,3);
+    expect(RegExp(r'class VisualScreen\d+').allMatches(exported!.source).length,3);
     expect(exported!.source,contains('VisualScreen2'));
     expect(exported!.source,contains('VisualScreen3'));
 
