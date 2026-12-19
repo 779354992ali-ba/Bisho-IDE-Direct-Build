@@ -53,9 +53,18 @@ void main() {
       // reaches an idle frame. Advance only the frames needed by the post-frame
       // export callback and its bundled-asset futures instead.
       await tester.pump();
+      // AssetBundle reads use real asynchronous I/O. Widget tests run in a
+      // fake-async zone, so explicitly allow the bundled font/license reads
+      // started by _export() to complete before advancing the widget frames.
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      });
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
 
+      expect(find.byType(AlertDialog), findsNothing,
+          reason: 'target $target must pass design validation without opening a blocking report');
       expect(exported, isNotNull, reason: 'target $target should export');
       final artifact = exported!;
       expect(artifact.source, isNotEmpty);
