@@ -40,7 +40,9 @@ jobs:
             lib/features/visual_builder/catalog/visual_template_catalog.dart \
             lib/features/visual_builder/visual_app_builder_screen.dart \
             test/visual_builder_state_bindings_test.dart \
-            test/visual_builder_catalog_templates_test.dart
+            test/visual_builder_catalog_templates_test.dart \
+            test/visual_builder_multi_screen_test.dart \
+            test/visual_builder_multi_screen_test.dart
 
       - name: Run complete Visual Builder Phase 3 tests
         run: |
