@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_logic_flow.dart';
 
-void main() {
+void main() => registerVisualLogicFlowTests();
+
+void registerVisualLogicFlowTests() {
   const engine = VisualLogicEngine();
 
   test('serializes and restores nested event flows', () {
