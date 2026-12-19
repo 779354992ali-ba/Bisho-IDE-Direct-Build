@@ -293,20 +293,20 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     var variable=variables.values.isEmpty?null:variables.values.first.name;
     var operator='equals';
     var pageId=pages.isEmpty?1:pages.first.id;
-    final valueController=TextEditingController();
-    final expectedController=TextEditingController();
-    final countController=TextEditingController(text:'2');
+    var valueText='';
+    var expectedText='';
+    var countText='2';
     final result=await showDialog<VisualFlowStep>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(context,setDialogState)=>AlertDialog(
       title:const Text('إضافة إجراء إلى الحدث'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState((){type=value??type;final options=variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean).toList();variable=options.isEmpty?null:options.first.name;})),
         if(type!='navigate'&&type!='repeat'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
-        if(type=='set')TextField(key:const ValueKey('visual_flow_step_value'),controller:valueController,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
+        if(type=='set')TextFormField(key:const ValueKey('visual_flow_step_value'),initialValue:valueText,onChanged:(value)=>valueText=value,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
         if(type=='if')...[
           DropdownButtonFormField<String>(value:operator,decoration:const InputDecoration(labelText:'المقارنة'),items:const [DropdownMenuItem(value:'equals',child:Text('يساوي')),DropdownMenuItem(value:'notEquals',child:Text('لا يساوي')),DropdownMenuItem(value:'greaterThan',child:Text('أكبر من')),DropdownMenuItem(value:'lessThan',child:Text('أصغر من')),DropdownMenuItem(value:'isTrue',child:Text('true')),DropdownMenuItem(value:'isFalse',child:Text('false'))],onChanged:(value)=>setDialogState(()=>operator=value??operator)),
-          if(operator!='isTrue'&&operator!='isFalse')TextField(controller:expectedController,decoration:const InputDecoration(labelText:'القيمة للمقارنة')),
+          if(operator!='isTrue'&&operator!='isFalse')TextFormField(initialValue:expectedText,onChanged:(value)=>expectedText=value,decoration:const InputDecoration(labelText:'القيمة للمقارنة')),
         ],
-        if(type=='repeat')TextField(controller:countController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد مرات التكرار (1–100)')),
+        if(type=='repeat')TextFormField(initialValue:countText,onChanged:(value)=>countText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد مرات التكرار (1–100)')),
         if(type=='navigate')DropdownButtonFormField<int>(value:pageId,decoration:const InputDecoration(labelText:'الشاشة المستهدفة'),items:[for(final page in pages)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(value)=>setDialogState(()=>pageId=value??pageId)),
         if((type=='set'||type=='toggle'||type=='if')&&variables.length==0)const Text('أنشئ متغيراً أولاً من زر إدارة المتغيرات.'),
       ])),
@@ -318,8 +318,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         try{
           if(type=='toggle'&&selectedType!=VisualVariableType.boolean){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اختر متغيراً من النوع boolean.')));return;}
           if(type=='if'&&(operator=='greaterThan'||operator=='lessThan')&&selectedType!=VisualVariableType.integer){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('المقارنة العددية تتطلب متغيراً من النوع integer.')));return;}
-          final parsedValue=type=='set'?parseValue(valueController.text):null;
-          final parsedExpected=type=='if'&&operator!='isTrue'&&operator!='isFalse'?parseValue(expectedController.text):null;
+          final parsedValue=type=='set'?parseValue(valueText):null;
+          final parsedExpected=type=='if'&&operator!='isTrue'&&operator!='isFalse'?parseValue(expectedText):null;
           if(type=='set'&&parsedValue==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل قيمة صحيحة للمتغير المحدد.')));return;}
           if(type=='if'&&operator!='isTrue'&&operator!='isFalse'&&parsedExpected==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل قيمة صالحة للمقارنة.')));return;}
           final step=VisualFlowStep.fromJson({
@@ -328,14 +328,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(type=='set')'value':parsedValue,
             if(type=='if')'operator':operator,
             if(type=='if'&&operator!='isTrue'&&operator!='isFalse')'expected':parsedExpected,
-            if(type=='repeat')'times':int.tryParse(countController.text)??-1,
+            if(type=='repeat')'times':int.tryParse(countText)??-1,
             if(type=='navigate')'targetPageId':pageId,
           });
           Navigator.pop(dialogContext,step);
         }catch(error){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error.toString())));}
       },child:const Text('إضافة'))],
     )));
-    valueController.dispose();expectedController.dispose();countController.dispose();
     return result;
   }
 
