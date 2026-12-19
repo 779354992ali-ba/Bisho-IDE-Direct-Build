@@ -223,4 +223,78 @@ void main() {
     expect(source, contains('class VisualScreen2'));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Flutter export preserves compound conditions, local loops, and async waits', (tester) async {
+    final draft = {
+      'title': 'Advanced',
+      'target': 0,
+      'devicePreset': 1,
+      'activePageId': 1,
+      'nextPageId': 2,
+      'variables': [
+        {'name': 'score', 'type': 'integer', 'value': 5},
+        {'name': 'enabled', 'type': 'boolean', 'value': true},
+        {'name': 'result', 'type': 'string', 'value': ''},
+      ],
+      'pages': [
+        {
+          'id': 1,
+          'title': 'Advanced',
+          'nodes': [
+            {
+              'id': 3,
+              'kind': 'button',
+              'text': 'Run',
+              'eventFlow': [
+                {
+                  'type': 'if',
+                  'condition': {
+                    'operator': 'and',
+                    'conditions': [
+                      {'operator': 'greaterThan', 'variable': 'score', 'expected': 1},
+                      {'operator': 'isTrue', 'variable': 'enabled'}
+                    ]
+                  },
+                  'then': [
+                    {
+                      'type': 'for',
+                      'variable': 'index',
+                      'start': 0,
+                      'end': 3,
+                      'increment': 1,
+                      'then': [
+                        {'type': 'set', 'variable': 'result', 'value': 'ready'}
+                      ]
+                    }
+                  ]
+                },
+                {'type': 'wait', 'durationMs': 10}
+              ]
+            }
+          ]
+        }
+      ],
+      'nodes': [],
+    };
+    SharedPreferences.setMockInitialValues({'bisho_visual_builder_draft': jsonEncode(draft)});
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(home: VisualAppBuilderScreen(onExport: (value) => exported = value)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("visualState['score'] > 1 && visualState['enabled'] == true"));
+    expect(exported!.source, contains('for (var index = 0; index < 3; index += 1)'));
+    expect(exported!.source, contains("visualState['result'] = 'ready';"));
+    expect(exported!.source, contains('await Future<void>.delayed(Duration(milliseconds: 10));'));
+    expect(exported!.source, contains('onPressed: () async'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
