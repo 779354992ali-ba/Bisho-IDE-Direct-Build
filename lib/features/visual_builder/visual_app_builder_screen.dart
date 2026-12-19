@@ -178,6 +178,8 @@ class _BuilderPage {
   Map<String,dynamic> toJson()=>{'id':id,'title':title,'nodes':nodes.map((n)=>n.toJson()).toList(),'variables':variables};
 }
 
+enum _PreviewFlow { normal, breakLoop, continueLoop }
+
 class _BuilderSnapshot {
   _BuilderSnapshot({
     required this.pages,
@@ -2163,9 +2165,9 @@ class MainActivity : ComponentActivity() {
     await _runPreviewEventBlocks(List<Map<String,dynamic>>.from(_eventBlocks(node,eventName)));
   }
 
-  Future<void> _runPreviewEventBlocks(List<Map<String,dynamic>> blocks) async {
+  Future<_PreviewFlow> _runPreviewEventBlocks(List<Map<String,dynamic>> blocks) async {
     for(final block in blocks) {
-      if(!mounted)return;
+      if(!mounted)return _PreviewFlow.normal;
       final type=block['type']?.toString()??'';
       final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
       switch(type) {
@@ -2259,10 +2261,32 @@ class MainActivity : ComponentActivity() {
             }
           }
           final nestedBlocks=selected.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
-          await _runPreviewEventBlocks(nestedBlocks);
+          final flow=await _runPreviewEventBlocks(nestedBlocks);
+          if(flow!=_PreviewFlow.normal)return flow;
           break;
+        case 'loop':
+          final rawCount=inputs['count'];
+          final parsedCount=rawCount is num?rawCount.toInt():int.tryParse(rawCount?.toString()??'');
+          if(parsedCount==null||parsedCount<0)break;
+          final children=(block['children'] as List?)
+              ?.whereType<Map>()
+              .map((item)=>Map<String,dynamic>.from(item))
+              .toList()??<Map<String,dynamic>>[];
+          final iterations=parsedCount.clamp(0,10000);
+          for(var index=0;index<iterations;index++) {
+            final flow=await _runPreviewEventBlocks(children);
+            if(flow==_PreviewFlow.breakLoop)break;
+            if(flow==_PreviewFlow.continueLoop)continue;
+            if(!mounted)return _PreviewFlow.normal;
+          }
+          break;
+        case 'break':
+          return _PreviewFlow.breakLoop;
+        case 'continue':
+          return _PreviewFlow.continueLoop;
       }
     }
+    return _PreviewFlow.normal;
   }
 
   Widget _previewNode(_Node n,{required int index}){
