@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +80,19 @@ void main() {
       }
       if (target == 5) {
         expect(artifact.files['app/src/main/AndroidManifest.xml'], contains('android.intent.action.MAIN'));
+      }
+
+      final fixtureRoot = Directory('.dart_tool/visual_builder_phase6_fixtures/target_$target');
+      if (await fixtureRoot.exists()) await fixtureRoot.delete(recursive: true);
+      for (final entry in artifact.files.entries) {
+        final output = File('${fixtureRoot.path}/${entry.key}');
+        await output.parent.create(recursive: true);
+        await output.writeAsString(entry.value, flush: true);
+      }
+      for (final entry in artifact.binaryFiles.entries) {
+        final output = File('${fixtureRoot.path}/${entry.key}');
+        await output.parent.create(recursive: true);
+        await output.writeAsBytes(entry.value, flush: true);
       }
     }
   });
