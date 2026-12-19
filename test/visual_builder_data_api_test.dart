@@ -113,10 +113,6 @@ void main() {
     });
 
     test('executes GET and extracts Arabic string response', () async {
-      const binding = VisualApiBinding(
-        name: 'loadName', method: 'GET', url: 'PLACEHOLDER',
-        responsePath: r'$.data.user.name', targetVariable: 'name',
-      );
       final result = await const VisualApiClient().execute(
         VisualApiBinding(
           name: binding.name, method: binding.method,
