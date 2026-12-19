@@ -608,7 +608,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final screenCode=all.map((page){
       final body=page.nodes.map((n){
         final content="Padding(padding: EdgeInsets.symmetric(vertical: ${n.spacing}), child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, child: ${_flutterNode(n)})))";
-        final visible=n.visibilityBinding!=null&&variables.booleanValue(n.visibilityBinding!)!=null?"Visibility(visible: visualState['${n.visibilityBinding}'] == true, child: $content)":content;
+        final isInteractive=n.kind=='button'||n.kind=='outlined_button'||n.kind=='checkbox'||n.kind=='switch';
+        final logic=_flutterLogicStatements(n.logic.actions);
+        final eventContent=!isInteractive&&logic.isNotEmpty?"InkWell(onTap: () { ${hasState?'setState(() { '+logic+' });':logic} }, child: $content)":content;
+        final visible=n.visibilityBinding!=null&&variables.booleanValue(n.visibilityBinding!)!=null?"Visibility(visible: visualState['${n.visibilityBinding}'] == true, child: $eventContent)":eventContent;
         return '      $visible,';
       }).join('\n');
       final title=_dEsc(page.title);
