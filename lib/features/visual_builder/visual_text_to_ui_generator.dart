@@ -63,7 +63,7 @@ class VisualTextToUiGenerator {
     final card = _has(text, const ['card', 'cards', 'بطاقة', 'بطاقات']);
     final nav = _has(text, const ['navigation', 'bottom bar', 'tabs', 'تنقل', 'شريط سفلي', 'تبويبات']);
     final about = _has(text, const ['about', 'company', 'services', 'landing', 'صفحة', 'تعريفية', 'خدمات', 'شركة', 'موقع']);
-    final unsupported = RegExp(r'\\b(video|map|chart|calendar)\\b|فيديو|خريطة|مخطط|تقويم')
+    final unsupported = RegExp(r'\b(video|map|chart|calendar)\b|فيديو|خريطة|مخطط|تقويم')
         .allMatches(text)
         .map((match) => match.group(0)!)
         .toSet();
@@ -104,7 +104,7 @@ class VisualTextToUiGenerator {
       add('text_area', 'اكتب رسالتك هنا');
       add('button', _has(text, const ['send', 'إرسال']) ? 'إرسال' : 'حفظ');
     } else if (about || search || list || button || image || card || nav) {
-      final cleaned = source.replaceAll(RegExp(r'\\s+'), ' ');
+      final cleaned = source.replaceAll(RegExp(r'\s+'), ' ');
       add('text', cleaned.length > 100 ? '${cleaned.substring(0, 100)}…' : cleaned);
       if (search) add('search', 'ابحث هنا');
       if (image) add('image', 'الصورة الرئيسية');
