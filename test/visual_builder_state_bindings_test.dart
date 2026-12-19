@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 import 'package:bisho_ide/features/visual_builder/visual_variable_store.dart';
 
@@ -70,6 +71,7 @@ void main() {
 
   testWidgets('designer binds text and visibility, mutates state, and exports Stateful Flutter code',
       (tester) async {
+    SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -128,6 +130,28 @@ void main() {
     await tester.tap(find.text('counter · integer').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('visual_binding_action_value')), '8');
+    await tester.tap(find.text('زر جديد').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextFormField>(
+        find.byKey(const ValueKey('visual-variable-counter')),
+      ).initialValue,
+      '8',
+    );
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    expect(find.text('مرحبا'), findsOneWidget);
 
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
