@@ -299,6 +299,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     var type='set';
     var variable=variables.values.isEmpty?null:variables.values.first.name;
     var operator='equals';
+    var conditionMode='single';
+    var secondVariable=variables.values.length>1?variables.values[1].name:variable;
+    var secondOperator='equals';
+    var secondExpectedText='';
     var pageId=pages.isEmpty?1:pages.first.id;
     var valueText='';
     var expectedText='';
@@ -310,8 +314,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         if(type!='navigate'&&type!='repeat'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
         if(type=='set')TextFormField(key:const ValueKey('visual_flow_step_value'),initialValue:valueText,onChanged:(value)=>valueText=value,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
         if(type=='if')...[
+          DropdownButtonFormField<String>(value:conditionMode,decoration:const InputDecoration(labelText:'تركيب الشرط المنطقي'),items:const [DropdownMenuItem(value:'single',child:Text('شرط واحد')),DropdownMenuItem(value:'and',child:Text('AND · كل الشروط صحيحة')),DropdownMenuItem(value:'or',child:Text('OR · يكفي شرط واحد')),DropdownMenuItem(value:'not',child:Text('NOT · عكس الشرط'))],onChanged:(value)=>setDialogState(()=>conditionMode=value??conditionMode)),
           DropdownButtonFormField<String>(value:operator,decoration:const InputDecoration(labelText:'المقارنة'),items:const [DropdownMenuItem(value:'equals',child:Text('يساوي')),DropdownMenuItem(value:'notEquals',child:Text('لا يساوي')),DropdownMenuItem(value:'greaterThan',child:Text('أكبر من')),DropdownMenuItem(value:'lessThan',child:Text('أصغر من')),DropdownMenuItem(value:'isTrue',child:Text('true')),DropdownMenuItem(value:'isFalse',child:Text('false'))],onChanged:(value)=>setDialogState(()=>operator=value??operator)),
           if(operator!='isTrue'&&operator!='isFalse')TextFormField(initialValue:expectedText,onChanged:(value)=>expectedText=value,decoration:const InputDecoration(labelText:'القيمة للمقارنة')),
+          if(conditionMode!='single')...[
+            DropdownButtonFormField<String>(value:secondVariable,decoration:const InputDecoration(labelText:'متغير الشرط الثاني'),items:[for(final item in variables.values)DropdownMenuItem(value:item.name,child:Text(item.name))],onChanged:(value)=>setDialogState(()=>secondVariable=value)),
+            if(conditionMode!='not')DropdownButtonFormField<String>(value:secondOperator,decoration:const InputDecoration(labelText:'مقارنة الشرط الثاني'),items:const [DropdownMenuItem(value:'equals',child:Text('يساوي')),DropdownMenuItem(value:'notEquals',child:Text('لا يساوي')),DropdownMenuItem(value:'greaterThan',child:Text('أكبر من')),DropdownMenuItem(value:'lessThan',child:Text('أصغر من')),DropdownMenuItem(value:'isTrue',child:Text('true')),DropdownMenuItem(value:'isFalse',child:Text('false'))],onChanged:(value)=>setDialogState(()=>secondOperator=value??secondOperator)),
+            if(conditionMode!='not'&&secondOperator!='isTrue'&&secondOperator!='isFalse')TextFormField(initialValue:secondExpectedText,onChanged:(value)=>secondExpectedText=value,decoration:const InputDecoration(labelText:'قيمة الشرط الثاني')),
+          ],
         ],
         if(type=='repeat')TextFormField(initialValue:countText,onChanged:(value)=>countText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد مرات التكرار (1–100)')),
         if(type=='navigate')DropdownButtonFormField<int>(value:pageId,decoration:const InputDecoration(labelText:'الشاشة المستهدفة'),items:[for(final page in pages)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(value)=>setDialogState(()=>pageId=value??pageId)),
@@ -329,11 +339,29 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           final parsedExpected=type=='if'&&operator!='isTrue'&&operator!='isFalse'?parseValue(expectedText):null;
           if(type=='set'&&parsedValue==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل قيمة صحيحة للمتغير المحدد.')));return;}
           if(type=='if'&&operator!='isTrue'&&operator!='isFalse'&&parsedExpected==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل قيمة صالحة للمقارنة.')));return;}
+          Map<String,Object?> leaf(String name,String op,String raw){
+            final v=variables[name];
+            Object? expected;
+            if(op!='isTrue'&&op!='isFalse'){
+              if(v?.type==VisualVariableType.integer)expected=int.tryParse(raw.trim());
+              else if(v?.type==VisualVariableType.boolean)expected=raw.trim().toLowerCase()=='true'?true:raw.trim().toLowerCase()=='false'?false:null;
+              else expected=raw;
+              if(expected==null)throw const FormatException('قيمة الشرط المركب غير صالحة.');
+            }
+            return {'operator':op,'variable':name,if(op!='isTrue'&&op!='isFalse')'expected':expected};
+          }
+          final compound=conditionMode=='single'?null:{
+            'operator':conditionMode,
+            'conditions':conditionMode=='not'
+              ?[leaf(selectedVariable!,operator,expectedText)]
+              :[leaf(selectedVariable!,operator,expectedText),leaf(secondVariable??selectedVariable!,secondOperator,secondExpectedText)]
+          };
           final step=VisualFlowStep.fromJson({
             'type':type,
             if(variable!=null)'variable':variable,
             if(type=='set')'value':parsedValue,
             if(type=='if')'operator':operator,
+            if(type=='if'&&compound!=null)'condition':compound,
             if(type=='if'&&operator!='isTrue'&&operator!='isFalse')'expected':parsedExpected,
             if(type=='repeat')'times':int.tryParse(countText)??-1,
             if(type=='navigate')'targetPageId':pageId,
