@@ -2921,10 +2921,35 @@ class MainActivity : ComponentActivity() {
           return Card(color:const Color(0xFF1E2B40),margin:EdgeInsetsDirectional.only(start:depth*8.0,top:3,bottom:3),child:Padding(padding:const EdgeInsets.all(7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Row(children:[
               Expanded(child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w600))),
-              IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'تحرير الكتلة',onPressed:()=>_editVisualEventBlock(block),icon:const Icon(Icons.edit_outlined,color:cyan,size:15)),
-              IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'تحريك الكتلة للأعلى',onPressed:()=>_moveVisualEventBlock(blocks,i,-1),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:16)),
-              IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'تحريك الكتلة للأسفل',onPressed:()=>_moveVisualEventBlock(blocks,i,1),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:16)),
-              IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,tooltip:'حذف الكتلة',onPressed:(){_snapshot();blocks.removeAt(i);_syncActivePage();setState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:16)),
+              PopupMenuButton<String>(
+                tooltip:'إجراءات الكتلة',
+                icon:const Icon(Icons.more_vert,color:Colors.white70,size:18),
+                onSelected:(action){
+                  switch(action){
+                    case 'edit':
+                      _editVisualEventBlock(block);
+                      break;
+                    case 'up':
+                      _moveVisualEventBlock(blocks,i,-1);
+                      break;
+                    case 'down':
+                      _moveVisualEventBlock(blocks,i,1);
+                      break;
+                    case 'delete':
+                      _snapshot();
+                      blocks.removeAt(i);
+                      _syncActivePage();
+                      setState((){});
+                      break;
+                  }
+                },
+                itemBuilder:(context)=>const [
+                  PopupMenuItem(value:'edit',child:Text('تحرير الكتلة')),
+                  PopupMenuItem(value:'up',child:Text('تحريك للأعلى')),
+                  PopupMenuItem(value:'down',child:Text('تحريك للأسفل')),
+                  PopupMenuItem(value:'delete',child:Text('حذف الكتلة')),
+                ],
+              ),
             ]),
             if(inputs['condition']!=null)Text('الشرط: ${inputs['condition']}',style:const TextStyle(color:Colors.white54,fontSize:9)),
             ...nested,
