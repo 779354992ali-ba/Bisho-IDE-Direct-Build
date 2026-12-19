@@ -182,19 +182,27 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.text('تشغيل الإشعارات'), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('visual_builder_canvas_node_51')),
-      280,
-      scrollable: restoredCanvasScroll,
-    );
-    await tester.pumpAndSettle();
+    for (var attempt = 0;
+        attempt < 10 && find.text('عنصر القائمة').evaluate().isEmpty;
+        attempt++) {
+      final currentCanvasScroll = find.descendant(
+        of: find.byType(ReorderableListView),
+        matching: find.byType(Scrollable),
+      ).first;
+      await tester.drag(currentCanvasScroll, const Offset(0, -320));
+      await tester.pumpAndSettle();
+    }
     expect(find.text('عنصر القائمة'), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('visual_builder_canvas_node_42')),
-      280,
-      scrollable: restoredCanvasScroll,
-    );
-    await tester.pumpAndSettle();
+    for (var attempt = 0;
+        attempt < 10 && find.text('اكتب وصفاً تفصيلياً').evaluate().isEmpty;
+        attempt++) {
+      final currentCanvasScroll = find.descendant(
+        of: find.byType(ReorderableListView),
+        matching: find.byType(Scrollable),
+      ).first;
+      await tester.drag(currentCanvasScroll, const Offset(0, 320));
+      await tester.pumpAndSettle();
+    }
     expect(find.text('اكتب وصفاً تفصيلياً'), findsWidgets);
     await tester.tap(find.text('تفعيل الخيار').last);
     await tester.pumpAndSettle();
