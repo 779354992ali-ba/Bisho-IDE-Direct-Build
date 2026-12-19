@@ -215,7 +215,7 @@ void main() {
     expect(source, contains("state['profileName']"));
   });
 
-  testWidgets('designer exposes API bindings alongside typed app variables', (tester) async {
+  testWidgets('designer saves and restores API bindings with the project', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
@@ -224,11 +224,37 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
     await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('visual_variable_name')), 'profileName');
+    await tester.tap(find.byKey(const ValueKey('visual_variable_create')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const ValueKey('visual_api_bindings_open')));
     await tester.pumpAndSettle();
     expect(find.text('ربط البيانات وواجهات API'), findsOneWidget);
-    expect(find.text('طريقة HTTP'), findsOneWidget);
-    expect(find.text('مسار JSON'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('visual_api_name')), 'loadProfile');
+    await tester.enterText(find.byKey(const ValueKey('visual_api_url')), 'https://api.example.com/profile');
+    await tester.enterText(find.byKey(const ValueKey('visual_api_response_path')), r'$.data.user.name');
+    await tester.tap(find.byKey(const ValueKey('visual_api_binding_save')));
+    await tester.pumpAndSettle();
+    expect(find.text('إغلاق'), findsOneWidget);
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_api_bindings_open')));
+    await tester.pumpAndSettle();
+    expect(find.text('loadProfile · GET'), findsOneWidget);
+    expect(find.textContaining('https://api.example.com/profile'), findsOneWidget);
     await tester.tap(find.text('إغلاق'));
     await tester.pumpAndSettle();
   });
