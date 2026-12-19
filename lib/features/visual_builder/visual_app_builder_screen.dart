@@ -191,9 +191,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     elseSteps:_renameFlowVariable(step.elseSteps,oldName,newName),
     times:step.times,
     targetPageId:step.targetPageId,
+    start:step.start,end:step.end,increment:step.increment,
+    source:step.source==oldName?newName:step.source,itemVariable:step.itemVariable==oldName?newName:step.itemVariable,
   )).toList();
 
-  List<VisualFlowStep> _removeFlowVariable(List<VisualFlowStep> steps,String name)=>steps.where((step)=>step.variable!=name&&!_flowConditionUsesVariable(step.condition,name)).map((step)=>VisualFlowStep(
+  List<VisualFlowStep> _removeFlowVariable(List<VisualFlowStep> steps,String name)=>steps.where((step)=>step.variable!=name&&step.source!=name&&step.itemVariable!=name&&!_flowConditionUsesVariable(step.condition,name)).map((step)=>VisualFlowStep(
     type:step.type,
     variable:step.variable,
     value:step.value,
@@ -204,6 +206,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     elseSteps:_removeFlowVariable(step.elseSteps,name),
     times:step.times,
     targetPageId:step.targetPageId,
+    start:step.start,end:step.end,increment:step.increment,source:step.source,itemVariable:step.itemVariable,
   )).toList();
 
   Future<void> _renameVariable(VisualVariable variable,StateSetter setDialogState) async {
@@ -287,7 +290,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
                 if(choice=='delete'){setDialogState(()=>working.removeAt(i));return;}
                 final step=working[i];
                 final branch=await _showFlowListEditor(choice=='then'?step.thenSteps:step.elseSteps,title:choice=='then'?'فرع true':'فرع false');
-                if(branch!=null&&context.mounted){setDialogState(()=>working[i]=VisualFlowStep(type:step.type,variable:step.variable,value:step.value,operator:step.operator,expected:step.expected,condition:step.condition,thenSteps:choice=='then'?branch:step.thenSteps,elseSteps:choice=='else'?branch:step.elseSteps,times:step.times,targetPageId:step.targetPageId));}
+                if(branch!=null&&context.mounted){setDialogState(()=>working[i]=VisualFlowStep(type:step.type,variable:step.variable,value:step.value,operator:step.operator,expected:step.expected,condition:step.condition,thenSteps:choice=='then'?branch:step.thenSteps,elseSteps:choice=='else'?branch:step.elseSteps,times:step.times,targetPageId:step.targetPageId,start:step.start,end:step.end,increment:step.increment,source:step.source,itemVariable:step.itemVariable));}
               },itemBuilder:(_)=>[if(working[i].type=='if'||working[i].type=='while')const PopupMenuItem(value:'then',child:Text('تحرير فرع true')),if(working[i].type=='if')const PopupMenuItem(value:'else',child:Text('تحرير فرع false')),if(working[i].type=='repeat'||working[i].type=='for'||working[i].type=='while')const PopupMenuItem(value:'then',child:Text('تحرير جسم التكرار')),const PopupMenuItem(value:'delete',child:Text('حذف الإجراء'))]),
             )),],
           )),
