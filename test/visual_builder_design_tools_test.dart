@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';\nimport 'dart:ui' show Rect;
+import 'package:bisho_ide/features/visual_builder/visual_design_tools.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  TestWidgetsFlutterBinding.ensureInitialized();\n  runVisualDesignGeometryTests();
 
   testWidgets('interactive preview accepts input and dropdown changes', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
@@ -65,5 +66,41 @@ void main() {
     await tester.tap(distribute);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+}
+
+void runVisualDesignGeometryTests() {
+  group('VisualDesignTools geometry', () {
+    test('matches the largest finite non-negative dimension', () {
+      expect(VisualDesignTools.matchDimension([42, 88, 64]), 88);
+    });
+    test('rejects invalid dimensions', () {
+      expect(() => VisualDesignTools.matchDimension([-1, double.nan]), throwsArgumentError);
+    });
+    test('equalizes adjacent vertical gaps from symmetric margins', () {
+      expect(VisualDesignTools.equalOuterMargin([2, 8, 4]), 5.5);
+    });
+    test('aligns rectangles to shared start, center and end edges', () {
+      final rects=[Rect.fromLTWH(10,0,20,10),Rect.fromLTWH(30,20,40,10)];
+      expect(VisualDesignTools.alignHorizontally(rects,alignment:'start').map((r)=>r.left),[10,10]);
+      expect(VisualDesignTools.alignHorizontally(rects,alignment:'center').map((r)=>r.center.dx),[30,30]);
+      expect(VisualDesignTools.alignHorizontally(rects,alignment:'end').map((r)=>r.right),[70,70]);
+    });
+    test('distributes rectangles vertically with equal gaps and preserved bounds', () {
+      final rects=[Rect.fromLTWH(0,10,20,10),Rect.fromLTWH(5,35,30,10),Rect.fromLTWH(2,80,10,10)];
+      final result=VisualDesignTools.distributeVertically(rects);
+      expect(result.map((r)=>r.top),[10,45,80]);
+      expect(result.first.top,10);
+      expect(result.last.bottom,90);
+    });
+    test('distributes rectangles horizontally with equal gaps', () {
+      final rects=[Rect.fromLTWH(10,0,10,10),Rect.fromLTWH(35,2,20,10),Rect.fromLTWH(75,4,10,10)];
+      final result=VisualDesignTools.distributeHorizontally(rects);
+      expect(result.map((r)=>r.left),[10,37.5,75]);
+    });
+    test('rejects overlapping rectangle distribution', () {
+      final rects=[Rect.fromLTWH(0,0,20,20),Rect.fromLTWH(10,10,20,20)];
+      expect(() => VisualDesignTools.distributeVertically(rects),throwsArgumentError);
+    });
   });
 }
