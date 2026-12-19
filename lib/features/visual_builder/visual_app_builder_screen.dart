@@ -594,7 +594,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   String _flutterCode(){
     final all=_exportPages();
-    final eventStateNodes=all.expand((page)=>page.nodes).where((node)=>(node.kind=='checkbox'||node.kind=='switch')&&node.actionVariable==null&&node.logic.actions.isNotEmpty).toList();
+    final eventStateNodes=all.expand((page)=>page.nodes).where((node)=>(node.kind=='checkbox'||node.kind=='switch')&&variables.booleanValue(node.actionVariable??'')==null&&node.logic.actions.isNotEmpty).toList();
     final hasState=variables.length>0||eventStateNodes.isNotEmpty;
     final variableState=variables.values.map((variable){
       final value=switch(variable.type){
