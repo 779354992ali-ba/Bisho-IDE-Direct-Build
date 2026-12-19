@@ -142,5 +142,35 @@ void main() {
       expect(state, {'count': 3, 'flag': false});
       expect(result.errors, hasLength(2));
     });
+    test('executes the false branch, bounded repeat, and cross-page navigation', () {
+      final state = <String, Object?>{'enabled': false, 'flag': false};
+      final navigated = <int>[];
+      final result = const VisualFlowEngine().execute([
+        VisualFlowStep(
+          type: 'if',
+          variable: 'enabled',
+          operator: 'isTrue',
+          thenSteps: [
+            VisualFlowStep(type: 'set', variable: 'flag', value: true),
+          ],
+          elseSteps: [
+            VisualFlowStep(
+              type: 'repeat',
+              times: 3,
+              thenSteps: [
+                VisualFlowStep(type: 'toggle', variable: 'flag'),
+              ],
+            ),
+          ],
+        ),
+        VisualFlowStep(type: 'navigate', targetPageId: 2),
+      ], state, onNavigate: navigated.add);
+
+      expect(state['flag'], isTrue);
+      expect(navigated, [2]);
+      expect(result.executedSteps, 6);
+      expect(result.truncated, isFalse);
+      expect(result.errors, isEmpty);
+    });
   });
 }
