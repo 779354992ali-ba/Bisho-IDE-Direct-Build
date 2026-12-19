@@ -120,9 +120,11 @@ class VisualLogicAction {
         count: count,
       );
 
+  bool directlyReferences(String name) =>
+      variable == name || value?.references(name) == true || condition?.references(name) == true;
+
   bool references(String name) =>
-      variable == name || value?.references(name) == true ||
-      condition?.references(name) == true ||
+      directlyReferences(name) ||
       thenActions.any((a) => a.references(name)) ||
       elseActions.any((a) => a.references(name)) ||
       actions.any((a) => a.references(name));
@@ -133,9 +135,9 @@ class VisualLogicAction {
         value: value,
         targetPageId: targetPageId,
         condition: condition,
-        thenActions: thenActions.where((a) => !a.references(name)).map((a) => a.withoutVariable(name)).toList(),
-        elseActions: elseActions.where((a) => !a.references(name)).map((a) => a.withoutVariable(name)).toList(),
-        actions: actions.where((a) => !a.references(name)).map((a) => a.withoutVariable(name)).toList(),
+        thenActions: thenActions.where((a) => !a.directlyReferences(name)).map((a) => a.withoutVariable(name)).toList(),
+        elseActions: elseActions.where((a) => !a.directlyReferences(name)).map((a) => a.withoutVariable(name)).toList(),
+        actions: actions.where((a) => !a.directlyReferences(name)).map((a) => a.withoutVariable(name)).toList(),
         count: count,
       );
 
@@ -164,7 +166,7 @@ class VisualLogicProgram {
       VisualLogicProgram(actions: actions.map((a) => a.renameVariable(oldName, newName)).toList());
 
   VisualLogicProgram withoutVariable(String name) => VisualLogicProgram(
-        actions: actions.where((a) => !a.references(name)).map((a) => a.withoutVariable(name)).toList(),
+        actions: actions.where((a) => !a.directlyReferences(name)).map((a) => a.withoutVariable(name)).toList(),
       );
 
   Map<String, Object?> toJson() => {
