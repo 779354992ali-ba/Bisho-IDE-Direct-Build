@@ -283,6 +283,7 @@ export async function runVisualApi(actionName, state = {}) {
       ..writeln('import org.json.JSONObject')
       ..writeln('import java.net.HttpURLConnection')
       ..writeln('import java.net.URL')
+      ..writeln('import java.io.ByteArrayOutputStream')
       ..writeln()
       ..writeln('object VisualApiClient {')
       ..writeln('  data class Config(val method: String, val url: String, val headers: Map<String,String>, val body: String, val path: String, val target: String, val type: String)')
@@ -304,7 +305,7 @@ export async function runVisualApi(actionName, state = {}) {
     out.writeln('      if (config.body.isNotEmpty()) { connection.doOutput = true; connection.setRequestProperty("Content-Type", "application/json; charset=utf-8"); connection.outputStream.use { it.write(config.body.toByteArray(Charsets.UTF_8)) } }');
     out.writeln('      val status = connection.responseCode');
     out.writeln('      val stream = if (status in 200..299) connection.inputStream else connection.errorStream');
-    out.writeln('      val bytes = stream.use { it.readNBytes(1_048_577) }');
+    out.writeln('      val bytes = stream.use { input -> val output = ByteArrayOutputStream(); val buffer = ByteArray(8192); var total = 0; while (true) { val count = input.read(buffer); if (count < 0) break; total += count; require(total <= 1_048_576) { "API response exceeds 1 MB" }; output.write(buffer, 0, count) }; output.toByteArray() }');
     out.writeln('      require(bytes.size <= 1_048_576) { "API response exceeds 1 MB" }');
     out.writeln('      val responseText = bytes.toString(Charsets.UTF_8)');
     out.writeln('      check(status in 200..299) { "HTTP $status: ${responseText.take(240)}" }');
