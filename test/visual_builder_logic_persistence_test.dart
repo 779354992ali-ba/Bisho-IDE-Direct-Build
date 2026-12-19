@@ -38,6 +38,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('حفظ التدفق'));
     await tester.pumpAndSettle();
+    expect(find.text('محرر تدفق الأحداث · 1 إجراءات'), findsOneWidget);
+    await tester.tap(find.byTooltip('تراجع'));
+    await tester.pumpAndSettle();
+    expect(find.text('محرر تدفق الأحداث · 0 إجراءات'), findsOneWidget);
+    await tester.tap(find.byTooltip('إعادة'));
+    await tester.pumpAndSettle();
+    expect(find.text('محرر تدفق الأحداث · 1 إجراءات'), findsOneWidget);
 
     await tester.tap(find.byTooltip('حفظ التصميم'));
     await tester.pumpAndSettle();
