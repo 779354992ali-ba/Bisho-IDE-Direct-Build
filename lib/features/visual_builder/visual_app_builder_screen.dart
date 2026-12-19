@@ -1263,7 +1263,7 @@ button,input{font:inherit}img{display:block}
   String _swiftCode(){
     final all=_exportPages();
     final screenCode=all.map((page){
-      final inputState=page.nodes.where((n)=>const {'input','text_area','search'}.contains(n.kind)).map((n)=>'    @State private var input${n.id} = ""').join('\n');
+      final inputState=page.nodes.where((n)=>const {'input','text_area','search'}.contains(n.kind)).map((n)=>'    @State private var input${n.id} = ""').join('\n')+(apiBindings.isNotEmpty?'\n    @State private var visualApiState: [String: Any] = [:]':'');
       final body=page.nodes.map((n){
         final t=_swiftEsc(n.text), color=_hex(n.color), bg=_hex(n.background);
         final font=_swiftEsc(n.fontFamily);
@@ -1276,7 +1276,11 @@ button,input{font:inherit}img{display:block}
             element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color"))';
             break;
           case 'button':
-            element=n.actionTargetPageId==null?'Button("$t") {}.buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))':'NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}()).buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+            final apiNames=_apiActionNames(n);
+            final apiAction=apiNames.map((name)=>'Task { var state = visualApiState; try? await VisualApiClient.run("${_swiftEsc(name)}", state: &state); visualApiState = state }').join('; ');
+            element=apiNames.isNotEmpty
+                ? 'Button("$t") { $apiAction }.buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))'
+                : n.actionTargetPageId==null?'Button("$t") {}.buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))':'NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}()).buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
             break;
           case 'image':
             if(n.text.startsWith('data:image/')){
