@@ -14,10 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  visual-builder-phase6:
-    name: Analyze and test Visual Builder Phases 2–6
+  analyze-test-and-build:
+    name: Analyze, test and verify generated projects
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout source
         uses: actions/checkout@v5.1.0
@@ -28,6 +28,20 @@ jobs:
           flutter-version: '3.47.9'
           channel: stable
           cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Verify tested revision
         run: git rev-parse HEAD
@@ -62,3 +76,66 @@ jobs:
             test/visual_builder_multi_screen_test.dart \
             test/visual_builder_design_tools_test.dart \
             test/visual_builder_final_export_test.dart
+
+      - name: Build generated Flutter project for Web (no APK)
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_0
+        run: |
+          flutter pub get
+          flutter build web --release
+
+      - name: Validate generated standalone HTML project
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_1
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Check(HTMLParser):
+              pass
+          source = Path("index.html").read_text(encoding="utf-8")
+          parser = Check()
+          parser.feed(source)
+          parser.close()
+          assert "<html" in source.lower() and "<body" in source.lower()
+          assert Path("fonts/Cairo.ttf").is_file()
+          print("HTML parsed; bundled font exists.")
+          PY
+
+      - name: Build generated React project
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_2
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Build generated Vue project
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_3
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Compile generated Jetpack Compose Kotlin sources (no APK)
+        working-directory: .dart_tool/visual_builder_phase6_fixtures/target_5
+        run: gradle --no-daemon :app:compileDebugKotlin
+
+      - name: Upload generated SwiftUI project fixture
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-builder-phase6-swiftui-project
+          path: .dart_tool/visual_builder_phase6_fixtures/target_4
+          if-no-files-found: error
+          retention-days: 2
+
+  build-generated-swiftui:
+    name: Build generated SwiftUI project
+    needs: analyze-test-and-build
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Download generated SwiftUI project
+        uses: actions/download-artifact@v4
+        with:
+          name: visual-builder-phase6-swiftui-project
+          path: generated-swiftui
+
+      - name: Build generated SwiftUI package
+        working-directory: generated-swiftui
+        run: swift build
