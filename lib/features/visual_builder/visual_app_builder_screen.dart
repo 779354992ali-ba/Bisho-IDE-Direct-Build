@@ -673,6 +673,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         }catch(error){setDialogState(()=>errorText=error.toString());}
       },child:Text(editing==null?'حفظ الربط':'حفظ التعديل'))],
     )));
+    await Future<void>.delayed(const Duration(milliseconds:250));
     name.dispose();url.dispose();headers.dispose();body.dispose();path.dispose();
     if(!mounted||result==null)return;
     _snapshot();
