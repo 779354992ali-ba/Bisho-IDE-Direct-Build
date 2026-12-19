@@ -118,4 +118,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Flutter export preserves nested branches, bounded loops, and page navigation', (tester) async {
+    final draft = {
+      'title': 'Home',
+      'target': 0,
+      'devicePreset': 1,
+      'activePageId': 1,
+      'nextPageId': 3,
+      'variables': [
+        {'name': 'score', 'type': 'integer', 'value': 5},
+        {'name': 'title', 'type': 'string', 'value': ''},
+      ],
+      'pages': [
+        {
+          'id': 1,
+          'title': 'Home',
+          'nodes': [
+            {
+              'id': 3,
+              'kind': 'button',
+              'text': 'Run flow',
+              'eventFlow': [
+                {
+                  'type': 'if',
+                  'variable': 'score',
+                  'operator': 'greaterThan',
+                  'expected': 3,
+                  'then': [
+                    {
+                      'type': 'repeat',
+                      'times': 2,
+                      'then': [
+                        {'type': 'set', 'variable': 'title', 'value': 'Done'},
+                      ],
+                    },
+                  ],
+                  'else': [
+                    {'type': 'set', 'variable': 'title', 'value': 'Retry'},
+                  ],
+                },
+                {'type': 'navigate', 'targetPageId': 2},
+              ],
+            },
+          ],
+        },
+        {
+          'id': 2,
+          'title': 'Details',
+          'nodes': [
+            {'id': 4, 'kind': 'text', 'text': 'Details'},
+          ],
+        },
+      ],
+      'nodes': [],
+    };
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_draft': jsonEncode(draft),
+    });
+
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    final source = exported!.source;
+    expect(source, contains("if (visualState['score'] > 3)"));
+    expect(source, contains('} else {'));
+    expect(source, contains('visualFlowIndex0 < 2'));
+    expect(source, contains("visualState['title'] = 'Done';"));
+    expect(source, contains("visualState['title'] = 'Retry';"));
+    expect(source, contains('Navigator.of(context).push'));
+    expect(source, contains('VisualScreen2'));
+    expect(source, contains('class VisualScreen2'));
+    expect(tester.takeException(), isNull);
+  });
 }
