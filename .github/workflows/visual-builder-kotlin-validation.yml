@@ -54,9 +54,21 @@ jobs:
           NDK_VERSION="28.2.13676358"
           NDK_DIR="$SDK_ROOT/ndk/$NDK_VERSION"
           if [ ! -s "$NDK_DIR/source.properties" ]; then
-            rm -rf "$NDK_DIR"
             yes | "$SDKMANAGER" --licenses >/dev/null || true
-            "$SDKMANAGER" --install "ndk;$NDK_VERSION"
+            installed=false
+            for attempt in 1 2 3; do
+              rm -rf "$NDK_DIR"
+              echo "Installing NDK $NDK_VERSION (attempt $attempt/3)"
+              if "$SDKMANAGER" --install "ndk;$NDK_VERSION"; then
+                if [ -s "$NDK_DIR/source.properties" ] && grep -q "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties" && [ -x "$NDK_DIR/ndk-build" ]; then
+                  installed=true
+                  break
+                fi
+              fi
+              rm -rf "$NDK_DIR"
+              sleep $((attempt * 15))
+            done
+            test "$installed" = true
           fi
           test -s "$NDK_DIR/source.properties"
           grep -q "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties"
