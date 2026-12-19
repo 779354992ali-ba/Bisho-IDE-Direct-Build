@@ -60,6 +60,7 @@ class VisualFlowStep {
     if (value != null) 'value': value,
     'operator': operator,
     if (expected != null) 'expected': expected,
+    if (condition != null) 'condition': condition!.toJson(),
     if (thenSteps.isNotEmpty) 'then': thenSteps.map((step) => step.toJson()).toList(),
     if (elseSteps.isNotEmpty) 'else': elseSteps.map((step) => step.toJson()).toList(),
     if (type == 'repeat') 'times': times,
@@ -72,7 +73,7 @@ class VisualFlowStep {
       throw FormatException('Unsupported visual flow step: $type');
     }
     final operator = json['operator']?.toString() ?? 'equals';
-    if (type == 'if' && !supportedOperators.contains(operator)) {
+    if (type == 'if' && json['condition'] == null && !supportedOperators.contains(operator)) {
       throw FormatException('Unsupported visual flow operator: $operator');
     }
     VisualFlowCondition? condition;
