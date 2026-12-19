@@ -156,11 +156,36 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       if(node.textBinding==name)node.textBinding=null;
       if(node.visibilityBinding==name)node.visibilityBinding=null;
       if(node.actionVariable==name){node.actionVariable=null;node.actionValue='';}
+      node.eventFlow=_removeFlowVariable(node.eventFlow,name);
     }
     for(final page in pages){for(final node in page.nodes){clearBinding(node);}}
     for(final node in nodes){clearBinding(node);}
     setState((){});
   }
+  List<VisualFlowStep> _renameFlowVariable(List<VisualFlowStep> steps,String oldName,String newName)=>steps.map((step)=>VisualFlowStep(
+    type:step.type,
+    variable:step.variable==oldName?newName:step.variable,
+    value:step.value,
+    operator:step.operator,
+    expected:step.expected,
+    thenSteps:_renameFlowVariable(step.thenSteps,oldName,newName),
+    elseSteps:_renameFlowVariable(step.elseSteps,oldName,newName),
+    times:step.times,
+    targetPageId:step.targetPageId,
+  )).toList();
+
+  List<VisualFlowStep> _removeFlowVariable(List<VisualFlowStep> steps,String name)=>steps.where((step)=>step.variable!=name).map((step)=>VisualFlowStep(
+    type:step.type,
+    variable:step.variable,
+    value:step.value,
+    operator:step.operator,
+    expected:step.expected,
+    thenSteps:_removeFlowVariable(step.thenSteps,name),
+    elseSteps:_removeFlowVariable(step.elseSteps,name),
+    times:step.times,
+    targetPageId:step.targetPageId,
+  )).toList();
+
   Future<void> _renameVariable(VisualVariable variable,StateSetter setDialogState) async {
     final nextName=await _requestText(title:'إعادة تسمية المتغير',initialValue:variable.name,label:'اسم المتغير الجديد',confirmLabel:'حفظ');
     if(!mounted||nextName==null)return;
@@ -173,6 +198,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       if(node.textBinding==variable.name)node.textBinding=nextName.trim();
       if(node.visibilityBinding==variable.name)node.visibilityBinding=nextName.trim();
       if(node.actionVariable==variable.name)node.actionVariable=nextName.trim();
+      node.eventFlow=_renameFlowVariable(node.eventFlow,variable.name,nextName.trim());
     }
     for(final page in pages){for(final node in page.nodes){updateBinding(node);}}
     for(final node in nodes){updateBinding(node);}
