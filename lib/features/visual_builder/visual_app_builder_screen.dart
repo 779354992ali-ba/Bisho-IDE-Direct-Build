@@ -1552,6 +1552,7 @@ Run `flutter pub get`, then `flutter run`. For a browser build, run `flutter bui
       case 1:return {
         'README.md':'# HTML visual app\n\nOpen `index.html` in a modern browser. The generated page is responsive, uses right-to-left layout, and loads the bundled Cairo Arabic font from `fonts/`.\n',
         'index.html':source,
+        if(apiBindings.isNotEmpty)'visual_api.js':VisualApiClient.generateJavaScriptSource(apiBindings,{for(final variable in variables.values)variable.name:variable.type}),
       };
       case 2:return {
         'package.json':jsonEncode({'name':'bisho-visual-app','private':true,'version':'1.0.0','type':'module','scripts':{'dev':'vite','build':'vite build','preview':'vite preview'},'dependencies':{'react':'^18.3.1','react-dom':'^18.3.1'},'devDependencies':{'vite':'^5.4.0'}}),
@@ -1565,6 +1566,7 @@ createRoot(document.getElementById("root")).render(<React.StrictMode><App /></Re
 ''',
         'vite.config.js':'import { defineConfig } from "vite";\nexport default defineConfig({});\n',
         'src/App.jsx':source,
+        if(apiBindings.isNotEmpty)'src/visualApi.js':VisualApiClient.generateJavaScriptSource(apiBindings,{for(final variable in variables.values)variable.name:variable.type}),
         'README.md':'# React visual app\n\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`. The Cairo Arabic font is bundled in `public/fonts/`.\n',
       };
       case 3:return {
@@ -1575,6 +1577,7 @@ createRoot(document.getElementById("root")).render(<React.StrictMode><App /></Re
         'src/main.js':'import { createApp } from "vue";\nimport App from "./App.vue";\ncreateApp(App).mount("#app");\n',
         'vite.config.js':'import { defineConfig } from "vite";\nimport vue from "@vitejs/plugin-vue";\nexport default defineConfig({ plugins: [vue()] });\n',
         'src/App.vue':source,
+        if(apiBindings.isNotEmpty)'src/visualApi.js':VisualApiClient.generateJavaScriptSource(apiBindings,{for(final variable in variables.values)variable.name:variable.type}),
         'README.md':'# Vue 3 visual app\n\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`. The Cairo Arabic font is bundled in `public/fonts/`.\n',
       };
       case 4:return {
@@ -1587,6 +1590,7 @@ let package = Package(name: "VisualApp", platforms: [.macOS(.v13)], products: [.
 Open `Package.swift` on macOS to run the generated SwiftUI app. Cairo is bundled in `Sources/VisualApp/Resources/Cairo.ttf` and registered at launch. For iOS, add `VisualScreen.swift` and the `Resources/Cairo.ttf` font to your Xcode App target, then call `registerVisualBuilderFont()` from the app initializer and use the first generated VisualScreen<ID> view as the root view.
 ''',
         'Sources/VisualApp/VisualScreen.swift':source,
+        if(apiBindings.isNotEmpty)'Sources/VisualApp/VisualApiClient.swift':VisualApiClient.generateSwiftSource(apiBindings,{for(final variable in variables.values)variable.name:variable.type}),
       };
       default:return {
         'settings.gradle.kts':'''pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -1623,6 +1627,7 @@ android {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui")
@@ -1656,6 +1661,7 @@ class MainActivity : ComponentActivity() {
 }
 ''',
         'app/src/main/java/com/example/visualapp/VisualScreen.kt':source,
+        if(apiBindings.isNotEmpty)'app/src/main/java/com/example/visualapp/VisualApiClient.kt':VisualApiClient.generateKotlinSource(apiBindings,{for(final variable in variables.values)variable.name:variable.type}),
       };
     }
   }
@@ -1784,7 +1790,18 @@ class MainActivity : ComponentActivity() {
         issues.add('ملف أساسي مفقود أو فارغ: $path');
       }
     }
-    if(apiBindings.isNotEmpty&&target!=0){issues.add('تصدير ربط REST API متاح حالياً في مشروع Flutter فقط؛ اختر Flutter.');}
+    if(apiBindings.isNotEmpty){
+      final clientPath=switch(target){
+        0=>'lib/visual_api_client.dart',
+        1=>'visual_api.js',
+        2||3=>'src/visualApi.js',
+        4=>'Sources/VisualApp/VisualApiClient.swift',
+        _=>'app/src/main/java/com/example/visualapp/VisualApiClient.kt',
+      };
+      if(!files.containsKey(clientPath)||files[clientPath]!.trim().isEmpty){
+        issues.add('ملف عميل REST غير موجود للهدف المحدد: $clientPath');
+      }
+    }
     if(apiBindings.isNotEmpty&&target==0&&!files.containsKey('lib/visual_api_client.dart')){issues.add('ملف عميل REST المصدّر مفقود.');}
     if(!files.containsKey(fileName)||files[fileName]!.trim().isEmpty){
       issues.add('ملف نقطة الدخول غير موجود: $fileName');
