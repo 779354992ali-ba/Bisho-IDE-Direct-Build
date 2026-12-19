@@ -14,6 +14,7 @@ import 'visual_text_to_ui_generator.dart';
 import 'visual_variable_store.dart';
 import 'visual_event_flow.dart';
 import 'visual_api_binding.dart';
+import 'visual_api_client.dart';
 
 typedef VisualBuilderAsyncAction = Future<void> Function(String actionName, Map<String, Object?> state);
 
@@ -603,50 +604,17 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
 
   Future<Object?> _executeApiBinding(VisualApiBinding binding) async {
-    final issue=binding.validate(variableNames:variables.values.map((item)=>item.name).toSet());
-    if(issue!=null)throw FormatException(issue);
-    final client=HttpClient()..connectionTimeout=const Duration(seconds:12);
-    try{
-      final request=await client.openUrl(binding.method,Uri.parse(binding.url)).timeout(const Duration(seconds:15));
-      request.headers.set(HttpHeaders.acceptHeader,'application/json');
-      for(final entry in binding.headers.entries){request.headers.set(entry.key,entry.value);}
-      if(binding.body.trim().isNotEmpty){
-        request.headers.set(HttpHeaders.contentTypeHeader,'application/json; charset=utf-8');
-        request.write(binding.body);
-      }
-      final response=await request.close().timeout(const Duration(seconds:20));
-      final bytes=<int>[];
-      await for(final chunk in response.timeout(const Duration(seconds:20))){
-        bytes.addAll(chunk);
-        if(bytes.length>1024*1024)throw const FormatException('استجابة API تجاوزت 1 ميغابايت.');
-      }
-      final responseText=utf8.decode(bytes,allowMalformed:false);
-      if(response.statusCode<200||response.statusCode>=300){
-        final excerpt=responseText.length>240?responseText.substring(0,240):responseText;
-        throw HttpException('HTTP ${response.statusCode}: $excerpt',uri:Uri.parse(binding.url));
-      }
-      final decoded=jsonDecode(responseText);
-      final value=VisualApiBinding.readJsonPath(decoded,binding.responsePath);
-      if(value==null)throw FormatException('لم يتم العثور على مسار JSON: ${binding.responsePath}');
-      final variable=variables[binding.targetVariable];
-      if(variable==null)throw FormatException('المتغير المستهدف غير موجود: ${binding.targetVariable}');
-      Object? normalized;
-      switch(variable.type){
-        case VisualVariableType.string: normalized=value is String?value:jsonEncode(value);break;
-        case VisualVariableType.integer:
-          normalized=value is int?value:value is num?value.toInt():int.tryParse(value.toString());
-          if(normalized==null)throw const FormatException('قيمة الاستجابة ليست عدداً صحيحاً.');
-          break;
-        case VisualVariableType.boolean:
-          normalized=value is bool?value:value.toString().toLowerCase()=='true'?true:value.toString().toLowerCase()=='false'?false:null;
-          if(normalized==null)throw const FormatException('قيمة الاستجابة ليست true أو false.');
-          break;
-      }
-      _snapshot();
-      if(!variables.setValue(binding.targetVariable,normalized))throw const FormatException('تعذر حفظ نتيجة API.');
-      if(mounted)setState((){});
-      return normalized;
-    }finally{client.close(force:true);}
+    final variable=variables[binding.targetVariable];
+    if(variable==null)throw FormatException('المتغير المستهدف غير موجود: ${binding.targetVariable}');
+    final value=await const VisualApiClient().execute(
+      binding,
+      targetType:variable.type,
+      variableNames:variables.values.map((item)=>item.name).toSet(),
+    );
+    _snapshot();
+    if(!variables.setValue(binding.targetVariable,value))throw const FormatException('تعذر حفظ نتيجة API.');
+    if(mounted)setState((){});
+    return value;
   }
 
   Future<void> _manageApiBindings() async {
