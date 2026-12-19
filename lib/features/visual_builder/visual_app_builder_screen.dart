@@ -122,7 +122,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           VisualVariableType.integer=>int.tryParse(node.actionValue.trim()),
           VisualVariableType.boolean=>node.actionValue.trim().toLowerCase()=='toggle'?!(variable.value as bool):node.actionValue.trim().toLowerCase()=='true'?true:node.actionValue.trim().toLowerCase()=='false'?false:null,
         };
-        if(next!=null)variables.setValue(name,next);
+        if(next!=null){_snapshot();variables.setValue(name,next);}
       }
     }
     if(node.actionTargetPageId!=null)_openPage(node.actionTargetPageId!);
