@@ -115,10 +115,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   _Node? get selected { for (final n in nodes) { if (n.id == selectedId) return n; } return null; }
   String _resolvedText(_Node node)=>node.textBinding==null?node.text:(variables.textValue(node.textBinding!)??node.text);
   bool _nodeVisible(_Node node)=>node.visibilityBinding==null||variables.booleanValue(node.visibilityBinding!)!=false;
-  void _runNodeAction(_Node node){
+  void _runNodeAction(_Node node,{bool snapshot=true}){
     final hasLogic=node.logic.actions.isNotEmpty;
     final hasLegacy=((node.kind=='button'||node.kind=='outlined_button')&&node.actionVariable!=null)||node.actionTargetPageId!=null;
-    if(hasLogic||hasLegacy)_snapshot();
+    if((hasLogic||hasLegacy)&&snapshot)_snapshot();
     try{
       if(hasLogic){
         final initial=<String,Object?>{for(final variable in variables.values)variable.name:variable.value};
@@ -1639,8 +1639,8 @@ class MainActivity : ComponentActivity() {
       case 'outlined_button':child=OutlinedButton(onPressed:()=>_runNodeAction(n),child:Text(_resolvedText(n)));break;
       case 'text_area':child=TextField(enabled:false,maxLines:4,decoration:InputDecoration(hintText:_resolvedText(n),border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
       case 'search':child=TextField(enabled:false,decoration:InputDecoration(hintText:_resolvedText(n),prefixIcon:const Icon(Icons.search),border:OutlineInputBorder(borderRadius:BorderRadius.circular(30))));break;
-      case 'checkbox':final checkboxVariable=n.actionVariable;final checkboxValue=checkboxVariable==null?null:variables.booleanValue(checkboxVariable);child=Material(color:Colors.transparent,child:CheckboxListTile(value:checkboxValue??n.checked,onChanged:(value){_snapshot();if(checkboxVariable!=null)variables.setValue(checkboxVariable,value??false);n.checked=value??false;_runNodeAction(n);setState((){});},title:Text(_resolvedText(n)),contentPadding:EdgeInsets.zero));break;
-      case 'switch':final switchVariable=n.actionVariable;final switchValue=switchVariable==null?null:variables.booleanValue(switchVariable);child=Material(color:Colors.transparent,child:SwitchListTile(value:switchValue??n.checked,onChanged:(value){_snapshot();if(switchVariable!=null)variables.setValue(switchVariable,value);n.checked=value;_runNodeAction(n);setState((){});},title:Text(_resolvedText(n)),contentPadding:EdgeInsets.zero));break;
+      case 'checkbox':final checkboxVariable=n.actionVariable;final checkboxValue=checkboxVariable==null?null:variables.booleanValue(checkboxVariable);child=Material(color:Colors.transparent,child:CheckboxListTile(value:checkboxValue??n.checked,onChanged:(value){_snapshot();if(checkboxVariable!=null)variables.setValue(checkboxVariable,value??false);n.checked=value??false;_runNodeAction(n,snapshot:false);setState((){});},title:Text(_resolvedText(n)),contentPadding:EdgeInsets.zero));break;
+      case 'switch':final switchVariable=n.actionVariable;final switchValue=switchVariable==null?null:variables.booleanValue(switchVariable);child=Material(color:Colors.transparent,child:SwitchListTile(value:switchValue??n.checked,onChanged:(value){_snapshot();if(switchVariable!=null)variables.setValue(switchVariable,value);n.checked=value;_runNodeAction(n,snapshot:false);setState((){});},title:Text(_resolvedText(n)),contentPadding:EdgeInsets.zero));break;
       case 'slider':child=Slider(value:n.value.clamp(0.0,1.0).toDouble(),onChanged:null);break;
       case 'dropdown':child=DropdownButton<String>(value:n.text.split('|').first,items:n.text.split('|').map((option)=>DropdownMenuItem(value:option,child:Text(option))).toList(),onChanged:null);break;
       case 'avatar':child=CircleAvatar(radius:n.size,backgroundImage:NetworkImage(n.text),onBackgroundImageError:(_,__){} );break;
