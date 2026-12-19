@@ -1,0 +1,96 @@
+name: Visual Builder Android Kotlin Validation (No APK)
+
+on:
+  push:
+    branches:
+      - feat/sketchware-json-tree-designer
+    paths:
+      - ".github/workflows/visual-builder-kotlin-validation.yml"
+      - "android/**"
+  pull_request:
+    branches:
+      - feat/on-demand-language-intelligence
+    paths:
+      - ".github/workflows/visual-builder-kotlin-validation.yml"
+      - "android/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bisho-visual-builder-kotlin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kotlin-unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Flutter 3.47.9
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+
+      - name: Configure Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify Android SDK and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -n "$SDKMANAGER"
+          NDK_VERSION="28.2.13676358"
+          NDK_DIR="$SDK_ROOT/ndk/$NDK_VERSION"
+          if [ ! -s "$NDK_DIR/source.properties" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            installed=false
+            for attempt in 1 2 3; do
+              rm -rf "$NDK_DIR"
+              echo "Installing NDK $NDK_VERSION (attempt $attempt/3)"
+              if "$SDKMANAGER" --install "ndk;$NDK_VERSION"; then
+                if [ -s "$NDK_DIR/source.properties" ] && grep -q "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties" && [ -x "$NDK_DIR/ndk-build" ]; then
+                  installed=true
+                  break
+                fi
+              fi
+              rm -rf "$NDK_DIR"
+              sleep $((attempt * 15))
+            done
+            test "$installed" = true
+          fi
+          test -s "$NDK_DIR/source.properties"
+          grep -q "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties"
+          test -x "$NDK_DIR/ndk-build"
+
+      - name: Generate Android local.properties for the hosted runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          FLUTTER_BIN="$(command -v flutter)"
+          FLUTTER_ROOT="$(cd "$(dirname "$FLUTTER_BIN")/.." && pwd)"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          test -x "$FLUTTER_ROOT/bin/flutter"
+          test -d "$SDK_ROOT"
+          printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > android/local.properties
+          printf 'sdk.dir=%s\n' "$SDK_ROOT" >> android/local.properties
+          grep -F "flutter.sdk=$FLUTTER_ROOT" android/local.properties
+          grep -F "sdk.dir=$SDK_ROOT" android/local.properties
+
+      - name: Resolve Flutter dependencies for Android compilation
+        run: flutter pub get
+
+      - name: Run Android Kotlin unit tests (no APK build)
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
