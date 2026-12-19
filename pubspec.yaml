@@ -28,6 +28,7 @@ dependencies:
   http: ^1.2.2
   url_launcher: ^6.3.2
   flutter_secure_storage: ^9.2.4
+  tesseract_ocr: ^0.6.0
 
 dev_dependencies:
   flutter_test:
@@ -37,7 +38,16 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo.ttf
   assets:
+    - assets/fonts/Cairo.ttf
+    - assets/fonts/OFL.txt
+    - assets/tessdata_config.json
+    - assets/tessdata/ara.traineddata
+    - assets/tessdata/
     - assets/templates/android/gradle/wrapper/gradle-wrapper.jar
     - assets/templates/android/gradlew
     - assets/templates/android/gradlew.bat

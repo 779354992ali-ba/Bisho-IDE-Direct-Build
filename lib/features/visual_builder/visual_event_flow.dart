@@ -1,0 +1,204 @@
+/// Serializable, bounded visual event-flow model used by the Visual Builder.
+typedef VisualFlowNavigate = void Function(int pageId);
+
+class VisualFlowStep {
+  const VisualFlowStep({
+    required this.type,
+    this.variable,
+    this.value,
+    this.operator = 'equals',
+    this.expected,
+    this.thenSteps = const [],
+    this.elseSteps = const [],
+    this.times = 1,
+    this.targetPageId,
+  });
+
+  final String type;
+  final String? variable;
+  final Object? value;
+  final String operator;
+  final Object? expected;
+  final List<VisualFlowStep> thenSteps;
+  final List<VisualFlowStep> elseSteps;
+  final int times;
+  final int? targetPageId;
+
+  static const supportedTypes = <String>{
+    'set', 'toggle', 'if', 'repeat', 'navigate',
+  };
+  static const supportedOperators = <String>{
+    'equals', 'notEquals', 'greaterThan', 'lessThan', 'isTrue', 'isFalse',
+  };
+
+  Map<String, Object?> toJson() => {
+    'type': type,
+    if (variable != null) 'variable': variable,
+    if (value != null) 'value': value,
+    'operator': operator,
+    if (expected != null) 'expected': expected,
+    if (thenSteps.isNotEmpty) 'then': thenSteps.map((step) => step.toJson()).toList(),
+    if (elseSteps.isNotEmpty) 'else': elseSteps.map((step) => step.toJson()).toList(),
+    if (type == 'repeat') 'times': times,
+    if (targetPageId != null) 'targetPageId': targetPageId,
+  };
+
+  factory VisualFlowStep.fromJson(Map<String, dynamic> json) {
+    final type = json['type']?.toString() ?? '';
+    if (!supportedTypes.contains(type)) {
+      throw FormatException('Unsupported visual flow step: $type');
+    }
+    final operator = json['operator']?.toString() ?? 'equals';
+    if (type == 'if' && !supportedOperators.contains(operator)) {
+      throw FormatException('Unsupported visual flow operator: $operator');
+    }
+    List<VisualFlowStep> readSteps(String key) {
+      final raw = json[key];
+      if (raw == null) return const [];
+      if (raw is! List) throw FormatException('Invalid $key branch');
+      return raw.map((item) {
+        if (item is! Map) throw FormatException('Invalid $key step');
+        return VisualFlowStep.fromJson(Map<String, dynamic>.from(item));
+      }).toList();
+    }
+    final times = (json['times'] as num?)?.toInt() ?? 1;
+    if (type == 'repeat' && (times < 1 || times > 100)) {
+      throw FormatException('Repeat count must be between 1 and 100');
+    }
+    final target = (json['targetPageId'] as num?)?.toInt();
+    if (type == 'navigate' && (target == null || target < 1)) {
+      throw const FormatException('Navigation requires a valid page id');
+    }
+    if ((type == 'set' || type == 'toggle') &&
+        (json['variable']?.toString().trim().isEmpty ?? true)) {
+      throw const FormatException('Variable name is required');
+    }
+    if (type == 'if' &&
+        (json['variable']?.toString().trim().isEmpty ?? true)) {
+      throw const FormatException('Condition variable is required');
+    }
+    return VisualFlowStep(
+      type: type,
+      variable: json['variable']?.toString(),
+      value: json['value'],
+      operator: operator,
+      expected: json['expected'],
+      thenSteps: readSteps('then'),
+      elseSteps: readSteps('else'),
+      times: times,
+      targetPageId: target,
+    );
+  }
+}
+
+class VisualFlowResult {
+  const VisualFlowResult({
+    required this.executedSteps,
+    required this.truncated,
+    required this.errors,
+  });
+  final int executedSteps;
+  final bool truncated;
+  final List<String> errors;
+}
+
+class VisualFlowEngine {
+  const VisualFlowEngine();
+
+  VisualFlowResult execute(
+    List<VisualFlowStep> steps,
+    Map<String, Object?> state, {
+    VisualFlowNavigate? onNavigate,
+    int maxExecutedSteps = 500,
+  }) {
+    var executed = 0;
+    var truncated = false;
+    final errors = <String>[];
+
+    bool matches(Object? actual, VisualFlowStep step) {
+      final key = step.variable!;
+      if (!state.containsKey(key)) {
+        errors.add('Unknown variable: $key');
+        return false;
+      }
+      final expected = step.expected;
+      switch (step.operator) {
+        case 'equals': return actual == expected;
+        case 'notEquals': return actual != expected;
+        case 'greaterThan':
+          if (actual is num && expected is num) return actual > expected;
+          errors.add('greaterThan requires numeric values');
+          return false;
+        case 'lessThan':
+          if (actual is num && expected is num) return actual < expected;
+          errors.add('lessThan requires numeric values');
+          return false;
+        case 'isTrue': return actual == true;
+        case 'isFalse': return actual == false;
+        default:
+          errors.add('Unsupported condition operator');
+          return false;
+      }
+    }
+
+    void run(List<VisualFlowStep> batch, int depth) {
+      if (depth > 12) {
+        errors.add('Maximum visual flow nesting depth exceeded');
+        return;
+      }
+      for (final step in batch) {
+        if (executed >= maxExecutedSteps) {
+          truncated = true;
+          return;
+        }
+        executed++;
+        switch (step.type) {
+          case 'set':
+            final key = step.variable!;
+            if (!state.containsKey(key)) {
+              errors.add('Unknown variable: $key');
+            } else {
+              final current = state[key];
+              final next = step.value;
+              if ((current is bool && next is bool) ||
+                  (current is int && next is int) ||
+                  (current is String && next is String)) {
+                state[key] = next;
+              } else {
+                errors.add('Value type does not match variable: $key');
+              }
+            }
+            break;
+          case 'toggle':
+            final key = step.variable!;
+            if (state[key] is bool) {
+              state[key] = !(state[key] as bool);
+            } else {
+              errors.add('Toggle requires a boolean variable: $key');
+            }
+            break;
+          case 'if':
+            run(matches(state[step.variable], step)
+                ? step.thenSteps : step.elseSteps, depth + 1);
+            break;
+          case 'repeat':
+            for (var i = 0; i < step.times.clamp(1, 100) && !truncated; i++) {
+              run(step.thenSteps, depth + 1);
+            }
+            break;
+          case 'navigate':
+            onNavigate?.call(step.targetPageId!);
+            break;
+        }
+        if (truncated) return;
+      }
+    }
+
+    run(steps, 0);
+    return VisualFlowResult(
+      executedSteps: executed,
+      truncated: truncated,
+      errors: List.unmodifiable(errors),
+    );
+  }
+}

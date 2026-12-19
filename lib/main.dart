@@ -40,6 +40,7 @@ import 'core/services/saf_file_service.dart';
 import 'core/languages/language_identity.dart';
 import 'core/services/project_archive_validator.dart';
 import 'features/projects/new_project_wizard.dart';
+import 'features/visual_builder/visual_app_builder_screen.dart';
 import 'flutter_preview_screen.dart';
 import 'html_preview_screen.dart';
 import 'web_code_runner_screen.dart';
@@ -4499,6 +4500,198 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
   }
 
+  String _visualBuilderLanguageForPath(String path, String fallback) {
+    final extension = path.split('.').last.toLowerCase();
+    return switch (extension) {
+      'dart' => 'Dart',
+      'html' => 'HTML',
+      'js' || 'jsx' || 'mjs' => 'JavaScript',
+      'vue' => 'Vue',
+      'swift' => 'Swift',
+      'kt' || 'kts' => 'Kotlin',
+      'json' => 'JSON',
+      'yaml' || 'yml' => 'YAML',
+      'md' => 'Markdown',
+      'xml' => 'XML',
+      _ => fallback,
+    };
+  }
+
+  Future<void> _openVisualAppBuilder() async {
+    final generated = await Navigator.of(context).push<VisualBuilderExport>(
+      MaterialPageRoute<VisualBuilderExport>(
+        builder: (_) => const VisualAppBuilderScreen(),
+      ),
+    );
+    if (!mounted || generated == null) return;
+    final files = generated.files.isEmpty
+        ? <String, String>{generated.fileName: generated.source}
+        : generated.files;
+    if (generated.fileName.trim().isEmpty ||
+        generated.source.trim().isEmpty ||
+        files[generated.fileName] != generated.source) {
+      showMessage('توقف التصدير: ملف نقطة الدخول غير موجود أو لا يطابق المصدر المولّد.');
+      return;
+    }
+    final exportedPaths = <String>{};
+    for (final path in <String>[...files.keys, ...generated.binaryFiles.keys]) {
+      final segments = path.split('/');
+      if (path.trim().isEmpty ||
+          path.startsWith('/') ||
+          segments.any((part) => part.isEmpty || part == '.' || part == '..') ||
+          !exportedPaths.add(path)) {
+        showMessage('توقف التصدير: مسار ملف غير صالح أو مكرر ($path).');
+        return;
+      }
+    }
+    if (files.keys.any(generated.binaryFiles.containsKey)) {
+      showMessage('توقف التصدير: يوجد تعارض بين الملفات النصية والثنائية.');
+      return;
+    }
+    String? parentUri = projectUri;
+    if (parentUri == null || parentUri.isEmpty) {
+      final picked = await safFiles.pickProjectFolder();
+      if (!mounted || picked == null) return;
+      parentUri = picked.uri;
+    }
+    final folderName = 'VisualApp_${DateTime.now().millisecondsSinceEpoch}';
+    String? generatedRootUri;
+    String? generatedEntryUri;
+    var tabsAdded = false;
+    final generatedTabs = <EditorTab>[];
+    try {
+      final root = await safFiles.createFolder(
+        parentUri: parentUri,
+        folderName: folderName,
+      );
+      generatedRootUri = root.uri;
+      for (final entry in files.entries) {
+        final segments = entry.key.split('/').where((part) => part.isNotEmpty).toList();
+        if (segments.isEmpty) continue;
+        var targetParentUri = root.uri;
+        for (final directoryName in segments.take(segments.length - 1)) {
+          final existing = await safFiles.findChild(
+            parentUri: targetParentUri,
+            name: directoryName,
+          );
+          if (existing != null) {
+            if (!existing.isDir) {
+              throw StateError('يوجد ملف باسم $directoryName في مسار التصدير.');
+            }
+            targetParentUri = existing.uri;
+          } else {
+            final directory = await safFiles.createFolder(
+              parentUri: targetParentUri,
+              folderName: directoryName,
+            );
+            targetParentUri = directory.uri;
+          }
+        }
+        final fileName = segments.last;
+        final textBytes = Uint8List.fromList(utf8.encode(entry.value));
+        final document = await safFiles.saveFile(
+          parentUri: targetParentUri,
+          fileName: fileName,
+          mimeType: _mimeType(fileName),
+          bytes: textBytes,
+          overwrite: false,
+        );
+        final savedTextBytes = await safFiles.readFile(document.uri);
+        if (savedTextBytes.length != textBytes.length ||
+            !Iterable<int>.generate(textBytes.length).every(
+              (index) => savedTextBytes[index] == textBytes[index],
+            )) {
+          throw StateError('فشل التحقق من الملف النصي بعد حفظه: ${entry.key}');
+        }
+        if (entry.key == generated.fileName) generatedEntryUri = document.uri;
+        generatedTabs.add(createTab(
+          fileName: fileName,
+          language: _visualBuilderLanguageForPath(fileName, generated.language),
+          code: entry.value,
+          fileUri: document.uri,
+          parentUri: targetParentUri,
+          isSaved: true,
+        ));
+      }
+      for (final entry in generated.binaryFiles.entries) {
+        final segments = entry.key.split('/').where((part) => part.isNotEmpty).toList();
+        if (segments.isEmpty) continue;
+        var targetParentUri = root.uri;
+        for (final directoryName in segments.take(segments.length - 1)) {
+          final existing = await safFiles.findChild(parentUri: targetParentUri, name: directoryName);
+          if (existing != null) {
+            if (!existing.isDir) throw StateError('يوجد ملف باسم $directoryName في مسار التصدير.');
+            targetParentUri = existing.uri;
+          } else {
+            final directory = await safFiles.createFolder(parentUri: targetParentUri, folderName: directoryName);
+            targetParentUri = directory.uri;
+          }
+        }
+        final fileName = segments.last;
+        final document = await safFiles.saveFile(
+          parentUri: targetParentUri,
+          fileName: fileName,
+          mimeType: fileName.toLowerCase().endsWith('.ttf') ? 'font/ttf' : _mimeType(fileName),
+          bytes: entry.value,
+          overwrite: false,
+        );
+        final savedBinaryBytes = await safFiles.readFile(document.uri);
+        if (savedBinaryBytes.length != entry.value.length ||
+            !Iterable<int>.generate(entry.value.length).every(
+              (index) => savedBinaryBytes[index] == entry.value[index],
+            )) {
+          throw StateError('فشل التحقق من الملف الثنائي بعد حفظه: ${entry.key}');
+        }
+      }
+      if (generatedTabs.isEmpty || generatedEntryUri == null) {
+        throw StateError('لم يتم إنشاء ملف نقطة تشغيل المشروع.');
+      }
+      final projectPrefs = await SharedPreferences.getInstance();
+      await projectPrefs.setString('bisho_project_uri', root.uri);
+      await projectPrefs.setString('bisho_project_name', folderName);
+      projectUri = root.uri;
+      projectName = folderName;
+
+      setState(() {
+        tabs.addAll(generatedTabs);
+        tabsAdded = true;
+        activeIndex = tabs.indexWhere((tab) => tab.fileUri == generatedEntryUri);
+        if (activeIndex < 0) activeIndex = tabs.length - 1;
+        _explorerRevision++;
+        status = 'تم إنشاء مشروع ${generated.language} داخل $folderName — ${generatedTabs.length} ملف';
+      });
+      await saveTabStateSilently();
+      final savedTabsJson = projectPrefs.getString('bisho_tabs');
+      final savedTabs = savedTabsJson == null
+          ? const <dynamic>[]
+          : jsonDecode(savedTabsJson) as List<dynamic>;
+      final entryRestored = savedTabs.any((item) =>
+          item is Map &&
+          item['fileUri'] == generatedEntryUri &&
+          item['code'] == generated.source);
+      if (!entryRestored ||
+          projectPrefs.getString('bisho_project_uri') != root.uri) {
+        throw StateError('تعذر التحقق من حفظ نقطة الدخول ومسار المشروع للاستعادة.');
+      }
+      if (mounted) _openEditorFullScreen();
+    } catch (error) {
+      if (!tabsAdded) {
+        for (final tab in generatedTabs) {
+          _undoHistory.remove(tab.id);
+          _redoHistory.remove(tab.id);
+          tab.controller.dispose();
+        }
+        if (generatedRootUri != null) {
+          try { await safFiles.deleteTree(generatedRootUri); } catch (_) {}
+        }
+        if (mounted) showMessage('تعذر إنشاء ملفات المشروع: $error');
+      } else if (mounted) {
+        showMessage('تم إنشاء ملفات المشروع، لكن تعذر حفظ حالة التبويبات: $error');
+        _openEditorFullScreen();
+      }
+    }
+  }
+
   void _openEditorFullScreen() {
     if (_editorFullScreen || tabs.isEmpty) return;
 
@@ -4652,6 +4845,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 if (value == 'saveall') saveAllTabs();
                 if (value == 'terminal') _showTerminalPanel();
                 if (value == 'complete') showCodeCompletions();
+                if (value == 'visual_builder') _openVisualAppBuilder();
                 if (value == 'exit') _confirmApplicationExit();
               },
               itemBuilder: (context) => [
@@ -4669,6 +4863,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 _bishoMenuItem('complete', Icons.auto_awesome_rounded, 'الإكمال التلقائي'),
                 _bishoMenuItem('saveall', Icons.save_rounded, 'حفظ جميع الملفات'),
                 _bishoMenuItem('terminal', Icons.terminal_rounded, 'فتح الطرفية'),
+                const PopupMenuDivider(),
+                _bishoMenuItem('visual_builder', Icons.dashboard_customize_rounded, 'مصمم الواجهات المرئي'),
                 const PopupMenuDivider(),
                 _bishoMenuItem('exit', Icons.exit_to_app_rounded, 'الخروج من التطبيق', color: Colors.orangeAccent),
               ],
