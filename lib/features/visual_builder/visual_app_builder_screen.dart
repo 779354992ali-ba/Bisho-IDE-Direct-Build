@@ -285,13 +285,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
               dense:true,
               leading:CircleAvatar(radius:13,child:Text('${i+1}')),
               title:Text(_flowStepLabel(working[i])),
-              subtitle:working[i].type=='if'?Text('فرع true: ${working[i].thenSteps.length} · فرع false: ${working[i].elseSteps.length}'):working[i].type=='repeat'?Text('التكرار: ${working[i].times}'):null,
+              subtitle:working[i].type=='if'?Text('فرع true: ${working[i].thenSteps.length} · فرع false: ${working[i].elseSteps.length}'):working[i].type=='repeat'?Text('التكرار: ${working[i].times}'):working[i].type=='for'||working[i].type=='while'?Text('جسم الحلقة: ${working[i].thenSteps.length} إجراءات'):null,
               trailing:PopupMenuButton<String>(onSelected:(choice)async{
                 if(choice=='delete'){setDialogState(()=>working.removeAt(i));return;}
                 final step=working[i];
                 final branch=await _showFlowListEditor(choice=='then'?step.thenSteps:step.elseSteps,title:choice=='then'?'فرع true':'فرع false');
                 if(branch!=null&&context.mounted){setDialogState(()=>working[i]=VisualFlowStep(type:step.type,variable:step.variable,value:step.value,operator:step.operator,expected:step.expected,condition:step.condition,thenSteps:choice=='then'?branch:step.thenSteps,elseSteps:choice=='else'?branch:step.elseSteps,times:step.times,targetPageId:step.targetPageId,start:step.start,end:step.end,increment:step.increment,source:step.source,itemVariable:step.itemVariable));}
-              },itemBuilder:(_)=>[if(working[i].type=='if'||working[i].type=='while')const PopupMenuItem(value:'then',child:Text('تحرير فرع true')),if(working[i].type=='if')const PopupMenuItem(value:'else',child:Text('تحرير فرع false')),if(working[i].type=='repeat'||working[i].type=='for'||working[i].type=='while')const PopupMenuItem(value:'then',child:Text('تحرير جسم التكرار')),const PopupMenuItem(value:'delete',child:Text('حذف الإجراء'))]),
+              },itemBuilder:(_)=>[if(working[i].type=='if')const PopupMenuItem(value:'then',child:Text('تحرير فرع true')),if(working[i].type=='if')const PopupMenuItem(value:'else',child:Text('تحرير فرع false')),if(working[i].type=='repeat'||working[i].type=='for'||working[i].type=='while')const PopupMenuItem(value:'then',child:Text('تحرير جسم التكرار')),const PopupMenuItem(value:'delete',child:Text('حذف الإجراء'))]),
             )),],
           )),
           const SizedBox(height:8),
@@ -395,7 +395,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(type=='set')'value':parsedValue,
             if(type=='if'||type=='while')'operator':operator,
             if((type=='if'||type=='while')&&compound!=null)'condition':compound,
-            if(type=='if'&&operator!='isTrue'&&operator!='isFalse')'expected':parsedExpected,
+            if((type=='if'||type=='while')&&operator!='isTrue'&&operator!='isFalse')'expected':parsedExpected,
             if(type=='repeat')'times':int.tryParse(countText)??-1,
             if(type=='for')'start':int.tryParse(startText)??0,
             if(type=='for')'end':int.tryParse(endText)??0,
