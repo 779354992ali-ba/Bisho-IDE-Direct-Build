@@ -122,6 +122,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('showTitle · boolean').last);
     await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إعادة تسمية headline'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'pageTitle');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('visual-variable-pageTitle')), 'مرحبا');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
     expect(find.text('مرحبا'), findsOneWidget);
 
     await tester.tap(find.text('مربع اختيار').first);
@@ -171,7 +184,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(exported, isNotNull);
     expect(exported!.source, contains('final Map<String, dynamic> visualState'));
-    expect(exported!.source, contains("visualState['headline'].toString()"));
+    expect(exported!.source, contains("visualState['pageTitle'].toString()"));
     expect(exported!.source, contains("visualState['showTitle'] == true"));
     expect(exported!.source, contains("CheckboxListTile(value: visualState['showTitle'] as bool"));
     expect(exported!.source, contains("visualState['showTitle'] = next ?? false;"));
