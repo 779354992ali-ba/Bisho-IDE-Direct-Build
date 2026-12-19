@@ -10,6 +10,7 @@ import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 import 'catalog/visual_component_catalog.dart';
 import 'catalog/visual_template_catalog.dart';
+import 'visual_text_to_ui_generator.dart';
 import 'visual_variable_store.dart';
 import 'visual_event_flow.dart';
 
@@ -585,6 +586,90 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final n=_addModel(kind,definition?.defaultText??'عنصر جديد');
     if(kind=='spacer')n.height=18;
     setState(() { nodes.add(n); selectedId=n.id; });
+  }
+
+  Future<void> _openTextToUiGenerator() async {
+    final controller=TextEditingController();
+    var result=const VisualTextToUiGenerator().generate('');
+    final accepted=await showDialog<bool>(
+      context:context,
+      builder:(dialogContext)=>StatefulBuilder(
+        builder:(context,setDialogState)=>AlertDialog(
+          backgroundColor:panel,
+          title:const Text('إنشاء واجهة من وصف نصي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+          content:ConstrainedBox(
+            constraints:const BoxConstraints(maxWidth:520,maxHeight:560),
+            child:SingleChildScrollView(child:Column(
+              mainAxisSize:MainAxisSize.min,
+              crossAxisAlignment:CrossAxisAlignment.stretch,
+              children:[
+                const Text('اكتب ما تريد بناءه بالعربية أو الإنجليزية. ستتم معاينة العناصر قبل إضافتها إلى الشاشة.',style:TextStyle(color:Colors.white70,fontSize:12)),
+                const SizedBox(height:12),
+                TextField(
+                  key:const ValueKey('visual_text_to_ui_prompt'),
+                  controller:controller,
+                  maxLines:4,
+                  minLines:3,
+                  style:const TextStyle(color:Colors.white),
+                  decoration:const InputDecoration(
+                    hintText:'مثال: أنشئ شاشة تسجيل دخول بالبريد وكلمة المرور وزر دخول',
+                    hintStyle:TextStyle(color:Colors.white38),
+                    filled:true,fillColor:bg,border:OutlineInputBorder(),
+                  ),
+                  onChanged:(value)=>setDialogState(()=>result=const VisualTextToUiGenerator().generate(value)),
+                ),
+                const SizedBox(height:12),
+                if(result.error!=null)
+                  Text(result.error!,key:const ValueKey('visual_text_to_ui_error'),style:const TextStyle(color:Colors.orangeAccent,fontSize:12))
+                else ...[
+                  Text('معاينة: ${result.title} · ${result.elements.length} عناصر',style:const TextStyle(color:cyan,fontWeight:FontWeight.w700)),
+                  const SizedBox(height:6),
+                  Wrap(spacing:6,runSpacing:6,children:[
+                    for(final element in result.elements)
+                      Chip(
+                        backgroundColor:bg,
+                        avatar:Icon(VisualComponentCatalog.byKind(element.kind)?.icon??Icons.widgets,size:15,color:cyan),
+                        label:Text('${VisualComponentCatalog.byKind(element.kind)?.label??element.kind}: ${element.text}',style:const TextStyle(color:Colors.white,fontSize:10)),
+                      ),
+                  ]),
+                  for(final warning in result.warnings)
+                    Padding(padding:const EdgeInsets.only(top:5),child:Text('تنبيه: $warning',style:const TextStyle(color:Colors.amberAccent,fontSize:11))),
+                ],
+              ],
+            )),
+          ),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('إلغاء')),
+            FilledButton(
+              key:const ValueKey('visual_text_to_ui_apply'),
+              onPressed:result.isValid?()=>Navigator.pop(dialogContext,true):null,
+              child:const Text('إنشاء الواجهة'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if(accepted!=true||!mounted)return;
+    final generated=const VisualTextToUiGenerator().generate(result.title=='واجهة جديدة'?'':controller.text);
+    // The prompt controller is disposed after the dialog; use the validated
+    // preview captured before disposal instead of reading it again.
+    if(!generated.isValid && !result.isValid)return;
+    _snapshot();
+    setState((){
+      screenTitle=result.title;
+      nodes
+        ..clear()
+        ..addAll(result.elements.map((element){
+          final node=_addModel(element.kind,element.text,size:element.kind=='heading'?22:element.kind=='text'?14:16);
+          if(element.kind=='spacer')node.height=18;
+          return node;
+        }));
+      selectedId=nodes.isEmpty?null:nodes.first.id;
+      selectedIds.clear();
+      _syncActivePage();
+    });
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم إنشاء ${result.elements.length} عناصر من الوصف النصي. يمكنك تعديلها الآن.')));
   }
   void _delete(){if(selected==null)return;_snapshot();setState(() { if(selectedIds.isNotEmpty){nodes.removeWhere((n)=>selectedIds.contains(n.id));selectedIds.clear();}else{nodes.removeWhere((n)=>n.id==selectedId);} selectedId=nodes.isEmpty?null:nodes.last.id; });}
   void _move(int delta){final i=nodes.indexWhere((n)=>n.id==selectedId);if(i<0||i+delta<0||i+delta>=nodes.length)return;_snapshot();setState(() { final n=nodes.removeAt(i); nodes.insert(i+delta,n); });}
@@ -1697,6 +1782,7 @@ class MainActivity : ComponentActivity() {
     const Icon(Icons.dashboard_customize,color:cyan),const Text('المصمم المرئي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
     PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan),onSelected:_applyTemplate,itemBuilder:(_)=>[for(final template in VisualTemplateCatalog.definitions) PopupMenuItem(value:template.key,child:Text(template.title)),const PopupMenuDivider(),const PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متكامل · 3 شاشات')),const PopupMenuItem(value:'app_dashboard',child:Text('تطبيق إدارة · 3 شاشات'))]),
     DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue 3')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Jetpack Compose'))],onChanged:(v)=>setState(()=>target=v??target)),
+    IconButton(key:const ValueKey('visual_text_to_ui_open'),tooltip:'إنشاء واجهة من وصف نصي',onPressed:_openTextToUiGenerator,icon:const Icon(Icons.auto_awesome_outlined,color:cyan)),
     IconButton(tooltip:'إدارة متغيرات التطبيق',onPressed:_manageVariables,icon:const Icon(Icons.data_object,color:cyan)),
     IconButton(tooltip:'استيراد صورة / لقطة شاشة',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
     IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
