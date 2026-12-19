@@ -2262,4 +2262,17 @@ void main() {
     expect(tester.takeException(),isNull);
   });
 
+  testWidgets('live preview handles continue and break inside nested loop branches', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_draft': r'''{"title":"تحكم الحلقة","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"pages":[{"id":1,"title":"تحكم الحلقة","variables":{"counter":{"type":"int","initial":0},"result":{"type":"int","initial":0}},"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"preview-control-loop","type":"loop","inputs":{"count":5},"children":[{"id":"preview-increment","type":"setVariable","inputs":{"name":"counter","expression":"counter + 1"}},{"id":"preview-continue-branch","type":"ifElse","inputs":{"condition":{"kind":"compare","left":"counter","operator":"==","right":"1"}},"children":[{"id":"preview-continue","type":"continue"}],"elseIf":[],"elseBlocks":[]},{"id":"preview-break-branch","type":"ifElse","inputs":{"condition":{"kind":"compare","left":"counter","operator":"==","right":"3"}},"children":[{"id":"preview-break","type":"break"}],"elseIf":[],"elseBlocks":[]}]},{"id":"preview-after-loop","type":"setVariable","inputs":{"name":"result","expression":"counter + 10"}}]}},{"id":2,"kind":"text","text":"0","textVariable":"result"}]}]}''',
+    });
+    await openBuilder(tester,onExport: (_) {});
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'تشغيل'));
+    await tester.pumpAndSettle();
+    expect(find.text('13'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
 }
