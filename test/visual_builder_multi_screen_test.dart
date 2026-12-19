@@ -57,6 +57,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_toggle_interactive_preview')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('تصفح المنتجات'));
     await tester.pumpAndSettle();
     expect(find.text('منتج مميز · 49 ر.س'), findsOneWidget);
@@ -363,7 +365,7 @@ void main() {
     await tester.tap(find.text('توسيط').last);
     await tester.pumpAndSettle();
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
-    await tester.tap(find.text('توحيد المسافات'));
+    await tester.tap(find.text('توزيع عمودي متساوٍ'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('توحيد العرض'));
     await tester.pumpAndSettle();
