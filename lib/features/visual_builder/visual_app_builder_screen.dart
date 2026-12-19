@@ -226,7 +226,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         title:Text(title),
         content:SizedBox(width:420,child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:420),child:Column(mainAxisSize:MainAxisSize.min,children:[
           Expanded(child:working.isEmpty?const Center(child:Text('لا توجد إجراءات. أضف إجراءً لبناء التدفق.')):ReorderableListView(
-            onReorder:(oldIndex,newIndex){if(newIndex>oldIndex)newIndex--;setDialogState((){final item=working.removeAt(oldIndex);working.insert(newIndex.clamp(0,working.length),item);});},
+            onReorder:(oldIndex,newIndex){if(newIndex>oldIndex)newIndex--;setDialogState((){final item=working.removeAt(oldIndex);working.insert(newIndex.clamp(0,working.length).toInt(),item);});},
             children:[for(var i=0;i<working.length;i++)Card(key:ValueKey('visual_flow_step_$i'),child:ListTile(
               dense:true,
               leading:CircleAvatar(radius:13,child:Text('${i+1}')),
@@ -278,7 +278,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         ],
         if(type=='repeat')TextField(controller:countController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد مرات التكرار (1–100)')),
         if(type=='navigate')DropdownButtonFormField<int>(value:pageId,decoration:const InputDecoration(labelText:'الشاشة المستهدفة'),items:[for(final page in pages)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(value)=>setDialogState(()=>pageId=value??pageId)),
-        if((type=='set'||type=='toggle'||type=='if')&&variables.isEmpty)const Text('أنشئ متغيراً أولاً من زر إدارة المتغيرات.'),
+        if((type=='set'||type=='toggle'||type=='if')&&variables.length==0)const Text('أنشئ متغيراً أولاً من زر إدارة المتغيرات.'),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),FilledButton(onPressed:(){
         if((type=='set'||type=='toggle'||type=='if')&&variable==null)return;
