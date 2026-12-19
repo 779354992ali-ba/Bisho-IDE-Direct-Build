@@ -463,7 +463,7 @@ void main() {
   testWidgets('legacy event blocks are preserved but block unsafe export', (tester) async {
     SharedPreferences.setMockInitialValues({});
     const draft =
-        '{"title":"تصميم قديم","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"legacy-http-1","type":"httpRequestLegacy","inputs":{"url":"https://example.invalid/api"}}]}}],"pages":[{"id":1,"title":"تصميم قديم","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"legacy-http-1","type":"httpRequestLegacy","inputs":{"url":"https://example.invalid/api"}}]}}]}]}';
+        '{"title":"تصميم قديم","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"legacy-http-1","type":"httpRequestLegacyLegacy","inputs":{"url":"https://example.invalid/api"}}]}}],"pages":[{"id":1,"title":"تصميم قديم","nodes":[{"id":1,"kind":"button","text":"تشغيل","events":{"onPressed":[{"id":"legacy-http-1","type":"httpRequestLegacyLegacy","inputs":{"url":"https://example.invalid/api"}}]}}]}]}';
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('bisho_visual_builder_draft', draft);
 
@@ -904,7 +904,7 @@ void main() {
   testWidgets('all deferred legacy action types are preserved and block export', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     const deferredTypes = <String>[
-      'httpRequestLegacy', 'pickFile', 'pickImage',
+      'httpRequestLegacyLegacy', 'pickFile', 'pickImage',
       'playAudio', 'hiveSave', 'hiveRead', 'firebaseSignIn',
       'firestoreWrite', 'firestoreRead',
     ];
@@ -2206,6 +2206,24 @@ void main() {
     expect(exported!.source,contains('this.apiResponse = _visualApiResponse.body;'));
     expect(exported!.source,contains('api.example.com/products'));
     expect(exported!.files['pubspec.yaml'],contains('http: ^1.2.2'));
+    expect(tester.takeException(),isNull);
+  });
+
+
+  testWidgets('HTTP API response requires a String result variable', (tester) async {
+    const draft = r'''{"title":"نتيجة API","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"pages":[{"id":1,"title":"نتيجة API","variables":{"apiResponse":{"type":"int","initial":0}},"nodes":[{"id":1,"kind":"button","text":"تحميل","events":{"onPressed":[{"id":"api-result-type","type":"httpRequest","inputs":{"url":"https://api.example.com/items","method":"GET","resultVariable":"apiResponse"}}]}}]}]}''';
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('bisho_visual_builder_draft',draft);
+
+    VisualBuilderExport? exported;
+    await openBuilder(tester,onExport:(value)=>exported=value);
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+
+    expect(exported,isNull);
+    expect(find.textContaining('متغير نتيجة API'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
 
