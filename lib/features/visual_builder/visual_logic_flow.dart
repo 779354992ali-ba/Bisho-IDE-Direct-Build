@@ -92,6 +92,22 @@ class VisualLogicAction {
       ? source.whereType<Map>().map(VisualLogicAction.fromJson).toList()
       : const [];
 
+  VisualLogicAction copyWith({
+    List<VisualLogicAction>? thenActions,
+    List<VisualLogicAction>? elseActions,
+    List<VisualLogicAction>? actions,
+  }) => VisualLogicAction(
+        type,
+        variable: variable,
+        value: value,
+        targetPageId: targetPageId,
+        condition: condition,
+        thenActions: thenActions ?? this.thenActions,
+        elseActions: elseActions ?? this.elseActions,
+        actions: actions ?? this.actions,
+        count: count,
+      );
+
   VisualLogicAction renameVariable(String oldName, String newName) => VisualLogicAction(
         type,
         variable: variable == oldName ? newName : variable,
