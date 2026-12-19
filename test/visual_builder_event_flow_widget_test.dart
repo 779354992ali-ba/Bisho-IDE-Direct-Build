@@ -75,6 +75,11 @@ void main() {
     await tester.tap(find.text('إغلاق'));
     await tester.pumpAndSettle();
 
+    // Return to edit mode before selecting the restored node. Interactive
+    // preview intentionally disables long-press selection on canvas nodes.
+    await tester.tap(find.byKey(const ValueKey('visual_builder_toggle_interactive_preview')));
+    await tester.pumpAndSettle();
+
     // Recreate the screen to verify that nested event data survives a real
     // draft reload, rather than merely existing in the in-memory editor.
     await tester.tap(find.byTooltip('حفظ التصميم'));
