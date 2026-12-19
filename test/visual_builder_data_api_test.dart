@@ -208,7 +208,7 @@ void main() {
       {'profileName': VisualVariableType.string},
     );
     expect(source, contains('Future<void> runVisualApi'));
-    expect(source, contains('HttpClient'));
+    expect(source, contains('http.Client'));
     expect(source, contains('X-App'));
     expect(source, contains(r'$.data.user.name'));
     expect(source, contains('1048576'));
