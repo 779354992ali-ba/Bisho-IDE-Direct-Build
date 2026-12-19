@@ -499,21 +499,26 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(variable==null)break;
             final valid=(variable.type==VisualVariableType.string&&step.value is String)||(variable.type==VisualVariableType.integer&&step.value is int)||(variable.type==VisualVariableType.boolean&&step.value is bool);
             if(valid)output.writeln("visualState['${step.variable}'] = ${_flutterFlowValue(step.value)};");
+            break;
           case 'toggle':
             if(variables[step.variable!]?.type==VisualVariableType.boolean)output.writeln("visualState['${step.variable}'] = !(visualState['${step.variable}'] as bool);");
+            break;
           case 'if':
             output.writeln('if (${_flutterFlowCondition(step)}) {');
             output.write(compile(step.thenSteps));
             output.writeln('} else {');
             output.write(compile(step.elseSteps));
             output.writeln('}');
+            break;
           case 'repeat':
             final id=loopId++;
             output.writeln('for (var visualFlowIndex$id = 0; visualFlowIndex$id < ${step.times.clamp(1,100)}; visualFlowIndex$id++) {');
             output.write(compile(step.thenSteps));
             output.writeln('}');
+            break;
           case 'navigate':
             if(pages.any((page)=>page.id==step.targetPageId))output.writeln('Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${step.targetPageId}()));');
+            break;
         }
       }
       return output.toString();
