@@ -100,11 +100,13 @@ class VisualApiClient {
           .send(request)
           .timeout(const Duration(seconds: 20));
       final bytes = await streamed.stream
-          .toBytes()
+          .fold<List<int>>(<int>[], (all, chunk) {
+            if (all.length + chunk.length > 1024 * 1024) {
+              throw const FormatException('استجابة API تجاوزت 1 ميغابايت.');
+            }
+            return all..addAll(chunk);
+          })
           .timeout(const Duration(seconds: 20));
-      if (bytes.length > 1024 * 1024) {
-        throw const FormatException('استجابة API تجاوزت 1 ميغابايت.');
-      }
       final responseText = utf8.decode(bytes, allowMalformed: false);
       if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
         final excerpt = responseText.length > 240
