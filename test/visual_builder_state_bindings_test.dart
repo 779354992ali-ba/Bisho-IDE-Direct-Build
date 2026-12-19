@@ -59,6 +59,7 @@ void main() {
         ..replaceFromJson([
           ...store.toJson(),
           {'name': 'bad-name', 'type': 'integer', 'value': 2},
+          {'name': 'unknown', 'type': 'decimal', 'value': 2.5},
           {'name': 'count', 'type': 'integer', 'value': 99},
         ]);
 
