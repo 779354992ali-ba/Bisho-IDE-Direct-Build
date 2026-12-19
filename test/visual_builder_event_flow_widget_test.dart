@@ -56,6 +56,8 @@ void main() {
     expect(exported!.source, contains("visualState['title'] = 'Ready';"));
     expect(exported!.source, contains('StatefulWidget'));
 
+    await tester.tap(find.byKey(const ValueKey('visual_builder_toggle_interactive_preview')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
