@@ -139,6 +139,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مرحبا'), findsOneWidget);
 
+    await tester.tap(find.byKey(const ValueKey('visual_builder_toggle_interactive_preview')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('مربع اختيار').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_binding_action')));
