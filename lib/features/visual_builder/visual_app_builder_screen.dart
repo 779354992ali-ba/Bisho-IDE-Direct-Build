@@ -1384,18 +1384,18 @@ class MainActivity : ComponentActivity() {
       case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?140:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?140:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
       case 'card':child=Container(width:double.infinity,padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:const Color(0xFFF1F5F9),borderRadius:BorderRadius.circular(n.radius)),child:Text(_resolvedText(n),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
       case 'nav':child=Container(padding:const EdgeInsets.all(10),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(children:n.text.split('|').map((label)=>Expanded(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.circle_outlined,color:c,size:17),Text(label,style:const TextStyle(fontSize:10,color:Color(0xFF334155)))]))).toList()));break;
-      case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
+      case 'input':child=TextField(enabled:false,decoration:InputDecoration(hintText:_resolvedText(n),border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
       case 'outlined_button':child=OutlinedButton(onPressed:()=>_runNodeAction(n),child:Text(_resolvedText(n)));break;
-      case 'text_area':child=TextField(enabled:false,maxLines:4,decoration:InputDecoration(hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
-      case 'search':child=TextField(enabled:false,decoration:InputDecoration(hintText:n.text,prefixIcon:const Icon(Icons.search),border:OutlineInputBorder(borderRadius:BorderRadius.circular(30))));break;
+      case 'text_area':child=TextField(enabled:false,maxLines:4,decoration:InputDecoration(hintText:_resolvedText(n),border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
+      case 'search':child=TextField(enabled:false,decoration:InputDecoration(hintText:_resolvedText(n),prefixIcon:const Icon(Icons.search),border:OutlineInputBorder(borderRadius:BorderRadius.circular(30))));break;
       case 'checkbox':child=CheckboxListTile(value:n.checked,onChanged:null,title:Text(n.text),contentPadding:EdgeInsets.zero);break;
       case 'switch':child=SwitchListTile(value:n.checked,onChanged:null,title:Text(n.text),contentPadding:EdgeInsets.zero);break;
       case 'slider':child=Slider(value:n.value.clamp(0.0,1.0).toDouble(),onChanged:null);break;
       case 'dropdown':child=DropdownButton<String>(value:n.text.split('|').first,items:n.text.split('|').map((option)=>DropdownMenuItem(value:option,child:Text(option))).toList(),onChanged:null);break;
       case 'avatar':child=CircleAvatar(radius:n.size,backgroundImage:NetworkImage(n.text),onBackgroundImageError:(_,__){} );break;
-      case 'progress':child=Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(n.text,style:TextStyle(color:c,fontSize:11)),LinearProgressIndicator(value:n.value,color:Color(n.background))]);break;
-      case 'badge':child=Chip(label:Text(n.text),backgroundColor:Color(n.background),labelStyle:TextStyle(color:c));break;
-      case 'list_tile':child=Material(color:Colors.transparent,child:ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.label_outline,color:c),title:Text(n.text)));break;
+      case 'progress':child=Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_resolvedText(n),style:TextStyle(color:c,fontSize:11)),LinearProgressIndicator(value:n.value,color:Color(n.background))]);break;
+      case 'badge':child=Chip(label:Text(_resolvedText(n)),backgroundColor:Color(n.background),labelStyle:TextStyle(color:c));break;
+      case 'list_tile':child=Material(color:Colors.transparent,child:ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.label_outline,color:c),title:Text(_resolvedText(n))));break;
       case 'icon':child=Icon(_iconData(n.text),color:c,size:n.size);break;
       case 'spacer':child=SizedBox(height:n.height==0?18:n.height);break;
       case 'divider':child=Divider(color:c);break;
@@ -1608,7 +1608,7 @@ class MainActivity : ComponentActivity() {
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
     final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
-    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList()});
+    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList(),'variables':variables.toJson()});
     await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
   }
@@ -1626,8 +1626,10 @@ class MainActivity : ComponentActivity() {
     ));
     if(!mounted||choice==null)return;
     final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+    final savedVariables=VisualVariableStore()..replaceFromJson(choice['variables']);
     _snapshot();
     setState((){
+      for(final variable in savedVariables.values){if(!variables.contains(variable.name))variables.add(variable.name,variable.type,initialValue:variable.value);}
       for(final old in saved){
         final n=old.copy();
         nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,checked:n.checked,value:n.value)..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
@@ -1654,6 +1656,7 @@ class MainActivity : ComponentActivity() {
       'name':name.trim(),
       'screenTitle':screenTitle,
       'nodes':nodes.map((node)=>node.toJson()).toList(),
+      'variables':variables.toJson(),
     });
     await prefs.setString('bisho_visual_builder_saved_templates',jsonEncode(saved));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ القالب "$name".')));
@@ -1687,6 +1690,7 @@ class MainActivity : ComponentActivity() {
     }
     _snapshot();
     setState((){
+      variables.replaceFromJson(choice['variables']);
       nodes
         ..clear()
         ..addAll(restored.map((node)=>_Node(
