@@ -1,12 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
+
 import 'visual_api_binding.dart';
 import 'visual_variable_store.dart';
 
 /// Executes configured REST calls with bounded timeouts and response sizes.
 class VisualApiClient {
-  const VisualApiClient();
+  const VisualApiClient({this.client});
+
+  final http.Client? client;
 
 
   /// Emits a self-contained REST handler for exported Flutter projects.
@@ -72,6 +76,7 @@ class VisualApiClient {
     return out.toString();
   }
 
+
   Future<Object?> execute(
     VisualApiBinding binding, {
     required VisualVariableType targetType,
@@ -79,39 +84,34 @@ class VisualApiClient {
   }) async {
     final issue = binding.validate(variableNames: variableNames);
     if (issue != null) throw FormatException(issue);
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 12);
+    final transport = client ?? http.Client();
     try {
-      final request = await client
-          .openUrl(binding.method, Uri.parse(binding.url))
-          .timeout(const Duration(seconds: 15));
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      for (final entry in binding.headers.entries) {
-        request.headers.set(entry.key, entry.value);
-      }
+      final request = http.Request(
+        binding.method.toUpperCase(),
+        Uri.parse(binding.url),
+      );
+      request.headers['Accept'] = 'application/json';
+      request.headers.addAll(binding.headers);
       if (binding.body.trim().isNotEmpty) {
-        request.headers.set(
-          HttpHeaders.contentTypeHeader,
-          'application/json; charset=utf-8',
-        );
-        request.write(binding.body);
+        request.headers['Content-Type'] = 'application/json; charset=utf-8';
+        request.body = binding.body;
       }
-      final response =
-          await request.close().timeout(const Duration(seconds: 20));
-      final bytes = <int>[];
-      await for (final chunk in response.timeout(const Duration(seconds: 20))) {
-        bytes.addAll(chunk);
-        if (bytes.length > 1024 * 1024) {
-          throw const FormatException('استجابة API تجاوزت 1 ميغابايت.');
-        }
+      final streamed = await transport
+          .send(request)
+          .timeout(const Duration(seconds: 20));
+      final bytes = await streamed.stream
+          .toBytes()
+          .timeout(const Duration(seconds: 20));
+      if (bytes.length > 1024 * 1024) {
+        throw const FormatException('استجابة API تجاوزت 1 ميغابايت.');
       }
       final responseText = utf8.decode(bytes, allowMalformed: false);
-      if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
         final excerpt = responseText.length > 240
             ? responseText.substring(0, 240)
             : responseText;
         throw HttpException(
-          'HTTP ${response.statusCode}: $excerpt',
+          'HTTP ${streamed.statusCode}: $excerpt',
           uri: Uri.parse(binding.url),
         );
       }
@@ -135,9 +135,7 @@ class VisualApiClient {
                   ? value.toInt()
                   : int.tryParse(value.toString());
           if (result == null) {
-            throw const FormatException(
-              'قيمة الاستجابة ليست عدداً صحيحاً.',
-            );
+            throw const FormatException('قيمة الاستجابة ليست عدداً صحيحاً.');
           }
           return result;
         case VisualVariableType.boolean:
@@ -149,14 +147,13 @@ class VisualApiClient {
                       ? false
                       : null;
           if (result == null) {
-            throw const FormatException(
-              'قيمة الاستجابة ليست true أو false.',
-            );
+            throw const FormatException('قيمة الاستجابة ليست true أو false.');
           }
           return result;
       }
     } finally {
-      client.close(force: true);
+      if (client == null) transport.close();
     }
   }
+
 }
