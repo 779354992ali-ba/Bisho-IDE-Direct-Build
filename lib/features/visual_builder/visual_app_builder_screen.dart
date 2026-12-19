@@ -143,7 +143,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           final actionName=step.value.toString();
           VisualApiBinding? binding;
           for(final candidate in apiBindings){if(candidate.name==actionName){binding=candidate;break;}}
-          if(binding!=null){await _executeApiBinding(binding);}
+          if(binding!=null){state[binding.targetVariable]=await _executeApiBinding(binding);}
           else if(widget.onAsyncAction!=null){await widget.onAsyncAction!(actionName,state);}
         },
       );
@@ -611,7 +611,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       targetType:variable.type,
       variableNames:variables.values.map((item)=>item.name).toSet(),
     );
-    _snapshot();
     if(!variables.setValue(binding.targetVariable,value))throw const FormatException('تعذر حفظ نتيجة API.');
     if(mounted)setState((){});
     return value;
