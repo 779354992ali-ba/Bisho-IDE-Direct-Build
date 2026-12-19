@@ -1,0 +1,69 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('event flow editor persists actions, executes them, and exports Flutter logic', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('visual_variable_name')), 'title');
+    await tester.tap(find.byKey(const ValueKey('visual_variable_create')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_event_flow_editor')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة إجراء'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Ready');
+    await tester.tap(find.text('إضافة').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ التدفق'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    final saved = jsonDecode(prefs.getString('bisho_visual_builder_draft')!) as Map<String, dynamic>;
+    final savedNodes = (saved['nodes'] as List).cast<Map>();
+    final savedButton = savedNodes.firstWhere((node) => node['id'] == 3);
+    expect(savedButton['eventFlow'], hasLength(1));
+    expect(savedButton['eventFlow'][0]['type'], 'set');
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("visualState['title'] = 'Ready';"));
+    expect(exported!.source, contains('StatefulWidget'));
+
+    await tester.tap(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
+    await tester.pumpAndSettle();
+    final variableField = tester.widget<TextFormField>(
+      find.byKey(const ValueKey('visual-variable-title')),
+    );
+    expect(variableField.initialValue, 'Ready');
+    expect(tester.takeException(), isNull);
+  });
+}
