@@ -637,6 +637,15 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         if(errorText!=null)Text(errorText!,style:const TextStyle(color:Colors.orangeAccent)),
         const Divider(),
         for(final item in apiBindings)ListTile(dense:true,title:Text('${item.name} · ${item.method}'),subtitle:Text('${item.url}\n${item.responsePath} → ${item.targetVariable}'),trailing:Wrap(children:[
+          IconButton(tooltip:'اختبار ${item.name}',onPressed:()async{
+            _snapshot();
+            try{
+              final value=await _executeApiBinding(item);
+              if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('نجح طلب API؛ تم تحديث ${item.targetVariable}: $value')));
+            }catch(error){
+              if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('فشل طلب API: $error')));
+            }
+          },icon:const Icon(Icons.play_circle_outline,color:Colors.greenAccent)),
           IconButton(tooltip:'تعديل ${item.name}',onPressed:(){editing=item;name.text=item.name;url.text=item.url;method=item.method;headers.text=jsonEncode(item.headers);body.text=item.body;path.text=item.responsePath;targetVariable=item.targetVariable;setDialogState((){});},icon:const Icon(Icons.edit_outlined)),
           IconButton(tooltip:'حذف ${item.name}',onPressed:(){_snapshot();setState(()=>apiBindings.removeWhere((entry)=>entry.name==item.name));setDialogState((){});},icon:const Icon(Icons.delete_outline)),
         ])),
