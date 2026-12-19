@@ -453,14 +453,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     switch(n.kind){
       case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
       case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'button':final mutation=_flutterMutation(n);final navigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: () { ${mutation.isEmpty?'':'setState(() { '+mutation+' });'} $navigation }, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'button':final mutation=_flutterMutation(n);final logic=_flutterLogicStatements(n.logic.actions);final navigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';final updates=[mutation,logic].where((v)=>v.isNotEmpty).join(' ');final runUpdates=updates.isEmpty?'':'setState(() { $updates });';return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: () { $runUpdates $navigation }, style: FilledButton.styleFrom(backgroundColor: Color($b), foregroundColor: Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
       case 'card':return "      Card(color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
       case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: $textValue))),";
       case 'icon':return "      Icon(Icons.${_flutterIconName(n.text)}, color: Color($c), size: $sz),";
-      case 'outlined_button':final outlinedMutation=_flutterMutation(n);final outlinedNavigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';return "      Padding(padding: EdgeInsets.all($p), child: OutlinedButton(onPressed: () { ${outlinedMutation.isEmpty?'':'setState(() { '+outlinedMutation+' });'} $outlinedNavigation }, style: OutlinedButton.styleFrom(foregroundColor: Color($c), side: BorderSide(color: Color($b)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue))),";
+      case 'outlined_button':final outlinedMutation=_flutterMutation(n);final outlinedLogic=_flutterLogicStatements(n.logic.actions);final outlinedNavigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';final outlinedUpdates=[outlinedMutation,outlinedLogic].where((v)=>v.isNotEmpty).join(' ');final runOutlined=outlinedUpdates.isEmpty?'':'setState(() { $outlinedUpdates });';return "      Padding(padding: EdgeInsets.all($p), child: OutlinedButton(onPressed: () { $runOutlined $outlinedNavigation }, style: OutlinedButton.styleFrom(foregroundColor: Color($c), side: BorderSide(color: Color($b)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue))),";
       case 'text_area':return "      Padding(padding: EdgeInsets.all($p), child: TextField(maxLines: 4, decoration: InputDecoration(hintText: $textValue, border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       case 'search':return "      Padding(padding: EdgeInsets.all($p), child: SearchBar(hintText: $textValue, leading: const Icon(Icons.search))),";
       case 'checkbox':final checkboxName=n.actionVariable;final checkboxBound= checkboxName!=null&&variables.booleanValue(checkboxName)!=null;final checkboxValue=checkboxBound?"visualState['$checkboxName'] as bool":n.checked.toString();final checkboxChange=checkboxBound?"(next) { setState(() { visualState['$checkboxName'] = next ?? false; }); }":'null';return "      CheckboxListTile(value: $checkboxValue, onChanged: $checkboxChange, title: Text($textValue), contentPadding: EdgeInsets.zero),";
@@ -480,6 +480,44 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
       default:return '      const SizedBox(height: 18),';
     }
+  }
+  String _flutterLogicValue(VisualLogicValue? value){
+    if(value==null)return 'null';
+    if(value.variable!=null)return "visualState['${value.variable}']";
+    final raw=value.value;
+    if(raw is String)return "'${_dEsc(raw)}'";
+    return raw?.toString()??'null';
+  }
+  String _flutterLogicStatements(List<VisualLogicAction> actions,{int depth=0}){
+    if(depth>12)return '';
+    final out=<String>[];
+    for(final action in actions){
+      switch(action.type){
+        case 'set':
+          if(action.variable!=null&&variables.contains(action.variable!))out.add("visualState['${action.variable}'] = ${_flutterLogicValue(action.value)};");
+          break;
+        case 'navigate':
+          final id=action.targetPageId;
+          if(id!=null&&pages.any((page)=>page.id==id))out.add("Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen$id()));");
+          break;
+        case 'if':
+          final condition=action.condition;
+          if(condition==null)break;
+          final left=_flutterLogicValue(condition.left),right=_flutterLogicValue(condition.right);
+          final operator=switch(condition.operator){VisualLogicOperator.equal=>'==',VisualLogicOperator.notEqual=>'!=',VisualLogicOperator.greater=>'>',VisualLogicOperator.greaterOrEqual=>'>=',VisualLogicOperator.less=>'<',VisualLogicOperator.lessOrEqual=>'<=',VisualLogicOperator.isTrue=>'==',VisualLogicOperator.isFalse=>'=='};
+          final actualRight=condition.operator==VisualLogicOperator.isTrue?'true':condition.operator==VisualLogicOperator.isFalse?'false':right;
+          final yes=_flutterLogicStatements(action.thenActions,depth:depth+1);
+          final no=_flutterLogicStatements(action.elseActions,depth:depth+1);
+          out.add('if ($left $operator $actualRight) { $yes } ${no.isEmpty?'':'else { $no }'}');
+          break;
+        case 'repeat':
+          final count=action.count.clamp(0,100);
+          final body=_flutterLogicStatements(action.actions,depth:depth+1);
+          if(body.isNotEmpty)out.add('for (var visualLoop$depth = 0; visualLoop$depth < $count; visualLoop$depth++) { $body }');
+          break;
+      }
+    }
+    return out.join(' ');
   }
   String _flutterMutation(_Node node){
     final name=node.actionVariable;
@@ -1507,7 +1545,7 @@ class MainActivity : ComponentActivity() {
     final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
     _snapshot();
     final copies=source.map((node){
-      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,checked:node.checked,value:node.value)..actionTargetPageId=node.actionTargetPageId;
+      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,checked:node.checked,value:node.value,logic:VisualLogicProgram.fromJson(node.logic.toJson()))..actionTargetPageId=node.actionTargetPageId;
       return copy;
     }).toList();
     setState((){
