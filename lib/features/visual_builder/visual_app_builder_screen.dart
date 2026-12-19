@@ -213,13 +213,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         TextField(key:const ValueKey('visual_variable_name'),controller:nameController,decoration:const InputDecoration(labelText:'اسم المتغير',hintText:'userName')),
         DropdownButton<VisualVariableType>(key:const ValueKey('visual_variable_type'),isExpanded:true,value:type,items:const [DropdownMenuItem(value:VisualVariableType.string,child:Text('String · نص')),DropdownMenuItem(value:VisualVariableType.integer,child:Text('int · عدد صحيح')),DropdownMenuItem(value:VisualVariableType.boolean,child:Text('bool · منطقي'))],onChanged:(next)=>setDialogState(()=>type=next??type)),
-        FilledButton.icon(key:const ValueKey('visual_variable_create'),onPressed:(){_snapshot();if(variables.add(nameController.text,type)){nameController.clear();setState((){});setDialogState((){});}else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));}},icon:const Icon(Icons.add),label:const Text('إضافة متغير')),
+        FilledButton.icon(key:const ValueKey('visual_variable_create'),onPressed:(){_snapshot();if(variables.add(nameController.text,type)){nameController.clear();setDialogState((){});}else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));}},icon:const Icon(Icons.add),label:const Text('إضافة متغير')),
         const Divider(),
         if(variables.values.isEmpty)const Text('لا توجد متغيرات بعد.'),
         for(final variable in variables.values)Padding(padding:const EdgeInsets.only(top:8),child:Row(children:[Expanded(child:TextFormField(key:ValueKey('visual-variable-${variable.name}'),initialValue:variable.value.toString(),decoration:InputDecoration(labelText:'${variable.name} · ${variable.type.name}',isDense:true),onFieldSubmitted:(raw){_snapshot();if(variables.setValue(variable.name,raw)){setState((){});setDialogState((){});}else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));}})),IconButton(tooltip:'إعادة تسمية ${variable.name}',onPressed:()=>_renameVariable(variable,setDialogState),icon:const Icon(Icons.edit_outlined)),IconButton(tooltip:'حذف المتغير ${variable.name}',onPressed:(){_removeVariable(variable.name);setDialogState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent))])),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
     )));
+    if(mounted)setState((){});
     nameController.dispose();
   }
   Widget _variableSelector(String label,String? current,Iterable<VisualVariable> candidates,ValueChanged<String?> onChanged,{Key? key}){
