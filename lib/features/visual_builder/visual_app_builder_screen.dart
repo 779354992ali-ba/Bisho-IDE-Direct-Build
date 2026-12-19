@@ -174,6 +174,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     value:step.value,
     operator:step.operator,
     expected:step.expected,
+    condition:step.condition,
     thenSteps:_renameFlowVariable(step.thenSteps,oldName,newName),
     elseSteps:_renameFlowVariable(step.elseSteps,oldName,newName),
     times:step.times,
@@ -273,7 +274,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
                 if(choice=='delete'){setDialogState(()=>working.removeAt(i));return;}
                 final step=working[i];
                 final branch=await _showFlowListEditor(choice=='then'?step.thenSteps:step.elseSteps,title:choice=='then'?'فرع true':'فرع false');
-                if(branch!=null&&context.mounted){setDialogState(()=>working[i]=VisualFlowStep(type:step.type,variable:step.variable,value:step.value,operator:step.operator,expected:step.expected,thenSteps:choice=='then'?branch:step.thenSteps,elseSteps:choice=='else'?branch:step.elseSteps,times:step.times,targetPageId:step.targetPageId));}
+                if(branch!=null&&context.mounted){setDialogState(()=>working[i]=VisualFlowStep(type:step.type,variable:step.variable,value:step.value,operator:step.operator,expected:step.expected,condition:step.condition,thenSteps:choice=='then'?branch:step.thenSteps,elseSteps:choice=='else'?branch:step.elseSteps,times:step.times,targetPageId:step.targetPageId));}
               },itemBuilder:(_)=>[if(working[i].type=='if')const PopupMenuItem(value:'then',child:Text('تحرير فرع true')),if(working[i].type=='if')const PopupMenuItem(value:'else',child:Text('تحرير فرع false')),if(working[i].type=='repeat')const PopupMenuItem(value:'then',child:Text('تحرير جسم التكرار')),const PopupMenuItem(value:'delete',child:Text('حذف الإجراء'))]),
             )),],
           )),
