@@ -114,6 +114,24 @@ void main() {
     expect(result.errors, isEmpty);
   });
 
+
+  test('runs while loops until their condition becomes false', () {
+    final state = <String, Object?>{'counter': 0};
+    final flow = VisualFlowStep(
+      type: 'while',
+      condition: VisualFlowCondition(
+        operator: 'lessThan', variable: 'counter', expected: 3,
+      ),
+      thenSteps: [
+        VisualFlowStep(type: 'set', variable: 'counter', value: 1),
+      ],
+    );
+    final result = const VisualFlowEngine().execute([flow], state);
+    expect(state['counter'], 1);
+    expect(result.errors, isEmpty);
+    expect(result.truncated, isFalse);
+  });
+
   test('rejects zero-step for loops and malformed foreach definitions', () {
     expect(() => VisualFlowStep.fromJson({
       'type': 'for', 'variable': 'i', 'start': 0, 'end': 4, 'increment': 0,
