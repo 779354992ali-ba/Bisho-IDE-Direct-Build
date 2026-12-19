@@ -136,15 +136,19 @@ void main() {
     }
   });
 
-  testWidgets('multi-screen design survives local save and restore', (tester) async {
+  testWidgets('multi-screen design restores page contents and navigation targets', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(
-      home: VisualAppBuilderScreen(initialTemplateKey: 'app_store'),
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(
+        initialTemplateKey: 'app_store',
+        onExport: (value) => exported = value,
+      ),
     ));
     await tester.pumpAndSettle();
     expect(find.textContaining('3 شاشات'), findsOneWidget);
@@ -161,6 +165,27 @@ void main() {
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
     expect(find.textContaining('3 شاشات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.fileName, 'lib/main.dart');
+    expect(exported!.files.keys, containsAll([
+      'lib/main.dart',
+      'pubspec.yaml',
+      'web/index.html',
+      'web/manifest.json',
+    ]));
+    expect(exported!.source, contains('class VisualScreen2'));
+    expect(exported!.source, contains('class VisualScreen3'));
+    expect(exported!.source, contains('class VisualScreen4'));
+    expect(exported!.source, contains('متجري'));
+    expect(exported!.source, contains('المنتجات'));
+    expect(exported!.source, contains('حسابي'));
+    expect(exported!.source, contains('تصفح المنتجات'));
+    expect(exported!.source, contains('Navigator.of(context).push'));
+    expect(exported!.source, contains('VisualScreen3'));
+    expect(exported!.source, contains('VisualScreen4'));
     expect(tester.takeException(), isNull);
   });
 }
