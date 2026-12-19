@@ -253,7 +253,7 @@ class VisualFlowEngine {
             for (var i = 0; i < step.times.clamp(1, 100) && !truncated; i++) { run(step.thenSteps, depth + 1); }
             break;
           case 'for':
-            final key=step.variable ?? 'index', had=locals.containsKey(step.variable), previous=locals[key];
+            final key=step.variable ?? 'index', had=locals.containsKey(key), previous=locals[key];
             var value=step.start, iterations=0;
             while((step.increment>0?value<step.end:value>step.end)&&iterations<100&&!truncated){
               locals[key]=value;run(step.thenSteps,depth+1);value+=step.increment;iterations++;
