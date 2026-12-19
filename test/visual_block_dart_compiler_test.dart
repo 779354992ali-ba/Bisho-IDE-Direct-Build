@@ -232,6 +232,57 @@ void main() {
     expect(result.code, contains('setState(() { counter = counter + 1; });'));
   });
 
+
+  test('compiles while and forEach loops with nested break and continue', () {
+    final result = compiler.compile([
+      {
+        'id': 'while-loop',
+        'type': 'while',
+        'inputs': {'expression': 'counter < 5'},
+        'children': [
+          {
+            'id': 'branch',
+            'type': 'ifElse',
+            'inputs': {'expression': 'counter == 2'},
+            'children': [
+              {'id': 'skip', 'type': 'continue'},
+            ],
+            'inputs': {'expression': 'counter == 2', 'elseBlocks': [
+              {'id': 'stop', 'type': 'break'},
+            ]},
+          },
+        ],
+      },
+      {
+        'id': 'each-loop',
+        'type': 'forEach',
+        'inputs': {'iterable': 'users', 'item': 'user'},
+        'children': [
+          {'id': 'message', 'type': 'showMessage', 'inputs': {'message': 'user.name'}},
+        ],
+      },
+    ], validScreenIds: {});
+    expect(result.isValid, isTrue, reason: result.diagnostics.join('; '));
+    expect(result.code, contains('while (counter < 5)'));
+    expect(result.code, contains('continue;'));
+    expect(result.code, contains('break;'));
+    expect(result.code, contains('for (final user in users)'));
+  });
+
+  test('rejects loop control outside loops and empty while or forEach inputs', () {
+    final result = compiler.compile([
+      {'id': 'bad-break', 'type': 'break'},
+      {'id': 'bad-continue', 'type': 'continue'},
+      {'id': 'empty-while', 'type': 'while', 'inputs': {'expression': ' '}},
+      {'id': 'empty-each', 'type': 'forEach', 'inputs': {'iterable': ''}},
+    ], validScreenIds: {});
+    expect(result.isValid, isFalse);
+    expect(result.diagnostics, contains('كتلة break لا يمكن استخدامها خارج حلقة تكرار.'));
+    expect(result.diagnostics, contains('كتلة continue لا يمكن استخدامها خارج حلقة تكرار.'));
+    expect(result.diagnostics, contains('حلقة while تحتاج إلى شرط غير فارغ.'));
+    expect(result.diagnostics, contains('حلقة forEach تحتاج إلى تعبير قائمة أو Iterable.'));
+  });
+
   test('escapes reserved Dart keywords in generated identifiers', () {
     final result = compiler.compile([
       {'id': 'reserved-variable', 'type': 'setVariable', 'inputs': {
