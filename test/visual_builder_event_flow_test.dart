@@ -128,7 +128,7 @@ void main() {
   });
 
   test('async execution preserves local loop variables in simple conditions', () async {
-    final state = <String, Object?>{'matched': false};
+    final state = <String, Object?>{'items': ['first', 'target', 'last'], 'matched': false};
     final result = await const VisualFlowEngine().executeAsync([
       VisualFlowStep(
         type: 'forEach',
@@ -146,7 +146,8 @@ void main() {
           ),
         ],
       ),
-    ], <String, Object?>{'items': ['first', 'target', 'last'], ...state});
+    ], state);
+    expect(state['matched'], isTrue);
     expect(result.errors, isEmpty);
     expect(result.truncated, isFalse);
   });
