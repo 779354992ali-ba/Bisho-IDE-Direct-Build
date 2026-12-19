@@ -909,7 +909,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   String _flutterCode(){
     final all=_exportPages();
-    final hasState=variables.length>0||all.any((page)=>page.nodes.any((node)=>node.eventFlow.isNotEmpty));
+    final hasState=variables.length>0||apiBindings.isNotEmpty||all.any((page)=>page.nodes.any((node)=>node.eventFlow.isNotEmpty));
     final initialState=variables.values.map((variable){
       final value=switch(variable.type){
         VisualVariableType.string=>"'${_dEsc(variable.value.toString())}'",
@@ -951,8 +951,8 @@ $body
     }).join('\n\n');
     return '''
 import 'dart:convert';
-import 'package:flutter/material.dart';
-${hasState?'final Map<String, dynamic> visualState = <String, dynamic>{$initialState};\nFuture<void> Function(String actionName, Map<String, dynamic> state)? visualAsyncActionHandler;':''}
+${apiBindings.isNotEmpty?"import 'dart:io';\\nimport 'visual_api_client.dart';\\n":''}import 'package:flutter/material.dart';
+${hasState?'final Map<String, dynamic> visualState = <String, dynamic>{$initialState};\nFuture<void> Function(String actionName, Map<String, dynamic> state)? visualAsyncActionHandler = ${apiBindings.isEmpty?'null':'runVisualApi'};':''}
 void main() => runApp(const VisualApp());
 class VisualApp extends StatelessWidget {
   const VisualApp({super.key});
@@ -1526,6 +1526,7 @@ Run `flutter pub get`, then `flutter run`. For a browser build, run `flutter bui
           'description': 'Generated with Bisho IDE Visual Builder',
         }),
         'lib/main.dart':source,
+        if(apiBindings.isNotEmpty)'lib/visual_api_client.dart':VisualApiClient.generateDartSource(apiBindings,{for(final variable in variables.values)variable.name:variable.type}),
       };
       case 1:return {
         'README.md':'# HTML visual app\n\nOpen `index.html` in a modern browser. The generated page is responsive, uses right-to-left layout, and loads the bundled Cairo Arabic font from `fonts/`.\n',
@@ -1757,6 +1758,8 @@ class MainActivity : ComponentActivity() {
         issues.add('ملف أساسي مفقود أو فارغ: $path');
       }
     }
+    if(apiBindings.isNotEmpty&&target!=0){issues.add('تصدير ربط REST API متاح حالياً في مشروع Flutter فقط؛ اختر Flutter.');}
+    if(apiBindings.isNotEmpty&&target==0&&!files.containsKey('lib/visual_api_client.dart')){issues.add('ملف عميل REST المصدّر مفقود.');}
     if(!files.containsKey(fileName)||files[fileName]!.trim().isEmpty){
       issues.add('ملف نقطة الدخول غير موجود: $fileName');
     }
