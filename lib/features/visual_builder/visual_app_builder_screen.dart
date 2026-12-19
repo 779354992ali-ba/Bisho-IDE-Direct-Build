@@ -168,25 +168,38 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     for(final node in nodes){clearBinding(node);}
     setState((){});
   }
+  VisualFlowCondition _renameFlowCondition(VisualFlowCondition condition,String oldName,String newName)=>VisualFlowCondition(
+    operator:condition.operator,
+    variable:condition.variable==oldName?newName:condition.variable,
+    expected:condition.expected,
+    conditions:condition.conditions.map((item)=>_renameFlowCondition(item,oldName,newName)).toList(),
+  );
+
+  bool _flowConditionUsesVariable(VisualFlowCondition? condition,String name){
+    if(condition==null)return false;
+    return condition.variable==name||condition.conditions.any((item)=>_flowConditionUsesVariable(item,name));
+  }
+
   List<VisualFlowStep> _renameFlowVariable(List<VisualFlowStep> steps,String oldName,String newName)=>steps.map((step)=>VisualFlowStep(
     type:step.type,
     variable:step.variable==oldName?newName:step.variable,
     value:step.value,
     operator:step.operator,
     expected:step.expected,
-    condition:step.condition,
+    condition:step.condition==null?null:_renameFlowCondition(step.condition!,oldName,newName),
     thenSteps:_renameFlowVariable(step.thenSteps,oldName,newName),
     elseSteps:_renameFlowVariable(step.elseSteps,oldName,newName),
     times:step.times,
     targetPageId:step.targetPageId,
   )).toList();
 
-  List<VisualFlowStep> _removeFlowVariable(List<VisualFlowStep> steps,String name)=>steps.where((step)=>step.variable!=name).map((step)=>VisualFlowStep(
+  List<VisualFlowStep> _removeFlowVariable(List<VisualFlowStep> steps,String name)=>steps.where((step)=>step.variable!=name&&!_flowConditionUsesVariable(step.condition,name)).map((step)=>VisualFlowStep(
     type:step.type,
     variable:step.variable,
     value:step.value,
     operator:step.operator,
     expected:step.expected,
+    condition:step.condition,
     thenSteps:_removeFlowVariable(step.thenSteps,name),
     elseSteps:_removeFlowVariable(step.elseSteps,name),
     times:step.times,
