@@ -186,6 +186,33 @@ void main() {
     expect(result.errors, isEmpty);
   });
 
+  test('local variables shadow globals without mutating global state', () {
+    final state = <String, Object?>{'count': 3, 'result': false};
+    final result = const VisualFlowEngine().execute([
+      VisualFlowStep(type: 'let', variable: 'count', value: 9),
+      VisualFlowStep(type: 'set', variable: 'count', value: 10),
+      VisualFlowStep(
+        type: 'if',
+        variable: 'count',
+        operator: 'equals',
+        expected: 10,
+        thenSteps: [
+          VisualFlowStep(type: 'set', variable: 'result', value: true),
+        ],
+      ),
+    ], state);
+    expect(state, {'count': 3, 'result': true});
+    expect(result.errors, isEmpty);
+  });
+
+  test('rejects duplicate local declarations within one event', () {
+    final result = const VisualFlowEngine().execute([
+      VisualFlowStep(type: 'let', variable: 'temporary', value: 1),
+      VisualFlowStep(type: 'let', variable: 'temporary', value: 2),
+    ], <String, Object?>{});
+    expect(result.errors, contains('Local variable already exists: temporary'));
+  });
+
   test('iterates comma-separated string collections with scoped item values', () {
     final state = <String, Object?>{'names': 'red, green, blue', 'matched': false};
     final result = const VisualFlowEngine().execute([
