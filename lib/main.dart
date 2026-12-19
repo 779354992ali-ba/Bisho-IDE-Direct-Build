@@ -110,6 +110,7 @@ import 'core/services/local_code_assistant.dart';
 import 'core/services/editor_minimap_model.dart';
 import 'features/terminal/bisho_terminal_panel.dart';
 import 'features/tools/ide_tool_sheets.dart';
+import 'features/testing/device_test_center_screen.dart';
 import 'core/services/file_version_history.dart';
 
 const MethodChannel _appLifecycleChannel =
@@ -622,6 +623,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   int _dashboardToolTab = 0;
   int _bottomNavigationIndex = 0;
   bool _showEditorWorkspace = false;
+  bool _visualBuilderMode = false;
   Future<List<Map<String, String>>>? _recentProjectsFuture;
   String _explorerFilter = '';
   String _explorerTypeFilter = 'all';
@@ -6161,7 +6163,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         : 'تم نسخ الكود كاملاً');
   }
 
-  Future<void> openFlutterPreview({bool autoRunAndroid = false}) async {
+  Future<void> openFlutterPreview({bool autoRunAndroid = false, bool autoBuild = false}) async {
     try {
       // Hot Reload mirrors the SAF project tree. Persist open editor buffers first
       // so the preview receives the latest saved source, not stale disk contents.
@@ -6183,6 +6185,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           projectName: projectName,
           projectUri: projectUri,
           autoRunAndroid: autoRunAndroid,
+          autoBuild: autoBuild,
           safFiles: safFiles,
           onPickProject: openProjectFolder,
           projectUriProvider: () => projectUri,
@@ -6737,18 +6740,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     color: BishoColors.primary,
                     size: 34,
                   ),
-                  title: Text(
-                    entity.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isSelectedDirectory
-                          ? BishoColors.primary
-                          : null,
-                      fontWeight: isSelectedDirectory
-                          ? FontWeight.bold
-                          : FontWeight.normal,
+                  title: Tooltip(
+                    message: entity.name,
+                    child: Text(
+                      entity.name,
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.2,
+                        color: isSelectedDirectory
+                            ? BishoColors.primary
+                            : null,
+                        fontWeight: isSelectedDirectory
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
                     ),
                   ),
                   onExpansionChanged: (expanded) {
@@ -6852,11 +6858,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     ),
                   ),
                 ),
-                title: Text(
-                  entity.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFE5EDF7)),
+                title: Tooltip(
+                  message: entity.name,
+                  child: Text(
+                    entity.name,
+                    softWrap: true,
+                    style: const TextStyle(fontSize: 12, height: 1.2, color: Color(0xFFE5EDF7)),
+                  ),
                 ),
                 onTap: () => openProjectFile(entity, directoryUri),
                 trailing: PopupMenuButton<String>(
@@ -6916,7 +6924,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Widget buildExplorer() {
     final screenWidth = MediaQuery.of(context).size.width;
-    final explorerWidth = screenWidth < 380 ? 224.0 : screenWidth < 600 ? 260.0 : 304.0;
+    final explorerWidth = screenWidth < 600 ? (screenWidth * 0.42).clamp(148.0, 184.0).toDouble() : screenWidth < 900 ? 248.0 : 304.0;
     return SizedBox(
       width: explorerVisible ? explorerWidth : 58.0,
       child: Material(
@@ -7198,6 +7206,41 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           ),
         ),
       ),
+    );
+  }
+
+  Widget buildWorkspaceModeSwitcher() {
+    Widget segment(String label,IconData icon,{required bool selected,required VoidCallback onTap}) {
+      return Expanded(
+        child:Padding(
+          padding:const EdgeInsets.symmetric(horizontal:2,vertical:3),
+          child:Material(
+            color:selected?const Color(0x330066FF):Colors.transparent,
+            borderRadius:BorderRadius.circular(9),
+            child:InkWell(
+              borderRadius:BorderRadius.circular(9),
+              onTap:onTap,
+              child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+                Icon(icon,size:15,color:selected?const Color(0xFF60A5FA):const Color(0xFF94A3B8)),
+                const SizedBox(width:4),
+                Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(label,maxLines:1,softWrap:false,style:TextStyle(fontSize:9,fontWeight:selected?FontWeight.w800:FontWeight.w500,color:selected?Colors.white:const Color(0xFF94A3B8))))),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+    return Container(
+      height:38,
+      margin:const EdgeInsets.fromLTRB(9,5,9,5),
+      padding:const EdgeInsets.all(2),
+      decoration:BoxDecoration(color:const Color(0xFF0B1120),borderRadius:BorderRadius.circular(11),border:Border.all(color:const Color(0xFF26334D))),
+      child:Row(children:[
+        segment('محرر الأكواد',Icons.code_rounded,selected:!_visualBuilderMode,onTap:()=>setState(()=>_visualBuilderMode=false)),
+        segment('التصميم المرئي',Icons.dashboard_customize_rounded,selected:_visualBuilderMode,onTap:_openVisualAppBuilder),
+        segment('المعاينة',Icons.preview_rounded,selected:false,onTap:(){setState(()=>_visualBuilderMode=false);openFlutterPreview();}),
+        segment('الطرفية',Icons.terminal_rounded,selected:false,onTap:(){setState(()=>_visualBuilderMode=false);_showTerminalPanel();}),
+      ]),
     );
   }
 
@@ -7521,6 +7564,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           action(Icons.build_circle_rounded, 'بناء Flutter وAPK', openFlutterPreview),
           action(Icons.terminal_rounded, 'الطرفية', _showTerminalPanel),
           action(Icons.memory_rounded, 'المحركات والمترجمات', _openLanguageRuntimes),
+          action(Icons.fact_check_rounded, 'مركز الاختبارات', _openDeviceTestCenter),
           const Spacer(),
           const Padding(
             padding: EdgeInsets.all(16),
@@ -7574,7 +7618,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (_showEditorWorkspace) {
+        if (_visualBuilderMode) {
+          setState(() => _visualBuilderMode = false);
+        } else if (_showEditorWorkspace) {
           setState(() {
             _showEditorWorkspace = false;
             _bottomNavigationIndex = 0;
@@ -7588,14 +7634,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-        drawer: _editorFullScreen
+        drawer: _editorFullScreen || _visualBuilderMode
             ? null
             : Drawer(
                 width: 304,
                 backgroundColor: Theme.of(context).colorScheme.surface,
                 child: SafeArea(child: _buildNavigationDrawer()),
               ),
-        appBar: _editorFullScreen ||
+        appBar: _editorFullScreen || _visualBuilderMode ||
                 (!_showEditorWorkspace &&
                     (_bottomNavigationIndex == 2 || _bottomNavigationIndex == 3))
             ? null
@@ -7707,6 +7753,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     case 'build': openFlutterPreview(); break;
                     case 'terminal': _showTerminalPanel(); break;
                     case 'runtimes': _openLanguageRuntimes(); break;
+                    case 'tests': _openDeviceTestCenter(); break;
                     case 'save': saveCurrentToDisk(); break;
                     case 'save_all': saveAllTabs(); break;
                   }
@@ -7723,6 +7770,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   _bishoMenuItem('build', Icons.build_circle_rounded, 'بناء Flutter وAPK'),
                   _bishoMenuItem('terminal', Icons.terminal_rounded, 'الطرفية'),
                   _bishoMenuItem('runtimes', Icons.memory_rounded, 'محركات ومترجمات اللغات'),
+                  _bishoMenuItem('tests', Icons.fact_check_rounded, 'مركز الاختبارات'),
                   const PopupMenuDivider(),
                   _bishoMenuItem('save', Icons.save_rounded, 'حفظ الملف'),
                   _bishoMenuItem('save_all', Icons.save_as_rounded, 'حفظ جميع الملفات'),
@@ -7731,7 +7779,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             const SizedBox(width: 4),
           ],
         ),
-        bottomNavigationBar: _editorFullScreen
+        bottomNavigationBar: _editorFullScreen || _visualBuilderMode
             ? null
             : NavigationBar(
                 height: 66,
@@ -7803,8 +7851,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ),
               ),
             if (!_editorFullScreen) ...[
-            buildTabBar(),
-            Container(
+            if (!_visualBuilderMode) buildWorkspaceModeSwitcher(),
+            if (!_visualBuilderMode) buildTabBar(),
+            if (!_visualBuilderMode) Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: 10,
                 vertical: 5,
@@ -7859,18 +7908,34 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             ),
 
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: IndexedStack(
+                index: _visualBuilderMode ? 1 : 0,
                 children: [
-                  Expanded(
-                    child: _buildToolsDashboard(tab),
+                  _buildToolsDashboard(tab),
+                  VisualAppBuilderScreen(
+                    embedded: true,
+                    isActive: _visualBuilderMode,
+                    initialTarget: _visualBuilderTargetForFile(tab.fileName),
+                    onSourceChanged: _syncVisualBuilderSource,
+                    onExport: (value) {
+                      unawaited(_exportVisualBuilderProject(value).then((_) {}));
+                    },
+                    onRun: (value) {
+                      unawaited(_runVisualBuilderProject(value, build: false));
+                    },
+                    onBuild: (value) {
+                      unawaited(_runVisualBuilderProject(value, build: true));
+                    },
+                    onPreview: openFlutterPreview,
+                    onTerminal: _showTerminalPanel,
+                    onExitToCode: () => setState(() => _visualBuilderMode = false),
                   ),
                 ],
               ),
             ),
-            if (!_editorFullScreen && _bottomPanelVisible)
+            if (!_editorFullScreen && !_visualBuilderMode && _bottomPanelVisible)
               buildBottomPanel(tab),
-            if (!_editorFullScreen)
+            if (!_editorFullScreen && !_visualBuilderMode)
               Container(
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -7948,20 +8013,112 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     };
   }
 
-  Future<void> _openVisualAppBuilder() async {
-    final generated = await Navigator.of(context).push<VisualBuilderExport>(
-      MaterialPageRoute<VisualBuilderExport>(
-        builder: (_) => const VisualAppBuilderScreen(),
-      ),
-    );
-    if (!mounted || generated == null) return;
+  Future<void> _openDeviceTestCenter() async {
+    await Navigator.of(context).push(_DarkPageRoute<void>(
+      builder: (_) => const DeviceTestCenterScreen(),
+    ));
+  }
+
+  int _visualBuilderTargetForFile(String fileName) {
+    final extension=fileName.contains('.')?fileName.split('.').last.toLowerCase():'dart';
+    return switch(extension){
+      'html' || 'htm'=>1,
+      'js' || 'jsx' || 'mjs' || 'ts' || 'tsx'=>2,
+      'vue'=>3,
+      'swift'=>4,
+      'kt' || 'kts'=>5,
+      _=>0,
+    };
+  }
+
+  String? _visualBuilderOriginTabId;
+  String? _visualBuilderGeneratedTabId;
+
+  (String,String) _visualBuilderSourceType(String source) {
+    if(source.contains('import SwiftUI'))return ('Swift','swift');
+    if(source.contains('package com.example.visualapp'))return ('Kotlin','kt');
+    if(source.contains('<template>')&&source.contains('<script setup'))return ('Vue','vue');
+    if(source.toLowerCase().contains('<!doctype html>')||source.contains('<html'))return ('HTML','html');
+    if(source.contains("from 'react'")||source.contains('from "react"'))return ('JavaScript','jsx');
+    return ('Dart','dart');
+  }
+
+  void _syncVisualBuilderSource(String source) {
+    if(!mounted||tabs.isEmpty)return;
+    final sourceType=_visualBuilderSourceType(source);
+    final sourceLanguage=sourceType.$1;
+    final extension=sourceType.$2;
+    final originIndex=tabs.indexWhere((tab)=>tab.id==_visualBuilderOriginTabId);
+    final origin=originIndex>=0?tabs[originIndex]:activeTab;
+    final generatedIndex=tabs.indexWhere((tab)=>tab.id==_visualBuilderGeneratedTabId);
+    EditorTab? generated;
+    if(generatedIndex>=0&&tabs[generatedIndex].language==sourceLanguage){
+      generated=tabs[generatedIndex];
+    }else if(origin.controller.text.trim().isEmpty&&origin.language==sourceLanguage){
+      generated=origin;
+    }else if(origin.fileName.startsWith('visual_builder_')&&origin.language==sourceLanguage){
+      generated=origin;
+    }else{
+      // Keep the user's existing project file intact. The standalone visual
+      // output is exposed in a sibling editor tab for review and deliberate
+      // integration instead of replacing an application's main.dart/App file.
+      final baseName=origin.fileName.split('/').last.split('.').first;
+      final generatedName='visual_builder_$baseName.$extension';
+      final existingIndex=tabs.indexWhere((tab)=>
+        tab.fileName==generatedName&&tab.language==sourceLanguage);
+      if(existingIndex>=0){
+        generated=tabs[existingIndex];
+      }else{
+        generated=createTab(
+          fileName:generatedName,
+          language:sourceLanguage,
+          code:source,
+          isSaved:false,
+        );
+        tabs.add(generated);
+      }
+    }
+    _visualBuilderGeneratedTabId=generated.id;
+    if(generated.controller.text!=source){
+      final oldSelection=generated.controller.selection;
+      generated.controller.value=TextEditingValue(
+        text:source,
+        selection:TextSelection.collapsed(
+          offset:oldSelection.isValid?oldSelection.extentOffset.clamp(0,source.length):source.length,
+        ),
+      );
+      generated.isSaved=false;
+    }
+    if(!identical(activeTab,generated)){
+      activeIndex=tabs.indexOf(generated);
+    }
+    _scheduleTabStateSave();
+    if(mounted)setState((){});
+  }
+
+  void _openVisualAppBuilder() {
+    if (!mounted) return;
+    if(tabs.isNotEmpty){
+      _visualBuilderOriginTabId=activeTab.id;
+      _visualBuilderGeneratedTabId=activeTab.fileName.startsWith('visual_builder_')
+          ?activeTab.id:null;
+    }
+    setState(() {
+      _showEditorWorkspace = true;
+      _bottomNavigationIndex = 1;
+      _visualBuilderMode = true;
+    });
+  }
+
+  Future<bool> _exportVisualBuilderProject(VisualBuilderExport generated) async {
+    if (!mounted) return false;
     final files = generated.files.isEmpty
         ? <String, String>{generated.fileName: generated.source}
         : generated.files;
     String? parentUri = projectUri;
     if (parentUri == null || parentUri.isEmpty) {
       final picked = await safFiles.pickProjectFolder();
-      if (!mounted || picked == null) return;
+      if (!mounted || picked == null) return false;
       parentUri = picked.uri;
     }
     final folderName = 'VisualApp_${DateTime.now().millisecondsSinceEpoch}';
@@ -8039,25 +8196,36 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (generatedTabs.isEmpty) {
         throw StateError('لم يتم إنشاء أي ملف للمشروع.');
       }
-      if (projectUri == null || projectUri!.isEmpty) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('bisho_project_uri', root.uri);
-        await prefs.setString('bisho_project_name', folderName);
-        projectUri = root.uri;
-        projectName = folderName;
-      }
+
+      // The generated project lives in its own child folder. Switch the active
+      // project root to that folder so Preview/Build cannot accidentally use
+      // the pre-existing project that was left untouched.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('bisho_project_uri', root.uri);
+      await prefs.setString('bisho_project_name', folderName);
+      projectUri = root.uri;
+      projectName = folderName;
+
+      final mainFileName = generated.fileName.split('/').last;
+      final generatedEntryIndex = generatedTabs.indexWhere(
+        (tab) => tab.fileName == mainFileName,
+      );
       setState(() {
         tabs.addAll(generatedTabs);
         tabsAdded = true;
-        activeIndex = tabs.length - 1;
+        activeIndex = generatedEntryIndex >= 0
+            ? tabs.length - generatedTabs.length + generatedEntryIndex
+            : tabs.length - 1;
         _showEditorWorkspace = true;
         _bottomNavigationIndex = 1;
+        _visualBuilderMode = false;
         _explorerVisibleCounts.clear();
         _explorerRevision++;
         status = 'تم إنشاء مشروع ${generated.language} داخل $folderName — ${generatedTabs.length} ملف';
       });
       await saveTabStateSilently();
       if (mounted) _openEditorFullScreen();
+      return true;
     } catch (error) {
       if (!tabsAdded) {
         for (final tab in generatedTabs) {
@@ -8074,7 +8242,24 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         showMessage('تم إنشاء ملفات المشروع، لكن تعذر حفظ حالة التبويبات: $error');
         _openEditorFullScreen();
       }
+      return false;
     }
+  }
+
+  Future<void> _runVisualBuilderProject(
+    VisualBuilderExport generated, {
+    required bool build,
+  }) async {
+    if (generated.language != 'Dart') {
+      showMessage('تشغيل وبناء APK متاحان لمشاريع Flutter فقط. استخدم تصدير لهذا الهدف.');
+      return;
+    }
+    final exported = await _exportVisualBuilderProject(generated);
+    if (!exported || !mounted) return;
+    await openFlutterPreview(
+      autoRunAndroid: !build,
+      autoBuild: build,
+    );
   }
 
   void _openEditorWorkspace() {
@@ -8090,6 +8275,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     setState(() {
       _showEditorWorkspace = index == 1;
       _bottomNavigationIndex = index;
+      if (index != 1) _visualBuilderMode = false;
     });
   }
 
@@ -8109,6 +8295,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _DashboardAction(Icons.code_rounded, 'المحرر', _openEditorFullScreen, violet),
       _DashboardAction(Icons.dashboard_customize_rounded, 'المصمم المرئي للتطبيقات', _openVisualAppBuilder, cyan),
       _DashboardAction(Icons.memory_rounded, 'محركات ومترجمات اللغات', _openLanguageRuntimes, green),
+      _DashboardAction(Icons.fact_check_rounded, 'مركز الاختبارات', _openDeviceTestCenter, amber),
     ];
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
@@ -12759,7 +12946,7 @@ class _EditorFullScreenScreenState extends State<EditorFullScreenScreen> {
                       ),
                     ),
                   )),
-                  if (_showMinimap) _buildMinimap(tab),
+                  if (_showMinimap && MediaQuery.sizeOf(context).width >= 600) _buildMinimap(tab),
                  ]),
                 ),
               ),

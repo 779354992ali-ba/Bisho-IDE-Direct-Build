@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,29 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
+
+Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
+  await tester.pumpAndSettle();
+  if(target.evaluate().isEmpty){
+    final list=find.byKey(const ValueKey('visual_builder_canvas_nodes'));
+    expect(list,findsOneWidget,reason:'The active phone canvas must expose its node list.');
+    final scrollables=find.descendant(of:list,matching:find.byType(Scrollable));
+    expect(scrollables,findsAtLeastNWidgets(1),reason:'The reorderable canvas must expose its internal Scrollable.');
+    // ReorderableListView has an outer drag scrollable and an inner viewport.
+    // Jump the real viewport to its extent so lazy children are materialized
+    // deterministically without depending on gesture hit-testing.
+    for(var index=0;index<scrollables.evaluate().length;index++){
+      final state=tester.state<ScrollableState>(scrollables.at(index));
+      if(state.position.maxScrollExtent>state.position.minScrollExtent){
+        state.position.jumpTo(state.position.maxScrollExtent);
+      }
+    }
+    await tester.pumpAndSettle();
+  }
+  expect(target,findsOneWidget,reason:'The requested node must be present in the active screen tree.');
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   test('Arabic OCR model and Cairo font are bundled as real binary assets', () async {
@@ -15,6 +39,227 @@ void main() {
     expect(arabicModel.lengthInBytes, greaterThan(1000000));
     expect(cairoFont.lengthInBytes, greaterThan(100000));
     expect(fontLicense.lengthInBytes, greaterThan(1000));
+  });
+
+  testWidgets('phone workspace switches between a full-height Arabic canvas and the components panel', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    expect(find.byKey(const ValueKey('visual_builder_mobile_tab_0')), findsOneWidget);
+    expect(find.text('مرحباً بك 👋'), findsOneWidget);
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
+    expect(find.text('ابدأ الآن'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
+    expect(find.text('تشغيل'), findsOneWidget);
+    expect(find.text('بناء APK'), findsOneWidget);
+    expect(find.text('تصدير'), findsOneWidget);
+    final canvas = tester.getRect(find.byKey(const ValueKey('visual_builder_phone_canvas')));
+    expect(canvas.height, greaterThan(400));
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Layouts'), findsOneWidget);
+    expect(find.text('Widgets'), findsOneWidget);
+    expect(find.text('Lists'), findsOneWidget);
+    expect(find.text('Material'), findsOneWidget);
+    expect(find.byKey(const ValueKey('visual_builder_widget_palette')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('palette click nests a new widget inside the selected container', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_add_container')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تصدير').last);
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    final source = exported!.source;
+    final containerStart = source.indexOf('Container(width:');
+    expect(containerStart, greaterThanOrEqualTo(0));
+    final nestedButton = source.indexOf('FilledButton', containerStart);
+    expect(nestedButton, greaterThan(containerStart));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact inspector opens layers and events and collapses by default expanded', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    for (final label in const ['العرض', 'الارتفاع', 'المحاذاة', 'الحشو', 'الهامش', 'اللون', 'الخط']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('طبقات الشاشة'), findsOneWidget);
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull,reason:'Layer panel must fit the phone sheet.');
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+    expect(find.text('الحدث المستهدف'), findsOneWidget);
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull,reason:'Event editor must fit the phone sheet.');
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('visual_builder_inspector_tab_1')), findsNothing);
+    expect(tester.takeException(),isNull,reason:'Collapsing the compact inspector must not overflow.');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('visual_builder_inspector_tab_1')), findsOneWidget);
+    expect(tester.takeException(), isNull,reason:'Expanding the compact inspector must not overflow.');
+  });
+
+  testWidgets('message logic block is committed and exported from the phone workspace', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_layer_node_5')),
+      60,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_5')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
+    await tester.pumpAndSettle();
+
+    // Use the visible tool button in this test so block persistence is tested
+    // independently from Flutter's drag gesture recognizer.
+    await tester.tap(find.text('رسالة').last);
+    await tester.pumpAndSettle();
+    expect(find.text('كتلة عرض رسالة'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('visual_builder_request_text_field')),
+      'تم بنجاح',
+    );
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    // Verify persistence through the public export contract rather than a
+    // transient widget label. This checks the data consumed by real projects.
+    // Switching tabs must not discard the JSON-backed event block.
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('تصدير'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('تم بنجاح'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('manual event code is synced into the generated Flutter source', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_layer_node_5')),
+      60,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_5')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('event_onPressed_5_0')),
+      "debugPrint('manual event works');",
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('تصدير').last);
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("debugPrint('manual event works');"));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dragging a message block opens its configuration dialog', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_1')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('visual_builder_layer_node_5')),
+      60,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('visual_builder_layer_tree_list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('visual_builder_layer_node_5')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_2')));
+    await tester.pumpAndSettle();
+
+    final messageTool = find.byKey(
+      const ValueKey('visual_builder_logic_tool_showMessage'),
+    );
+    final blockDropZone = find.byKey(const ValueKey('visual_builder_logic_drop_zone'));
+    expect(messageTool, findsOneWidget);
+    expect(blockDropZone, findsOneWidget);
+    final drag = await tester.startGesture(tester.getCenter(messageTool));
+    await tester.pump(const Duration(milliseconds: 250));
+    await drag.moveTo(tester.getCenter(blockDropZone));
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(find.text('كتلة عرض رسالة'), findsOneWidget);
   });
 
   testWidgets('visual builder creates and switches between screens', (tester) async {
@@ -41,6 +286,7 @@ void main() {
     await tester.tap(find.text('شاشتي الجديدة').last);
     await tester.pumpAndSettle();
 
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     expect(find.text('ابدأ الآن'), findsOneWidget);
   });
 
@@ -57,8 +303,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
+    await _ensureCanvasNodeVisible(tester, find.text('تصفح المنتجات'));
     await tester.tap(find.text('تصفح المنتجات'));
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('منتج مميز · 49 ر.س'));
     expect(find.text('منتج مميز · 49 ر.س'), findsOneWidget);
   });
   testWidgets('Flutter export contains every screen and cross-screen routes', (tester) async {
@@ -86,7 +334,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     final result = await exported;
@@ -207,14 +455,15 @@ void main() {
     await tester.pumpAndSettle();
 
     final handle = find.byTooltip('اسحب لإعادة الترتيب').first;
-    expect(find.byTooltip('اسحب لإعادة الترتيب'), findsNWidgets(3));
+    expect(find.byTooltip('اسحب لإعادة الترتيب'), findsNWidgets(6));
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.dragFrom(
       tester.getCenter(handle),
       tester.getCenter(find.text('ابدأ الآن')),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
     final result = await exported;
     expect(result, isNotNull);
@@ -246,9 +495,13 @@ void main() {
     ));
     await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, r'السعر $25' + '\n"عرض"');
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     final result = await exported;
@@ -264,6 +517,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     final field = find.byType(TextFormField).first;
     final original = tester.widget<TextFormField>(field).initialValue;
     expect(original, isNotNull);
@@ -272,6 +527,8 @@ void main() {
     await tester.enterText(field, 'نص جديد بالكامل');
     await tester.pumpAndSettle();
     expect(find.text('نص جديد بالكامل'), findsWidgets);
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('تراجع'));
     await tester.pumpAndSettle();
@@ -299,11 +556,15 @@ void main() {
     ));
     await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('تمدد بعرض المساحة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('توسيط').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     final result = await exported;
@@ -333,11 +594,15 @@ void main() {
     ));
     await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('مرحباً بك 👋'));
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('تكرار العنصر المحدد'));
+    await tester.tap(find.byTooltip('أدوات المصمم'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تكرار العنصر المحدد'));
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     final result = await exported;
@@ -355,9 +620,13 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
 
+    expect(find.text('تم تحديد 2 عناصر · اضغط خصائص العنصر لإدارة المجموعة'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
     expect(find.text('المسافة الخارجية'), findsOneWidget);
     await tester.tap(find.text('توسيط').last);
@@ -382,6 +651,8 @@ void main() {
     await tester.tap(find.text('حذف المجموعة'));
     await tester.pumpAndSettle();
     expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsOneWidget);
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('تراجع'));
     await tester.pumpAndSettle();
     expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
@@ -416,15 +687,24 @@ void main() {
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.drag(find.byType(Slider).at(4), const Offset(220, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('توحيد العرض'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
     final result = await exported;
@@ -433,9 +713,11 @@ void main() {
         .allMatches(result!.source)
         .map((match) => match.group(1))
         .toList();
-    expect(widths.length, 3);
+    expect(widths.length, greaterThanOrEqualTo(3));
     expect(widths[0], isNot('double.infinity'));
-    expect(widths[0], widths[2]);
+    // Generated wrappers contribute both outer and inner width expressions;
+    // the selected heading and button are the first and fifth template nodes.
+    expect(widths[0], widths[4]);
     expect(tester.takeException(), isNull);
   });
 
@@ -468,30 +750,48 @@ void main() {
       // Give the heading a large height and the button a small height.
       await tester.tap(find.text('مرحباً بك 👋').first);
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(Slider).at(5), const Offset(1000, 0));
+      await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+      await tester.pumpAndSettle();
+      final headingSliderFinder=find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي'));
+      final headingHeightSlider=tester.getRect(headingSliderFinder);
+      final headingSlider=tester.widget<Slider>(headingSliderFinder);
+      // Exercise the complete Slider callback lifecycle in RTL. The widget's
+      // visual track is mirrored, so this avoids coordinate assumptions.
+      headingSlider.onChangeStart?.call(headingSlider.value);
+      headingSlider.onChanged!(320);
+      headingSlider.onChangeEnd?.call(320);
+      await tester.pumpAndSettle();
+      expect(find.text('320'),findsOneWidget,reason:'Heading height callback must update the selected node.');
+      await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
 
+      await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
       await tester.tap(find.text('ابدأ الآن').first);
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(Slider).at(5), const Offset(-1000, 0));
+      await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+      await tester.pumpAndSettle();
+      // Keep the second node at its default height; group matching must
+      // propagate the larger, explicitly configured heading height to it.
+      await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
 
       await tester.longPress(find.text('مرحباً بك 👋').first);
       await tester.pumpAndSettle();
       final secondNodeText = find.text('ابدأ الآن').first;
-      await tester.scrollUntilVisible(
-        secondNodeText,
-        120,
-        scrollable: find.byType(Scrollable).last,
-      );
+      await _ensureCanvasNodeVisible(tester, secondNodeText);
       await tester.pumpAndSettle();
       await tester.longPress(secondNodeText);
       await tester.pumpAndSettle();
+      expect(find.text('تم تحديد 2 عناصر · اضغط خصائص العنصر لإدارة المجموعة'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+      await tester.pumpAndSettle();
       expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
-
+      await tester.pumpAndSettle();
       await tester.tap(find.text('توحيد الارتفاع'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('توليد الكود'));
+      await tester.tap(find.byTooltip('إغلاق اللوحة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('تصدير').last);
       await tester.pumpAndSettle();
 
       expect(exported, isNotNull, reason: target.$2);
@@ -499,7 +799,7 @@ void main() {
       expect(
         target.$3.allMatches(generated).length,
         greaterThanOrEqualTo(2),
-        reason: 'Both selected nodes must export the matched height for ' + target.$2,
+        reason: 'Both selected nodes must export the matched height for ' + target.$2 + '; generated length=' + generated.length.toString() + '; screen body=' + generated.substring(generated.indexOf('class VisualScreen').clamp(0,generated.length), (generated.indexOf('class VisualScreen')+1800).clamp(0,generated.length)),
       );
       expect(tester.takeException(), isNull, reason: target.$2);
     }
@@ -527,7 +827,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 2 شاشات'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('حذف الشاشة الحالية'));
+    await tester.tap(find.byTooltip('أدوات المصمم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف الشاشة الحالية'));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 1 شاشات'), findsOneWidget);
 
@@ -547,16 +850,25 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     final textField = find.byType(TextFormField).first;
     await tester.enterText(textField, 'محتوى محفوظ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('حفظ التصميم'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'تغيير مؤقت');
     await tester.pumpAndSettle();
     expect(find.text('تغيير مؤقت'), findsWidgets);
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
     await tester.pumpAndSettle();
     expect(find.text('محتوى محفوظ'), findsWidgets);
@@ -574,6 +886,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
 
@@ -593,6 +906,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('export is blocked when design validation finds an empty screen', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+
+    await tester.tap(find.byTooltip('إضافة شاشة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'شاشة غير مكتملة');
+    await tester.tap(find.text('إنشاء'));
+    await tester.pumpAndSettle();
+
+    final exportAction = find.byKey(const ValueKey('visual_builder_export_action'));
+    await tester.ensureVisible(exportAction);
+    await tester.tap(exportAction);
+    await tester.pumpAndSettle();
+
+    expect(exported, isNull);
+    expect(find.textContaining('الشاشة "شاشة غير مكتملة" فارغة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('design validation reports a clean design and empty screens', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
@@ -628,28 +968,20 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    Future<VisualBuilderExport?>? exported;
+    VisualBuilderExport? exported;
     await tester.pumpWidget(MaterialApp(
-      home: Builder(builder: (context) => Scaffold(
-        body: TextButton(
-          onPressed: () {
-            exported = Navigator.of(context).push<VisualBuilderExport>(
-              MaterialPageRoute(
-                builder: (_) => const VisualAppBuilderScreen(initialTemplateKey: 'app_store'),
-              ),
-            );
-          },
-          child: const Text('فتح المصمم'),
-        ),
-      )),
+      home: VisualAppBuilderScreen(
+        initialTemplateKey: 'app_store',
+        onExport: (value) => exported = value,
+      ),
     ));
-    await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
 
     await tester.tap(find.byTooltip('حفظ التصميم'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip('إضافة شاشة'));
     await tester.tap(find.byTooltip('إضافة شاشة'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last, 'شاشة مؤقتة');
@@ -662,14 +994,14 @@ void main() {
     expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
     expect(find.text('شاشة مؤقتة'), findsNothing);
 
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.ensureVisible(find.byKey(const ValueKey('visual_builder_export_action')));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_export_action')));
     await tester.pumpAndSettle();
-    final result = await exported;
-    expect(result, isNotNull);
-    expect(RegExp(r'class VisualScreen\d+').allMatches(result!.source).length, 3);
-    expect(result.source, contains('Navigator.of(context).push'));
-    expect(result.source, contains('المنتجات'));
-    expect(result.source, contains('حسابي'));
+    expect(exported, isNotNull);
+    expect(RegExp(r'class VisualScreen\d+').allMatches(exported!.source).length, 3);
+    expect(exported!.source, contains('Navigator.of(context).push'));
+    expect(exported!.source, contains('المنتجات'));
+    expect(exported!.source, contains('حسابي'));
     expect(tester.takeException(), isNull);
   });
 
@@ -698,17 +1030,26 @@ void main() {
 
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(Slider).at(2), const Offset(100, 0));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byKey(const ValueKey('visual_builder_slider_المسافة الخارجية')), const Offset(100, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
 
     await tester.longPress(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
+    await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('توزيع رأسي متساوٍ'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إغلاق اللوحة'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
     final result = await exported;
     expect(result, isNotNull);
@@ -716,10 +1057,192 @@ void main() {
         .allMatches(result!.source)
         .map((match) => match.group(1))
         .toList();
-    expect(spacing, hasLength(3));
-    expect(spacing[0], spacing[2]);
+    expect(spacing.length, greaterThanOrEqualTo(6));
+    // The selected heading and button occupy the first and fifth top-level
+    // positions in the six-node login template and must receive equal spacing.
+    expect(spacing[0], spacing[4]);
+    expect(spacing[0], isNot('6.0'));
     expect(spacing[1], '6.0');
     expect(tester.takeException(), isNull);
+  });
+
+
+
+  testWidgets('nested container children export recursively to all six targets', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const targets = <(int, String, String, String)>[
+      (0, 'Column(', "اكتب النص هنا", 'Center(child:'),
+      (1, 'flex-direction:column', "اكتب النص هنا", 'align-items:center'),
+      (2, 'flexDirection:"column"', "اكتب النص هنا", 'alignItems:"center"'),
+      (3, 'flex-direction:column', "اكتب النص هنا", 'align-items:center'),
+      (4, 'VStack(', "اكتب النص هنا", 'alignment: .center'),
+      (5, 'Column(', "اكتب النص هنا", 'Alignment.Center'),
+    ];
+
+    var selectedTarget = targets.first.$1;
+    Future<VisualBuilderExport?>? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () {
+            exported = Navigator.of(context).push<VisualBuilderExport>(
+              MaterialPageRoute(
+                builder: (_) => VisualAppBuilderScreen(initialTarget: selectedTarget),
+              ),
+            );
+          },
+          child: const Text('فتح المصمم'),
+        ),
+      )),
+    ));
+
+    for (final target in targets) {
+      selectedTarget = target.$1;
+      exported = null;
+      await tester.tap(find.text('فتح المصمم'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('visual_builder_add_container')));
+      await tester.pumpAndSettle();
+
+      // Use the mobile inspector's explicit nested-add action. This exercises
+      // the same tree mutation/export path without depending on platform-
+      // sensitive long-press drag coordinates.
+      await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('إضافة عنصر داخل الحاوية'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('visual_builder_nested_choice_text')));
+      await tester.pumpAndSettle();
+
+      // Wrap the newly inserted nested text to ensure wrapper nodes and their
+      // children survive every non-Flutter and native export generator.
+      await tester.tap(find.byKey(const ValueKey('visual_builder_mobile_tab_0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('اكتب النص هنا').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('تغليف بـ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Center').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('تصدير').last);
+      await tester.pumpAndSettle();
+      final result = await exported;
+      // The export future resolves as pop begins; finish the route transition
+      // before looking for the launcher on the underlying page.
+      await tester.pumpAndSettle();
+      expect(result, isNotNull, reason: 'No export result for ${target.$1}');
+      expect(result!.source, contains(target.$2), reason: 'Missing nested layout in ${target.$1}');
+      expect(result.source, contains(target.$3), reason: 'Missing nested child in ${target.$1}');
+      expect(result.source, contains(target.$4), reason: 'Missing Center wrapper in ${target.$1}');
+
+      // _export() already pops the pushed MaterialPageRoute after producing
+      // the result. Do not pop again: that would remove the root test route
+      // and make the launcher disappear on the next target iteration.
+      expect(find.text('فتح المصمم'), findsOneWidget);
+    }
+  });
+
+
+  testWidgets('reusable component insertion preserves nested children and event blocks', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({
+      'bisho_visual_builder_widgets': jsonEncode([
+        {
+          'name': 'بطاقة مركبة',
+          'nodes': [
+            {
+              'schemaVersion': 1,
+              'id': 900,
+              'type': 'listView',
+              'properties': {
+                'text': '',
+                'color': 0xFF1F2937,
+                'background': 0xFF2563EB,
+                'padding': 12,
+                'spacing': 6,
+                'alignment': 'stretch',
+              },
+              'events': {},
+              'children': [
+                {
+                  'schemaVersion': 1,
+                  'id': 901,
+                  'type': 'card',
+                  'properties': {
+                    'text': 'بطاقة محفوظة',
+                    'color': 0xFF1F2937,
+                    'background': 0xFF2563EB,
+                    'padding': 12,
+                    'spacing': 6,
+                    'alignment': 'stretch',
+                  },
+                  'events': {},
+                  'children': [
+                    {
+                      'schemaVersion': 1,
+                      'id': 902,
+                      'type': 'button',
+                      'properties': {
+                        'text': 'زر المكوّن المحفوظ',
+                        'color': 0xFFFFFFFF,
+                        'background': 0xFF2563EB,
+                        'padding': 12,
+                        'spacing': 6,
+                        'alignment': 'stretch',
+                      },
+                      'events': {
+                        '__visualBlocks_onPressed': jsonEncode([
+                          {
+                            'id': 'saved-message',
+                            'type': 'showMessage',
+                            'inputs': {'message': 'تم الحفاظ على الحدث'},
+                          },
+                        ]),
+                      },
+                      'children': [],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ]),
+    });
+
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(onExport: (value) => exported = value),
+    ));
+
+    await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بطاقة مركبة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('زر المكوّن المحفوظ'), findsOneWidget);
+    expect(find.text('بطاقة محفوظة'), findsOneWidget);
+    await tester.tap(find.text('تصدير').last);
+    await tester.pumpAndSettle();
+
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('زر المكوّن المحفوظ'));
+    expect(exported!.source, contains('بطاقة محفوظة'));
+    expect(exported!.source, contains('تم الحفاظ على الحدث'));
   });
 
 }
