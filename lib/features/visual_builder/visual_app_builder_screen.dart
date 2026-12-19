@@ -283,7 +283,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final override=_previewValues[activePageId]?['visual_text_${node.id}'];
     if(override!=null)return override.toString();
     final name=node.textVariable;
-    if(name==null||!_activeVariables.containsKey(name))return node.text;
+    if(name==null)return node.text;
+    final preview=_previewValues[activePageId];
+    if(preview!=null&&preview.containsKey(name))return preview[name]?.toString()??'';
+    if(!_activeVariables.containsKey(name))return node.text;
     return _previewVariable(name)?.toString()??'';
   }
   bool _nodeIsVisible(_Node node) {
@@ -2165,6 +2168,33 @@ class MainActivity : ComponentActivity() {
           final colorValue=int.tryParse(expression.replaceFirst('0x',''),radix:16);
           if(targetId!=null&&colorValue!=null) {
             setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})['visual_color_$targetId']=colorValue);
+          }
+          break;
+        case 'httpRequest':
+          final method=inputs['method']?.toString().toUpperCase()??'GET';
+          final uri=Uri.tryParse(inputs['url']?.toString()??'');
+          final resultName=inputs['resultVariable']?.toString()??'';
+          if(uri!=null&&_isValidVisualIdentifier(resultName)) {
+            try {
+              final headers=const {'Content-Type':'application/json'};
+              late http.Response response;
+              if(method=='POST') {
+                response=await http.post(uri,headers:headers,body:inputs['body']?.toString()??'{}').timeout(const Duration(seconds:30));
+              } else if(method=='PUT') {
+                response=await http.put(uri,headers:headers,body:inputs['body']?.toString()??'{}').timeout(const Duration(seconds:30));
+              } else if(method=='DELETE') {
+                response=await http.delete(uri,headers:headers,body:inputs['body']?.toString()).timeout(const Duration(seconds:30));
+              } else {
+                response=await http.get(uri).timeout(const Duration(seconds:30));
+              }
+              if(response.statusCode>=200&&response.statusCode<300) {
+                setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[resultName]=response.body);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('فشل طلب API: ${response.statusCode}')));
+              }
+            } catch(error) {
+              if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر الاتصال بواجهة API: $error')));
+            }
           }
           break;
         case 'saveLocal':
