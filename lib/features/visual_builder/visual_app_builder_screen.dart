@@ -345,24 +345,23 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             }).toList())),
           FilledButton.icon(
             onPressed:() async {
-              final nameController=TextEditingController();
-              final valueController=TextEditingController();
+              var variableName='';
+              var initialValue='';
               String type='String';
               final created=await showDialog<Map<String,dynamic>>(context:ctx,builder:(subContext)=>StatefulBuilder(builder:(subCtx,setSubState)=>AlertDialog(
                 title:const Text('إضافة متغير'),
                 content:Column(mainAxisSize:MainAxisSize.min,children:[
-                  TextField(key:const ValueKey('visual_variable_name'),controller:nameController,decoration:const InputDecoration(labelText:'اسم المتغير',hintText:'userName')),
+                  TextField(key:const ValueKey('visual_variable_name'),decoration:const InputDecoration(labelText:'اسم المتغير',hintText:'userName'),onChanged:(value)=>variableName=value),
                   DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'النوع'),items:const [
                     DropdownMenuItem(value:'String',child:Text('String · نص')),
                     DropdownMenuItem(value:'int',child:Text('int · عدد صحيح')),
                     DropdownMenuItem(value:'double',child:Text('double · عدد عشري')),
                     DropdownMenuItem(value:'bool',child:Text('bool · منطقي')),
                   ],onChanged:(value)=>setSubState(()=>type=value??'String')),
-                  TextField(key:const ValueKey('visual_variable_initial'),controller:valueController,decoration:InputDecoration(labelText:'القيمة الابتدائية',hintText:type=='bool'?'true / false':type=='String'?'اكتب قيمة نصية':'0')),
+                  TextField(key:const ValueKey('visual_variable_initial'),decoration:InputDecoration(labelText:'القيمة الابتدائية',hintText:type=='bool'?'true / false':type=='String'?'اكتب قيمة نصية':'0'),onChanged:(value)=>initialValue=value),
                 ]),
-                actions:[TextButton(onPressed:()=>Navigator.pop(subContext),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(subContext,{'name':nameController.text.trim(),'type':type,'initial':valueController.text.trim()}),child:const Text('إضافة'))],
+                actions:[TextButton(onPressed:()=>Navigator.pop(subContext),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(subContext,{'name':variableName.trim(),'type':type,'initial':initialValue.trim()}),child:const Text('إضافة'))],
               )));
-              nameController.dispose();valueController.dispose();
               if(created==null)return;
               final name=created['name']?.toString()??'';
               if(!_isValidVisualIdentifier(name)||draft.containsKey(name)){
