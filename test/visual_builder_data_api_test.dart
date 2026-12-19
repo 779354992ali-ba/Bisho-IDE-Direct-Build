@@ -91,7 +91,8 @@ void main() {
       server.listen((request) async {
         receivedMethod = request.method;
         receivedHeader = request.headers.value('x-client-tag') ?? '';
-        receivedBody = await request.transform(utf8.decoder).join();
+        final requestBytes = await request.fold<List<int>>(<int>[], (all, chunk) => all..addAll(chunk));
+        receivedBody = utf8.decode(requestBytes);
         request.response.headers.contentType = ContentType.json;
         if (request.uri.path == '/error') {
           request.response.statusCode = HttpStatus.badRequest;
@@ -115,9 +116,9 @@ void main() {
     test('executes GET and extracts Arabic string response', () async {
       final result = await const VisualApiClient().execute(
         VisualApiBinding(
-          name: binding.name, method: binding.method,
-          url: '$endpoint/profile', responsePath: binding.responsePath,
-          targetVariable: binding.targetVariable,
+          name: 'loadName', method: 'GET',
+          url: '$endpoint/profile', responsePath: r'$.data.user.name',
+          targetVariable: 'name',
         ),
         targetType: VisualVariableType.string,
         variableNames: {'name'},
