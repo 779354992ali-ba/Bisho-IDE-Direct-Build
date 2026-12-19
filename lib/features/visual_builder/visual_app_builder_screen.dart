@@ -951,7 +951,7 @@ $body
     }).join('\n\n');
     return '''
 import 'dart:convert';
-${apiBindings.isNotEmpty?"import 'dart:io';\\nimport 'visual_api_client.dart';\\n":''}import 'package:flutter/material.dart';
+${apiBindings.isNotEmpty?"import 'dart:io';\nimport 'visual_api_client.dart';\n":''}import 'package:flutter/material.dart';
 ${hasState?'final Map<String, dynamic> visualState = <String, dynamic>{$initialState};\nFuture<void> Function(String actionName, Map<String, dynamic> state)? visualAsyncActionHandler = ${apiBindings.isEmpty?'null':'runVisualApi'};':''}
 void main() => runApp(const VisualApp());
 class VisualApp extends StatelessWidget {
