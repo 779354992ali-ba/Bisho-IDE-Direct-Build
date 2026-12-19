@@ -116,18 +116,14 @@ void main() {
 
 
   test('runs while loops until their condition becomes false', () {
-    final state = <String, Object?>{'counter': 0};
+    final state = <String, Object?>{'enabled': true};
     final flow = VisualFlowStep(
       type: 'while',
-      condition: VisualFlowCondition(
-        operator: 'lessThan', variable: 'counter', expected: 3,
-      ),
-      thenSteps: [
-        VisualFlowStep(type: 'set', variable: 'counter', value: 1),
-      ],
+      condition: VisualFlowCondition(operator: 'isTrue', variable: 'enabled'),
+      thenSteps: [VisualFlowStep(type: 'toggle', variable: 'enabled')],
     );
     final result = const VisualFlowEngine().execute([flow], state);
-    expect(state['counter'], 1);
+    expect(state['enabled'], isFalse);
     expect(result.errors, isEmpty);
     expect(result.truncated, isFalse);
   });
