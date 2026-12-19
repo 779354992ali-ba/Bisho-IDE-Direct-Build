@@ -13,6 +13,8 @@ import 'catalog/visual_template_catalog.dart';
 import 'visual_variable_store.dart';
 import 'visual_event_flow.dart';
 
+typedef VisualBuilderAsyncAction = Future<void> Function(String actionName, Map<String, Object?> state);
+
 class VisualBuilderExport {
   const VisualBuilderExport({required this.fileName, required this.language, required this.source, this.files=const {}, this.binaryFiles=const {}});
   final String fileName;
@@ -89,11 +91,12 @@ class _BuilderSnapshot {
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
-  const VisualAppBuilderScreen({super.key, this.initialTemplateKey, this.initialTarget=0, this.onExport, this.exportOnInit=false});
+  const VisualAppBuilderScreen({super.key, this.initialTemplateKey, this.initialTarget=0, this.onExport, this.exportOnInit=false, this.onAsyncAction});
   final String? initialTemplateKey;
   final int initialTarget;
   final ValueChanged<VisualBuilderExport>? onExport;
   final bool exportOnInit;
+  final VisualBuilderAsyncAction? onAsyncAction;
   @override State<VisualAppBuilderScreen> createState()=>_VisualAppBuilderScreenState();
 }
 
@@ -130,6 +133,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         node.eventFlow,
         state,
         onNavigate:(pageId)=>destination=pageId,
+        onAsyncAction:widget.onAsyncAction==null?null:(step)=>widget.onAsyncAction!(step.value.toString(),state),
       );
       for(final entry in state.entries){variables.setValue(entry.key,entry.value);}
       if(destination!=null)_openPage(destination!);
@@ -333,10 +337,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     var endText='5';
     var incrementText='1';
     var waitText='250';
+    var asyncActionName='';
     final result=await showDialog<VisualFlowStep>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(context,setDialogState)=>AlertDialog(
       title:const Text('إضافة إجراء إلى الحدث'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'for',child:Text('حلقة For')),DropdownMenuItem(value:'while',child:Text('حلقة While')),DropdownMenuItem(value:'let',child:Text('متغير محلي')),DropdownMenuItem(value:'forEach',child:Text('لكل عنصر ForEach')),DropdownMenuItem(value:'wait',child:Text('انتظار غير متزامن')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState((){type=value??type;final options=variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean).toList();variable=options.isEmpty?null:options.first.name;})),
+        DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'for',child:Text('حلقة For')),DropdownMenuItem(value:'while',child:Text('حلقة While')),DropdownMenuItem(value:'let',child:Text('متغير محلي')),DropdownMenuItem(value:'forEach',child:Text('لكل عنصر ForEach')),DropdownMenuItem(value:'wait',child:Text('انتظار غير متزامن')),DropdownMenuItem(value:'asyncAction',child:Text('استدعاء إجراء غير متزامن')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState((){type=value??type;final options=variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean).toList();variable=options.isEmpty?null:options.first.name;})),
         if(type!='navigate'&&type!='repeat'&&type!='for'&&type!='let'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:InputDecoration(labelText:type=='if'?'متغير الشرط':type=='forEach'?'مصدر القائمة النصية':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
         if(type=='set')TextFormField(key:const ValueKey('visual_flow_step_value'),initialValue:valueText,onChanged:(value)=>valueText=value,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
         if(type=='if'||type=='while')...[
@@ -360,6 +365,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           TextFormField(initialValue:valueText,onChanged:(value)=>valueText=value,decoration:const InputDecoration(labelText:'قيمة المتغير المحلي')),
         ],
         if(type=='wait')TextFormField(initialValue:waitText,onChanged:(value)=>waitText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'مدة الانتظار بالمللي ثانية (0–30000)')),
+        if(type=='asyncAction')TextFormField(key:const ValueKey('visual_flow_async_action_name'),initialValue:asyncActionName,onChanged:(value)=>asyncActionName=value,decoration:const InputDecoration(labelText:'اسم الإجراء المسجل')), 
         if(type=='repeat')TextFormField(initialValue:countText,onChanged:(value)=>countText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد مرات التكرار (1–100)')),
         if(type=='navigate')DropdownButtonFormField<int>(value:pageId,decoration:const InputDecoration(labelText:'الشاشة المستهدفة'),items:[for(final page in pages)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(value)=>setDialogState(()=>pageId=value??pageId)),
         if((type=='set'||type=='toggle'||type=='if'||type=='while')&&variables.length==0)const Text('أنشئ متغيراً أولاً من زر إدارة المتغيرات.'),
@@ -411,6 +417,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(type=='forEach')'source':variable,
             if(type=='forEach')'itemVariable':localName,
             if(type=='wait')'durationMs':int.tryParse(waitText)??-1,
+            if(type=='asyncAction')'value':asyncActionName.trim(),
             if(type=='navigate')'targetPageId':pageId,
           });
           Navigator.pop(dialogContext,step);
@@ -653,10 +660,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           case 'for':
             if(step.variable!=null){final name=step.variable!,comparison=step.increment>0?'<':'>';output.writeln('for (var $name = ${step.start}; $name $comparison ${step.end}; $name += ${step.increment}) {');output.write(compile(step.thenSteps,localVariables:<String>{...scope,name}));output.writeln('}');}break;
           case 'while':
-            output.writeln('while (${_flutterFlowCondition(step,localVariables:scope)}) {');output.write(compile(step.thenSteps,localVariables:scope));output.writeln('}');break;
+            final id=loopId++;output.writeln('var visualWhileCount$id = 0;');output.writeln('while (visualWhileCount$id < 100 && (${_flutterFlowCondition(step,localVariables:scope)})) {');output.write(compile(step.thenSteps,localVariables:scope));output.writeln('visualWhileCount$id++;');output.writeln('}');break;
           case 'forEach':
             if(step.source!=null&&step.itemVariable!=null){output.writeln("for (final ${step.itemVariable} in visualState['${step.source}'].toString().split(',')) {");output.write(compile(step.thenSteps,localVariables:<String>{...scope,step.itemVariable!}));output.writeln('}');}break;
           case 'wait':output.writeln('await Future<void>.delayed(Duration(milliseconds: ${step.durationMs}));');break;
+          case 'asyncAction':output.writeln("await visualAsyncActionHandler?.call('${_dEsc(step.value.toString())}', visualState);");break;
           case 'navigate':if(pages.any((page)=>page.id==step.targetPageId))output.writeln('Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${step.targetPageId}()));');break;
         }
       }
@@ -724,7 +732,7 @@ $body
     return '''
 import 'dart:convert';
 import 'package:flutter/material.dart';
-${hasState?'final Map<String, dynamic> visualState = <String, dynamic>{$initialState};':''}
+${hasState?'final Map<String, dynamic> visualState = <String, dynamic>{$initialState};\nFuture<void> Function(String actionName, Map<String, dynamic> state)? visualAsyncActionHandler;':''}
 void main() => runApp(const VisualApp());
 class VisualApp extends StatelessWidget {
   const VisualApp({super.key});
