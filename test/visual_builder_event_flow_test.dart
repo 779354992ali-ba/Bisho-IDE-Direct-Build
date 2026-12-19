@@ -116,6 +116,25 @@ void main() {
 
 
 
+
+  test('iterates comma-separated string collections with scoped item values', () {
+    final state = <String, Object?>{'names': 'red, green, blue', 'matched': false};
+    final result = const VisualFlowEngine().execute([
+      VisualFlowStep(
+        type: 'forEach', source: 'names', itemVariable: 'color',
+        thenSteps: [
+          VisualFlowStep(
+            type: 'if',
+            condition: VisualFlowCondition(operator: 'equals', variable: 'color', expected: 'green'),
+            thenSteps: [VisualFlowStep(type: 'set', variable: 'matched', value: true)],
+          ),
+        ],
+      ),
+    ], state);
+    expect(state['matched'], isTrue);
+    expect(result.errors, isEmpty);
+  });
+
   test('executes asynchronous waits and awaits registered async actions', () async {
     final state = <String, Object?>{'loaded': false};
     final result = await const VisualFlowEngine().executeAsync([
