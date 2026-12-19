@@ -114,6 +114,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إضافة شاشة'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'شاشة مؤقتة');
+    await tester.tap(find.text('إنشاء').last);
+    await tester.pumpAndSettle();
     expect(find.textContaining('4 شاشات'), findsOneWidget);
 
     await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
