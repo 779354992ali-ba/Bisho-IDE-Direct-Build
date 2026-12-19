@@ -649,6 +649,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         ),
       ),
     );
+    // The dialog route keeps its TextField mounted during the reverse
+    // transition after showDialog completes. Dispose only after that subtree
+    // has left the tree, otherwise EditableText can attach to a dead controller.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
     controller.dispose();
     if(accepted!=true||!mounted)return;
     _snapshot();
