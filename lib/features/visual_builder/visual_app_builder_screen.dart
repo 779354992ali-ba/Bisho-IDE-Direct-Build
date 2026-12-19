@@ -2098,6 +2098,20 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  List<Map<String,dynamic>> _decodeSavedLibrary(String? raw) {
+    try {
+      final decoded=jsonDecode(raw??'[]');
+      if(decoded is! List)return <Map<String,dynamic>>[];
+      return decoded
+        .whereType<Map>()
+        .map((entry)=>Map<String,dynamic>.from(entry))
+        .where((entry)=>entry['name']?.toString().trim().isNotEmpty==true)
+        .toList();
+    } catch (_) {
+      return <Map<String,dynamic>>[];
+    }
+  }
+
   Future<Map<String,dynamic>?> _pickSavedLibraryEntry({
     required String storageKey,
     required String title,
@@ -2106,14 +2120,7 @@ class MainActivity : ComponentActivity() {
     required String deleteKeyPrefix,
   }) async {
     final prefs=await SharedPreferences.getInstance();
-    List<Map<String,dynamic>> readEntries(){
-      try{
-        final decoded=jsonDecode(prefs.getString(storageKey)??'[]');
-        if(decoded is! List)return <Map<String,dynamic>>[];
-        return decoded.whereType<Map>().map((entry)=>Map<String,dynamic>.from(entry)).where((entry)=>entry['name']?.toString().trim().isNotEmpty==true).toList();
-      }catch(_){return <Map<String,dynamic>>[];}
-    }
-    final entries=readEntries();
+    final entries=_decodeSavedLibrary(prefs.getString(storageKey));
     if(entries.isEmpty){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(emptyLabel)));
       return null;
@@ -2176,7 +2183,7 @@ class MainActivity : ComponentActivity() {
     if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
-    final all=(jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>).whereType<Map>().map((entry)=>Map<String,dynamic>.from(entry)).where((entry)=>(entry['name']?.toString().toLowerCase()??'')!=name.toLowerCase()).toList();
+    final all=_decodeSavedLibrary(prefs.getString('bisho_visual_builder_widgets')).where((entry)=>(entry['name']?.toString().toLowerCase()??'')!=name.toLowerCase()).toList();
     all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList(),'variables':variables.toJson()});
     await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
@@ -2221,8 +2228,8 @@ class MainActivity : ComponentActivity() {
     if(!mounted||name==null||name.trim().isEmpty)return;
     _syncActivePage();
     final prefs=await SharedPreferences.getInstance();
-    final saved=jsonDecode(prefs.getString('bisho_visual_builder_saved_templates')??'[]') as List<dynamic>;
-    saved.removeWhere((entry)=>(entry as Map)['name']?.toString()==name.trim());
+    final saved=_decodeSavedLibrary(prefs.getString('bisho_visual_builder_saved_templates'));
+    saved.removeWhere((entry)=>(entry['name']?.toString().toLowerCase()??'')==name.trim().toLowerCase());
     saved.add({
       'name':name.trim(),
       'screenTitle':screenTitle,
