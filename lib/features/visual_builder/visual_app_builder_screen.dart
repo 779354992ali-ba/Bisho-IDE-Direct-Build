@@ -3064,6 +3064,18 @@ class MainActivity : ComponentActivity() {
       if(!mounted||message==null)return;
       block['inputs']={'count':count,'index':'index_${node.id}'};
       block['children']=[{'id':'${block['id']}-child','type':'showMessage','inputs':{'message':message}}];
+    }else if(type=='while'){
+      final condition=await _requestText(title:'حلقة while',initialValue:'isLoading',label:'شرط الاستمرار (تعبير Dart منطقي)',confirmLabel:'إضافة الحلقة');
+      if(!mounted||condition==null||condition.trim().isEmpty)return;
+      block['inputs']={'expression':condition.trim()};
+    }else if(type=='forEach'){
+      final iterable=await _requestText(title:'حلقة forEach',initialValue:'items',label:'اسم القائمة أو تعبير Iterable في Dart',confirmLabel:'التالي');
+      if(!mounted||iterable==null||iterable.trim().isEmpty)return;
+      final item=await _requestText(title:'متغير العنصر',initialValue:'item',label:'اسم المتغير لكل عنصر',confirmLabel:'إضافة الحلقة');
+      if(!mounted||item==null||item.trim().isEmpty)return;
+      block['inputs']={'iterable':iterable.trim(),'item':item.trim()};
+    }else if(type=='break'||type=='continue'){
+      block['inputs']=<String,dynamic>{};
     }else if(type=='httpRequest'){
       final url=await _requestText(title:'طلب HTTP',initialValue:'https://example.com/api',label:'رابط API',confirmLabel:'التالي');
       if(!mounted||url==null||url.isEmpty)return;
@@ -3225,6 +3237,21 @@ class MainActivity : ComponentActivity() {
         if(!mounted||value==null)return;
         inputs['name']=name;inputs['expression']=value;
         break;
+      case 'while':
+        final condition=await ask('تعديل شرط while','تعبير Dart منطقي','expression',fallback:'isLoading');
+        if(!mounted||condition==null||condition.trim().isEmpty)return;
+        inputs['expression']=condition.trim();
+        break;
+      case 'forEach':
+        final iterable=await ask('تعديل القائمة','تعبير Iterable','iterable',fallback:'items');
+        if(!mounted||iterable==null||iterable.trim().isEmpty)return;
+        final item=await ask('تعديل متغير العنصر','اسم المتغير','item',fallback:'item');
+        if(!mounted||item==null||item.trim().isEmpty)return;
+        inputs['iterable']=iterable.trim();inputs['item']=item.trim();
+        break;
+      case 'break':
+      case 'continue':
+        return;
       case 'httpRequest':
         final url=await ask('تعديل طلب HTTP','رابط API','url',fallback:'https://example.com/api');
         if(!mounted||url==null||url.isEmpty)return;
@@ -3561,6 +3588,8 @@ class MainActivity : ComponentActivity() {
         _draggableBlockTool('setVariable', OutlinedButton.icon(onPressed:()=>addBlock('setVariable'),icon:const Icon(Icons.data_object,size:16),label:const Text('متغير'))),
         _draggableBlockTool('ifElse', OutlinedButton.icon(onPressed:()=>addBlock('ifElse'),icon:const Icon(Icons.call_split,size:16),label:const Text('شرط'))),
         _draggableBlockTool('loop', OutlinedButton.icon(onPressed:()=>addBlock('loop'),icon:const Icon(Icons.repeat,size:16),label:const Text('تكرار'))),
+        _draggableBlockTool('while', OutlinedButton.icon(onPressed:()=>addBlock('while'),icon:const Icon(Icons.sync,size:16),label:const Text('طالما'))),
+        _draggableBlockTool('forEach', OutlinedButton.icon(onPressed:()=>addBlock('forEach'),icon:const Icon(Icons.list_alt,size:16),label:const Text('لكل عنصر'))),
         _draggableBlockTool('httpRequest', OutlinedButton.icon(onPressed:()=>addBlock('httpRequest'),icon:const Icon(Icons.cloud_outlined,size:16),label:const Text('HTTP'))),
         _draggableBlockTool('saveLocal', OutlinedButton.icon(onPressed:()=>addBlock('saveLocal'),icon:const Icon(Icons.save_outlined,size:16),label:const Text('حفظ'))),
         _draggableBlockTool('readLocal', OutlinedButton.icon(onPressed:()=>addBlock('readLocal'),icon:const Icon(Icons.folder_open,size:16),label:const Text('قراءة'))),
@@ -3613,6 +3642,10 @@ class MainActivity : ComponentActivity() {
           'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
           'ifElse'=>'إذا ${(inputs['condition'] is Map)?(inputs['condition'] as Map)['type']??'شرط':inputs['expression']??''}',
           'loop'=>'تكرار ${inputs['count']??0} مرة',
+          'while'=>'طالما ${inputs['expression']??''}',
+          'forEach'=>'لكل عنصر في ${inputs['iterable']??''} ← ${inputs['item']??'item'}',
+          'break'=>'إنهاء الحلقة',
+          'continue'=>'الانتقال للتكرار التالي',
           'httpRequest'=>'طلب ${inputs['method']??'GET'}: ${inputs['url']??''}',
           'saveLocal'=>'حفظ: ${inputs['key']??''}',
           'readLocal'=>'قراءة: ${inputs['key']??''}',
@@ -3649,6 +3682,10 @@ class MainActivity : ComponentActivity() {
                       'setVariable'=>Icons.data_object,
                       'ifElse'=>Icons.call_split,
                       'loop'=>Icons.repeat,
+                      'while'=>Icons.sync,
+                      'forEach'=>Icons.list_alt,
+                      'break'=>Icons.stop_circle_outlined,
+                      'continue'=>Icons.skip_next,
                       'httpRequest'=>Icons.cloud_outlined,
                       'saveLocal'=>Icons.save_outlined,
                       'readLocal'=>Icons.folder_open,
@@ -3697,7 +3734,7 @@ class MainActivity : ComponentActivity() {
                         IconButton(tooltip:'تعديل إجراء فرع لا',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.edit_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
                         IconButton(tooltip:'حذف إجراء فرع لا',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       ],
-                    ] else if(type=='loop') ...[
+                    ] else if(type=='loop'||type=='while'||type=='forEach') ...[
                       IconButton(tooltip:'إضافة إجراء داخل التكرار',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) ...[
                         IconButton(tooltip:'تعديل إجراء داخل التكرار',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
