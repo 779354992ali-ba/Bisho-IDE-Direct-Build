@@ -1432,7 +1432,10 @@ $screenCode
           case 'button':
       final apiNames=_apiActionNames(n);
       final action=apiNames.isNotEmpty
-          ? ' @click="runVisualApi(\'${_esc(apiNames.first)}\', visualState)"'
+            final apiNames=_apiActionNames(n);
+            final action=apiNames.isNotEmpty
+                ? 'apiScope.launch { VisualApiClient.run("${_kotlinEsc(apiNames.first)}", visualApiState) }'
+                : n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
           : n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = ButtonDefaults.buttonColors(containerColor = Color($background), contentColor = Color($color))) { Text("$text", fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }';
           case 'image':
@@ -1445,7 +1448,10 @@ $screenCode
           case 'outlined_button':
       final apiNames=_apiActionNames(n);
       final action=apiNames.isNotEmpty
-          ? ' @click="runVisualApi(\'${_esc(apiNames.first)}\', visualState)"'
+            final apiNames=_apiActionNames(n);
+            final action=apiNames.isNotEmpty
+                ? 'apiScope.launch { VisualApiClient.run("${_kotlinEsc(apiNames.first)}", visualApiState) }'
+                : n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
           : n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { OutlinedButton(onClick = { ${action} }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp)) { Text("$text") } }';
           case 'text_area':
@@ -1520,10 +1526,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 
 @Composable
 fun VisualScreen() {
     var activeScreen by remember { mutableIntStateOf(${all.first.id}) }
+${apiBindings.isNotEmpty?'    val apiScope = rememberCoroutineScope()':''}
+${apiBindings.isNotEmpty?'    val visualApiState = remember { mutableStateMapOf<String, Any?>() }':''}
 $inputs
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
       Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
