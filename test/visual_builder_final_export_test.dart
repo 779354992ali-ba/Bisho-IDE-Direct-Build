@@ -1,10 +1,24 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
+
+class _Phase6TestAssetBundle extends AssetBundle {
+  _Phase6TestAssetBundle(this.assets);
+  final Map<String, ByteData> assets;
+
+  @override
+  Future<ByteData> load(String key) {
+    final data = assets[key];
+    if (data == null) throw FlutterError('Missing test asset: $key');
+    return SynchronousFuture<ByteData>(data);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,26 +53,32 @@ void main() {
       5: 'app/src/main/res/font/cairo.ttf',
     };
 
+    // Resolve real bundled assets once outside the widget's fake-async zone,
+    // then provide them synchronously to each export. This exercises the actual
+    // font/license bytes without leaving _export waiting on platform asset I/O.
+    final assetData = await tester.runAsync(() async => <String, ByteData>{
+      'assets/fonts/Cairo.ttf': await rootBundle.load('assets/fonts/Cairo.ttf'),
+      'assets/fonts/OFL.txt': await rootBundle.load('assets/fonts/OFL.txt'),
+    });
+    expect(assetData, isNotNull);
+    final testBundle = _Phase6TestAssetBundle(assetData!);
+
     for (var target = 0; target < 6; target++) {
       VisualBuilderExport? exported;
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(DefaultAssetBundle(
+        bundle: testBundle,
+        child: MaterialApp(
         home: VisualAppBuilderScreen(
           initialTarget: target,
           initialTemplateKey: 'app_store',
           exportOnInit: true,
           onExport: (value) => exported = value,
         ),
-      ));
+      )));
       // The designer contains repeating visual animations, so pumpAndSettle never
       // reaches an idle frame. Advance only the frames needed by the post-frame
       // export callback and its bundled-asset futures instead.
       await tester.pump();
-      // AssetBundle reads use real asynchronous I/O. Widget tests run in a
-      // fake-async zone, so explicitly allow the bundled font/license reads
-      // started by _export() to complete before advancing the widget frames.
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      });
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
