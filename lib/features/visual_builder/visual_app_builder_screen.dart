@@ -140,7 +140,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         onNavigate:(pageId)=>destination=pageId,
         onAsyncAction:(step) async {
           final actionName=step.value.toString();
-          final binding=apiBindings.where((item)=>item.name==actionName).firstOrNull;
+          VisualApiBinding? binding;
+          for(final candidate in apiBindings){if(candidate.name==actionName){binding=candidate;break;}}
           if(binding!=null){await _executeApiBinding(binding);}
           else if(widget.onAsyncAction!=null){await widget.onAsyncAction!(actionName,state);}
         },
