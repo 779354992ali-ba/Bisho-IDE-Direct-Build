@@ -1,5 +1,8 @@
 /// Serializable, bounded visual event-flow model used by the Visual Builder.
+import 'dart:async';
+
 typedef VisualFlowNavigate = void Function(int pageId);
+typedef VisualFlowAsyncAction = Future<void> Function(VisualFlowStep step);
 
 class VisualFlowCondition {
   const VisualFlowCondition({required this.operator, this.variable, this.expected, this.conditions = const []});
@@ -39,6 +42,7 @@ class VisualFlowStep {
     this.increment = 1,
     this.source,
     this.itemVariable,
+    this.durationMs = 0,
   });
 
   final String type;
@@ -53,9 +57,10 @@ class VisualFlowStep {
   final int? targetPageId;
   final int start, end, increment;
   final String? source, itemVariable;
+  final int durationMs;
 
   static const supportedTypes = <String>{
-    'set', 'toggle', 'if', 'repeat', 'navigate', 'let', 'for', 'while', 'forEach',
+    'set', 'toggle', 'if', 'repeat', 'navigate', 'let', 'for', 'while', 'forEach', 'wait', 'asyncAction',
   };
   static const supportedOperators = <String>{
     'equals', 'notEquals', 'greaterThan', 'lessThan', 'isTrue', 'isFalse',
@@ -77,6 +82,7 @@ class VisualFlowStep {
     if (type == 'for') 'increment': increment,
     if (source != null) 'source': source,
     if (itemVariable != null) 'itemVariable': itemVariable,
+    if (type == 'wait') 'durationMs': durationMs,
   };
 
   factory VisualFlowStep.fromJson(Map<String, dynamic> json) {
@@ -110,6 +116,9 @@ class VisualFlowStep {
     final increment = (json['increment'] as num?)?.toInt() ?? 1;
     if (type == 'for' && increment == 0) throw const FormatException('For increment cannot be zero');
     if (type == 'forEach' && ((json['source']?.toString().trim().isEmpty ?? true) || (json['itemVariable']?.toString().trim().isEmpty ?? true))) throw const FormatException('ForEach requires a list source and item variable');
+    final durationMs=(json['durationMs'] as num?)?.toInt()??0;
+    if(type=='wait'&&(durationMs<0||durationMs>30000))throw const FormatException('Wait duration must be between 0 and 30000 ms');
+    if(type=='asyncAction'&&(json['value']?.toString().trim().isEmpty??true))throw const FormatException('Async action name is required');
     if (type == 'navigate' && (target == null || target < 1)) {
       throw const FormatException('Navigation requires a valid page id');
     }
@@ -137,6 +146,7 @@ class VisualFlowStep {
       increment: increment,
       source: json['source']?.toString(),
       itemVariable: json['itemVariable']?.toString(),
+      durationMs: durationMs,
     );
   }
 }
@@ -276,6 +286,8 @@ class VisualFlowEngine {
             if(had)locals[key]=previous;else locals.remove(key);
             if(source.length>100)errors.add('ForEach reached iteration limit');
             break;
+          case 'wait': errors.add('wait requires executeAsync'); break;
+          case 'asyncAction': errors.add('asyncAction requires executeAsync'); break;
           case 'navigate':
             onNavigate?.call(step.targetPageId!);
             break;
@@ -290,5 +302,85 @@ class VisualFlowEngine {
       truncated: truncated,
       errors: List.unmodifiable(errors),
     );
+  }
+  Future<VisualFlowResult> executeAsync(
+    List<VisualFlowStep> steps, Map<String,Object?> state,
+    {VisualFlowNavigate? onNavigate, VisualFlowAsyncAction? onAsyncAction, int maxExecutedSteps=500}
+  ) async {
+    var executed=0, truncated=false;
+    final errors=<String>[], locals=<String,Object?>{};
+    bool evaluate(VisualFlowCondition c){
+      if(c.operator=='and')return c.conditions.every(evaluate);
+      if(c.operator=='or')return c.conditions.any(evaluate);
+      if(c.operator=='not')return !evaluate(c.conditions.single);
+      final key=c.variable!;
+      if(!locals.containsKey(key)&&!state.containsKey(key)){errors.add('Unknown variable: $key');return false;}
+      final actual=locals.containsKey(key)?locals[key]:state[key], expected=c.expected;
+      switch(c.operator){
+        case 'equals':return actual==expected;
+        case 'notEquals':return actual!=expected;
+        case 'greaterThan':if(actual is num&&expected is num)return actual>expected;errors.add('greaterThan requires numeric values');return false;
+        case 'lessThan':if(actual is num&&expected is num)return actual<expected;errors.add('lessThan requires numeric values');return false;
+        case 'isTrue':return actual==true;
+        case 'isFalse':return actual==false;
+        default:errors.add('Unsupported condition operator');return false;
+      }
+    }
+    Future<void> run(List<VisualFlowStep> batch,int depth) async {
+      if(depth>12){errors.add('Maximum visual flow nesting depth exceeded');return;}
+      for(final step in batch){
+        if(executed>=maxExecutedSteps){truncated=true;return;} executed++;
+        switch(step.type){
+          case 'set':case 'let':
+            final key=step.variable!, target=step.type=='let'?locals:state;
+            if(step.type=='let'&&target.containsKey(key)){errors.add('Local variable already exists: $key');}
+            else if(step.type=='set'&&!target.containsKey(key)){errors.add('Unknown variable: $key');}
+            else if(step.type=='let'||(target[key] is bool&&step.value is bool)||(target[key] is int&&step.value is int)||(target[key] is String&&step.value is String)){target[key]=step.value;}
+            else{errors.add('Value type does not match variable: $key');}
+            break;
+          case 'toggle':
+            final key=step.variable!, target=locals.containsKey(step.variable)?locals:state;
+            if(target[key] is bool)target[key]=!(target[key] as bool);else errors.add('Toggle requires a boolean variable: $key');
+            break;
+          case 'if':
+            final condition=step.condition??VisualFlowCondition(operator:step.operator,variable:step.variable,expected:step.expected);
+            await run(evaluate(condition)?step.thenSteps:step.elseSteps,depth+1);
+            break;
+          case 'repeat':
+            for(var i=0;i<step.times.clamp(1,100)&&!truncated;i++)await run(step.thenSteps,depth+1);
+            break;
+          case 'for':
+            final key=step.variable??'index', had=locals.containsKey(key), previous=locals[key];
+            var value=step.start, count=0;
+            while((step.increment>0?value<step.end:value>step.end)&&count<100&&!truncated){locals[key]=value;await run(step.thenSteps,depth+1);value+=step.increment;count++;}
+            if(had)locals[key]=previous;else locals.remove(key);
+            if(count==100)errors.add('For loop reached iteration limit');
+            break;
+          case 'while':
+            final condition=step.condition??VisualFlowCondition(operator:step.operator,variable:step.variable,expected:step.expected);
+            var count=0;while(count<100&&!truncated&&evaluate(condition)){await run(step.thenSteps,depth+1);count++;}
+            if(count==100)errors.add('While loop reached iteration limit');
+            break;
+          case 'forEach':
+            final source=state[step.source];
+            if(source is! List){errors.add('ForEach source must be a list: ${step.source}');break;}
+            final key=step.itemVariable!,had=locals.containsKey(key),previous=locals[key];
+            for(final item in source.take(100)){if(truncated)break;locals[key]=item;await run(step.thenSteps,depth+1);}
+            if(had)locals[key]=previous;else locals.remove(key);
+            if(source.length>100)errors.add('ForEach reached iteration limit');
+            break;
+          case 'wait':await Future<void>.delayed(Duration(milliseconds:step.durationMs));break;
+          case 'asyncAction':
+            if(onAsyncAction==null){errors.add('No async handler registered for ${step.value}');}
+            else{try{await onAsyncAction(step);}catch(error){errors.add('Async action failed: $error');}}
+            break;
+          case 'navigate':onNavigate?.call(step.targetPageId!);break;
+          default:errors.add('Unsupported async flow step: ${step.type}');
+        }
+        if(truncated)return;
+      }
+    }
+    await run(steps,0);
+    return VisualFlowResult(executedSteps:executed,truncated:truncated,errors:List.unmodifiable(errors));
   }
 }
