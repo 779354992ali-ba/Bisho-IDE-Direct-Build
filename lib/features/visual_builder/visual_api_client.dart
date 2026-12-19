@@ -240,7 +240,8 @@ export async function runVisualApi(actionName, state = {}) {
         VisualVariableType.boolean => 'boolean',
         _ => 'string',
       };
-      out.writeln('    ${jsonEncode(binding.name)}: Config(method: ${jsonEncode(binding.method)}, url: ${jsonEncode(binding.url)}, headers: ${jsonEncode(binding.headers)}, body: ${jsonEncode(binding.body)}, path: ${jsonEncode(binding.responsePath)}, target: ${jsonEncode(binding.targetVariable)}, type: ${jsonEncode(type)}),');
+      final swiftHeaders=binding.headers.entries.map((entry)=>'${jsonEncode(entry.key)}: ${jsonEncode(entry.value)}').join(', ');
+      out.writeln('    ${jsonEncode(binding.name)}: Config(method: ${jsonEncode(binding.method)}, url: ${jsonEncode(binding.url)}, headers: [$swiftHeaders], body: ${jsonEncode(binding.body)}, path: ${jsonEncode(binding.responsePath)}, target: ${jsonEncode(binding.targetVariable)}, type: ${jsonEncode(type)}),');
     }
     out.writeln('  ]');
     out.writeln('  static func run(_ name: String, state: inout [String: Any]) async throws {');
@@ -299,7 +300,7 @@ export async function runVisualApi(actionName, state = {}) {
     }
     out.writeln('  )');
     out.writeln('  suspend fun run(name: String, state: MutableMap<String, Any?>) = withContext(Dispatchers.IO) {');
-    out.writeln('    val config = bindings[name] ?: error("Unknown visual API action: $name")');
+    out.writeln('    val config = bindings[name] ?: error("Unknown visual API action: \$name")');
     out.writeln('    val connection = (URL(config.url).openConnection() as HttpURLConnection).apply { requestMethod = config.method; connectTimeout = 20000; readTimeout = 20000; setRequestProperty("Accept", "application/json"); config.headers.forEach { (key, value) -> setRequestProperty(key, value) } }');
     out.writeln('    try {');
     out.writeln('      if (config.body.isNotEmpty()) { connection.doOutput = true; connection.setRequestProperty("Content-Type", "application/json; charset=utf-8"); connection.outputStream.use { it.write(config.body.toByteArray(Charsets.UTF_8)) } }');
@@ -308,11 +309,11 @@ export async function runVisualApi(actionName, state = {}) {
     out.writeln('      val bytes = stream.use { input -> val output = ByteArrayOutputStream(); val buffer = ByteArray(8192); var total = 0; while (true) { val count = input.read(buffer); if (count < 0) break; total += count; require(total <= 1_048_576) { "API response exceeds 1 MB" }; output.write(buffer, 0, count) }; output.toByteArray() }');
     out.writeln('      require(bytes.size <= 1_048_576) { "API response exceeds 1 MB" }');
     out.writeln('      val responseText = bytes.toString(Charsets.UTF_8)');
-    out.writeln('      check(status in 200..299) { "HTTP $status: ${responseText.take(240)}" }');
+    out.writeln('      check(status in 200..299) { "HTTP \$status: \${responseText.take(240)}" }');
     out.writeln('      var value: Any? = JSONObject(responseText)');
-    out.writeln('      val path = config.path.trim().removePrefix("$.").removePrefix("$").replace("[", ".").replace("]", "").split(".").filter { it.isNotEmpty() }');
+    out.writeln('      val path = config.path.trim().removePrefix("$.").removePrefix("\\$").replace("[", ".").replace("]", "").split(".").filter { it.isNotEmpty() }');
     out.writeln('      for (part in path) { value = when (val current = value) { is JSONObject -> current.opt(part).takeUnless { it == JSONObject.NULL }; is JSONArray -> current.opt(part.toIntOrNull() ?: -1).takeUnless { it == JSONObject.NULL }; else -> null } }');
-    out.writeln('      require(value != null) { "Missing JSON path: ${config.path}" }');
+    out.writeln('      require(value != null) { "Missing JSON path: \${config.path}" }');
     out.writeln('      state[config.target] = when (config.type) { "integer" -> (value as? Number)?.toInt() ?: value.toString().toInt(); "boolean" -> value as? Boolean ?: value.toString().toBooleanStrict(); else -> if (value is String) value else value.toString() }');
     out.writeln('    } finally { connection.disconnect() }');
     out.writeln('  }');
