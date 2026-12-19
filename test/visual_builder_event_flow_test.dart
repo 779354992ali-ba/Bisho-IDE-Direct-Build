@@ -169,7 +169,9 @@ void main() {
         thenSteps: [
           VisualFlowStep(
             type: 'if',
-            condition: VisualFlowCondition(operator: 'equals', variable: 'color', expected: 'green'),
+            variable: 'color',
+            operator: 'equals',
+            expected: 'green',
             thenSteps: [VisualFlowStep(type: 'set', variable: 'matched', value: true)],
           ),
         ],
