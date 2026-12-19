@@ -16,7 +16,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     const requiredFiles = <int, List<String>>{
-      0: ['pubspec.yaml', 'lib/main.dart'],
+      0: ['pubspec.yaml', 'lib/main.dart', 'web/index.html', 'web/manifest.json'],
       1: ['index.html'],
       2: ['package.json', 'index.html', 'src/main.jsx', 'src/App.jsx', 'vite.config.js'],
       3: ['package.json', 'index.html', 'src/main.js', 'src/App.vue', 'vite.config.js'],
