@@ -1021,7 +1021,7 @@ $screenCode
     else if(n.kind=='button'){
       final apiNames=_apiActionNames(n);
       final action=apiNames.isNotEmpty
-          ? ' onclick="window.runVisualApi(\'\${_esc(apiNames.first)}\', window.visualState).catch(console.error)"'
+          ? ' onclick="window.runVisualApi(\\'${_esc(apiNames.first)}\\', window.visualState).catch(console.error)"'
           : n.actionTargetPageId==null?'':' onclick="showScreen(\${n.actionTargetPageId})"';
       element='<button$action type="button" style="$common;background:$b;color:$c;border:0;border-radius:${r}px;padding:${p}px 20px;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</button>';
     }else if(n.kind=='image'){
@@ -1095,7 +1095,7 @@ $screenCode
       case 'button':
         final apiNames=_apiActionNames(n);
         final click=apiNames.isNotEmpty
-            ? ' onClick={async () => { ${apiNames.map((name)=>"await runVisualApi(${jsonEncode(name)}, visualState);").join(' ')} }}'
+            ? ' onClick={async () => { ${apiNames.map((name)=>"await runVisualApi(${jsonEncode(name)}, visualState); setVisualState({ ...visualState });").join(' ')} }}'
             : n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
         child='<button${click} style={{${common},fontSize:${n.size},background:"$background",color:"$color",border:0,cursor:"pointer"}}>{${text}}</button>';
         break;
@@ -1111,7 +1111,7 @@ $screenCode
       case 'outlined_button':
         final apiNames=_apiActionNames(n);
         final click=apiNames.isNotEmpty
-            ? ' onClick={async () => { ${apiNames.map((name)=>"await runVisualApi(${jsonEncode(name)}, visualState);").join(' ')} }}'
+            ? ' onClick={async () => { ${apiNames.map((name)=>"await runVisualApi(${jsonEncode(name)}, visualState); setVisualState({ ...visualState });").join(' ')} }}'
             : n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
         child='<button${click} style={{${common},background:"transparent",color:"$color",border:"1px solid $background",borderRadius:${n.radius},padding:${n.padding}}}>{${text}}</button>';
         break;
