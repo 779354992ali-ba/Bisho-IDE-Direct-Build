@@ -1093,7 +1093,10 @@ $screenCode
         child='<p style={{${common},fontSize:${n.size},lineHeight:1.6,color:"$color",margin:0}}>{${text}}</p>';
         break;
       case 'button':
-        final click=n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
+        final apiNames=_apiActionNames(n);
+        final click=apiNames.isNotEmpty
+            ? ' onClick={async () => { ${apiNames.map((name)=>"await runVisualApi(${jsonEncode(name)}, visualState);").join(' ')} }}'
+            : n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
         child='<button${click} style={{${common},fontSize:${n.size},background:"$background",color:"$color",border:0,cursor:"pointer"}}>{${text}}</button>';
         break;
       case 'image':
@@ -1106,7 +1109,10 @@ $screenCode
         child='<input placeholder={${text}} style={{${common},border:"1px solid #CBD5E1"}} />';
         break;
       case 'outlined_button':
-        final click=n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
+        final apiNames=_apiActionNames(n);
+        final click=apiNames.isNotEmpty
+            ? ' onClick={async () => { ${apiNames.map((name)=>"await runVisualApi(${jsonEncode(name)}, visualState);").join(' ')} }}'
+            : n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
         child='<button${click} style={{${common},background:"transparent",color:"$color",border:"1px solid $background",borderRadius:${n.radius},padding:${n.padding}}}>{${text}}</button>';
         break;
       case 'text_area':
@@ -1186,7 +1192,10 @@ export default function App() {
     if(n.kind=='heading') element='<h1 style="$common;font-size:${n.size}px;color:$color;padding:${padding}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</h1>';
     else if(n.kind=='text') element='<p style="$common;font-size:${n.size}px;line-height:1.6;color:$color;padding:${padding}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</p>';
     else if(n.kind=='button'){
-      final action=n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
+      final apiNames=_apiActionNames(n);
+      final action=apiNames.isNotEmpty
+          ? ' @click="runVisualApi(\'${_esc(apiNames.first)}\', visualState)"'
+          : n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
       element='<button$action style="$common;background:$background;color:$color;border:0;border-radius:${radius}px;padding:${padding}px 20px;font-size:${n.size}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</button>';
     }else if(n.kind=='image'){
       element='<img src="$t" alt="" style="$common;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${radius}px">';
@@ -1195,7 +1204,10 @@ export default function App() {
     }else if(n.kind=='divider'){
       element='<hr style="$common;border:0;border-top:1px solid $color">';
     }else if(n.kind=='outlined_button'){
-      final action=n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
+      final apiNames=_apiActionNames(n);
+      final action=apiNames.isNotEmpty
+          ? ' @click="runVisualApi(\'${_esc(apiNames.first)}\', visualState)"'
+          : n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
       element='<button$action type="button" style="$common;background:transparent;color:$color;border:1px solid $background;border-radius:${radius}px;padding:${padding}px">${t}</button>';
     }else if(n.kind=='text_area'){
       element='<textarea rows="4" placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${radius}px"></textarea>';
@@ -1278,7 +1290,10 @@ button,input{font:inherit}img{display:block}
             element='TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)';
             break;
           case 'outlined_button':
-            final action=n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
+      final apiNames=_apiActionNames(n);
+      final action=apiNames.isNotEmpty
+          ? ' @click="runVisualApi(\'${_esc(apiNames.first)}\', visualState)"'
+          : n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
             element='Button("$t") { ${action} }.buttonStyle(.bordered).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color"))';
             break;
           case 'text_area':
@@ -1411,7 +1426,10 @@ $screenCode
           case 'text':
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, color = Color($color), fontFamily = FontFamily(Font(R.font.cairo)))) }';
           case 'button':
-            final action=n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
+      final apiNames=_apiActionNames(n);
+      final action=apiNames.isNotEmpty
+          ? ' @click="runVisualApi(\'${_esc(apiNames.first)}\', visualState)"'
+          : n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = ButtonDefaults.buttonColors(containerColor = Color($background), contentColor = Color($color))) { Text("$text", fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }';
           case 'image':
             final image=n.text.startsWith('data:image/')
@@ -1421,7 +1439,10 @@ $screenCode
           case 'input':
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, modifier = $common) }';
           case 'outlined_button':
-            final action=n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
+      final apiNames=_apiActionNames(n);
+      final action=apiNames.isNotEmpty
+          ? ' @click="runVisualApi(\'${_esc(apiNames.first)}\', visualState)"'
+          : n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
             return '            Row(modifier = Modifier.fillMaxWidth().padding(vertical = ${n.spacing}.dp), horizontalArrangement = $horizontal) { OutlinedButton(onClick = { ${action} }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp)) { Text("$text") } }';
           case 'text_area':
             return '            OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, minLines = 3, maxLines = 5, modifier = $common)';
