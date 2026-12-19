@@ -519,7 +519,23 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
   }
   String _flutterFlowValue(Object? value)=>value is String?"'${_dEsc(value)}'":value?.toString()??'null';
+  String _flutterConditionExpression(VisualFlowCondition condition){
+    if(condition.operator=='and')return condition.conditions.map(_flutterConditionExpression).join(' && ');
+    if(condition.operator=='or')return condition.conditions.map(_flutterConditionExpression).join(' || ');
+    if(condition.operator=='not')return '!('+_flutterConditionExpression(condition.conditions.single)+')';
+    final left="visualState['${condition.variable}']";
+    return switch(condition.operator){
+      'equals'=>"$left == ${_flutterFlowValue(condition.expected)}",
+      'notEquals'=>"$left != ${_flutterFlowValue(condition.expected)}",
+      'greaterThan'=>"$left > ${_flutterFlowValue(condition.expected)}",
+      'lessThan'=>"$left < ${_flutterFlowValue(condition.expected)}",
+      'isTrue'=>"$left == true",
+      'isFalse'=>"$left == false",
+      _=>'false',
+    };
+  }
   String _flutterFlowCondition(VisualFlowStep step){
+    if(step.condition!=null)return _flutterConditionExpression(step.condition!);
     final left="visualState['${step.variable}']";
     return switch(step.operator){
       'equals'=>"$left == ${_flutterFlowValue(step.expected)}",
