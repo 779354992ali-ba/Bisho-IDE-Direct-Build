@@ -225,7 +225,22 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           leading:CircleAvatar(child:Text('${i+1}')),
           title:Text(switch(actions[i].type){'set'=>'تغيير متغير: ${actions[i].variable}','increment'=>'زيادة: ${actions[i].variable}','if'=>'شرط: ${actions[i].condition?.left.variable??'قيمة'}','repeat'=>'تكرار ${actions[i].count} مرات','navigate'=>'انتقال إلى شاشة ${actions[i].targetPageId}',_=>actions[i].type}),
           subtitle:Text(actions[i].type=='if'?'إذا تحقق الشرط: ${actions[i].thenActions.length} إجراءات · وإلا: ${actions[i].elseActions.length}':actions[i].type=='repeat'?'داخل الحلقة: ${actions[i].actions.length} إجراءات':'إجراء متسلسل'),
-          trailing:IconButton(tooltip:'حذف الإجراء',icon:const Icon(Icons.delete_outline),onPressed:()=>setDialogState(()=>actions.removeAt(i))),
+          trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+            if(actions[i].type=='if'||actions[i].type=='repeat')IconButton(tooltip:'تحرير الإجراءات الداخلية',icon:const Icon(Icons.account_tree_outlined),onPressed:()async{
+              final current=actions[i];
+              if(current.type=='if'){
+                final thenActions=await _editNestedActions(current.thenActions,title:'إجراءات then');
+                if(thenActions==null)return;
+                final elseActions=await _editNestedActions(current.elseActions,title:'إجراءات else');
+                if(elseActions==null)return;
+                setDialogState(()=>actions[i]=current.copyWith(thenActions:thenActions,elseActions:elseActions));
+              }else{
+                final nested=await _editNestedActions(current.actions,title:'إجراءات التكرار');
+                if(nested!=null)setDialogState(()=>actions[i]=current.copyWith(actions:nested));
+              }
+            }),
+            IconButton(tooltip:'حذف الإجراء',icon:const Icon(Icons.delete_outline),onPressed:()=>setDialogState(()=>actions.removeAt(i))),
+          ]),
         )),
         const Divider(),
         Wrap(spacing:6,runSpacing:6,children:[
@@ -239,6 +254,30 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       actions:[
         TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),
         FilledButton(onPressed:(){_snapshot();setState(()=>node.logic=VisualLogicProgram(actions:List.unmodifiable(actions)));Navigator.pop(ctx);},child:const Text('حفظ التدفق')),
+      ],
+    )));
+  }
+
+  Future<List<VisualLogicAction>?> _editNestedActions(List<VisualLogicAction> initial,{required String title}) async {
+    var nested=List<VisualLogicAction>.from(initial);
+    return showDialog<List<VisualLogicAction>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:Text(title),
+      content:SizedBox(width:400,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        if(nested.isEmpty)const Text('لا توجد إجراءات داخلية بعد.'),
+        for(var i=0;i<nested.length;i++)ListTile(
+          leading:Text('${i+1}'),
+          title:Text(switch(nested[i].type){'set'=>'تعيين ${nested[i].variable}','increment'=>'زيادة ${nested[i].variable}','navigate'=>'انتقال إلى شاشة ${nested[i].targetPageId}',_=>nested[i].type}),
+          trailing:IconButton(tooltip:'حذف الإجراء الداخلي',icon:const Icon(Icons.delete_outline),onPressed:()=>setDialogState(()=>nested.removeAt(i))),
+        ),
+        Wrap(spacing:6,children:[
+          TextButton(onPressed:()=>_promptLogicAction('set').then((a){if(a!=null)setDialogState(()=>nested.add(a));}),child:const Text('إضافة تعيين')),
+          TextButton(onPressed:()=>_promptLogicAction('increment').then((a){if(a!=null)setDialogState(()=>nested.add(a));}),child:const Text('زيادة رقم')),
+          TextButton(onPressed:()=>_promptLogicAction('navigate').then((a){if(a!=null)setDialogState(()=>nested.add(a));}),child:const Text('تنقل')),
+        ]),
+      ]))),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,List<VisualLogicAction>.unmodifiable(nested)),child:const Text('حفظ')),
       ],
     )));
   }
