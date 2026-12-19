@@ -11,6 +11,7 @@ import 'package:tesseract_ocr/tesseract_ocr.dart';
 import 'catalog/visual_component_catalog.dart';
 import 'catalog/visual_template_catalog.dart';
 import 'visual_variable_store.dart';
+import 'visual_event_flow.dart';
 
 class VisualBuilderExport {
   const VisualBuilderExport({required this.fileName, required this.language, required this.source, this.files=const {}, this.binaryFiles=const {}});
@@ -22,7 +23,7 @@ class VisualBuilderExport {
 }
 
 class _Node {
-  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.alignment='stretch',this.fontFamily='Cairo',this.checked=false,this.value=0.5,this.textBinding,this.visibilityBinding,this.actionVariable,this.actionValue='' });
+  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.alignment='stretch',this.fontFamily='Cairo',this.checked=false,this.value=0.5,this.textBinding,this.visibilityBinding,this.actionVariable,this.actionValue='',this.eventFlow=const [] });
   final int id;
   final String kind;
   String text;
@@ -34,9 +35,10 @@ class _Node {
   double value;
   String? textBinding, visibilityBinding, actionVariable;
   String actionValue;
+  List<VisualFlowStep> eventFlow;
   int? actionTargetPageId;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,checked:checked,value:value,textBinding:textBinding,visibilityBinding:visibilityBinding,actionVariable:actionVariable,actionValue:actionValue)..actionTargetPageId=actionTargetPageId;
-  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'checked':checked,'value':value,'actionTargetPageId':actionTargetPageId,'textBinding':textBinding,'visibilityBinding':visibilityBinding,'actionVariable':actionVariable,'actionValue':actionValue};
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,checked:checked,value:value,textBinding:textBinding,visibilityBinding:visibilityBinding,actionVariable:actionVariable,actionValue:actionValue,eventFlow:List<VisualFlowStep>.from(eventFlow))..actionTargetPageId=actionTargetPageId;
+  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'checked':checked,'value':value,'actionTargetPageId':actionTargetPageId,'textBinding':textBinding,'visibilityBinding':visibilityBinding,'actionVariable':actionVariable,'actionValue':actionValue,'eventFlow':eventFlow.map((step)=>step.toJson()).toList()};
   factory _Node.fromJson(Map<String,dynamic> value)=>_Node(
     (value['id'] as num?)?.toInt()??0,
     value['kind']?.toString()??'text',
@@ -57,7 +59,8 @@ class _Node {
     visibilityBinding:value['visibilityBinding']?.toString(),
     actionVariable:value['actionVariable']?.toString(),
     actionValue:value['actionValue']?.toString()??'',
-  )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt();
+  )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt()
+    ..eventFlow=((value['eventFlow'] as List<dynamic>?)??const []).whereType<Map>().map((step)=>VisualFlowStep.fromJson(Map<String,dynamic>.from(step))).toList();
 }
 
 class _BuilderPage {
@@ -113,19 +116,37 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _resolvedText(_Node node)=>node.textBinding==null?node.text:(variables.textValue(node.textBinding!)??node.text);
   bool _nodeVisible(_Node node)=>node.visibilityBinding==null||variables.booleanValue(node.visibilityBinding!)!=false;
   void _runNodeAction(_Node node){
-    final name=node.actionVariable;
-    if(name!=null){
-      final variable=variables[name];
-      if(variable!=null){
-        final next=switch(variable.type){
-          VisualVariableType.string=>node.actionValue,
-          VisualVariableType.integer=>int.tryParse(node.actionValue.trim()),
-          VisualVariableType.boolean=>node.actionValue.trim().toLowerCase()=='toggle'?!(variable.value as bool):node.actionValue.trim().toLowerCase()=='true'?true:node.actionValue.trim().toLowerCase()=='false'?false:null,
-        };
-        if(next!=null){_snapshot();variables.setValue(name,next);}
+    if(node.eventFlow.isNotEmpty){
+      _snapshot();
+      final state=<String,Object?>{for(final variable in variables.values)variable.name:variable.value};
+      int? destination;
+      final result=const VisualFlowEngine().execute(
+        node.eventFlow,
+        state,
+        onNavigate:(pageId)=>destination=pageId,
+      );
+      for(final entry in state.entries){variables.setValue(entry.key,entry.value);}
+      if(destination!=null)_openPage(destination!);
+      if(result.errors.isNotEmpty&&mounted){
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر تنفيذ بعض الإجراءات: ${result.errors.join('، ')}')));
+      }else if(result.truncated&&mounted){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إيقاف تدفق الحدث عند بلوغ حد التنفيذ الآمن.')));
       }
+    }else{
+      final name=node.actionVariable;
+      if(name!=null){
+        final variable=variables[name];
+        if(variable!=null){
+          final next=switch(variable.type){
+            VisualVariableType.string=>node.actionValue,
+            VisualVariableType.integer=>int.tryParse(node.actionValue.trim()),
+            VisualVariableType.boolean=>node.actionValue.trim().toLowerCase()=='toggle'?!(variable.value as bool):node.actionValue.trim().toLowerCase()=='true'?true:node.actionValue.trim().toLowerCase()=='false'?false:null,
+          };
+          if(next!=null){_snapshot();variables.setValue(name,next);}
+        }
+      }
+      if(node.actionTargetPageId!=null)_openPage(node.actionTargetPageId!);
     }
-    if(node.actionTargetPageId!=null)_openPage(node.actionTargetPageId!);
     if(mounted)setState((){});
   }
   void _removeVariable(String name){
@@ -193,7 +214,98 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         if(node.actionVariable!=null)TextFormField(key:const ValueKey('visual_binding_action_value'),initialValue:node.actionValue,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'القيمة الجديدة · اكتب toggle لعكس bool'),onTap:()=>_snapshot(),onChanged:(value)=>node.actionValue=value),
       ],
       if(node.kind=='checkbox'||node.kind=='switch')_variableSelector('ربط حالة التبديل بمتغير bool',node.actionVariable,booleans,(value){_snapshot();setState(()=>node.actionVariable=value);},key:const ValueKey('visual_binding_action')),
+      if(node.kind=='button'||node.kind=='outlined_button')Padding(padding:const EdgeInsets.only(top:10),child:OutlinedButton.icon(key:const ValueKey('visual_event_flow_editor'),onPressed:()=>_editEventFlow(node),icon:const Icon(Icons.account_tree_outlined),label:Text('محرر تدفق الأحداث · ${node.eventFlow.length} إجراءات'))),
     ]);
+  }
+
+  Future<List<VisualFlowStep>?> _showFlowListEditor(List<VisualFlowStep> initial,{String title='تدفق الحدث'}) async {
+    final working=List<VisualFlowStep>.from(initial);
+    return showDialog<List<VisualFlowStep>>(
+      context:context,
+      builder:(dialogContext)=>StatefulBuilder(builder:(context,setDialogState)=>AlertDialog(
+        title:Text(title),
+        content:SizedBox(width:420,child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:420),child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Expanded(child:working.isEmpty?const Center(child:Text('لا توجد إجراءات. أضف إجراءً لبناء التدفق.')):ReorderableListView(
+            onReorder:(oldIndex,newIndex){if(newIndex>oldIndex)newIndex--;setDialogState((){final item=working.removeAt(oldIndex);working.insert(newIndex.clamp(0,working.length),item);});},
+            children:[for(var i=0;i<working.length;i++)Card(key:ValueKey('visual_flow_step_$i'),child:ListTile(
+              dense:true,
+              leading:CircleAvatar(radius:13,child:Text('${i+1}')),
+              title:Text(_flowStepLabel(working[i])),
+              subtitle:working[i].type=='if'?Text('فرع true: ${working[i].thenSteps.length} · فرع false: ${working[i].elseSteps.length}'):working[i].type=='repeat'?Text('التكرار: ${working[i].times}'):null,
+              trailing:PopupMenuButton<String>(onSelected:(choice)async{
+                if(choice=='delete'){setDialogState(()=>working.removeAt(i));return;}
+                final step=working[i];
+                final branch=await _showFlowListEditor(choice=='then'?step.thenSteps:step.elseSteps,title:choice=='then'?'فرع true':'فرع false');
+                if(branch!=null&&context.mounted){setDialogState(()=>working[i]=VisualFlowStep(type:step.type,variable:step.variable,value:step.value,operator:step.operator,expected:step.expected,thenSteps:choice=='then'?branch:step.thenSteps,elseSteps:choice=='else'?branch:step.elseSteps,times:step.times,targetPageId:step.targetPageId));}
+              },itemBuilder:(_)=>[if(working[i].type=='if')const PopupMenuItem(value:'then',child:Text('تحرير فرع true')),if(working[i].type=='if')const PopupMenuItem(value:'else',child:Text('تحرير فرع false')),if(working[i].type=='repeat')const PopupMenuItem(value:'then',child:Text('تحرير جسم التكرار')),const PopupMenuItem(value:'delete',child:Text('حذف الإجراء'))]),
+            )),],
+          )),
+          const SizedBox(height:8),
+          Align(alignment:AlignmentDirectional.centerStart,child:FilledButton.icon(onPressed:()async{final step=await _showAddFlowStep();if(step!=null&&context.mounted)setDialogState(()=>working.add(step));},icon:const Icon(Icons.add),label:const Text('إضافة إجراء'))),
+        ]))),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,List<VisualFlowStep>.from(working)),child:const Text('حفظ التدفق'))],
+      )),
+    );
+  }
+
+  String _flowStepLabel(VisualFlowStep step)=>switch(step.type){
+    'set'=>'تعيين ${step.variable} = ${step.value}',
+    'toggle'=>'عكس قيمة ${step.variable}',
+    'if'=>'إذا ${step.variable} ${step.operator} ${step.expected??''}',
+    'repeat'=>'تكرار ${step.times} مرة',
+    'navigate'=>'الانتقال إلى الشاشة ${step.targetPageId}',
+    _=>'إجراء غير معروف',
+  };
+
+  Future<VisualFlowStep?> _showAddFlowStep() async {
+    var type='set';
+    var variable=variables.values.isEmpty?null:variables.values.first.name;
+    var operator='equals';
+    var pageId=pages.isEmpty?1:pages.first.id;
+    var times=2;
+    final valueController=TextEditingController();
+    final expectedController=TextEditingController();
+    final countController=TextEditingController(text:'2');
+    final result=await showDialog<VisualFlowStep>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(context,setDialogState)=>AlertDialog(
+      title:const Text('إضافة إجراء إلى الحدث'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState(()=>type=value??type)),
+        if(type!='navigate'&&type!='repeat'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:const InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values)DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
+        if(type=='set')TextField(controller:valueController,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
+        if(type=='if')...[
+          DropdownButtonFormField<String>(value:operator,decoration:const InputDecoration(labelText:'المقارنة'),items:const [DropdownMenuItem(value:'equals',child:Text('يساوي')),DropdownMenuItem(value:'notEquals',child:Text('لا يساوي')),DropdownMenuItem(value:'greaterThan',child:Text('أكبر من')),DropdownMenuItem(value:'lessThan',child:Text('أصغر من')),DropdownMenuItem(value:'isTrue',child:Text('true')),DropdownMenuItem(value:'isFalse',child:Text('false'))],onChanged:(value)=>setDialogState(()=>operator=value??operator)),
+          if(operator!='isTrue'&&operator!='isFalse')TextField(controller:expectedController,decoration:const InputDecoration(labelText:'القيمة للمقارنة')),
+        ],
+        if(type=='repeat')TextField(controller:countController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد مرات التكرار (1–100)')),
+        if(type=='navigate')DropdownButtonFormField<int>(value:pageId,decoration:const InputDecoration(labelText:'الشاشة المستهدفة'),items:[for(final page in pages)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(value)=>setDialogState(()=>pageId=value??pageId)),
+        if((type=='set'||type=='toggle'||type=='if')&&variables.isEmpty)const Text('أنشئ متغيراً أولاً من زر إدارة المتغيرات.'),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),FilledButton(onPressed:(){
+        if((type=='set'||type=='toggle'||type=='if')&&variable==null)return;
+        Object? parseValue(String raw){final trimmed=raw.trim();if(trimmed=='true')return true;if(trimmed=='false')return false;final number=num.tryParse(trimmed);return number??raw;}
+        try{
+          final step=VisualFlowStep.fromJson({
+            'type':type,
+            if(variable!=null)'variable':variable,
+            if(type=='set')'value':parseValue(valueController.text),
+            if(type=='if')'operator':operator,
+            if(type=='if'&&operator!='isTrue'&&operator!='isFalse')'expected':parseValue(expectedController.text),
+            if(type=='repeat')'times':int.tryParse(countController.text)??-1,
+            if(type=='navigate')'targetPageId':pageId,
+          });
+          Navigator.pop(dialogContext,step);
+        }catch(error){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error.toString())));}
+      },child:const Text('إضافة'))],
+    )));
+    valueController.dispose();expectedController.dispose();countController.dispose();
+    return result;
+  }
+
+  Future<void> _editEventFlow(_Node node) async {
+    final flow=await _showFlowListEditor(node.eventFlow,title:'محرر تدفق أحداث: ${node.text}');
+    if(!mounted||flow==null)return;
+    _snapshot();
+    setState(()=>node.eventFlow=flow);
   }
 
   @override void initState(){
@@ -363,7 +475,54 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       default:return '      const SizedBox(height: 18),';
     }
   }
+  String _flutterFlowValue(Object? value)=>value is String?"'${_dEsc(value)}'":value?.toString()??'null';
+  String _flutterFlowCondition(VisualFlowStep step){
+    final left="visualState['${step.variable}']";
+    return switch(step.operator){
+      'equals'=>"$left == ${_flutterFlowValue(step.expected)}",
+      'notEquals'=>"$left != ${_flutterFlowValue(step.expected)}",
+      'greaterThan'=>"$left > ${_flutterFlowValue(step.expected)}",
+      'lessThan'=>"$left < ${_flutterFlowValue(step.expected)}",
+      'isTrue'=>"$left == true",
+      'isFalse'=>"$left == false",
+      _=>'false',
+    };
+  }
+  String _flutterFlowStatements(List<VisualFlowStep> steps){
+    var loopId=0;
+    String compile(List<VisualFlowStep> batch){
+      final output=StringBuffer();
+      for(final step in batch){
+        switch(step.type){
+          case 'set':
+            final variable=variables[step.variable!];
+            if(variable==null)break;
+            final valid=(variable.type==VisualVariableType.string&&step.value is String)||(variable.type==VisualVariableType.integer&&step.value is int)||(variable.type==VisualVariableType.boolean&&step.value is bool);
+            if(valid)output.writeln("visualState['${step.variable}'] = ${_flutterFlowValue(step.value)};");
+          case 'toggle':
+            if(variables[step.variable!]?.type==VisualVariableType.boolean)output.writeln("visualState['${step.variable}'] = !(visualState['${step.variable}'] as bool);");
+          case 'if':
+            output.writeln('if (${_flutterFlowCondition(step)}) {');
+            output.write(compile(step.thenSteps));
+            output.writeln('} else {');
+            output.write(compile(step.elseSteps));
+            output.writeln('}');
+          case 'repeat':
+            final id=loopId++;
+            output.writeln('for (var visualFlowIndex$id = 0; visualFlowIndex$id < ${step.times.clamp(1,100)}; visualFlowIndex$id++) {');
+            output.write(compile(step.thenSteps));
+            output.writeln('}');
+          case 'navigate':
+            if(pages.any((page)=>page.id==step.targetPageId))output.writeln('Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${step.targetPageId}()));');
+        }
+      }
+      return output.toString();
+    }
+    return compile(steps);
+  }
+
   String _flutterMutation(_Node node){
+    if(node.eventFlow.isNotEmpty)return _flutterFlowStatements(node.eventFlow);
     final name=node.actionVariable;
     if(name==null)return '';
     final variable=variables[name];
@@ -379,7 +538,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   String _flutterCode(){
     final all=_exportPages();
-    final hasState=variables.length>0;
+    final hasState=variables.length>0||all.any((page)=>page.nodes.any((node)=>node.eventFlow.isNotEmpty));
     final initialState=variables.values.map((variable){
       final value=switch(variable.type){
         VisualVariableType.string=>"'${_dEsc(variable.value.toString())}'",
@@ -1389,7 +1548,7 @@ class MainActivity : ComponentActivity() {
     final lastIndex=nodes.indexWhere((node)=>node.id==source.last.id);
     _snapshot();
     final copies=source.map((node){
-      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,checked:node.checked,value:node.value)..actionTargetPageId=node.actionTargetPageId;
+      final copy=_Node(nextId++,node.kind,node.text,color:node.color,background:node.background,size:node.size,padding:node.padding,radius:node.radius,height:node.height,width:node.width,spacing:node.spacing,alignment:node.alignment,fontFamily:node.fontFamily,checked:node.checked,value:node.value,eventFlow:List<VisualFlowStep>.from(node.eventFlow))..actionTargetPageId=node.actionTargetPageId;
       return copy;
     }).toList();
     setState((){
