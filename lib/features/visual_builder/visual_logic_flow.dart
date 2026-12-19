@@ -108,6 +108,17 @@ class VisualLogicAction {
         count: count,
       );
 
+  VisualLogicAction? withValidTargets(Set<int> pageIds) {
+    if (type == 'navigate' && (targetPageId == null || !pageIds.contains(targetPageId))) {
+      return null;
+    }
+    return copyWith(
+      thenActions: thenActions.map((a) => a.withValidTargets(pageIds)).whereType<VisualLogicAction>().toList(),
+      elseActions: elseActions.map((a) => a.withValidTargets(pageIds)).whereType<VisualLogicAction>().toList(),
+      actions: actions.map((a) => a.withValidTargets(pageIds)).whereType<VisualLogicAction>().toList(),
+    );
+  }
+
   VisualLogicAction renameVariable(String oldName, String newName) => VisualLogicAction(
         type,
         variable: variable == oldName ? newName : variable,
@@ -164,6 +175,10 @@ class VisualLogicProgram {
 
   VisualLogicProgram renameVariable(String oldName, String newName) =>
       VisualLogicProgram(actions: actions.map((a) => a.renameVariable(oldName, newName)).toList());
+
+  VisualLogicProgram withValidTargets(Set<int> pageIds) => VisualLogicProgram(
+        actions: actions.map((a) => a.withValidTargets(pageIds)).whereType<VisualLogicAction>().toList(),
+      );
 
   VisualLogicProgram withoutVariable(String name) => VisualLogicProgram(
         actions: actions.where((a) => !a.directlyReferences(name)).map((a) => a.withoutVariable(name)).toList(),
