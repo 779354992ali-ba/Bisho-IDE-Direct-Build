@@ -1460,8 +1460,8 @@ class MainActivity : ComponentActivity() {
         await _showDesignReport();
         return;
       }
-      final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
-      final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
+      final fontData=await DefaultAssetBundle.of(context).load('assets/fonts/Cairo.ttf');
+      final licenseData=await DefaultAssetBundle.of(context).load('assets/fonts/OFL.txt');
       final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
       final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
       final files=_projectFiles();
