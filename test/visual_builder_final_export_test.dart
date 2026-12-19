@@ -52,15 +52,16 @@ void main() {
       5: 'app/src/main/res/font/cairo.ttf',
     };
 
-    // Resolve real bundled assets once outside the widget's fake-async zone,
-    // then provide them synchronously to each export. This exercises the actual
-    // font/license bytes without leaving _export waiting on platform asset I/O.
-    final assetData = await tester.runAsync(() async => <String, ByteData>{
-      'assets/fonts/Cairo.ttf': await rootBundle.load('assets/fonts/Cairo.ttf'),
-      'assets/fonts/OFL.txt': await rootBundle.load('assets/fonts/OFL.txt'),
-    });
-    expect(assetData, isNotNull);
-    final testBundle = _Phase6TestAssetBundle(assetData!);
+    // Read real asset bytes synchronously: testWidgets uses a fake-async zone,
+    // so awaiting platform asset I/O here can leave the test without a pending
+    // event-loop turn. The export receives the same checked-in font/license bytes.
+    final assetData = <String, ByteData>{
+      'assets/fonts/Cairo.ttf':
+          ByteData.sublistView(Uint8List.fromList(File('assets/fonts/Cairo.ttf').readAsBytesSync())),
+      'assets/fonts/OFL.txt':
+          ByteData.sublistView(Uint8List.fromList(File('assets/fonts/OFL.txt').readAsBytesSync())),
+    };
+    final testBundle = _Phase6TestAssetBundle(assetData);
 
     for (var target = 0; target < 6; target++) {
       VisualBuilderExport? exported;
@@ -116,16 +117,16 @@ void main() {
       }
 
       final fixtureRoot = Directory('.dart_tool/visual_builder_phase6_fixtures/target_$target');
-      if (await fixtureRoot.exists()) await fixtureRoot.delete(recursive: true);
+      if (fixtureRoot.existsSync()) fixtureRoot.deleteSync(recursive: true);
       for (final entry in artifact.files.entries) {
         final output = File('${fixtureRoot.path}/${entry.key}');
-        await output.parent.create(recursive: true);
-        await output.writeAsString(entry.value, flush: true);
+        output.parent.createSync(recursive: true);
+        output.writeAsStringSync(entry.value, flush: true);
       }
       for (final entry in artifact.binaryFiles.entries) {
         final output = File('${fixtureRoot.path}/${entry.key}');
         await output.parent.create(recursive: true);
-        await output.writeAsBytes(entry.value, flush: true);
+        output.writeAsBytesSync(entry.value, flush: true);
       }
     }
   });
