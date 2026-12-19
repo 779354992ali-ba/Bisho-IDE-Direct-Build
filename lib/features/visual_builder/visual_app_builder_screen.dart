@@ -230,6 +230,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         const Divider(),
         Wrap(spacing:6,runSpacing:6,children:[
           OutlinedButton.icon(onPressed:()=>_promptLogicAction('set').then((a){if(a!=null)setDialogState(()=>actions.add(a));}),icon:const Icon(Icons.edit),label:const Text('تغيير متغير')),
+          OutlinedButton.icon(onPressed:()=>_promptLogicAction('increment').then((a){if(a!=null)setDialogState(()=>actions.add(a));}),icon:const Icon(Icons.add),label:const Text('زيادة رقم')),
           OutlinedButton.icon(onPressed:()=>_promptLogicAction('if').then((a){if(a!=null)setDialogState(()=>actions.add(a));}),icon:const Icon(Icons.call_split),label:const Text('شرط if / else')),
           OutlinedButton.icon(onPressed:()=>_promptLogicAction('repeat').then((a){if(a!=null)setDialogState(()=>actions.add(a));}),icon:const Icon(Icons.repeat),label:const Text('تكرار')),
           OutlinedButton.icon(onPressed:()=>_promptLogicAction('navigate').then((a){if(a!=null)setDialogState(()=>actions.add(a));}),icon:const Icon(Icons.navigation),label:const Text('تنقل')),
@@ -258,11 +259,15 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         Text(label),DropdownButton<String>(isExpanded:true,value:value,items:variables.values.map((v)=>DropdownMenuItem(value:v.name,child:Text('${v.name} · ${v.type.name}'))).toList(),onChanged:onChanged),
       ]);
       return AlertDialog(
-        title:Text(switch(type){'set'=>'إجراء تغيير متغير','if'=>'إعداد شرط if / else','repeat'=>'إعداد حلقة تكرار','navigate'=>'إجراء التنقل',_=>'إجراء جديد'}),
+        title:Text(switch(type){'set'=>'إجراء تغيير متغير','increment'=>'زيادة قيمة رقمية','if'=>'إعداد شرط if / else','repeat'=>'إعداد حلقة تكرار','navigate'=>'إجراء التنقل',_=>'إجراء جديد'}),
         content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           if(type=='set')...[
             variablePicker('المتغير',selectedVariable,(v)=>setDialogState(()=>selectedVariable=v)),
             TextField(controller:valueController,decoration:const InputDecoration(labelText:'القيمة الجديدة (اكتب true/false للمنطقي)')),
+          ],
+          if(type=='increment')...[
+            variablePicker('المتغير الرقمي',selectedVariable,(v)=>setDialogState(()=>selectedVariable=v)),
+            TextField(controller:valueController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'مقدار الزيادة (يمكن أن يكون سالباً)')),
           ],
           if(type=='if')...[
             variablePicker('المتغير المراد فحصه',conditionName,(v)=>setDialogState(()=>conditionName=v)),
@@ -298,6 +303,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             Object? parse(String raw){if(variable?.type==VisualVariableType.integer)return int.tryParse(raw.trim());if(variable?.type==VisualVariableType.boolean){if(raw.trim()=='true')return true;if(raw.trim()=='false')return false;return null;}return raw;}
             if(type=='set'){
               final v=parse(valueController.text);if(v!=null)Navigator.pop(ctx,VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(v)));
+            }else if(type=='increment'){
+              if(variable?.type!=VisualVariableType.integer)return;
+              final amount=int.tryParse(valueController.text.trim());if(amount!=null)Navigator.pop(ctx,VisualLogicAction('increment',variable:selectedVariable,value:VisualLogicValue.literal(amount)));
             }else if(type=='if'){
               final condition=conditionName==null?null:variables[conditionName!];
               if(condition==null)return;
@@ -504,6 +512,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       switch(action.type){
         case 'set':
           if(action.variable!=null&&variables.contains(action.variable!))out.add("visualState['${action.variable}'] = ${_flutterLogicValue(action.value)};");
+          break;
+        case 'increment':
+          if(action.variable!=null&&variables[action.variable!]?.type==VisualVariableType.integer)out.add("visualState['${action.variable}'] = (visualState['${action.variable}'] as num) + ${_flutterLogicValue(action.value)};");
           break;
         case 'navigate':
           final id=action.targetPageId;
