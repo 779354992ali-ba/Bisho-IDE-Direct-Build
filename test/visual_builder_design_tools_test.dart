@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';\nimport 'dart:ui' show Rect;
+import 'package:flutter/material.dart';
+import 'dart:ui' show Rect;
 import 'package:bisho_ide/features/visual_builder/visual_design_tools.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();\n  runVisualDesignGeometryTests();
+  TestWidgetsFlutterBinding.ensureInitialized();
+  runVisualDesignGeometryTests();
 
   testWidgets('interactive preview accepts input and dropdown changes', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
