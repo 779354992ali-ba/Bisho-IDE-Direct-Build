@@ -29,7 +29,7 @@ void main() {
     await tester.tap(find.text('إغلاق'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_3')));
+    await tester.longPress(find.text('ابدأ الآن').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_event_flow_editor')));
     await tester.pumpAndSettle();
