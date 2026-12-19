@@ -65,5 +65,57 @@ void main() {
     );
     expect(variableField.initialValue, 'Ready');
     expect(tester.takeException(), isNull);
+
+    // Recreate the screen to verify that nested event data survives a real
+    // draft reload, rather than merely existing in the in-memory editor.
+    await tester.tap(find.byTooltip('حفظ التصميم'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_event_flow_editor')));
+    await tester.pumpAndSettle();
+    expect(find.text('تعيين title = Ready'), findsOneWidget);
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+
+    // Editing the flow is a single undoable operation; verify both directions.
+    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_event_flow_editor')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة إجراء'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('visual_flow_step_value')), 'Again');
+    await tester.tap(find.text('إضافة').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ التدفق'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('تراجع'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_event_flow_editor')));
+    await tester.pumpAndSettle();
+    expect(find.text('تعيين title = Ready'), findsOneWidget);
+    expect(find.text('تعيين title = Again'), findsNothing);
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إعادة'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_event_flow_editor')));
+    await tester.pumpAndSettle();
+    expect(find.text('تعيين title = Ready'), findsOneWidget);
+    expect(find.text('تعيين title = Again'), findsOneWidget);
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }
