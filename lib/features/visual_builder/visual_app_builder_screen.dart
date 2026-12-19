@@ -288,7 +288,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
                 final step=working[i];
                 final branch=await _showFlowListEditor(choice=='then'?step.thenSteps:step.elseSteps,title:choice=='then'?'فرع true':'فرع false');
                 if(branch!=null&&context.mounted){setDialogState(()=>working[i]=VisualFlowStep(type:step.type,variable:step.variable,value:step.value,operator:step.operator,expected:step.expected,condition:step.condition,thenSteps:choice=='then'?branch:step.thenSteps,elseSteps:choice=='else'?branch:step.elseSteps,times:step.times,targetPageId:step.targetPageId));}
-              },itemBuilder:(_)=>[if(working[i].type=='if')const PopupMenuItem(value:'then',child:Text('تحرير فرع true')),if(working[i].type=='if')const PopupMenuItem(value:'else',child:Text('تحرير فرع false')),if(working[i].type=='repeat')const PopupMenuItem(value:'then',child:Text('تحرير جسم التكرار')),const PopupMenuItem(value:'delete',child:Text('حذف الإجراء'))]),
+              },itemBuilder:(_)=>[if(working[i].type=='if'||working[i].type=='while')const PopupMenuItem(value:'then',child:Text('تحرير فرع true')),if(working[i].type=='if')const PopupMenuItem(value:'else',child:Text('تحرير فرع false')),if(working[i].type=='repeat'||working[i].type=='for'||working[i].type=='while')const PopupMenuItem(value:'then',child:Text('تحرير جسم التكرار')),const PopupMenuItem(value:'delete',child:Text('حذف الإجراء'))]),
             )),],
           )),
           const SizedBox(height:8),
@@ -304,6 +304,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     'toggle'=>'عكس قيمة ${step.variable}',
     'if'=>'إذا ${step.variable} ${step.operator} ${step.expected??''}',
     'repeat'=>'تكرار ${step.times} مرة',
+    'for'=>'حلقة For: ${step.start} إلى ${step.end}',
+    'while'=>'حلقة While: ${step.variable}',
+    'let'=>'متغير محلي: ${step.variable}',
     'navigate'=>'الانتقال إلى الشاشة ${step.targetPageId}',
     _=>'إجراء غير معروف',
   };
@@ -320,13 +323,17 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     var valueText='';
     var expectedText='';
     var countText='2';
+    var localName='index';
+    var startText='0';
+    var endText='5';
+    var incrementText='1';
     final result=await showDialog<VisualFlowStep>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(context,setDialogState)=>AlertDialog(
       title:const Text('إضافة إجراء إلى الحدث'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState((){type=value??type;final options=variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean).toList();variable=options.isEmpty?null:options.first.name;})),
-        if(type!='navigate'&&type!='repeat'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
+        DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'for',child:Text('حلقة For')),DropdownMenuItem(value:'while',child:Text('حلقة While')),DropdownMenuItem(value:'let',child:Text('متغير محلي')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState((){type=value??type;final options=variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean).toList();variable=options.isEmpty?null:options.first.name;})),
+        if(type!='navigate'&&type!='repeat'&&type!='for'&&type!='let'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
         if(type=='set')TextFormField(key:const ValueKey('visual_flow_step_value'),initialValue:valueText,onChanged:(value)=>valueText=value,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
-        if(type=='if')...[
+        if(type=='if'||type=='while')...[
           DropdownButtonFormField<String>(value:conditionMode,decoration:const InputDecoration(labelText:'تركيب الشرط المنطقي'),items:const [DropdownMenuItem(value:'single',child:Text('شرط واحد')),DropdownMenuItem(value:'and',child:Text('AND · كل الشروط صحيحة')),DropdownMenuItem(value:'or',child:Text('OR · يكفي شرط واحد')),DropdownMenuItem(value:'not',child:Text('NOT · عكس الشرط'))],onChanged:(value)=>setDialogState(()=>conditionMode=value??conditionMode)),
           DropdownButtonFormField<String>(value:operator,decoration:const InputDecoration(labelText:'المقارنة'),items:const [DropdownMenuItem(value:'equals',child:Text('يساوي')),DropdownMenuItem(value:'notEquals',child:Text('لا يساوي')),DropdownMenuItem(value:'greaterThan',child:Text('أكبر من')),DropdownMenuItem(value:'lessThan',child:Text('أصغر من')),DropdownMenuItem(value:'isTrue',child:Text('true')),DropdownMenuItem(value:'isFalse',child:Text('false'))],onChanged:(value)=>setDialogState(()=>operator=value??operator)),
           if(operator!='isTrue'&&operator!='isFalse')TextFormField(initialValue:expectedText,onChanged:(value)=>expectedText=value,decoration:const InputDecoration(labelText:'القيمة للمقارنة')),
@@ -336,22 +343,32 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(conditionMode!='not'&&secondOperator!='isTrue'&&secondOperator!='isFalse')TextFormField(initialValue:secondExpectedText,onChanged:(value)=>secondExpectedText=value,decoration:const InputDecoration(labelText:'قيمة الشرط الثاني')),
           ],
         ],
+        if(type=='for')...[
+          TextFormField(initialValue:localName,onChanged:(value)=>localName=value,decoration:const InputDecoration(labelText:'اسم متغير العداد المحلي')),
+          TextFormField(initialValue:startText,onChanged:(value)=>startText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'بداية الحلقة')),
+          TextFormField(initialValue:endText,onChanged:(value)=>endText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'نهاية الحلقة (غير شاملة)')),
+          TextFormField(initialValue:incrementText,onChanged:(value)=>incrementText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'خطوة الزيادة أو النقصان')),
+        ],
+        if(type=='let')...[
+          TextFormField(initialValue:localName,onChanged:(value)=>localName=value,decoration:const InputDecoration(labelText:'اسم المتغير المحلي')),
+          TextFormField(initialValue:valueText,onChanged:(value)=>valueText=value,decoration:const InputDecoration(labelText:'قيمة المتغير المحلي')),
+        ],
         if(type=='repeat')TextFormField(initialValue:countText,onChanged:(value)=>countText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد مرات التكرار (1–100)')),
         if(type=='navigate')DropdownButtonFormField<int>(value:pageId,decoration:const InputDecoration(labelText:'الشاشة المستهدفة'),items:[for(final page in pages)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(value)=>setDialogState(()=>pageId=value??pageId)),
-        if((type=='set'||type=='toggle'||type=='if')&&variables.length==0)const Text('أنشئ متغيراً أولاً من زر إدارة المتغيرات.'),
+        if((type=='set'||type=='toggle'||type=='if'||type=='while')&&variables.length==0)const Text('أنشئ متغيراً أولاً من زر إدارة المتغيرات.'),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),FilledButton(onPressed:(){
-        if((type=='set'||type=='toggle'||type=='if')&&variable==null)return;
+        if((type=='set'||type=='toggle'||type=='if'||type=='while')&&variable==null)return;
         final selectedVariable=variable;
         final selectedType=selectedVariable==null?null:variables[selectedVariable]?.type;
         Object? parseValue(String raw){final trimmed=raw.trim();if(selectedType==VisualVariableType.string)return raw;if(selectedType==VisualVariableType.integer)return int.tryParse(trimmed);if(selectedType==VisualVariableType.boolean){if(trimmed.toLowerCase()=='true')return true;if(trimmed.toLowerCase()=='false')return false;return null;}if(trimmed=='true')return true;if(trimmed=='false')return false;return num.tryParse(trimmed)??raw;}
         try{
           if(type=='toggle'&&selectedType!=VisualVariableType.boolean){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اختر متغيراً من النوع boolean.')));return;}
-          if(type=='if'&&(operator=='greaterThan'||operator=='lessThan')&&selectedType!=VisualVariableType.integer){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('المقارنة العددية تتطلب متغيراً من النوع integer.')));return;}
+          if((type=='if'||type=='while')&&(operator=='greaterThan'||operator=='lessThan')&&selectedType!=VisualVariableType.integer){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('المقارنة العددية تتطلب متغيراً من النوع integer.')));return;}
           final parsedValue=type=='set'?parseValue(valueText):null;
-          final parsedExpected=type=='if'&&operator!='isTrue'&&operator!='isFalse'?parseValue(expectedText):null;
+          final parsedExpected=(type=='if'||type=='while')&&operator!='isTrue'&&operator!='isFalse'?parseValue(expectedText):null;
           if(type=='set'&&parsedValue==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل قيمة صحيحة للمتغير المحدد.')));return;}
-          if(type=='if'&&operator!='isTrue'&&operator!='isFalse'&&parsedExpected==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل قيمة صالحة للمقارنة.')));return;}
+          if((type=='if'||type=='while')&&operator!='isTrue'&&operator!='isFalse'&&parsedExpected==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل قيمة صالحة للمقارنة.')));return;}
           Map<String,Object?> leaf(String name,String op,String raw){
             final v=variables[name];
             Object? expected;
@@ -373,10 +390,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             'type':type,
             if(variable!=null)'variable':variable,
             if(type=='set')'value':parsedValue,
-            if(type=='if')'operator':operator,
-            if(type=='if'&&compound!=null)'condition':compound,
+            if(type=='if'||type=='while')'operator':operator,
+            if((type=='if'||type=='while')&&compound!=null)'condition':compound,
             if(type=='if'&&operator!='isTrue'&&operator!='isFalse')'expected':parsedExpected,
             if(type=='repeat')'times':int.tryParse(countText)??-1,
+            if(type=='for')'start':int.tryParse(startText)??0,
+            if(type=='for')'end':int.tryParse(endText)??0,
+            if(type=='for')'increment':int.tryParse(incrementText)??0,
+            if(type=='for')'variable':localName,
+            if(type=='let')'variable':localName,
+            if(type=='let')'value':parseValue(valueText),
             if(type=='navigate')'targetPageId':pageId,
           });
           Navigator.pop(dialogContext,step);
