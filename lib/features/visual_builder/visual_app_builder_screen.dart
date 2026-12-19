@@ -174,6 +174,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   void _removeVariable(String name){
     _snapshot();
     variables.remove(name);
+    apiBindings.removeWhere((binding)=>binding.targetVariable==name);
     void clearBinding(_Node node){
       if(node.textBinding==name)node.textBinding=null;
       if(node.visibilityBinding==name)node.visibilityBinding=null;
@@ -241,6 +242,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
     for(final page in pages){for(final node in page.nodes){updateBinding(node);}}
     for(final node in nodes){updateBinding(node);}
+    for(var index=0;index<apiBindings.length;index++){
+      final binding=apiBindings[index];
+      if(binding.targetVariable==variable.name){
+        apiBindings[index]=VisualApiBinding(
+          name:binding.name,method:binding.method,url:binding.url,
+          headers:binding.headers,body:binding.body,
+          responsePath:binding.responsePath,targetVariable:nextName.trim(),
+        );
+      }
+    }
     setState((){});
     setDialogState((){});
   }
@@ -1744,6 +1755,11 @@ class MainActivity : ComponentActivity() {
   };
   List<String> _exportArtifactIssues(Map<String,String> files,Map<String,Uint8List> binaryFiles) {
     final issues=<String>[];
+    final variableNames=variables.values.map((variable)=>variable.name).toSet();
+    for(final binding in apiBindings){
+      final issue=binding.validate(variableNames:variableNames);
+      if(issue!=null)issues.add('إعداد API ${binding.name}: $issue');
+    }
     final requiredFiles=switch(target){
       0=>const ['pubspec.yaml','lib/main.dart','web/index.html','web/manifest.json'],
       1=>const ['index.html'],
