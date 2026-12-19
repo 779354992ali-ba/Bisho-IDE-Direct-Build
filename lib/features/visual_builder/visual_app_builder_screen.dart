@@ -121,12 +121,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   _Node? get selected { for (final n in nodes) { if (n.id == selectedId) return n; } return null; }
   String _resolvedText(_Node node)=>node.textBinding==null?node.text:(variables.textValue(node.textBinding!)??node.text);
   bool _nodeVisible(_Node node)=>node.visibilityBinding==null||variables.booleanValue(node.visibilityBinding!)!=false;
-  void _runNodeAction(_Node node){
+  Future<void> _runNodeAction(_Node node) async {
     if(node.eventFlow.isNotEmpty){
       _snapshot();
       final state=<String,Object?>{for(final variable in variables.values)variable.name:variable.value};
       int? destination;
-      final result=const VisualFlowEngine().execute(
+      final result=await const VisualFlowEngine().executeAsync(
         node.eventFlow,
         state,
         onNavigate:(pageId)=>destination=pageId,
