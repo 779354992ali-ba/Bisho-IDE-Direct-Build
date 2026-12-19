@@ -127,6 +127,30 @@ void main() {
     expect(result.truncated, isFalse);
   });
 
+  test('async execution preserves local loop variables in simple conditions', () async {
+    final state = <String, Object?>{'matched': false};
+    final result = await const VisualFlowEngine().executeAsync([
+      VisualFlowStep(
+        type: 'forEach',
+        source: 'items',
+        itemVariable: 'item',
+        thenSteps: [
+          VisualFlowStep(
+            type: 'if',
+            variable: 'item',
+            operator: 'equals',
+            expected: 'target',
+            thenSteps: [
+              VisualFlowStep(type: 'set', variable: 'matched', value: true),
+            ],
+          ),
+        ],
+      ),
+    ], <String, Object?>{'items': ['first', 'target', 'last'], ...state});
+    expect(result.errors, isEmpty);
+    expect(result.truncated, isFalse);
+  });
+
   test('supports local let values and foreach list iteration', () {
     final state = <String, Object?>{'items': [1, 2, 3], 'last': 0};
     final result = const VisualFlowEngine().execute([
