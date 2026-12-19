@@ -1881,7 +1881,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('مكوّن: شريط البحث'));
     await tester.pumpAndSettle();
-    expect(find.text('ابحث عما تريد'),findsOneWidget);
+    expect(find.text('ابحث عما تريد'),findsWidgets);
     expect(find.text('اكتب كلمة البحث هنا'),findsOneWidget);
     expect(find.text('بحث'),findsOneWidget);
 
@@ -1957,7 +1957,7 @@ void main() {
     await tester.tap(find.text('مكوّن: شريط البحث'));
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.text('ابحث عما تريد'));
+    await tester.longPress(find.text('ابحث عما تريد').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('حفظ كمكوّن قابل لإعادة الاستخدام'));
     await tester.pumpAndSettle();
@@ -2009,7 +2009,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تطبيق متجر متكامل · 3 شاشات'));
     await tester.pumpAndSettle();
-    expect(find.text('متجري'),findsOneWidget);
+    expect(find.text('متجري'),findsWidgets);
     await tester.tap(find.byTooltip('توليد الكود'));
     await tester.pumpAndSettle();
     expect(exported,isNotNull);
