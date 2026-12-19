@@ -128,6 +128,18 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(node.actionTargetPageId!=null)_openPage(node.actionTargetPageId!);
     if(mounted)setState((){});
   }
+  void _removeVariable(String name){
+    _snapshot();
+    variables.remove(name);
+    void clearBinding(_Node node){
+      if(node.textBinding==name)node.textBinding=null;
+      if(node.visibilityBinding==name)node.visibilityBinding=null;
+      if(node.actionVariable==name){node.actionVariable=null;node.actionValue='';}
+    }
+    for(final page in pages){for(final node in page.nodes){clearBinding(node);}}
+    for(final node in nodes){clearBinding(node);}
+    setState((){});
+  }
   Future<void> _manageVariables() async {
     final nameController=TextEditingController();
     var type=VisualVariableType.string;
@@ -139,7 +151,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         FilledButton.icon(key:const ValueKey('visual_variable_create'),onPressed:(){_snapshot();if(variables.add(nameController.text,type)){nameController.clear();setState((){});setDialogState((){});}else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));}},icon:const Icon(Icons.add),label:const Text('إضافة متغير')),
         const Divider(),
         if(variables.values.isEmpty)const Text('لا توجد متغيرات بعد.'),
-        for(final variable in variables.values)Padding(padding:const EdgeInsets.only(top:8),child:Row(children:[Expanded(child:TextFormField(key:ValueKey('visual-variable-${variable.name}'),initialValue:variable.value.toString(),decoration:InputDecoration(labelText:'${variable.name} · ${variable.type.name}',isDense:true),onFieldSubmitted:(raw){_snapshot();if(variables.setValue(variable.name,raw)){setState((){});setDialogState((){});}else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));}})),IconButton(tooltip:'حذف المتغير ${variable.name}',onPressed:(){_snapshot();variables.remove(variable.name);setState((){});setDialogState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent))])),
+        for(final variable in variables.values)Padding(padding:const EdgeInsets.only(top:8),child:Row(children:[Expanded(child:TextFormField(key:ValueKey('visual-variable-${variable.name}'),initialValue:variable.value.toString(),decoration:InputDecoration(labelText:'${variable.name} · ${variable.type.name}',isDense:true),onFieldSubmitted:(raw){_snapshot();if(variables.setValue(variable.name,raw)){setState((){});setDialogState((){});}else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));}})),IconButton(tooltip:'حذف المتغير ${variable.name}',onPressed:(){_removeVariable(variable.name);setDialogState((){});},icon:const Icon(Icons.delete_outline,color:Colors.redAccent))])),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
     )));
