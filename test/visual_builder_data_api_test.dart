@@ -213,7 +213,7 @@ void main() {
     expect(source, contains('X-App'));
     expect(source, contains(r'$.data.user.name'));
     expect(source, contains('1048576'));
-    expect(source, contains("state['profileName']"));
+    expect(source, contains('state["profileName"]'));
   });
 
   testWidgets('designer saves and restores API bindings with the project', (tester) async {
