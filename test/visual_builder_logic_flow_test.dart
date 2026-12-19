@@ -58,6 +58,33 @@ void main() {
     expect(result.variables['next'], 2);
   });
 
+  test('runs multiple ordered actions inside both conditional branches', () {
+    final program = VisualLogicProgram(actions: [
+      const VisualLogicAction('if',
+        condition: VisualLogicCondition(
+          left: VisualLogicValue.variable('score'),
+          operator: VisualLogicOperator.greaterOrEqual,
+          right: VisualLogicValue.variable('threshold'),
+        ),
+        thenActions: [
+          VisualLogicAction('set', variable: 'label', value: VisualLogicValue.literal('passed')),
+          VisualLogicAction('increment', variable: 'score', value: VisualLogicValue.literal(1)),
+        ],
+        elseActions: [
+          VisualLogicAction('set', variable: 'label', value: VisualLogicValue.literal('pending')),
+          VisualLogicAction('increment', variable: 'score', value: VisualLogicValue.literal(2)),
+        ],
+      ),
+    ]);
+    final result = engine.execute(program, variables: {
+      'score': 8,
+      'threshold': 8,
+      'label': '',
+    });
+    expect(result.variables['label'], 'passed');
+    expect(result.variables['score'], 9);
+  });
+
   test('bounded repeat supports numeric increments', () {
     final result = engine.execute(
       const VisualLogicProgram(actions: [
