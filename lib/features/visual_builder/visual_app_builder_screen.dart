@@ -2108,7 +2108,28 @@ class MainActivity : ComponentActivity() {
     // arithmetic expressions used by visual variable blocks (for example
     // counter + 1). This deliberately supports only a single binary operation;
     // complex Dart expressions remain the responsibility of code generation.
-    final arithmetic=RegExp(r'^([A-Za-z_][A-Za-z0-9_]*)\s*([+\-*/])\s*(-?\d+(?:\.\d+)?)(dynamic raw) {
+    final arithmetic=RegExp(r'^([A-Za-z_][A-Za-z0-9_]*)\s*([+\-*/])\s*(-?\d+(?:\.\d+)?)$').firstMatch(value);
+    if(arithmetic!=null&&_activeVariables.containsKey(arithmetic.group(1))) {
+      final variableName=arithmetic.group(1)!;
+      final leftRaw=preview!=null&&preview.containsKey(variableName)
+          ?preview[variableName]:_previewVariable(variableName);
+      final left=leftRaw is num?leftRaw:num.tryParse(leftRaw?.toString()??'');
+      final rightText=arithmetic.group(3)!;
+      final num? right=rightText.contains('.')
+          ?double.tryParse(rightText):int.tryParse(rightText);
+      if(left!=null&&right!=null) {
+        switch(arithmetic.group(2)) {
+          case '+':return left+right;
+          case '-':return left-right;
+          case '*':return left*right;
+          case '/':if(right!=0)return left/right;
+        }
+      }
+    }
+    return value;
+  }
+
+  bool _previewConditionValue(dynamic raw) {
     if(raw is! Map)return false;
     final condition=Map<String,dynamic>.from(raw);
     final kind=condition['kind']?.toString()??'';
