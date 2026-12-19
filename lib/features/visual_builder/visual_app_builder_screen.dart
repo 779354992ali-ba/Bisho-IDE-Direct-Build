@@ -2193,7 +2193,7 @@ class MainActivity : ComponentActivity() {
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('فشل طلب API: ${response.statusCode}')));
               }
             } catch(error) {
-              if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر الاتصال بواجهة API: \$error')));
+              if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر الاتصال بواجهة API: $error')));
             }
           }
           break;
@@ -2971,7 +2971,7 @@ class MainActivity : ComponentActivity() {
           out.writeln("${indent}        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فشل طلب API: \${_visualApiResponse.statusCode}')));");
           out.writeln('${indent}      }');
           out.writeln('${indent}    } catch (error) {');
-          out.writeln("${indent}      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الاتصال بواجهة API: $error')));");
+          out.writeln("${indent}      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الاتصال بواجهة API: \$error')));");
           out.writeln('${indent}    }');
           out.writeln('${indent}  }');
           out.writeln('${indent}}');
