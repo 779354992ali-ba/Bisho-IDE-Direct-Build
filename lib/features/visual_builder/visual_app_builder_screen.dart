@@ -651,10 +651,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     );
     controller.dispose();
     if(accepted!=true||!mounted)return;
-    final generated=const VisualTextToUiGenerator().generate(result.title=='واجهة جديدة'?'':controller.text);
-    // The prompt controller is disposed after the dialog; use the validated
-    // preview captured before disposal instead of reading it again.
-    if(!generated.isValid && !result.isValid)return;
     _snapshot();
     setState((){
       screenTitle=result.title;
