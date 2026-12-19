@@ -1,9 +1,6 @@
 name: Visual Designer Phase 1 Tests (No APK)
 
 on:
-  push:
-    branches:
-      - feat/visual-events-phase1-complete
   workflow_dispatch:
 
 permissions:
