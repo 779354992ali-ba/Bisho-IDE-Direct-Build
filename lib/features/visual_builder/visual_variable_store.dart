@@ -22,10 +22,10 @@ class VisualVariable {
     if (source is! Map) return null;
     final name = source['name']?.toString() ?? '';
     final rawType = source['type']?.toString() ?? '';
-    final type = VisualVariableType.values.firstWhere(
-      (candidate) => candidate.name == rawType,
-      orElse: () => VisualVariableType.string,
-    );
+    final typeIndex =
+        VisualVariableType.values.indexWhere((candidate) => candidate.name == rawType);
+    if (typeIndex < 0) return null;
+    final type = VisualVariableType.values[typeIndex];
     final value = _coerce(type, source['value']);
     if (!_isValidName(name) || value == null) return null;
     return VisualVariable(name: name, type: type, value: value);
