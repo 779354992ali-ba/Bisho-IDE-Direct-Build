@@ -250,7 +250,7 @@ class VisualLogicEngine {
             }
             final next = resolve(action.value);
             final current = state[name];
-            if (current.runtimeType != next.runtimeType && next != null) {
+            if (current == null || next == null || current.runtimeType != next.runtimeType) {
               throw VisualLogicException('Value type mismatch for $name');
             }
             state[name] = next;
