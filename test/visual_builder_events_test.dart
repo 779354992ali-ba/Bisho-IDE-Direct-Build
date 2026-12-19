@@ -1791,7 +1791,10 @@ void main() {
 
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('مصدر النص'));
+    final textSourceOption=find.text('مصدر النص');
+    await tester.ensureVisible(textSourceOption);
+    await tester.pumpAndSettle();
+    await tester.tap(textSourceOption);
     await tester.pumpAndSettle();
     await tester.tap(find.text('displayName').last);
     await tester.pumpAndSettle();
