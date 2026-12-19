@@ -16,7 +16,7 @@ class VisualApiClient {
   ) {
     final out = StringBuffer();
     out.writeln("import 'dart:convert';");
-    out.writeln("import 'dart:io';");
+    out.writeln("import 'package:http/http.dart' as http;");
     out.writeln();
     out.writeln('dynamic _readVisualApiPath(dynamic source, String path) {');
     out.writeln("  var normalized = path.trim();");
@@ -37,21 +37,23 @@ class VisualApiClient {
       final type = variableTypes[binding.targetVariable];
       if (type == null) continue;
       out.writeln('    case ${jsonEncode(binding.name)}:');
-      out.writeln('      final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);');
+
+      out.writeln('      final client = http.Client();');
       out.writeln('      try {');
-      out.writeln('        final request = await client.openUrl(${jsonEncode(binding.method)}, Uri.parse(${jsonEncode(binding.url)})).timeout(const Duration(seconds: 15));');
-      out.writeln("        request.headers.set(HttpHeaders.acceptHeader, 'application/json');");
+      out.writeln('        final request = http.Request(${jsonEncode(binding.method)}, Uri.parse(${jsonEncode(binding.url)}));');
+      out.writeln("        request.headers['Accept'] = 'application/json';");
       for (final header in binding.headers.entries) {
-        out.writeln('        request.headers.set(${jsonEncode(header.key)}, ${jsonEncode(header.value)});');
+        out.writeln('        request.headers[${jsonEncode(header.key)}] = ${jsonEncode(header.value)};');
       }
       if (binding.body.trim().isNotEmpty) {
-        out.writeln("        request.headers.set(HttpHeaders.contentTypeHeader, 'application/json; charset=utf-8');");
-        out.writeln('        request.write(${jsonEncode(binding.body)});');
+        out.writeln("        request.headers['Content-Type'] = 'application/json; charset=utf-8';");
+        out.writeln('        request.body = ${jsonEncode(binding.body)};');
       }
-      out.writeln('        final response = await request.close().timeout(const Duration(seconds: 20));');
-      out.writeln('        final bytes = await response.fold<List<int>>(<int>[], (all, chunk) { if (all.length + chunk.length > 1048576) throw const FormatException("API response exceeds 1 MB"); return all..addAll(chunk); });');
+      out.writeln('        final streamed = await client.send(request).timeout(const Duration(seconds: 20));');
+      out.writeln('        final bytes = await streamed.stream.toBytes().timeout(const Duration(seconds: 20));');
+      out.writeln('        if (bytes.length > 1048576) throw const FormatException("API response exceeds 1 MB");');
       out.writeln('        final responseText = utf8.decode(bytes);');
-      out.writeln('        if (response.statusCode < 200 || response.statusCode >= 300) throw HttpException("HTTP " + response.statusCode.toString() + ": " + responseText.substring(0, responseText.length > 240 ? 240 : responseText.length));');
+      out.writeln('        if (streamed.statusCode < 200 || streamed.statusCode >= 300) throw FormatException("HTTP " + streamed.statusCode.toString() + ": " + responseText.substring(0, responseText.length > 240 ? 240 : responseText.length));');
       out.writeln('        final decoded = jsonDecode(responseText);');
       out.writeln('        final rawValue = _readVisualApiPath(decoded, ${jsonEncode(binding.responsePath)});');
       out.writeln('        if (rawValue == null) throw FormatException("Missing JSON path: " + ${jsonEncode(binding.responsePath)});');
@@ -61,7 +63,7 @@ class VisualApiClient {
         VisualVariableType.boolean => "rawValue is bool ? rawValue : (rawValue.toString().toLowerCase() == 'true' ? true : rawValue.toString().toLowerCase() == 'false' ? false : throw const FormatException('Expected boolean'))",
       };
       out.writeln('        state[${jsonEncode(binding.targetVariable)}] = $converted;');
-      out.writeln('      } finally { client.close(force: true); }');
+      out.writeln('      } finally { client.close(); }');
       out.writeln('      break;');
     }
     out.writeln("    default: throw StateError('Unknown API action: ' + actionName);");
