@@ -1,0 +1,133 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:bisho_ide/features/visual_builder/visual_logic_flow.dart';
+
+void main() {
+  const engine = VisualLogicEngine();
+
+  test('serializes and restores nested event flows', () {
+    final program = VisualLogicProgram(actions: [
+      const VisualLogicAction('if',
+        condition: VisualLogicCondition(
+          left: VisualLogicValue.variable('score'),
+          operator: VisualLogicOperator.greaterOrEqual,
+          right: VisualLogicValue.literal(10),
+        ),
+        thenActions: [
+          VisualLogicAction('set', variable: 'ready', value: VisualLogicValue.literal(true)),
+          const VisualLogicAction('navigate', targetPageId: 2),
+        ],
+        elseActions: [
+          VisualLogicAction('set', variable: 'ready', value: VisualLogicValue.literal(false)),
+        ],
+      ),
+    ]);
+    final restored = VisualLogicProgram.fromJson(program.toJson());
+    expect(restored.toJson(), program.toJson());
+  });
+
+  test('executes ordered actions, branches, and navigation', () {
+    final program = VisualLogicProgram(actions: [
+      const VisualLogicAction('set', variable: 'score', value: VisualLogicValue.literal(12)),
+      const VisualLogicAction('if',
+        condition: VisualLogicCondition(
+          left: VisualLogicValue.variable('score'),
+          operator: VisualLogicOperator.greater,
+          right: VisualLogicValue.literal(10),
+        ),
+        thenActions: [
+          VisualLogicAction('set', variable: 'passed', value: VisualLogicValue.literal(true)),
+          const VisualLogicAction('navigate', targetPageId: 3),
+        ],
+      ),
+    ]);
+    final result = engine.execute(program, variables: {'score': 0, 'passed': false});
+    expect(result.variables['score'], 12);
+    expect(result.variables['passed'], true);
+    expect(result.targetPageId, 3);
+  });
+
+  test('repeat executes a bounded sequence the requested number of times', () {
+    final program = VisualLogicProgram(actions: [
+      const VisualLogicAction('repeat', count: 4, actions: [
+        VisualLogicAction('set', variable: 'count', value: VisualLogicValue.variable('next')),
+        VisualLogicAction('set', variable: 'next', value: VisualLogicValue.literal(2)),
+      ]),
+    ]);
+    final result = engine.execute(program, variables: {'count': 0, 'next': 1});
+    expect(result.variables['count'], 2);
+    expect(result.variables['next'], 2);
+  });
+
+  test('rejects unknown variables and incompatible value types', () {
+    expect(
+      () => engine.execute(
+        const VisualLogicProgram(actions: [
+          VisualLogicAction('set', variable: 'missing', value: VisualLogicValue.literal(1)),
+        ]),
+        variables: {},
+      ),
+      throwsA(isA<VisualLogicException>()),
+    );
+    expect(
+      () => engine.execute(
+        const VisualLogicProgram(actions: [
+          VisualLogicAction('set', variable: 'enabled', value: VisualLogicValue.literal(1)),
+        ]),
+        variables: {'enabled': false},
+      ),
+      throwsA(isA<VisualLogicException>()),
+    );
+  });
+
+  test('rejects invalid repeat bounds and enforces the execution budget', () {
+    expect(
+      () => engine.execute(
+        const VisualLogicProgram(actions: [
+          VisualLogicAction('repeat', count: 101, actions: [
+            VisualLogicAction('navigate', targetPageId: 1),
+          ]),
+        ]),
+        variables: {},
+      ),
+      throwsA(isA<VisualLogicException>()),
+    );
+    expect(
+      () => const VisualLogicEngine(maxSteps: 3).execute(
+        const VisualLogicProgram(actions: [
+          VisualLogicAction('repeat', count: 4, actions: [
+            VisualLogicAction('navigate', targetPageId: 1),
+          ]),
+        ]),
+        variables: {},
+      ),
+      throwsA(isA<VisualLogicException>()),
+    );
+  });
+
+  test('rejects invalid numeric comparisons and missing navigation targets', () {
+    expect(
+      () => engine.execute(
+        const VisualLogicProgram(actions: [
+          VisualLogicAction('if',
+            condition: VisualLogicCondition(
+              left: VisualLogicValue.literal('abc'),
+              operator: VisualLogicOperator.greater,
+              right: VisualLogicValue.literal(1),
+            ),
+          ),
+        ]),
+        variables: {},
+      ),
+      throwsA(isA<VisualLogicException>()),
+    );
+    expect(
+      () => engine.execute(
+        const VisualLogicProgram(actions: [
+          VisualLogicAction('navigate', targetPageId: 0),
+        ]),
+        variables: {},
+      ),
+      throwsA(isA<VisualLogicException>()),
+    );
+  });
+}
