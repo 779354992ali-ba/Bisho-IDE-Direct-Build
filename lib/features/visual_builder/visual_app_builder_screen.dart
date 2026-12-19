@@ -13,6 +13,7 @@ import 'catalog/visual_template_catalog.dart';
 import 'visual_text_to_ui_generator.dart';
 import 'visual_variable_store.dart';
 import 'visual_event_flow.dart';
+import 'visual_api_binding.dart';
 
 typedef VisualBuilderAsyncAction = Future<void> Function(String actionName, Map<String, Object?> state);
 
@@ -83,8 +84,10 @@ class _BuilderSnapshot {
     required this.selectedId,
     required this.selectedIds,
     required this.variables,
+    required this.apiBindings,
   });
   final List<Map<String,Object>> variables;
+  final List<VisualApiBinding> apiBindings;
   final List<_BuilderPage> pages;
   final int activePageId, nextPageId, nextId;
   final int? selectedId;
@@ -111,6 +114,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int? selectedId;
   final Set<int> selectedIds=<int>{};
   final VisualVariableStore variables=VisualVariableStore();
+  final List<VisualApiBinding> apiBindings=<VisualApiBinding>[];
   int? _editingNodeId;
   int _propertyFieldRevision=0;
   bool _isRecognizingImage=false;
@@ -549,6 +553,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       selectedId:selectedId,
       selectedIds:Set<int>.from(selectedIds),
       variables:variables.toJson(),
+      apiBindings:List<VisualApiBinding>.from(apiBindings),
     );
   }
   void _snapshot(){
@@ -569,6 +574,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     selectedId=snapshot.selectedId!=null&&nodes.any((node)=>node.id==snapshot.selectedId)?snapshot.selectedId:(nodes.isEmpty?null:nodes.first.id);
     selectedIds..clear()..addAll(snapshot.selectedIds.where((id)=>nodes.any((node)=>node.id==id)));
     variables.replaceFromJson(snapshot.variables);
+    apiBindings..clear()..addAll(snapshot.apiBindings);
   });
   void _undo(){
     if(undoStack.isEmpty)return;
@@ -1685,6 +1691,7 @@ class MainActivity : ComponentActivity() {
         issues.add('ملف أساسي مفقود أو فارغ: $path');
       }
     }
+    if(apiBindings.isNotEmpty&&target!=0){issues.add('تصدير ربط REST API متاح حالياً في مشروع Flutter فقط؛ اختر Flutter للحفاظ على تشغيل الطلبات الآمنة.');}
     if(!files.containsKey(fileName)||files[fileName]!.trim().isEmpty){
       issues.add('ملف نقطة الدخول غير موجود: $fileName');
     }
@@ -2146,6 +2153,7 @@ class MainActivity : ComponentActivity() {
       'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList()}).toList(),
       'nodes':nodes.map((n)=>n.toJson()).toList(),
       'variables':variables.toJson(),
+      'apiBindings':apiBindings.map((binding)=>binding.toJson()).toList(),
     }));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ التصميم محلياً على الجهاز.')));
   }
@@ -2163,6 +2171,7 @@ class MainActivity : ComponentActivity() {
       setState((){
         _propertyFieldRevision++;
         variables.replaceFromJson(data['variables']);
+        apiBindings..clear()..addAll(VisualApiBinding.decodeList(data['apiBindings']));
         pages..clear()..addAll(savedPages);
         if(pages.isEmpty)pages.add(_BuilderPage(1,data['title']?.toString()??'شاشتي الجديدة',saved));
         activePageId=(data['activePageId'] as num?)?.toInt()??pages.first.id;
