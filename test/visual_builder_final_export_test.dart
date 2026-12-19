@@ -85,7 +85,11 @@ void main() {
 
       expect(find.byType(AlertDialog), findsNothing,
           reason: 'target $target must pass design validation without opening a blocking report');
-      expect(exported, isNotNull, reason: 'target $target should export');
+      final exportFailure = tester.widgetList<SnackBar>(find.byType(SnackBar))
+          .map((snackBar) => snackBar.content is Text ? (snackBar.content as Text).data ?? '' : '')
+          .join(' | ');
+      expect(exported, isNotNull,
+          reason: 'target $target should export; visible export feedback: $exportFailure');
       final artifact = exported!;
       expect(artifact.source, isNotEmpty);
       expect(artifact.files[artifact.fileName], artifact.source);
