@@ -296,10 +296,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   Future<Map<String,dynamic>?> _editVariable(BuildContext dialogContext,String name,dynamic raw) async {
     final definition=_variableDefinition(raw);
-    final valueController=TextEditingController(text:definition['initial']?.toString()??'');
+    var initialValue=definition['initial']?.toString()??'';
     final storedType=definition['type']?.toString()??'String';
     String type=const {'String','int','double','bool'}.contains(storedType)?storedType:'String';
-    final updated=await showDialog<Map<String,dynamic>>(
+    return showDialog<Map<String,dynamic>>(
       context:dialogContext,
       builder:(subContext)=>StatefulBuilder(builder:(subCtx,setSubState)=>AlertDialog(
         title:Text('تعديل المتغير $name'),
@@ -311,13 +311,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             DropdownMenuItem(value:'double',child:Text('double · عدد عشري')),
             DropdownMenuItem(value:'bool',child:Text('bool · منطقي')),
           ],onChanged:(value)=>setSubState(()=>type=value??'String')),
-          TextField(controller:valueController,decoration:InputDecoration(labelText:'القيمة الابتدائية',hintText:type=='bool'?'true / false':type=='String'?'اكتب قيمة نصية':'0')),
+          TextFormField(key:const ValueKey('visual_variable_initial'),initialValue:initialValue,onChanged:(value)=>initialValue=value,decoration:InputDecoration(labelText:'القيمة الابتدائية',hintText:type=='bool'?'true / false':type=='String'?'اكتب قيمة نصية':'0')),
         ]),
-        actions:[TextButton(onPressed:()=>Navigator.pop(subContext),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(subContext,{'type':type,'initial':_coerceVariableInitial(type,valueController.text.trim())}),child:const Text('حفظ'))],
+        actions:[TextButton(onPressed:()=>Navigator.pop(subCtx),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(subCtx,{'type':type,'initial':_coerceVariableInitial(type,initialValue.trim())}),child:const Text('حفظ'))],
       )),
     );
-    valueController.dispose();
-    return updated;
   }
 
   Future<void> _manageVariables() async {
@@ -2065,7 +2063,7 @@ class MainActivity : ComponentActivity() {
       case 'image':child=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
       case 'card':child=Container(decoration:BoxDecoration(color:Color(n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(displayText,style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
       case 'nav':child=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
-      case 'switch':child=SwitchListTile(key:ValueKey('visual_preview_switch_${n.id}'),contentPadding:EdgeInsets.zero,title:Text(n.text),value:n.controlVariable!=null&&_previewVariable(n.controlVariable!)==true,onChanged:n.controlVariable==null?null:(value)=>setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[n.controlVariable!]=value));break;
+      case 'switch':child=Material(color:Colors.transparent,child:SwitchListTile(key:ValueKey('visual_preview_switch_${n.id}'),contentPadding:EdgeInsets.zero,title:Text(n.text),value:n.controlVariable!=null&&_previewVariable(n.controlVariable!)==true,onChanged:n.controlVariable==null?null:(value)=>setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[n.controlVariable!]=value)));break;
        case 'input':child=TextFormField(key:ValueKey('visual_preview_input_${n.id}_${n.textVariable}'),initialValue:n.textVariable==null?'':_previewVariable(n.textVariable!).toString(),enabled:n.textVariable!=null,onChanged:n.textVariable==null?null:(value)=>setState(()=>_previewValues.putIfAbsent(activePageId,()=> <String,dynamic>{})[n.textVariable!]=value),decoration:InputDecoration(hintText:displayText,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
       case 'icon':child=Icon(_iconForNode(n.text),color:c,size:32);break;
       case 'divider':child=const Divider();break;
