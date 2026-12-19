@@ -99,6 +99,34 @@ void main() {
     expect(result.truncated, isFalse);
   });
 
+  test('simple if conditions can read local loop variables', () {
+    final state = <String, Object?>{'matched': false};
+    final result = const VisualFlowEngine().execute([
+      VisualFlowStep(
+        type: 'for',
+        variable: 'index',
+        start: 0,
+        end: 4,
+        increment: 1,
+        thenSteps: [
+          VisualFlowStep(
+            type: 'if',
+            variable: 'index',
+            operator: 'equals',
+            expected: 2,
+            thenSteps: [
+              VisualFlowStep(type: 'set', variable: 'matched', value: true),
+            ],
+          ),
+        ],
+      ),
+    ], state);
+    expect(state['matched'], isTrue);
+    expect(state.containsKey('index'), isFalse);
+    expect(result.errors, isEmpty);
+    expect(result.truncated, isFalse);
+  });
+
   test('supports local let values and foreach list iteration', () {
     final state = <String, Object?>{'items': [1, 2, 3], 'last': 0};
     final result = const VisualFlowEngine().execute([
