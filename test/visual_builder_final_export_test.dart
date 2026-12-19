@@ -49,7 +49,12 @@ void main() {
           onExport: (value) => exported = value,
         ),
       ));
-      await tester.pumpAndSettle();
+      // The designer contains repeating visual animations, so pumpAndSettle never
+      // reaches an idle frame. Advance only the frames needed by the post-frame
+      // export callback and its bundled-asset futures instead.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
 
       expect(exported, isNotNull, reason: 'target $target should export');
       final artifact = exported!;
