@@ -309,11 +309,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
       case 'card':return "      Card(color: Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: Text($textValue, style: TextStyle(fontSize: $sz, color: Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
-      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: '$t'))),";
+      case 'input':return "      Padding(padding: EdgeInsets.all($p), child: TextField(decoration: InputDecoration(hintText: $textValue))),";
       case 'icon':return "      Icon(Icons.${_flutterIconName(n.text)}, color: Color($c), size: $sz),";
       case 'outlined_button':final mutation=_flutterMutation(n);final navigation=n.actionTargetPageId==null?'':'Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${n.actionTargetPageId}()));';return "      Padding(padding: EdgeInsets.all($p), child: OutlinedButton(onPressed: () { ${mutation.isEmpty?'':'setState(() { '+mutation+' });'} $navigation }, style: OutlinedButton.styleFrom(foregroundColor: Color($c), side: BorderSide(color: Color($b)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text($textValue))),";
-      case 'text_area':return "      Padding(padding: EdgeInsets.all($p), child: TextField(maxLines: 4, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
-      case 'search':return "      Padding(padding: EdgeInsets.all($p), child: SearchBar(hintText: '$t', leading: const Icon(Icons.search))),";
+      case 'text_area':return "      Padding(padding: EdgeInsets.all($p), child: TextField(maxLines: 4, decoration: InputDecoration(hintText: $textValue, border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
+      case 'search':return "      Padding(padding: EdgeInsets.all($p), child: SearchBar(hintText: $textValue, leading: const Icon(Icons.search))),";
       case 'checkbox':return "      CheckboxListTile(value: ${n.checked}, onChanged: null, title: Text('$t'), contentPadding: EdgeInsets.zero),";
       case 'switch':return "      SwitchListTile(value: ${n.checked}, onChanged: null, title: Text('$t'), contentPadding: EdgeInsets.zero),";
       case 'slider':return "      Slider(value: ${n.value.clamp(0.0,1.0).toDouble()}, onChanged: null),";
@@ -323,9 +323,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         final entries=options.map((option)=>"DropdownMenuItem<String>(value:'$option',child:Text('$option'))").join(',');
         return "      DropdownButton<String>(value:'$first', items:[$entries], onChanged:null),";
       case 'avatar':return "      CircleAvatar(radius: ${n.size}, backgroundImage: NetworkImage('$t')),";
-      case 'progress':return "      LinearProgressIndicator(value: ${n.value.clamp(0.0,1.0).toDouble()}, color: Color($b)),";
-      case 'badge':return "      Chip(label: Text('$t'), backgroundColor: Color($b), labelStyle: TextStyle(color: Color($c))),";
-      case 'list_tile':return "      ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.label_outline, color: Color($c)), title: Text('$t')),";
+      case 'progress':return "      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text($textValue), LinearProgressIndicator(value: ${n.value.clamp(0.0,1.0).toDouble()}, color: Color($b))]),";
+      case 'badge':return "      Chip(label: Text($textValue), backgroundColor: Color($b), labelStyle: TextStyle(color: Color($c))),";
+      case 'list_tile':return "      ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.label_outline, color: Color($c)), title: Text($textValue)),";
       case 'spacer':return "      SizedBox(height: ${n.height==0?18:n.height}),";
       case 'divider':return "      Divider(color: Color($c)),";
       case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
