@@ -273,6 +273,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           TextButton(onPressed:()=>_promptLogicAction('set').then((a){if(a!=null)setDialogState(()=>nested.add(a));}),child:const Text('إضافة تعيين')),
           TextButton(onPressed:()=>_promptLogicAction('increment').then((a){if(a!=null)setDialogState(()=>nested.add(a));}),child:const Text('زيادة رقم')),
           TextButton(onPressed:()=>_promptLogicAction('navigate').then((a){if(a!=null)setDialogState(()=>nested.add(a));}),child:const Text('تنقل')),
+          TextButton(onPressed:()=>_promptLogicAction('if').then((a){if(a!=null)setDialogState(()=>nested.add(a));}),child:const Text('شرط')),
+          TextButton(onPressed:()=>_promptLogicAction('repeat').then((a){if(a!=null)setDialogState(()=>nested.add(a));}),child:const Text('حلقة')),
         ]),
       ]))),
       actions:[
