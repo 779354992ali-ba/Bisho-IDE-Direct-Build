@@ -247,6 +247,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final countController=TextEditingController(text:'3');
     var selectedVariable=variables.values.isEmpty?null:variables.values.first.name;
     var conditionName=selectedVariable;
+    var compareWithVariable=false;
+    var rightVariableName=variables.values.isEmpty?null:variables.values.first.name;
     var selectedPage=pages.isEmpty?null:pages.first.id;
     var operator=VisualLogicOperator.isTrue;
     final nestedValue=TextEditingController(text:'true');
@@ -274,7 +276,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
               DropdownMenuItem(value:VisualLogicOperator.less,child:Text('أقل من')),
               DropdownMenuItem(value:VisualLogicOperator.lessOrEqual,child:Text('أقل من أو يساوي')),
             ],onChanged:(v)=>setDialogState(()=>operator=v??operator)),
-            TextField(controller:valueController,decoration:const InputDecoration(labelText:'القيمة المقارنة')),
+            SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('المقارنة مع متغير آخر'),value:compareWithVariable,onChanged:(v)=>setDialogState(()=>compareWithVariable=v)),
+            if(compareWithVariable)variablePicker('المتغير المقارن',rightVariableName,(v)=>setDialogState(()=>rightVariableName=v)) else if(operator!=VisualLogicOperator.isTrue&&operator!=VisualLogicOperator.isFalse)TextField(controller:valueController,decoration:const InputDecoration(labelText:'القيمة المقارنة')),
             variablePicker('متغير الإجراء عند تحقق الشرط',selectedVariable,(v)=>setDialogState(()=>selectedVariable=v)),
             TextField(controller:nestedValue,decoration:const InputDecoration(labelText:'القيمة عند تحقق الشرط')),
             TextField(controller:elseValue,decoration:const InputDecoration(labelText:'القيمة عند عدم تحقق الشرط (else)')),
@@ -302,9 +305,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
               Object? compare=operator==VisualLogicOperator.isTrue?true:operator==VisualLogicOperator.isFalse?false:raw;
               if(operator!=VisualLogicOperator.isTrue&&operator!=VisualLogicOperator.isFalse&&condition.type==VisualVariableType.integer)compare=int.tryParse(raw);
               if(operator!=VisualLogicOperator.isTrue&&operator!=VisualLogicOperator.isFalse&&condition.type==VisualVariableType.boolean)compare=raw=='true'?true:raw=='false'?false:null;
-              if(compare==null)return;
+              if(compare==null&&!compareWithVariable)return;
+              if(compareWithVariable&&(rightVariableName==null||!variables.contains(rightVariableName!)))return;
               final next=parse(nestedValue.text);final otherwise=parse(elseValue.text);if(next==null||!variables.contains(selectedVariable!))return;
-              Navigator.pop(ctx,VisualLogicAction('if',condition:VisualLogicCondition(left:VisualLogicValue.variable(conditionName!),operator:operator,right:VisualLogicValue.literal(compare)),thenActions:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(next))],elseActions:otherwise==null?const []:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(otherwise))]));
+              final rightOperand=compareWithVariable?VisualLogicValue.variable(rightVariableName!):VisualLogicValue.literal(compare);
+              Navigator.pop(ctx,VisualLogicAction('if',condition:VisualLogicCondition(left:VisualLogicValue.variable(conditionName!),operator:operator,right:rightOperand),thenActions:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(next))],elseActions:otherwise==null?const []:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(otherwise))]));
             }else if(type=='repeat'){
               final count=int.tryParse(countController.text);final next=parse(nestedValue.text);
               if(count==null||count<0||count>100||next==null)return;
