@@ -250,6 +250,15 @@ class VisualLogicEngine {
               run(action.actions, depth + 1);
             }
             break;
+          case 'increment':
+            final name = action.variable;
+            final current = name == null ? null : state[name];
+            final amount = resolve(action.value);
+            if (name == null || current is! num || amount is! num) {
+              throw VisualLogicException('Increment requires a numeric variable and amount');
+            }
+            state[name] = current + amount;
+            break;
           case 'navigate':
             if (action.targetPageId == null || action.targetPageId! <= 0) {
               throw const VisualLogicException('Invalid navigation target');
