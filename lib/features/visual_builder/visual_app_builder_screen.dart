@@ -304,7 +304,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         title:Text('تعديل المتغير $name'),
         content:Column(mainAxisSize:MainAxisSize.min,children:[
           Text(name,style:const TextStyle(fontWeight:FontWeight.w700)),
-          DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'النوع'),items:const [
+          DropdownButtonFormField<String>(initialValue:type,decoration:const InputDecoration(labelText:'النوع'),items:const [
             DropdownMenuItem(value:'String',child:Text('String · نص')),
             DropdownMenuItem(value:'int',child:Text('int · عدد صحيح')),
             DropdownMenuItem(value:'double',child:Text('double · عدد عشري')),
@@ -412,7 +412,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       const Text('ربط البيانات والظهور',style:TextStyle(color:cyan,fontSize:11,fontWeight:FontWeight.w800)),
       if(const {'heading','text','button','card','input'}.contains(node.kind))
         DropdownButtonFormField<String>(
-          value:textVariables.contains(node.textVariable)?node.textVariable!:'',
+          initialValue:textVariables.contains(node.textVariable)?node.textVariable!:'',
           isExpanded:true,
           dropdownColor:panel,
           decoration:const InputDecoration(labelText:'مصدر النص',isDense:true),
@@ -420,7 +420,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           onChanged:(value){_snapshot();setState(()=>node.textVariable=value==null||value.isEmpty?null:value);},
         ),
       DropdownButtonFormField<String>(
-        value:booleanVariables.contains(node.visibleVariable)?node.visibleVariable!:'',
+        initialValue:booleanVariables.contains(node.visibleVariable)?node.visibleVariable!:'',
         isExpanded:true,
         dropdownColor:panel,
         decoration:const InputDecoration(labelText:'إظهار العنصر حسب متغير منطقي',isDense:true),
@@ -428,7 +428,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         onChanged:(value){_snapshot();setState(()=>node.visibleVariable=value==null||value.isEmpty?null:value);},
       ),
       if(node.kind=='switch')
-        DropdownButtonFormField<String>(value:booleanVariables.contains(node.controlVariable)?node.controlVariable!:'',isExpanded:true,dropdownColor:panel,decoration:const InputDecoration(labelText:'متغير المفتاح bool',isDense:true),items:[const DropdownMenuItem(value:'',child:Text('اختر متغيراً')),for(final name in booleanVariables)DropdownMenuItem(value:name,child:Text(name))],onChanged:(value){_snapshot();setState(()=>node.controlVariable=value==null||value.isEmpty?null:value);}),
+        DropdownButtonFormField<String>(initialValue:booleanVariables.contains(node.controlVariable)?node.controlVariable!:'',isExpanded:true,dropdownColor:panel,decoration:const InputDecoration(labelText:'متغير المفتاح bool',isDense:true),items:[const DropdownMenuItem(value:'',child:Text('اختر متغيراً')),for(final name in booleanVariables)DropdownMenuItem(value:name,child:Text(name))],onChanged:(value){_snapshot();setState(()=>node.controlVariable=value==null||value.isEmpty?null:value);}),
       if(node.visibleVariable!=null)
         SwitchListTile(
           dense:true,
@@ -2084,8 +2084,7 @@ class MainActivity : ComponentActivity() {
       Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ReorderableListView(
         padding:const EdgeInsets.fromLTRB(13,12,13,20),
         buildDefaultDragHandles:false,
-        onReorder:(oldIndex,newIndex){
-          if(newIndex>oldIndex)newIndex--;
+        onReorderItem:(oldIndex,newIndex){
           if(oldIndex==newIndex)return;
           _snapshot();
           setState((){
