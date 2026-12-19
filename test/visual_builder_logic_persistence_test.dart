@@ -13,7 +13,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(home: VisualAppBuilderScreen(onExport: (value) => exported = value)));
     await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('visual_variable_name')), 'counter');
@@ -40,6 +41,10 @@ void main() {
 
     await tester.tap(find.byTooltip('حفظ التصميم'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains("visualState['counter'] = 7;"));
     final prefs = await SharedPreferences.getInstance();
     final saved = jsonDecode(prefs.getString('bisho_visual_builder_draft')!) as Map;
     final pages = saved['pages'] as List;
