@@ -36,6 +36,46 @@ void main() {
     });
   });
 
+
+  test('round trips compound AND OR NOT conditions and executes them', () {
+    final flow = VisualFlowStep.fromJson({
+      'type': 'if',
+      'condition': {
+        'operator': 'and',
+        'conditions': [
+          {'operator': 'greaterThan', 'variable': 'score', 'expected': 5},
+          {'operator': 'not', 'conditions': [
+            {'operator': 'equals', 'variable': 'status', 'expected': 'blocked'}
+          ]},
+          {'operator': 'or', 'conditions': [
+            {'operator': 'isTrue', 'variable': 'enabled'},
+            {'operator': 'equals', 'variable': 'role', 'expected': 'admin'}
+          ]}
+        ]
+      },
+      'then': [{'type': 'set', 'variable': 'passed', 'value': true}],
+      'else': [{'type': 'set', 'variable': 'passed', 'value': false}]
+    });
+    expect(VisualFlowStep.fromJson(flow.toJson()).toJson(), flow.toJson());
+    final state = <String, Object?>{
+      'score': 8, 'status': 'ready', 'enabled': false,
+      'role': 'admin', 'passed': false,
+    };
+    final result = const VisualFlowEngine().execute([flow], state);
+    expect(state['passed'], isTrue);
+    expect(result.errors, isEmpty);
+  });
+
+  test('rejects malformed logical condition groups', () {
+    expect(() => VisualFlowCondition.fromJson({
+      'operator': 'not',
+      'conditions': [
+        {'operator': 'isTrue', 'variable': 'enabled'},
+        {'operator': 'isFalse', 'variable': 'ready'}
+      ]
+    }), throwsFormatException);
+  });
+
   group('VisualFlowEngine', () {
     test('runs ordered mutations, condition branches, and navigation', () {
       final state = <String, Object?>{'enabled': true, 'count': 1, 'title': 'Start'};
