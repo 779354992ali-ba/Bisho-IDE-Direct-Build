@@ -1033,7 +1033,7 @@ $screenCode
     }else if(n.kind=='outlined_button'){
       final apiNames=_apiActionNames(n);
       final action=apiNames.isNotEmpty
-          ? ' onclick="window.runVisualApi(\\'${_esc(apiNames.first)}\\', window.visualState).catch(console.error)"'
+          ? ' onclick="window.runVisualApi(\'${_esc(apiNames.first)}\', window.visualState).catch(console.error)"'
           : n.actionTargetPageId==null?'':' onclick="showScreen(\${n.actionTargetPageId})"';
       element='<button$action type="button" style="$common;background:transparent;color:$c;border:1px solid $b;border-radius:${r}px;padding:${p}px 20px">$t</button>';
     }else if(n.kind=='text_area'){
