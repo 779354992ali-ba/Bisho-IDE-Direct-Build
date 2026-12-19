@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
-void main() {
+void main() => registerVisualLogicPersistenceTests();
+
+void registerVisualLogicPersistenceTests() {
   testWidgets('event flow is stored in the design draft and restored', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1200, 1800);
