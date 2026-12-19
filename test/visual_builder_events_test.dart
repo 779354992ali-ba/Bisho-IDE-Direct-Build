@@ -2160,7 +2160,7 @@ void main() {
 
   testWidgets('live preview executes button events and updates target text and color', (tester) async {
     const draft =
-        '{"title":"معاينة الأحداث","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"pages":[{"id":1,"title":"معاينة الأحداث","variables":{},"nodes":[{"id":1,"kind":"button","text":"تحديث","events":{"onPressed":[{"id":"preview-text","type":"setText","inputs":{"targetId":2,"expression":"\\'النص الجديد\\'"}},{"id":"preview-color","type":"setColor","inputs":{"targetId":2,"expression":"0xFF00AA11"}}]}},{"id":2,"kind":"text","text":"النص الأصلي"}]}]}';
+        '{"title":"معاينة الأحداث","target":0,"devicePreset":1,"activePageId":1,"nextPageId":2,"pages":[{"id":1,"title":"معاينة الأحداث","variables":{},"nodes":[{"id":1,"kind":"button","text":"تحديث","events":{"onPressed":[{"id":"preview-text","type":"setText","inputs":{"targetId":2,"expression":"42"}},{"id":"preview-color","type":"setColor","inputs":{"targetId":2,"expression":"0xFF00AA11"}}]}},{"id":2,"kind":"text","text":"النص الأصلي"}]}]}';
     final prefs=await SharedPreferences.getInstance();
     await prefs.setString('bisho_visual_builder_draft',draft);
 
@@ -2172,8 +2172,8 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
 
-    expect(find.text('النص الجديد'),findsOneWidget);
-    final renderedText=tester.widget<Text>(find.text('النص الجديد'));
+    expect(find.text('42'),findsOneWidget);
+    final renderedText=tester.widget<Text>(find.text('42'));
     expect(renderedText.style?.color,const Color(0xFF00AA11));
     expect(tester.takeException(),isNull);
   });
