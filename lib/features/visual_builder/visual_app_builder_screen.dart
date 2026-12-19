@@ -311,6 +311,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     'while'=>'حلقة While: ${step.variable}',
     'let'=>'متغير محلي: ${step.variable}',
     'wait'=>'انتظار ${step.durationMs} مللي ثانية',
+    'forEach'=>'لكل عنصر في ${step.source}',
     'navigate'=>'الانتقال إلى الشاشة ${step.targetPageId}',
     _=>'إجراء غير معروف',
   };
@@ -335,8 +336,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final result=await showDialog<VisualFlowStep>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(context,setDialogState)=>AlertDialog(
       title:const Text('إضافة إجراء إلى الحدث'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'for',child:Text('حلقة For')),DropdownMenuItem(value:'while',child:Text('حلقة While')),DropdownMenuItem(value:'let',child:Text('متغير محلي')),DropdownMenuItem(value:'wait',child:Text('انتظار غير متزامن')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState((){type=value??type;final options=variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean).toList();variable=options.isEmpty?null:options.first.name;})),
-        if(type!='navigate'&&type!='repeat'&&type!='for'&&type!='let'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:InputDecoration(labelText:type=='if'?'متغير الشرط':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
+        DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع الإجراء'),items:const [DropdownMenuItem(value:'set',child:Text('تعيين متغير')),DropdownMenuItem(value:'toggle',child:Text('عكس متغير منطقي')),DropdownMenuItem(value:'if',child:Text('شرط if / else')),DropdownMenuItem(value:'repeat',child:Text('حلقة تكرار')),DropdownMenuItem(value:'for',child:Text('حلقة For')),DropdownMenuItem(value:'while',child:Text('حلقة While')),DropdownMenuItem(value:'let',child:Text('متغير محلي')),DropdownMenuItem(value:'forEach',child:Text('لكل عنصر ForEach')),DropdownMenuItem(value:'wait',child:Text('انتظار غير متزامن')),DropdownMenuItem(value:'navigate',child:Text('الانتقال إلى شاشة'))],onChanged:(value)=>setDialogState((){type=value??type;final options=variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean).toList();variable=options.isEmpty?null:options.first.name;})),
+        if(type!='navigate'&&type!='repeat'&&type!='for'&&type!='let'&&variables.values.isNotEmpty)DropdownButtonFormField<String>(value:variable,decoration:InputDecoration(labelText:type=='if'?'متغير الشرط':type=='forEach'?'مصدر القائمة النصية':'المتغير'),items:[for(final item in variables.values.where((item)=>type!='toggle'||item.type==VisualVariableType.boolean))DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>variable=value)),
         if(type=='set')TextFormField(key:const ValueKey('visual_flow_step_value'),initialValue:valueText,onChanged:(value)=>valueText=value,decoration:const InputDecoration(labelText:'القيمة الجديدة')),
         if(type=='if'||type=='while')...[
           DropdownButtonFormField<String>(value:conditionMode,decoration:const InputDecoration(labelText:'تركيب الشرط المنطقي'),items:const [DropdownMenuItem(value:'single',child:Text('شرط واحد')),DropdownMenuItem(value:'and',child:Text('AND · كل الشروط صحيحة')),DropdownMenuItem(value:'or',child:Text('OR · يكفي شرط واحد')),DropdownMenuItem(value:'not',child:Text('NOT · عكس الشرط'))],onChanged:(value)=>setDialogState(()=>conditionMode=value??conditionMode)),
@@ -348,7 +349,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(conditionMode!='not'&&secondOperator!='isTrue'&&secondOperator!='isFalse')TextFormField(initialValue:secondExpectedText,onChanged:(value)=>secondExpectedText=value,decoration:const InputDecoration(labelText:'قيمة الشرط الثاني')),
           ],
         ],
-        if(type=='for')...[
+        if(type=='for'||type=='forEach')...[
           TextFormField(initialValue:localName,onChanged:(value)=>localName=value,decoration:const InputDecoration(labelText:'اسم متغير العداد المحلي')),
           TextFormField(initialValue:startText,onChanged:(value)=>startText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'بداية الحلقة')),
           TextFormField(initialValue:endText,onChanged:(value)=>endText=value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'نهاية الحلقة (غير شاملة)')),
@@ -406,6 +407,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(type=='for')'variable':localName,
             if(type=='let')'variable':localName,
             if(type=='let')'value':parseValue(valueText),
+            if(type=='forEach')'source':variable,
+            if(type=='forEach')'itemVariable':localName,
             if(type=='wait')'durationMs':int.tryParse(waitText)??-1,
             if(type=='navigate')'targetPageId':pageId,
           });
@@ -669,7 +672,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             break;
           case 'forEach':
             if(step.source!=null&&step.itemVariable!=null){
-              output.writeln("for (final ${step.itemVariable} in (visualState['${step.source}'] as List)) {");
+              output.writeln("for (final ${step.itemVariable} in visualState['${step.source}'].toString().split(',')) {");
               output.write(compile(step.thenSteps));
               output.writeln('}');
             }
