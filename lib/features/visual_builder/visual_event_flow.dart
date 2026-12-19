@@ -198,13 +198,14 @@ class VisualFlowEngine {
       }
     }
 
-    bool matches(Object? actual, VisualFlowStep step) {
+    bool matches(VisualFlowStep step) {
       if(step.condition!=null)return evaluate(step.condition!);
       final key = step.variable!;
-      if (!state.containsKey(key)) {
+      if (!locals.containsKey(key) && !state.containsKey(key)) {
         errors.add('Unknown variable: $key');
         return false;
       }
+      final actual = locals.containsKey(key) ? locals[key] : state[key];
       final expected = step.expected;
       switch (step.operator) {
         case 'equals': return actual == expected;
@@ -256,7 +257,7 @@ class VisualFlowEngine {
             }
             break;
           case 'if':
-            run(matches(state[step.variable], step)
+            run(matches(step)
                 ? step.thenSteps : step.elseSteps, depth + 1);
             break;
           case 'repeat':
