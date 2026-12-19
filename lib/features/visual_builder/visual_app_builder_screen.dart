@@ -925,6 +925,20 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     };
     return value.isEmpty?'':"visualState['$name'] = $value;";
   }
+  List<String> _apiActionNames(_Node node) {
+    final available=apiBindings.map((binding)=>binding.name).toSet();
+    final names=<String>{};
+    void visit(List<VisualFlowStep> steps) {
+      for(final step in steps) {
+        if(step.type=='asyncAction'&&available.contains(step.value?.toString())) names.add(step.value.toString());
+        visit(step.thenSteps);
+        visit(step.elseSteps);
+      }
+    }
+    visit(node.eventFlow);
+    return names.toList();
+  }
+
   String _flutterAlignment(String value)=>switch(value){'start'=>'AlignmentDirectional.centerStart','center'=>'AlignmentDirectional.center','end'=>'AlignmentDirectional.centerEnd',_=>'AlignmentDirectional.center'};
 
   String _flutterCode(){
@@ -1005,7 +1019,10 @@ $screenCode
     if(n.kind=='heading') element='<h1 style="$common;font-size:${sz}px;color:$c;padding:${p}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</h1>';
     else if(n.kind=='text') element='<p style="$common;font-size:${sz}px;color:$c;padding:${p}px;line-height:1.6;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</p>';
     else if(n.kind=='button'){
-      final action=n.actionTargetPageId==null?'':' onclick="showScreen(${n.actionTargetPageId})"';
+      final apiNames=_apiActionNames(n);
+      final action=apiNames.isNotEmpty
+          ? ' onclick="window.runVisualApi(\\'\${_esc(apiNames.first)}\\', window.visualState).catch(console.error)"'
+          : n.actionTargetPageId==null?'':' onclick="showScreen(\${n.actionTargetPageId})"';
       element='<button$action type="button" style="$common;background:$b;color:$c;border:0;border-radius:${r}px;padding:${p}px 20px;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</button>';
     }else if(n.kind=='image'){
       element='<img src="$t" alt="" style="$common;height:${n.height==0?170:n.height}px;object-fit:cover;border-radius:${r}px">';
@@ -1054,7 +1071,7 @@ $screenCode
     return '''<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${_esc(all.first.title)}</title><style>@font-face{font-family:Cairo;src:url('./fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:Cairo,system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}img{display:block}</style></head>
-<body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script></body></html>''';
+<body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script>\${apiBindings.isNotEmpty?"<script type=\"module\">import {runVisualApi} from './visual_api.js';window.runVisualApi=runVisualApi;window.visualState={};</script>":''}</body></html>''';
   }
   String _reactNode(_Node n,{List<_BuilderPage>? exportPages}){
     final text=jsonEncode(n.text), color=_hex(n.color), background=_hex(n.background);
