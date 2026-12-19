@@ -56,10 +56,15 @@ class VisualApiBinding {
 
   /// Supports JSONPath-like dot paths: $, $.data.user.name, data.items[0].title.
   static Object? readJsonPath(Object? source, String path) {
+    var normalized = path.trim();
+    if (normalized.startsWith(r'$')) normalized = normalized.substring(1);
+    if (normalized.startsWith('.')) normalized = normalized.substring(1);
+    final tokens = normalized
+        .replaceAll('[', '.')
+        .replaceAll(']', '')
+        .split('.')
+        .where((token) => token.isNotEmpty);
     var current = source;
-    final normalized = path.trim().replaceFirst(r'$', '').replaceFirst(RegExp(r'^\.'), '');
-    if (normalized.isEmpty) return current;
-    final tokens = RegExp(r'[^.\[\]]+').allMatches(normalized).map((match) => match.group(0)!).toList();
     for (final token in tokens) {
       if (current is Map) {
         if (!current.containsKey(token)) return null;
