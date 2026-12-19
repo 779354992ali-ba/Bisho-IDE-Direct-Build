@@ -76,6 +76,51 @@ void main() {
     }), throwsFormatException);
   });
 
+
+  test('executes bounded for loops with isolated local counter scope', () {
+    final state = <String, Object?>{'hits': 0};
+    final flow = VisualFlowStep(
+      type: 'for', variable: 'index', start: 0, end: 4, increment: 1,
+      thenSteps: [
+        VisualFlowStep(
+          type: 'if',
+          condition: VisualFlowCondition(
+            operator: 'greaterThan', variable: 'index', expected: 1,
+          ),
+          thenSteps: [
+            VisualFlowStep(type: 'set', variable: 'hits', value: 1),
+          ],
+        ),
+      ],
+    );
+    final result = const VisualFlowEngine().execute([flow], state);
+    expect(state['hits'], 1);
+    expect(result.errors, isEmpty);
+    expect(result.truncated, isFalse);
+  });
+
+  test('supports local let values and foreach list iteration', () {
+    final state = <String, Object?>{'items': [1, 2, 3], 'last': 0};
+    final result = const VisualFlowEngine().execute([
+      VisualFlowStep(type: 'let', variable: 'temporary', value: 7),
+      VisualFlowStep(
+        type: 'forEach', source: 'items', itemVariable: 'entry',
+        thenSteps: [
+          VisualFlowStep(type: 'set', variable: 'last', value: 3),
+        ],
+      ),
+    ], state);
+    expect(state['last'], 3);
+    expect(result.errors, isEmpty);
+  });
+
+  test('rejects zero-step for loops and malformed foreach definitions', () {
+    expect(() => VisualFlowStep.fromJson({
+      'type': 'for', 'variable': 'i', 'start': 0, 'end': 4, 'increment': 0,
+    }), throwsFormatException);
+    expect(() => VisualFlowStep.fromJson({'type': 'forEach'}), throwsFormatException);
+  });
+
   group('VisualFlowEngine', () {
     test('runs ordered mutations, condition branches, and navigation', () {
       final state = <String, Object?>{'enabled': true, 'count': 1, 'title': 'Start'};
