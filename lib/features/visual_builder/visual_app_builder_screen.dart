@@ -594,11 +594,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
   }
   String _flutterFlowValue(Object? value)=>value is String?"'${_dEsc(value)}'":value?.toString()??'null';
-  String _flutterConditionExpression(VisualFlowCondition condition){
-    if(condition.operator=='and')return condition.conditions.map(_flutterConditionExpression).join(' && ');
-    if(condition.operator=='or')return condition.conditions.map(_flutterConditionExpression).join(' || ');
-    if(condition.operator=='not')return '!('+_flutterConditionExpression(condition.conditions.single)+')';
-    final left="visualState['${condition.variable}']";
+  String _flutterConditionExpression(VisualFlowCondition condition,{Set<String> localVariables=const {}}){
+    if(condition.operator=='and')return condition.conditions.map((item)=>_flutterConditionExpression(item,localVariables:localVariables)).join(' && ');
+    if(condition.operator=='or')return condition.conditions.map((item)=>_flutterConditionExpression(item,localVariables:localVariables)).join(' || ');
+    if(condition.operator=='not')return '!('+_flutterConditionExpression(condition.conditions.single,localVariables:localVariables)+')';
+    final left=localVariables.contains(condition.variable)?condition.variable!:"visualState['${condition.variable}']";
     return switch(condition.operator){
       'equals'=>"$left == ${_flutterFlowValue(condition.expected)}",
       'notEquals'=>"$left != ${_flutterFlowValue(condition.expected)}",
@@ -609,8 +609,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       _=>'false',
     };
   }
-  String _flutterFlowCondition(VisualFlowStep step){
-    if(step.condition!=null)return _flutterConditionExpression(step.condition!);
+  String _flutterFlowCondition(VisualFlowStep step,{Set<String> localVariables=const {}}){
+    if(step.condition!=null)return _flutterConditionExpression(step.condition!,localVariables:localVariables);
+    if(localVariables.contains(step.variable))return _flutterConditionExpression(VisualFlowCondition(operator:step.operator,variable:step.variable,expected:step.expected),localVariables:localVariables);
     final left="visualState['${step.variable}']";
     return switch(step.operator){
       'equals'=>"$left == ${_flutterFlowValue(step.expected)}",
@@ -624,8 +625,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   String _flutterFlowStatements(List<VisualFlowStep> steps){
     var loopId=0;
-    String compile(List<VisualFlowStep> batch){
+    String compile(List<VisualFlowStep> batch,{Set<String> localVariables=const {}}){
       final output=StringBuffer();
+      final scope=<String>{...localVariables};
       for(final step in batch){
         switch(step.type){
           case 'set':
@@ -638,33 +640,34 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             if(variables[step.variable!]?.type==VisualVariableType.boolean)output.writeln("visualState['${step.variable}'] = !(visualState['${step.variable}'] as bool);");
             break;
           case 'if':
-            output.writeln('if (${_flutterFlowCondition(step)}) {');
-            output.write(compile(step.thenSteps));
+            output.writeln('if (${_flutterFlowCondition(step,localVariables:scope)}) {');
+            output.write(compile(step.thenSteps,localVariables:scope));
             output.writeln('} else {');
-            output.write(compile(step.elseSteps));
+            output.write(compile(step.elseSteps,localVariables:scope));
             output.writeln('}');
             break;
           case 'repeat':
             final id=loopId++;
             output.writeln('for (var visualFlowIndex$id = 0; visualFlowIndex$id < ${step.times.clamp(1,100)}; visualFlowIndex$id++) {');
-            output.write(compile(step.thenSteps));
+            output.write(compile(step.thenSteps,localVariables:scope));
             output.writeln('}');
             break;
           case 'let':
-            if(step.variable!=null)output.writeln('dynamic ${step.variable} = ${_flutterFlowValue(step.value)};');
+            if(step.variable!=null){output.writeln('dynamic ${step.variable} = ${_flutterFlowValue(step.value)};');scope.add(step.variable!);}
             break;
           case 'for':
             if(step.variable!=null){
               final name=step.variable!;
               final comparison=step.increment>0?'<':'>';
               output.writeln('for (var $name = ${step.start}; $name $comparison ${step.end}; $name += ${step.increment}) {');
-              output.write(compile(step.thenSteps));
+              final loopScope=<String>{...scope,name};
+              output.write(compile(step.thenSteps,localVariables:loopScope));
               output.writeln('}');
             }
             break;
           case 'while':
-            output.writeln('while (${_flutterFlowCondition(step)}) {');
-            output.write(compile(step.thenSteps));
+            output.writeln('while (${_flutterFlowCondition(step,localVariables:scope)}) {');
+            output.write(compile(step.thenSteps,localVariables:scope));
             output.writeln('}');
             break;
           case 'wait':
@@ -673,7 +676,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           case 'forEach':
             if(step.source!=null&&step.itemVariable!=null){
               output.writeln("for (final ${step.itemVariable} in visualState['${step.source}'].toString().split(',')) {");
-              output.write(compile(step.thenSteps));
+              final loopScope=<String>{...scope,step.itemVariable!};
+              output.write(compile(step.thenSteps,localVariables:loopScope));
               output.writeln('}');
             }
             break;
