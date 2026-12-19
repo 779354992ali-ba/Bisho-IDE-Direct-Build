@@ -72,6 +72,8 @@ void main() {
     );
     expect(variableField.initialValue, 'Ready');
     expect(tester.takeException(), isNull);
+    await tester.tap(find.text('إغلاق'));
+    await tester.pumpAndSettle();
 
     // Recreate the screen to verify that nested event data survives a real
     // draft reload, rather than merely existing in the in-memory editor.
