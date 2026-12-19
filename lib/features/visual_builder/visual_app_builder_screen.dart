@@ -11,6 +11,7 @@ import 'package:tesseract_ocr/tesseract_ocr.dart';
 import 'catalog/visual_component_catalog.dart';
 import 'catalog/visual_template_catalog.dart';
 import 'visual_variable_store.dart';
+import 'visual_logic_flow.dart';
 
 class VisualBuilderExport {
   const VisualBuilderExport({required this.fileName, required this.language, required this.source, this.files=const {}, this.binaryFiles=const {}});
@@ -22,7 +23,7 @@ class VisualBuilderExport {
 }
 
 class _Node {
-  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.alignment='stretch',this.fontFamily='Cairo',this.checked=false,this.value=0.5,this.textBinding,this.visibilityBinding,this.actionVariable,this.actionValue='' });
+  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.alignment='stretch',this.fontFamily='Cairo',this.checked=false,this.value=0.5,this.textBinding,this.visibilityBinding,this.actionVariable,this.actionValue='',this.logic=const VisualLogicProgram() });
   final int id;
   final String kind;
   String text;
@@ -34,9 +35,10 @@ class _Node {
   double value;
   String? textBinding, visibilityBinding, actionVariable;
   String actionValue;
+  VisualLogicProgram logic;
   int? actionTargetPageId;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,checked:checked,value:value,textBinding:textBinding,visibilityBinding:visibilityBinding,actionVariable:actionVariable,actionValue:actionValue)..actionTargetPageId=actionTargetPageId;
-  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'checked':checked,'value':value,'actionTargetPageId':actionTargetPageId,'textBinding':textBinding,'visibilityBinding':visibilityBinding,'actionVariable':actionVariable,'actionValue':actionValue};
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,alignment:alignment,fontFamily:fontFamily,checked:checked,value:value,textBinding:textBinding,visibilityBinding:visibilityBinding,actionVariable:actionVariable,actionValue:actionValue,logic:VisualLogicProgram.fromJson(logic.toJson()))..actionTargetPageId=actionTargetPageId;
+  Map<String,dynamic> toJson()=>{'id':id,'kind':kind,'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'alignment':alignment,'fontFamily':fontFamily,'checked':checked,'value':value,'actionTargetPageId':actionTargetPageId,'textBinding':textBinding,'visibilityBinding':visibilityBinding,'actionVariable':actionVariable,'actionValue':actionValue,'logic':logic.toJson()};
   factory _Node.fromJson(Map<String,dynamic> value)=>_Node(
     (value['id'] as num?)?.toInt()??0,
     value['kind']?.toString()??'text',
@@ -57,6 +59,7 @@ class _Node {
     visibilityBinding:value['visibilityBinding']?.toString(),
     actionVariable:value['actionVariable']?.toString(),
     actionValue:value['actionValue']?.toString()??'',
+    logic:VisualLogicProgram.fromJson(value['logic']),
   )..actionTargetPageId=(value['actionTargetPageId'] as num?)?.toInt();
 }
 
@@ -113,20 +116,33 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _resolvedText(_Node node)=>node.textBinding==null?node.text:(variables.textValue(node.textBinding!)??node.text);
   bool _nodeVisible(_Node node)=>node.visibilityBinding==null||variables.booleanValue(node.visibilityBinding!)!=false;
   void _runNodeAction(_Node node){
-    final name=node.actionVariable;
-    if(name!=null){
-      final variable=variables[name];
-      if(variable!=null){
-        final next=switch(variable.type){
-          VisualVariableType.string=>node.actionValue,
-          VisualVariableType.integer=>int.tryParse(node.actionValue.trim()),
-          VisualVariableType.boolean=>node.actionValue.trim().toLowerCase()=='toggle'?!(variable.value as bool):node.actionValue.trim().toLowerCase()=='true'?true:node.actionValue.trim().toLowerCase()=='false'?false:null,
-        };
-        if(next!=null){_snapshot();variables.setValue(name,next);}
+    final hasLogic=node.logic.actions.isNotEmpty;
+    final hasLegacy=node.actionVariable!=null||node.actionTargetPageId!=null;
+    if(hasLogic||hasLegacy)_snapshot();
+    try{
+      if(hasLogic){
+        final initial=<String,Object?>{for(final variable in variables.values)variable.name:variable.value};
+        final result=const VisualLogicEngine().execute(node.logic,variables:initial);
+        for(final entry in result.variables.entries){variables.setValue(entry.key,entry.value);}
+        if(result.targetPageId!=null)_openPage(result.targetPageId!);
       }
+      final name=node.actionVariable;
+      if(name!=null){
+        final variable=variables[name];
+        if(variable!=null){
+          final next=switch(variable.type){
+            VisualVariableType.string=>node.actionValue,
+            VisualVariableType.integer=>int.tryParse(node.actionValue.trim()),
+            VisualVariableType.boolean=>node.actionValue.trim().toLowerCase()=='toggle'?!(variable.value as bool):node.actionValue.trim().toLowerCase()=='true'?true:node.actionValue.trim().toLowerCase()=='false'?false:null,
+          };
+          if(next!=null)variables.setValue(name,next);
+        }
+      }
+      if(node.actionTargetPageId!=null)_openPage(node.actionTargetPageId!);
+      if(mounted)setState((){});
+    }catch(error){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر تنفيذ الحدث: $error')));
     }
-    if(node.actionTargetPageId!=null)_openPage(node.actionTargetPageId!);
-    if(mounted)setState((){});
   }
   void _removeVariable(String name){
     _snapshot();
@@ -193,7 +209,109 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         if(node.actionVariable!=null)TextFormField(key:const ValueKey('visual_binding_action_value'),initialValue:node.actionValue,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'القيمة الجديدة · اكتب toggle لعكس bool'),onTap:()=>_snapshot(),onChanged:(value)=>node.actionValue=value),
       ],
       if(node.kind=='checkbox'||node.kind=='switch')_variableSelector('ربط حالة التبديل بمتغير bool',node.actionVariable,booleans,(value){_snapshot();setState(()=>node.actionVariable=value);},key:const ValueKey('visual_binding_action')),
+      if(node.kind=='button'||node.kind=='outlined_button')Padding(padding:const EdgeInsets.only(top:8),child:OutlinedButton.icon(key:const ValueKey('visual_logic_editor'),onPressed:()=>_editLogicFlow(node),icon:const Icon(Icons.account_tree_outlined),label:Text('محرر تدفق الأحداث · ${node.logic.actions.length} إجراءات'))),
     ]);
+  }
+
+  Future<void> _editLogicFlow(_Node node) async {
+    var actions=List<VisualLogicAction>.from(node.logic.actions);
+    await showDialog<void>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:const Text('تدفق أحداث العنصر'),
+      content:SizedBox(width:420,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if(actions.isEmpty)const Text('لا توجد إجراءات. أضف إجراءات متسلسلة أو شروطاً أو تكراراً.'),
+        for(var i=0;i<actions.length;i++)Card(child:ListTile(
+          leading:CircleAvatar(child:Text('${i+1}')),
+          title:Text(switch(actions[i].type){'set'=>'تغيير متغير: ${actions[i].variable}','if'=>'شرط: ${actions[i].condition?.left.variable??'قيمة'}','repeat'=>'تكرار ${actions[i].count} مرات','navigate'=>'انتقال إلى شاشة ${actions[i].targetPageId}',_=>actions[i].type}),
+          subtitle:Text(actions[i].type=='if'?'إذا تحقق الشرط: ${actions[i].thenActions.length} إجراءات · وإلا: ${actions[i].elseActions.length}':actions[i].type=='repeat'?'داخل الحلقة: ${actions[i].actions.length} إجراءات':'إجراء متسلسل'),
+          trailing:IconButton(tooltip:'حذف الإجراء',icon:const Icon(Icons.delete_outline),onPressed:()=>setDialogState(()=>actions.removeAt(i))),
+        )),
+        const Divider(),
+        Wrap(spacing:6,runSpacing:6,children:[
+          OutlinedButton.icon(onPressed:()=>_promptLogicAction('set').then((a){if(a!=null)setDialogState(()=>actions.add(a));}),icon:const Icon(Icons.edit),label:const Text('تغيير متغير')),
+          OutlinedButton.icon(onPressed:()=>_promptLogicAction('if').then((a){if(a!=null)setDialogState(()=>actions.add(a));}),icon:const Icon(Icons.call_split),label:const Text('شرط if / else')),
+          OutlinedButton.icon(onPressed:()=>_promptLogicAction('repeat').then((a){if(a!=null)setDialogState(()=>actions.add(a));}),icon:const Icon(Icons.repeat),label:const Text('تكرار')),
+          OutlinedButton.icon(onPressed:()=>_promptLogicAction('navigate').then((a){if(a!=null)setDialogState(()=>actions.add(a));}),icon:const Icon(Icons.navigation),label:const Text('تنقل')),
+        ]),
+      ]))),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),
+        FilledButton(onPressed:(){_snapshot();setState(()=>node.logic=VisualLogicProgram(actions:List.unmodifiable(actions)));Navigator.pop(ctx);},child:const Text('حفظ التدفق')),
+      ],
+    )));
+  }
+
+  Future<VisualLogicAction?> _promptLogicAction(String type) async {
+    final variableController=TextEditingController();
+    final valueController=TextEditingController();
+    final countController=TextEditingController(text:'3');
+    var selectedVariable=variables.values.isEmpty?null:variables.values.first.name;
+    var selectedPage=pages.isEmpty?null:pages.first.id;
+    var operator=VisualLogicOperator.isTrue;
+    final conditionVariable=TextEditingController(text:selectedVariable??'');
+    final nestedVariable=TextEditingController(text:selectedVariable??'');
+    final nestedValue=TextEditingController(text:'true');
+    final result=await showDialog<VisualLogicAction>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState){
+      Widget variablePicker(String label,String? value,ValueChanged<String?> onChanged)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(label),DropdownButton<String>(isExpanded:true,value:value,items:variables.values.map((v)=>DropdownMenuItem(value:v.name,child:Text('${v.name} · ${v.type.name}'))).toList(),onChanged:onChanged),
+      ]);
+      return AlertDialog(
+        title:Text(switch(type){'set'=>'إجراء تغيير متغير','if'=>'إعداد شرط if / else','repeat'=>'إعداد حلقة تكرار','navigate'=>'إجراء التنقل',_=>'إجراء جديد'}),
+        content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          if(type=='set')...[
+            variablePicker('المتغير',selectedVariable,(v)=>setDialogState(()=>selectedVariable=v)),
+            TextField(controller:valueController,decoration:const InputDecoration(labelText:'القيمة الجديدة (اكتب true/false للمنطقي)')),
+          ],
+          if(type=='if')...[
+            variablePicker('المتغير المراد فحصه',selectedVariable,(v)=>setDialogState(()=>selectedVariable=v)),
+            DropdownButton<VisualLogicOperator>(isExpanded:true,value:operator,items:const [
+              DropdownMenuItem(value:VisualLogicOperator.isTrue,child:Text('يساوي true')),
+              DropdownMenuItem(value:VisualLogicOperator.isFalse,child:Text('يساوي false')),
+              DropdownMenuItem(value:VisualLogicOperator.equal,child:Text('يساوي قيمة')),
+              DropdownMenuItem(value:VisualLogicOperator.notEqual,child:Text('لا يساوي قيمة')),
+              DropdownMenuItem(value:VisualLogicOperator.greater,child:Text('أكبر من')),
+              DropdownMenuItem(value:VisualLogicOperator.greaterOrEqual,child:Text('أكبر من أو يساوي')),
+              DropdownMenuItem(value:VisualLogicOperator.less,child:Text('أقل من')),
+              DropdownMenuItem(value:VisualLogicOperator.lessOrEqual,child:Text('أقل من أو يساوي')),
+            ],onChanged:(v)=>setDialogState(()=>operator=v??operator)),
+            TextField(controller:valueController,decoration:const InputDecoration(labelText:'القيمة المقارنة')),
+            variablePicker('متغير الإجراء عند تحقق الشرط',selectedVariable,(v)=>setDialogState(()=>selectedVariable=v)),
+            TextField(controller:nestedValue,decoration:const InputDecoration(labelText:'القيمة عند تحقق الشرط')),
+          ],
+          if(type=='repeat')...[
+            TextField(controller:countController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد مرات التكرار (0–100)')),
+            variablePicker('المتغير الذي سيُحدّث في كل دورة',selectedVariable,(v)=>setDialogState(()=>selectedVariable=v)),
+            TextField(controller:nestedValue,decoration:const InputDecoration(labelText:'القيمة داخل الحلقة')),
+          ],
+          if(type=='navigate')DropdownButton<int>(isExpanded:true,value:selectedPage,items:pages.map((p)=>DropdownMenuItem(value:p.id,child:Text(p.title))).toList(),onChanged:(v)=>setDialogState(()=>selectedPage=v)),
+        ])),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),
+          FilledButton(onPressed:(){
+            if(type=='navigate'){if(selectedPage!=null)Navigator.pop(ctx,VisualLogicAction('navigate',targetPageId:selectedPage));return;}
+            if(selectedVariable==null)return;
+            final variable=variables[selectedVariable!];
+            Object? parse(String raw){if(variable?.type==VisualVariableType.integer)return int.tryParse(raw.trim());if(variable?.type==VisualVariableType.boolean){if(raw.trim()=='true')return true;if(raw.trim()=='false')return false;return null;}return raw;}
+            if(type=='set'){
+              final v=parse(valueController.text);if(v!=null)Navigator.pop(ctx,VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(v)));
+            }else if(type=='if'){
+              final raw=valueController.text.trim();
+              Object? compare=raw;
+              if(variable?.type==VisualVariableType.integer)compare=int.tryParse(raw);
+              if(variable?.type==VisualVariableType.boolean)compare=raw=='true'?true:raw=='false'?false:null;
+              if(compare==null)return;
+              final next=parse(nestedValue.text);if(next==null||!variables.contains(selectedVariable!))return;
+              Navigator.pop(ctx,VisualLogicAction('if',condition:VisualLogicCondition(left:VisualLogicValue.variable(selectedVariable!),operator:operator,right:VisualLogicValue.literal(compare)),thenActions:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(next))]));
+            }else if(type=='repeat'){
+              final count=int.tryParse(countController.text);final next=parse(nestedValue.text);
+              if(count==null||count<0||count>100||next==null)return;
+              Navigator.pop(ctx,VisualLogicAction('repeat',count:count,actions:[VisualLogicAction('set',variable:selectedVariable,value:VisualLogicValue.literal(next))]));
+            }
+          },child:const Text('إضافة')),
+        ],
+      );
+    }));
+    variableController.dispose();valueController.dispose();countController.dispose();conditionVariable.dispose();nestedVariable.dispose();nestedValue.dispose();
+    return result;
   }
 
   @override void initState(){
