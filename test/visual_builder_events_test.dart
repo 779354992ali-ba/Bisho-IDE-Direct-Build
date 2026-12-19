@@ -295,9 +295,13 @@ void main() {
       onExport: (value) => exported = value,
     )));
     final emailOption=find.text('البريد الإلكتروني');
-    await tester.ensureVisible(emailOption);
+    final emailCanvasNode=find.ancestor(
+      of:emailOption,
+      matching:find.byType(GestureDetector),
+    ).first;
+    await tester.ensureVisible(emailCanvasNode);
     await tester.pumpAndSettle();
-    await tester.tap(emailOption);
+    await tester.tap(emailCanvasNode);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('visual_event_add_block')));
     await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
@@ -1794,10 +1798,10 @@ void main() {
 
     await tester.tap(find.text('مرحباً بك 👋').first);
     await tester.pumpAndSettle();
-    final textSourceOption=find.text('مصدر النص');
-    await tester.ensureVisible(textSourceOption);
+    final textSourceDropdown=find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(textSourceDropdown);
     await tester.pumpAndSettle();
-    await tester.tap(textSourceOption);
+    await tester.tap(textSourceDropdown);
     await tester.pumpAndSettle();
     await tester.tap(find.text('displayName').last);
     await tester.pumpAndSettle();
