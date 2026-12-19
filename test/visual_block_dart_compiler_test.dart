@@ -243,13 +243,12 @@ void main() {
           {
             'id': 'branch',
             'type': 'ifElse',
-            'inputs': {'expression': 'counter == 2'},
-            'children': [
-              {'id': 'skip', 'type': 'continue'},
-            ],
             'inputs': {'expression': 'counter == 2', 'elseBlocks': [
               {'id': 'stop', 'type': 'break'},
             ]},
+            'children': [
+              {'id': 'skip', 'type': 'continue'},
+            ],
           },
         ],
       },
