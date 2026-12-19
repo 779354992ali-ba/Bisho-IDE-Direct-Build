@@ -1,0 +1,124 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:bisho_ide/features/visual_builder/visual_event_flow.dart';
+
+void main() {
+  group('VisualFlowStep serialization and validation', () {
+    test('round trips nested branches and bounded repeat', () {
+      final flow = VisualFlowStep.fromJson({
+        'type': 'if',
+        'variable': 'enabled',
+        'operator': 'isTrue',
+        'then': [
+          {'type': 'repeat', 'times': 3, 'then': [
+            {'type': 'set', 'variable': 'count', 'value': 2},
+          ]},
+        ],
+        'else': [
+          {'type': 'navigate', 'targetPageId': 4},
+        ],
+      });
+      expect(VisualFlowStep.fromJson(flow.toJson()).toJson(), flow.toJson());
+    });
+
+    test('rejects unknown operations and invalid repeat limits', () {
+      expect(
+        () => VisualFlowStep.fromJson({'type': 'executeCode'}),
+        throwsFormatException,
+      );
+      expect(
+        () => VisualFlowStep.fromJson({'type': 'repeat', 'times': 101}),
+        throwsFormatException,
+      );
+      expect(
+        () => VisualFlowStep.fromJson({'type': 'if', 'variable': 'x', 'operator': 'approx'}),
+        throwsFormatException,
+      );
+    });
+  });
+
+  group('VisualFlowEngine', () {
+    test('runs ordered mutations, condition branches, and navigation', () {
+      final state = <String, Object?>{'enabled': true, 'count': 1, 'title': 'Start'};
+      final navigated = <int>[];
+      const flow = [
+        VisualFlowStep(type: 'set', variable: 'title', value: 'Ready'),
+        VisualFlowStep(
+          type: 'if',
+          variable: 'enabled',
+          operator: 'isTrue',
+          thenSteps: [VisualFlowStep(type: 'toggle', variable: 'enabled')],
+          elseSteps: [VisualFlowStep(type: 'set', variable: 'count', value: 9)],
+        ),
+        VisualFlowStep(type: 'navigate', targetPageId: 2),
+      ];
+      final result = const VisualFlowEngine().execute(
+        flow, state, onNavigate: navigated.add,
+      );
+      expect(state, {'enabled': false, 'count': 1, 'title': 'Ready'});
+      expect(navigated, [2]);
+      expect(result.executedSteps, 4);
+      expect(result.truncated, isFalse);
+      expect(result.errors, isEmpty);
+    });
+
+    test('repeat runs its body exactly the bounded number of times', () {
+      final state = <String, Object?>{'count': 0};
+      final flow = VisualFlowStep(
+        type: 'repeat',
+        times: 4,
+        thenSteps: [
+          VisualFlowStep(type: 'set', variable: 'count', value: 1),
+          VisualFlowStep(type: 'toggle', variable: 'flag'),
+        ],
+      );
+      state['flag'] = false;
+      final result = const VisualFlowEngine().execute([flow], state);
+      expect(state['count'], 1);
+      expect(state['flag'], false);
+      expect(result.executedSteps, 9);
+    });
+
+    test('enforces execution budget and reports invalid state mutations', () {
+      final state = <String, Object?>{'count': 0, 'flag': false};
+      final repeat = VisualFlowStep(
+        type: 'repeat',
+        times: 100,
+        thenSteps: [
+          VisualFlowStep(type: 'toggle', variable: 'flag'),
+          VisualFlowStep(type: 'set', variable: 'missing', value: 1),
+        ],
+      );
+      final result = const VisualFlowEngine().execute(
+        [repeat], state, maxExecutedSteps: 5,
+      );
+      expect(result.truncated, isTrue);
+      expect(result.executedSteps, 5);
+      expect(result.errors, contains('Unknown variable: missing'));
+    });
+
+    test('evaluates numeric comparisons and sends false branch', () {
+      final state = <String, Object?>{'score': 4, 'passed': false};
+      const flow = [
+        VisualFlowStep(
+          type: 'if',
+          variable: 'score',
+          operator: 'greaterThan',
+          expected: 3,
+          thenSteps: [VisualFlowStep(type: 'set', variable: 'passed', value: true)],
+        ),
+      ];
+      const VisualFlowEngine().execute(flow, state);
+      expect(state['passed'], isTrue);
+    });
+
+    test('rejects type mismatches without corrupting state', () {
+      final state = <String, Object?>{'count': 3, 'flag': false};
+      final result = const VisualFlowEngine().execute([
+        VisualFlowStep(type: 'set', variable: 'count', value: 'wrong'),
+        VisualFlowStep(type: 'toggle', variable: 'count'),
+      ], state);
+      expect(state, {'count': 3, 'flag': false});
+      expect(result.errors, hasLength(2));
+    });
+  });
+}
