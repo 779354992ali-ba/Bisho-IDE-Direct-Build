@@ -370,6 +370,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         final selectedType=selectedVariable==null?null:variables[selectedVariable]?.type;
         Object? parseValue(String raw){final trimmed=raw.trim();if(selectedType==VisualVariableType.string)return raw;if(selectedType==VisualVariableType.integer)return int.tryParse(trimmed);if(selectedType==VisualVariableType.boolean){if(trimmed.toLowerCase()=='true')return true;if(trimmed.toLowerCase()=='false')return false;return null;}if(trimmed=='true')return true;if(trimmed=='false')return false;return num.tryParse(trimmed)??raw;}
         try{
+          if(type=='forEach'&&selectedType!=VisualVariableType.string){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('مصدر ForEach يجب أن يكون متغيراً نصياً يحتوي عناصر مفصولة بفواصل.')));return;}
           if(type=='toggle'&&selectedType!=VisualVariableType.boolean){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اختر متغيراً من النوع boolean.')));return;}
           if((type=='if'||type=='while')&&(operator=='greaterThan'||operator=='lessThan')&&selectedType!=VisualVariableType.integer){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('المقارنة العددية تتطلب متغيراً من النوع integer.')));return;}
           final parsedValue=type=='set'?parseValue(valueText):null;
