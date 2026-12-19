@@ -627,11 +627,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:540,maxHeight:620),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         const Text('أنشئ طلب REST واربط قيمة من استجابة JSON بمتغير. شغّل الإجراء من محرر الأحداث بإضافة asyncAction يحمل اسم الإجراء نفسه.'),
         DropdownButtonFormField<String>(value:method,decoration:const InputDecoration(labelText:'طريقة HTTP'),items:[for(final item in VisualApiBinding.methods)DropdownMenuItem(value:item,child:Text(item))],onChanged:(value)=>setDialogState(()=>method=value??method)),
-        TextField(controller:name,decoration:const InputDecoration(labelText:'اسم الإجراء',hintText:'loadProfile')),
-        TextField(controller:url,keyboardType:TextInputType.url,decoration:const InputDecoration(labelText:'رابط API')),
-        TextField(controller:headers,maxLines:2,decoration:const InputDecoration(labelText:'Headers بصيغة JSON')),
-        TextField(controller:body,maxLines:3,decoration:const InputDecoration(labelText:'Body بصيغة JSON (اختياري)')),
-        TextField(controller:path,decoration:const InputDecoration(labelText:'مسار JSON',hintText:r'$.data.user.name')),
+        TextField(key:const ValueKey('visual_api_name'),controller:name,decoration:const InputDecoration(labelText:'اسم الإجراء',hintText:'loadProfile')),
+        TextField(key:const ValueKey('visual_api_url'),controller:url,keyboardType:TextInputType.url,decoration:const InputDecoration(labelText:'رابط API')),
+        TextField(key:const ValueKey('visual_api_headers'),controller:headers,maxLines:2,decoration:const InputDecoration(labelText:'Headers بصيغة JSON')),
+        TextField(key:const ValueKey('visual_api_body'),controller:body,maxLines:3,decoration:const InputDecoration(labelText:'Body بصيغة JSON (اختياري)')),
+        TextField(key:const ValueKey('visual_api_response_path'),controller:path,decoration:const InputDecoration(labelText:'مسار JSON',hintText:r'$.data.user.name')),
         DropdownButtonFormField<String>(value:targetVariable,decoration:const InputDecoration(labelText:'المتغير المستهدف'),items:[for(final item in variables.values)DropdownMenuItem(value:item.name,child:Text('${item.name} · ${item.type.name}'))],onChanged:(value)=>setDialogState(()=>targetVariable=value)),
         if(variables.values.isEmpty)const Text('أنشئ متغيراً أولاً من إدارة المتغيرات.'),
         if(errorText!=null)Text(errorText!,style:const TextStyle(color:Colors.orangeAccent)),
@@ -641,7 +641,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           IconButton(tooltip:'حذف ${item.name}',onPressed:(){_snapshot();setState(()=>apiBindings.removeWhere((entry)=>entry.name==item.name));setDialogState((){});},icon:const Icon(Icons.delete_outline)),
         ])),
       ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق')),FilledButton(onPressed:variables.values.isEmpty?null:(){
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق')),FilledButton(key:const ValueKey('visual_api_binding_save'),onPressed:variables.values.isEmpty?null:(){
         try{
           final decoded=jsonDecode(headers.text);
           if(decoded is! Map||decoded.keys.any((key)=>key is! String)||decoded.values.any((value)=>value is! String))throw const FormatException('Headers يجب أن تكون كائن JSON من نصوص.');
