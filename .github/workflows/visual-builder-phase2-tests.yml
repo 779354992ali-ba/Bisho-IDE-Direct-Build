@@ -3,7 +3,7 @@ name: Visual Builder Phase 2 Tests
 on:
   push:
     branches:
-      - feat/visual-builder-phase2-components
+      - feat/visual-builder-phase2-clean
     paths:
       - 'lib/features/visual_builder/**'
       - 'test/visual_builder_catalog_templates_test.dart'
