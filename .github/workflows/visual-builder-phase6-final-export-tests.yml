@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feat/visual-builder-phase6-final-export
+      - integration/visual-designer-phases-2-6
   workflow_dispatch:
 
 permissions:
