@@ -117,6 +117,22 @@ void main() {
 
 
 
+
+  test('updates local values without leaking them into application state', () {
+    final state = <String, Object?>{'result': false};
+    final result = const VisualFlowEngine().execute([
+      VisualFlowStep(type: 'let', variable: 'temporary', value: 1),
+      VisualFlowStep(type: 'set', variable: 'temporary', value: 8),
+      VisualFlowStep(
+        type: 'if',
+        condition: VisualFlowCondition(operator: 'equals', variable: 'temporary', expected: 8),
+        thenSteps: [VisualFlowStep(type: 'set', variable: 'result', value: true)],
+      ),
+    ], state);
+    expect(state, {'result': true});
+    expect(result.errors, isEmpty);
+  });
+
   test('iterates comma-separated string collections with scoped item values', () {
     final state = <String, Object?>{'names': 'red, green, blue', 'matched': false};
     final result = const VisualFlowEngine().execute([
