@@ -141,7 +141,9 @@ Object? _coerce(VisualVariableType type, Object? value) {
     VisualVariableType.integer => value is int
         ? value
         : value is num
-            ? value.toInt()
+            ? value == value.toInt()
+                ? value.toInt()
+                : null
             : int.tryParse(value.toString().trim()),
     VisualVariableType.boolean => value is bool
         ? value
