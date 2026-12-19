@@ -34,6 +34,11 @@ class VisualFlowStep {
     this.elseSteps = const [],
     this.times = 1,
     this.targetPageId,
+    this.start = 0,
+    this.end = 0,
+    this.increment = 1,
+    this.source,
+    this.itemVariable,
   });
 
   final String type;
@@ -46,9 +51,11 @@ class VisualFlowStep {
   final List<VisualFlowStep> elseSteps;
   final int times;
   final int? targetPageId;
+  final int start, end, increment;
+  final String? source, itemVariable;
 
   static const supportedTypes = <String>{
-    'set', 'toggle', 'if', 'repeat', 'navigate',
+    'set', 'toggle', 'if', 'repeat', 'navigate', 'let', 'for', 'while', 'forEach',
   };
   static const supportedOperators = <String>{
     'equals', 'notEquals', 'greaterThan', 'lessThan', 'isTrue', 'isFalse',
@@ -65,6 +72,11 @@ class VisualFlowStep {
     if (elseSteps.isNotEmpty) 'else': elseSteps.map((step) => step.toJson()).toList(),
     if (type == 'repeat') 'times': times,
     if (targetPageId != null) 'targetPageId': targetPageId,
+    if (type == 'for') 'start': start,
+    if (type == 'for') 'end': end,
+    if (type == 'for') 'increment': increment,
+    if (source != null) 'source': source,
+    if (itemVariable != null) 'itemVariable': itemVariable,
   };
 
   factory VisualFlowStep.fromJson(Map<String, dynamic> json) {
@@ -95,10 +107,13 @@ class VisualFlowStep {
       throw FormatException('Repeat count must be between 1 and 100');
     }
     final target = (json['targetPageId'] as num?)?.toInt();
+    final increment = (json['increment'] as num?)?.toInt() ?? 1;
+    if (type == 'for' && increment == 0) throw const FormatException('For increment cannot be zero');
+    if (type == 'forEach' && ((json['source']?.toString().trim().isEmpty ?? true) || (json['itemVariable']?.toString().trim().isEmpty ?? true))) throw const FormatException('ForEach requires a list source and item variable');
     if (type == 'navigate' && (target == null || target < 1)) {
       throw const FormatException('Navigation requires a valid page id');
     }
-    if ((type == 'set' || type == 'toggle') &&
+    if ((type == 'set' || type == 'toggle' || type == 'let') &&
         (json['variable']?.toString().trim().isEmpty ?? true)) {
       throw const FormatException('Variable name is required');
     }
@@ -117,6 +132,11 @@ class VisualFlowStep {
       elseSteps: readSteps('else'),
       times: times,
       targetPageId: target,
+      start: (json['start'] as num?)?.toInt() ?? 0,
+      end: (json['end'] as num?)?.toInt() ?? 0,
+      increment: increment,
+      source: json['source']?.toString(),
+      itemVariable: json['itemVariable']?.toString(),
     );
   }
 }
@@ -144,6 +164,7 @@ class VisualFlowEngine {
     var executed = 0;
     var truncated = false;
     final errors = <String>[];
+    final locals = <String, Object?>{};
 
     bool evaluate(VisualFlowCondition condition) {
       if(condition.operator=='and'){
@@ -154,8 +175,8 @@ class VisualFlowEngine {
       }
       if(condition.operator=='not')return !evaluate(condition.conditions.single);
       final key=condition.variable!;
-      if(!state.containsKey(key)){errors.add('Unknown variable: $key');return false;}
-      final actual=state[key],expected=condition.expected;
+      if(!locals.containsKey(key)&&!state.containsKey(key)){errors.add('Unknown variable: $key');return false;}
+      final actual=locals.containsKey(key)?locals[key]:state[key],expected=condition.expected;
       switch(condition.operator){
         case 'equals':return actual==expected;
         case 'notEquals':return actual!=expected;
@@ -207,25 +228,19 @@ class VisualFlowEngine {
         executed++;
         switch (step.type) {
           case 'set':
+          case 'let':
             final key = step.variable!;
-            if (!state.containsKey(key)) {
-              errors.add('Unknown variable: $key');
-            } else {
-              final current = state[key];
-              final next = step.value;
-              if ((current is bool && next is bool) ||
-                  (current is int && next is int) ||
-                  (current is String && next is String)) {
-                state[key] = next;
-              } else {
-                errors.add('Value type does not match variable: $key');
-              }
-            }
+            final target = step.type == 'let' ? locals : state;
+            if (step.type == 'let' && target.containsKey(key)) { errors.add('Local variable already exists: $key'); break; }
+            if (step.type == 'set' && !target.containsKey(key)) { errors.add('Unknown variable: $key'); break; }
+            final current = target[key];
+            if (step.type == 'let' || (current is bool && step.value is bool) || (current is int && step.value is int) || (current is String && step.value is String)) { target[key] = step.value; } else { errors.add('Value type does not match variable: $key'); }
             break;
           case 'toggle':
             final key = step.variable!;
-            if (state[key] is bool) {
-              state[key] = !(state[key] as bool);
+            final target = locals.containsKey(key) ? locals : state;
+            if (target[key] is bool) {
+              target[key] = !(target[key] as bool);
             } else {
               errors.add('Toggle requires a boolean variable: $key');
             }
@@ -235,9 +250,31 @@ class VisualFlowEngine {
                 ? step.thenSteps : step.elseSteps, depth + 1);
             break;
           case 'repeat':
-            for (var i = 0; i < step.times.clamp(1, 100) && !truncated; i++) {
-              run(step.thenSteps, depth + 1);
+            for (var i = 0; i < step.times.clamp(1, 100) && !truncated; i++) { run(step.thenSteps, depth + 1); }
+            break;
+          case 'for':
+            final key=step.variable ?? 'index', had=locals.containsKey(step.variable), previous=locals[key];
+            var value=step.start, iterations=0;
+            while((step.increment>0?value<step.end:value>step.end)&&iterations<100&&!truncated){
+              locals[key]=value;run(step.thenSteps,depth+1);value+=step.increment;iterations++;
             }
+            if(had)locals[key]=previous;else locals.remove(key);
+            if(iterations==100)errors.add('For loop reached iteration limit');
+            break;
+          case 'while':
+            var iterations=0;
+            while(iterations<100&&!truncated&&evaluate(step.condition ?? VisualFlowCondition(operator:step.operator,variable:step.variable,expected:step.expected))){
+              run(step.thenSteps,depth+1);iterations++;
+            }
+            if(iterations==100)errors.add('While loop reached iteration limit');
+            break;
+          case 'forEach':
+            final source=state[step.source];
+            if(source is! List){errors.add('ForEach source must be a list: ${step.source}');break;}
+            final key=step.itemVariable!,had=locals.containsKey(key),previous=locals[key];
+            for(final item in source.take(100)){if(truncated)break;locals[key]=item;run(step.thenSteps,depth+1);}
+            if(had)locals[key]=previous;else locals.remove(key);
+            if(source.length>100)errors.add('ForEach reached iteration limit');
             break;
           case 'navigate':
             onNavigate?.call(step.targetPageId!);
