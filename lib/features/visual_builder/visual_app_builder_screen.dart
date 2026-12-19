@@ -1546,10 +1546,6 @@ class MainActivity : ComponentActivity() {
     setState((){for(final node in group){node.alignment=alignment;}});
   }
 
-  void _normalizeSelectedSpacing(){
-    _distributeSelectedVertically();
-  }
-
   void _distributeSelectedVertically(){
     final group=_selectedGroup;
     if(group.length<2)return;
