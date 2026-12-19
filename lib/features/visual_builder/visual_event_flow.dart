@@ -163,6 +163,7 @@ class VisualFlowEngine {
                 errors.add('Value type does not match variable: $key');
               }
             }
+            break;
           case 'toggle':
             final key = step.variable!;
             if (state[key] is bool) {
@@ -170,15 +171,19 @@ class VisualFlowEngine {
             } else {
               errors.add('Toggle requires a boolean variable: $key');
             }
+            break;
           case 'if':
             run(matches(state[step.variable], step)
                 ? step.thenSteps : step.elseSteps, depth + 1);
+            break;
           case 'repeat':
             for (var i = 0; i < step.times.clamp(1, 100) && !truncated; i++) {
               run(step.thenSteps, depth + 1);
             }
+            break;
           case 'navigate':
             onNavigate?.call(step.targetPageId!);
+            break;
         }
         if (truncated) return;
       }
