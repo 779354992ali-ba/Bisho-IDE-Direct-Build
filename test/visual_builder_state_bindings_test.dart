@@ -143,7 +143,7 @@ void main() {
     await tester.tap(find.text('counter · integer').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('visual_binding_action_value')), '8');
-    await tester.tap(find.text('زر جديد').last);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_canvas_node_5')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إدارة متغيرات التطبيق'));
     await tester.pumpAndSettle();
