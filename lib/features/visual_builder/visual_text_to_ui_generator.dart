@@ -18,12 +18,11 @@ class VisualTextToUiResult {
   final List<VisualTextElement> elements;
   final List<String> warnings;
   final String? error;
-
   bool get isValid => error == null && elements.isNotEmpty;
 }
 
-/// Deterministic, offline Arabic/English prompt interpreter. It creates only
-/// component kinds supported by the visual component catalog.
+/// Offline Arabic/English prompt interpreter. It produces editable nodes only
+/// from the real component catalog and reports unsupported or unclear intent.
 class VisualTextToUiGenerator {
   const VisualTextToUiGenerator();
 
@@ -39,9 +38,7 @@ class VisualTextToUiGenerator {
 
     final text = source.toLowerCase();
     final title = _titleFor(text);
-    final elements = <VisualTextElement>[
-      VisualTextElement('heading', title),
-    ];
+    final elements = <VisualTextElement>[VisualTextElement('heading', title)];
     final warnings = <String>[];
 
     void add(String kind, String label) {
@@ -65,14 +62,20 @@ class VisualTextToUiGenerator {
     final image = _has(text, const ['image', 'photo', 'banner', 'صورة', 'صور', 'شعار']);
     final card = _has(text, const ['card', 'cards', 'بطاقة', 'بطاقات']);
     final nav = _has(text, const ['navigation', 'bottom bar', 'tabs', 'تنقل', 'شريط سفلي', 'تبويبات']);
+    final about = _has(text, const ['about', 'company', 'services', 'landing', 'صفحة', 'تعريفية', 'خدمات', 'شركة', 'موقع']);
+    final unsupported = RegExp(r'\\b(video|map|chart|calendar)\\b|فيديو|خريطة|مخطط|تقويم')
+        .allMatches(text)
+        .map((match) => match.group(0)!)
+        .toSet();
 
     if (login) {
       add('text', 'أدخل بياناتك للمتابعة');
-      add('input', 'البريد الإلكتروني');
+      if (_has(text, const ['name', 'الاسم'])) add('input', 'الاسم');
+      add('input', _has(text, const ['phone', 'mobile', 'الهاتف', 'الجوال']) ? 'رقم الهاتف' : 'البريد الإلكتروني');
       add('input', 'كلمة المرور');
-      add('checkbox', 'تذكرني');
-      add('button', 'تسجيل الدخول');
-      add('text', 'ليس لديك حساب؟ إنشاء حساب');
+      if (_has(text, const ['remember', 'تذكرني'])) add('checkbox', 'تذكرني');
+      add('button', _has(text, const ['register', 'sign up', 'إنشاء حساب', 'حساب جديد']) ? 'إنشاء حساب' : 'تسجيل الدخول');
+      if (_has(text, const ['forgot', 'نسيت'])) add('text', 'نسيت كلمة المرور؟');
     } else if (shop) {
       add('search', 'ابحث عن المنتجات');
       add('nav', 'الرئيسية|الأقسام|السلة|حسابي');
@@ -95,14 +98,13 @@ class VisualTextToUiGenerator {
       add('list_tile', 'الإعدادات');
       add('outlined_button', 'تسجيل الخروج');
     } else if (form) {
-      add('input', 'الاسم');
-      add('input', 'البريد الإلكتروني');
+      if (_has(text, const ['name', 'الاسم'])) add('input', 'الاسم');
+      if (_has(text, const ['email', 'البريد'])) add('input', 'البريد الإلكتروني');
+      if (_has(text, const ['phone', 'الهاتف', 'الجوال'])) add('input', 'رقم الهاتف');
       add('text_area', 'اكتب رسالتك هنا');
-      add('button', 'إرسال');
-    } else {
-      // Generic page: preserve intent keywords while producing an editable,
-      // useful starting structure rather than a fixed template.
-      final cleaned = source.replaceAll(RegExp(r'\s+'), ' ');
+      add('button', _has(text, const ['send', 'إرسال']) ? 'إرسال' : 'حفظ');
+    } else if (about || search || list || button || image || card || nav) {
+      final cleaned = source.replaceAll(RegExp(r'\\s+'), ' ');
       add('text', cleaned.length > 100 ? '${cleaned.substring(0, 100)}…' : cleaned);
       if (search) add('search', 'ابحث هنا');
       if (image) add('image', 'الصورة الرئيسية');
@@ -117,34 +119,32 @@ class VisualTextToUiGenerator {
         add('text_area', 'التفاصيل');
       }
       if (button) add('button', 'متابعة');
-      if (elements.length == 2) {
+      if (nav) add('nav', 'الرئيسية|استكشاف|حسابي');
+      if (elements.length == 2 && unsupported.isEmpty) {
         add('button', 'ابدأ الآن');
         warnings.add('الوصف عام؛ أُنشئت نقطة بداية قابلة للتعديل. أضف نوع الصفحة والعناصر المطلوبة لمزيد من الدقة.');
       }
+    } else if (unsupported.isNotEmpty) {
+      add('text', 'هذا القسم يحتاج مكونات إضافية');
+      warnings.add('تم إنشاء هيكل أولي، لكن العناصر التالية غير مدعومة حالياً: ${unsupported.join('، ')}.');
+    } else {
+      return VisualTextToUiResult(
+        title: title,
+        elements: const <VisualTextElement>[],
+        error: 'الوصف غير واضح بما يكفي لإنشاء واجهة. اذكر نوع الصفحة أو مكوناً مثل: تسجيل دخول، متجر، قائمة، بحث، نموذج أو لوحة تحكم.',
+      );
     }
 
-    if (search && !elements.any((item) => item.kind == 'search')) {
-      add('search', 'ابحث هنا');
-    }
+    if (search && !elements.any((item) => item.kind == 'search')) add('search', 'ابحث هنا');
     if (list && !elements.any((item) => item.kind == 'list_tile')) {
       add('list_tile', 'العنصر الأول');
       add('list_tile', 'العنصر الثاني');
     }
-    if (button && !elements.any((item) => item.kind == 'button')) {
-      add('button', 'متابعة');
-    }
-    if (nav && !elements.any((item) => item.kind == 'nav')) {
-      add('nav', 'الرئيسية|استكشاف|حسابي');
-    }
-    if (image && !elements.any((item) => item.kind == 'image')) {
-      add('image', 'الصورة الرئيسية');
-    }
+    if (button && !elements.any((item) => item.kind == 'button')) add('button', 'متابعة');
+    if (nav && !elements.any((item) => item.kind == 'nav')) add('nav', 'الرئيسية|استكشاف|حسابي');
+    if (image && !elements.any((item) => item.kind == 'image')) add('image', 'الصورة الرئيسية');
 
-    final unsupported = RegExp(r'\b(video|map|chart|calendar)\b|فيديو|خريطة|مخطط|تقويم')
-        .allMatches(text)
-        .map((match) => match.group(0)!)
-        .toSet();
-    if (unsupported.isNotEmpty) {
+    if (unsupported.isNotEmpty && !warnings.any((warning) => warning.contains('غير مدعومة'))) {
       warnings.add('بعض العناصر المذكورة تحتاج مكونات غير متاحة حالياً: ${unsupported.join('، ')}.');
     }
 
