@@ -123,6 +123,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مرحبا'), findsOneWidget);
 
+    await tester.tap(find.text('مربع اختيار').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_binding_action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('showTitle · boolean').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تفعيل الخيار').last);
+    await tester.pumpAndSettle();
+    expect(find.text('مرحبا'), findsNothing);
+    await tester.tap(find.text('تفعيل الخيار').last);
+    await tester.pumpAndSettle();
+    expect(find.text('مرحبا'), findsOneWidget);
+
     await tester.tap(find.text('زر ممتلئ').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_binding_action')));
@@ -159,6 +172,8 @@ void main() {
     expect(exported!.source, contains('final Map<String, dynamic> visualState'));
     expect(exported!.source, contains("visualState['headline'].toString()"));
     expect(exported!.source, contains("visualState['showTitle'] == true"));
+    expect(exported!.source, contains("CheckboxListTile(value: visualState['showTitle'] as bool"));
+    expect(exported!.source, contains("visualState['showTitle'] = next ?? false;"));
     expect(exported!.source, contains("visualState['counter'] = 8;"));
     expect(exported!.source, contains('extends StatefulWidget'));
     expect(exported!.source, contains('setState(()'));
