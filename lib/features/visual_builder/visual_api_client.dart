@@ -182,7 +182,7 @@ class VisualApiClient {
     return '''
 const VISUAL_API_BINDINGS = ${jsonEncode(config)};
 function visualApiPath(source, path) {
-  const parts = path.trim().replace(/^\\$\\.?/, '').replace(/\\[(\\d+)\\]/g, '.$1').split('.').filter(Boolean);
+  const parts = path.trim().replace(/^\\\$\\.?/, '').replace(/\\[(\\d+)\\]/g, '.$1').split('.').filter(Boolean);
   return parts.reduce((value, key) => value == null ? undefined : value[key], source);
 }
 export async function runVisualApi(actionName, state = {}) {
@@ -262,7 +262,7 @@ export async function runVisualApi(actionName, state = {}) {
     out.writeln('    }');
     out.writeln('  }');
     out.writeln('  private static func readPath(_ root: Any, _ path: String) -> Any? {');
-    out.writeln('    let normalized = path.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "$.", with: "").replacingOccurrences(of: "$", with: "")');
+    out.writeln('    let normalized = path.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\$.", with: "").replacingOccurrences(of: "\$", with: "")');
     out.writeln('    let parts = normalized.replacingOccurrences(of: "[", with: ".").replacingOccurrences(of: "]", with: "").split(separator: ".").map(String.init)');
     out.writeln('    return parts.reduce(Optional<Any>.some(root)) { current, key in guard let current else { return nil }; if let object = current as? [String: Any] { return object[key] }; if let array = current as? [Any], let index = Int(key), array.indices.contains(index) { return array[index] }; return nil }');
     out.writeln('  }');
@@ -311,7 +311,7 @@ export async function runVisualApi(actionName, state = {}) {
     out.writeln('      val responseText = bytes.toString(Charsets.UTF_8)');
     out.writeln('      check(status in 200..299) { "HTTP \$status: \${responseText.take(240)}" }');
     out.writeln('      var value: Any? = JSONObject(responseText)');
-    out.writeln('      val path = config.path.trim().removePrefix("$.").removePrefix("\\$").replace("[", ".").replace("]", "").split(".").filter { it.isNotEmpty() }');
+    out.writeln('      val path = config.path.trim().removePrefix("\$.").removePrefix("\\\$").replace("[", ".").replace("]", "").split(".").filter { it.isNotEmpty() }');
     out.writeln('      for (part in path) { value = when (val current = value) { is JSONObject -> current.opt(part).takeUnless { it == JSONObject.NULL }; is JSONArray -> current.opt(part.toIntOrNull() ?: -1).takeUnless { it == JSONObject.NULL }; else -> null } }');
     out.writeln('      require(value != null) { "Missing JSON path: \${config.path}" }');
     out.writeln('      state[config.target] = when (config.type) { "integer" -> (value as? Number)?.toInt() ?: value.toString().toInt(); "boolean" -> value as? Boolean ?: value.toString().toBooleanStrict(); else -> if (value is String) value else value.toString() }');
