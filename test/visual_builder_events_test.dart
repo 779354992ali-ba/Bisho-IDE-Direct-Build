@@ -2178,4 +2178,36 @@ void main() {
     expect(tester.takeException(),isNull);
   });;
 
+  testWidgets('HTTP API event configures POST body and exports dependency and response binding', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester,onExport:(value)=>exported=value);
+
+    await tester.tap(find.byKey(const ValueKey('visual_event_add_block')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('طلب API HTTP'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last,'https://api.example.com/products');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('POST'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last,'apiResponse');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last,'{"name":"Bisho"}');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported,isNotNull);
+    expect(exported!.source,contains("import 'package:http/http.dart' as http;"));
+    expect(exported!.source,contains('http.post(_visualApiUri'));
+    expect(exported!.source,contains('this.apiResponse = _visualApiResponse.body;'));
+    expect(exported!.source,contains('api.example.com/products'));
+    expect(exported!.files['pubspec.yaml'],contains('http: ^1.2.2'));
+    expect(tester.takeException(),isNull);
+  });
+
+
 }
