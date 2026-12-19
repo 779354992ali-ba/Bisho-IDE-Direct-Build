@@ -1632,7 +1632,7 @@ class MainActivity : ComponentActivity() {
       for(final variable in savedVariables.values){if(!variables.contains(variable.name))variables.add(variable.name,variable.type,initialValue:variable.value);}
       for(final old in saved){
         final n=old.copy();
-        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,checked:n.checked,value:n.value)..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
+        nodes.add(_Node(nextId++,n.kind,n.text,color:n.color,background:n.background,size:n.size,padding:n.padding,radius:n.radius,height:n.height,width:n.width,spacing:n.spacing,alignment:n.alignment,fontFamily:n.fontFamily,checked:n.checked,value:n.value,textBinding:n.textBinding,visibilityBinding:n.visibilityBinding,actionVariable:n.actionVariable,actionValue:n.actionValue)..actionTargetPageId=(n.actionTargetPageId!=null&&pages.any((page)=>page.id==n.actionTargetPageId)?n.actionTargetPageId:null));
       }
       selectedId=nodes.isEmpty?null:nodes.last.id;
       selectedIds.clear();
@@ -1699,6 +1699,7 @@ class MainActivity : ComponentActivity() {
           padding:node.padding,radius:node.radius,height:node.height,
           width:node.width,spacing:node.spacing,alignment:node.alignment,
           fontFamily:node.fontFamily,checked:node.checked,value:node.value,
+          textBinding:node.textBinding,visibilityBinding:node.visibilityBinding,actionVariable:node.actionVariable,actionValue:node.actionValue,
         )));
       selectedId=nodes.first.id;
       selectedIds.clear();
