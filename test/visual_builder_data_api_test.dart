@@ -241,9 +241,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('visual_api_response_path')), r'$.data.user.name');
     await tester.tap(find.byKey(const ValueKey('visual_api_binding_save')));
     await tester.pumpAndSettle();
-    expect(find.text('إغلاق'), findsOneWidget);
-    await tester.tap(find.text('إغلاق'));
-    await tester.pumpAndSettle();
+    expect(find.text('ربط البيانات وواجهات API'), findsNothing);
 
     await tester.tap(find.byTooltip('حفظ التصميم'));
     await tester.pumpAndSettle();
