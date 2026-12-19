@@ -69,6 +69,7 @@ void main() {
         bundle: testBundle,
         child: MaterialApp(
         home: VisualAppBuilderScreen(
+          key: ValueKey('phase6-export-target-$target'),
           initialTarget: target,
           initialTemplateKey: 'app_store',
           exportOnInit: false,
