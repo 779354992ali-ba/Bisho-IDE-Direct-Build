@@ -10,6 +10,7 @@ void main() {
       final store = VisualVariableStore();
       expect(store.add('title', VisualVariableType.string), isTrue);
       expect(store.add('count', VisualVariableType.integer), isTrue);
+      expect(store.add('fraction', VisualVariableType.integer, initialValue: 1.5), isFalse);
       expect(store.add('enabled', VisualVariableType.boolean), isTrue);
       expect(store['title']?.value, '');
       expect(store['count']?.value, 0);
@@ -32,6 +33,7 @@ void main() {
       expect(store.setValue('count', '42'), isTrue);
       expect(store['count']?.value, 42);
       expect(store.setValue('count', 'not-a-number'), isFalse);
+      expect(store.setValue('count', 1.5), isFalse);
       expect(store.setValue('enabled', 'true'), isTrue);
       expect(store.booleanValue('enabled'), isTrue);
       expect(store.setValue('enabled', 'perhaps'), isFalse);
