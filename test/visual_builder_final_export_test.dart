@@ -125,7 +125,7 @@ void main() {
       }
       for (final entry in artifact.binaryFiles.entries) {
         final output = File('${fixtureRoot.path}/${entry.key}');
-        await output.parent.create(recursive: true);
+        output.parent.createSync(recursive: true);
         output.writeAsBytesSync(entry.value, flush: true);
       }
     }
