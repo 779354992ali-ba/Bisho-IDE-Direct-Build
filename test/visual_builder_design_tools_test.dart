@@ -69,6 +69,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+  testWidgets('group dimension tools match heights and restore automatic dimensions', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.byKey(const ValueKey('visual_builder_canvas_node_1')));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const ValueKey('visual_builder_canvas_node_2')));
+    await tester.pumpAndSettle();
+
+    final matchHeight = find.text('توحيد الارتفاع');
+    final resetDimensions = find.text('إعادة الأبعاد');
+    expect(matchHeight, findsOneWidget);
+    expect(resetDimensions, findsOneWidget);
+    await tester.tap(matchHeight);
+    await tester.pumpAndSettle();
+    await tester.tap(resetDimensions);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
 }
 
 void runVisualDesignGeometryTests() {
@@ -85,7 +110,7 @@ void runVisualDesignGeometryTests() {
     test('aligns rectangles to shared start, center and end edges', () {
       final rects=[Rect.fromLTWH(10,0,20,10),Rect.fromLTWH(30,20,40,10)];
       expect(VisualDesignTools.alignHorizontally(rects,alignment:'start').map((r)=>r.left),[10,10]);
-      expect(VisualDesignTools.alignHorizontally(rects,alignment:'center').map((r)=>r.center.dx),[30,30]);
+      expect(VisualDesignTools.alignHorizontally(rects,alignment:'center').map((r)=>r.center.dx),[40,40]);
       expect(VisualDesignTools.alignHorizontally(rects,alignment:'end').map((r)=>r.right),[70,70]);
     });
     test('distributes rectangles vertically with equal gaps and preserved bounds', () {
