@@ -2083,4 +2083,34 @@ void main() {
     expect(tester.takeException(),isNull);
   });
 
+
+
+  testWidgets('undo and redo restore complete component template state', (tester) async {
+    VisualBuilderExport? exported;
+    await openBuilder(tester, onExport: (value) => exported = value);
+    await tester.tap(find.byKey(const ValueKey('visual_builder_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مكوّن: بطاقة المنتج'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('اسم المنتج'), findsOneWidget);
+    expect(find.text('أضف إلى السلة'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('تراجع'));
+    await tester.pumpAndSettle();
+    expect(find.text('اسم المنتج'), findsNothing);
+    expect(find.text('أضف إلى السلة'), findsNothing);
+
+    await tester.tap(find.byTooltip('إعادة'));
+    await tester.pumpAndSettle();
+    expect(find.text('اسم المنتج'), findsOneWidget);
+    expect(find.text('أضف إلى السلة'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('توليد الكود'));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.source, contains('49.99 ر.س'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
