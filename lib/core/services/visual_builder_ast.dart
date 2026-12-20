@@ -33,16 +33,30 @@ class VisualAstBranch {
         'children': children.map((block) => block.toJson()).toList(),
       };
 
-  factory VisualAstBranch.fromJson(Map<String, Object?> json) =>
-      VisualAstBranch(
-        id: json['id'] as String,
-        condition: json['condition'] as String? ?? '',
-        children: (json['children'] as List? ?? const [])
-            .map((item) => VisualAstBlock.fromJson(
-                  Map<String, Object?>.from(item as Map),
-                ))
-            .toList(),
-      );
+  factory VisualAstBranch.fromJson(
+    Map<String, Object?> json, {
+    String? fallbackId,
+  }) {
+    final rawCondition = json['condition'];
+    final condition = rawCondition is Map
+        ? ((rawCondition['inputs'] as Map?)?['expression']?.toString() ?? '')
+        : rawCondition?.toString() ?? '';
+    final conditionBlock = rawCondition is Map
+        ? Map<String, Object?>.from(rawCondition)
+        : null;
+    final branchId = json['id']?.toString().trim().isNotEmpty == true
+        ? json['id'].toString()
+        : conditionBlock?['id']?.toString() ?? fallbackId ?? '';
+    return VisualAstBranch(
+      id: branchId,
+      condition: condition,
+      children: (json['children'] as List? ?? const [])
+          .map((item) => VisualAstBlock.fromJson(
+                Map<String, Object?>.from(item as Map),
+              ))
+          .toList(),
+    );
+  }
 }
 
 class VisualAstBlock {
@@ -80,29 +94,60 @@ class VisualAstBlock {
   factory VisualAstBlock.fromJson(Map<String, Object?> json) {
     final rawChildren = json['children'];
     final rawNext = json['next'];
+    final inputs = Map<String, Object?>.from(
+      (json['inputs'] as Map?) ?? const <String, Object?>{},
+    );
+    // Accept both the versioned AST shape and the legacy event-block shape.
+    final rawBranches = json['elseIfBranches'] ?? inputs['elseIfBranches'];
+    final branches = rawBranches is List
+        ? rawBranches.asMap().entries.map((entry) =>
+            VisualAstBranch.fromJson(
+              Map<String, Object?>.from(entry.value as Map),
+              fallbackId: '${json['id']}-else-if-${entry.key}',
+            )).toList()
+        : <VisualAstBranch>[];
     return VisualAstBlock(
       id: json['id'] as String,
       type: VisualAstBlockType.values.byName(json['type'] as String),
       value: json['value'],
-      inputs: Map<String, Object?>.from(
-        (json['inputs'] as Map?) ?? const <String, Object?>{},
-      ),
+      inputs: inputs,
       children: (rawChildren as List? ?? const [])
           .map((item) => VisualAstBlock.fromJson(
                 Map<String, Object?>.from(item as Map),
               ))
           .toList(),
-      elseIfBranches: (json['elseIfBranches'] as List? ?? const [])
-          .map((item) => VisualAstBranch.fromJson(
-                Map<String, Object?>.from(item as Map),
-              ))
-          .toList(),
+      elseIfBranches: branches,
       next: rawNext == null
           ? null
           : VisualAstBlock.fromJson(
               Map<String, Object?>.from(rawNext as Map),
             ),
     );
+  }
+
+  /// Converts this block back to the legacy event JSON consumed by the editor
+  /// and Dart compiler while keeping the AST's normalized branch representation.
+  Map<String, Object?> toLegacyJson() {
+    final legacyInputs = Map<String, Object?>.from(inputs);
+    if (elseIfBranches.isNotEmpty) {
+      legacyInputs['elseIfBranches'] = elseIfBranches.map((branch) => {
+        'id': branch.id,
+        'condition': {
+          'id': branch.id,
+          'type': 'condition',
+          'inputs': {'expression': branch.condition},
+        },
+        'children': branch.children.map((child) => child.toLegacyJson()).toList(),
+      }).toList();
+    }
+    return {
+      'id': id,
+      'type': type.name,
+      if (value != null) 'value': value,
+      'inputs': legacyInputs,
+      'children': children.map((child) => child.toLegacyJson()).toList(),
+      if (next != null) 'next': next!.toLegacyJson(),
+    };
   }
 }
 
@@ -315,6 +360,7 @@ class VisualBuilderAst {
     final screenIds = <String>{};
     final nodeIds = <String>{};
     final blockIds = <String>{};
+    final branchIds = <String>{};
     final eventIds = <String>{};
     var initialCount = 0;
 
@@ -327,8 +373,8 @@ class VisualBuilderAst {
       }
       for (var i = 0; i < block.elseIfBranches.length; i++) {
         final branch = block.elseIfBranches[i];
-        if (branch.id.trim().isEmpty) {
-          errors.add('$path.elseIfBranches[$i]: branch id is required.');
+        if (branch.id.trim().isEmpty || !branchIds.add(branch.id)) {
+          errors.add('$path.elseIfBranches[$i]: empty or duplicate branch id "${branch.id}".');
         }
         if (branch.condition.trim().isEmpty) {
           errors.add('$path.elseIfBranches[$i]: condition is required.');
