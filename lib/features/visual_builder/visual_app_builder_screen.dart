@@ -17,6 +17,7 @@ import 'package:bisho_ide/features/visual_builder/visual_ai_prompt_generator.dar
 import 'package:bisho_ide/features/visual_builder/visual_builder_component_library.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:bisho_ide/features/visual_builder/visual_flutter_project_layout.dart';
+import 'package:bisho_ide/features/visual_builder/visual_export_preflight.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -1840,7 +1841,7 @@ class MainActivity : ComponentActivity() {
   }
 
 
-  bool _validVariableName(String value){final match=RegExp('^[A-Za-z_][A-Za-z0-9_]*').firstMatch(value);return match!=null&&match.end==value.length;}
+  bool _validVariableName(String value)=>VisualExportPreflight.isValidDartIdentifier(value);
   Future<void> _createVariable() async {
     final name=await _requestText(title:'متغير جديد',initialValue:'userName',label:'اسم المتغير',confirmLabel:'التالي');
     if(!mounted||name==null||!_validVariableName(name)||variables.any((item)=>item.name==name)){
