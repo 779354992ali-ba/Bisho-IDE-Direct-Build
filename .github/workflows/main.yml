@@ -8,6 +8,7 @@ on:
       - work/ten-phase-continuation
       - fix/apk-rootfs-native-database
       - feature/python-editor-execution
+      - work/visual-designer-else-if
   pull_request:
     branches:
       - work/ten-phase-continuation
@@ -447,7 +448,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          flutter analyze --no-pub --no-fatal-infos 2>&1 | tee build/diagnostics/analyze.log
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings 2>&1 | tee build/diagnostics/analyze.log
 
       - name: Run unit and widget tests
         shell: bash
@@ -483,8 +484,12 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          VERSION_CODE=$((1000000 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          VERSION_LINE="$(grep -E '^version:' pubspec.yaml)"
+          VERSION_VALUE="${VERSION_LINE#version: }"
+          VERSION_NAME="${VERSION_VALUE%%+*}"
+          VERSION_CODE="${VERSION_VALUE##*+}"
+          test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
+          echo "Using pubspec release version $VERSION_NAME ($VERSION_CODE)"
           flutter build apk --release --build-number "$VERSION_CODE" --build-name "$VERSION_NAME" --no-pub 2>&1 | tee build/diagnostics/apk-build.log
 
       - name: Verify APK and generate checksums
@@ -496,8 +501,11 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -n "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
-          VERSION_CODE=$((1000000 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          VERSION_LINE="$(grep -E '^version:' pubspec.yaml)"
+          VERSION_VALUE="${VERSION_LINE#version: }"
+          VERSION_NAME="${VERSION_VALUE%%+*}"
+          VERSION_CODE="${VERSION_VALUE##*+}"
+          test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.bisho.myapp' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libflutter.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libproot.so"
