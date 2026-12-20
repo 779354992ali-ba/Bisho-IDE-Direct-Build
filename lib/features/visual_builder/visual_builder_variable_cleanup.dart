@@ -58,9 +58,14 @@ class VisualBuilderVariableCleanup {
       }
 
       final cleanedInputs = _cleanNestedValue(inputs, variableName);
-      block['inputs'] = cleanedInputs is Map
+      final normalizedInputs = cleanedInputs is Map
           ? Map<String, dynamic>.from(cleanedInputs)
           : <String, dynamic>{};
+      // Preserve the persisted shape: don't introduce an empty inputs map
+      // on legacy blocks that never had inputs in the first place.
+      if (block.containsKey('inputs') || normalizedInputs.isNotEmpty) {
+        block['inputs'] = normalizedInputs;
+      }
       _cleanBlockChildren(block, variableName);
       result.add(block);
     }
