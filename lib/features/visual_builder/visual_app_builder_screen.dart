@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_event_codec.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_variable_cleanup.dart';
+import 'package:bisho_ide/features/visual_builder/visual_preview_runtime.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
@@ -160,6 +161,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _mobileDesignerPanelOpen=false;
   ValueNotifier<int>? _mobilePanelRevision;
   bool _showLayoutBounds=false;
+  bool _livePreviewMode=false;
+  final Map<String,Object?> _previewVariables=<String,Object?>{};
+  final Map<int,String> _previewTextOverrides=<int,String>{};
+  final Map<int,int> _previewColorOverrides=<int,int>{};
+  String? _previewNotice;
+  final GlobalKey _canvasSurfaceKey=GlobalKey();
+  final Map<int,GlobalKey> _nodeGuideKeys=<int,GlobalKey>{};
+  List<double> _smartGuideXs=<double>[];
+  List<double> _smartGuideYs=<double>[];
+  int? _draggingGuideNodeId;
   double _canvasZoom=1;
   Timer? _sourceSyncTimer;
   bool _sourceSyncPending=false;
@@ -2359,6 +2370,24 @@ class MainActivity : ComponentActivity() {
       ),
     );
   }
+  Future<void> _runLiveEvent(_Node node) async {
+    if(!_livePreviewMode)return;
+    try{
+      final result=VisualPreviewRuntime().execute(_visualBlocks(node,'onPressed'),initialVariables:_previewVariables);
+      if(!mounted)return;
+      setState((){_previewVariables..clear()..addAll(result.variables);_previewTextOverrides.addAll(result.textUpdates);_previewColorOverrides.addAll(result.colorUpdates);_previewNotice=result.messages.isEmpty?'تم تنفيذ ${result.steps} خطوة آمنة.':result.messages.join(' · ');});
+      final target=result.navigationTarget;if(target!=null&&pages.any((page)=>page.id==target))_openPage(target);
+    }catch(error){if(mounted)setState(()=>_previewNotice='تعذر تنفيذ المعاينة: $error');}
+  }
+  void _updateSmartGuides(Offset globalPosition){
+    final object=_canvasSurfaceKey.currentContext?.findRenderObject();if(object is! RenderBox||!object.hasSize)return;
+    final local=object.globalToLocal(globalPosition),size=object.size;final xs=<double>[],ys=<double>[];final cx=size.width/2,cy=size.height/2;
+    if((local.dx-cx).abs()<9)xs.add(cx);if((local.dy-cy).abs()<9)ys.add(cy);
+    for(final entry in _nodeGuideKeys.entries){if(entry.key==_draggingGuideNodeId)continue;final target=entry.value.currentContext?.findRenderObject();if(target is! RenderBox||!target.hasSize)continue;final origin=object.globalToLocal(target.localToGlobal(Offset.zero));final center=origin+Offset(target.size.width/2,target.size.height/2);if((local.dx-center.dx).abs()<8)xs.add(center.dx);if((local.dy-center.dy).abs()<8)ys.add(center.dy);}
+    final nextX=xs.toSet().toList()..sort(),nextY=ys.toSet().toList()..sort();if(mounted&&(nextX.toString()!=_smartGuideXs.toString()||nextY.toString()!=_smartGuideYs.toString()))setState((){_smartGuideXs=nextX;_smartGuideYs=nextY;});
+  }
+  void _clearSmartGuides(){if(mounted)setState((){_smartGuideXs=<double>[];_smartGuideYs=<double>[];_draggingGuideNodeId=null;});}
+
   Widget _previewTreeNode(_Node n,{int? index,bool root=false}){
 
     final active=n.id==selectedId||selectedIds.contains(n.id);
@@ -2410,11 +2439,11 @@ class MainActivity : ComponentActivity() {
       );
     }else{
       switch(n.kind){
-        case 'heading':content=Text(_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:c,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
-        case 'text':content=Text(_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,color:c,height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
-        case 'button':content=FilledButton(onPressed:(){if(n.actionTargetPageId!=null){_openPage(n.actionTargetPageId!);}},style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+        case 'heading':content=Text(_previewTextOverrides[n.id]??_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+        case 'text':content=Text(_previewTextOverrides[n.id]??_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,color:Color(_previewColorOverrides[n.id]??n.color),height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+        case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'image':content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
-        case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+        case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
         case 'input':content=TextField(enabled:false,decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:8),hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
         case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
@@ -2426,7 +2455,10 @@ class MainActivity : ComponentActivity() {
     if(n.assetImage!=null){final imageBytes=base64Decode(n.assetImage!.split(',').last);content=Stack(alignment:Alignment.center,children:[Positioned.fill(child:Image.memory(imageBytes,fit:BoxFit.cover)),content]);}
     return Visibility(visible:_variableVisible(n.visibilityVariable),child:Draggable<int>(
       data:n.id,
-      maxSimultaneousDrags:1,
+      maxSimultaneousDrags:_livePreviewMode?0:1,
+      onDragStarted:()=>_draggingGuideNodeId=n.id,
+      onDragUpdate:(details)=>_updateSmartGuides(details.globalPosition),
+      onDragEnd:(_)=>_clearSmartGuides(),
       feedback:Material(
         color:Colors.transparent,
         child:ConstrainedBox(
@@ -2442,12 +2474,13 @@ class MainActivity : ComponentActivity() {
       ),
       child:GestureDetector(
         key:ValueKey('visual_builder_canvas_node_${n.kind}_${n.id}'),
-        onLongPress:()=>_toggleGroupNode(n),
-        onDoubleTap:()=>_editInlineText(n),
-        onTap:()=>_selectNode(n),
+        onLongPress:_livePreviewMode?null:()=>_toggleGroupNode(n),
+        onDoubleTap:_livePreviewMode?null:()=>_editInlineText(n),
+        onTap:_livePreviewMode?null:()=>_selectNode(n),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
           if(active&&root)_canvasContextPill(n),
           Container(
+            key:_nodeGuideKeys.putIfAbsent(n.id,()=>GlobalKey()),
             margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
             padding:EdgeInsets.all(active?3:1),
             decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:active?1.5:0),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),
@@ -2489,7 +2522,8 @@ class MainActivity : ComponentActivity() {
   Widget _canvas()=>DragTarget<String>(key:const ValueKey('visual_builder_canvas_surface'),onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(children:[
     Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
       const Icon(Icons.phone_iphone,color:cyan,size:16),const SizedBox(width:6),
-      const SizedBox(width:96,child:Text('المعاينة الفورية',key:ValueKey('visual_builder_canvas_title'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
+      SizedBox(width:84,child:Text(_livePreviewMode?'وضع التشغيل':'المعاينة الفورية',key:const ValueKey('visual_builder_canvas_title'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_livePreviewMode?const Color(0xFF10B981):Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
+      IconButton(key:const ValueKey('visual_builder_live_preview_toggle'),tooltip:_livePreviewMode?'إيقاف المعاينة':'تشغيل المعاينة الحية',onPressed:()=>setState(()=>_livePreviewMode=!_livePreviewMode),icon:Icon(_livePreviewMode?Icons.edit_outlined:Icons.play_circle_fill,color:_livePreviewMode?const Color(0xFF10B981):cyan,size:18)),
       PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
       IconButton(key:const ValueKey('visual_builder_create_page'),tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
       PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
@@ -2520,10 +2554,12 @@ class MainActivity : ComponentActivity() {
         PopupMenuItem(value:'export',child:Text('معاينة الكود')),
       ]),
     ]))),
-    _canvasMicroToolbar(),
+    if(!_livePreviewMode)_canvasMicroToolbar(),
+    if(_livePreviewMode)Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),child:Row(children:[Expanded(child:Text(_previewNotice??'وضع التشغيل: الأزرار تنفذ أحداث AST وتحدّث الحالة.',style:const TextStyle(color:Color(0xFF10B981),fontSize:9),maxLines:2,overflow:TextOverflow.ellipsis)),Text('متغيرات: ${_previewVariables.length}',style:const TextStyle(color:Colors.white54,fontSize:9))])),
     Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),child:Row(children:[Expanded(child:Text(screenTitle,style:const TextStyle(color:Colors.white54,fontSize:9))),Text('${devicePreset==0?360:devicePreset==1?412:768}px',style:const TextStyle(color:cyan,fontSize:9))])),
-    Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?360.0:devicePreset==1?412.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=(box.maxHeight-(tablet?8:12)).clamp(1.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(color:Colors.white,child:Stack(children:[
+    Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?360.0:devicePreset==1?412.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=(box.maxHeight-(tablet?8:12)).clamp(1.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(key:_canvasSurfaceKey,color:Colors.white,child:Stack(children:[
       if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
+       if(_smartGuideXs.isNotEmpty||_smartGuideYs.isNotEmpty)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_SmartGuidePainter(_smartGuideXs,_smartGuideYs)))),
       Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ReorderableListView(
         padding:const EdgeInsets.fromLTRB(8,4,8,6),
         // Keep the small visual tree eagerly mounted so off-screen phone
@@ -4905,6 +4941,12 @@ class _DashedBorderPainter extends CustomPainter {
   bool shouldRepaint(covariant _DashedBorderPainter oldDelegate)=>oldDelegate.color!=color||oldDelegate.radius!=radius;
 }
 
+class _SmartGuidePainter extends CustomPainter{
+  _SmartGuidePainter(this.vertical,this.horizontal);
+  final List<double> vertical,horizontal;
+  @override void paint(Canvas canvas,Size size){final paint=Paint()..color=const Color(0xFF00A6FF)..strokeWidth=1.2;for(final x in vertical){canvas.drawLine(Offset(x,0),Offset(x,size.height),paint);}for(final y in horizontal){canvas.drawLine(Offset(0,y),Offset(size.width,y),paint);}}
+  @override bool shouldRepaint(covariant _SmartGuidePainter old)=>old.vertical.toString()!=vertical.toString()||old.horizontal.toString()!=horizontal.toString();
+}
 class _GridPainter extends CustomPainter{
   @override void paint(Canvas canvas,Size size){final p=Paint()..color=const Color(0x0F64748B)..strokeWidth=.6;for(double x=0;x<size.width;x+=18){canvas.drawLine(Offset(x,0),Offset(x,size.height),p);}for(double y=0;y<size.height;y+=18){canvas.drawLine(Offset(0,y),Offset(size.width,y),p);}}
   @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
