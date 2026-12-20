@@ -239,7 +239,7 @@ flutter:
     final dartOutput = '${dartAnalyze.stdout}\n${dartAnalyze.stderr}';
     // Dart analyze may report informational SDK deprecations on newer Flutter channels.
     // The generated project must contain no compiler errors or warnings.
-    expect(RegExp(r'^\\s*(error|warning) - ', multiLine: true).hasMatch(dartOutput), isFalse,
+    expect(RegExp(r'^\s*(error|warning) - ', multiLine: true).hasMatch(dartOutput), isFalse,
         reason: dartOutput);
     final flutterAnalyze = await Process.run('flutter', ['analyze', '--no-pub'], workingDirectory: temp.path);
     expect(flutterAnalyze.exitCode, 0, reason: '${flutterAnalyze.stdout}\n${flutterAnalyze.stderr}');
