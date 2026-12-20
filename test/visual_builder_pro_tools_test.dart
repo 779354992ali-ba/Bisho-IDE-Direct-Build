@@ -343,9 +343,38 @@ void main() {
     await tester.ensureVisible(addAction);
     await tester.tap(addAction);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
+    await tester.pumpAndSettle();
     await tester.enterText(field, 'فرع النجاح');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Else If 1'), findsOneWidget);
+
+    // Add a second, different nested action. Its edit/delete controls must
+    // target child index 1, not silently operate on the first action.
+    await tester.ensureVisible(addAction);
+    await tester.tap(addAction);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فتح رابط'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'https://example.com/elseif');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('تعديل إجراء Else If 2'), findsOneWidget);
+
+    final editSecondAction=find.byTooltip('تعديل إجراء Else If 2');
+    await tester.ensureVisible(editSecondAction);
+    await tester.tap(editSecondAction);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'https://example.com/elseif-updated');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final deleteSecondAction=find.byTooltip('حذف إجراء Else If 2');
+    await tester.ensureVisible(deleteSecondAction);
+    await tester.tap(deleteSecondAction);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('تعديل إجراء Else If 2'), findsNothing);
     expect(find.textContaining('Else If 1'), findsOneWidget);
 
     final editBranch = find.byTooltip('تحرير شرط Else If');
