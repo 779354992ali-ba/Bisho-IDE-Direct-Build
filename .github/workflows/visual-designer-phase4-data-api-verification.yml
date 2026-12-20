@@ -1,0 +1,67 @@
+name: Visual Designer Phase 4 Data Binding and Mock API Verification
+
+on:
+  push:
+    branches:
+      - work/visual-designer-phase4-data-api
+    paths:
+      - 'lib/features/visual_builder/**'
+      - 'test/visual_*'
+      - '.github/workflows/visual-designer-phase4-data-api-verification.yml'
+  pull_request:
+    branches:
+      - work/visual-designer-phase3-components
+    paths:
+      - 'lib/features/visual_builder/**'
+      - 'test/visual_*'
+      - '.github/workflows/visual-designer-phase4-data-api-verification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual-designer-phase4:
+    name: Mock API States, JSON Bindings, Async AST and Regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout phase 4 branch
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze Visual Designer phase 1–4 files
+        run: >-
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          lib/features/visual_builder/visual_app_builder_screen.dart
+          lib/features/visual_builder/visual_builder_component_library.dart
+          lib/features/visual_builder/visual_preview_runtime.dart
+          lib/features/visual_builder/visual_data_binding_runtime.dart
+          lib/features/visual_builder/visual_builder_variable_cleanup.dart
+          lib/core/services/visual_builder_ast.dart
+          test/visual_builder_phase1_event_integrity_test.dart
+          test/visual_builder_variable_cleanup_test.dart
+          test/visual_builder_phase1_widget_test.dart
+          test/visual_preview_runtime_test.dart
+          test/visual_designer_phase2_workspace_test.dart
+          test/visual_designer_phase3_component_library_test.dart
+          test/visual_designer_phase3_gallery_test.dart
+          test/visual_designer_phase4_data_api_runtime_test.dart
+          test/visual_designer_phase4_data_api_widget_test.dart
+      - name: Run complete regression and phase 4 test batch
+        run: >-
+          flutter test --no-pub
+          test/visual_builder_phase1_event_integrity_test.dart
+          test/visual_builder_variable_cleanup_test.dart
+          test/visual_builder_phase1_widget_test.dart
+          test/visual_preview_runtime_test.dart
+          test/visual_designer_phase2_workspace_test.dart
+          test/visual_designer_phase3_component_library_test.dart
+          test/visual_designer_phase3_gallery_test.dart
+          test/visual_designer_phase4_data_api_runtime_test.dart
+          test/visual_designer_phase4_data_api_widget_test.dart

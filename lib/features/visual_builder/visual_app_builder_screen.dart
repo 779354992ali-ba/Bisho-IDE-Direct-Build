@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_event_codec.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_variable_cleanup.dart';
-import 'package:bisho_ide/features/visual_builder/visual_preview_runtime.dart';
+import 'package:bisho_ide/features/visual_builder/visual_data_binding_runtime.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_component_library.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
@@ -33,7 +33,7 @@ class _Node {
   _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.marginHorizontal=0,this.alignment='stretch',this.fontFamily='Cairo',List<_Node>? children,Map<String,String>? events})
       : children=children??< _Node >[], events=events??<String,String>{};
   final int id;
-  final String kind;
+  String kind;
   String text;
   int color, background;
   double size, padding, radius, height, width, spacing, marginHorizontal;
@@ -164,6 +164,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _showLayoutBounds=false;
   bool _livePreviewMode=false;
   final Map<String,Object?> _previewVariables=<String,Object?>{};
+  final Map<String,Object?> _previewDataContext=<String,Object?>{};
+  final List<VisualMockEndpoint> _mockEndpoints=<VisualMockEndpoint>[];
+  VisualMockApiResult? _lastMockApiResult;
   final Map<int,String> _previewTextOverrides=<int,String>{};
   final Map<int,int> _previewColorOverrides=<int,int>{};
   String? _previewNotice;
@@ -217,6 +220,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   @override void initState(){
     super.initState();
+    _loadMockEndpoints();
     target=widget.initialTarget.clamp(0,5);
     nodes.addAll([_addModel('heading','مرحباً بك 👋',size:24),_addModel('text','سجّل الدخول إلى حسابك للمتابعة',color:0xFF64748B,size:13),_addModel('input','البريد الإلكتروني'),_addModel('input','كلمة المرور'),_addModel('button','ابدأ الآن',color:0xFFFFFFFF),_addModel('text','ليس لديك حساب؟ أنشئ حساباً',color:0xFF2563EB,size:11)]);
     for(final node in nodes){node.padding=6;}
@@ -325,7 +329,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       if(inputs['elseBlocks'] is List)inputs['elseBlocks']=cloneBlocks(inputs['elseBlocks']);
       clone['inputs']=inputs;
     }
-    for(final key in const ['elseBlocks','catchBlocks','successBlocks','errorBlocks']){
+    for(final key in const ['elseBlocks','catchBlocks','loadingBlocks','successBlocks','errorBlocks']){
       if(clone[key] is List)clone[key]=cloneBlocks(clone[key]);
     }
     final rawElseIf=clone['elseIf'];
@@ -582,7 +586,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       }
       final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
       for(final rawBranch in [
-        inputs['elseBlocks'], block['catchBlocks'], block['successBlocks'],
+        inputs['elseBlocks'], block['catchBlocks'], block['loadingBlocks'], block['successBlocks'],
         block['errorBlocks'],
       ]){
         final nested=(rawBranch as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
@@ -727,9 +731,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           case 'await':
             final expression=inputs['expression']?.toString().trim()??'';
             if(expression.isEmpty){diagnostics.add('كتلة Await تحتاج تعبيراً.');break;}
+            final loadingBlocks=list(block['loadingBlocks'],'Await loading blocks');
             final successBlocks=list(block['successBlocks'],'Await success blocks');
             final errorBlocks=list(block['errorBlocks'],'Await error blocks');
             if(errorBlocks.isNotEmpty){
+              visit(loadingBlocks,depth);
               output.add('try {');
               output.add('await $expression;');
               visit(successBlocks,depth);
@@ -737,6 +743,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
               visit(errorBlocks,depth);
               output.add('}');
             }else{
+              visit(loadingBlocks,depth);
               output.add('await $expression;');
               visit(successBlocks,depth);
             }
@@ -2119,7 +2126,7 @@ class MainActivity : ComponentActivity() {
       ]),
     );
   }
-  String _variableValue(String? name,String fallback){if(name!=null&&_previewVariables.containsKey(name))return _previewVariables[name]?.toString()??'';for(final item in variables){if(item.name==name)return item.value;}return fallback;}
+  String _variableValue(String? name,String fallback){if(name!=null&&_previewVariables.containsKey(name))return _previewVariables[name]?.toString()??'';for(final item in variables){if(item.name==name)return item.value;}if(fallback.contains('{{'))return const VisualDataBindingResolver().interpolate(fallback,_previewDataContext);return fallback;}
   bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
@@ -2407,12 +2414,177 @@ class MainActivity : ComponentActivity() {
     if(!_livePreviewMode)return;
     try{
       final initial=<String,Object?>{for(final variable in variables)variable.name:(variable.value=='true'?true:variable.value=='false'?false:num.tryParse(variable.value)??variable.value)}..addAll(_previewVariables);
-      final result=VisualPreviewRuntime().execute(_visualBlocks(node,'onPressed'),initialVariables:initial);
+      final endpoints=<String,VisualMockEndpoint>{for(final endpoint in _mockEndpoints)endpoint.id:endpoint};
+      final execution=await VisualMockApiAstExecutor().execute(
+        _visualBlocks(node,'onPressed'),
+        endpoints:endpoints,
+        initialVariables:initial,
+        onState:(endpointId,response){
+          if(!mounted)return;
+          setState((){
+            _lastMockApiResult=response;
+            if(response.state==VisualMockApiState.loading){
+              _previewNotice='جار تحميل بيانات '+endpointId+'...';
+            }else if(response.isSuccess){
+              if(response.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(response.data as Map));
+              _previewNotice='نجح الطلب '+response.statusCode.toString()+' · '+endpointId;
+            }else{
+              _previewNotice='خطأ '+response.statusCode.toString()+': '+(response.errorMessage??'');
+            }
+          });
+        },
+      );
       if(!mounted)return;
-      setState((){_previewVariables..clear()..addAll(result.variables);_previewTextOverrides.addAll(result.textUpdates);_previewColorOverrides.addAll(result.colorUpdates);_previewNotice=result.messages.isEmpty?'تم تنفيذ ${result.steps} خطوة آمنة.':result.messages.join(' · ');});
-      final target=result.navigationTarget;if(target!=null&&pages.any((page)=>page.id==target))_openPage(target);
-    }catch(error){if(mounted)setState(()=>_previewNotice='تعذر تنفيذ المعاينة: $error');}
+      final result=execution.runtimeResult;
+      setState((){
+        _previewVariables..clear()..addAll(result.variables);
+        _previewDataContext.addAll(result.variables);
+        _previewTextOverrides.addAll(result.textUpdates);
+        _previewColorOverrides.addAll(result.colorUpdates);
+        if(execution.apiResults.isEmpty){
+          _previewNotice=result.messages.isEmpty?'تم تنفيذ '+result.steps.toString()+' خطوة آمنة.':result.messages.join(' · ');
+        }else if(result.messages.isNotEmpty){
+          _previewNotice=result.messages.join(' · ');
+        }
+      });
+      final target=result.navigationTarget;
+      if(target!=null&&pages.any((page)=>page.id==target))_openPage(target);
+    }catch(error){if(mounted)setState(()=>_previewNotice='تعذر تنفيذ المعاينة: '+error.toString());}
   }
+  Future<void> _loadMockEndpoints() async {
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      final raw=prefs.getString('visual_builder_mock_endpoints_v1');
+      if(raw==null||raw.isEmpty)return;
+      final decoded=jsonDecode(raw);
+      if(decoded is! List)return;
+      final loaded=decoded.whereType<Map>().map((item)=>VisualMockEndpoint.fromJson(Map<String,dynamic>.from(item))).toList();
+      if(mounted)setState((){_mockEndpoints..clear()..addAll(loaded);});
+    } catch (_) {}
+  }
+
+  Future<void> _persistMockEndpoint(VisualMockEndpoint endpoint) async {
+    final prefs=await SharedPreferences.getInstance();
+    final updated=<VisualMockEndpoint>[..._mockEndpoints.where((item)=>item.id!=endpoint.id),endpoint];
+    await prefs.setString('visual_builder_mock_endpoints_v1',jsonEncode(updated.map((item)=>item.toJson()).toList()));
+    if(mounted)setState((){_mockEndpoints..clear()..addAll(updated);});
+  }
+
+  List<_Node> _buildBoundListChildren(_Node listNode) {
+    final items=const VisualDataBindingResolver().expandList(_previewDataContext,listNode.text).take(50).toList();
+    final result=< _Node >[];
+    for(var itemIndex=0;itemIndex<items.length;itemIndex++){
+      var sequence=0;
+      _Node clone(_Node source){
+        final id=-((listNode.id.abs()+1)*100000+(itemIndex+1)*1000+(sequence++));
+        final copy=_Node(id,source.kind,
+          const VisualDataBindingResolver().interpolate(source.text,_previewDataContext,scope:{'item':items[itemIndex]}),
+          color:source.color,background:source.background,size:source.size,padding:source.padding,
+          radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,
+          marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,
+          children:source.children.map(clone).toList(),events:Map<String,String>.from(source.events));
+        copy.textVariable=null;copy.visibilityVariable=source.visibilityVariable;
+        copy.assetImage=source.assetImage;copy.iconName=source.iconName;
+        return copy;
+      }
+      for(final template in listNode.children){result.add(clone(template));}
+    }
+    return result;
+  }
+
+  Future<void> _showDataApiWorkbench() async {
+    final id=TextEditingController(text:_mockEndpoints.isEmpty?'users':_mockEndpoints.first.id);
+    final name=TextEditingController(text:_mockEndpoints.isEmpty?'مستخدمون':_mockEndpoints.first.name);
+    final path=TextEditingController(text:_mockEndpoints.isEmpty?'/users':_mockEndpoints.first.path);
+    final delay=TextEditingController(text:_mockEndpoints.isEmpty?'300':_mockEndpoints.first.delayMs.toString());
+    final json=TextEditingController(text:_mockEndpoints.isEmpty?'{"user":{"name":"سارة","email":"sara@example.com"},"products":[{"name":"قلم","price":5},{"name":"دفتر","price":12}]}':_mockEndpoints.first.successJson);
+    final error=TextEditingController(text:_mockEndpoints.isEmpty?'تعذر تحميل البيانات':_mockEndpoints.first.errorMessage);
+    final binding=TextEditingController(text:'user.name');
+    var errorStatus=500;
+    try {
+      await showDialog<void>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,refresh)=>AlertDialog(
+        backgroundColor:panel,
+        title:const Text('محاكي API وربط البيانات',style:TextStyle(color:Colors.white)),
+        content:SizedBox(width:520,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('محاكاة محلية بالكامل — لا يوجد اتصال إنترنت.',style:TextStyle(color:Colors.white70)),
+          if(_mockEndpoints.isNotEmpty)Wrap(spacing:6,children:_mockEndpoints.map((endpoint)=>ActionChip(label:Text(endpoint.name),onPressed:(){refresh((){id.text=endpoint.id;name.text=endpoint.name;path.text=endpoint.path;delay.text=endpoint.delayMs.toString();json.text=endpoint.successJson;error.text=endpoint.errorMessage;errorStatus=endpoint.errorStatus;});})).toList()),
+          TextField(controller:id,decoration:const InputDecoration(labelText:'معرف نقطة الاتصال')),
+          TextField(controller:name,decoration:const InputDecoration(labelText:'الاسم')),
+          TextField(controller:path,decoration:const InputDecoration(labelText:'المسار المحلي مثل /users')),
+          TextField(controller:delay,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'تأخير التحميل (ms)')),
+          TextField(controller:json,maxLines:4,decoration:const InputDecoration(labelText:'Success 200 · JSON')),
+          Align(alignment:AlignmentDirectional.centerStart,child:Wrap(spacing:8,children:[ChoiceChip(label:const Text('400'),selected:errorStatus==400,onSelected:(_)=>refresh(()=>errorStatus=400)),ChoiceChip(label:const Text('500'),selected:errorStatus==500,onSelected:(_)=>refresh(()=>errorStatus=500))])),
+          TextField(controller:error,decoration:const InputDecoration(labelText:'رسالة الخطأ')),
+          const Divider(height:22),
+          const Text('ربط العنصر المحدد بمسار JSON',style:TextStyle(color:Colors.white)),
+          TextField(controller:binding,decoration:const InputDecoration(labelText:'user.name أو products أو user.avatar')),
+          Wrap(spacing:6,children:[
+            TextButton(key:const ValueKey('visual_bind_selected_text'),onPressed:selected==null?null:(){
+              final pathValue=binding.text.trim().replaceAll('{','').replaceAll('}','');
+              _snapshot();setState(()=>selected!.text='{{'+pathValue+'}}');_syncActivePage();Navigator.pop(dialogContext);
+            },child:const Text('ربط النص')),
+            TextButton(key:const ValueKey('visual_bind_selected_image'),onPressed:selected==null?null:(){
+              final pathValue=binding.text.trim().replaceAll('{','').replaceAll('}','');
+              _snapshot();setState(()=>selected!.text='{{'+pathValue+'}}');_syncActivePage();Navigator.pop(dialogContext);
+            },child:const Text('ربط رابط الصورة')),
+            TextButton(key:const ValueKey('visual_bind_selected_list'),onPressed:selected==null?null:(){
+              final node=selected!;
+              final pathValue=binding.text.trim().replaceAll('{','').replaceAll('}','');
+              _snapshot();setState((){
+                node.kind='listView';node.text='{{'+pathValue+'}}';
+                if(node.children.isEmpty)node.children.add(_Node(nextId++,'text','{{item.name}}'));
+              });_syncActivePage();Navigator.pop(dialogContext);
+            },child:const Text('ربط قائمة')),
+          ]),
+          Wrap(spacing:6,children:[
+            FilledButton(key:const ValueKey('visual_mock_api_save_endpoint'),onPressed:()async{
+              try{
+                final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
+                await _persistMockEndpoint(endpoint);
+                if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content:Text('تم حفظ نقطة الاتصال محلياً.')));
+              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('تعذر الحفظ: '+e.toString())));}
+            },child:const Text('حفظ')),
+            OutlinedButton(key:const ValueKey('visual_mock_api_test_success'),onPressed:()async{
+              try{
+                final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
+                final result=await VisualMockApiSimulator().execute(endpoint,succeed:true,onLoading:(value){if(mounted){setState(()=>_lastMockApiResult=value);refresh((){});}});
+                if(!mounted)return;
+                setState((){
+                  _lastMockApiResult=result;
+                  if(result.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(result.data as Map));
+                  _previewNotice='نجح Mock API: '+result.statusCode.toString();
+                });
+                refresh((){});
+              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('خطأ المحاكاة: '+e.toString())));}
+            },child:const Text('اختبار نجاح')),
+            OutlinedButton(key:const ValueKey('visual_mock_api_test_error'),onPressed:()async{
+              try{
+                final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
+                final result=await VisualMockApiSimulator().execute(endpoint,succeed:false,onLoading:(value){if(mounted){setState(()=>_lastMockApiResult=value);refresh((){});}});
+                if(!mounted)return;
+                setState(()=>_lastMockApiResult=result);
+                refresh((){});
+              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('خطأ المحاكاة: '+e.toString())));}
+            },child:const Text('اختبار خطأ')),
+          ]),
+          if(_lastMockApiResult!=null)Text(
+            _lastMockApiResult!.state==VisualMockApiState.loading?'Loading...':
+            _lastMockApiResult!.isSuccess?'Success '+_lastMockApiResult!.statusCode.toString():
+            'Error '+_lastMockApiResult!.statusCode.toString()+': '+(_lastMockApiResult!.errorMessage??''),
+            style:const TextStyle(color:Color(0xFF10B981)),
+          ),
+          const Text('استخدم {{user.name}} للنصوص و{{products}} للقوائم. أضف كتلة Mock API إلى حدث الزر لتشغيل فروع AST.',style:TextStyle(color:Colors.white54,fontSize:11)),
+        ]))),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
+      )));
+    }finally{
+      // showDialog completes when pop starts; let the reverse transition detach
+      // its TextFields before disposing their controllers.
+      await Future<void>.delayed(const Duration(milliseconds:300));
+      id.dispose();name.dispose();path.dispose();delay.dispose();json.dispose();error.dispose();binding.dispose();
+    }
+  }
+
   void _updateSmartGuides(Offset globalPosition){
     final object=_canvasSurfaceKey.currentContext?.findRenderObject();if(object is! RenderBox||!object.hasSize)return;
     final local=object.globalToLocal(globalPosition),size=object.size;final xs=<double>[],ys=<double>[];final cx=size.width/2,cy=size.height/2;
@@ -2428,7 +2600,7 @@ class MainActivity : ComponentActivity() {
     final c=Color(n.color);
     Widget content;
     if(const {'column','row','container','card','listView','drawer','expanded','padding','center'}.contains(n.kind)){
-      final children=n.children;
+      final children=n.kind=='listView'&&n.text.contains('{{')?_buildBoundListChildren(n):n.children;
       final empty=children.isEmpty;
       final rendered=empty
         ? <Widget>[Container(
@@ -2439,7 +2611,7 @@ class MainActivity : ComponentActivity() {
           )]
         : children.map((child)=>_previewNestedDropTarget(child,children)).toList();
       if(n.kind=='card'&&n.text.trim().isNotEmpty){
-        rendered.insert(0,Text(n.text,style:TextStyle(color:Color(n.color),fontSize:n.size,fontFamily:n.fontFamily)));
+        rendered.insert(0,Text(_variableValue(null,n.text),style:TextStyle(color:Color(n.color),fontSize:n.size,fontFamily:n.fontFamily)));
       }
       content=DragTarget<int>(
         onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,n),
@@ -2476,7 +2648,7 @@ class MainActivity : ComponentActivity() {
         case 'heading':content=Text(_previewTextOverrides[n.id]??_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'text':content=Text(_previewTextOverrides[n.id]??_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,color:Color(_previewColorOverrides[n.id]??n.color),height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
-        case 'image':content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
+        case 'image':final source=_variableValue(null,n.text);final isDataImage=source.startsWith('data:image/');final boundRemote=n.text.contains('{{')&&source.startsWith('http');content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:isDataImage?Image.memory(base64Decode(source.substring(source.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):boundRemote?const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35))):Image.network(source,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
         case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
         case 'input':content=TextField(enabled:false,decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:8),hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
@@ -2560,6 +2732,7 @@ class MainActivity : ComponentActivity() {
       IconButton(key:const ValueKey('visual_builder_live_preview_toggle'),tooltip:_livePreviewMode?'إيقاف المعاينة':'تشغيل المعاينة الحية',onPressed:()=>setState(()=>_livePreviewMode=!_livePreviewMode),icon:Icon(_livePreviewMode?Icons.edit_outlined:Icons.play_circle_fill,color:_livePreviewMode?const Color(0xFF10B981):cyan,size:18)),
       PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
       IconButton(key:const ValueKey('visual_builder_template_gallery'),tooltip:'معرض القوالب الجاهزة',onPressed:_showTemplateGallery,icon:const Icon(Icons.grid_view_rounded,color:cyan,size:17)),
+      IconButton(key:const ValueKey('visual_builder_data_api'),tooltip:'ربط البيانات ومحاكي API',onPressed:_showDataApiWorkbench,icon:const Icon(Icons.api_rounded,color:cyan,size:17)),
       IconButton(key:const ValueKey('visual_builder_create_page'),tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
       PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
         PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),
@@ -3583,6 +3756,37 @@ class MainActivity : ComponentActivity() {
       block['inputs']={'errorVariable':errorVariable.trim()};
       block['children']=<Map<String,dynamic>>[];
       block['catchBlocks']=<Map<String,dynamic>>[];
+    }else if(type=='mockApiRequest'){
+      if(_mockEndpoints.isEmpty){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أنشئ نقطة اتصال وهمية أولاً من أداة API أعلى المصمم.')));
+        return;
+      }
+      final endpointId=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('اختر Mock Endpoint'),
+        children:_mockEndpoints.map((endpoint)=>SimpleDialogOption(
+          onPressed:()=>Navigator.pop(ctx,endpoint.id),
+          child:Text(endpoint.name+' · '+endpoint.method+' '+endpoint.path),
+        )).toList(),
+      ));
+      if(!mounted||endpointId==null)return;
+      final endpoint=_mockEndpoints.firstWhere((item)=>item.id==endpointId);
+      final resultVariable=await _requestText(title:'متغير الاستجابة',initialValue:'apiResponse',label:'اسم متغير JSON',confirmLabel:'التالي');
+      if(!mounted||resultVariable==null||resultVariable.trim().isEmpty)return;
+      final errorVariable=await _requestText(title:'متغير الخطأ',initialValue:'apiError',label:'اسم متغير رسالة الخطأ',confirmLabel:'إضافة');
+      if(!mounted||errorVariable==null||errorVariable.trim().isEmpty)return;
+      final state=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('حالة الاستجابة في المعاينة'),
+        children:[
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'success'),child:const Text('Success 200')),
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'error'),child:const Text('Error')),
+        ],
+      ));
+      if(!mounted||state==null)return;
+      block['type']='await';
+      block['inputs']={'endpointId':endpointId,'endpointName':endpoint.name,'expression':'Future<void>.value()','resultVariable':resultVariable.trim(),'errorVariable':errorVariable.trim(),'mockState':state};
+      block['loadingBlocks']=[{'id':block['id'].toString()+'-loading','type':'showMessage','inputs':{'message':'جار تحميل البيانات...'}}];
+      block['successBlocks']=<Map<String,dynamic>>[];
+      block['errorBlocks']=<Map<String,dynamic>>[];
     }else if(type=='await'){
       final expression=await _requestText(title:'انتظار Async / Await',initialValue:'Future<void>.delayed(const Duration(milliseconds: 300))',label:'تعبير Dart قابل للانتظار',confirmLabel:'إضافة');
       if(!mounted||expression==null||expression.trim().isEmpty)return;
@@ -3731,6 +3935,7 @@ class MainActivity : ComponentActivity() {
       dynamic raw;
       if(nestedBranch=='else'){raw=inputs['elseBlocks'];}
       else if(nestedBranch=='catch'){raw=root['catchBlocks'];}
+      else if(nestedBranch=='loading'){raw=root['loadingBlocks'];}
       else if(nestedBranch=='success'){raw=root['successBlocks'];}
       else if(nestedBranch=='error'){raw=root['errorBlocks'];}
       else if(nestedBranch=='elseIf'){
@@ -3741,6 +3946,7 @@ class MainActivity : ComponentActivity() {
       nested.add(_cloneVisualBlock(block));
       if(nestedBranch=='else'){inputs['elseBlocks']=nested;root['inputs']=inputs;}
       else if(nestedBranch=='catch'){root['catchBlocks']=nested;}
+      else if(nestedBranch=='loading'){root['loadingBlocks']=nested;}
       else if(nestedBranch=='success'){root['successBlocks']=nested;}
       else if(nestedBranch=='error'){root['errorBlocks']=nested;}
       else if(nestedBranch=='elseIf'){elseIfBranches[nestedBranchIndex]['children']=nested;root['elseIf']=elseIfBranches;}
@@ -3892,6 +4098,23 @@ class MainActivity : ComponentActivity() {
         inputs['errorVariable']=errorName.trim();
         break;
       case 'await':
+        if(inputs.containsKey('endpointId')){
+          if(_mockEndpoints.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا توجد نقاط اتصال وهمية محفوظة.')));return;}
+          final endpointId=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+            title:const Text('اختيار Mock Endpoint'),
+            children:_mockEndpoints.map((endpoint)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,endpoint.id),child:Text(endpoint.name+' · '+endpoint.path))).toList(),
+          ));
+          if(!mounted||endpointId==null)return;
+          final endpoint=_mockEndpoints.firstWhere((item)=>item.id==endpointId);
+          inputs['endpointId']=endpointId;inputs['endpointName']=endpoint.name;
+          final state=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+            title:const Text('حالة الاستجابة'),
+            children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'success'),child:const Text('Success 200')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'error'),child:const Text('Error'))],
+          ));
+          if(!mounted||state==null)return;
+          inputs['mockState']=state;
+          break;
+        }
         final expression=await ask('تعديل تعبير Await','تعبير قابل للانتظار','expression',fallback:'Future<void>.value()');
         if(!mounted||expression==null||expression.trim().isEmpty)return;
         inputs['expression']=expression;
@@ -4100,6 +4323,7 @@ class MainActivity : ComponentActivity() {
       'setVariable':'تعيين متغير','callFunction':'استدعاء دالة',
       'navigate':'الانتقال إلى شاشة','setText':'تغيير نص عنصر',
       'setColor':'تغيير لون عنصر','httpRequest':'طلب HTTP / API',
+      'mockApiRequest':'محاكاة API محلية',
       'saveLocal':'حفظ محلي','readLocal':'قراءة محلية',
       'openUrl':'فتح رابط','pickFile':'اختيار ملف','pickImage':'اختيار صورة',
       'playAudio':'تشغيل صوت','hiveSave':'حفظ Hive','hiveRead':'قراءة Hive',
@@ -4151,6 +4375,7 @@ class MainActivity : ComponentActivity() {
     dynamic raw;
     if(branch=='else'){raw=inputs['elseBlocks'];}
     else if(branch=='catch'){raw=root['catchBlocks'];}
+    else if(branch=='loading'){raw=root['loadingBlocks'];}
     else if(branch=='success'){raw=root['successBlocks'];}
     else if(branch=='error'){raw=root['errorBlocks'];}
     else if(branch=='elseIf'){
@@ -4162,6 +4387,7 @@ class MainActivity : ComponentActivity() {
     if(branch=='else'){inputs['elseBlocks']=nested;root['inputs']=inputs;}
     else if(branch=='elseIf'){branches[branchIndex]['children']=nested;root['elseIf']=branches;}
     else if(branch=='catch'){root['catchBlocks']=nested;}
+    else if(branch=='loading'){root['loadingBlocks']=nested;}
     else if(branch=='success'){root['successBlocks']=nested;}
     else if(branch=='error'){root['errorBlocks']=nested;}
     else{root['children']=nested;}
@@ -4189,6 +4415,7 @@ class MainActivity : ComponentActivity() {
     dynamic raw;
     if(branch=='else')raw=inputs['elseBlocks'];
     else if(branch=='catch')raw=root['catchBlocks'];
+    else if(branch=='loading')raw=root['loadingBlocks'];
     else if(branch=='success')raw=root['successBlocks'];
     else if(branch=='error')raw=root['errorBlocks'];
     else if(branch=='elseIf'){
@@ -4223,6 +4450,7 @@ class MainActivity : ComponentActivity() {
         dynamic latestRaw;
         if(branch=='else')latestRaw=latestInputs['elseBlocks'];
         else if(branch=='catch')latestRaw=latestRoot['catchBlocks'];
+        else if(branch=='loading')latestRaw=latestRoot['loadingBlocks'];
         else if(branch=='success')latestRaw=latestRoot['successBlocks'];
         else if(branch=='error')latestRaw=latestRoot['errorBlocks'];
         else if(branch=='elseIf'){
@@ -4239,6 +4467,7 @@ class MainActivity : ComponentActivity() {
         nested[latestChildIndex]=updated;
         if(branch=='else'){latestInputs['elseBlocks']=nested;latestRoot['inputs']=latestInputs;}
         else if(branch=='catch'){latestRoot['catchBlocks']=nested;}
+        else if(branch=='loading'){latestRoot['loadingBlocks']=nested;}
         else if(branch=='success'){latestRoot['successBlocks']=nested;}
         else if(branch=='error'){latestRoot['errorBlocks']=nested;}
         else if(branch=='elseIf'){latestBranches[branchIndex]['children']=nested;latestRoot['elseIf']=latestBranches;}
@@ -4272,6 +4501,7 @@ class MainActivity : ComponentActivity() {
     dynamic preflightBranch;
     if(branch=='else')preflightBranch=preflightInputs['elseBlocks'];
     else if(branch=='catch')preflightBranch=preflightRoot['catchBlocks'];
+    else if(branch=='loading')preflightBranch=preflightRoot['loadingBlocks'];
     else if(branch=='success')preflightBranch=preflightRoot['successBlocks'];
     else if(branch=='error')preflightBranch=preflightRoot['errorBlocks'];
     else if(branch=='elseIf'){
@@ -4297,6 +4527,7 @@ class MainActivity : ComponentActivity() {
     dynamic raw;
     if(branch=='else')raw=inputs['elseBlocks'];
     else if(branch=='catch')raw=root['catchBlocks'];
+    else if(branch=='loading')raw=root['loadingBlocks'];
     else if(branch=='success')raw=root['successBlocks'];
     else if(branch=='error')raw=root['errorBlocks'];
     else if(branch=='elseIf'){
@@ -4312,6 +4543,8 @@ class MainActivity : ComponentActivity() {
       root['inputs']=inputs;
     }else if(branch=='catch'){
       if(nested.isEmpty){root.remove('catchBlocks');}else{root['catchBlocks']=nested;}
+    }else if(branch=='loading'){
+      if(nested.isEmpty){root.remove('loadingBlocks');}else{root['loadingBlocks']=nested;}
     }else if(branch=='success'){
       if(nested.isEmpty){root.remove('successBlocks');}else{root['successBlocks']=nested;}
     }else if(branch=='error'){
@@ -4497,6 +4730,7 @@ class MainActivity : ComponentActivity() {
         _draggableBlockTool('forEach', OutlinedButton.icon(onPressed:()=>addBlock('forEach'),icon:const Icon(Icons.list_alt,size:16),label:const Text('ForEach'))),
         _draggableBlockTool('tryCatch', OutlinedButton.icon(onPressed:()=>addBlock('tryCatch'),icon:const Icon(Icons.bug_report_outlined,size:16),label:const Text('Try/Catch'))),
         _draggableBlockTool('await', OutlinedButton.icon(onPressed:()=>addBlock('await'),icon:const Icon(Icons.hourglass_bottom,size:16),label:const Text('Await'))),
+        _draggableBlockTool('mockApiRequest', OutlinedButton.icon(onPressed:()=>addBlock('mockApiRequest'),icon:const Icon(Icons.api_outlined,size:16),label:const Text('Mock API'))),
         _draggableBlockTool('break', OutlinedButton.icon(onPressed:()=>addBlock('break'),icon:const Icon(Icons.stop_circle_outlined,size:16),label:const Text('Break'))),
         _draggableBlockTool('continue', OutlinedButton.icon(onPressed:()=>addBlock('continue'),icon:const Icon(Icons.skip_next,size:16),label:const Text('Continue'))),
         _draggableBlockTool('httpRequest', OutlinedButton.icon(onPressed:()=>addBlock('httpRequest'),icon:const Icon(Icons.cloud_outlined,size:16),label:const Text('HTTP'))),
@@ -4542,9 +4776,10 @@ class MainActivity : ComponentActivity() {
         final elseCount=(inputs['elseBlocks'] is List?(inputs['elseBlocks'] as List).length:0);
         final elseIfBranches=block['elseIf'] is List?(block['elseIf'] as List).whereType<Map>().toList():<Map>[];
         final catchCount=block['catchBlocks'] is List?(block['catchBlocks'] as List).length:0;
+        final loadingCount=block['loadingBlocks'] is List?(block['loadingBlocks'] as List).length:0;
         final successCount=block['successBlocks'] is List?(block['successBlocks'] as List).length:0;
         final errorCount=block['errorBlocks'] is List?(block['errorBlocks'] as List).length:0;
-        final nestedSummary=type=='ifElse'?' · نعم $nestedCount / لا $elseCount / Else If ${elseIfBranches.length}':type=='loop'||type=='for'||type=='while'||type=='forEach'?' · داخلها $nestedCount':type=='tryCatch'?' · Try $nestedCount / Catch $catchCount':type=='await'?' · نجاح $successCount / خطأ $errorCount':'';
+        final nestedSummary=type=='ifElse'?' · نعم $nestedCount / لا $elseCount / Else If ${elseIfBranches.length}':type=='loop'||type=='for'||type=='while'||type=='forEach'?' · داخلها $nestedCount':type=='tryCatch'?' · Try $nestedCount / Catch $catchCount':type=='await'?' · تحميل $loadingCount / نجاح $successCount / خطأ $errorCount':'';
         final matchingPages=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt());
         final page=matchingPages.isEmpty?null:matchingPages.first;
         final label=switch(type){
@@ -4559,7 +4794,7 @@ class MainActivity : ComponentActivity() {
           'while'=>'While: ${inputs['condition']??''}',
           'forEach'=>'ForEach: ${inputs['item']??'item'} in ${inputs['iterable']??''}',
           'tryCatch'=>'معالجة الأخطاء: ${inputs['errorVariable']??'error'}',
-          'await'=>'انتظار: ${inputs['expression']??''}',
+          'await'=>inputs.containsKey('endpointId')?'Mock API: '+(inputs['endpointName']??inputs['endpointId']).toString():'انتظار: '+(inputs['expression']??'').toString(),
           'break'=>'إيقاف الحلقة Break',
           'continue'=>'تخطي التكرار Continue',
           'httpRequest'=>'طلب ${inputs['method']??'GET'}: ${inputs['url']??''}',
@@ -4602,7 +4837,7 @@ class MainActivity : ComponentActivity() {
                       'while'=>Icons.sync,
                       'forEach'=>Icons.list_alt,
                       'tryCatch'=>Icons.bug_report_outlined,
-                      'await'=>Icons.hourglass_bottom,
+                      'await'=>Icons.api_outlined,
                       'break'=>Icons.stop_circle_outlined,
                       'continue'=>Icons.skip_next,
                       'httpRequest'=>Icons.cloud_outlined,
@@ -4681,6 +4916,9 @@ class MainActivity : ComponentActivity() {
                       if(catchCount>0) IconButton(tooltip:'حذف إجراء Catch',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                        for(var childIndex=1;childIndex<catchCount;childIndex++) IconButton(tooltip:'حذف إجراء Catch ${childIndex+1}',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'catch',childIndex:childIndex),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                     ] else if(type=='await') ...[
+                      IconButton(tooltip:'إضافة إجراء أثناء التحميل',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'loading'),icon:const Icon(Icons.hourglass_top,color:Colors.amberAccent,size:18),visualDensity:VisualDensity.compact),
+                      if(loadingCount>0) IconButton(tooltip:'تعديل إجراء التحميل',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'loading'),icon:const Icon(Icons.edit_outlined,color:Colors.amberAccent,size:17),visualDensity:VisualDensity.compact),
+                      if(loadingCount>0) IconButton(tooltip:'حذف إجراء التحميل',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'loading'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة إجراء عند النجاح',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'success'),icon:const Icon(Icons.check_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة إجراء عند الخطأ',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'error'),icon:const Icon(Icons.error_outline,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
                       if(successCount>0) IconButton(tooltip:'تعديل إجراء النجاح',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'success'),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
