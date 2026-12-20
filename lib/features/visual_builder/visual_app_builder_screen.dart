@@ -2373,7 +2373,8 @@ class MainActivity : ComponentActivity() {
   Future<void> _runLiveEvent(_Node node) async {
     if(!_livePreviewMode)return;
     try{
-      final result=VisualPreviewRuntime().execute(_visualBlocks(node,'onPressed'),initialVariables:_previewVariables);
+      final initial=<String,Object?>{for(final variable in variables)variable.name:(variable.value=='true'?true:variable.value=='false'?false:num.tryParse(variable.value)??variable.value)}..addAll(_previewVariables);
+      final result=VisualPreviewRuntime().execute(_visualBlocks(node,'onPressed'),initialVariables:initial);
       if(!mounted)return;
       setState((){_previewVariables..clear()..addAll(result.variables);_previewTextOverrides.addAll(result.textUpdates);_previewColorOverrides.addAll(result.colorUpdates);_previewNotice=result.messages.isEmpty?'تم تنفيذ ${result.steps} خطوة آمنة.':result.messages.join(' · ');});
       final target=result.navigationTarget;if(target!=null&&pages.any((page)=>page.id==target))_openPage(target);
@@ -2555,7 +2556,7 @@ class MainActivity : ComponentActivity() {
       ]),
     ]))),
     if(!_livePreviewMode)_canvasMicroToolbar(),
-    if(_livePreviewMode)Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),child:Row(children:[Expanded(child:Text(_previewNotice??'وضع التشغيل: الأزرار تنفذ أحداث AST وتحدّث الحالة.',style:const TextStyle(color:Color(0xFF10B981),fontSize:9),maxLines:2,overflow:TextOverflow.ellipsis)),Text('متغيرات: ${_previewVariables.length}',style:const TextStyle(color:Colors.white54,fontSize:9))])),
+    if(_livePreviewMode)Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_previewNotice??'وضع التشغيل: الأزرار تنفذ أحداث AST وتحدّث الحالة.',style:const TextStyle(color:Color(0xFF10B981),fontSize:9),maxLines:2,overflow:TextOverflow.ellipsis),if(_previewVariables.isNotEmpty)SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final entry in _previewVariables.entries)Padding(padding:const EdgeInsetsDirectional.only(end:8),child:Text('${entry.key} = ${entry.value}',style:const TextStyle(color:Colors.white70,fontSize:9)))]))])),
     Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),child:Row(children:[Expanded(child:Text(screenTitle,style:const TextStyle(color:Colors.white54,fontSize:9))),Text('${devicePreset==0?360:devicePreset==1?412:768}px',style:const TextStyle(color:cyan,fontSize:9))])),
     Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?360.0:devicePreset==1?412.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=(box.maxHeight-(tablet?8:12)).clamp(1.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(key:_canvasSurfaceKey,color:Colors.white,child:Stack(children:[
       if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
