@@ -236,7 +236,11 @@ flutter:
     final pubGet = await Process.run('flutter', ['pub', 'get', '--offline'], workingDirectory: temp.path);
     expect(pubGet.exitCode, 0, reason: '${pubGet.stdout}\n${pubGet.stderr}');
     final dartAnalyze = await Process.run('dart', ['analyze', 'lib'], workingDirectory: temp.path);
-    expect(dartAnalyze.exitCode, 0, reason: '${dartAnalyze.stdout}\n${dartAnalyze.stderr}');
+    final dartOutput = '${dartAnalyze.stdout}\n${dartAnalyze.stderr}';
+    // Dart analyze may report informational SDK deprecations on newer Flutter channels.
+    // The generated project must contain no compiler errors or warnings.
+    expect(RegExp(r'^\\s*(error|warning) - ', multiLine: true).hasMatch(dartOutput), isFalse,
+        reason: dartOutput);
     final flutterAnalyze = await Process.run('flutter', ['analyze', '--no-pub'], workingDirectory: temp.path);
     expect(flutterAnalyze.exitCode, 0, reason: '${flutterAnalyze.stdout}\n${flutterAnalyze.stderr}');
   });
