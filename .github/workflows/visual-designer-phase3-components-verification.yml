@@ -11,7 +11,7 @@ on:
       - '.github/workflows/visual-designer-phase3-components-verification.yml'
   pull_request:
     branches:
-      - work/visual-designer-phase3-components
+      - work/visual-designer-phase2-workspace
     paths:
       - 'lib/features/visual_builder/**'
       - 'test/visual_*'
