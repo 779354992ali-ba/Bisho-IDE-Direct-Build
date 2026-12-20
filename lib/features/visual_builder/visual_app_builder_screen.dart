@@ -3059,7 +3059,7 @@ class MainActivity : ComponentActivity() {
         builder:(sheetContext)=>ValueListenableBuilder<int>(
           valueListenable:panelRevision,
           builder:(context,revision,_)=>SizedBox(
-            height:(screenHeight*(title.contains('الأحداث')?.97:.86)).clamp(300.0,(screenHeight-12).clamp(300.0,screenHeight)),
+            height:(screenHeight*(title.contains('الأحداث') ? .97 : .86)).clamp(300.0,(screenHeight-12).clamp(300.0,screenHeight)),
             child:DraggableScrollableSheet(expand:false,initialChildSize:title.contains('الأحداث')?.97:.86,minChildSize:.48,maxChildSize:.99,builder:(sheetContext,scrollController)=>Padding(
               padding:const EdgeInsets.fromLTRB(10,8,10,10),
               child:Column(children:[
