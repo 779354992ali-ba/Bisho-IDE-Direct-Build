@@ -107,6 +107,7 @@ class VisualAstBlock {
               fallbackId: '${json['id']}-else-if-${entry.key}',
             )).toList()
         : <VisualAstBranch>[];
+    inputs.remove('elseIfBranches');
     return VisualAstBlock(
       id: json['id'] as String,
       type: switch (json['type'] as String) {
@@ -139,11 +140,14 @@ class VisualAstBlock {
     if (elseIfBranches.isNotEmpty) {
       legacyInputs['elseIfBranches'] = elseIfBranches.map((branch) => {
         'id': branch.id,
+        // Keep the editor's top-level condition block and the compiler's
+        // normalized inputs expression in sync.
         'condition': {
           'id': branch.id,
           'type': 'condition',
           'inputs': {'expression': branch.condition},
         },
+        'inputs': {'expression': branch.condition},
         'children': branch.children.map((child) => child.toLegacyJson()).toList(),
       }).toList();
     }
