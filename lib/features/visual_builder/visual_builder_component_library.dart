@@ -210,7 +210,7 @@ class VisualBuilderComponentLibrary {
       'schemaVersion': 1, 'id': id, 'type': type,
       'properties': {
         'text': text, 'color': 0xFF1F2937, 'background': 0xFFFFFFFF, 'size': 16,
-        'padding': 12, 'radius': 14, 'height': 0, 'width': 0, 'spacing': 8,
+        'padding': type == 'expanded' ? 0 : 12, 'radius': 14, 'height': 0, 'width': 0, 'spacing': 8,
         'marginHorizontal': 0, 'alignment': 'stretch', 'fontFamily': 'Cairo',
         'textVariable': null, 'visibilityVariable': null, 'assetImage': null,
         'iconName': 'star', 'actionTargetPageId': null, ...properties,
@@ -243,14 +243,14 @@ class VisualBuilderComponentLibrary {
         _node(5, 'input', 'كلمة المرور', properties: {'height': 58}),
         _node(6, 'button', 'تسجيل الدخول', events: _action(6, 'تم التحقق التجريبي من بيانات الدخول.', variable: 'loginStatus', value: true)),
         _node(7, 'text', 'نسيت كلمة المرور؟'),
-        _node(8, 'container', '', properties: {'height': 112}, children: [
+        _node(8, 'container', '', properties: {'height': 200}, children: [
           _node(9, 'expanded', '', children: [_node(10, 'text', 'إنشاء حساب جديد')]),
         ]),
       ])]},
     {'key': 'profile', 'title': 'الملف الشخصي', 'description': 'بطاقة مستخدم وأحداث حفظ قابلة للتعديل.', 'nodes': [
       _node(20, 'column', '', children: [
         _node(21, 'heading', 'ملفي الشخصي', properties: {'size': 26}),
-        _node(22, 'container', '', properties: {'height': 180, 'background': 0xFFEFF6FF}, children: [
+        _node(22, 'container', '', properties: {'height': 240, 'background': 0xFFEFF6FF}, children: [
           _node(23, 'expanded', '', children: [
             _node(24, 'icon', 'person', properties: {'iconName': 'person', 'size': 38}),
             _node(25, 'heading', 'مستخدم Bisho', properties: {'size': 20}),
@@ -263,13 +263,13 @@ class VisualBuilderComponentLibrary {
       _node(40, 'column', '', children: [
         _node(41, 'heading', 'اكتشف المنتجات', properties: {'size': 25}),
         _node(42, 'text', 'منتجات مختارة وعروض مميزة.'),
-        _node(43, 'container', '', properties: {'height': 154, 'background': 0xFFF8FAFC}, children: [
+        _node(43, 'container', '', properties: {'height': 220, 'background': 0xFFF8FAFC}, children: [
           _node(44, 'expanded', '', children: [
             _node(45, 'heading', 'سماعات لاسلكية', properties: {'size': 18}),
             _node(46, 'text', 'صوت نقي وبطارية تدوم طويلاً'),
             _node(47, 'button', 'إضافة إلى السلة', events: _action(47, 'تمت إضافة السماعات إلى السلة.', variable: 'cartLastAdded', value: 'سماعات لاسلكية')),
           ])]),
-        _node(48, 'container', '', properties: {'height': 154, 'background': 0xFFF8FAFC}, children: [
+        _node(48, 'container', '', properties: {'height': 220, 'background': 0xFFF8FAFC}, children: [
           _node(49, 'expanded', '', children: [
             _node(50, 'heading', 'ساعة ذكية', properties: {'size': 18}),
             _node(51, 'text', 'متابعة النشاط والإشعارات'),
@@ -280,11 +280,11 @@ class VisualBuilderComponentLibrary {
       _node(60, 'column', '', children: [
         _node(61, 'heading', 'الإعدادات', properties: {'size': 26}),
         _node(62, 'text', 'إدارة تفضيلات التطبيق والحساب.'),
-        _node(63, 'container', '', properties: {'height': 112}, children: [
+        _node(63, 'container', '', properties: {'height': 200}, children: [
           _node(64, 'expanded', '', children: [_node(65, 'text', 'الوضع الداكن')]),
           _node(66, 'button', 'تفعيل', events: _action(66, 'تم تفعيل الوضع الداكن في المعاينة.', variable: 'darkMode', value: true)),
         ]),
-        _node(67, 'container', '', properties: {'height': 112}, children: [
+        _node(67, 'container', '', properties: {'height': 200}, children: [
           _node(68, 'expanded', '', children: [_node(69, 'text', 'الإشعارات')]),
           _node(70, 'button', 'تفعيل', events: _action(70, 'تم تفعيل الإشعارات في المعاينة.', variable: 'notificationsEnabled', value: true)),
         ]),
@@ -298,7 +298,7 @@ class VisualBuilderComponentLibrary {
             _node(84, 'heading', 'أهلاً بك في رحلتك', properties: {'size': 25}),
             _node(85, 'text', 'حوّل أفكارك إلى تطبيقات بسهولة.'),
           ])]),
-        _node(86, 'container', '', properties: {'height': 124}, children: [
+        _node(86, 'container', '', properties: {'height': 220}, children: [
           _node(87, 'expanded', '', children: [_node(88, 'button', 'تخطي', events: _action(88, 'تم تخطي خطوات التعريف.'))]),
           _node(89, 'expanded', '', children: [_node(90, 'button', 'التالي', events: _action(90, 'تم الانتقال إلى الخطوة التالية.', variable: 'onboardingStep', value: 2))]),
         ]),
@@ -307,12 +307,12 @@ class VisualBuilderComponentLibrary {
       _node(100, 'column', '', children: [
         _node(101, 'heading', 'نظرة عامة', properties: {'size': 26}),
         _node(102, 'text', 'ملخص الأداء خلال الفترة الحالية.'),
-        _node(103, 'container', '', properties: {'height': 152, 'background': 0xFFF1F5F9}, children: [
+        _node(103, 'container', '', properties: {'height': 220, 'background': 0xFFF1F5F9}, children: [
           _node(104, 'expanded', '', children: [_node(105, 'heading', 'المستخدمون')]),
           _node(106, 'heading', '1,284', properties: {'size': 22, 'color': 0xFF2563EB}),
           _node(107, 'divider', ''),
         ]),
-        _node(108, 'container', '', properties: {'height': 152, 'background': 0xFFF1F5F9}, children: [
+        _node(108, 'container', '', properties: {'height': 220, 'background': 0xFFF1F5F9}, children: [
           _node(109, 'expanded', '', children: [_node(110, 'heading', 'الطلبات')]),
           _node(111, 'heading', '348', properties: {'size': 22, 'color': 0xFF2563EB}),
         ]),
