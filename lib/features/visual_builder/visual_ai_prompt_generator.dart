@@ -153,10 +153,12 @@ class VisualAiPromptToAstEngine {
   String _event(String variable, Object value, String message, {String? endpointId}) => jsonEncode([
     if (endpointId != null) {
       'id': 'ai-await-$endpointId', 'type': 'await',
-      'inputs': {'endpointId': endpointId, 'resultVariable': 'aiResponse', 'errorVariable': 'aiError'},
+      'inputs': {'endpointId': endpointId, 'resultVariable': 'aiResponse', 'errorVariable': 'aiError', 'expression': 'Future<void>.value()'},
       'loadingBlocks': [{'id': 'ai-loading', 'type': 'showMessage', 'inputs': {'message': 'جار تحميل البيانات...'}}],
-      'successChildren': [{'id': 'ai-success', 'type': 'showMessage', 'inputs': {'message': message}}],
+      'successChildren': [{'id': 'ai-set', 'type': 'setVariable', 'inputs': {'name': variable, 'expression': {'type': 'literal', 'inputs': {'value': value}}}}, {'id': 'ai-success', 'type': 'showMessage', 'inputs': {'message': message}}],
+      'successBlocks': [{'id': 'ai-set-export', 'type': 'setVariable', 'inputs': {'name': variable, 'expression': {'type': 'literal', 'inputs': {'value': value}}}}, {'id': 'ai-success-export', 'type': 'showMessage', 'inputs': {'message': message}}],
       'errorChildren': [{'id': 'ai-error', 'type': 'showMessage', 'inputs': {'message': 'تعذر تحميل البيانات.'}}],
+      'errorBlocks': [{'id': 'ai-error-export', 'type': 'showMessage', 'inputs': {'message': 'تعذر تحميل البيانات.'}}],
     } else {
       'id': 'ai-action', 'type': 'setVariable',
       'inputs': {'name': variable, 'expression': {'type': 'literal', 'inputs': {'value': value}}},
