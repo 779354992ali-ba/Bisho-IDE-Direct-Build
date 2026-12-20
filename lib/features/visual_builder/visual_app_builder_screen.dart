@@ -4724,11 +4724,13 @@ class MainActivity : ComponentActivity() {
           // loop/condition/async blocks on compact phone viewports.
         },
       );
-      return ListView(
+      return SingleChildScrollView(
     key:const ValueKey('visual_builder_event_editor_list'),
     controller:PrimaryScrollController.maybeOf(context)??_eventEditorScrollController,
     padding:const EdgeInsets.all(8),
-    children:[
+    child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,
+      children:[
       Row(children:[const Expanded(child:Text('الحدث المستهدف',style:TextStyle(color:cyan,fontWeight:FontWeight.w800))),OutlinedButton.icon(onPressed:_showVariablesManager,icon:const Icon(Icons.data_object,size:15),label:const Text('المتغيرات والحالة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:7,vertical:3)))]),
       DragTarget<String>(
         key: const ValueKey('visual_builder_logic_drop_zone'),
@@ -5026,7 +5028,7 @@ class MainActivity : ComponentActivity() {
         ),
       ),
       ],
-    ],
+    ]),
   );
   });
 
