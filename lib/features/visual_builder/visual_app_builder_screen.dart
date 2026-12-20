@@ -259,16 +259,19 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     // scroll subtree hosting the event controls and could disappear after
     // nested branch actions on compact screens.
     return showDialog<String>(
-      context:context,
-      useRootNavigator:true,
+      // All designer dialogs must use the bottom-sheet navigator while the
+      // phone editor is open. Mixing the root navigator with the sheet's
+      // local navigator leaves nested block prompts behind the active route.
+      context:_designerPanelContext??context,
+      useRootNavigator:false,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
         title:title,
         initialValue:initialValue,
         label:label,
         confirmLabel:confirmLabel,
         hint:hint,
-        onCancel:()=>Navigator.of(dialogContext,rootNavigator:true).pop(),
-        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:true).pop(value.trim()),
+        onCancel:()=>Navigator.of(dialogContext,rootNavigator:false).pop(),
+        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:false).pop(value.trim()),
       ),
     );
   }
@@ -1920,7 +1923,7 @@ class MainActivity : ComponentActivity() {
 
 
   bool _validVariableName(String value)=>VisualExportPreflight.isValidDartIdentifier(value);
-  Future<void> _createVariable() async {
+  Future<void> _createVariable({VoidCallback? onChanged}) async {
     final name=await _requestText(title:'متغير جديد',initialValue:'userName',label:'اسم المتغير',confirmLabel:'التالي');
     if(!mounted||name==null||!_validVariableName(name)||variables.any((item)=>item.name==name)){
       if(mounted&&name!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));
@@ -1934,6 +1937,7 @@ class MainActivity : ComponentActivity() {
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
     _snapshot();
     setState(()=>variables.add(_VisualVariable(name,type,value)));
+    onChanged?.call();
   }
   Future<void> _editVariable(_VisualVariable variable) async {
     final name=await _requestText(title:'تعديل المتغير',initialValue:variable.name,label:'اسم المتغير',confirmLabel:'التالي');
@@ -1997,19 +2001,21 @@ class MainActivity : ComponentActivity() {
       await showDialog<void>(
         context:_designerPanelContext??context,
         useRootNavigator:false,
-        builder:(dialogContext)=>AlertDialog(
-          title:const Text('المتغيرات والحالة'),
-          content:SizedBox(
-            width:420,
-            height:MediaQuery.sizeOf(dialogContext).height*.55,
-            child:_variablesManagerPanel(),
-          ),
-          actions:[
-            TextButton(
-              onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(),
-              child:const Text('إغلاق'),
+        builder:(dialogContext)=>StatefulBuilder(
+          builder:(dialogContext,refresh)=>AlertDialog(
+            title:const Text('المتغيرات والحالة'),
+            content:SizedBox(
+              width:420,
+              height:MediaQuery.sizeOf(dialogContext).height*.55,
+              child:_variablesManagerPanel(onChanged:refresh),
             ),
-          ],
+            actions:[
+              TextButton(
+                onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(),
+                child:const Text('إغلاق'),
+              ),
+            ],
+          ),
         ),
       );
     }finally{
@@ -2017,14 +2023,14 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-  Widget _variablesManagerPanel()=>Column(
+  Widget _variablesManagerPanel({VoidCallback? onChanged})=>Column(
     crossAxisAlignment:CrossAxisAlignment.stretch,
     children:[
       const Text('String · int · bool — الحالة تُولد داخل StatefulWidget.',style:TextStyle(color:Colors.white54,fontSize:11)),
       Align(
         alignment:AlignmentDirectional.centerEnd,
         child:FilledButton.icon(
-          onPressed:_createVariable,
+          onPressed:()=>_createVariable(onChanged:onChanged),
           icon:const Icon(Icons.add),
           label:const Text('متغير جديد'),
         ),
