@@ -2512,7 +2512,7 @@ class MainActivity : ComponentActivity() {
           TextField(controller:path,decoration:const InputDecoration(labelText:'المسار المحلي مثل /users')),
           TextField(controller:delay,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'تأخير التحميل (ms)')),
           TextField(controller:json,maxLines:4,decoration:const InputDecoration(labelText:'Success 200 · JSON')),
-          DropdownButtonFormField<int>(isExpanded:true,value:errorStatus,decoration:const InputDecoration(labelText:'حالة الخطأ'),items:const [DropdownMenuItem(value:400,child:Text('400',overflow:TextOverflow.ellipsis)),DropdownMenuItem(value:500,child:Text('500',overflow:TextOverflow.ellipsis))],onChanged:(value)=>refresh(()=>errorStatus=value??500)),
+          Align(alignment:AlignmentDirectional.centerStart,child:Wrap(spacing:8,children:[ChoiceChip(label:const Text('400'),selected:errorStatus==400,onSelected:(_)=>refresh(()=>errorStatus=400)),ChoiceChip(label:const Text('500'),selected:errorStatus==500,onSelected:(_)=>refresh(()=>errorStatus=500))])),
           TextField(controller:error,decoration:const InputDecoration(labelText:'رسالة الخطأ')),
           const Divider(height:22),
           const Text('ربط العنصر المحدد بمسار JSON',style:TextStyle(color:Colors.white)),
