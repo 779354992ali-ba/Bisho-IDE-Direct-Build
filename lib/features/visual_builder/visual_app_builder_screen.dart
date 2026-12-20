@@ -3225,7 +3225,7 @@ class MainActivity : ComponentActivity() {
     // branch controls appear immediately instead of waiting for a reopen.
     return true;
   }
-  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed',VoidCallback? onCommitted}) async {
+  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed',VoidCallback? onCommitted,int? nestedParentIndex,String nestedBranch='children',int nestedBranchIndex=0}) async {
     // Keep stable identifiers, not a mutable node reference, across dialogs.
     // The active page/tree can be rebuilt while the user configures a block.
     final nodeId=node.id;
@@ -3470,6 +3470,39 @@ class MainActivity : ComponentActivity() {
         block['inputs']={'key':key,'variable':'saved_${node.id}'};
       }
     }
+    if(nestedParentIndex!=null){
+      if(!mounted)return;
+      _snapshot();
+      final currentNode=_currentVisualNode(node);
+      final blocks=_visualBlocks(currentNode,targetEvent);
+      if(nestedParentIndex<0||nestedParentIndex>=blocks.length)return;
+      final root=Map<String,dynamic>.from(blocks[nestedParentIndex]);
+      final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
+      final elseIfBranches=(root['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      dynamic raw;
+      if(nestedBranch=='else'){raw=inputs['elseBlocks'];}
+      else if(nestedBranch=='catch'){raw=root['catchBlocks'];}
+      else if(nestedBranch=='success'){raw=root['successBlocks'];}
+      else if(nestedBranch=='error'){raw=root['errorBlocks'];}
+      else if(nestedBranch=='elseIf'){
+        if(nestedBranchIndex<0||nestedBranchIndex>=elseIfBranches.length)return;
+        raw=elseIfBranches[nestedBranchIndex]['children'];
+      }else{raw=root['children'];}
+      final nested=raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():<Map<String,dynamic>>[];
+      nested.add(_cloneVisualBlock(block));
+      if(nestedBranch=='else'){inputs['elseBlocks']=nested;root['inputs']=inputs;}
+      else if(nestedBranch=='catch'){root['catchBlocks']=nested;}
+      else if(nestedBranch=='success'){root['successBlocks']=nested;}
+      else if(nestedBranch=='error'){root['errorBlocks']=nested;}
+      else if(nestedBranch=='elseIf'){elseIfBranches[nestedBranchIndex]['children']=nested;root['elseIf']=elseIfBranches;}
+      else{root['children']=nested;}
+      blocks[nestedParentIndex]=root;
+      currentNode.events[_visualBlocksKey(targetEvent)]=jsonEncode(blocks);
+      _syncActivePage();
+      setState((){});
+      onCommitted?.call();
+      return;
+    }
     final committed=_commitVisualBlock(
       pageId:pageId,
       nodeId:nodeId,
@@ -3478,10 +3511,10 @@ class MainActivity : ComponentActivity() {
     );
     if(committed)onCommitted?.call();
   }
-  Future<void> _editVisualBlock(_Node node,int index,{String eventName='onPressed'}) async {
+  Future<void> _editVisualBlock(_Node node,int index,{String eventName='onPressed',Map<String,dynamic>? blockOverride,ValueChanged<Map<String,dynamic>>? onBlockSaved}) async {
     final blocks=_visualBlocks(node,eventName);
-    if(index<0||index>=blocks.length)return;
-    final original=Map<String,dynamic>.from(blocks[index]);
+    if(blockOverride==null&&(index<0||index>=blocks.length))return;
+    final original=Map<String,dynamic>.from(blockOverride??blocks[index]);
     final type=original['type']?.toString()??'';
     final inputs=Map<String,dynamic>.from((original['inputs'] as Map?)??const {});
     Future<String?> ask(String title,String label,String key,{String fallback=''})=>
@@ -3672,6 +3705,12 @@ class MainActivity : ComponentActivity() {
     }
     _snapshot();
     final currentNode=_currentVisualNode(node);
+    if(onBlockSaved!=null){
+      onBlockSaved({...original,'inputs':inputs});
+      _syncActivePage();
+      setState((){});
+      return;
+    }
     final latestBlocks=_visualBlocks(currentNode,eventName);
     if(index<0||index>=latestBlocks.length)return;
     latestBlocks[index]={...latestBlocks[index],'inputs':inputs};
@@ -3800,6 +3839,45 @@ class MainActivity : ComponentActivity() {
     setState((){});
   }
 
+  Future<void> _chooseNestedVisualBlock(
+    _Node node,
+    int blockIndex, {
+    String eventName='onPressed',
+    String branch='children',
+    int branchIndex=0,
+  }) async {
+    const actions=<String,String>{
+      'showMessage':'عرض رسالة','showDialog':'مربع حوار',
+      'setVariable':'تعيين متغير','callFunction':'استدعاء دالة',
+      'navigate':'الانتقال إلى شاشة','setText':'تغيير نص عنصر',
+      'setColor':'تغيير لون عنصر','httpRequest':'طلب HTTP / API',
+      'saveLocal':'حفظ محلي','readLocal':'قراءة محلية',
+      'openUrl':'فتح رابط','pickFile':'اختيار ملف','pickImage':'اختيار صورة',
+      'playAudio':'تشغيل صوت','hiveSave':'حفظ Hive','hiveRead':'قراءة Hive',
+      'firebaseSignIn':'تسجيل دخول Firebase','firestoreWrite':'كتابة Firestore',
+      'firestoreRead':'قراءة Firestore','await':'انتظار Async',
+      'ifElse':'شرط If / Else','for':'حلقة For','while':'حلقة While',
+      'forEach':'حلقة ForEach','loop':'حلقة تكرار',
+      'tryCatch':'معالجة Try / Catch','break':'إيقاف الحلقة Break',
+      'continue':'تخطي التكرار Continue',
+    };
+    final selected=await showDialog<String>(
+      context:context,
+      builder:(ctx)=>SimpleDialog(
+        title:const Text('اختر إجراءً متداخلاً'),
+        children:actions.entries.map((entry)=>SimpleDialogOption(
+          onPressed:()=>Navigator.pop(ctx,entry.key),
+          child:Text(entry.value),
+        )).toList(),
+      ),
+    );
+    if(!mounted||selected==null)return;
+    await _addVisualBlock(
+      node,selected,eventName:eventName,nestedParentIndex:blockIndex,
+      nestedBranch:branch,nestedBranchIndex:branchIndex,
+    );
+  }
+
   Future<void> _appendNestedMessageBlock(
     _Node node,
     int blockIndex, {
@@ -3854,9 +3932,9 @@ class MainActivity : ComponentActivity() {
     int branchIndex=0,
     int childIndex=0,
   }) async {
-    final currentBlocks=_visualBlocks(node,eventName);
-    if(blockIndex<0||blockIndex>=currentBlocks.length)return;
-    final root=Map<String,dynamic>.from(currentBlocks[blockIndex]);
+    final blocks=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=blocks.length)return;
+    final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
     final branches=(root['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
     dynamic raw;
@@ -3864,48 +3942,46 @@ class MainActivity : ComponentActivity() {
     else if(branch=='catch')raw=root['catchBlocks'];
     else if(branch=='success')raw=root['successBlocks'];
     else if(branch=='error')raw=root['errorBlocks'];
-    else if(branch=='elseIf'){if(branchIndex<0||branchIndex>=branches.length)return;raw=branches[branchIndex]['children'];}
-    else raw=root['children'];
-    if(raw is! List||childIndex<0||childIndex>=raw.length)return;
+    else if(branch=='elseIf'){
+      if(branchIndex<0||branchIndex>=branches.length)return;
+      raw=branches[branchIndex]['children'];
+    }else{raw=root['children'];}
+    if(raw is! List||childIndex<0||childIndex>=raw.length||raw[childIndex] is! Map)return;
     final child=Map<String,dynamic>.from(raw[childIndex] as Map);
-    if(child['type']!='showMessage')return;
-    final childInputs=Map<String,dynamic>.from((child['inputs'] as Map?)??const {});
-    final message=await _requestText(
-      title:'تعديل الإجراء المتداخل',
-      initialValue:childInputs['message']?.toString()??'',
-      label:'نص الرسالة',
-      confirmLabel:'حفظ التعديل',
+    await _editVisualBlock(
+      node,
+      blockIndex,
+      eventName:eventName,
+      blockOverride:child,
+      onBlockSaved:(updated){
+        final currentNode=_currentVisualNode(node);
+        final latest=_visualBlocks(currentNode,eventName);
+        if(blockIndex<0||blockIndex>=latest.length)return;
+        final latestRoot=Map<String,dynamic>.from(latest[blockIndex]);
+        final latestInputs=Map<String,dynamic>.from((latestRoot['inputs'] as Map?)??const {});
+        final latestBranches=(latestRoot['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+        dynamic latestRaw;
+        if(branch=='else')latestRaw=latestInputs['elseBlocks'];
+        else if(branch=='catch')latestRaw=latestRoot['catchBlocks'];
+        else if(branch=='success')latestRaw=latestRoot['successBlocks'];
+        else if(branch=='error')latestRaw=latestRoot['errorBlocks'];
+        else if(branch=='elseIf'){
+          if(branchIndex<0||branchIndex>=latestBranches.length)return;
+          latestRaw=latestBranches[branchIndex]['children'];
+        }else{latestRaw=latestRoot['children'];}
+        if(latestRaw is! List||childIndex<0||childIndex>=latestRaw.length)return;
+        final nested=latestRaw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+        nested[childIndex]=updated;
+        if(branch=='else'){latestInputs['elseBlocks']=nested;latestRoot['inputs']=latestInputs;}
+        else if(branch=='catch'){latestRoot['catchBlocks']=nested;}
+        else if(branch=='success'){latestRoot['successBlocks']=nested;}
+        else if(branch=='error'){latestRoot['errorBlocks']=nested;}
+        else if(branch=='elseIf'){latestBranches[branchIndex]['children']=nested;latestRoot['elseIf']=latestBranches;}
+        else{latestRoot['children']=nested;}
+        latest[blockIndex]=latestRoot;
+        currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(latest);
+      },
     );
-    if(!mounted||message==null)return;
-    _snapshot();
-    final currentNode=_currentVisualNode(node);
-    final latest=_visualBlocks(currentNode,eventName);
-    if(blockIndex<0||blockIndex>=latest.length)return;
-    final updatedRoot=Map<String,dynamic>.from(latest[blockIndex]);
-    final updatedInputs=Map<String,dynamic>.from((updatedRoot['inputs'] as Map?)??const {});
-    final updatedBranches=(updatedRoot['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
-    dynamic latestRaw;
-    if(branch=='else')latestRaw=updatedInputs['elseBlocks'];
-    else if(branch=='catch')latestRaw=updatedRoot['catchBlocks'];
-    else if(branch=='success')latestRaw=updatedRoot['successBlocks'];
-    else if(branch=='error')latestRaw=updatedRoot['errorBlocks'];
-    else if(branch=='elseIf'){if(branchIndex<0||branchIndex>=updatedBranches.length)return;latestRaw=updatedBranches[branchIndex]['children'];}
-    else latestRaw=updatedRoot['children'];
-    if(latestRaw is! List||childIndex<0||childIndex>=latestRaw.length)return;
-    final nested=latestRaw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
-    final edited=Map<String,dynamic>.from(nested[childIndex]);
-    edited['inputs']={...Map<String,dynamic>.from((edited['inputs'] as Map?)??const {}),'message':message};
-    nested[childIndex]=edited;
-    if(branch=='else'){updatedInputs['elseBlocks']=nested;updatedRoot['inputs']=updatedInputs;}
-    else if(branch=='catch'){updatedRoot['catchBlocks']=nested;}
-    else if(branch=='success'){updatedRoot['successBlocks']=nested;}
-    else if(branch=='error'){updatedRoot['errorBlocks']=nested;}
-    else if(branch=='elseIf'){updatedBranches[branchIndex]['children']=nested;updatedRoot['elseIf']=updatedBranches;}
-    else{updatedRoot['children']=nested;}
-    latest[blockIndex]=updatedRoot;
-    currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(latest);
-    _syncActivePage();
-    setState((){});
   }
 
   void _removeNestedVisualBlock(
@@ -4261,12 +4337,12 @@ class MainActivity : ComponentActivity() {
                     IconButton(tooltip:'تحريك لأعلى',onPressed:index==0?null:()=>_moveVisualBlock(editorNode,index,-1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white70,size:18),visualDensity:VisualDensity.compact),
                     IconButton(tooltip:'تحريك لأسفل',onPressed:index==_visualBlocks(editorNode,_activeEventName).length-1?null:()=>_moveVisualBlock(editorNode,index,1,eventName:_activeEventName),icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white70,size:18),visualDensity:VisualDensity.compact),
                     if(type=='ifElse') ...[
-                      IconButton(tooltip:'إضافة إجراء لفرع نعم',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء لفرع نعم',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة شرط متداخل داخل نعم',onPressed:()=>_appendNestedIfElseBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.call_split,color:cyan,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة حلقة داخل فرع نعم',onPressed:()=>_appendNestedLoopBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.repeat,color:cyan,size:18),visualDensity:VisualDensity.compact),
-                      IconButton(tooltip:'إضافة إجراء لفرع لا',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء لفرع لا',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة فرع Else If',onPressed:()=>_addVisualElseIfBranch(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.alt_route,color:cyan,size:18),visualDensity:VisualDensity.compact),
-                      for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'إضافة إجراء لفرع Else If',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
+                      for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'إضافة إجراء لفرع Else If',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'تحرير شرط Else If',onPressed:()=>_editVisualElseIfBranch(editorNode,index,branchIndex,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'حذف فرع Else If',onPressed:()=>_removeVisualElseIfBranch(editorNode,index,branchIndex,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) if(((elseIfBranches[branchIndex]['children'] as List?)?.isNotEmpty??false)) IconButton(tooltip:'تعديل إجراء Else If',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
@@ -4283,12 +4359,12 @@ class MainActivity : ComponentActivity() {
                       IconButton(tooltip:'إضافة إجراء داخل Try',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) IconButton(tooltip:'تعديل إجراء Try',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) IconButton(tooltip:'حذف إجراء Try',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
-                      IconButton(tooltip:'إضافة إجراء إلى Catch',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء إلى Catch',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
                       if(catchCount>0) IconButton(tooltip:'تعديل إجراء Catch',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       if(catchCount>0) IconButton(tooltip:'حذف إجراء Catch',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                     ] else if(type=='await') ...[
-                      IconButton(tooltip:'إضافة إجراء عند النجاح',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'success'),icon:const Icon(Icons.check_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
-                      IconButton(tooltip:'إضافة إجراء عند الخطأ',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'error'),icon:const Icon(Icons.error_outline,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء عند النجاح',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'success'),icon:const Icon(Icons.check_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء عند الخطأ',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'error'),icon:const Icon(Icons.error_outline,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
                       if(successCount>0) IconButton(tooltip:'تعديل إجراء النجاح',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'success'),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       if(successCount>0) IconButton(tooltip:'حذف إجراء النجاح',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'success'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       if(errorCount>0) IconButton(tooltip:'تعديل إجراء الخطأ',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'error'),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
