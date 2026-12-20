@@ -320,6 +320,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       clone['elseIf']=rawElseIf.whereType<Map>().map((rawBranch){
         final branch=Map<String,dynamic>.from(rawBranch);
         branch['id']='branch-${nextId++}';
+        if(branch['condition'] is Map){
+          branch['condition']=cloneBlock(branch['condition'] as Map);
+        }
         if(branch['children'] is List)branch['children']=cloneBlocks(branch['children']);
         return branch;
       }).toList();
