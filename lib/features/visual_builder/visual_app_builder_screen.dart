@@ -13,6 +13,7 @@ import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_event_codec.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_variable_cleanup.dart';
 import 'package:bisho_ide/features/visual_builder/visual_preview_runtime.dart';
+import 'package:bisho_ide/features/visual_builder/visual_builder_component_library.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
@@ -1977,6 +1978,38 @@ class MainActivity : ComponentActivity() {
 
   Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
   void _applyTemplate(String key){
+    final libraryTemplate = VisualBuilderComponentLibrary.template(key);
+    if (libraryTemplate != null) {
+      _snapshot();
+      final component = VisualBuilderComponentLibrary.decodeComponent(jsonEncode({
+        'format': VisualBuilderComponentLibrary.format,
+        'schemaVersion': VisualBuilderComponentLibrary.schemaVersion,
+        'id': 'template-' + key,
+        'name': libraryTemplate['title'].toString(),
+        'description': libraryTemplate['description'].toString(),
+        'nodes': libraryTemplate['nodes'],
+        'variables': <dynamic>[],
+      }));
+      final instance = VisualBuilderComponentLibrary.instantiate(
+        component,
+        firstNodeId: nextId,
+        blockIdSeed: nextId * 1000,
+      );
+      final imported = instance.nodes.map((node) => _Node.fromJson(node)).toList();
+      setState(() {
+        nodes..clear()..addAll(imported);
+        nextId = instance.nextNodeId;
+        selectedId = imported.isEmpty ? null : imported.first.id;
+        selectedIds.clear();
+        screenTitle = libraryTemplate['title'].toString();
+        _previewVariables.clear();
+        _previewTextOverrides.clear();
+        _previewColorOverrides.clear();
+        _previewNotice = null;
+      });
+      _syncActivePage();
+      return;
+    }
     if(key=='app_store'||key=='app_dashboard'){_applyMultiScreenTemplate(key);return;}
     _snapshot();
     final specs = key=='login'
@@ -2526,6 +2559,7 @@ class MainActivity : ComponentActivity() {
       SizedBox(width:84,child:Text(_livePreviewMode?'وضع التشغيل':'المعاينة الفورية',key:const ValueKey('visual_builder_canvas_title'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_livePreviewMode?const Color(0xFF10B981):Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
       IconButton(key:const ValueKey('visual_builder_live_preview_toggle'),tooltip:_livePreviewMode?'إيقاف المعاينة':'تشغيل المعاينة الحية',onPressed:()=>setState(()=>_livePreviewMode=!_livePreviewMode),icon:Icon(_livePreviewMode?Icons.edit_outlined:Icons.play_circle_fill,color:_livePreviewMode?const Color(0xFF10B981):cyan,size:18)),
       PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
+      IconButton(key:const ValueKey('visual_builder_template_gallery'),tooltip:'معرض القوالب الجاهزة',onPressed:_showTemplateGallery,icon:const Icon(Icons.grid_view_rounded,color:cyan,size:17)),
       IconButton(key:const ValueKey('visual_builder_create_page'),tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
       PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
         PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),
@@ -2935,52 +2969,224 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  List<_Node> _selectedComponentRoots() {
+    final wanted = selectedIds.isNotEmpty
+        ? Set<int>.from(selectedIds)
+        : (selectedId == null ? <int>{} : <int>{selectedId!});
+    if (wanted.isEmpty) return <_Node>[];
+    _Node? prune(_Node node) {
+      if (wanted.contains(node.id)) return node.copy();
+      final nested = node.children.map(prune).whereType<_Node>().toList();
+      if (nested.isEmpty) return null;
+      final copy = node.copy();
+      copy.children..clear()..addAll(nested);
+      return copy;
+    }
+    return nodes.map(prune).whereType<_Node>().toList();
+  }
+
   Future<void> _saveAsCustomWidget() async {
-    final name=await _requestText(
-      title:'حفظ كمكوّن قابل لإعادة الاستخدام',
-      initialValue:'',
-      label:'اسم المكوّن',
-      hint:'بطاقة المنتج',
-      confirmLabel:'حفظ',
+    final chosen = _selectedComponentRoots();
+    if (chosen.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('حدد عنصراً أو مجموعة عناصر أولاً.')),
+      );
+      return;
+    }
+    final name = await _requestText(
+      title: 'حفظ كمكوّن مخصص بصيغة JSON',
+      initialValue: '',
+      label: 'اسم المكوّن',
+      hint: 'بطاقة المنتج أو الشريط العلوي',
+      confirmLabel: 'حفظ JSON',
     );
-    if(!mounted||name==null||name.isEmpty)return;
-    final chosen=selectedIds.isEmpty?nodes.where((n)=>n.id==selectedId).toList():nodes.where((n)=>selectedIds.contains(n.id)).toList();
-    if(chosen.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أو أكثر بالضغط المطوّل أولاً.')));return;}
-    final prefs=await SharedPreferences.getInstance();
-    if(!mounted)return;
-    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
-    all.add({'name':name,'nodes':chosen.map((n)=>n.toJson()).toList()});
-    await prefs.setString('bisho_visual_builder_widgets',jsonEncode(all));
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم حفظ "$name" كمكوّن.')));
+    if (!mounted || name == null || name.trim().isEmpty) return;
+    try {
+      final encoded = VisualBuilderComponentLibrary.encodeComponent(
+        name: name,
+        nodes: chosen.map((node) => node.toJson()).toList(),
+        variables: variables.map((item) => item.toJson()).toList(),
+        description: 'Reusable Bisho Visual Designer component',
+      );
+      final prefs = await SharedPreferences.getInstance();
+      final all = VisualBuilderComponentLibrary.readStored(
+        prefs.getString(VisualBuilderComponentLibrary.storageKey),
+        legacyJson: prefs.getString(VisualBuilderComponentLibrary.legacyStorageKey),
+      );
+      all.add(VisualBuilderComponentLibrary.decodeComponent(encoded));
+      await prefs.setString(
+        VisualBuilderComponentLibrary.storageKey,
+        VisualBuilderComponentLibrary.writeStored(all),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تم حفظ "$name" كملف مكوّن JSON مستقل.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر حفظ المكوّن: $error')),
+        );
+      }
+    }
   }
 
   Future<void> _loadCustomWidget() async {
-    final prefs=await SharedPreferences.getInstance();
-    final all=jsonDecode(prefs.getString('bisho_visual_builder_widgets')??'[]') as List<dynamic>;
-    if(all.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم تحفظ أي مكوّن بعد. اضغط مطولاً لتحديد مجموعة ثم احفظها.')));return;}
-    final choice=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>SimpleDialog(
-      title:const Text('المكونات المحفوظة'),
-      children:all.map((entry)=>SimpleDialogOption(
-        onPressed:()=>Navigator.pop(ctx,Map<String,dynamic>.from(entry as Map)),
-        child:Text((entry as Map)['name']?.toString()??'مكوّن محفوظ'),
-      )).toList(),
-    ));
-    if(!mounted||choice==null)return;
-    final saved=(choice['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
-    _snapshot();
-    setState((){
-      for(final old in saved){
-        final clone=_cloneWithFreshIds(old);
-        for(final nested in _walkNodes([clone])){
-          if(nested.actionTargetPageId!=null&&!pages.any((page)=>page.id==nested.actionTargetPageId)){
-            nested.actionTargetPageId=null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final all = VisualBuilderComponentLibrary.readStored(
+        prefs.getString(VisualBuilderComponentLibrary.storageKey),
+        legacyJson: prefs.getString(VisualBuilderComponentLibrary.legacyStorageKey),
+      );
+      if (all.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('لم تحفظ أي مكوّن بعد.')),
+          );
+        }
+        return;
+      }
+      final choice = await showDialog<int>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: const Text('مكتبة المكونات المخصصة'),
+          children: [
+            for (var index = 0; index < all.length; index++)
+              SimpleDialogOption(
+                key: ValueKey('visual_saved_component_$index'),
+                onPressed: () => Navigator.pop(dialogContext, index),
+                child: Text(all[index]['name']?.toString() ?? 'مكوّن محفوظ'),
+              ),
+          ],
+        ),
+      );
+      if (!mounted || choice == null || choice < 0 || choice >= all.length) return;
+      final instance = VisualBuilderComponentLibrary.instantiate(
+        all[choice],
+        firstNodeId: nextId,
+        blockIdSeed: nextId * 1000,
+      );
+      final imported = instance.nodes
+          .map((node) => _Node.fromJson(node))
+          .toList();
+      _snapshot();
+      setState(() {
+        nodes.addAll(imported);
+        nextId = instance.nextNodeId;
+        for (final raw in instance.variables) {
+          final variable = _VisualVariable.fromJson(raw);
+          if (!variables.any((item) => item.name == variable.name)) {
+            variables.add(variable);
           }
         }
-        nodes.add(clone);
+        selectedId = imported.isEmpty ? selectedId : imported.last.id;
+        selectedIds.clear();
+        _syncActivePage();
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم إدراج المكوّن بمعرفات جديدة وفريدة.')),
+        );
       }
-      selectedId=nodes.isEmpty?null:nodes.last.id;
-      selectedIds.clear();
-    });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر تحميل المكوّن: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showTemplateGallery() async {
+    final templates = VisualBuilderComponentLibrary.templates;
+    final selectedKey = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        final width = MediaQuery.sizeOf(dialogContext).width;
+        final columns = width >= 760 ? 3 : 2;
+        return Dialog(
+          backgroundColor: panel,
+          insetPadding: const EdgeInsets.all(14),
+          child: SizedBox(
+            width: width >= 760 ? 760 : width - 28,
+            height: MediaQuery.sizeOf(dialogContext).height * .72,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                children: [
+                  Row(children: [
+                    const Expanded(
+                      child: Text(
+                        'معرض القوالب الجاهزة',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      icon: const Icon(Icons.close, color: Colors.white70),
+                    ),
+                  ]),
+                  const Text(
+                    'قوالب مرنة قابلة للتعديل، مع أحداث AST تعمل في المعاينة الحية.',
+                    style: TextStyle(color: Colors.white60, fontSize: 11),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: GridView.builder(
+                      key: const ValueKey('visual_template_gallery_grid'),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: columns == 3 ? 1.35 : 1.18,
+                      ),
+                      itemCount: templates.length,
+                      itemBuilder: (context, index) {
+                        final item = templates[index];
+                        final key = item['key'].toString();
+                        return Material(
+                          color: const Color(0xFF202D43),
+                          borderRadius: BorderRadius.circular(13),
+                          child: InkWell(
+                            key: ValueKey('visual_template_$key'),
+                            borderRadius: BorderRadius.circular(13),
+                            onTap: () => Navigator.pop(dialogContext, key),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.dashboard_customize_outlined, color: cyan, size: 24),
+                                  const Spacer(),
+                                  Text(
+                                    item['title'].toString(),
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    item['description'].toString(),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white60, fontSize: 10),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted || selectedKey == null) return;
+    _applyTemplate(selectedKey);
   }
 
   void _applyPalette(String key){
