@@ -1777,25 +1777,32 @@ class MainActivity : ComponentActivity() {
     }
     setState((){variable.name=name;variable.value=value;_syncActivePage();});
   }
+  void _cleanVariableBindingsInNodes(Iterable<_Node> source,String name){
+    for(final node in _walkNodes(source)){
+      if(node.textVariable==name)node.textVariable=null;
+      if(node.visibilityVariable==name)node.visibilityVariable=null;
+      for(final key in node.events.keys.where((key)=>key.startsWith('__visualBlocks_')).toList()){
+        try{
+          node.events[key]=VisualBuilderVariableCleanup.cleanEventJson(node.events[key]!,name);
+        }catch(_){
+          // Discard only the malformed event payload; keep the rest of the node.
+          node.events.remove(key);
+        }
+      }
+    }
+  }
   void _deleteVariable(_VisualVariable variable){
     final name=variable.name;
     _snapshot();
     setState((){
       variables.remove(variable);
+      // Pages hold snapshots while "nodes" is the live active-page model.
+      // Clean both before syncing, otherwise the final sync could restore stale
+      // references from the active page and reintroduce the deleted variable.
       for(final page in pages){
-        for(final node in _walkNodes(page.nodes)){
-          if(node.textVariable==name)node.textVariable=null;
-          if(node.visibilityVariable==name)node.visibilityVariable=null;
-          for(final key in node.events.keys.where((key)=>key.startsWith('__visualBlocks_')).toList()){
-            try{
-              node.events[key]=VisualBuilderVariableCleanup.cleanEventJson(node.events[key]!,name);
-            }catch(_){
-              // Discard only the malformed event payload; keep the rest of the node.
-              node.events.remove(key);
-            }
-          }
-        }
+        _cleanVariableBindingsInNodes(page.nodes,name);
       }
+      _cleanVariableBindingsInNodes(nodes,name);
       _syncActivePage();
     });
   }
