@@ -3928,6 +3928,7 @@ class MainActivity : ComponentActivity() {
       dynamic raw;
       if(nestedBranch=='else'){raw=inputs['elseBlocks'];}
       else if(nestedBranch=='catch'){raw=root['catchBlocks'];}
+      else if(nestedBranch=='loading'){raw=root['loadingBlocks'];}
       else if(nestedBranch=='success'){raw=root['successBlocks'];}
       else if(nestedBranch=='error'){raw=root['errorBlocks'];}
       else if(nestedBranch=='elseIf'){
@@ -3938,6 +3939,7 @@ class MainActivity : ComponentActivity() {
       nested.add(_cloneVisualBlock(block));
       if(nestedBranch=='else'){inputs['elseBlocks']=nested;root['inputs']=inputs;}
       else if(nestedBranch=='catch'){root['catchBlocks']=nested;}
+      else if(nestedBranch=='loading'){root['loadingBlocks']=nested;}
       else if(nestedBranch=='success'){root['successBlocks']=nested;}
       else if(nestedBranch=='error'){root['errorBlocks']=nested;}
       else if(nestedBranch=='elseIf'){elseIfBranches[nestedBranchIndex]['children']=nested;root['elseIf']=elseIfBranches;}
@@ -4349,6 +4351,7 @@ class MainActivity : ComponentActivity() {
     dynamic raw;
     if(branch=='else'){raw=inputs['elseBlocks'];}
     else if(branch=='catch'){raw=root['catchBlocks'];}
+    else if(branch=='loading'){raw=root['loadingBlocks'];}
     else if(branch=='success'){raw=root['successBlocks'];}
     else if(branch=='error'){raw=root['errorBlocks'];}
     else if(branch=='elseIf'){
@@ -4360,6 +4363,7 @@ class MainActivity : ComponentActivity() {
     if(branch=='else'){inputs['elseBlocks']=nested;root['inputs']=inputs;}
     else if(branch=='elseIf'){branches[branchIndex]['children']=nested;root['elseIf']=branches;}
     else if(branch=='catch'){root['catchBlocks']=nested;}
+    else if(branch=='loading'){root['loadingBlocks']=nested;}
     else if(branch=='success'){root['successBlocks']=nested;}
     else if(branch=='error'){root['errorBlocks']=nested;}
     else{root['children']=nested;}
@@ -4741,9 +4745,10 @@ class MainActivity : ComponentActivity() {
         final elseCount=(inputs['elseBlocks'] is List?(inputs['elseBlocks'] as List).length:0);
         final elseIfBranches=block['elseIf'] is List?(block['elseIf'] as List).whereType<Map>().toList():<Map>[];
         final catchCount=block['catchBlocks'] is List?(block['catchBlocks'] as List).length:0;
+        final loadingCount=block['loadingBlocks'] is List?(block['loadingBlocks'] as List).length:0;
         final successCount=block['successBlocks'] is List?(block['successBlocks'] as List).length:0;
         final errorCount=block['errorBlocks'] is List?(block['errorBlocks'] as List).length:0;
-        final nestedSummary=type=='ifElse'?' · نعم $nestedCount / لا $elseCount / Else If ${elseIfBranches.length}':type=='loop'||type=='for'||type=='while'||type=='forEach'?' · داخلها $nestedCount':type=='tryCatch'?' · Try $nestedCount / Catch $catchCount':type=='await'?' · نجاح $successCount / خطأ $errorCount':'';
+        final nestedSummary=type=='ifElse'?' · نعم $nestedCount / لا $elseCount / Else If ${elseIfBranches.length}':type=='loop'||type=='for'||type=='while'||type=='forEach'?' · داخلها $nestedCount':type=='tryCatch'?' · Try $nestedCount / Catch $catchCount':type=='await'?' · تحميل $loadingCount / نجاح $successCount / خطأ $errorCount':'';
         final matchingPages=pages.where((item)=>item.id==(inputs['screenId'] as num?)?.toInt());
         final page=matchingPages.isEmpty?null:matchingPages.first;
         final label=switch(type){
@@ -4801,7 +4806,7 @@ class MainActivity : ComponentActivity() {
                       'while'=>Icons.sync,
                       'forEach'=>Icons.list_alt,
                       'tryCatch'=>Icons.bug_report_outlined,
-                      'await'=>Icons.hourglass_bottom,
+                      'await'=>Icons.api_outlined,
                       'break'=>Icons.stop_circle_outlined,
                       'continue'=>Icons.skip_next,
                       'httpRequest'=>Icons.cloud_outlined,
@@ -4880,6 +4885,9 @@ class MainActivity : ComponentActivity() {
                       if(catchCount>0) IconButton(tooltip:'حذف إجراء Catch',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                        for(var childIndex=1;childIndex<catchCount;childIndex++) IconButton(tooltip:'حذف إجراء Catch ${childIndex+1}',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'catch',childIndex:childIndex),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                     ] else if(type=='await') ...[
+                      IconButton(tooltip:'إضافة إجراء أثناء التحميل',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'loading'),icon:const Icon(Icons.hourglass_top,color:Colors.amberAccent,size:18),visualDensity:VisualDensity.compact),
+                      if(loadingCount>0) IconButton(tooltip:'تعديل إجراء التحميل',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'loading'),icon:const Icon(Icons.edit_outlined,color:Colors.amberAccent,size:17),visualDensity:VisualDensity.compact),
+                      if(loadingCount>0) IconButton(tooltip:'حذف إجراء التحميل',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'loading'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة إجراء عند النجاح',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'success'),icon:const Icon(Icons.check_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة إجراء عند الخطأ',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'error'),icon:const Icon(Icons.error_outline,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
                       if(successCount>0) IconButton(tooltip:'تعديل إجراء النجاح',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'success'),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
