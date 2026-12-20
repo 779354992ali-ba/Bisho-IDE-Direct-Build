@@ -208,4 +208,184 @@ void main() {
     );
   });
 
+
+  test('round-trips ordered Else If branches and their nested actions', () {
+    final document = VisualBuilderAst(
+      id: 'branch-flow',
+      name: 'Branch flow',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [
+                    VisualAstBlock(
+                      id: 'decision',
+                      type: VisualAstBlockType.ifElse,
+                      inputs: const {'condition': 'score >= 90'},
+                      children: [
+                        VisualAstBlock(
+                          id: 'excellent',
+                          type: VisualAstBlockType.showMessage,
+                          value: 'Excellent',
+                        ),
+                      ],
+                      elseIfBranches: [
+                        VisualAstBranch(
+                          id: 'branch-1',
+                          condition: 'score >= 70',
+                          children: [
+                            VisualAstBlock(
+                              id: 'good',
+                              type: VisualAstBlockType.showMessage,
+                              value: 'Good',
+                            ),
+                          ],
+                        ),
+                        VisualAstBranch(
+                          id: 'branch-2',
+                          condition: 'score >= 50',
+                        ),
+                      ],
+                      elseChildren: [
+                        VisualAstBlock(
+                          id: 'retry',
+                          type: VisualAstBlockType.showMessage,
+                          value: 'Retry',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final decoded = VisualBuilderAst.fromJson(
+      jsonDecode(jsonEncode(document.toJson())) as Map<String, Object?>,
+    );
+    final decision = decoded.screens.single.nodes.single.events.single.blocks.single;
+    expect(decision.elseIfBranches.map((branch) => branch.condition),
+        ['score >= 70', 'score >= 50']);
+    expect(decision.elseIfBranches.first.children.single.value, 'Good');
+    expect(decision.elseChildren.single.value, 'Retry');
+    expect(decoded.validate(), isEmpty);
+  });
+
+  test('reports empty and duplicate Else If branch identifiers', () {
+    final document = VisualBuilderAst(
+      id: 'invalid-branches',
+      name: 'Invalid branches',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [
+                    VisualAstBlock(
+                      id: 'decision',
+                      type: VisualAstBlockType.ifElse,
+                      elseIfBranches: [
+                        VisualAstBranch(id: 'same', condition: 'x > 1'),
+                        VisualAstBranch(id: 'same', condition: '   '),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    final errors = document.validate();
+    expect(errors.any((error) => error.contains('duplicate branch id')), isTrue);
+    expect(errors.any((error) => error.contains('condition is required')), isTrue);
+  });
+
+  test('round-trips the expanded event control block types', () {
+    for (final type in [
+      VisualAstBlockType.whileLoop,
+      VisualAstBlockType.forEachLoop,
+      VisualAstBlockType.breakLoop,
+      VisualAstBlockType.continueLoop,
+      VisualAstBlockType.awaitResult,
+      VisualAstBlockType.tryCatch,
+    ]) {
+      final block = VisualAstBlock.fromJson({
+        'id': type.name,
+        'type': type.name,
+      });
+      expect(block.type, type);
+      expect(block.toJson()['type'], type.name);
+    }
+  });
+
+  test('rejects event logic nested beyond the safety depth', () {
+    VisualAstBlock nested = VisualAstBlock(
+      id: 'depth-0',
+      type: VisualAstBlockType.showMessage,
+    );
+    for (var i = 1; i <= 66; i++) {
+      nested = VisualAstBlock(
+        id: 'depth-$i',
+        type: VisualAstBlockType.ifElse,
+        children: [nested],
+      );
+    }
+    final document = VisualBuilderAst(
+      id: 'deep',
+      name: 'Deep',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [nested],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    expect(
+      document.validate().any((error) => error.contains('maximum visual block nesting depth')),
+      isTrue,
+    );
+  });
+
 }
