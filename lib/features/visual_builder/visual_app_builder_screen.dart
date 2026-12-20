@@ -731,7 +731,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       }
       case 'input':{
         final callback=_eventCallback(n,'onChanged',argument:'value');
-        final isAsync=RegExp(r'\\)\\s+async\\s*\\{').hasMatch(callback);
+        final isAsync=RegExp(r'\)\s+async\s*\{').hasMatch(callback);
         return "      Padding(padding: EdgeInsets.all($p), child: TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value)${isAsync?' async ':''}{ _visualInputValues[${n.id}]=value; ${isAsync?'await ':''}($callback)(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       }
       case 'icon':return "      Icon(${_flutterIconExpression(n.iconName)}, color: Color($c), size: 32),";
