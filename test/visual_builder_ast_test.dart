@@ -676,8 +676,6 @@ void main() {
     );
   });
 
-}
-
   test('preserves visual function calls separately from raw Dart source records', () {
     final visualCall = VisualAstBlock(
       id: 'visual-call',
