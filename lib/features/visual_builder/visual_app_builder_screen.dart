@@ -3447,6 +3447,175 @@ class MainActivity : ComponentActivity() {
     setState((){});
   }
 
+  Future<void> _appendNestedVisualBlock(
+    _Node node,
+    int blockIndex, {
+    String eventName='onPressed',
+    String branch='children',
+    int? elseIfBranchIndex,
+  }) async {
+    const choices = <String, String>{
+      'showMessage':'رسالة',
+      'showDialog':'حوار',
+      'setVariable':'تعيين متغير',
+      'navigate':'انتقال إلى شاشة',
+      'openUrl':'فتح رابط',
+      'httpRequest':'طلب HTTP',
+      'saveLocal':'حفظ محلي',
+      'readLocal':'قراءة محلية',
+      'setText':'تغيير نص عنصر',
+      'setColor':'تغيير لون عنصر',
+      'ifElse':'شرط متداخل',
+      'loop':'تكرار بعدد',
+      'while':'تكرار طالما',
+      'forEach':'تكرار لكل عنصر',
+    };
+    final type = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('اختر كتلة لإضافتها داخل الفرع'),
+        children: choices.entries.map((entry) => SimpleDialogOption(
+          onPressed: () => Navigator.pop(dialogContext, entry.key),
+          child: Text(entry.value),
+        )).toList(),
+      ),
+    );
+    if (!mounted || type == null) return;
+
+    final inputs = <String, dynamic>{};
+    Future<String?> ask(String title, String initial, String label) =>
+        _requestText(title:title, initialValue:initial, label:label, confirmLabel:'التالي');
+    switch (type) {
+      case 'showMessage':
+        final value=await ask('إعداد رسالة','تم تنفيذ الإجراء','نص الرسالة');
+        if(value==null)return;
+        inputs['message']=value;
+        break;
+      case 'showDialog':
+        final title=await ask('عنوان الحوار','تنبيه','العنوان');
+        if(title==null)return;
+        final message=await ask('محتوى الحوار','','الرسالة');
+        if(message==null)return;
+        inputs..['title']=title..['message']=message;
+        break;
+      case 'setVariable':
+        final name=await ask('اسم المتغير','result','اسم المتغير');
+        if(name==null||name.trim().isEmpty)return;
+        final expression=await ask('قيمة المتغير','0','تعبير Dart');
+        if(expression==null)return;
+        inputs..['name']=name.trim()..['expression']=expression;
+        break;
+      case 'navigate':
+        final raw=await ask('رقم الشاشة',pages.first.id.toString(),'معرّف الشاشة');
+        final id=int.tryParse(raw??'');
+        if(id==null||!pages.any((page)=>page.id==id))return;
+        inputs['screenId']=id;
+        break;
+      case 'openUrl':
+        final url=await ask('الرابط','https://example.com','URL');
+        if(url==null||url.trim().isEmpty)return;
+        inputs['url']=url.trim();
+        break;
+      case 'httpRequest':
+        final url=await ask('عنوان API','https://example.com/api','URL');
+        if(url==null||url.trim().isEmpty)return;
+        final method=await ask('طريقة الطلب','GET','GET أو POST أو PUT أو DELETE');
+        if(method==null)return;
+        inputs..['url']=url.trim()..['method']=method.trim().toUpperCase();
+        break;
+      case 'saveLocal':
+      case 'readLocal':
+        final key=await ask('مفتاح التخزين','user_data','مفتاح التخزين');
+        if(key==null||key.trim().isEmpty)return;
+        inputs['key']=key.trim();
+        if(type=='saveLocal'){
+          final value=await ask('القيمة المراد حفظها','','تعبير Dart');
+          if(value==null)return;
+          inputs['expression']=value;
+        }
+        break;
+      case 'setText':
+        final target=await ask('معرّف عنصر الواجهة','0','معرّف العنصر');
+        final textValue=await ask('النص الجديد','','النص');
+        if(target==null||textValue==null)return;
+        inputs..['targetNodeId']=int.tryParse(target)??target..['text']=textValue;
+        break;
+      case 'setColor':
+        final target=await ask('معرّف عنصر الواجهة','0','معرّف العنصر');
+        final color=await ask('اللون','#2563EB','HEX أو تعبير لون');
+        if(target==null||color==null)return;
+        inputs..['targetNodeId']=int.tryParse(target)??target..['color']=color;
+        break;
+      case 'ifElse':
+        final condition=await ask('شرط If','score > 0','شرط Dart منطقي');
+        if(condition==null||condition.trim().isEmpty)return;
+        inputs..['expression']=condition.trim()..['elseBlocks']=<Map<String,dynamic>>[]..['elseIfBranches']=<Map<String,dynamic>>[];
+        break;
+      case 'loop':
+        final count=await ask('عدد مرات التكرار','5','عدد صحيح أو تعبير');
+        if(count==null)return;
+        inputs['count']=int.tryParse(count)??count;
+        break;
+      case 'while':
+        final condition=await ask('شرط while','isRunning','شرط Dart منطقي');
+        if(condition==null||condition.trim().isEmpty)return;
+        inputs['expression']=condition.trim();
+        break;
+      case 'forEach':
+        final iterable=await ask('القائمة','items','تعبير Iterable');
+        if(iterable==null||iterable.trim().isEmpty)return;
+        final item=await ask('اسم متغير العنصر','item','اسم المتغير');
+        if(item==null||item.trim().isEmpty)return;
+        inputs..['iterable']=iterable.trim()..['item']=item.trim();
+        break;
+    }
+
+    final blocks=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=blocks.length)return;
+    final root=Map<String,dynamic>.from(blocks[blockIndex]);
+    final rootInputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
+    List<Map<String,dynamic>> nested;
+    void saveNested(List<Map<String,dynamic>> value) {
+      if(elseIfBranchIndex!=null){
+        final rawBranches=rootInputs['elseIfBranches'];
+        if(rawBranches is! List||elseIfBranchIndex<0||elseIfBranchIndex>=rawBranches.length)return;
+        final branches=rawBranches.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+        final selected=Map<String,dynamic>.from(branches[elseIfBranchIndex]);
+        selected['children']=value;
+        branches[elseIfBranchIndex]=selected;
+        rootInputs['elseIfBranches']=branches;
+        root['inputs']=rootInputs;
+      }else if(branch=='else'){
+        rootInputs['elseBlocks']=value;
+        root['inputs']=rootInputs;
+      }else{
+        root['children']=value;
+      }
+    }
+    if(elseIfBranchIndex!=null){
+      final rawBranches=rootInputs['elseIfBranches'];
+      if(rawBranches is! List||elseIfBranchIndex<0||elseIfBranchIndex>=rawBranches.length)return;
+      final selected=Map<String,dynamic>.from(rawBranches[elseIfBranchIndex] as Map);
+      final raw=selected['children'];
+      nested=raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():<Map<String,dynamic>>[];
+    }else{
+      final raw=branch=='else'?rootInputs['elseBlocks']:root['children'];
+      nested=raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():<Map<String,dynamic>>[];
+    }
+    nested.add({
+      'id':'nested-${root['id']}-${DateTime.now().microsecondsSinceEpoch}',
+      'type':type,
+      'inputs':inputs,
+      'children':<Map<String,dynamic>>[],
+    });
+    _snapshot();
+    saveNested(nested);
+    blocks[blockIndex]=root;
+    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    _syncActivePage();
+    setState((){});
+  }
+
   Future<void> _appendNestedMessageBlock(
     _Node node,
     int blockIndex, {
@@ -3897,9 +4066,10 @@ class MainActivity : ComponentActivity() {
                         IconButton(tooltip:'رفع فرع Else If ${branchIndex+1}',onPressed:branchIndex==0?null:()=>_manageElseIfBranch(editorNode,index,branchIndex:branchIndex,action:'up',eventName:_activeEventName),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:15),visualDensity:VisualDensity.compact),
                         IconButton(tooltip:'خفض فرع Else If ${branchIndex+1}',onPressed:branchIndex==elseIfBranches.length-1?null:()=>_manageElseIfBranch(editorNode,index,branchIndex:branchIndex,action:'down',eventName:_activeEventName),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:15),visualDensity:VisualDensity.compact),
                         IconButton(tooltip:'حذف فرع Else If ${branchIndex+1}',onPressed:()=>_manageElseIfBranch(editorNode,index,branchIndex:branchIndex,action:'delete',eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'إضافة كتلة داخل Else If ${branchIndex+1}',onPressed:()=>_appendNestedVisualBlock(editorNode,index,eventName:_activeEventName,elseIfBranchIndex:branchIndex),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
                       ],
-                      IconButton(tooltip:'إضافة إجراء لفرع نعم',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
-                      IconButton(tooltip:'إضافة إجراء لفرع لا',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء لفرع نعم',onPressed:()=>_appendNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء لفرع لا',onPressed:()=>_appendNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) ...[
                         IconButton(tooltip:'تعديل إجراء فرع نعم',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
                         IconButton(tooltip:'حذف إجراء فرع نعم',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
@@ -3909,7 +4079,7 @@ class MainActivity : ComponentActivity() {
                         IconButton(tooltip:'حذف إجراء فرع لا',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       ],
                     ] else if(type=='loop'||type=='while'||type=='forEach') ...[
-                      IconButton(tooltip:'إضافة إجراء داخل التكرار',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء داخل التكرار',onPressed:()=>_appendNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إنهاء الحلقة هنا',onPressed:()=>_appendNestedLoopControlBlock(editorNode,index,eventName:_activeEventName,type:'break'),icon:const Icon(Icons.stop_circle_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'تخطي التكرار الحالي',onPressed:()=>_appendNestedLoopControlBlock(editorNode,index,eventName:_activeEventName,type:'continue'),icon:const Icon(Icons.skip_next,color:Colors.lightBlueAccent,size:17),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) ...[
