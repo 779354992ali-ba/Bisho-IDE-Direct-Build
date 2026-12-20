@@ -1,4 +1,5 @@
 name: Visual Designer Phase 3 Components and Templates Verification
+# Re-run gate after fixing responsive template card and preview layout overflow.
 
 on:
   push:
