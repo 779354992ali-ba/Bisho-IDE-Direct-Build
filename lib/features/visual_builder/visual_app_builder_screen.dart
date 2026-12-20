@@ -4011,6 +4011,25 @@ class MainActivity : ComponentActivity() {
     // the previous in-memory page copy.
     final pageId=activePageId;
     final nodeId=node.id;
+    // Reject an invalid target before adding an undo entry. The preflight
+    // references are read-only and are deliberately discarded after snapshot.
+    final preflightBlocks=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=preflightBlocks.length)return;
+    final preflightRoot=preflightBlocks[blockIndex];
+    final preflightInputs=Map<String,dynamic>.from((preflightRoot['inputs'] as Map?)??const {});
+    final preflightElseIf=(preflightRoot['elseIf'] as List?)??const [];
+    dynamic preflightBranch;
+    if(branch=='else')preflightBranch=preflightInputs['elseBlocks'];
+    else if(branch=='catch')preflightBranch=preflightRoot['catchBlocks'];
+    else if(branch=='success')preflightBranch=preflightRoot['successBlocks'];
+    else if(branch=='error')preflightBranch=preflightRoot['errorBlocks'];
+    else if(branch=='elseIf'){
+      if(branchIndex<0||branchIndex>=preflightElseIf.length)return;
+      final entry=preflightElseIf[branchIndex];
+      if(entry is! Map)return;
+      preflightBranch=entry['children'];
+    }else{preflightBranch=preflightRoot['children'];}
+    if(preflightBranch is! List||childIndex<0||childIndex>=preflightBranch.length||preflightBranch[childIndex] is! Map)return;
     _snapshot();
     final pageIndex=pages.indexWhere((page)=>page.id==pageId);
     if(pageIndex<0)return;
