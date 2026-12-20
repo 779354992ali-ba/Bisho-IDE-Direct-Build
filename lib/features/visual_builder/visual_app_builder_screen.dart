@@ -2532,7 +2532,7 @@ class MainActivity : ComponentActivity() {
       }
       final visualBlocks=event.blocks.where((block)=>block.type!=VisualAstBlockType.callFunction).toList();
       if(visualBlocks.isNotEmpty){
-        events['__visualBlocks_${event.name}']=jsonEncode(visualBlocks.map((block)=>block.toJson()).toList());
+        events['__visualBlocks_${event.name}']=jsonEncode(visualBlocks.map((block)=>block.toLegacyJson()).toList());
       }
     }
     return {
