@@ -17,6 +17,20 @@ enum VisualAstBlockType {
   forLoop, whileLoop, forEachLoop, breakLoop, continueLoop, awaitResult, tryCatch,
 }
 
+VisualAstBlockType _parseVisualAstBlockType(Object? rawType) {
+  final name = rawType?.toString() ?? '';
+  const legacyAliases = <String, VisualAstBlockType>{
+    'for': VisualAstBlockType.forLoop,
+    'while': VisualAstBlockType.whileLoop,
+    'forEach': VisualAstBlockType.forEachLoop,
+    'break': VisualAstBlockType.breakLoop,
+    'continue': VisualAstBlockType.continueLoop,
+    'await': VisualAstBlockType.awaitResult,
+  };
+  return legacyAliases[name] ??
+      VisualAstBlockType.values.byName(name);
+}
+
 /// A single ordered Else If branch. Branch IDs are unique within a document.
 class VisualAstBranch {
   VisualAstBranch({
@@ -99,7 +113,7 @@ class VisualAstBlock {
     final rawNext = json['next'];
     return VisualAstBlock(
       id: json['id'] as String,
-      type: VisualAstBlockType.values.byName(json['type'] as String),
+      type: _parseVisualAstBlockType(json['type']),
       value: json['value'],
       inputs: Map<String, Object?>.from(
         (json['inputs'] as Map?) ?? const <String, Object?>{},
