@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
@@ -354,7 +355,8 @@ void main() {
 
 }
 
-  test('Await blocks expose editable success and error branches', (tester) async {
+  test('Await blocks expose editable success and error branches and survive save/restore', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(393, 873);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -399,6 +401,28 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
 
+    // Exercise the real local draft persistence boundary, then restore into
+    // a fresh screen instance and verify both async branches remain editable.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final designerMenu = find.byTooltip('أدوات المصمم');
+    await tester.ensureVisible(designerMenu);
+    await tester.tap(designerMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ التصميم'));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('أدوات المصمم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('استعادة التصميم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('تعديل إجراء النجاح'), findsOneWidget);
+    expect(find.byTooltip('تعديل إجراء الخطأ'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
