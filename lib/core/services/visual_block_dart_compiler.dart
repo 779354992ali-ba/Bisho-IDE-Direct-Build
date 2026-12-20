@@ -174,9 +174,11 @@ class VisualBlockDartCompiler {
             final conditionBlock = inputs['condition'];
             final condition = conditionBlock is Map
                 ? expression(Map<String, dynamic>.from(conditionBlock))
-                : (inputs['expression']?.toString().trim().isNotEmpty == true
-                    ? inputs['expression'].toString().trim()
-                    : 'false');
+                : (inputs['expression']?.toString().trim() ?? '');
+            if (condition.trim().isEmpty) {
+              diagnostics.add('شرط كتلة If لا يمكن أن يكون فارغاً.');
+            }
+            final safeCondition = condition.trim().isEmpty ? 'false' : condition.trim();
             final yesBlocks = (block['children'] as List? ?? const [])
                 .whereType<Map>()
                 .map((item) => Map<String, dynamic>.from(item))
@@ -199,7 +201,7 @@ class VisualBlockDartCompiler {
                 .whereType<Map>()
                 .map((item) => Map<String, dynamic>.from(item))
                 .toList();
-            output.add('${indent}if ($condition) {');
+            output.add('${indent}if ($safeCondition) {');
             final yesCode = compileList(yesBlocks, depth + 1, loopDepth);
             if (yesCode.isNotEmpty) output.add(yesCode);
             for (var branchIndex = 0; branchIndex < elseIfBranches.length; branchIndex++) {
