@@ -3496,14 +3496,16 @@ class MainActivity : ComponentActivity() {
         if(title==null)return;
         final message=await ask('محتوى الحوار','','الرسالة');
         if(message==null)return;
-        inputs..['title']=title..['message']=message;
+        inputs['title']=title;
+        inputs['message']=message;
         break;
       case 'setVariable':
         final name=await ask('اسم المتغير','result','اسم المتغير');
         if(name==null||name.trim().isEmpty)return;
         final expression=await ask('قيمة المتغير','0','تعبير Dart');
         if(expression==null)return;
-        inputs..['name']=name.trim()..['expression']=expression;
+        inputs['name']=name.trim();
+        inputs['expression']=expression;
         break;
       case 'navigate':
         final raw=await ask('رقم الشاشة',pages.first.id.toString(),'معرّف الشاشة');
@@ -3521,7 +3523,8 @@ class MainActivity : ComponentActivity() {
         if(url==null||url.trim().isEmpty)return;
         final method=await ask('طريقة الطلب','GET','GET أو POST أو PUT أو DELETE');
         if(method==null)return;
-        inputs..['url']=url.trim()..['method']=method.trim().toUpperCase();
+        inputs['url']=url.trim();
+        inputs['method']=method.trim().toUpperCase();
         break;
       case 'saveLocal':
       case 'readLocal':
@@ -3538,18 +3541,22 @@ class MainActivity : ComponentActivity() {
         final target=await ask('معرّف عنصر الواجهة','0','معرّف العنصر');
         final textValue=await ask('النص الجديد','','النص');
         if(target==null||textValue==null)return;
-        inputs..['targetNodeId']=int.tryParse(target)??target..['text']=textValue;
+        inputs['targetNodeId']=int.tryParse(target)??target;
+        inputs['text']=textValue;
         break;
       case 'setColor':
         final target=await ask('معرّف عنصر الواجهة','0','معرّف العنصر');
         final color=await ask('اللون','#2563EB','HEX أو تعبير لون');
         if(target==null||color==null)return;
-        inputs..['targetNodeId']=int.tryParse(target)??target..['color']=color;
+        inputs['targetNodeId']=int.tryParse(target)??target;
+        inputs['color']=color;
         break;
       case 'ifElse':
         final condition=await ask('شرط If','score > 0','شرط Dart منطقي');
         if(condition==null||condition.trim().isEmpty)return;
-        inputs..['expression']=condition.trim()..['elseBlocks']=<Map<String,dynamic>>[]..['elseIfBranches']=<Map<String,dynamic>>[];
+        inputs['expression']=condition.trim();
+        inputs['elseBlocks']=<Map<String,dynamic>>[];
+        inputs['elseIfBranches']=<Map<String,dynamic>>[];
         break;
       case 'loop':
         final count=await ask('عدد مرات التكرار','5','عدد صحيح أو تعبير');
@@ -3566,7 +3573,8 @@ class MainActivity : ComponentActivity() {
         if(iterable==null||iterable.trim().isEmpty)return;
         final item=await ask('اسم متغير العنصر','item','اسم المتغير');
         if(item==null||item.trim().isEmpty)return;
-        inputs..['iterable']=iterable.trim()..['item']=item.trim();
+        inputs['iterable']=iterable.trim();
+        inputs['item']=item.trim();
         break;
     }
 
