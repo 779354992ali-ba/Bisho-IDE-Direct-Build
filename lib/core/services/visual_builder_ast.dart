@@ -16,6 +16,35 @@ enum VisualAstBlockType {
   firestoreWrite, firestoreRead, returnValue,
 }
 
+class VisualAstBranch {
+  VisualAstBranch({
+    required this.id,
+    required this.condition,
+    List<VisualAstBlock> children = const [],
+  }) : children = List.unmodifiable(children);
+
+  final String id;
+  final String condition;
+  final List<VisualAstBlock> children;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'condition': condition,
+        'children': children.map((block) => block.toJson()).toList(),
+      };
+
+  factory VisualAstBranch.fromJson(Map<String, Object?> json) =>
+      VisualAstBranch(
+        id: json['id'] as String,
+        condition: json['condition'] as String? ?? '',
+        children: (json['children'] as List? ?? const [])
+            .map((item) => VisualAstBlock.fromJson(
+                  Map<String, Object?>.from(item as Map),
+                ))
+            .toList(),
+      );
+}
+
 class VisualAstBlock {
   VisualAstBlock({
     required this.id,
@@ -23,15 +52,18 @@ class VisualAstBlock {
     this.value,
     Map<String, Object?> inputs = const {},
     List<VisualAstBlock> children = const [],
+    List<VisualAstBranch> elseIfBranches = const [],
     this.next,
   })  : inputs = Map.unmodifiable(inputs),
-        children = List.unmodifiable(children);
+        children = List.unmodifiable(children),
+        elseIfBranches = List.unmodifiable(elseIfBranches);
 
   final String id;
   final VisualAstBlockType type;
   final Object? value;
   final Map<String, Object?> inputs;
   final List<VisualAstBlock> children;
+  final List<VisualAstBranch> elseIfBranches;
   final VisualAstBlock? next;
 
   Map<String, Object?> toJson() => {
@@ -40,6 +72,8 @@ class VisualAstBlock {
         if (value != null) 'value': value,
         'inputs': inputs,
         'children': children.map((block) => block.toJson()).toList(),
+        if (elseIfBranches.isNotEmpty)
+          'elseIfBranches': elseIfBranches.map((branch) => branch.toJson()).toList(),
         if (next != null) 'next': next!.toJson(),
       };
 
@@ -55,6 +89,11 @@ class VisualAstBlock {
       ),
       children: (rawChildren as List? ?? const [])
           .map((item) => VisualAstBlock.fromJson(
+                Map<String, Object?>.from(item as Map),
+              ))
+          .toList(),
+      elseIfBranches: (json['elseIfBranches'] as List? ?? const [])
+          .map((item) => VisualAstBranch.fromJson(
                 Map<String, Object?>.from(item as Map),
               ))
           .toList(),
@@ -285,6 +324,18 @@ class VisualBuilderAst {
       }
       for (var i = 0; i < block.children.length; i++) {
         visitBlock(block.children[i], '$path.children[$i]');
+      }
+      for (var i = 0; i < block.elseIfBranches.length; i++) {
+        final branch = block.elseIfBranches[i];
+        if (branch.id.trim().isEmpty) {
+          errors.add('$path.elseIfBranches[$i]: branch id is required.');
+        }
+        if (branch.condition.trim().isEmpty) {
+          errors.add('$path.elseIfBranches[$i]: condition is required.');
+        }
+        for (var j = 0; j < branch.children.length; j++) {
+          visitBlock(branch.children[j], '$path.elseIfBranches[$i].children[$j]');
+        }
       }
       if (block.next != null) visitBlock(block.next!, '$path.next');
     }
