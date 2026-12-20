@@ -9,6 +9,8 @@ dependencies:
   flutter:
     sdk: flutter
   archive: ^4.0.7
+  share_plus: ^10.1.4
+  cross_file: ^0.3.4+2
   crypto: ^3.0.6
 
   shared_preferences: ^2.2.2
