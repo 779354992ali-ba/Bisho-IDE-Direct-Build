@@ -383,7 +383,7 @@ class VisualBuilderAst {
       if (block.id.trim().isEmpty ||
           branchIds.contains(block.id) ||
           !blockIds.add(block.id)) {
-        errors.add('$path: empty or duplicate block/branch id "${block.id}".');
+        errors.add('$path: empty or duplicate block id "${block.id}".');
       }
       final isLoop = block.type == VisualAstBlockType.loop ||
           block.type == VisualAstBlockType.forLoop ||
@@ -437,7 +437,7 @@ class VisualBuilderAst {
         if (branch.id.trim().isEmpty ||
             blockIds.contains(branch.id) ||
             !branchIds.add(branch.id)) {
-          errors.add('$branchPath: empty or duplicate block/branch id "${branch.id}".');
+          errors.add('$branchPath: empty or duplicate branch id "${branch.id}".');
         }
         if (branch.condition.trim().isEmpty) {
           errors.add('$branchPath: condition is required.');

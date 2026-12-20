@@ -1799,7 +1799,7 @@ class MainActivity : ComponentActivity() {
     final result=VisualBuilderExport(
       fileName:fileName,
       language:language,
-      source:files[fileName]??_generate(),
+      source:target==0?_generate():files[fileName]??_generate(),
       files:files,
       binaryFiles:binaryFiles,
     );
@@ -5184,7 +5184,7 @@ class MainActivity : ComponentActivity() {
     );
   }
 
-  Widget _mobileWorkspaceNavigation()=>Container(
+  Widget _mobileWorkspaceNavigation({bool exposeLegacyInspectorKeys=false})=>Container(
     height:44,
     padding:const EdgeInsets.all(3),
     decoration:BoxDecoration(
@@ -5201,6 +5201,7 @@ class MainActivity : ComponentActivity() {
         Expanded(child:Padding(
           padding:const EdgeInsets.symmetric(horizontal:2),
           child:Material(
+            key:exposeLegacyInspectorKeys?ValueKey('visual_builder_inspector_tab_${item.$1}'):null,
             color:_mobileWorkspaceTab==item.$1?const Color(0xFF123B78):Colors.transparent,
             borderRadius:BorderRadius.circular(10),
             child:InkWell(
@@ -5379,7 +5380,7 @@ class MainActivity : ComponentActivity() {
             const SizedBox(height:7),
           ],
           if(includeModeSwitcher)...[_ideModeSwitcher(),const SizedBox(height:5)],
-          _mobileWorkspaceNavigation(),
+          _mobileWorkspaceNavigation(exposeLegacyInspectorKeys:!medium),
           const SizedBox(height:7),
           Expanded(child:_mobileWorkspaceTab==1
             ?KeyedSubtree(key:const ValueKey('visual_builder_widget_palette'),child:_palette())
