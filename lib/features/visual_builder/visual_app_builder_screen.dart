@@ -13,6 +13,7 @@ import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_event_codec.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_variable_cleanup.dart';
 import 'package:bisho_ide/features/visual_builder/visual_preview_runtime.dart';
+import 'package:bisho_ide/features/visual_builder/visual_data_binding_runtime.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_component_library.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
@@ -164,6 +165,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _showLayoutBounds=false;
   bool _livePreviewMode=false;
   final Map<String,Object?> _previewVariables=<String,Object?>{};
+  final Map<String,Object?> _previewDataContext=<String,Object?>{};
+  final List<VisualMockEndpoint> _mockEndpoints=<VisualMockEndpoint>[];
+  VisualMockApiResult? _lastMockApiResult;
   final Map<int,String> _previewTextOverrides=<int,String>{};
   final Map<int,int> _previewColorOverrides=<int,int>{};
   String? _previewNotice;
@@ -217,6 +221,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   @override void initState(){
     super.initState();
+    _loadMockEndpoints();
     target=widget.initialTarget.clamp(0,5);
     nodes.addAll([_addModel('heading','مرحباً بك 👋',size:24),_addModel('text','سجّل الدخول إلى حسابك للمتابعة',color:0xFF64748B,size:13),_addModel('input','البريد الإلكتروني'),_addModel('input','كلمة المرور'),_addModel('button','ابدأ الآن',color:0xFFFFFFFF),_addModel('text','ليس لديك حساب؟ أنشئ حساباً',color:0xFF2563EB,size:11)]);
     for(final node in nodes){node.padding=6;}
@@ -2119,7 +2124,7 @@ class MainActivity : ComponentActivity() {
       ]),
     );
   }
-  String _variableValue(String? name,String fallback){if(name!=null&&_previewVariables.containsKey(name))return _previewVariables[name]?.toString()??'';for(final item in variables){if(item.name==name)return item.value;}return fallback;}
+  String _variableValue(String? name,String fallback){if(name!=null&&_previewVariables.containsKey(name))return _previewVariables[name]?.toString()??'';for(final item in variables){if(item.name==name)return item.value;}if(fallback.contains('{{'))return const VisualDataBindingResolver().interpolate(fallback,_previewDataContext);return fallback;}
   bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
@@ -2407,11 +2412,41 @@ class MainActivity : ComponentActivity() {
     if(!_livePreviewMode)return;
     try{
       final initial=<String,Object?>{for(final variable in variables)variable.name:(variable.value=='true'?true:variable.value=='false'?false:num.tryParse(variable.value)??variable.value)}..addAll(_previewVariables);
-      final result=VisualPreviewRuntime().execute(_visualBlocks(node,'onPressed'),initialVariables:initial);
+      final endpoints=<String,VisualMockEndpoint>{for(final endpoint in _mockEndpoints)endpoint.id:endpoint};
+      final execution=await VisualMockApiAstExecutor().execute(
+        _visualBlocks(node,'onPressed'),
+        endpoints:endpoints,
+        initialVariables:initial,
+        onState:(endpointId,response){
+          if(!mounted)return;
+          setState((){
+            _lastMockApiResult=response;
+            if(response.state==VisualMockApiState.loading){
+              _previewNotice='جار تحميل بيانات '+endpointId+'...';
+            }else if(response.isSuccess){
+              if(response.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(response.data as Map));
+              _previewNotice='نجح الطلب '+response.statusCode.toString()+' · '+endpointId;
+            }else{
+              _previewNotice='خطأ '+response.statusCode.toString()+': '+(response.errorMessage??'');
+            }
+          });
+        },
+      );
       if(!mounted)return;
-      setState((){_previewVariables..clear()..addAll(result.variables);_previewTextOverrides.addAll(result.textUpdates);_previewColorOverrides.addAll(result.colorUpdates);_previewNotice=result.messages.isEmpty?'تم تنفيذ ${result.steps} خطوة آمنة.':result.messages.join(' · ');});
-      final target=result.navigationTarget;if(target!=null&&pages.any((page)=>page.id==target))_openPage(target);
-    }catch(error){if(mounted)setState(()=>_previewNotice='تعذر تنفيذ المعاينة: $error');}
+      final result=execution.runtimeResult;
+      setState((){
+        _previewVariables..clear()..addAll(result.variables);
+        _previewTextOverrides.addAll(result.textUpdates);
+        _previewColorOverrides.addAll(result.colorUpdates);
+        if(execution.apiResults.isEmpty){
+          _previewNotice=result.messages.isEmpty?'تم تنفيذ '+result.steps.toString()+' خطوة آمنة.':result.messages.join(' · ');
+        }else if(result.messages.isNotEmpty){
+          _previewNotice=result.messages.join(' · ');
+        }
+      });
+      final target=result.navigationTarget;
+      if(target!=null&&pages.any((page)=>page.id==target))_openPage(target);
+    }catch(error){if(mounted)setState(()=>_previewNotice='تعذر تنفيذ المعاينة: '+error.toString());}
   }
   void _updateSmartGuides(Offset globalPosition){
     final object=_canvasSurfaceKey.currentContext?.findRenderObject();if(object is! RenderBox||!object.hasSize)return;
@@ -2428,7 +2463,7 @@ class MainActivity : ComponentActivity() {
     final c=Color(n.color);
     Widget content;
     if(const {'column','row','container','card','listView','drawer','expanded','padding','center'}.contains(n.kind)){
-      final children=n.children;
+      final children=n.kind=='listView'&&n.text.contains('{{')?_buildBoundListChildren(n):n.children;
       final empty=children.isEmpty;
       final rendered=empty
         ? <Widget>[Container(
@@ -2476,7 +2511,7 @@ class MainActivity : ComponentActivity() {
         case 'heading':content=Text(_previewTextOverrides[n.id]??_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'text':content=Text(_previewTextOverrides[n.id]??_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,color:Color(_previewColorOverrides[n.id]??n.color),height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
-        case 'image':content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):Image.network(n.text,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
+        case 'image':final source=_variableValue(null,n.text);final boundRemote=n.text.contains('{{')&&source.startsWith('http');content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):boundRemote?const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35))):Image.network(source,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
         case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
         case 'input':content=TextField(enabled:false,decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:8),hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
@@ -2560,6 +2595,7 @@ class MainActivity : ComponentActivity() {
       IconButton(key:const ValueKey('visual_builder_live_preview_toggle'),tooltip:_livePreviewMode?'إيقاف المعاينة':'تشغيل المعاينة الحية',onPressed:()=>setState(()=>_livePreviewMode=!_livePreviewMode),icon:Icon(_livePreviewMode?Icons.edit_outlined:Icons.play_circle_fill,color:_livePreviewMode?const Color(0xFF10B981):cyan,size:18)),
       PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
       IconButton(key:const ValueKey('visual_builder_template_gallery'),tooltip:'معرض القوالب الجاهزة',onPressed:_showTemplateGallery,icon:const Icon(Icons.grid_view_rounded,color:cyan,size:17)),
+      IconButton(key:const ValueKey('visual_builder_data_api'),tooltip:'ربط البيانات ومحاكي API',onPressed:_showDataApiWorkbench,icon:const Icon(Icons.api_rounded,color:cyan,size:17)),
       IconButton(key:const ValueKey('visual_builder_create_page'),tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
       PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
         PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),
