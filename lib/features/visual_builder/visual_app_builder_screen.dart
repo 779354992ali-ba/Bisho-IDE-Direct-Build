@@ -5389,7 +5389,7 @@ class MainActivity : ComponentActivity() {
               ?(selected==null?_panel(const Center(child:Text('اختر عنصراً من المعاينة لربط الأحداث به.'))):_panel(_eventEditor(selected!)))
               :wide
                 ?Row(key:const ValueKey('visual_builder_adaptive_desktop'),textDirection:TextDirection.rtl,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                    Expanded(flex:22,child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_layers'),child:_layerTree())),
+                    Expanded(flex:22,child:Column(children:[Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_layers'),child:_layerTree())),const SizedBox(height:8),SizedBox(height:150,child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_quick_palette'),child:_palette(horizontal:true)))])),
                     const SizedBox(width:9),
                     Expanded(flex:53,child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
                     const SizedBox(width:9),
