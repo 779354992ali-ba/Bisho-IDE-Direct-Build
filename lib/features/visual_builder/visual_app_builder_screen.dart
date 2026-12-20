@@ -3534,21 +3534,25 @@ class MainActivity : ComponentActivity() {
         if(type=='saveLocal'){
           final value=await ask('القيمة المراد حفظها','','تعبير Dart');
           if(value==null)return;
-          inputs['expression']=value;
+          inputs['value']=value;
         }
         break;
       case 'setText':
         final target=await ask('معرّف عنصر الواجهة','0','معرّف العنصر');
         final textValue=await ask('النص الجديد','','النص');
         if(target==null||textValue==null)return;
-        inputs['targetNodeId']=int.tryParse(target)??target;
+        final targetId=int.tryParse(target);
+        if(targetId==null)return;
+        inputs['targetNodeId']=targetId;
         inputs['text']=textValue;
         break;
       case 'setColor':
         final target=await ask('معرّف عنصر الواجهة','0','معرّف العنصر');
         final color=await ask('اللون','#2563EB','HEX أو تعبير لون');
         if(target==null||color==null)return;
-        inputs['targetNodeId']=int.tryParse(target)??target;
+        final targetId=int.tryParse(target);
+        if(targetId==null)return;
+        inputs['targetNodeId']=targetId;
         inputs['color']=color;
         break;
       case 'ifElse':
@@ -3559,9 +3563,10 @@ class MainActivity : ComponentActivity() {
         inputs['elseIfBranches']=<Map<String,dynamic>>[];
         break;
       case 'loop':
-        final count=await ask('عدد مرات التكرار','5','عدد صحيح أو تعبير');
-        if(count==null)return;
-        inputs['count']=int.tryParse(count)??count;
+        final count=await ask('عدد مرات التكرار','5','عدد صحيح من 0 إلى 10000');
+        final parsedCount=int.tryParse(count??'');
+        if(parsedCount==null||parsedCount<0||parsedCount>10000)return;
+        inputs['count']=parsedCount;
         break;
       case 'while':
         final condition=await ask('شرط while','isRunning','شرط Dart منطقي');
