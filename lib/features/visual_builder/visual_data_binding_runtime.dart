@@ -170,7 +170,7 @@ class VisualMockApiAstExecutor {
         states.add(response.state); apiResults[endpointId] = response; onState?.call(endpointId, response);
         if (response.isSuccess) {
           final name = inputs['resultVariable']?.toString();
-          if (name != null && name.isNotEmpty) output.add({'type':'setVariable','inputs':{'name':name,'expression':response.data}});
+          if (name != null && name.isNotEmpty) output.add({'type':'setVariable','inputs':{'name':name,'expression':{'type':'literal','inputs':{'value':response.data}}}});
           output.addAll(await _resolveBlocks(_asBlocks(block['successChildren'] ?? block['successBlocks'] ?? block['children']), endpoints, apiResults, states, onState));
         } else {
           final name = inputs['errorVariable']?.toString();
