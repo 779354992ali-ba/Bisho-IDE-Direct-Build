@@ -293,27 +293,36 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     });
   }
   Map<String,dynamic> _cloneVisualBlock(Map<String,dynamic> source){
+    // Every nested branch owns independent block IDs. Clone the complete
+    // legacy event-tree shape, not only the primary children list; otherwise
+    // duplicating a block silently reuses IDs or drops Else If/async actions.
+    Map<String,dynamic> cloneBlock(Map raw)=>_cloneVisualBlock(Map<String,dynamic>.from(raw));
+    List<Map<String,dynamic>> cloneBlocks(Object? raw)=>raw is List
+        ? raw.whereType<Map>().map(cloneBlock).toList()
+        : <Map<String,dynamic>>[];
     final clone=Map<String,dynamic>.from(source);
     clone['id']='block-${nextId++}';
-    final children=clone['children'];
-    if(children is List){
-      clone['children']=children.whereType<Map>().map((item)=>_cloneVisualBlock(Map<String,dynamic>.from(item))).toList();
-    }
+    if(clone['children'] is List)clone['children']=cloneBlocks(clone['children']);
+    if(clone['next'] is Map)clone['next']=cloneBlock(clone['next'] as Map);
     final rawInputs=clone['inputs'];
     if(rawInputs is Map){
       final inputs=Map<String,dynamic>.from(rawInputs);
-      final elseBlocks=inputs['elseBlocks'];
-      if(elseBlocks is List){
-        inputs['elseBlocks']=elseBlocks.whereType<Map>().map((item)=>_cloneVisualBlock(Map<String,dynamic>.from(item))).toList();
-      }
-      final condition=inputs['condition'];
-      if(condition is Map){
-        inputs['condition']=_cloneVisualBlock(Map<String,dynamic>.from(condition));
-      }
+      if(inputs['condition'] is Map)inputs['condition']=cloneBlock(inputs['condition'] as Map);
+      if(inputs['elseBlocks'] is List)inputs['elseBlocks']=cloneBlocks(inputs['elseBlocks']);
       clone['inputs']=inputs;
     }
-    final next=clone['next'];
-    if(next is Map){clone['next']=_cloneVisualBlock(Map<String,dynamic>.from(next));}
+    for(final key in const ['elseBlocks','catchBlocks','successBlocks','errorBlocks']){
+      if(clone[key] is List)clone[key]=cloneBlocks(clone[key]);
+    }
+    final rawElseIf=clone['elseIf'];
+    if(rawElseIf is List){
+      clone['elseIf']=rawElseIf.whereType<Map>().map((rawBranch){
+        final branch=Map<String,dynamic>.from(rawBranch);
+        branch['id']='branch-${nextId++}';
+        if(branch['children'] is List)branch['children']=cloneBlocks(branch['children']);
+        return branch;
+      }).toList();
+    }
     return clone;
   }
   _Node _cloneWithFreshIds(_Node source){
