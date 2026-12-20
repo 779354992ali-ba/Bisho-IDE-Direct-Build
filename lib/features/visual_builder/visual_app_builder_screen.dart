@@ -256,29 +256,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     String? hint,
   }) async {
     if(!mounted)return null;
-    // The mobile inspector is hosted in a modal bottom sheet. Show its text
-    // prompts inside that sheet's own scrollable subtree so a root dialog
-    // cannot sit behind or be obscured by the inspector route.
-    if(_designerPanelContext!=null&&!_variablesDialogOpen){
-      final completer=Completer<String?>();
-      setState((){
-        _inlineRequestTitle=title;
-        _inlineRequestLabel=label;
-        _inlineRequestHint=hint;
-        _inlineRequestConfirmLabel=confirmLabel;
-        _inlineRequestInitialValue=initialValue;
-        _inlineRequestValue=initialValue;
-        _inlineRequestCompleter=completer;
-      });
-      return completer.future;
-    }
-    // Variable-manager prompts are opened above the manager dialog itself,
-    // so keep them as modal routes rather than placing them behind that dialog.
+    // The event editor and variable manager are modal routes on mobile.
+    // Push each prompt onto that same Navigator so confirming it dismisses
+    // only the prompt, never the event editor or the manager beneath it.
     await Future<void>.delayed(Duration.zero);
     if(!mounted)return null;
+    final panelContext=_designerPanelContext;
+    final useRootNavigator=panelContext==null;
     return showDialog<String>(
-      context:context,
-      useRootNavigator:true,
+      context:panelContext??context,
+      useRootNavigator:useRootNavigator,
       barrierDismissible:false,
       animationStyle:AnimationStyle.noAnimation,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
@@ -287,8 +274,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         label:label,
         confirmLabel:confirmLabel,
         hint:hint,
-        onCancel:()=>Navigator.of(dialogContext,rootNavigator:true).pop(),
-        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:true).pop(value.trim()),
+        onCancel:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(),
+        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(value.trim()),
       ),
     );
   }
@@ -1966,9 +1953,29 @@ class MainActivity : ComponentActivity() {
     final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
     if(!mounted||value==null)return;
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
-    // The initial-value prompt is the final confirmation step. Its action
-    // label is exactly "إنشاء"; do not insert a second dialog that hides the
-    // newly-created variable from the manager until another tap.
+    // The value prompt collects the initial value; this final confirmation
+    // commits the variable and leaves the manager open for its refreshed list.
+    final useRootNavigator=_designerPanelContext==null;
+    final confirmed=await showDialog<bool>(
+      context:_designerPanelContext??context,
+      useRootNavigator:useRootNavigator,
+      animationStyle:AnimationStyle.noAnimation,
+      builder:(dialogContext)=>AlertDialog(
+        title:const Text('تأكيد إنشاء المتغير'),
+        content:Text('إنشاء المتغير $name من النوع $type بالقيمة الابتدائية $value؟'),
+        actions:[
+          TextButton(
+            onPressed:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(false),
+            child:const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(true),
+            child:const Text('إنشاء'),
+          ),
+        ],
+      ),
+    );
+    if(!mounted||confirmed!=true)return;
     _snapshot();
     setState(()=>variables.add(_VisualVariable(name,type,value)));
     onChanged?.call();
@@ -4986,7 +4993,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged')),
         DropdownMenuItem(value:'onInit',child:Text('عند بدء الشاشة initState')),
         DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة dispose')),
-      ],onChanged:(value){if(value!=null)setState(()=>_activeEventName=value);}),
+      ],onChanged:(value){if(value!=null){setState(()=>_activeEventName=value);refresh((){});}}),
       const SizedBox(height:6),
       TextFormField(
         key:ValueKey('event_${_activeEventName}_${editorNode.id}_$_propertyFieldRevision'),
