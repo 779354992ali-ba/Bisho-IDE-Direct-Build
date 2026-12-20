@@ -8,6 +8,7 @@ on:
       - work/ten-phase-continuation
       - fix/apk-rootfs-native-database
       - feature/python-editor-execution
+      - work/visual-designer-else-if
   pull_request:
     branches:
       - work/ten-phase-continuation
