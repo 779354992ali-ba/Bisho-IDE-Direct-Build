@@ -34,7 +34,7 @@ void main() {
     visit(result.nodes);
     expect(allIds.toSet(), hasLength(allIds.length));
     final button = _findNode(result.nodes, 'إضافة إلى السلة');
-    final blocks = jsonDecode(button!['events']['onPressed'] as String) as List;
+    final blocks = jsonDecode(button!['events']['__visualBlocks_onPressed'] as String) as List;
     expect(blocks.first['type'], 'await');
     expect(blocks.first['inputs']['endpointId'], 'ai_shop');
   });
@@ -62,7 +62,7 @@ void main() {
   test('generated shop async event runs through Mock API and selects success branch', () async {
     final result = engine.generate('متجر منتجات');
     final button = _findNode(result.nodes, 'إضافة إلى السلة')!;
-    final blocks = (jsonDecode(button['events']['onPressed'] as String) as List).cast<Map<String, dynamic>>();
+    final blocks = (jsonDecode(button['events']['__visualBlocks_onPressed'] as String) as List).cast<Map<String, dynamic>>();
     final endpoint = VisualMockEndpoint.fromJson(result.mockEndpoints.single);
     final execution = await VisualMockApiAstExecutor().execute(
       blocks, endpoints: {endpoint.id: endpoint},
