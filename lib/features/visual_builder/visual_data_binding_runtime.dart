@@ -165,6 +165,7 @@ class VisualMockApiAstExecutor {
           if (name != null && name.isNotEmpty) output.add({'type':'setVariable','inputs':{'name':name,'expression':error.errorMessage}});
           continue;
         }
+        output.addAll(await _resolveBlocks(_asBlocks(block['loadingBlocks'] ?? block['loadingChildren']), endpoints, apiResults, states, onState));
         final response = await simulator.execute(endpoint, succeed: inputs['mockState']?.toString() != 'error',
           onLoading: (loading) { states.add(loading.state); onState?.call(endpointId, loading); });
         states.add(response.state); apiResults[endpointId] = response; onState?.call(endpointId, response);
