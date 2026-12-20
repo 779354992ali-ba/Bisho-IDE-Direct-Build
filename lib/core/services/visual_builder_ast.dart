@@ -438,11 +438,11 @@ class VisualBuilderAst {
       for (var i = 0; i < block.elseIfBranches.length; i++) {
         final branch = block.elseIfBranches[i];
         final branchPath = '$path.elseIfBranches[$i]';
+        final duplicateBlockId = blockIds.contains(branch.id);
         final branchIdIsUnique = visualControlIds.add(branch.id);
         branchIds.add(branch.id);
         if (branch.id.trim().isEmpty || !branchIdIsUnique) {
-          final message = blockIds.contains(branch.id) &&
-                  !branchIds.contains(branch.id)
+          final message = duplicateBlockId
               ? 'empty or duplicate block/branch id'
               : 'empty or duplicate branch id';
           errors.add('$branchPath: $message "${branch.id}".');
