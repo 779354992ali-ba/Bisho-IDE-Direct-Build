@@ -2086,7 +2086,7 @@ class MainActivity : ComponentActivity() {
       ]),
     );
   }
-  String _variableValue(String? name,String fallback){for(final item in variables){if(item.name==name)return item.value;}return fallback;}
+  String _variableValue(String? name,String fallback){if(name!=null&&_previewVariables.containsKey(name))return _previewVariables[name]?.toString()??'';for(final item in variables){if(item.name==name)return item.value;}return fallback;}
   bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
