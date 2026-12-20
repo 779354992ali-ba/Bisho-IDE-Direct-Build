@@ -29,7 +29,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_live_preview_toggle')));
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
+    final loginAction = find.widgetWithText(FilledButton, 'تسجيل الدخول');
+    await tester.ensureVisible(loginAction);
+    await tester.pumpAndSettle();
+    await tester.tap(loginAction);
     await tester.pumpAndSettle();
     expect(find.textContaining('تم التحقق التجريبي من بيانات الدخول.'), findsOneWidget);
     expect(tester.takeException(), isNull);
