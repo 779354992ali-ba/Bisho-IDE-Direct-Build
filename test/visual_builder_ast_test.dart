@@ -628,4 +628,52 @@ void main() {
     }
   });
 
+  test('rejects unknown visual block types with a format error', () {
+    expect(
+      () => VisualAstBlock.fromJson({'id': 'bad', 'type': 'notARealBlock'}),
+      throwsFormatException,
+    );
+  });
+
+  test('enforces unique identity across blocks and Else If branches', () {
+    final document = VisualBuilderAst(
+      id: 'cross-identity',
+      name: 'Cross identity',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [
+                    VisualAstBlock(
+                      id: 'shared-id',
+                      type: VisualAstBlockType.ifElse,
+                      elseIfBranches: [
+                        VisualAstBranch(id: 'shared-id', condition: 'ready'),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    expect(
+      document.validate().any((error) => error.contains('block/branch id')),
+      isTrue,
+    );
+  });
+
 }
