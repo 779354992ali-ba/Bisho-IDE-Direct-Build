@@ -195,7 +195,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('conditional visual blocks accept nested actions in the yes branch', (tester) async {
+  testWidgets('conditional visual blocks accept configurable nested actions in the yes branch', (tester) async {
     // Keep the real phone viewport: nested controls must remain reachable
     // through the event editor's own scrollable area.
     tester.view.physicalSize = const Size(393, 873);
@@ -229,7 +229,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(addYes);
     await tester.pumpAndSettle();
-    await tester.enterText(requestField, 'إجراء متداخل');
+    await tester.tap(find.text('فتح رابط'));
+    await tester.pumpAndSettle();
+    await tester.enterText(requestField, 'https://example.com/profile');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
 
@@ -377,6 +379,8 @@ void main() {
     await tester.ensureVisible(addSuccess);
     await tester.tap(addSuccess);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
+    await tester.pumpAndSettle();
     await tester.enterText(field, 'تم تحميل الملف الشخصي');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
@@ -384,6 +388,8 @@ void main() {
     final addError = find.byTooltip('إضافة إجراء عند الخطأ');
     await tester.ensureVisible(addError);
     await tester.tap(addError);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
     await tester.pumpAndSettle();
     await tester.enterText(field, 'تعذر تحميل الملف الشخصي');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
