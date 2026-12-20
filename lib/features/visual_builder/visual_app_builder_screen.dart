@@ -256,13 +256,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     String? hint,
   }) async {
     if(!mounted)return null;
-    // Prompts must be pushed on the root navigator. The event editor is
-    // hosted in a draggable bottom-sheet route; using its transient builder
-    // context can target a navigator that is replaced during sheet rebuilds.
-    // A root dialog overlays the editor and pops only itself on confirmation.
+    // Keep prompts on the same navigator as the mobile designer sheet.
+    // This makes each prompt an overlay of the editor route and ensures that
+    // confirming it removes only the prompt, not the editor underneath.
+    await Future<void>.delayed(Duration.zero);
+    if(!mounted)return null;
+    final panelContext=_designerPanelContext;
+    final useRootNavigator=panelContext==null;
     return showDialog<String>(
-      context:context,
-      useRootNavigator:true,
+      context:panelContext??context,
+      useRootNavigator:useRootNavigator,
       barrierDismissible:false,
       animationStyle:AnimationStyle.noAnimation,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
@@ -271,8 +274,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         label:label,
         confirmLabel:confirmLabel,
         hint:hint,
-        onCancel:()=>Navigator.of(dialogContext,rootNavigator:true).pop(),
-        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:true).pop(value.trim()),
+        onCancel:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(),
+        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(value.trim()),
       ),
     );
   }
@@ -1948,15 +1951,35 @@ class MainActivity : ComponentActivity() {
       if(mounted&&name!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));
       return;
     }
-    final type=await showDialog<String>(context:context,useRootNavigator:true,animationStyle:AnimationStyle.noAnimation,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx,rootNavigator:true).pop(value),child:Text(value))]));
+    final type=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,animationStyle:AnimationStyle.noAnimation,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx,rootNavigator:false).pop(value),child:Text(value))]));
     if(!mounted||type==null)return;
     final initial=type=='String'?'أحمد':type=='int'?'0':'false';
     final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
     if(!mounted||value==null)return;
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
-    // The value dialog's "إنشاء" action is the final confirmation.
-    // Do not ask the user to confirm a second time: commit immediately after
-    // validating the value, then refresh the manager while keeping it open.
+    // Confirm the complete variable definition before committing it.
+    // Keep the manager open so the newly created variable is immediately visible.
+    final useRootNavigator=_designerPanelContext==null;
+    final confirmed=await showDialog<bool>(
+      context:_designerPanelContext??context,
+      useRootNavigator:useRootNavigator,
+      animationStyle:AnimationStyle.noAnimation,
+      builder:(dialogContext)=>AlertDialog(
+        title:const Text('تأكيد إنشاء المتغير'),
+        content:Text('إنشاء المتغير $name من النوع $type بالقيمة الابتدائية $value؟'),
+        actions:[
+          TextButton(
+            onPressed:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(false),
+            child:const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(true),
+            child:const Text('إنشاء'),
+          ),
+        ],
+      ),
+    );
+    if(!mounted||confirmed!=true)return;
     _snapshot();
     setState(()=>variables.add(_VisualVariable(name,type,value)));
     onChanged?.call();
