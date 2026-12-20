@@ -255,9 +255,25 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     required String confirmLabel,
     String? hint,
   }) async {
-    // Let a just-dismissed nested action picker leave the route tree before
-    // presenting the text prompt. This prevents the outgoing picker from
-    // covering the field on compact/mobile event-editor routes.
+    if(!mounted)return null;
+    // The mobile inspector is hosted in a modal bottom sheet. Show its text
+    // prompts inside that sheet's own scrollable subtree so a root dialog
+    // cannot sit behind or be obscured by the inspector route.
+    if(_designerPanelContext!=null&&!_variablesDialogOpen){
+      final completer=Completer<String?>();
+      setState((){
+        _inlineRequestTitle=title;
+        _inlineRequestLabel=label;
+        _inlineRequestHint=hint;
+        _inlineRequestConfirmLabel=confirmLabel;
+        _inlineRequestInitialValue=initialValue;
+        _inlineRequestValue=initialValue;
+        _inlineRequestCompleter=completer;
+      });
+      return completer.future;
+    }
+    // Variable-manager prompts are opened above the manager dialog itself,
+    // so keep them as modal routes rather than placing them behind that dialog.
     await Future<void>.delayed(Duration.zero);
     if(!mounted)return null;
     return showDialog<String>(
@@ -729,7 +745,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         // nested Await must make both the input handler and callback async.
         final isAsync=callbackCompilation.isAsync
           ||callback.contains(' async {')
-          ||RegExp(r'\\bawait\\b').hasMatch(callback);
+          ||RegExp(r'\bawait\b').hasMatch(callback);
         return "      Padding(padding: EdgeInsets.all($p), child: TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value)${isAsync?' async ':''}{ _visualInputValues[${n.id}]=value; ${isAsync?'await ':''}($callback)(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       }
       case 'icon':return "      Icon(${_flutterIconExpression(n.iconName)}, color: Color($c), size: 32),";
@@ -1950,30 +1966,9 @@ class MainActivity : ComponentActivity() {
     final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
     if(!mounted||value==null)return;
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
-    // Keep an explicit final confirmation in the variable manager. The
-    // value-entry prompt collects the initial value; this visible action is
-    // the commit point and is intentionally labelled exactly "إنشاء".
-    final confirmed=await showDialog<bool>(
-      context:_designerPanelContext??context,
-      useRootNavigator:false,
-      animationStyle:AnimationStyle.noAnimation,
-      builder:(dialogContext)=>AlertDialog(
-        title:const Text('إنشاء متغير'),
-        content:Text('إنشاء المتغير $name من النوع $type بالقيمة الابتدائية: $value؟'),
-        actions:[
-          TextButton(
-            onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(false),
-            child:const Text('إلغاء'),
-          ),
-          FilledButton(
-            key:const ValueKey('visual_builder_variable_create_confirm'),
-            onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(true),
-            child:const Text('إنشاء'),
-          ),
-        ],
-      ),
-    );
-    if(!mounted||confirmed!=true)return;
+    // The initial-value prompt is the final confirmation step. Its action
+    // label is exactly "إنشاء"; do not insert a second dialog that hides the
+    // newly-created variable from the manager until another tap.
     _snapshot();
     setState(()=>variables.add(_VisualVariable(name,type,value)));
     onChanged?.call();
