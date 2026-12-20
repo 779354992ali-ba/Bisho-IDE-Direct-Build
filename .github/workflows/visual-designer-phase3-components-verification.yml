@@ -1,0 +1,63 @@
+name: Visual Designer Phase 3 Components and Templates Verification
+# Re-run gate after fixing responsive template card and preview layout overflow.
+
+on:
+  push:
+    branches:
+      - work/visual-designer-phase3-components
+    paths:
+      - 'lib/features/visual_builder/**'
+      - 'test/visual_*'
+      - '.github/workflows/visual-designer-phase3-components-verification.yml'
+  pull_request:
+    branches:
+      - work/visual-designer-phase2-workspace
+    paths:
+      - 'lib/features/visual_builder/**'
+      - 'test/visual_*'
+      - '.github/workflows/visual-designer-phase3-components-verification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual-designer-phase3:
+    name: JSON Components, Fresh IDs, Templates and Live AST Preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout phase 3 branch
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze Visual Designer phase 1–3 files
+        run: >-
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          lib/features/visual_builder/visual_app_builder_screen.dart
+          lib/features/visual_builder/visual_builder_component_library.dart
+          lib/features/visual_builder/visual_preview_runtime.dart
+          lib/features/visual_builder/visual_builder_variable_cleanup.dart
+          lib/core/services/visual_builder_ast.dart
+          test/visual_builder_phase1_event_integrity_test.dart
+          test/visual_builder_variable_cleanup_test.dart
+          test/visual_builder_phase1_widget_test.dart
+          test/visual_preview_runtime_test.dart
+          test/visual_designer_phase2_workspace_test.dart
+          test/visual_designer_phase3_component_library_test.dart
+          test/visual_designer_phase3_gallery_test.dart
+      - name: Run complete regression and phase 3 test batch
+        run: >-
+          flutter test --no-pub
+          test/visual_builder_phase1_event_integrity_test.dart
+          test/visual_builder_variable_cleanup_test.dart
+          test/visual_builder_phase1_widget_test.dart
+          test/visual_preview_runtime_test.dart
+          test/visual_designer_phase2_workspace_test.dart
+          test/visual_designer_phase3_component_library_test.dart
+          test/visual_designer_phase3_gallery_test.dart
