@@ -1,0 +1,60 @@
+name: Visual Designer Phase 1 Verification
+
+on:
+  pull_request:
+    branches:
+      - work/visual-events-phase1-current
+    paths:
+      - 'lib/core/services/visual_builder_ast.dart'
+      - 'lib/features/visual_builder/**'
+      - 'test/visual_builder_phase1_*'
+      - 'test/visual_builder_variable_cleanup_test.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/visual-designer-phase1-verification.yml'
+  push:
+    branches:
+      - work/visual-events-phase1-implementation
+    paths:
+      - 'lib/core/services/visual_builder_ast.dart'
+      - 'lib/features/visual_builder/**'
+      - 'test/visual_builder_phase1_*'
+      - 'test/visual_builder_variable_cleanup_test.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/visual-designer-phase1-verification.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  phase-one-tests:
+    name: AST, variable cleanup and widget tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze Visual Designer phase 1 files
+        run: >-
+          flutter analyze --no-pub
+          lib/core/services/visual_builder_ast.dart
+          lib/features/visual_builder/visual_builder_event_codec.dart
+          lib/features/visual_builder/visual_builder_variable_cleanup.dart
+          lib/features/visual_builder/visual_app_builder_screen.dart
+
+      - name: Run complete phase 1 test batch
+        run: |
+          flutter test --no-pub test/visual_builder_phase1_event_integrity_test.dart
+          flutter test --no-pub test/visual_builder_variable_cleanup_test.dart
+          flutter test --no-pub test/visual_builder_phase1_widget_test.dart
