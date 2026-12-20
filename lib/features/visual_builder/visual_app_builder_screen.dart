@@ -3058,8 +3058,8 @@ class MainActivity : ComponentActivity() {
         builder:(sheetContext)=>ValueListenableBuilder<int>(
           valueListenable:panelRevision,
           builder:(context,revision,_)=>SizedBox(
-            height:(screenHeight*0.86).clamp(300.0,(screenHeight-32).clamp(300.0,screenHeight)),
-            child:Padding(
+            height:(screenHeight*(title.contains('الأحداث')?.97:.86)).clamp(300.0,(screenHeight-12).clamp(300.0,screenHeight)),
+            child:DraggableScrollableSheet(expand:false,initialChildSize:title.contains('الأحداث')?.97:.86,minChildSize:.48,maxChildSize:.99,builder:(sheetContext,scrollController)=>Padding(
               padding:const EdgeInsets.fromLTRB(10,8,10,10),
               child:Column(children:[
                 Row(children:[
@@ -3072,9 +3072,9 @@ class MainActivity : ComponentActivity() {
                 ]),
                 const Divider(color:Colors.white12,height:1),
                 const SizedBox(height:8),
-                Expanded(child:buildChild()),
+                Expanded(child:PrimaryScrollController(controller:scrollController,child:buildChild())),
               ]),
-            ),
+            )),
           ),
         ),
       );
@@ -4846,7 +4846,8 @@ class MainActivity : ComponentActivity() {
 
   Widget _workspaceLayout(BuildContext context,{required bool includeModeSwitcher})=>
     SafeArea(child:LayoutBuilder(builder:(context,c){
-      final wide=c.maxWidth>=620;
+      final wide=c.maxWidth>900;
+      final medium=c.maxWidth>=600&&c.maxWidth<=900;
       return Padding(
         padding:EdgeInsets.fromLTRB(wide?10:7,6,wide?10:7,7),
         child:Column(children:[
@@ -4857,36 +4858,39 @@ class MainActivity : ComponentActivity() {
           if(includeModeSwitcher)...[_ideModeSwitcher(),const SizedBox(height:5)],
           _mobileWorkspaceNavigation(),
           const SizedBox(height:7),
-          Expanded(child:switch(_mobileWorkspaceTab){
-            1=>KeyedSubtree(
-              key:const ValueKey('visual_builder_widget_palette'),
-              child:_palette(),
-            ),
-            2=>selected==null
-              ?_panel(const Center(child:Text('اختر عنصراً من المعاينة لربط الأحداث به.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70)))
-              )
-              :_panel(_eventEditor(selected!)),
-            _=>wide
-              ?Row(
-                  textDirection:TextDirection.rtl,
-                  children:[
-                    Expanded(flex:68,child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
-                    const SizedBox(width:8),
-                    Expanded(flex:32,child:KeyedSubtree(key:const ValueKey('visual_builder_widget_palette'),child:_palette())),
-                  ],
-                )
-              :Column(
-                  children:[
-                    Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
-                    const SizedBox(height:7),
-                    _compactInspector(),
-                  ],
-                ),
-          }),
-          if(_mobileWorkspaceTab==0&&wide)...[
-            const SizedBox(height:7),
-            _compactInspector(),
-          ],
+          Expanded(child:_mobileWorkspaceTab==1
+            ?KeyedSubtree(key:const ValueKey('visual_builder_widget_palette'),child:_palette())
+            :_mobileWorkspaceTab==2
+              ?(selected==null?_panel(const Center(child:Text('اختر عنصراً من المعاينة لربط الأحداث به.'))):_panel(_eventEditor(selected!)))
+              :wide
+                ?Row(key:const ValueKey('visual_builder_adaptive_desktop'),textDirection:TextDirection.rtl,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                    Expanded(flex:22,child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_layers'),child:_layerTree())),
+                    const SizedBox(width:9),
+                    Expanded(flex:53,child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
+                    const SizedBox(width:9),
+                    Expanded(flex:25,child:Column(children:[
+                      Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_properties'),child:_properties())),
+                      const SizedBox(height:7),
+                      Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_events'),child:selected==null?_panel(const Center(child:Text('حدد عنصراً لعرض الأحداث'))):_panel(_eventEditor(selected!)))),
+                    ])),
+                  ])
+                :medium
+                  ?Row(key:const ValueKey('visual_builder_adaptive_tablet'),textDirection:TextDirection.rtl,children:[
+                      Expanded(flex:62,child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
+                      const SizedBox(width:8),
+                      Expanded(flex:38,child:KeyedSubtree(key:const ValueKey('visual_builder_widget_palette'),child:_palette())),
+                    ])
+                  :Stack(key:const ValueKey('visual_builder_adaptive_mobile'),children:[
+                      Positioned.fill(child:Padding(padding:const EdgeInsets.only(bottom:34),child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas()))),
+                      PositionedDirectional(end:10,bottom:44,child:Column(mainAxisSize:MainAxisSize.min,children:[
+                        FloatingActionButton.small(heroTag:'visual_builder_add_fab',key:const ValueKey('visual_builder_mobile_add'),tooltip:'إضافة عنصر',onPressed:()=>_showMobileDesignerPanel('إضافة عنصر',_palette),child:const Icon(Icons.add)),
+                        const SizedBox(height:8),
+                        FloatingActionButton.small(heroTag:'visual_builder_events_fab',key:const ValueKey('visual_builder_mobile_events'),tooltip:'محرر الأحداث بملء الشاشة',onPressed:()=>selected==null?ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أولاً'))):_showMobileDesignerPanel('محرر الأحداث',()=>_eventEditor(selected!)),child:const Icon(Icons.bolt)),
+                      ])),
+                      PositionedDirectional(start:5,end:5,bottom:0,child:GestureDetector(key:const ValueKey('visual_builder_mobile_sheet_handle'),onTap:()=>_showMobileDesignerPanel('خصائص العنصر',_properties),child:Container(height:32,decoration:BoxDecoration(color:panel,borderRadius:const BorderRadius.vertical(top:Radius.circular(14)),border:Border.all(color:const Color(0x554D91FF))),child:Center(child:Container(width:40,height:4,decoration:BoxDecoration(color:Colors.white38,borderRadius:BorderRadius.circular(4))))))),
+                    ]),
+          ),
+          if(_mobileWorkspaceTab==0&&medium)...[const SizedBox(height:7),_compactInspector()],
           const SizedBox(height:7),
           _mobilePrototypeFooter(),
         ]),
