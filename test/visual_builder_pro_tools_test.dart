@@ -364,8 +364,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-}
-
   testWidgets('Await blocks expose editable success and error branches and survive save/restore', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(393, 873);
@@ -438,3 +436,4 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+}
