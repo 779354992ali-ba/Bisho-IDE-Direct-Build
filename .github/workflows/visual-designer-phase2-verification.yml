@@ -1,0 +1,56 @@
+name: Visual Designer Phase 2 Verification
+
+on:
+  push:
+    branches:
+      - work/visual-designer-phase2-workspace
+    paths:
+      - 'lib/features/visual_builder/**'
+      - 'test/visual_*'
+      - '.github/workflows/visual-designer-phase2-verification.yml'
+  pull_request:
+    branches:
+      - work/visual-designer-phase2-workspace
+    paths:
+      - 'lib/features/visual_builder/**'
+      - 'test/visual_*'
+      - '.github/workflows/visual-designer-phase2-verification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual-designer-phase2:
+    name: Adaptive UI, Smart Guides and Safe Preview Runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout phase 2 branch
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze phase 2 files
+        run: >-
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          lib/features/visual_builder/visual_app_builder_screen.dart
+          lib/features/visual_builder/visual_preview_runtime.dart
+          lib/features/visual_builder/visual_builder_variable_cleanup.dart
+          test/visual_designer_phase2_workspace_test.dart
+          test/visual_preview_runtime_test.dart
+          test/visual_builder_phase1_event_integrity_test.dart
+          test/visual_builder_variable_cleanup_test.dart
+          test/visual_builder_phase1_widget_test.dart
+      - name: Run complete phase 1 regression and phase 2 test batch
+        run: >-
+          flutter test --no-pub
+          test/visual_builder_phase1_event_integrity_test.dart
+          test/visual_builder_variable_cleanup_test.dart
+          test/visual_builder_phase1_widget_test.dart
+          test/visual_preview_runtime_test.dart
+          test/visual_designer_phase2_workspace_test.dart
