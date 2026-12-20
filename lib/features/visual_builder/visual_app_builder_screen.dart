@@ -3814,7 +3814,8 @@ class MainActivity : ComponentActivity() {
     else if(branch=='elseIf'){branches[branchIndex]['children']=nested;root['elseIf']=branches;}
     else if(branch=='catch'){root['catchBlocks']=nested;}
     else{root['children']=nested;}
-    _snapshot();
+    // The action already captured its undo snapshot before mutation. A second
+    // snapshot here records the same old state and creates a phantom undo step.
     blocks[blockIndex]=root;
     node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
     _syncActivePage();
