@@ -3841,7 +3841,7 @@ class MainActivity : ComponentActivity() {
     // The action already captured its undo snapshot before mutation. A second
     // snapshot here records the same old state and creates a phantom undo step.
     blocks[blockIndex]=root;
-    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
     _syncActivePage();
     setState((){});
   }
