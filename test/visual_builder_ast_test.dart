@@ -468,4 +468,144 @@ void main() {
     );
   });
 
+
+  test('rejects break and continue outside loops but accepts nested loop controls', () {
+    VisualBuilderAst documentWith(VisualAstBlock block) => VisualBuilderAst(
+      id: 'loop-validation',
+      name: 'Loop validation',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [block],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final outside = documentWith(
+      VisualAstBlock(id: 'break-outside', type: VisualAstBlockType.breakLoop),
+    );
+    expect(outside.validate().any((error) => error.contains('inside a loop')), isTrue);
+
+    final inside = documentWith(
+      VisualAstBlock(
+        id: 'for-loop',
+        type: VisualAstBlockType.forLoop,
+        inputs: const {
+          'initializer': 'var i = 0',
+          'condition': 'i < 3',
+          'update': 'i++',
+        },
+        children: [
+          VisualAstBlock(id: 'continue-inside', type: VisualAstBlockType.continueLoop),
+          VisualAstBlock(id: 'break-inside', type: VisualAstBlockType.breakLoop),
+        ],
+      ),
+    );
+    expect(inside.validate(), isEmpty);
+  });
+
+  test('validates loop and async required inputs', () {
+    final document = VisualBuilderAst(
+      id: 'invalid-control-inputs',
+      name: 'Invalid control inputs',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [
+                    VisualAstBlock(id: 'for-empty', type: VisualAstBlockType.forLoop),
+                    VisualAstBlock(id: 'while-empty', type: VisualAstBlockType.whileLoop),
+                    VisualAstBlock(id: 'each-empty', type: VisualAstBlockType.forEachLoop),
+                    VisualAstBlock(id: 'await-empty', type: VisualAstBlockType.awaitResult),
+                    VisualAstBlock(id: 'try-empty', type: VisualAstBlockType.tryCatch),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    final errors = document.validate();
+    expect(errors.where((error) => error.contains('for-loop')), hasLength(3));
+    expect(errors.any((error) => error.contains('while-loop condition')), isTrue);
+    expect(errors.any((error) => error.contains('for-each iterable')), isTrue);
+    expect(errors.any((error) => error.contains('await expression')), isTrue);
+    expect(errors.any((error) => error.contains('error variable')), isTrue);
+  });
+
+  test('rejects control-flow branches attached to incompatible block types', () {
+    final document = VisualBuilderAst(
+      id: 'wrong-branches',
+      name: 'Wrong branches',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [
+                    VisualAstBlock(
+                      id: 'message-with-else',
+                      type: VisualAstBlockType.showMessage,
+                      elseChildren: [
+                        VisualAstBlock(id: 'else-message', type: VisualAstBlockType.showMessage),
+                      ],
+                    ),
+                    VisualAstBlock(
+                      id: 'http-with-success',
+                      type: VisualAstBlockType.httpRequest,
+                      successChildren: [
+                        VisualAstBlock(id: 'success-message', type: VisualAstBlockType.showMessage),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    final errors = document.validate();
+    expect(errors.any((error) => error.contains('only valid on ifElse')), isTrue);
+    expect(errors.any((error) => error.contains('only valid on await blocks')), isTrue);
+  });
+
 }
