@@ -22,6 +22,8 @@ on:
 permissions:
   contents: read
 
+# Phase 6 validates generated Flutter source in an isolated temporary project.
+
 jobs:
   visual-designer-phase6:
     name: Export Preflight, Multi-screen Flutter Layout and Full Regression
