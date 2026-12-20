@@ -14,7 +14,7 @@ enum VisualAstBlockType {
   saveLocal, readLocal, showMessage, showDialog, openUrl, pickFile,
   pickImage, playAudio, hiveSave, hiveRead, firebaseSignIn,
   firestoreWrite, firestoreRead, returnValue,
-  whileLoop, forEachLoop, breakLoop, continueLoop, awaitResult, tryCatch,
+  forLoop, whileLoop, forEachLoop, breakLoop, continueLoop, awaitResult, tryCatch,
 }
 
 /// A single ordered Else If branch. Branch IDs are unique within a document.
@@ -56,8 +56,14 @@ class VisualAstBlock {
     List<VisualAstBlock> children = const [],
     List<VisualAstBranch> elseIfBranches = const [],
     List<VisualAstBlock> elseChildren = const [],
+    List<VisualAstBlock> successChildren = const [],
+    List<VisualAstBlock> errorChildren = const [],
+    List<VisualAstBlock> catchChildren = const [],
     this.next,
-  })  : elseIfBranches = List.unmodifiable(elseIfBranches),
+  })  : successChildren = List.unmodifiable(successChildren),
+        errorChildren = List.unmodifiable(errorChildren),
+        catchChildren = List.unmodifiable(catchChildren),
+        elseIfBranches = List.unmodifiable(elseIfBranches),
         elseChildren = List.unmodifiable(elseChildren),
         inputs = Map.unmodifiable(inputs),
         children = List.unmodifiable(children);
@@ -69,6 +75,9 @@ class VisualAstBlock {
   final List<VisualAstBlock> children;
   final List<VisualAstBranch> elseIfBranches;
   final List<VisualAstBlock> elseChildren;
+  final List<VisualAstBlock> successChildren;
+  final List<VisualAstBlock> errorChildren;
+  final List<VisualAstBlock> catchChildren;
   final VisualAstBlock? next;
 
   Map<String, Object?> toJson() => {
@@ -79,6 +88,9 @@ class VisualAstBlock {
         'children': children.map((block) => block.toJson()).toList(),
         'elseIfBranches': elseIfBranches.map((branch) => branch.toJson()).toList(),
         'elseChildren': elseChildren.map((block) => block.toJson()).toList(),
+        'successChildren': successChildren.map((block) => block.toJson()).toList(),
+        'errorChildren': errorChildren.map((block) => block.toJson()).toList(),
+        'catchChildren': catchChildren.map((block) => block.toJson()).toList(),
         if (next != null) 'next': next!.toJson(),
       };
 
@@ -103,6 +115,21 @@ class VisualAstBlock {
               ))
           .toList(),
       elseChildren: (json['elseChildren'] as List? ?? const [])
+          .map((item) => VisualAstBlock.fromJson(
+                Map<String, Object?>.from(item as Map),
+              ))
+          .toList(),
+      successChildren: (json['successChildren'] as List? ?? const [])
+          .map((item) => VisualAstBlock.fromJson(
+                Map<String, Object?>.from(item as Map),
+              ))
+          .toList(),
+      errorChildren: (json['errorChildren'] as List? ?? const [])
+          .map((item) => VisualAstBlock.fromJson(
+                Map<String, Object?>.from(item as Map),
+              ))
+          .toList(),
+      catchChildren: (json['catchChildren'] as List? ?? const [])
           .map((item) => VisualAstBlock.fromJson(
                 Map<String, Object?>.from(item as Map),
               ))
@@ -355,6 +382,15 @@ class VisualBuilderAst {
       }
       for (var i = 0; i < block.elseChildren.length; i++) {
         visitBlock(block.elseChildren[i], '$path.elseChildren[$i]', depth + 1);
+      }
+      for (var i = 0; i < block.successChildren.length; i++) {
+        visitBlock(block.successChildren[i], '$path.successChildren[$i]', depth + 1);
+      }
+      for (var i = 0; i < block.errorChildren.length; i++) {
+        visitBlock(block.errorChildren[i], '$path.errorChildren[$i]', depth + 1);
+      }
+      for (var i = 0; i < block.catchChildren.length; i++) {
+        visitBlock(block.catchChildren[i], '$path.catchChildren[$i]', depth + 1);
       }
       if (block.next != null) visitBlock(block.next!, '$path.next', depth + 1);
     }
