@@ -16,6 +16,7 @@ import 'package:bisho_ide/features/visual_builder/visual_data_binding_runtime.da
 import 'package:bisho_ide/features/visual_builder/visual_ai_prompt_generator.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_component_library.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
+import 'package:bisho_ide/features/visual_builder/visual_flutter_project_layout.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -1499,7 +1500,10 @@ flutter:
 Run `flutter pub get`, then `flutter run`. Main entry: `lib/main.dart`. The Cairo Arabic font is bundled locally in `assets/fonts/`.
 $firebaseSetup$cameraSetup
 ''',
-        'lib/main.dart':source,
+        ...const VisualFlutterProjectLayout().split(
+          source,
+          _exportPages().map((page) => page.id).toList(),
+        ),
       };
       case 1:return {
         'README.md':'# HTML visual app\n\nOpen `index.html` in a modern browser. The generated page is responsive, uses right-to-left layout, and loads the bundled Cairo Arabic font from `fonts/`.\n',
