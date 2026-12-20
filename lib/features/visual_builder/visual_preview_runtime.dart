@@ -107,20 +107,24 @@ class VisualPreviewRuntime {
           }break;
         case 'loop':
           final count=(_number(inputs['count'])??0).toInt().clamp(0,maxLoopIterations);
-          for(var i=0;i<count;i++){_variables[inputs['index']?.toString()??'index']=i;_visit(_list(block['children']),depth+1);}break;
+          for(var i=0;i<count;i++){_variables[inputs['index']?.toString()??'index']=i;try{_visit(_list(block['children']),depth+1);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}break;
         case 'forLoop':case 'for':
           final init=inputs['initializer']?.toString()??'',condition=inputs['condition']?.toString()??'',update=inputs['update']?.toString()??'';
           if(init.isNotEmpty)_assign(init);
-          for(var i=0;i<maxLoopIterations&&_condition(condition);i++){_tick(depth);_visit(_list(block['children']),depth+1);if(update.isNotEmpty)_assign(update);}break;
+          for(var i=0;i<maxLoopIterations&&_condition(condition);i++){_tick(depth);try{_visit(_list(block['children']),depth+1);}on _PreviewContinue{}on _PreviewBreak{break;}if(update.isNotEmpty)_assign(update);}break;
         case 'whileLoop':case 'while':
-          for(var i=0;i<maxLoopIterations&&_condition(inputs['condition']);i++){_tick(depth);_visit(_list(block['children']),depth+1);}break;
+          for(var i=0;i<maxLoopIterations&&_condition(inputs['condition']);i++){_tick(depth);try{_visit(_list(block['children']),depth+1);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}break;
         case 'forEachLoop':case 'forEach':
           final iterable=_literalOrVariable(inputs['iterable']?.toString()??'');
-          if(iterable is List){for(final item in iterable.take(maxLoopIterations)){_variables[inputs['item']?.toString()??'item']=item;_visit(_list(block['children']),depth+1);}}break;
+          if(iterable is List){for(final item in iterable.take(maxLoopIterations)){_variables[inputs['item']?.toString()??'item']=item;try{_visit(_list(block['children']),depth+1);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}}break;
         case 'breakLoop':throw _PreviewBreak();
         case 'continueLoop':throw _PreviewContinue();
         case 'awaitResult':
-        case 'await':_visit(_list(block['successChildren']??block['successBlocks']),depth+1);break;
+        case 'await':
+          if(!inputs.containsKey('mockResult'))throw UnsupportedError('Async/network actions are not executed in safe preview; supply a mockResult to preview their success branch.');
+          final resultName=inputs['resultVariable']?.toString();if(resultName!=null&&resultName.isNotEmpty)_variables[resultName]=inputs['mockResult'];
+          _messages.add('تم استخدام نتيجة تجريبية للطلب غير المتصل.');
+          _visit(_list(block['successChildren']??block['successBlocks']),depth+1);break;
         case 'tryCatch':
           try{_visit(_list(block['children']),depth+1);}catch(error){_variables[inputs['errorVariable']?.toString()??'error']=error.toString();_visit(_list(block['catchChildren']??block['catchBlocks']),depth+1);}break;
         case 'showMessage':case 'showDialog':_messages.add(inputs['message']?.toString()??inputs['title']?.toString()??'');break;
