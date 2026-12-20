@@ -34,7 +34,7 @@ class _Node {
   _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.marginHorizontal=0,this.alignment='stretch',this.fontFamily='Cairo',List<_Node>? children,Map<String,String>? events})
       : children=children??< _Node >[], events=events??<String,String>{};
   final int id;
-  final String kind;
+  String kind;
   String text;
   int color, background;
   double size, padding, radius, height, width, spacing, marginHorizontal;
@@ -2448,6 +2448,136 @@ class MainActivity : ComponentActivity() {
       if(target!=null&&pages.any((page)=>page.id==target))_openPage(target);
     }catch(error){if(mounted)setState(()=>_previewNotice='تعذر تنفيذ المعاينة: '+error.toString());}
   }
+  Future<void> _loadMockEndpoints() async {
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      final raw=prefs.getString('visual_builder_mock_endpoints_v1');
+      if(raw==null||raw.isEmpty)return;
+      final decoded=jsonDecode(raw);
+      if(decoded is! List)return;
+      final loaded=decoded.whereType<Map>().map((item)=>VisualMockEndpoint.fromJson(Map<String,dynamic>.from(item))).toList();
+      if(mounted)setState((){_mockEndpoints..clear()..addAll(loaded);});
+    } catch (_) {}
+  }
+
+  Future<void> _persistMockEndpoint(VisualMockEndpoint endpoint) async {
+    final prefs=await SharedPreferences.getInstance();
+    final updated=<VisualMockEndpoint>[..._mockEndpoints.where((item)=>item.id!=endpoint.id),endpoint];
+    await prefs.setString('visual_builder_mock_endpoints_v1',jsonEncode(updated.map((item)=>item.toJson()).toList()));
+    if(mounted)setState((){_mockEndpoints..clear()..addAll(updated);});
+  }
+
+  List<_Node> _buildBoundListChildren(_Node listNode) {
+    final items=const VisualDataBindingResolver().expandList(_previewDataContext,listNode.text).take(50).toList();
+    final result=< _Node >[];
+    for(var itemIndex=0;itemIndex<items.length;itemIndex++){
+      var sequence=0;
+      _Node clone(_Node source){
+        final id=-((listNode.id.abs()+1)*100000+(itemIndex+1)*1000+(sequence++));
+        final copy=_Node(id,source.kind,
+          const VisualDataBindingResolver().interpolate(source.text,_previewDataContext,scope:{'item':items[itemIndex]}),
+          color:source.color,background:source.background,size:source.size,padding:source.padding,
+          radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,
+          marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,
+          children:source.children.map(clone).toList(),events:Map<String,String>.from(source.events));
+        copy.textVariable=null;copy.visibilityVariable=source.visibilityVariable;
+        copy.assetImage=source.assetImage;copy.iconName=source.iconName;
+        return copy;
+      }
+      for(final template in listNode.children){result.add(clone(template));}
+    }
+    return result;
+  }
+
+  Future<void> _showDataApiWorkbench() async {
+    final id=TextEditingController(text:_mockEndpoints.isEmpty?'users':_mockEndpoints.first.id);
+    final name=TextEditingController(text:_mockEndpoints.isEmpty?'مستخدمون':_mockEndpoints.first.name);
+    final path=TextEditingController(text:_mockEndpoints.isEmpty?'/users':_mockEndpoints.first.path);
+    final delay=TextEditingController(text:_mockEndpoints.isEmpty?'300':_mockEndpoints.first.delayMs.toString());
+    final json=TextEditingController(text:_mockEndpoints.isEmpty?'{"user":{"name":"سارة","email":"sara@example.com"},"products":[{"name":"قلم","price":5},{"name":"دفتر","price":12}]}':_mockEndpoints.first.successJson);
+    final error=TextEditingController(text:_mockEndpoints.isEmpty?'تعذر تحميل البيانات':_mockEndpoints.first.errorMessage);
+    final binding=TextEditingController(text:'user.name');
+    var errorStatus=500;
+    try {
+      await showDialog<void>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,refresh)=>AlertDialog(
+        backgroundColor:panel,
+        title:const Text('محاكي API وربط البيانات',style:TextStyle(color:Colors.white)),
+        content:SizedBox(width:520,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('محاكاة محلية بالكامل — لا يوجد اتصال إنترنت.',style:TextStyle(color:Colors.white70)),
+          TextField(controller:id,decoration:const InputDecoration(labelText:'معرف نقطة الاتصال')),
+          TextField(controller:name,decoration:const InputDecoration(labelText:'الاسم')),
+          TextField(controller:path,decoration:const InputDecoration(labelText:'المسار المحلي مثل /users')),
+          TextField(controller:delay,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'تأخير التحميل (ms)')),
+          TextField(controller:json,maxLines:4,decoration:const InputDecoration(labelText:'Success 200 · JSON')),
+          DropdownButtonFormField<int>(value:errorStatus,decoration:const InputDecoration(labelText:'حالة الخطأ'),items:const [DropdownMenuItem(value:400,child:Text('400 Bad Request')),DropdownMenuItem(value:500,child:Text('500 Server Error'))],onChanged:(value)=>refresh(()=>errorStatus=value??500)),
+          TextField(controller:error,decoration:const InputDecoration(labelText:'رسالة الخطأ')),
+          const Divider(height:22),
+          const Text('ربط العنصر المحدد بمسار JSON',style:TextStyle(color:Colors.white)),
+          TextField(controller:binding,decoration:const InputDecoration(labelText:'user.name أو products أو user.avatar')),
+          Wrap(spacing:6,children:[
+            TextButton(key:const ValueKey('visual_bind_selected_text'),onPressed:selected==null?null:(){
+              final pathValue=binding.text.trim().replaceAll('{','').replaceAll('}','');
+              _snapshot();setState(()=>selected!.text='{{'+pathValue+'}}');_syncActivePage();Navigator.pop(dialogContext);
+            },child:const Text('ربط النص')),
+            TextButton(key:const ValueKey('visual_bind_selected_image'),onPressed:selected==null?null:(){
+              final pathValue=binding.text.trim().replaceAll('{','').replaceAll('}','');
+              _snapshot();setState(()=>selected!.text='{{'+pathValue+'}}');_syncActivePage();Navigator.pop(dialogContext);
+            },child:const Text('ربط رابط الصورة')),
+            TextButton(key:const ValueKey('visual_bind_selected_list'),onPressed:selected==null?null:(){
+              final node=selected!;
+              final pathValue=binding.text.trim().replaceAll('{','').replaceAll('}','');
+              _snapshot();setState((){
+                node.kind='listView';node.text='{{'+pathValue+'}}';
+                if(node.children.isEmpty)node.children.add(_Node(nextId++,'text','{{item.name}}'));
+              });_syncActivePage();Navigator.pop(dialogContext);
+            },child:const Text('ربط قائمة')),
+          ]),
+          Wrap(spacing:6,children:[
+            FilledButton(key:const ValueKey('visual_mock_api_save_endpoint'),onPressed:()async{
+              try{
+                final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
+                await _persistMockEndpoint(endpoint);
+                if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content:Text('تم حفظ نقطة الاتصال محلياً.')));
+              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('تعذر الحفظ: '+e.toString())));}
+            },child:const Text('حفظ')),
+            OutlinedButton(key:const ValueKey('visual_mock_api_test_success'),onPressed:()async{
+              try{
+                final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
+                final result=await VisualMockApiSimulator().execute(endpoint,succeed:true,onLoading:(value){if(mounted)setState(()=>_lastMockApiResult=value);});
+                if(!mounted)return;
+                setState((){
+                  _lastMockApiResult=result;
+                  if(result.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(result.data as Map));
+                  _previewNotice='نجح Mock API: '+result.statusCode.toString();
+                });
+                refresh((){});
+              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('خطأ المحاكاة: '+e.toString())));}
+            },child:const Text('اختبار نجاح')),
+            OutlinedButton(key:const ValueKey('visual_mock_api_test_error'),onPressed:()async{
+              try{
+                final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
+                final result=await VisualMockApiSimulator().execute(endpoint,succeed:false,onLoading:(value){if(mounted)setState(()=>_lastMockApiResult=value);});
+                if(!mounted)return;
+                setState(()=>_lastMockApiResult=result);
+                refresh((){});
+              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('خطأ المحاكاة: '+e.toString())));}
+            },child:const Text('اختبار خطأ')),
+          ]),
+          if(_lastMockApiResult!=null)Text(
+            _lastMockApiResult!.state==VisualMockApiState.loading?'Loading...':
+            _lastMockApiResult!.isSuccess?'Success '+_lastMockApiResult!.statusCode.toString():
+            'Error '+_lastMockApiResult!.statusCode.toString()+': '+(_lastMockApiResult!.errorMessage??''),
+            style:const TextStyle(color:Color(0xFF10B981)),
+          ),
+          const Text('استخدم {{user.name}} للنصوص و{{products}} للقوائم. أضف كتلة Mock API إلى حدث الزر لتشغيل فروع AST.',style:TextStyle(color:Colors.white54,fontSize:11)),
+        ]))),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
+      )));
+    }finally{
+      id.dispose();name.dispose();path.dispose();delay.dispose();json.dispose();error.dispose();binding.dispose();
+    }
+  }
+
   void _updateSmartGuides(Offset globalPosition){
     final object=_canvasSurfaceKey.currentContext?.findRenderObject();if(object is! RenderBox||!object.hasSize)return;
     final local=object.globalToLocal(globalPosition),size=object.size;final xs=<double>[],ys=<double>[];final cx=size.width/2,cy=size.height/2;
