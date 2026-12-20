@@ -3812,22 +3812,41 @@ class MainActivity : ComponentActivity() {
     int blockIndex, {
     String eventName='onPressed',
     String branch='children',
+    int? elseIfBranchIndex,
     int childIndex=0,
   }) {
     final blocks=_visualBlocks(node,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
-    final raw=branch=='else'?inputs['elseBlocks']:root['children'];
-    if(raw is! List||childIndex<0||childIndex>=raw.length)return;
-    final nested=raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
-    _snapshot();
-    nested.removeAt(childIndex);
-    if(branch=='else'){
-      if(nested.isEmpty){inputs.remove('elseBlocks');}else{inputs['elseBlocks']=nested;}
+    List<Map<String,dynamic>> nested;
+    if(elseIfBranchIndex!=null){
+      final rawBranches=inputs['elseIfBranches'];
+      if(rawBranches is! List||elseIfBranchIndex<0||elseIfBranchIndex>=rawBranches.length)return;
+      final branches=rawBranches.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+      final selected=Map<String,dynamic>.from(branches[elseIfBranchIndex]);
+      final raw=selected['children'];
+      if(raw is! List)return;
+      nested=raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+      if(childIndex<0||childIndex>=nested.length)return;
+      _snapshot();
+      nested.removeAt(childIndex);
+      selected['children']=nested;
+      branches[elseIfBranchIndex]=selected;
+      inputs['elseIfBranches']=branches;
       root['inputs']=inputs;
     }else{
-      root['children']=nested;
+      final raw=branch=='else'?inputs['elseBlocks']:root['children'];
+      if(raw is! List||childIndex<0||childIndex>=raw.length)return;
+      nested=raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+      _snapshot();
+      nested.removeAt(childIndex);
+      if(branch=='else'){
+        if(nested.isEmpty){inputs.remove('elseBlocks');}else{inputs['elseBlocks']=nested;}
+        root['inputs']=inputs;
+      }else{
+        root['children']=nested;
+      }
     }
     blocks[blockIndex]=root;
     node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
