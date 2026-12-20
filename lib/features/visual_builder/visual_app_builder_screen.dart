@@ -3439,6 +3439,8 @@ class MainActivity : ComponentActivity() {
       'loop':'تكرار بعدد',
       'while':'تكرار طالما',
       'forEach':'تكرار لكل عنصر',
+      'break':'إنهاء الحلقة',
+      'continue':'تخطي التكرار الحالي',
     };
     final type = await showDialog<String>(
       context: context,
@@ -3550,6 +3552,9 @@ class MainActivity : ComponentActivity() {
         if(item==null||item.trim().isEmpty)return;
         inputs['iterable']=iterable.trim();
         inputs['item']=item.trim();
+        break;
+      case 'break':
+      case 'continue':
         break;
     }
 
