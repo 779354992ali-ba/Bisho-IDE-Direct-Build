@@ -356,7 +356,8 @@ class VisualBuilderAst {
     final eventIds = <String>{};
     var initialCount = 0;
 
-    void visitBlock(VisualAstBlock block, String path, [int depth = 0]) {
+    void visitBlock(VisualAstBlock block, String path,
+        [int depth = 0, int loopDepth = 0]) {
       if (depth > 64) {
         errors.add('$path: maximum visual block nesting depth (64) exceeded.');
         return;
@@ -364,8 +365,51 @@ class VisualBuilderAst {
       if (block.id.trim().isEmpty || !blockIds.add(block.id)) {
         errors.add('$path: empty or duplicate block id "${block.id}".');
       }
+      final isLoop = block.type == VisualAstBlockType.loop ||
+          block.type == VisualAstBlockType.forLoop ||
+          block.type == VisualAstBlockType.whileLoop ||
+          block.type == VisualAstBlockType.forEachLoop;
+      if ((block.type == VisualAstBlockType.breakLoop ||
+              block.type == VisualAstBlockType.continueLoop) &&
+          loopDepth == 0) {
+        errors.add('$path: break/continue must be inside a loop.');
+      }
+      if (block.type == VisualAstBlockType.forLoop) {
+        for (final key in ['initializer', 'condition', 'update']) {
+          if ((block.inputs[key]?.toString() ?? '').trim().isEmpty) {
+            errors.add('$path: for-loop $key is required.');
+          }
+        }
+      } else if (block.type == VisualAstBlockType.whileLoop &&
+          (block.inputs['condition']?.toString() ?? '').trim().isEmpty) {
+        errors.add('$path: while-loop condition is required.');
+      } else if (block.type == VisualAstBlockType.forEachLoop) {
+        if ((block.inputs['iterable']?.toString() ?? '').trim().isEmpty ||
+            (block.inputs['item']?.toString() ?? '').trim().isEmpty) {
+          errors.add('$path: for-each iterable and item are required.');
+        }
+      } else if (block.type == VisualAstBlockType.awaitResult &&
+          (block.inputs['expression']?.toString() ?? '').trim().isEmpty) {
+        errors.add('$path: await expression is required.');
+      } else if (block.type == VisualAstBlockType.tryCatch &&
+          (block.inputs['errorVariable']?.toString() ?? '').trim().isEmpty) {
+        errors.add('$path: try/catch error variable is required.');
+      }
+      if (block.type != VisualAstBlockType.ifElse &&
+          (block.elseIfBranches.isNotEmpty || block.elseChildren.isNotEmpty)) {
+        errors.add('$path: Else If/Else branches are only valid on ifElse blocks.');
+      }
+      if (block.type != VisualAstBlockType.awaitResult &&
+          (block.successChildren.isNotEmpty || block.errorChildren.isNotEmpty)) {
+        errors.add('$path: success/error branches are only valid on await blocks.');
+      }
+      if (block.type != VisualAstBlockType.tryCatch &&
+          block.catchChildren.isNotEmpty) {
+        errors.add('$path: catch branch is only valid on tryCatch blocks.');
+      }
       for (var i = 0; i < block.children.length; i++) {
-        visitBlock(block.children[i], '$path.children[$i]', depth + 1);
+        visitBlock(block.children[i], '$path.children[$i]', depth + 1,
+            loopDepth + (isLoop ? 1 : 0));
       }
       for (var i = 0; i < block.elseIfBranches.length; i++) {
         final branch = block.elseIfBranches[i];
@@ -377,22 +421,24 @@ class VisualBuilderAst {
           errors.add('$branchPath: condition is required.');
         }
         for (var j = 0; j < branch.children.length; j++) {
-          visitBlock(branch.children[j], '$branchPath.children[$j]', depth + 1);
+          visitBlock(branch.children[j], '$branchPath.children[$j]', depth + 1, loopDepth);
         }
       }
       for (var i = 0; i < block.elseChildren.length; i++) {
-        visitBlock(block.elseChildren[i], '$path.elseChildren[$i]', depth + 1);
+        visitBlock(block.elseChildren[i], '$path.elseChildren[$i]', depth + 1, loopDepth);
       }
       for (var i = 0; i < block.successChildren.length; i++) {
-        visitBlock(block.successChildren[i], '$path.successChildren[$i]', depth + 1);
+        visitBlock(block.successChildren[i], '$path.successChildren[$i]', depth + 1, loopDepth);
       }
       for (var i = 0; i < block.errorChildren.length; i++) {
-        visitBlock(block.errorChildren[i], '$path.errorChildren[$i]', depth + 1);
+        visitBlock(block.errorChildren[i], '$path.errorChildren[$i]', depth + 1, loopDepth);
       }
       for (var i = 0; i < block.catchChildren.length; i++) {
-        visitBlock(block.catchChildren[i], '$path.catchChildren[$i]', depth + 1);
+        visitBlock(block.catchChildren[i], '$path.catchChildren[$i]', depth + 1, loopDepth);
       }
-      if (block.next != null) visitBlock(block.next!, '$path.next', depth + 1);
+      if (block.next != null) {
+        visitBlock(block.next!, '$path.next', depth + 1, loopDepth);
+      }
     }
 
     void visitNode(VisualAstNode node, String path) {
