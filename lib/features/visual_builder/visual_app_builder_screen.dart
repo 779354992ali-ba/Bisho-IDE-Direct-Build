@@ -2607,7 +2607,7 @@ class MainActivity : ComponentActivity() {
           )]
         : children.map((child)=>_previewNestedDropTarget(child,children)).toList();
       if(n.kind=='card'&&n.text.trim().isNotEmpty){
-        rendered.insert(0,Text(n.text,style:TextStyle(color:Color(n.color),fontSize:n.size,fontFamily:n.fontFamily)));
+        rendered.insert(0,Text(_variableValue(null,n.text),style:TextStyle(color:Color(n.color),fontSize:n.size,fontFamily:n.fontFamily)));
       }
       content=DragTarget<int>(
         onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,n),
@@ -2644,7 +2644,7 @@ class MainActivity : ComponentActivity() {
         case 'heading':content=Text(_previewTextOverrides[n.id]??_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'text':content=Text(_previewTextOverrides[n.id]??_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,color:Color(_previewColorOverrides[n.id]??n.color),height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
-        case 'image':final source=_variableValue(null,n.text);final boundRemote=n.text.contains('{{')&&source.startsWith('http');content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:n.text.startsWith('data:image/')?Image.memory(base64Decode(n.text.substring(n.text.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):boundRemote?const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35))):Image.network(source,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
+        case 'image':final source=_variableValue(null,n.text);final isDataImage=source.startsWith('data:image/');final boundRemote=n.text.contains('{{')&&source.startsWith('http');content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:isDataImage?Image.memory(base64Decode(source.substring(source.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):boundRemote?const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35))):Image.network(source,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
         case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
         case 'input':content=TextField(enabled:false,decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:8),hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))));break;
@@ -4790,7 +4790,7 @@ class MainActivity : ComponentActivity() {
           'while'=>'While: ${inputs['condition']??''}',
           'forEach'=>'ForEach: ${inputs['item']??'item'} in ${inputs['iterable']??''}',
           'tryCatch'=>'معالجة الأخطاء: ${inputs['errorVariable']??'error'}',
-          'await'=>'انتظار: ${inputs['expression']??''}',
+          'await'=>inputs.containsKey('endpointId')?'Mock API: '+(inputs['endpointName']??inputs['endpointId']).toString():'انتظار: '+(inputs['expression']??'').toString(),
           'break'=>'إيقاف الحلقة Break',
           'continue'=>'تخطي التكرار Continue',
           'httpRequest'=>'طلب ${inputs['method']??'GET'}: ${inputs['url']??''}',
