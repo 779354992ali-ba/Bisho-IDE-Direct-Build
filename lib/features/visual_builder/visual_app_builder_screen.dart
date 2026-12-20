@@ -3336,13 +3336,7 @@ class MainActivity : ComponentActivity() {
       confirmLabel: 'التالي',
     );
     if (!mounted || condition == null || condition.trim().isEmpty) return;
-    final message = await _requestText(
-      title: 'إجراء فرع Else If',
-      initialValue: 'تم تحقق الشرط',
-      label: 'رسالة هذا الفرع',
-      confirmLabel: 'إضافة الفرع',
-    );
-    if (!mounted || message == null) return;
+    if (!mounted) return;
     final blocks = _visualBlocks(node, eventName);
     if (blockIndex < 0 || blockIndex >= blocks.length) return;
     final root = Map<String, dynamic>.from(blocks[blockIndex]);
@@ -3358,13 +3352,7 @@ class MainActivity : ComponentActivity() {
         'type': 'condition',
         'inputs': {'expression': condition.trim()},
       },
-      'children': [
-        {
-          'id': 'else-if-${DateTime.now().microsecondsSinceEpoch}',
-          'type': 'showMessage',
-          'inputs': {'message': message},
-        },
-      ],
+      'children': <Map<String, dynamic>>[],
     });
     inputs['elseIfBranches'] = branches;
     root['inputs'] = inputs;
@@ -3413,29 +3401,11 @@ class MainActivity : ComponentActivity() {
         confirmLabel:'التالي',
       );
       if(!mounted||condition==null||condition.trim().isEmpty)return;
-      final children=branch['children'] is List
-          ? (branch['children'] as List).whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
-          : <Map<String,dynamic>>[];
-      final first=children.isNotEmpty?children.first:null;
-      final firstInputs=first==null?<String,dynamic>{}:Map<String,dynamic>.from((first['inputs'] as Map?)??const {});
-      final message=await _requestText(
-        title:'تعديل إجراء Else If ${branchIndex+1}',
-        initialValue:firstInputs['message']?.toString()??'',
-        label:'رسالة هذا الفرع',
-        confirmLabel:'حفظ',
-      );
-      if(!mounted||message==null)return;
       branch['condition']={
         'id':conditionBlock is Map?conditionBlock['id']:'condition-${DateTime.now().microsecondsSinceEpoch}',
         'type':'condition',
         'inputs':{...conditionInputs,'expression':condition.trim()},
       };
-      if(first!=null&&first['type']=='showMessage'){
-        children[0]={...first,'inputs':{...firstInputs,'message':message}};
-      }else{
-        children.insert(0,{'id':'else-if-message-${DateTime.now().microsecondsSinceEpoch}','type':'showMessage','inputs':{'message':message}});
-      }
-      branch['children']=children;
       branches[branchIndex]=branch;
     }
     inputs['elseIfBranches']=branches;
