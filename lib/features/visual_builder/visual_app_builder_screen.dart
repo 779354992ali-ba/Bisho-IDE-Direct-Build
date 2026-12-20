@@ -2007,7 +2007,7 @@ class MainActivity : ComponentActivity() {
             content:SizedBox(
               width:420,
               height:MediaQuery.sizeOf(dialogContext).height*.55,
-              child:_variablesManagerPanel(onChanged:refresh),
+              child:_variablesManagerPanel(onChanged:()=>refresh((){})),
             ),
             actions:[
               TextButton(
