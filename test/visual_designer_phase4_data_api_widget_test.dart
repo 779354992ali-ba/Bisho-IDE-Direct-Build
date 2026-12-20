@@ -73,5 +73,24 @@ void main() {
     expect(find.text('قلم'), findsOneWidget);
     expect(find.text('دفتر'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+  testWidgets('shows Loading immediately then the configured Error state', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await openWorkbench(tester);
+    final errorButton = find.byKey(const ValueKey('visual_mock_api_test_error'));
+    await tester.ensureVisible(errorButton);
+    await tester.tap(errorButton);
+    await tester.pump();
+    expect(find.text('Loading...'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Error 500: تعذر تحميل البيانات'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   });
 }
