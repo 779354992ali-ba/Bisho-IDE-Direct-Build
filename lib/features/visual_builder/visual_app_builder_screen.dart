@@ -4198,21 +4198,21 @@ class MainActivity : ComponentActivity() {
                       ],
                       IconButton(tooltip:'إضافة إجراء لفرع نعم',onPressed:()=>_appendNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة إجراء لفرع لا',onPressed:()=>_appendNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
-                      if(nestedCount>0) ...[
-                        IconButton(tooltip:'تعديل إجراء فرع نعم',onPressed:()=>_editNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
-                        IconButton(tooltip:'حذف إجراء فرع نعم',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
+                      for(var childIndex=0;childIndex<nestedCount;childIndex++) ...[
+                        IconButton(tooltip:'تعديل كتلة نعم ${childIndex+1}',onPressed:()=>_editNestedVisualBlock(editorNode,index,eventName:_activeEventName,childIndex:childIndex),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'حذف كتلة نعم ${childIndex+1}',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,childIndex:childIndex),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       ],
-                      if(elseCount>0) ...[
-                        IconButton(tooltip:'تعديل إجراء فرع لا',onPressed:()=>_editNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.edit_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
-                        IconButton(tooltip:'حذف إجراء فرع لا',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
+                      for(var childIndex=0;childIndex<elseCount;childIndex++) ...[
+                        IconButton(tooltip:'تعديل كتلة لا ${childIndex+1}',onPressed:()=>_editNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else',childIndex:childIndex),icon:const Icon(Icons.edit_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'حذف كتلة لا ${childIndex+1}',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else',childIndex:childIndex),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       ],
                     ] else if(type=='loop'||type=='while'||type=='forEach') ...[
                       IconButton(tooltip:'إضافة إجراء داخل التكرار',onPressed:()=>_appendNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إنهاء الحلقة هنا',onPressed:()=>_appendNestedLoopControlBlock(editorNode,index,eventName:_activeEventName,type:'break'),icon:const Icon(Icons.stop_circle_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'تخطي التكرار الحالي',onPressed:()=>_appendNestedLoopControlBlock(editorNode,index,eventName:_activeEventName,type:'continue'),icon:const Icon(Icons.skip_next,color:Colors.lightBlueAccent,size:17),visualDensity:VisualDensity.compact),
-                      if(nestedCount>0) ...[
-                        IconButton(tooltip:'تعديل إجراء داخل التكرار',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
-                        IconButton(tooltip:'حذف إجراء داخل التكرار',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
+                      for(var childIndex=0;childIndex<nestedCount;childIndex++) ...[
+                        IconButton(tooltip:'تعديل كتلة التكرار ${childIndex+1}',onPressed:()=>_editNestedVisualBlock(editorNode,index,eventName:_activeEventName,childIndex:childIndex),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'حذف كتلة التكرار ${childIndex+1}',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,childIndex:childIndex),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       ],
                     ],
                     IconButton(tooltip:'حذف الكتلة',onPressed:()=>_removeVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18),visualDensity:VisualDensity.compact),
