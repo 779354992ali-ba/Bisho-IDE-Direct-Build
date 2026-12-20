@@ -25,7 +25,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_template_login')));
     await tester.pumpAndSettle();
     expect(find.text('مرحباً بعودتك'), findsOneWidget);
-    expect(find.text('تسجيل الدخول'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'تسجيل الدخول'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_live_preview_toggle')));
     await tester.pump();
