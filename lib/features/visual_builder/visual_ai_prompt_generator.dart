@@ -78,41 +78,41 @@ class VisualAiPromptToAstEngine {
       children.addAll([
         node('input', 'البريد الإلكتروني', properties: {'textVariable': 'email'}),
         node('input', 'كلمة المرور', properties: {'textVariable': 'password'}),
-        node('button', 'تسجيل الدخول', events: {'onPressed': _event('loginSubmitted', true, 'تم تسجيل الدخول تجريبياً.')}),
+        node('button', 'تسجيل الدخول', events: {'__visualBlocks_onPressed': _event('loginSubmitted', true, 'تم تسجيل الدخول تجريبياً.')}),
         node('text', 'نسيت كلمة المرور؟'),
       ]);
     } else if (intent == 'shop') {
-      children.add(node('listView', '', properties: {'textVariable': 'products'}, children: [
+      children.add(node('listView', 'products', properties: {'textVariable': 'products'}, children: [
         node('card', '', children: [
           node('heading', '{{item.name}}', properties: {'textVariable': 'item.name'}),
           node('text', '{{item.price}}', properties: {'textVariable': 'item.price'}),
-          node('button', 'إضافة إلى السلة', events: {'onPressed': _event('cartCount', 1, 'تمت إضافة المنتج إلى السلة.', endpointId: 'ai_shop')}),
+          node('button', 'إضافة إلى السلة', events: {'__visualBlocks_onPressed': _event('cartCount', 1, 'تمت إضافة المنتج إلى السلة.', endpointId: 'ai_shop')}),
         ]),
       ]));
-      children.add(node('button', 'عرض السلة', events: {'onPressed': _event('cartOpened', true, 'تم فتح السلة.')}));
+      children.add(node('button', 'عرض السلة', events: {'__visualBlocks_onPressed': _event('cartOpened', true, 'تم فتح السلة.')}));
     } else if (intent == 'profile') {
       children.addAll([
         node('icon', 'person', properties: {'iconName': 'person', 'size': 42}),
         node('heading', '{{user.name}}', properties: {'textVariable': 'user.name'}),
         node('text', '{{user.email}}', properties: {'textVariable': 'user.email'}),
-        node('button', 'حفظ التعديلات', events: {'onPressed': _event('profileSaved', true, 'تم حفظ الملف الشخصي.', endpointId: 'ai_profile')}),
+        node('button', 'حفظ التعديلات', events: {'__visualBlocks_onPressed': _event('profileSaved', true, 'تم حفظ الملف الشخصي.', endpointId: 'ai_profile')}),
       ]);
     } else if (intent == 'stats') {
       children.addAll([
         node('card', 'إجمالي المستخدمين', children: [node('heading', '{{stats.users}}', properties: {'textVariable': 'stats.users'})]),
         node('card', 'الطلبات', children: [node('heading', '{{stats.orders}}', properties: {'textVariable': 'stats.orders'})]),
-        node('button', 'تحديث الإحصائيات', events: {'onPressed': _event('statsRefreshed', true, 'تم تحديث المؤشرات.', endpointId: 'ai_stats')}),
+        node('button', 'تحديث الإحصائيات', events: {'__visualBlocks_onPressed': _event('statsRefreshed', true, 'تم تحديث المؤشرات.', endpointId: 'ai_stats')}),
       ]);
     } else if (intent == 'tasks') {
       children.add(node('listView', '', children: [
-        node('row', '', children: [node('text', 'مراجعة المهام اليومية'), node('button', 'تم', events: {'onPressed': _event('taskCompleted', true, 'تم تحديث حالة المهمة.')})]),
-        node('row', '', children: [node('text', 'إعداد خطة العمل'), node('button', 'تم', events: {'onPressed': _event('taskCompleted', true, 'تم تحديث حالة المهمة.')})]),
+        node('row', '', children: [node('text', 'مراجعة المهام اليومية'), node('button', 'تم', events: {'__visualBlocks_onPressed': _event('taskCompleted', true, 'تم تحديث حالة المهمة.')})]),
+        node('row', '', children: [node('text', 'إعداد خطة العمل'), node('button', 'تم', events: {'__visualBlocks_onPressed': _event('taskCompleted', true, 'تم تحديث حالة المهمة.')})]),
       ]));
-      children.add(node('button', 'إضافة مهمة', events: {'onPressed': _event('taskAdded', true, 'تمت إضافة مهمة جديدة.')}));
+      children.add(node('button', 'إضافة مهمة', events: {'__visualBlocks_onPressed': _event('taskAdded', true, 'تمت إضافة مهمة جديدة.')}));
     } else {
       children.addAll([
         node('text', value, properties: {'color': 0xFF475569}),
-        node('button', 'متابعة', events: {'onPressed': _event('continued', true, 'تم تنفيذ الإجراء.')}),
+        node('button', 'متابعة', events: {'__visualBlocks_onPressed': _event('continued', true, 'تم تنفيذ الإجراء.')}),
       ]);
     }
     final endpointData = switch (intent) {
