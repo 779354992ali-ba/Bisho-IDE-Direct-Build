@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_event_codec.dart';
+import 'package:bisho_ide/features/visual_builder/visual_builder_variable_cleanup.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
@@ -1787,17 +1788,9 @@ class MainActivity : ComponentActivity() {
           if(node.visibilityVariable==name)node.visibilityVariable=null;
           for(final key in node.events.keys.where((key)=>key.startsWith('__visualBlocks_')).toList()){
             try{
-              final blocks=(jsonDecode(node.events[key]!) as List)
-                  .whereType<Map>()
-                  .map((item)=>Map<String,dynamic>.from(item))
-                  .toList();
-              blocks.removeWhere((block){
-                if(block['type']!='setVariable')return false;
-                final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
-                return inputs['name']==name;
-              });
-              node.events[key]=jsonEncode(blocks);
+              node.events[key]=VisualBuilderVariableCleanup.cleanEventJson(node.events[key]!,name);
             }catch(_){
+              // Discard only the malformed event payload; keep the rest of the node.
               node.events.remove(key);
             }
           }
