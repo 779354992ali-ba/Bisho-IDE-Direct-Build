@@ -608,4 +608,24 @@ void main() {
     expect(errors.any((error) => error.contains('only valid on await blocks')), isTrue);
   });
 
+
+  test('accepts legacy UI event block names and serializes canonical AST names', () {
+    const aliases = <String, VisualAstBlockType>{
+      'for': VisualAstBlockType.forLoop,
+      'while': VisualAstBlockType.whileLoop,
+      'forEach': VisualAstBlockType.forEachLoop,
+      'break': VisualAstBlockType.breakLoop,
+      'continue': VisualAstBlockType.continueLoop,
+      'await': VisualAstBlockType.awaitResult,
+    };
+    for (final entry in aliases.entries) {
+      final block = VisualAstBlock.fromJson({
+        'id': 'legacy-${entry.key}',
+        'type': entry.key,
+      });
+      expect(block.type, entry.value);
+      expect(block.toJson()['type'], entry.value.name);
+    }
+  });
+
 }
