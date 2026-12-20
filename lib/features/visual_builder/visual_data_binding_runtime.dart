@@ -25,7 +25,7 @@ class VisualMockEndpoint {
       id: json['id']?.toString() ?? '', name: json['name']?.toString() ?? '',
       method: (json['method']?.toString() ?? 'GET').toUpperCase(),
       path: json['path']?.toString() ?? '/',
-      delayMs: ((json['delayMs'] as num?)?.toInt() ?? 300).clamp(0, 30000),
+      delayMs: ((json['delayMs'] as num?)?.toInt() ?? 300).clamp(0, 30000).toInt(),
       successStatus: (json['successStatus'] as num?)?.toInt() ?? 200,
       successJson: json['successJson']?.toString() ?? '{}',
       errorStatus: (json['errorStatus'] as num?)?.toInt() ?? 500,
@@ -83,7 +83,7 @@ class VisualDataBindingResolver {
   Object? resolvePath(Object? source, String path, {Map<String, Object?> scope = const {}}) {
     final normalized = path.trim().replaceAll(RegExp(r'^\{\{|\}\}$'), '');
     if (normalized.isEmpty) return null;
-    final segments = normalized.replaceAllMapped(RegExp(r'\[(\d+)\]'), (match) => '.\${match.group(1)}')
+    final segments = normalized.replaceAllMapped(RegExp(r'\[(\d+)\]'), (match) => '.' + match.group(1)!)
         .split('.').where((part) => part.isNotEmpty);
     Object? current;
     var first = true;
