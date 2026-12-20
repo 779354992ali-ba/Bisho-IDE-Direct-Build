@@ -353,3 +353,52 @@ void main() {
   });
 
 }
+
+  test('Await blocks expose editable success and error branches', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_logic_tool_await')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('visual_builder_request_text_field'));
+    await tester.enterText(field, 'loadProfile()');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final addSuccess = find.byTooltip('إضافة إجراء عند النجاح');
+    await tester.ensureVisible(addSuccess);
+    await tester.tap(addSuccess);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'تم تحميل الملف الشخصي');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final addError = find.byTooltip('إضافة إجراء عند الخطأ');
+    await tester.ensureVisible(addError);
+    await tester.tap(addError);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'تعذر تحميل الملف الشخصي');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('تعديل إجراء النجاح'), findsOneWidget);
+    expect(find.byTooltip('تعديل إجراء الخطأ'), findsOneWidget);
+    expect(find.textContaining('نجاح 1 / خطأ 1'), findsOneWidget);
+
+    final editSuccess = find.byTooltip('تعديل إجراء النجاح');
+    await tester.ensureVisible(editSuccess);
+    await tester.tap(editSuccess);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'تم تحديث الملف الشخصي');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+\n
