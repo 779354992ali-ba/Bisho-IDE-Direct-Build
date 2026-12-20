@@ -228,13 +228,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(addYes);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('رسالة').last);
+    await tester.pumpAndSettle();
     await tester.enterText(requestField, 'إجراء متداخل');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('نعم 2 / لا 0'), findsOneWidget);
 
-    final editYes = find.byTooltip('تعديل إجراء فرع نعم');
+    final editYes = find.byTooltip('تعديل كتلة نعم 1');
     final editScrollable = find.ancestor(
       of: editYes,
       matching: find.byType(Scrollable),
@@ -251,7 +253,7 @@ void main() {
     await tester.enterText(editRequestField, 'رسالة محدثة');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
-    final deleteYes = find.byTooltip('حذف إجراء فرع نعم');
+    final deleteYes = find.byTooltip('حذف كتلة نعم 1');
     final deleteScrollable = find.ancestor(
       of: deleteYes,
       matching: find.byType(Scrollable),
@@ -359,6 +361,67 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Else If branches accept generic nested actions that can be edited and removed', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('شرط').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شرط مباشر true / false'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('صحيح · true'));
+    await tester.pumpAndSettle();
+    final requestField=find.byKey(const ValueKey('visual_builder_request_text_field'));
+    await tester.enterText(requestField,'score > 90');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    await tester.enterText(requestField,'');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final addBranch=find.byTooltip('إضافة فرع Else If');
+    await tester.ensureVisible(addBranch);
+    await tester.pumpAndSettle();
+    await tester.tap(addBranch);
+    await tester.pumpAndSettle();
+    await tester.enterText(requestField,'score >= 70');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final addNested=find.byTooltip('إضافة كتلة داخل Else If 1');
+    await tester.ensureVisible(addNested);
+    await tester.pumpAndSettle();
+    await tester.tap(addNested);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('رسالة').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(requestField,'وصلت إلى فرع Else If');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final editNested=find.byTooltip('تعديل الكتلة المتداخلة 1');
+    await tester.ensureVisible(editNested);
+    await tester.pumpAndSettle();
+    await tester.tap(editNested);
+    await tester.pumpAndSettle();
+    await tester.enterText(requestField,'تم تعديل إجراء Else If');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final removeNested=find.byTooltip('حذف الكتلة المتداخلة 1');
+    await tester.ensureVisible(removeNested);
+    await tester.pumpAndSettle();
+    await tester.tap(removeNested);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull);
   });
 
 }
