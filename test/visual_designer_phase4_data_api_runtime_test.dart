@@ -36,6 +36,18 @@ void main() {
       expect(result.data, isNull);
     });
 
+    test('supports the configurable HTTP 400 error state', () async {
+      final custom = VisualMockEndpoint.fromJson({
+        ...endpoint(delayMs: 0).toJson(),
+        'errorStatus': 400,
+        'errorMessage': 'Bad request payload',
+      });
+      final result = await VisualMockApiSimulator().execute(custom, succeed: false);
+      expect(result.state, VisualMockApiState.error);
+      expect(result.statusCode, 400);
+      expect(result.errorMessage, 'Bad request payload');
+    });
+
     test('validates JSON and rejects remote endpoint URLs', () {
       expect(() => VisualMockEndpoint.fromJson({
         ...endpoint().toJson(), 'successJson': '{invalid',
@@ -75,7 +87,7 @@ void main() {
       final states = <VisualMockApiState>[];
       final execution = await VisualMockApiAstExecutor().execute([
         {
-          'type': 'mockApiRequest',
+          'type': 'await',
           'inputs': {'endpointId': 'users', 'resultVariable': 'apiResponse', 'errorVariable': 'apiError'},
           'loadingBlocks': [
             {'type': 'showMessage', 'inputs': {'message': 'جار التحميل'}},
@@ -101,7 +113,7 @@ void main() {
     test('routes mock Error 400/500 through async error branch', () async {
       final execution = await VisualMockApiAstExecutor().execute([
         {
-          'type': 'mockApiRequest',
+          'type': 'await',
           'inputs': {'endpointId': 'users', 'mockState': 'error', 'resultVariable': 'response', 'errorVariable': 'apiError'},
           'loadingBlocks': [{'type': 'showMessage', 'inputs': {'message': 'جار التحميل'}}],
           'successChildren': [{'type': 'showMessage', 'inputs': {'message': 'unexpected success'}}],
@@ -119,7 +131,7 @@ void main() {
     test('missing endpoint safely routes to error branch', () async {
       final execution = await VisualMockApiAstExecutor().execute([
         {
-          'type': 'mockApiRequest',
+          'type': 'await',
           'inputs': {'endpointId': 'missing', 'errorVariable': 'error'},
           'errorChildren': [{'type': 'showMessage', 'inputs': {'message': 'endpoint missing'}}],
         },
