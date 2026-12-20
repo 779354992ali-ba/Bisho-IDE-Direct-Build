@@ -76,6 +76,15 @@ class VisualBuilderVariableCleanup {
           }
           branch['children'] = removeActions(children, variableName);
         }
+        final condition = branch['condition'];
+        if (condition is Map) {
+          final cleanedCondition = removeActions([condition], variableName);
+          if (cleanedCondition.isEmpty) {
+            branch.remove('condition');
+          } else {
+            branch['condition'] = cleanedCondition.single;
+          }
+        }
         return branch;
       }).toList();
     }
