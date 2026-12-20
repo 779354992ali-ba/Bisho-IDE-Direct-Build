@@ -180,17 +180,25 @@ class VisualMockApiAstExecutor {
         }
         continue;
       }
+      if(inputs['elseBlocks'] is List) {
+        inputs['elseBlocks']=await _resolveBlocks(_asBlocks(inputs['elseBlocks']),endpoints,apiResults,states,onState);
+        block['inputs']=inputs;
+      }
+      if(block['next'] is Map) {
+        block['next']=(await _resolveBlocks([Map<String,dynamic>.from(block['next'] as Map)],endpoints,apiResults,states,onState)).first;
+      }
       for (final key in ['children','elseChildren','successChildren','errorChildren','catchChildren','successBlocks','errorBlocks','catchBlocks']) {
         if (block[key] is List) block[key] = await _resolveBlocks(_asBlocks(block[key]), endpoints, apiResults, states, onState);
       }
-      if (block['elseIfBranches'] is List) {
+      final rawElseIf=block['elseIfBranches'] ?? block['elseIf'];
+      if (rawElseIf is List) {
         final branches = <Map<String,dynamic>>[];
-        for (final rawBranch in (block['elseIfBranches'] as List).whereType<Map>()) {
+        for (final rawBranch in rawElseIf.whereType<Map>()) {
           final branch = Map<String,dynamic>.from(rawBranch);
           if (branch['children'] is List) branch['children'] = await _resolveBlocks(_asBlocks(branch['children']), endpoints, apiResults, states, onState);
           branches.add(branch);
         }
-        block['elseIfBranches'] = branches;
+        if(block.containsKey('elseIfBranches')){block['elseIfBranches']=branches;}else{block['elseIf']=branches;}
       }
       output.add(block);
     }
