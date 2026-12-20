@@ -2578,6 +2578,9 @@ class MainActivity : ComponentActivity() {
         actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
       )));
     }finally{
+      // showDialog completes when pop starts; let the reverse transition detach
+      // its TextFields before disposing their controllers.
+      await Future<void>.delayed(const Duration(milliseconds:300));
       id.dispose();name.dispose();path.dispose();delay.dispose();json.dispose();error.dispose();binding.dispose();
     }
   }
