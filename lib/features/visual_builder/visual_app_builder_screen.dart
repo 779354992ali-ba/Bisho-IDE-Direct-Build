@@ -3954,13 +3954,21 @@ class MainActivity : ComponentActivity() {
     }else{raw=root['children'];}
     if(raw is! List||childIndex<0||childIndex>=raw.length||raw[childIndex] is! Map)return;
     final child=Map<String,dynamic>.from(raw[childIndex] as Map);
+    final pageId=activePageId;
+    final nodeId=node.id;
     await _editVisualBlock(
       node,
       blockIndex,
       eventName:eventName,
       blockOverride:child,
       onBlockSaved:(updated){
-        final currentNode=_currentVisualNode(node);
+        final pageIndex=pages.indexWhere((page)=>page.id==pageId);
+        if(pageIndex<0)return;
+        final page=pages[pageIndex];
+        final currentNode=activePageId==pageId
+          ?_findNodeById(nodeId)
+          :_findNodeById(nodeId,page.nodes);
+        if(currentNode==null)return;
         final latest=_visualBlocks(currentNode,eventName);
         if(blockIndex<0||blockIndex>=latest.length)return;
         final latestRoot=Map<String,dynamic>.from(latest[blockIndex]);
