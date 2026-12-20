@@ -129,25 +129,69 @@ class VisualMockApiExecution {
 }
 
 class VisualMockApiAstExecutor {
-  VisualMockApiAstExecutor({VisualMockApiSimulator? simulator}) : simulator = simulator ?? VisualMockApiSimulator();
+  VisualMockApiAstExecutor({VisualMockApiSimulator? simulator})
+      : simulator = simulator ?? VisualMockApiSimulator();
   final VisualMockApiSimulator simulator;
 
-  Future<VisualMockApiExecution> execute(List<Map<String, dynamic>> blocks, {
+  Future<VisualMockApiExecution> execute(
+    List<Map<String, dynamic>> blocks, {
     required Map<String, VisualMockEndpoint> endpoints,
     Map<String, Object?> initialVariables = const {},
     void Function(String endpointId, VisualMockApiResult result)? onState,
   }) async {
     final apiResults = <String, VisualMockApiResult>{};
     final states = <VisualMockApiState>[];
-    final transformed = await _resolveBlocks(blocks, endpoints, apiResults, states, onState);
-    final result = VisualPreviewRuntime().execute(transformed, initialVariables: initialVariables);
-    return VisualMockApiExecution(runtimeResult: result, apiResults: Map.unmodifiable(apiResults), states: List.unmodifiable(states));
+    final loadingEffects = <VisualPreviewResult>[];
+    final transformed = await _resolveBlocks(
+      blocks, endpoints, apiResults, states, onState, loadingEffects, initialVariables,
+    );
+    final runtimeVariables = <String, Object?>{...initialVariables};
+    for (final effect in loadingEffects) {
+      runtimeVariables.addAll(effect.variables);
+    }
+    final result = VisualPreviewRuntime().execute(
+      transformed,
+      initialVariables: runtimeVariables,
+    );
+    final messages = <String>[
+      for (final effect in loadingEffects) ...effect.messages,
+      ...result.messages,
+    ];
+    final textUpdates = <int, String>{};
+    final colorUpdates = <int, int>{};
+    var loadingSteps = 0;
+    int? loadingNavigation;
+    for (final effect in loadingEffects) {
+      textUpdates.addAll(effect.textUpdates);
+      colorUpdates.addAll(effect.colorUpdates);
+      loadingSteps += effect.steps;
+      loadingNavigation = effect.navigationTarget ?? loadingNavigation;
+    }
+    textUpdates.addAll(result.textUpdates);
+    colorUpdates.addAll(result.colorUpdates);
+    final combined = VisualPreviewResult(
+      variables: result.variables,
+      messages: messages,
+      textUpdates: textUpdates,
+      colorUpdates: colorUpdates,
+      navigationTarget: result.navigationTarget ?? loadingNavigation,
+      steps: result.steps + loadingSteps,
+    );
+    return VisualMockApiExecution(
+      runtimeResult: combined,
+      apiResults: Map.unmodifiable(apiResults),
+      states: List.unmodifiable(states),
+    );
   }
 
   Future<List<Map<String, dynamic>>> _resolveBlocks(
-    List<Map<String, dynamic>> blocks, Map<String, VisualMockEndpoint> endpoints,
-    Map<String, VisualMockApiResult> apiResults, List<VisualMockApiState> states,
+    List<Map<String, dynamic>> blocks,
+    Map<String, VisualMockEndpoint> endpoints,
+    Map<String, VisualMockApiResult> apiResults,
+    List<VisualMockApiState> states,
     void Function(String, VisualMockApiResult)? onState,
+    List<VisualPreviewResult> loadingEffects,
+    Map<String, Object?> initialVariables,
   ) async {
     final output = <Map<String, dynamic>>[];
     for (final raw in blocks) {
@@ -158,54 +202,124 @@ class VisualMockApiAstExecutor {
         final endpointId = inputs['endpointId']?.toString() ?? '';
         final endpoint = endpoints[endpointId];
         if (endpoint == null) {
-          const error = VisualMockApiResult(state: VisualMockApiState.error, statusCode: 404, errorMessage: 'Mock endpoint not found.', durationMs: 0);
-          apiResults[endpointId] = error; states.add(error.state); onState?.call(endpointId, error);
-          output.addAll(await _resolveBlocks(_asBlocks(block['errorChildren'] ?? block['errorBlocks']), endpoints, apiResults, states, onState));
+          const error = VisualMockApiResult(
+            state: VisualMockApiState.error,
+            statusCode: 404,
+            errorMessage: 'Mock endpoint not found.',
+            durationMs: 0,
+          );
+          apiResults[endpointId] = error;
+          states.add(error.state);
+          onState?.call(endpointId, error);
+          output.addAll(await _resolveBlocks(
+            _asBlocks(block['errorChildren'] ?? block['errorBlocks']),
+            endpoints, apiResults, states, onState, loadingEffects, initialVariables,
+          ));
           final name = inputs['errorVariable']?.toString();
-          if (name != null && name.isNotEmpty) output.add({'type':'setVariable','inputs':{'name':name,'expression':error.errorMessage}});
+          if (name != null && name.isNotEmpty) {
+            output.add({'type': 'setVariable', 'inputs': {'name': name, 'expression': error.errorMessage}});
+          }
           continue;
         }
-        output.addAll(await _resolveBlocks(_asBlocks(block['loadingBlocks'] ?? block['loadingChildren']), endpoints, apiResults, states, onState));
-        final response = await simulator.execute(endpoint, succeed: inputs['mockState']?.toString() != 'error',
-          onLoading: (loading) { states.add(loading.state); onState?.call(endpointId, loading); });
-        states.add(response.state); apiResults[endpointId] = response; onState?.call(endpointId, response);
+
+        // Execute the Loading branch before awaiting the configured mock delay.
+        // Its variables and visual effects are merged into the final preview result.
+        final loadingBlocks = _asBlocks(block['loadingBlocks'] ?? block['loadingChildren']);
+        if (loadingBlocks.isNotEmpty) {
+          loadingEffects.add(VisualPreviewRuntime().execute(
+            loadingBlocks,
+            initialVariables: initialVariables,
+          ));
+        }
+
+        final response = await simulator.execute(
+          endpoint,
+          succeed: inputs['mockState']?.toString() != 'error',
+          onLoading: (loading) {
+            states.add(loading.state);
+            onState?.call(endpointId, loading);
+          },
+        );
+        states.add(response.state);
+        apiResults[endpointId] = response;
+        onState?.call(endpointId, response);
         if (response.isSuccess) {
           final name = inputs['resultVariable']?.toString();
-          if (name != null && name.isNotEmpty) output.add({'type':'setVariable','inputs':{'name':name,'expression':{'type':'literal','inputs':{'value':response.data}}}});
-          output.addAll(await _resolveBlocks(_asBlocks(block['successChildren'] ?? block['successBlocks'] ?? block['children']), endpoints, apiResults, states, onState));
+          if (name != null && name.isNotEmpty) {
+            output.add({
+              'type': 'setVariable',
+              'inputs': {
+                'name': name,
+                'expression': {'type': 'literal', 'inputs': {'value': response.data}},
+              },
+            });
+          }
+          output.addAll(await _resolveBlocks(
+            _asBlocks(block['successChildren'] ?? block['successBlocks'] ?? block['children']),
+            endpoints, apiResults, states, onState, loadingEffects, initialVariables,
+          ));
         } else {
           final name = inputs['errorVariable']?.toString();
-          if (name != null && name.isNotEmpty) output.add({'type':'setVariable','inputs':{'name':name,'expression':response.errorMessage}});
-          output.addAll(await _resolveBlocks(_asBlocks(block['errorChildren'] ?? block['errorBlocks']), endpoints, apiResults, states, onState));
+          if (name != null && name.isNotEmpty) {
+            output.add({'type': 'setVariable', 'inputs': {'name': name, 'expression': response.errorMessage}});
+          }
+          output.addAll(await _resolveBlocks(
+            _asBlocks(block['errorChildren'] ?? block['errorBlocks']),
+            endpoints, apiResults, states, onState, loadingEffects, initialVariables,
+          ));
         }
         continue;
       }
-      if(inputs['elseBlocks'] is List) {
-        inputs['elseBlocks']=await _resolveBlocks(_asBlocks(inputs['elseBlocks']),endpoints,apiResults,states,onState);
-        block['inputs']=inputs;
+
+      if (inputs['elseBlocks'] is List) {
+        inputs['elseBlocks'] = await _resolveBlocks(
+          _asBlocks(inputs['elseBlocks']), endpoints, apiResults, states, onState,
+          loadingEffects, initialVariables,
+        );
+        block['inputs'] = inputs;
       }
-      if(block['next'] is Map) {
-        block['next']=(await _resolveBlocks([Map<String,dynamic>.from(block['next'] as Map)],endpoints,apiResults,states,onState)).first;
+      if (block['next'] is Map) {
+        block['next'] = (await _resolveBlocks(
+          [Map<String, dynamic>.from(block['next'] as Map)],
+          endpoints, apiResults, states, onState, loadingEffects, initialVariables,
+        )).first;
       }
-      for (final key in ['children','elseChildren','successChildren','errorChildren','catchChildren','successBlocks','errorBlocks','catchBlocks']) {
-        if (block[key] is List) block[key] = await _resolveBlocks(_asBlocks(block[key]), endpoints, apiResults, states, onState);
+      for (final key in [
+        'children', 'elseChildren', 'successChildren', 'errorChildren',
+        'catchChildren', 'successBlocks', 'errorBlocks', 'catchBlocks',
+      ]) {
+        if (block[key] is List) {
+          block[key] = await _resolveBlocks(
+            _asBlocks(block[key]), endpoints, apiResults, states, onState,
+            loadingEffects, initialVariables,
+          );
+        }
       }
-      final rawElseIf=block['elseIfBranches'] ?? block['elseIf'];
+      final rawElseIf = block['elseIfBranches'] ?? block['elseIf'];
       if (rawElseIf is List) {
-        final branches = <Map<String,dynamic>>[];
+        final branches = <Map<String, dynamic>>[];
         for (final rawBranch in rawElseIf.whereType<Map>()) {
-          final branch = Map<String,dynamic>.from(rawBranch);
-          if (branch['children'] is List) branch['children'] = await _resolveBlocks(_asBlocks(branch['children']), endpoints, apiResults, states, onState);
+          final branch = Map<String, dynamic>.from(rawBranch);
+          if (branch['children'] is List) {
+            branch['children'] = await _resolveBlocks(
+              _asBlocks(branch['children']), endpoints, apiResults, states, onState,
+              loadingEffects, initialVariables,
+            );
+          }
           branches.add(branch);
         }
-        if(block.containsKey('elseIfBranches')){block['elseIfBranches']=branches;}else{block['elseIf']=branches;}
+        if (block.containsKey('elseIfBranches')) {
+          block['elseIfBranches'] = branches;
+        } else {
+          block['elseIf'] = branches;
+        }
       }
       output.add(block);
     }
     return output;
   }
 
-  List<Map<String,dynamic>> _asBlocks(Object? raw) => raw is List
-      ? raw.whereType<Map>().map((item) => Map<String,dynamic>.from(item)).toList()
-      : <Map<String,dynamic>>[];
+  List<Map<String, dynamic>> _asBlocks(Object? raw) => raw is List
+      ? raw.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+      : <Map<String, dynamic>>[];
 }
