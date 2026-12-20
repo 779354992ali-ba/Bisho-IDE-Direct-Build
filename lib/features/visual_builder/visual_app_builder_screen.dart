@@ -254,30 +254,20 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     required String confirmLabel,
     String? hint,
   }) {
-    if(_designerPanelContext!=null){
-      final completer=Completer<String?>();
-      setState((){
-        _inlineRequestTitle=title;
-        _inlineRequestLabel=label;
-        _inlineRequestHint=hint;
-        _inlineRequestConfirmLabel=confirmLabel;
-        _inlineRequestInitialValue=initialValue;
-        _inlineRequestValue=initialValue;
-        _inlineRequestCompleter=completer;
-      });
-      return completer.future;
-    }
+    // Event and variable editors can be stacked modal bottom sheets. Keep
+    // text entry on the root navigator so it is always above the active sheet
+    // instead of rendering an inline field behind a nested variables sheet.
     return showDialog<String>(
       context:context,
-      useRootNavigator:false,
+      useRootNavigator:true,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
         title:title,
         initialValue:initialValue,
         label:label,
         confirmLabel:confirmLabel,
         hint:hint,
-        onCancel:()=>Navigator.of(dialogContext).pop(),
-        onConfirm:(value)=>Navigator.of(dialogContext).pop(value.trim()),
+        onCancel:()=>Navigator.of(dialogContext,rootNavigator:true).pop(),
+        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:true).pop(value.trim()),
       ),
     );
   }
