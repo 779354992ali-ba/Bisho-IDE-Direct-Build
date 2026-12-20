@@ -525,6 +525,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
     final field = find.byType(TextFormField).first;
+    await tester.ensureVisible(field);
     final original = tester.widget<TextFormField>(field).initialValue;
     expect(original, isNotNull);
 
@@ -602,6 +603,7 @@ void main() {
     await _ensureCanvasNodeVisible(tester, find.text('مرحباً بك 👋'));
     await tester.tap(_canvasNode(find.text('مرحباً بك 👋')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('أدوات المصمم'));
     await tester.tap(find.byTooltip('أدوات المصمم'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تكرار العنصر المحدد'));
@@ -819,8 +821,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
     await tester.tap(find.byTooltip('إضافة شاشة'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'شاشة قابلة للاستعادة');
-    await tester.tap(find.text('إنشاء'));
+    final newScreenField = find.byType(TextFormField).last;
+    await tester.ensureVisible(newScreenField);
+    await tester.enterText(newScreenField, 'شاشة قابلة للاستعادة');
+    await tester.ensureVisible(find.text('إنشاء').last);
+    await tester.tap(find.text('إنشاء').last);
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 2 شاشات'), findsOneWidget);
 
@@ -858,6 +863,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
     final textField = find.byType(TextFormField).first;
+    await tester.ensureVisible(textField);
     await tester.enterText(textField, 'محتوى محفوظ');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
@@ -867,7 +873,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, 'تغيير مؤقت');
+    final temporaryField = find.byType(TextFormField).first;
+    await tester.ensureVisible(temporaryField);
+    await tester.enterText(temporaryField, 'تغيير مؤقت');
     await tester.pumpAndSettle();
     expect(find.text('تغيير مؤقت'), findsWidgets);
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
@@ -897,12 +905,17 @@ void main() {
 
     await tester.tap(find.byTooltip('حفظ كمكوّن قابل لإعادة الاستخدام'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'بطاقة ترحيب');
+    final componentNameField = find.byType(TextFormField).last;
+    await tester.ensureVisible(componentNameField);
+    await tester.enterText(componentNameField, 'بطاقة ترحيب');
+    await tester.ensureVisible(find.text('حفظ').last);
     await tester.tap(find.text('حفظ').last);
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip('إدراج مكوّن محفوظ'));
     await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('بطاقة ترحيب'));
     await tester.tap(find.text('بطاقة ترحيب'));
     await tester.pumpAndSettle();
 
@@ -1228,7 +1241,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_canvasNode(find.text('زر المكوّن المحفوظ')), findsOneWidget);
-    expect(find.text('بطاقة محفوظة'), findsOneWidget);
+    expect(_canvasNode(find.text('بطاقة محفوظة')), findsOneWidget);
     await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 
