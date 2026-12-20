@@ -347,6 +347,8 @@ void main() {
     final exportedCondition = Map<String, Object?>.from(exportedBranch['condition'] as Map);
     final exportedConditionInputs = Map<String, Object?>.from(exportedCondition['inputs'] as Map);
     expect(exportedConditionInputs['expression'], 'score >= 70');
+    final exportedBranchInputs = Map<String, Object?>.from(exportedBranch['inputs'] as Map);
+    expect(exportedBranchInputs['expression'], 'score >= 70');
     expect((exportedBranch['children'] as List).single, isA<Map>());
     expect(exported.containsKey('elseIfBranches'), isFalse);
   });
