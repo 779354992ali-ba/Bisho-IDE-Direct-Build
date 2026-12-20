@@ -28,6 +28,7 @@ void main() {
     await tester.ensureVisible(generateButton);
     await tester.pumpAndSettle();
     await tester.tap(generateButton);
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('متجر المنتجات'), findsOneWidget);
     expect(find.text('إضافة إلى السلة'), findsOneWidget);
@@ -46,6 +47,9 @@ void main() {
     await tester.tap(find.byTooltip('مولّد الواجهات AI'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('أنشئ شاشة تسجيل دخول بالبريد الإلكتروني وكلمة المرور'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
