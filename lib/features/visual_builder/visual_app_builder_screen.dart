@@ -3471,9 +3471,15 @@ class MainActivity : ComponentActivity() {
       }
     }
     if(nestedParentIndex!=null){
-      if(!mounted)return;
+      if(!mounted||activePageId!=pageId||!pages.any((page)=>page.id==pageId))return;
       _snapshot();
-      final currentNode=_currentVisualNode(node);
+      final currentNode=_findNodeById(nodeId);
+      if(currentNode==null){
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content:Text('تعذر إضافة الإجراء المتداخل: لم يعد العنصر المستهدف موجوداً في الشاشة الحالية.')),
+        );
+        return;
+      }
       final blocks=_visualBlocks(currentNode,targetEvent);
       if(nestedParentIndex<0||nestedParentIndex>=blocks.length)return;
       final root=Map<String,dynamic>.from(blocks[nestedParentIndex]);
