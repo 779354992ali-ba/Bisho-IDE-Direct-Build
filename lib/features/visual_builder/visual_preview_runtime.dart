@@ -1,0 +1,145 @@
+/// Sandboxed interpreter for the Visual Designer's persisted event JSON.
+/// It intentionally supports only declarative operations; it never evaluates
+/// Dart source, invokes arbitrary methods, performs network I/O, or accesses files.
+class VisualPreviewResult {
+  VisualPreviewResult({
+    required this.variables,
+    required this.messages,
+    required this.textUpdates,
+    required this.colorUpdates,
+    required this.navigationTarget,
+    required this.steps,
+  });
+  final Map<String,Object?> variables;
+  final List<String> messages;
+  final Map<int,String> textUpdates;
+  final Map<int,int> colorUpdates;
+  final int? navigationTarget;
+  final int steps;
+}
+
+class VisualPreviewRuntime {
+  VisualPreviewRuntime({this.maxSteps=1000,this.maxLoopIterations=100});
+  final int maxSteps;
+  final int maxLoopIterations;
+  int _steps=0;
+  int? _navigationTarget;
+  final Map<String,Object?> _variables=<String,Object?>{};
+  final List<String> _messages=<String>[];
+  final Map<int,String> _textUpdates=<int,String>{};
+  final Map<int,int> _colorUpdates=<int,int>{};
+
+  VisualPreviewResult execute(List<Map<String,dynamic>> blocks,{Map<String,Object?> initialVariables=const {}}) {
+    _steps=0;_navigationTarget=null;_variables..clear()..addAll(initialVariables);
+    _messages.clear();_textUpdates.clear();_colorUpdates.clear();
+    _visit(blocks,0);
+    return VisualPreviewResult(variables:Map.unmodifiable(_variables),messages:List.unmodifiable(_messages),textUpdates:Map.unmodifiable(_textUpdates),colorUpdates:Map.unmodifiable(_colorUpdates),navigationTarget:_navigationTarget,steps:_steps);
+  }
+
+  void _tick(int depth) {
+    if(depth>64)throw StateError('Visual event nesting exceeds 64 levels.');
+    if(++_steps>maxSteps)throw StateError('Visual preview stopped after $maxSteps safe steps.');
+  }
+  List<Map<String,dynamic>> _list(Object? value)=>value is List?value.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList():<Map<String,dynamic>>[];
+  Map<String,dynamic> _inputs(Map<String,dynamic> block)=>Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+  Object? _value(Object? raw) {
+    if(raw is! Map)return _literalOrVariable(raw);
+    final map=Map<String,dynamic>.from(raw),inputs=Map<String,dynamic>.from((map['inputs'] as Map?)??const {});
+    switch(map['type']?.toString()){
+      case 'literal':return inputs['value']??map['value'];
+      case 'getVariable':return _variables[inputs['name']?.toString()]??inputs['default'];
+      case 'compare':
+        final left=_value(inputs['left']),right=_value(inputs['right']),op=inputs['operator']?.toString()??'==';
+        final a=_number(left),b=_number(right);
+        switch(op){case '==':return left==right||'$left'=='$right';case '!=':return !(left==right||'$left'=='$right');case '>':return a!=null&&b!=null&&a>b;case '<':return a!=null&&b!=null&&a<b;case '>=':return a!=null&&b!=null&&a>=b;case '<=':return a!=null&&b!=null&&a<=b;}
+        return false;
+      case 'logical':
+        final a=_value(inputs['left'])==true,b=_value(inputs['right'])==true;
+        return (inputs['operator']=='||')?a||b:a&&b;
+      default:return inputs['value']??inputs['expression']??map['value'];
+    }
+  }
+  num? _number(Object? v)=>v is num?v:num.tryParse(v?.toString()??'');
+  Object? _literalOrVariable(Object? raw) {
+    if(raw is! String)return raw;
+    final value=raw.trim();
+    if(value=='true')return true;if(value=='false')return false;if(value=='null')return null;
+    if(num.tryParse(value)!=null)return num.parse(value);
+    if(_variables.containsKey(value))return _variables[value];
+    if(value.length>=2&&((value.startsWith("'")&&value.endsWith("'"))||(value.startsWith('"')&&value.endsWith('"'))))return value.substring(1,value.length-1);
+    return raw;
+  }
+  bool _condition(Object? raw) {
+    if(raw is Map)return _value(raw)==true;
+    if(raw is bool)return raw;
+    final text=raw?.toString().trim()??'';
+    final match=RegExp(r'^([A-Za-z_][A-Za-z0-9_]*|-?\d+(?:\.\d+)?)\s*(==|!=|>=|<=|>|<)\s*([A-Za-z_][A-Za-z0-9_]*|-?\d+(?:\.\d+)?)$').firstMatch(text);
+    if(match!=null){
+      final a=_literalOrVariable(match.group(1)),b=_literalOrVariable(match.group(3)),op=match.group(2),na=_number(a),nb=_number(b);
+      switch(op){case '==':return a==b||'$a'=='$b';case '!=':return !(a==b||'$a'=='$b');case '>':return na!=null&&nb!=null&&na>nb;case '<':return na!=null&&nb!=null&&na<nb;case '>=':return na!=null&&nb!=null&&na>=nb;case '<=':return na!=null&&nb!=null&&na<=nb;}
+    }
+    return _literalOrVariable(text)==true;
+  }
+  void _assign(String expression) {
+    final match=RegExp(r'^\s*(?:var\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(\+=|-=|\*=|/=|=|\+\+|--)\s*(-?\d+(?:\.\d+)?|[A-Za-z_][A-Za-z0-9_]*|true|false|null)?\s*;?\s*$').firstMatch(expression);
+    if(match==null)throw FormatException('Unsupported safe assignment: $expression');
+    final name=match.group(1)!,op=match.group(2)!,rhs=_literalOrVariable(match.group(3)??'1'),current=_number(_variables[name])??0,amount=_number(rhs)??0;
+    switch(op){case '=':_variables[name]=rhs;break;case '++':_variables[name]=current+1;break;case '--':_variables[name]=current-1;break;case '+=':_variables[name]=current+amount;break;case '-=':_variables[name]=current-amount;break;case '*=':_variables[name]=current*amount;break;case '/=':if(amount==0)throw StateError('Division by zero in preview.');_variables[name]=current/amount;break;}
+  }
+  void _visit(List<Map<String,dynamic>> blocks,int depth) {
+    for(final block in blocks){
+      _tick(depth);final type=block['type']?.toString()??'',inputs=_inputs(block);
+      switch(type){
+        case 'event':_visit(_list(block['children']),depth+1);break;
+        case 'literal':case 'condition':case 'compare':case 'logical':case 'getVariable':break;
+        case 'setVariable':
+          final name=inputs['name']?.toString()??'';if(name.isEmpty)throw const FormatException('setVariable requires a name.');
+          final raw=inputs.containsKey('expression')?inputs['expression']:inputs['value'];
+          _variables[name]=_value(raw);break;
+        case 'ifElse':
+          if(_condition(inputs['condition']??inputs['expression']??block['value'])){
+            _visit(_list(block['children']),depth+1);
+          }else{
+            var matched=false;
+            for(final branch in _list(block['elseIfBranches']??block['elseIf'])){
+              if(_condition(branch['condition'])){_visit(_list(branch['children']),depth+1);matched=true;break;}
+            }
+            if(!matched)_visit(_list(block['elseChildren']??block['elseBlocks']),depth+1);
+          }break;
+        case 'loop':
+          final count=(_number(inputs['count'])??0).toInt().clamp(0,maxLoopIterations);
+          for(var i=0;i<count;i++){_variables[inputs['index']?.toString()??'index']=i;_visit(_list(block['children']),depth+1);}break;
+        case 'forLoop':case 'for':
+          final init=inputs['initializer']?.toString()??'',condition=inputs['condition']?.toString()??'',update=inputs['update']?.toString()??'';
+          if(init.isNotEmpty)_assign(init);
+          for(var i=0;i<maxLoopIterations&&_condition(condition);i++){_tick(depth);_visit(_list(block['children']),depth+1);if(update.isNotEmpty)_assign(update);}break;
+        case 'whileLoop':case 'while':
+          for(var i=0;i<maxLoopIterations&&_condition(inputs['condition']);i++){_tick(depth);_visit(_list(block['children']),depth+1);}break;
+        case 'forEachLoop':case 'forEach':
+          final iterable=_literalOrVariable(inputs['iterable']?.toString()??'');
+          if(iterable is List){for(final item in iterable.take(maxLoopIterations)){_variables[inputs['item']?.toString()??'item']=item;_visit(_list(block['children']),depth+1);}}break;
+        case 'breakLoop':throw _PreviewBreak();
+        case 'continueLoop':throw _PreviewContinue();
+        case 'awaitResult':
+        case 'await':_visit(_list(block['successChildren']??block['successBlocks']),depth+1);break;
+        case 'tryCatch':
+          try{_visit(_list(block['children']),depth+1);}catch(error){_variables[inputs['errorVariable']?.toString()??'error']=error.toString();_visit(_list(block['catchChildren']??block['catchBlocks']),depth+1);}break;
+        case 'showMessage':case 'showDialog':_messages.add(inputs['message']?.toString()??inputs['title']?.toString()??'');break;
+        case 'setText':
+          final id=_number(inputs['targetNodeId'])?.toInt();if(id!=null)_textUpdates[id]=inputs['text']?.toString()??'';break;
+        case 'setColor':
+          final id=_number(inputs['targetNodeId'])?.toInt(),raw=(inputs['color']?.toString()??'').replaceFirst('#','');
+          if(id!=null&&RegExp(r'^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$').hasMatch(raw)){final parsed=int.parse(raw,radix:16);_colorUpdates[id]=raw.length==6?0xFF000000|parsed:parsed;}break;
+        case 'navigate':
+          final id=_number(inputs['screenId']??inputs['targetPageId'])?.toInt();if(id!=null)_navigationTarget=id;break;
+        case 'returnValue':return;
+        case 'callFunction':case 'httpRequest':case 'saveLocal':case 'readLocal':case 'openUrl':case 'pickFile':case 'pickImage':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':
+          throw UnsupportedError('The $type action is unavailable in the offline safe preview.');
+        default:throw UnsupportedError('Unknown visual event block: $type');
+      }
+      if(block['next'] is Map)_visit([Map<String,dynamic>.from(block['next'] as Map)],depth+1);
+    }
+  }
+}
+class _PreviewBreak implements Exception {}
+class _PreviewContinue implements Exception {}
