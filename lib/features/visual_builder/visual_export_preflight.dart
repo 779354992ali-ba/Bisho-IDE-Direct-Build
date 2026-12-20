@@ -129,6 +129,6 @@ class VisualExportPreflight {
     return VisualExportPreflightReport(List.unmodifiable(issues.toSet()));
   }
 
-  bool _isValidIdentifier(String value) =>
+  static bool isValidDartIdentifier(String value) =>
       _identifier.hasMatch(value) && !_reserved.contains(value);
 }
