@@ -369,8 +369,7 @@ class VisualBuilderAst {
     if (screens.isEmpty) errors.add('At least one screen is required.');
     final screenIds = <String>{};
     final nodeIds = <String>{};
-    final blockIds = <String>{};
-    final branchIds = <String>{};
+    final visualControlIds = <String>{};
     final eventIds = <String>{};
     var initialCount = 0;
 
@@ -380,10 +379,8 @@ class VisualBuilderAst {
         errors.add('$path: maximum visual block nesting depth (64) exceeded.');
         return;
       }
-      if (block.id.trim().isEmpty ||
-          branchIds.contains(block.id) ||
-          !blockIds.add(block.id)) {
-        errors.add('$path: empty or duplicate block id "${block.id}".');
+      if (block.id.trim().isEmpty || !visualControlIds.add(block.id)) {
+        errors.add('$path: empty or duplicate block/branch id "${block.id}".');
       }
       final isLoop = block.type == VisualAstBlockType.loop ||
           block.type == VisualAstBlockType.forLoop ||
@@ -434,10 +431,8 @@ class VisualBuilderAst {
       for (var i = 0; i < block.elseIfBranches.length; i++) {
         final branch = block.elseIfBranches[i];
         final branchPath = '$path.elseIfBranches[$i]';
-        if (branch.id.trim().isEmpty ||
-            blockIds.contains(branch.id) ||
-            !branchIds.add(branch.id)) {
-          errors.add('$branchPath: empty or duplicate branch id "${branch.id}".');
+        if (branch.id.trim().isEmpty || !visualControlIds.add(branch.id)) {
+          errors.add('$branchPath: empty or duplicate block/branch id "${branch.id}".');
         }
         if (branch.condition.trim().isEmpty) {
           errors.add('$branchPath: condition is required.');
