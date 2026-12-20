@@ -66,6 +66,90 @@ class VisualPreviewRuntime {
     if(value=='true')return true;if(value=='false')return false;if(value=='null')return null;
     if(num.tryParse(value)!=null)return num.parse(value);
     if(_variables.containsKey(value))return _variables[value];
+    final arithmetic=RegExp(r'^([A-Za-z_][A-Za-z0-9_]*|-?\\d+(?:\\.\\d+)?)\\s*([+*/-])\\s*([A-Za-z_][A-Za-z0-9_]*|-?\\d+(?:\\.\\d+)?)
+  }
+  bool _condition(Object? raw) {
+    if(raw is Map)return _value(raw)==true;
+    if(raw is bool)return raw;
+    final text=raw?.toString().trim()??'';
+    final match=RegExp(r'^([A-Za-z_][A-Za-z0-9_]*|-?\d+(?:\.\d+)?)\s*(==|!=|>=|<=|>|<)\s*([A-Za-z_][A-Za-z0-9_]*|-?\d+(?:\.\d+)?)$').firstMatch(text);
+    if(match!=null){
+      final a=_literalOrVariable(match.group(1)),b=_literalOrVariable(match.group(3)),op=match.group(2),na=_number(a),nb=_number(b);
+      switch(op){case '==':return a==b||'$a'=='$b';case '!=':return !(a==b||'$a'=='$b');case '>':return na!=null&&nb!=null&&na>nb;case '<':return na!=null&&nb!=null&&na<nb;case '>=':return na!=null&&nb!=null&&na>=nb;case '<=':return na!=null&&nb!=null&&na<=nb;}
+    }
+    return _literalOrVariable(text)==true;
+  }
+  void _assign(String expression) {
+    final match=RegExp(r'^\s*(?:var\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(\+=|-=|\*=|/=|=|\+\+|--)\s*(-?\d+(?:\.\d+)?|[A-Za-z_][A-Za-z0-9_]*|true|false|null)?\s*;?\s*$').firstMatch(expression);
+    if(match==null)throw FormatException('Unsupported safe assignment: $expression');
+    final name=match.group(1)!,op=match.group(2)!,rhs=_literalOrVariable(match.group(3)??'1'),current=_number(_variables[name])??0,amount=_number(rhs)??0;
+    switch(op){case '=':_variables[name]=rhs;break;case '++':_variables[name]=current+1;break;case '--':_variables[name]=current-1;break;case '+=':_variables[name]=current+amount;break;case '-=':_variables[name]=current-amount;break;case '*=':_variables[name]=current*amount;break;case '/=':if(amount==0)throw StateError('Division by zero in preview.');_variables[name]=current/amount;break;}
+  }
+  void _visit(List<Map<String,dynamic>> blocks,int depth) {
+    for(final block in blocks){
+      _tick(depth);final type=block['type']?.toString()??'',inputs=_inputs(block);
+      switch(type){
+        case 'event':_visit(_list(block['children']),depth+1);break;
+        case 'literal':case 'condition':case 'compare':case 'logical':case 'getVariable':break;
+        case 'setVariable':
+          final name=inputs['name']?.toString()??'';if(name.isEmpty)throw const FormatException('setVariable requires a name.');
+          final raw=inputs.containsKey('expression')?inputs['expression']:inputs['value'];
+          _variables[name]=_value(raw);break;
+        case 'ifElse':
+          if(_condition(inputs['condition']??inputs['expression']??block['value'])){
+            _visit(_list(block['children']),depth+1);
+          }else{
+            var matched=false;
+            for(final branch in _list(block['elseIfBranches']??block['elseIf'])){
+              if(_condition(branch['condition'])){_visit(_list(branch['children']),depth+1);matched=true;break;}
+            }
+            if(!matched)_visit(_list(block['elseChildren']??block['elseBlocks']),depth+1);
+          }break;
+        case 'loop':
+          final count=(_number(inputs['count'])??0).toInt().clamp(0,maxLoopIterations);
+          for(var i=0;i<count;i++){_variables[inputs['index']?.toString()??'index']=i;_visit(_list(block['children']),depth+1);}break;
+        case 'forLoop':case 'for':
+          final init=inputs['initializer']?.toString()??'',condition=inputs['condition']?.toString()??'',update=inputs['update']?.toString()??'';
+          if(init.isNotEmpty)_assign(init);
+          for(var i=0;i<maxLoopIterations&&_condition(condition);i++){_tick(depth);_visit(_list(block['children']),depth+1);if(update.isNotEmpty)_assign(update);}break;
+        case 'whileLoop':case 'while':
+          for(var i=0;i<maxLoopIterations&&_condition(inputs['condition']);i++){_tick(depth);_visit(_list(block['children']),depth+1);}break;
+        case 'forEachLoop':case 'forEach':
+          final iterable=_literalOrVariable(inputs['iterable']?.toString()??'');
+          if(iterable is List){for(final item in iterable.take(maxLoopIterations)){_variables[inputs['item']?.toString()??'item']=item;_visit(_list(block['children']),depth+1);}}break;
+        case 'breakLoop':throw _PreviewBreak();
+        case 'continueLoop':throw _PreviewContinue();
+        case 'awaitResult':
+        case 'await':_visit(_list(block['successChildren']??block['successBlocks']),depth+1);break;
+        case 'tryCatch':
+          try{_visit(_list(block['children']),depth+1);}catch(error){_variables[inputs['errorVariable']?.toString()??'error']=error.toString();_visit(_list(block['catchChildren']??block['catchBlocks']),depth+1);}break;
+        case 'showMessage':case 'showDialog':_messages.add(inputs['message']?.toString()??inputs['title']?.toString()??'');break;
+        case 'setText':
+          final id=_number(inputs['targetNodeId'])?.toInt();if(id!=null)_textUpdates[id]=inputs['text']?.toString()??'';break;
+        case 'setColor':
+          final id=_number(inputs['targetNodeId'])?.toInt(),raw=(inputs['color']?.toString()??'').replaceFirst('#','');
+          if(id!=null&&RegExp(r'^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$').hasMatch(raw)){final parsed=int.parse(raw,radix:16);_colorUpdates[id]=raw.length==6?0xFF000000|parsed:parsed;}break;
+        case 'navigate':
+          final id=_number(inputs['screenId']??inputs['targetPageId'])?.toInt();if(id!=null)_navigationTarget=id;break;
+        case 'returnValue':return;
+        case 'callFunction':case 'httpRequest':case 'saveLocal':case 'readLocal':case 'openUrl':case 'pickFile':case 'pickImage':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':
+          throw UnsupportedError('The $type action is unavailable in the offline safe preview.');
+        default:throw UnsupportedError('Unknown visual event block: $type');
+      }
+      if(block['next'] is Map)_visit([Map<String,dynamic>.from(block['next'] as Map)],depth+1);
+    }
+  }
+}
+class _PreviewBreak implements Exception {}
+class _PreviewContinue implements Exception {}
+).firstMatch(value);
+    if(arithmetic!=null){
+      final left=_literalOrVariable(arithmetic.group(1)),right=_literalOrVariable(arithmetic.group(3));
+      final a=_number(left),b=_number(right);
+      if(a!=null&&b!=null){
+        switch(arithmetic.group(2)){case '+':return a+b;case '-':return a-b;case '*':return a*b;case '/':if(b!=0)return a/b;}
+      }
+    }
     if(value.length>=2&&((value.startsWith("'")&&value.endsWith("'"))||(value.startsWith('"')&&value.endsWith('"'))))return value.substring(1,value.length-1);
     return raw;
   }
