@@ -181,7 +181,7 @@ class _VisualScreen1State extends State<VisualScreen1> {
   int cartCount = 0;
   @override Widget build(BuildContext context) => Scaffold(
     body: Column(children: [
-      Text('Cart: $cartCount'),
+      Text('Cart: \$cartCount'),
       Expanded(child: ListView(children: const [Text('Product A')])),
       ElevatedButton(onPressed: () { setState(() { cartCount++; }); Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VisualScreen2())); }, child: const Text('Add')),
     ]),
