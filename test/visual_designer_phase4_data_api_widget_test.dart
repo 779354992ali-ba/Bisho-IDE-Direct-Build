@@ -73,6 +73,7 @@ void main() {
     expect(find.text('قلم'), findsOneWidget);
     expect(find.text('دفتر'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
 
   testWidgets('shows Loading immediately then the configured Error state', (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -91,6 +92,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Error 500: تعذر تحميل البيانات'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
   });
 }
