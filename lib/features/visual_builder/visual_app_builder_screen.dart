@@ -2507,6 +2507,7 @@ class MainActivity : ComponentActivity() {
         title:const Text('محاكي API وربط البيانات',style:TextStyle(color:Colors.white)),
         content:SizedBox(width:520,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
           const Text('محاكاة محلية بالكامل — لا يوجد اتصال إنترنت.',style:TextStyle(color:Colors.white70)),
+          if(_mockEndpoints.isNotEmpty)Wrap(spacing:6,children:_mockEndpoints.map((endpoint)=>ActionChip(label:Text(endpoint.name),onPressed:(){refresh((){id.text=endpoint.id;name.text=endpoint.name;path.text=endpoint.path;delay.text=endpoint.delayMs.toString();json.text=endpoint.successJson;error.text=endpoint.errorMessage;errorStatus=endpoint.errorStatus;});})).toList()),
           TextField(controller:id,decoration:const InputDecoration(labelText:'معرف نقطة الاتصال')),
           TextField(controller:name,decoration:const InputDecoration(labelText:'الاسم')),
           TextField(controller:path,decoration:const InputDecoration(labelText:'المسار المحلي مثل /users')),
