@@ -2438,6 +2438,7 @@ class MainActivity : ComponentActivity() {
       final result=execution.runtimeResult;
       setState((){
         _previewVariables..clear()..addAll(result.variables);
+        _previewDataContext.addAll(result.variables);
         _previewTextOverrides.addAll(result.textUpdates);
         _previewColorOverrides.addAll(result.colorUpdates);
         if(execution.apiResults.isEmpty){
