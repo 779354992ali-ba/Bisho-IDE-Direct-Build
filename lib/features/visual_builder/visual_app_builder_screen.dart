@@ -13,6 +13,7 @@ import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_event_codec.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_variable_cleanup.dart';
 import 'package:bisho_ide/features/visual_builder/visual_data_binding_runtime.dart';
+import 'package:bisho_ide/features/visual_builder/visual_ai_prompt_generator.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_component_library.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
@@ -503,7 +504,79 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
     ]))));
   }
+  Future<void> _openAiPromptPanel() async {
+    final promptController=TextEditingController();
+    var destination='new';
+    const examples=<String>[
+      'أنشئ شاشة متجر إلكتروني تعرض قائمة منتجات مع زر إضافة للسلة',
+      'أنشئ شاشة تسجيل دخول بالبريد الإلكتروني وكلمة المرور',
+      'أنشئ صفحة ملف شخصي للمستخدم',
+      'أنشئ لوحة إحصائيات تعرض المستخدمين والطلبات',
+      'أنشئ قائمة مهام يومية مع أزرار إنجاز',
+      'Create a product shop with a cart button',
+    ];
+    final prompt=await showModalBottomSheet<String>(
+      context:context,isScrollControlled:true,backgroundColor:panel,
+      shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
+      builder:(sheetContext)=>StatefulBuilder(builder:(sheetContext,refresh)=>SafeArea(
+        child:Padding(
+          padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.viewInsetsOf(sheetContext).bottom+16),
+          child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Row(children:[const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6)),const SizedBox(width:8),const Expanded(child:Text('مولّد الواجهات بالذكاء الاصطناعي',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>Navigator.pop(sheetContext),icon:const Icon(Icons.close,color:Colors.white70))]),
+            const Text('اكتب وصفك بالعربية أو الإنجليزية. يعمل المولّد المحلي دون إنترنت أو مفتاح API.',style:TextStyle(color:Colors.white70,fontSize:12)),
+            const SizedBox(height:12),
+            TextField(controller:promptController,maxLines:3,minLines:2,decoration:const InputDecoration(hintText:'مثال: أنشئ شاشة متجر إلكتروني...',filled:true,fillColor:Color(0xFF0B1120),border:OutlineInputBorder()),style:const TextStyle(color:Colors.white)),
+            const SizedBox(height:10),const Text('أمثلة سريعة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+            Wrap(spacing:6,runSpacing:6,children:[for(final example in examples) ActionChip(label:Text(example,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11)),onPressed:(){promptController.text=example;refresh((){});})]),
+            const SizedBox(height:12),const Text('مكان إنشاء الواجهة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+            RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,value:'new',groupValue:destination,title:const Text('إنشاء شاشة جديدة',style:TextStyle(color:Colors.white)),onChanged:(value)=>refresh(()=>destination=value??'new')),
+            RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,value:'current',groupValue:destination,title:const Text('إضافة إلى الشاشة الحالية',style:TextStyle(color:Colors.white)),onChanged:(value)=>refresh(()=>destination=value??'new')),
+            const Text('وضع Offline جاهز. يمكن ربط مزود Cloud عبر واجهة VisualAiCloudProvider دون تضمين مفاتيح سرية في التطبيق.',style:TextStyle(color:Colors.white54,fontSize:11)),
+            const SizedBox(height:8),
+            FilledButton.icon(key:const ValueKey('visual_ai_generate'),onPressed:()=>Navigator.pop(sheetContext,destination+'|'+promptController.text.trim()),icon:const Icon(Icons.auto_awesome),label:const Text('توليد الواجهة')),
+          ])),
+        ),
+      )),
+    );
+    // The modal route owns the TextField subtree and may rebuild during its
+    // reverse animation after its result future resolves. Do not dispose this
+    // short-lived controller here; it becomes collectible with the route.
+    if(!mounted||prompt==null)return;
+    final separator=prompt.indexOf('|');
+    if(separator<0)return;
+    final target=prompt.substring(0,separator);
+    final description=prompt.substring(separator+1);
+    try {
+      final generated=const VisualAiPromptToAstEngine().generate(description,firstId:nextId);
+      _snapshot();
+      final generatedNodes=generated.nodes.map((item)=>_Node.fromJson(item)).toList();
+      final maxId=_walkNodes(generatedNodes).fold<int>(nextId-1,(a,node)=>a>node.id?a:node.id);
+      setState((){
+        if(target=='new'){
+          _syncActivePage();
+          final page=_BuilderPage(nextPageId++,generated.title,generatedNodes);
+          pages.add(page);activePageId=page.id;screenTitle=page.title;
+          nodes..clear()..addAll(page.nodes.map((node)=>node.copy()));
+        }else{nodes.addAll(generatedNodes);}
+        nextId=maxId+1;
+        for(final item in generated.variables){
+          final name=item['name']?.toString()??'';
+          if(name.isNotEmpty&&!variables.any((variable)=>variable.name==name)){
+            variables.add(_VisualVariable(name,item['type']?.toString()??'String',item['value']?.toString()??''));
+          }
+        }
+        selectedId=generatedNodes.isEmpty?null:generatedNodes.first.id;
+        selectedIds.clear();_syncActivePage();_sourceSyncPending=true;
+      });
+      for(final raw in generated.mockEndpoints){await _persistMockEndpoint(VisualMockEndpoint.fromJson(raw));}
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم توليد '+generated.title+' وإضافة الأحداث وبيانات Mock API.')));
+    } on FormatException catch(error) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error.message)));
+    }
+  }
+
   Widget _canvasMicroToolbar()=>Container(height:34,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
+    IconButton(tooltip:'مولّد الواجهات AI',onPressed:_openAiPromptPanel,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:30),icon:const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6),size:18)),
     IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.undo,color:Colors.white70,size:17)),
     IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.redo,color:Colors.white70,size:17)),
     IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
