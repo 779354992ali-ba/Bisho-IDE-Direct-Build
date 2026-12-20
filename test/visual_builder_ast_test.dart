@@ -165,6 +165,106 @@ void main() {
     );
   });
 
+  test('round-trips Else If branches and validates their nested block identifiers', () {
+    final document = VisualBuilderAst(
+      id: 'else-if-project',
+      name: 'Else If',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [
+                    VisualAstBlock(
+                      id: 'if-root',
+                      type: VisualAstBlockType.ifElse,
+                      elseIfBranches: [
+                        VisualAstBranch(
+                          id: 'branch-1',
+                          condition: 'score >= 70',
+                          children: [
+                            VisualAstBlock(
+                              id: 'branch-message',
+                              type: VisualAstBlockType.showMessage,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    final restored = VisualBuilderAst.fromJson(document.toJson());
+    final branch = restored.screens.single.nodes.single.events.single.blocks.single.elseIfBranches.single;
+    expect(branch.condition, 'score >= 70');
+    expect(branch.children.single.id, 'branch-message');
+    expect(restored.validate(), isEmpty);
+  });
+
+  test('rejects empty Else If branch conditions and duplicate nested block ids', () {
+    final document = VisualBuilderAst(
+      id: 'invalid-else-if',
+      name: 'Invalid',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [
+                    VisualAstBlock(
+                      id: 'if-root',
+                      type: VisualAstBlockType.ifElse,
+                      children: [
+                        VisualAstBlock(id: 'duplicate', type: VisualAstBlockType.showMessage),
+                      ],
+                      elseIfBranches: [
+                        VisualAstBranch(
+                          id: 'branch-empty',
+                          condition: ' ',
+                          children: [
+                            VisualAstBlock(id: 'duplicate', type: VisualAstBlockType.showMessage),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    final errors = document.validate();
+    expect(errors.any((error) => error.contains('condition is required')), isTrue);
+    expect(errors.any((error) => error.contains('duplicate block id')), isTrue);
+  });
+
   test('reports duplicate event identifiers across the document', () {
     final document = VisualBuilderAst(
       id: 'events',
