@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 import 'package:bisho_ide/features/visual_builder/visual_export_preflight.dart';
 import 'package:bisho_ide/features/visual_builder/visual_flutter_project_layout.dart';
@@ -158,6 +161,25 @@ class _VisualScreen2State extends State<VisualScreen2> {
     expect(files['lib/main.dart'], isNot(contains('class VisualScreen1')));
     expect(files['lib/screens/visual_screen_1.dart'], contains("part of '../main.dart';"));
     expect(files['lib/screens/visual_screen_2.dart'], contains("class VisualScreen2"));
+  });
+
+  testWidgets('Visual Designer exports the real template as main.dart and screen files', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    VisualBuilderExport? exported;
+    await tester.pumpWidget(MaterialApp(
+      home: VisualAppBuilderScreen(
+        initialTemplateKey: 'login',
+        exportOnInit: true,
+        onExport: (value) => exported = value,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(exported, isNotNull);
+    expect(exported!.files, contains('lib/main.dart'));
+    expect(exported!.files, contains('lib/screens/visual_screen_1.dart'));
+    expect(exported!.files['lib/main.dart'], contains("part 'screens/visual_screen_1.dart';"));
+    expect(exported!.files['lib/screens/visual_screen_1.dart'], contains("part of '../main.dart';"));
+    expect(exported!.binaryFiles, contains('assets/fonts/Cairo.ttf'));
   });
 
   test('generated multi-screen Flutter project passes dart and flutter analyze', () async {
