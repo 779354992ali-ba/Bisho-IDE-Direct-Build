@@ -96,6 +96,7 @@ void main() {
       '(score >= 70)',
     );
     expect(decoded['inputs']['elseBlocks'][0]['id'], 'else-action');
+    expect(decoded['children'][0]['type'], 'await');
     expect(decoded['children'][0]['successBlocks'][0]['inputs']['name'], 'showProfile');
     expect(decoded['children'][0]['errorBlocks'][0]['id'], 'error-action');
     expect(decoded['next']['catchBlocks'][0]['id'], 'catch-action');
