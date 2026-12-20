@@ -502,7 +502,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, r'السعر $25' + '\n"عرض"');
+    final exportTextField = find.byType(TextFormField).first;
+    await tester.ensureVisible(exportTextField);
+    await tester.enterText(exportTextField, r'السعر $25' + '\\n\"عرض\"');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
