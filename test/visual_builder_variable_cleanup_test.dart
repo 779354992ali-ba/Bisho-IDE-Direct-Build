@@ -116,6 +116,28 @@ void main() {
     expect(cleaned.single['id'], 'write-other');
   });
 
+  test('removes variable reads embedded in condition expression inputs', () {
+    final cleaned = VisualBuilderVariableCleanup.removeActions([
+      {
+        'id': 'if-condition',
+        'type': 'ifElse',
+        'inputs': {
+          'condition': {
+            'id': 'read-profile',
+            'type': 'getVariable',
+            'inputs': {'name': 'profile'},
+          },
+          'fallback': 'true',
+        },
+        'children': [],
+      },
+    ], 'profile');
+
+    final inputs = cleaned.single['inputs'] as Map<String, dynamic>;
+    expect(inputs.containsKey('condition'), isFalse);
+    expect(inputs['fallback'], 'true');
+  });
+
   test('malformed event JSON is reported for safe caller cleanup', () {
     expect(
       () => VisualBuilderVariableCleanup.cleanEventJson('{broken', 'profile'),
