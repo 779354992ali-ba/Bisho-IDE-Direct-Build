@@ -23,6 +23,8 @@ void main() {
 
     await tester.enterText(find.byType(TextField).last, 'أنشئ شاشة متجر إلكتروني تعرض المنتجات');
     final generateButton = find.byKey(const ValueKey('visual_ai_generate'));
+    await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -420));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(generateButton);
     await tester.pumpAndSettle();
     await tester.tap(generateButton);
