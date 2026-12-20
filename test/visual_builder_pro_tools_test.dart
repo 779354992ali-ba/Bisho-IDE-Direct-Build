@@ -292,4 +292,64 @@ void main() {
     expect(find.text('int = 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Else If branches can be added, populated, edited and removed', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شرط').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شرط مباشر true / false'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('صحيح · true'));
+    await tester.pumpAndSettle();
+
+    final field = find.byKey(const ValueKey('visual_builder_request_text_field'));
+    await tester.enterText(field, 'base condition');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, '');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final addBranch = find.byTooltip('إضافة فرع Else If');
+    await tester.ensureVisible(addBranch);
+    await tester.tap(addBranch);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'score >= 70');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('تحرير شرط Else If'), findsOneWidget);
+    expect(find.byTooltip('حذف فرع Else If'), findsOneWidget);
+
+    final addAction = find.byTooltip('إضافة إجراء لفرع Else If');
+    await tester.ensureVisible(addAction);
+    await tester.tap(addAction);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'فرع النجاح');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Else If 1'), findsOneWidget);
+
+    final editBranch = find.byTooltip('تحرير شرط Else If');
+    await tester.ensureVisible(editBranch);
+    await tester.tap(editBranch);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'score >= 80');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final removeBranch = find.byTooltip('حذف فرع Else If');
+    await tester.ensureVisible(removeBranch);
+    await tester.tap(removeBranch);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Else If 0'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
