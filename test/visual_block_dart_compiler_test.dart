@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
+import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 
 void main() {
   const compiler = VisualBlockDartCompiler();
@@ -364,6 +365,40 @@ void main() {
     expect(result.isValid, isFalse);
     expect(result.diagnostics, contains('شرط كتلة If لا يمكن أن يكون فارغاً.'));
     expect(result.code, contains('if (false)'));
+  });
+
+  test('compiles Else If branches after AST legacy normalization', () {
+    final astBlock = VisualAstBlock.fromJson({
+      'id': 'if-root',
+      'type': 'ifElse',
+      'inputs': {
+        'expression': 'score > 90',
+        'elseIfBranches': [
+          {
+            'condition': {
+              'id': 'condition-70',
+              'type': 'condition',
+              'inputs': {'expression': 'score >= 70'},
+            },
+            'children': [
+              {
+                'id': 'message-70',
+                'type': 'showMessage',
+                'inputs': {'message': 'جيد جداً'},
+              },
+            ],
+          },
+        ],
+      },
+      'children': [],
+    });
+    final result = compiler.compile(
+      [astBlock.toLegacyJson()],
+      validScreenIds: {1},
+    );
+    expect(result.isValid, isTrue, reason: result.diagnostics.join(' | '));
+    expect(result.code, contains('else if (score >= 70)'));
+    expect(result.code, contains('جيد جداً'));
   });
 
 }
