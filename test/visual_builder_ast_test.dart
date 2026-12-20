@@ -677,3 +677,88 @@ void main() {
   });
 
 }
+
+  test('preserves visual function calls separately from raw Dart source records', () {
+    final visualCall = VisualAstBlock(
+      id: 'visual-call',
+      type: VisualAstBlockType.callFunction,
+      inputs: const {'name': 'refreshData', 'arguments': 'userId'},
+    );
+    final sourceCode = VisualAstBlock(
+      id: 'source-code',
+      type: VisualAstBlockType.callFunction,
+      inputs: const {'source': 'counter++;', 'language': 'dart'},
+    );
+
+    final restoredVisualCall = VisualAstBlock.fromJson(
+      jsonDecode(jsonEncode(visualCall.toJson())) as Map<String, Object?>,
+    );
+    final restoredSourceCode = VisualAstBlock.fromJson(
+      jsonDecode(jsonEncode(sourceCode.toJson())) as Map<String, Object?>,
+    );
+
+    expect(restoredVisualCall.type, VisualAstBlockType.callFunction);
+    expect(restoredVisualCall.inputs['name'], 'refreshData');
+    expect(restoredVisualCall.inputs['arguments'], 'userId');
+    expect(restoredSourceCode.inputs['source'], 'counter++;');
+    expect(restoredSourceCode.inputs['language'], 'dart');
+  });
+
+  test('round-trips Else If and asynchronous branches without losing nested actions', () {
+    final block = VisualAstBlock(
+      id: 'async-if',
+      type: VisualAstBlockType.ifElse,
+      children: [
+        VisualAstBlock(
+          id: 'if-action',
+          type: VisualAstBlockType.awaitResult,
+          inputs: const {'expression': 'loadUser()'},
+          successChildren: [
+            VisualAstBlock(
+              id: 'success-action',
+              type: VisualAstBlockType.callFunction,
+              inputs: const {'name': 'showUser', 'arguments': ''},
+            ),
+          ],
+          errorChildren: [
+            VisualAstBlock(
+              id: 'error-action',
+              type: VisualAstBlockType.showMessage,
+              inputs: const {'message': 'تعذر التحميل'},
+            ),
+          ],
+        ),
+      ],
+      elseIfBranches: [
+        VisualAstBranch(
+          id: 'else-if-branch',
+          condition: 'score >= 70',
+          children: [
+            VisualAstBlock(
+              id: 'else-if-action',
+              type: VisualAstBlockType.callFunction,
+              inputs: const {'name': 'grantBadge'},
+            ),
+          ],
+        ),
+      ],
+      elseChildren: [
+        VisualAstBlock(
+          id: 'else-action',
+          type: VisualAstBlockType.showMessage,
+          inputs: const {'message': 'حاول مجدداً'},
+        ),
+      ],
+    );
+
+    final restored = VisualAstBlock.fromJson(
+      jsonDecode(jsonEncode(block.toJson())) as Map<String, Object?>,
+    );
+
+    expect(restored.elseIfBranches.single.condition, 'score >= 70');
+    expect(restored.elseIfBranches.single.children.single.inputs['name'], 'grantBadge');
+    expect(restored.children.single.successChildren.single.id, 'success-action');
+    expect(restored.children.single.errorChildren.single.id, 'error-action');
+    expect(restored.elseChildren.single.inputs['message'], 'حاول مجدداً');
+  });
+}
