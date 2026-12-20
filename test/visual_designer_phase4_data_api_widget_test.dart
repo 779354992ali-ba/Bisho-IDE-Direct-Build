@@ -26,7 +26,8 @@ void main() {
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(SharedPreferences.getMockInitialValues()['visual_builder_mock_endpoints_v1'], isNull);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('visual_builder_mock_endpoints_v1'), isNotNull);
 
     final success = find.byKey(const ValueKey('visual_mock_api_test_success'));
     await tester.ensureVisible(success);
