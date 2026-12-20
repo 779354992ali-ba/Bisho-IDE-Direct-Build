@@ -254,6 +254,15 @@ void main() {
     await tester.enterText(editRequestField, 'رسالة محدثة');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
+
+    final editSecondYes = find.byTooltip('تعديل إجراء فرع نعم 2');
+    await tester.ensureVisible(editSecondYes);
+    await tester.tap(editSecondYes);
+    await tester.pumpAndSettle();
+    await tester.enterText(editRequestField, 'https://example.com/profile-updated');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
     final deleteYes = find.byTooltip('حذف إجراء فرع نعم');
     final deleteScrollable = find.ancestor(
       of: deleteYes,
