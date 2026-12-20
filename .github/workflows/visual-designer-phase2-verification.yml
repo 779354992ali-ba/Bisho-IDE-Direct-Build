@@ -1,4 +1,5 @@
 name: Visual Designer Phase 2 Verification
+# Final batch validates the complete phase-2 branch head, including regression coverage.
 
 on:
   push:
