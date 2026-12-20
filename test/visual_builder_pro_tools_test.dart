@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
@@ -194,7 +195,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('conditional visual blocks accept nested actions in the yes branch', (tester) async {
+  testWidgets('conditional visual blocks accept configurable nested actions in the yes branch', (tester) async {
     // Keep the real phone viewport: nested controls must remain reachable
     // through the event editor's own scrollable area.
     tester.view.physicalSize = const Size(393, 873);
@@ -228,7 +229,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(addYes);
     await tester.pumpAndSettle();
-    await tester.enterText(requestField, 'إجراء متداخل');
+    await tester.tap(find.text('فتح رابط'));
+    await tester.pumpAndSettle();
+    await tester.enterText(requestField, 'https://example.com/profile');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
 
@@ -251,6 +254,15 @@ void main() {
     await tester.enterText(editRequestField, 'رسالة محدثة');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
+
+    final editSecondYes = find.byTooltip('تعديل إجراء فرع نعم 2');
+    await tester.ensureVisible(editSecondYes);
+    await tester.tap(editSecondYes);
+    await tester.pumpAndSettle();
+    await tester.enterText(editRequestField, 'https://example.com/profile-updated');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
     final deleteYes = find.byTooltip('حذف إجراء فرع نعم');
     final deleteScrollable = find.ancestor(
       of: deleteYes,
@@ -260,6 +272,15 @@ void main() {
     await tester.tap(deleteYes);
     await tester.pumpAndSettle();
     expect(find.textContaining('نعم 1 / لا 0'), findsOneWidget);
+
+    // Delete the remaining child after the first deletion has synchronized
+    // the editor tree. This catches stale-list writes that can make a second
+    // removal appear successful in memory but disappear after page sync.
+    final deleteRemainingYes = find.byTooltip('حذف إجراء فرع نعم');
+    await tester.ensureVisible(deleteRemainingYes);
+    await tester.tap(deleteRemainingYes);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('نعم 0 / لا 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -292,4 +313,165 @@ void main() {
     expect(find.text('int = 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Else If branches can be added, populated, edited and removed', (tester) async {
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شرط').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شرط مباشر true / false'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('صحيح · true'));
+    await tester.pumpAndSettle();
+
+    final field = find.byKey(const ValueKey('visual_builder_request_text_field'));
+    await tester.enterText(field, 'base condition');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, '');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final addBranch = find.byTooltip('إضافة فرع Else If');
+    await tester.ensureVisible(addBranch);
+    await tester.tap(addBranch);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'score >= 70');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('تحرير شرط Else If'), findsOneWidget);
+    expect(find.byTooltip('حذف فرع Else If'), findsOneWidget);
+
+    final addAction = find.byTooltip('إضافة إجراء لفرع Else If');
+    await tester.ensureVisible(addAction);
+    await tester.tap(addAction);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'فرع النجاح');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Else If 1'), findsOneWidget);
+
+    // Add a second, different nested action. Its edit/delete controls must
+    // target child index 1, not silently operate on the first action.
+    await tester.ensureVisible(addAction);
+    await tester.tap(addAction);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فتح رابط'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'https://example.com/elseif');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('تعديل إجراء Else If 2'), findsOneWidget);
+
+    final editSecondAction=find.byTooltip('تعديل إجراء Else If 2');
+    await tester.ensureVisible(editSecondAction);
+    await tester.tap(editSecondAction);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'https://example.com/elseif-updated');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final deleteSecondAction=find.byTooltip('حذف إجراء Else If 2');
+    await tester.ensureVisible(deleteSecondAction);
+    await tester.tap(deleteSecondAction);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('تعديل إجراء Else If 2'), findsNothing);
+    expect(find.textContaining('Else If 1'), findsOneWidget);
+
+    final editBranch = find.byTooltip('تحرير شرط Else If');
+    await tester.ensureVisible(editBranch);
+    await tester.tap(editBranch);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'score >= 80');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final removeBranch = find.byTooltip('حذف فرع Else If');
+    await tester.ensureVisible(removeBranch);
+    await tester.tap(removeBranch);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Else If 0'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Await blocks expose editable success and error branches and survive save/restore', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('visual_builder_logic_tool_await')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('visual_builder_request_text_field'));
+    await tester.enterText(field, 'loadProfile()');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final addSuccess = find.byTooltip('إضافة إجراء عند النجاح');
+    await tester.ensureVisible(addSuccess);
+    await tester.tap(addSuccess);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'تم تحميل الملف الشخصي');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    final addError = find.byTooltip('إضافة إجراء عند الخطأ');
+    await tester.ensureVisible(addError);
+    await tester.tap(addError);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض رسالة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'تعذر تحميل الملف الشخصي');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('تعديل إجراء النجاح'), findsOneWidget);
+    expect(find.byTooltip('تعديل إجراء الخطأ'), findsOneWidget);
+    expect(find.textContaining('نجاح 1 / خطأ 1'), findsOneWidget);
+
+    final editSuccess = find.byTooltip('تعديل إجراء النجاح');
+    await tester.ensureVisible(editSuccess);
+    await tester.tap(editSuccess);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'تم تحديث الملف الشخصي');
+    await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
+    await tester.pumpAndSettle();
+
+    // Exercise the actual SharedPreferences draft boundary, then restore
+    // into a fresh screen state without relying on a Navigator pop from root.
+    final designerMenu = find.byTooltip('أدوات المصمم');
+    await tester.ensureVisible(designerMenu);
+    await tester.tap(designerMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ التصميم'));
+    await tester.pumpAndSettle();
+    expect(find.text('تم حفظ التصميم محلياً على الجهاز.'), findsOneWidget);
+
+    await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('استعادة التصميم المحفوظ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('تعديل إجراء النجاح'), findsOneWidget);
+    expect(find.byTooltip('تعديل إجراء الخطأ'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }

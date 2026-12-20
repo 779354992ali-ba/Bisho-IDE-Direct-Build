@@ -14,6 +14,55 @@ enum VisualAstBlockType {
   saveLocal, readLocal, showMessage, showDialog, openUrl, pickFile,
   pickImage, playAudio, hiveSave, hiveRead, firebaseSignIn,
   firestoreWrite, firestoreRead, returnValue,
+  forLoop, whileLoop, forEachLoop, breakLoop, continueLoop, awaitResult, tryCatch,
+}
+
+VisualAstBlockType _parseVisualAstBlockType(Object? rawType) {
+  final name = rawType?.toString() ?? '';
+  const legacyAliases = <String, VisualAstBlockType>{
+    'for': VisualAstBlockType.forLoop,
+    'while': VisualAstBlockType.whileLoop,
+    'forEach': VisualAstBlockType.forEachLoop,
+    'break': VisualAstBlockType.breakLoop,
+    'continue': VisualAstBlockType.continueLoop,
+    'await': VisualAstBlockType.awaitResult,
+  };
+  final alias = legacyAliases[name];
+  if (alias != null) return alias;
+  for (final type in VisualAstBlockType.values) {
+    if (type.name == name) return type;
+  }
+  throw FormatException('Unknown visual event block type: $name');
+}
+
+/// A single ordered Else If branch. Branch IDs are unique within a document.
+class VisualAstBranch {
+  VisualAstBranch({
+    required this.id,
+    required this.condition,
+    List<VisualAstBlock> children = const [],
+  }) : children = List.unmodifiable(children);
+
+  final String id;
+  final String condition;
+  final List<VisualAstBlock> children;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'condition': condition,
+        'children': children.map((block) => block.toJson()).toList(),
+      };
+
+  factory VisualAstBranch.fromJson(Map<String, Object?> json) =>
+      VisualAstBranch(
+        id: json['id'] as String,
+        condition: json['condition'] as String? ?? '',
+        children: (json['children'] as List? ?? const [])
+            .map((item) => VisualAstBlock.fromJson(
+                  Map<String, Object?>.from(item as Map),
+                ))
+            .toList(),
+      );
 }
 
 class VisualAstBlock {
@@ -23,8 +72,18 @@ class VisualAstBlock {
     this.value,
     Map<String, Object?> inputs = const {},
     List<VisualAstBlock> children = const [],
+    List<VisualAstBranch> elseIfBranches = const [],
+    List<VisualAstBlock> elseChildren = const [],
+    List<VisualAstBlock> successChildren = const [],
+    List<VisualAstBlock> errorChildren = const [],
+    List<VisualAstBlock> catchChildren = const [],
     this.next,
-  })  : inputs = Map.unmodifiable(inputs),
+  })  : successChildren = List.unmodifiable(successChildren),
+        errorChildren = List.unmodifiable(errorChildren),
+        catchChildren = List.unmodifiable(catchChildren),
+        elseIfBranches = List.unmodifiable(elseIfBranches),
+        elseChildren = List.unmodifiable(elseChildren),
+        inputs = Map.unmodifiable(inputs),
         children = List.unmodifiable(children);
 
   final String id;
@@ -32,6 +91,11 @@ class VisualAstBlock {
   final Object? value;
   final Map<String, Object?> inputs;
   final List<VisualAstBlock> children;
+  final List<VisualAstBranch> elseIfBranches;
+  final List<VisualAstBlock> elseChildren;
+  final List<VisualAstBlock> successChildren;
+  final List<VisualAstBlock> errorChildren;
+  final List<VisualAstBlock> catchChildren;
   final VisualAstBlock? next;
 
   Map<String, Object?> toJson() => {
@@ -40,6 +104,11 @@ class VisualAstBlock {
         if (value != null) 'value': value,
         'inputs': inputs,
         'children': children.map((block) => block.toJson()).toList(),
+        'elseIfBranches': elseIfBranches.map((branch) => branch.toJson()).toList(),
+        'elseChildren': elseChildren.map((block) => block.toJson()).toList(),
+        'successChildren': successChildren.map((block) => block.toJson()).toList(),
+        'errorChildren': errorChildren.map((block) => block.toJson()).toList(),
+        'catchChildren': catchChildren.map((block) => block.toJson()).toList(),
         if (next != null) 'next': next!.toJson(),
       };
 
@@ -48,12 +117,37 @@ class VisualAstBlock {
     final rawNext = json['next'];
     return VisualAstBlock(
       id: json['id'] as String,
-      type: VisualAstBlockType.values.byName(json['type'] as String),
+      type: _parseVisualAstBlockType(json['type']),
       value: json['value'],
       inputs: Map<String, Object?>.from(
         (json['inputs'] as Map?) ?? const <String, Object?>{},
       ),
       children: (rawChildren as List? ?? const [])
+          .map((item) => VisualAstBlock.fromJson(
+                Map<String, Object?>.from(item as Map),
+              ))
+          .toList(),
+      elseIfBranches: (json['elseIfBranches'] as List? ?? const [])
+          .map((item) => VisualAstBranch.fromJson(
+                Map<String, Object?>.from(item as Map),
+              ))
+          .toList(),
+      elseChildren: (json['elseChildren'] as List? ?? const [])
+          .map((item) => VisualAstBlock.fromJson(
+                Map<String, Object?>.from(item as Map),
+              ))
+          .toList(),
+      successChildren: (json['successChildren'] as List? ?? const [])
+          .map((item) => VisualAstBlock.fromJson(
+                Map<String, Object?>.from(item as Map),
+              ))
+          .toList(),
+      errorChildren: (json['errorChildren'] as List? ?? const [])
+          .map((item) => VisualAstBlock.fromJson(
+                Map<String, Object?>.from(item as Map),
+              ))
+          .toList(),
+      catchChildren: (json['catchChildren'] as List? ?? const [])
           .map((item) => VisualAstBlock.fromJson(
                 Map<String, Object?>.from(item as Map),
               ))
@@ -276,17 +370,97 @@ class VisualBuilderAst {
     final screenIds = <String>{};
     final nodeIds = <String>{};
     final blockIds = <String>{};
+    final branchIds = <String>{};
     final eventIds = <String>{};
     var initialCount = 0;
 
-    void visitBlock(VisualAstBlock block, String path) {
-      if (block.id.trim().isEmpty || !blockIds.add(block.id)) {
-        errors.add('$path: empty or duplicate block id "${block.id}".');
+    void visitBlock(VisualAstBlock block, String path,
+        [int depth = 0, int loopDepth = 0]) {
+      if (depth > 64) {
+        errors.add('$path: maximum visual block nesting depth (64) exceeded.');
+        return;
+      }
+      if (block.id.trim().isEmpty ||
+          branchIds.contains(block.id) ||
+          !blockIds.add(block.id)) {
+        errors.add('$path: empty or duplicate block/branch id "${block.id}".');
+      }
+      final isLoop = block.type == VisualAstBlockType.loop ||
+          block.type == VisualAstBlockType.forLoop ||
+          block.type == VisualAstBlockType.whileLoop ||
+          block.type == VisualAstBlockType.forEachLoop;
+      if ((block.type == VisualAstBlockType.breakLoop ||
+              block.type == VisualAstBlockType.continueLoop) &&
+          loopDepth == 0) {
+        errors.add('$path: break/continue must be inside a loop.');
+      }
+      if (block.type == VisualAstBlockType.forLoop) {
+        for (final key in ['initializer', 'condition', 'update']) {
+          if ((block.inputs[key]?.toString() ?? '').trim().isEmpty) {
+            errors.add('$path: for-loop $key is required.');
+          }
+        }
+      } else if (block.type == VisualAstBlockType.whileLoop &&
+          (block.inputs['condition']?.toString() ?? '').trim().isEmpty) {
+        errors.add('$path: while-loop condition is required.');
+      } else if (block.type == VisualAstBlockType.forEachLoop) {
+        if ((block.inputs['iterable']?.toString() ?? '').trim().isEmpty ||
+            (block.inputs['item']?.toString() ?? '').trim().isEmpty) {
+          errors.add('$path: for-each iterable and item are required.');
+        }
+      } else if (block.type == VisualAstBlockType.awaitResult &&
+          (block.inputs['expression']?.toString() ?? '').trim().isEmpty) {
+        errors.add('$path: await expression is required.');
+      } else if (block.type == VisualAstBlockType.tryCatch &&
+          (block.inputs['errorVariable']?.toString() ?? '').trim().isEmpty) {
+        errors.add('$path: try/catch error variable is required.');
+      }
+      if (block.type != VisualAstBlockType.ifElse &&
+          (block.elseIfBranches.isNotEmpty || block.elseChildren.isNotEmpty)) {
+        errors.add('$path: Else If/Else branches are only valid on ifElse blocks.');
+      }
+      if (block.type != VisualAstBlockType.awaitResult &&
+          (block.successChildren.isNotEmpty || block.errorChildren.isNotEmpty)) {
+        errors.add('$path: success/error branches are only valid on await blocks.');
+      }
+      if (block.type != VisualAstBlockType.tryCatch &&
+          block.catchChildren.isNotEmpty) {
+        errors.add('$path: catch branch is only valid on tryCatch blocks.');
       }
       for (var i = 0; i < block.children.length; i++) {
-        visitBlock(block.children[i], '$path.children[$i]');
+        visitBlock(block.children[i], '$path.children[$i]', depth + 1,
+            loopDepth + (isLoop ? 1 : 0));
       }
-      if (block.next != null) visitBlock(block.next!, '$path.next');
+      for (var i = 0; i < block.elseIfBranches.length; i++) {
+        final branch = block.elseIfBranches[i];
+        final branchPath = '$path.elseIfBranches[$i]';
+        if (branch.id.trim().isEmpty ||
+            blockIds.contains(branch.id) ||
+            !branchIds.add(branch.id)) {
+          errors.add('$branchPath: empty or duplicate block/branch id "${branch.id}".');
+        }
+        if (branch.condition.trim().isEmpty) {
+          errors.add('$branchPath: condition is required.');
+        }
+        for (var j = 0; j < branch.children.length; j++) {
+          visitBlock(branch.children[j], '$branchPath.children[$j]', depth + 1, loopDepth);
+        }
+      }
+      for (var i = 0; i < block.elseChildren.length; i++) {
+        visitBlock(block.elseChildren[i], '$path.elseChildren[$i]', depth + 1, loopDepth);
+      }
+      for (var i = 0; i < block.successChildren.length; i++) {
+        visitBlock(block.successChildren[i], '$path.successChildren[$i]', depth + 1, loopDepth);
+      }
+      for (var i = 0; i < block.errorChildren.length; i++) {
+        visitBlock(block.errorChildren[i], '$path.errorChildren[$i]', depth + 1, loopDepth);
+      }
+      for (var i = 0; i < block.catchChildren.length; i++) {
+        visitBlock(block.catchChildren[i], '$path.catchChildren[$i]', depth + 1, loopDepth);
+      }
+      if (block.next != null) {
+        visitBlock(block.next!, '$path.next', depth + 1, loopDepth);
+      }
     }
 
     void visitNode(VisualAstNode node, String path) {
