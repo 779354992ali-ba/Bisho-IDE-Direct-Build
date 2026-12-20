@@ -254,19 +254,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     required String label,
     required String confirmLabel,
     String? hint,
-  }) {
-    // Use a modal route consistently. The inline prompt was split from the
-    // scroll subtree hosting the event controls and could disappear after
-    // nested branch actions on compact screens.
+  }) async {
+    // Let a just-dismissed nested action picker leave the route tree before
+    // presenting the text prompt. This prevents the outgoing picker from
+    // covering the field on compact/mobile event-editor routes.
+    await Future<void>.delayed(Duration.zero);
+    if(!mounted)return null;
     return showDialog<String>(
-      // Keep prompt routes synchronous with the editor's modal stack. Nested
-      // block pickers can immediately open a text prompt after being dismissed;
-      // removing the transition prevents the outgoing route from covering it.
-      // Text prompts can be opened immediately after a nested action picker
-      // hosted by the mobile bottom sheet. Present them on the root navigator
-      // so the outgoing sheet-navigator route cannot cover the new input dialog.
       context:context,
       useRootNavigator:true,
+      barrierDismissible:false,
       animationStyle:AnimationStyle.noAnimation,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
         title:title,
@@ -722,7 +719,17 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       }
       case 'input':{
         final callback=_eventCallback(n,'onChanged',argument:'value');
-        final isAsync=callback.contains(' async {')||RegExp(r'\bawait\b').hasMatch(callback);
+        final callbackCompilation=_compileVisualBlockTree(
+          _visualBlocks(n,'onChanged'),
+          validScreenIds:pages.map((page)=>page.id).toSet(),
+          validNodeIds:_walkNodes(pages.expand((page)=>page.nodes)).map((item)=>item.id).toSet(),
+          validVariableNames:variables.map((item)=>item.name).toSet(),
+        );
+        // Use the AST compiler's async metadata as the source of truth. A
+        // nested Await must make both the input handler and callback async.
+        final isAsync=callbackCompilation.isAsync
+          ||callback.contains(' async {')
+          ||RegExp(r'\\bawait\\b').hasMatch(callback);
         return "      Padding(padding: EdgeInsets.all($p), child: TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value)${isAsync?' async ':''}{ _visualInputValues[${n.id}]=value; ${isAsync?'await ':''}($callback)(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       }
       case 'icon':return "      Icon(${_flutterIconExpression(n.iconName)}, color: Color($c), size: 32),";
@@ -1943,9 +1950,30 @@ class MainActivity : ComponentActivity() {
     final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
     if(!mounted||value==null)return;
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
-    // The value prompt already carries the final "إنشاء" action. A second
-    // confirmation dialog made the manager require an undocumented extra tap,
-    // so commit immediately after validating the entered value.
+    // Keep an explicit final confirmation in the variable manager. The
+    // value-entry prompt collects the initial value; this visible action is
+    // the commit point and is intentionally labelled exactly "إنشاء".
+    final confirmed=await showDialog<bool>(
+      context:_designerPanelContext??context,
+      useRootNavigator:false,
+      animationStyle:AnimationStyle.noAnimation,
+      builder:(dialogContext)=>AlertDialog(
+        title:const Text('إنشاء متغير'),
+        content:Text('إنشاء المتغير $name من النوع $type بالقيمة الابتدائية: $value؟'),
+        actions:[
+          TextButton(
+            onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(false),
+            child:const Text('إلغاء'),
+          ),
+          FilledButton(
+            key:const ValueKey('visual_builder_variable_create_confirm'),
+            onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(true),
+            child:const Text('إنشاء'),
+          ),
+        ],
+      ),
+    );
+    if(!mounted||confirmed!=true)return;
     _snapshot();
     setState(()=>variables.add(_VisualVariable(name,type,value)));
     onChanged?.call();
