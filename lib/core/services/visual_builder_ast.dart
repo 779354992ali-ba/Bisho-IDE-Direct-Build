@@ -14,6 +14,7 @@ enum VisualAstBlockType {
   saveLocal, readLocal, showMessage, showDialog, openUrl, pickFile,
   pickImage, playAudio, hiveSave, hiveRead, firebaseSignIn,
   firestoreWrite, firestoreRead, returnValue,
+  whileLoop, forEachLoop, breakLoop, continueLoop,
 }
 
 class VisualAstBranch {
@@ -108,7 +109,13 @@ class VisualAstBlock {
         : <VisualAstBranch>[];
     return VisualAstBlock(
       id: json['id'] as String,
-      type: VisualAstBlockType.values.byName(json['type'] as String),
+      type: switch (json['type'] as String) {
+        'while' => VisualAstBlockType.whileLoop,
+        'forEach' => VisualAstBlockType.forEachLoop,
+        'break' => VisualAstBlockType.breakLoop,
+        'continue' => VisualAstBlockType.continueLoop,
+        final typeName => VisualAstBlockType.values.byName(typeName),
+      },
       value: json['value'],
       inputs: inputs,
       children: (rawChildren as List? ?? const [])
@@ -142,7 +149,13 @@ class VisualAstBlock {
     }
     return {
       'id': id,
-      'type': type.name,
+      'type': switch (type) {
+        VisualAstBlockType.whileLoop => 'while',
+        VisualAstBlockType.forEachLoop => 'forEach',
+        VisualAstBlockType.breakLoop => 'break',
+        VisualAstBlockType.continueLoop => 'continue',
+        _ => type.name,
+      },
       if (value != null) 'value': value,
       'inputs': legacyInputs,
       'children': children.map((child) => child.toLegacyJson()).toList(),
