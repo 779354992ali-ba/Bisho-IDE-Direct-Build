@@ -538,10 +538,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         ),
       )),
     );
-    // Modal routes finish their reverse transition after the result future resolves.
-    // Keep the controller alive until the sheet subtree has detached.
-    await Future<void>.delayed(const Duration(milliseconds:350));
-    promptController.dispose();
+    // The modal route owns the TextField subtree and may rebuild during its
+    // reverse animation after its result future resolves. Do not dispose this
+    // short-lived controller here; it becomes collectible with the route.
     if(!mounted||prompt==null)return;
     final separator=prompt.indexOf('|');
     if(separator<0)return;
