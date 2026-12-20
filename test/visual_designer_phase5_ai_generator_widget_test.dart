@@ -22,7 +22,10 @@ void main() {
     expect(find.text('مولّد الواجهات بالذكاء الاصطناعي'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).last, 'أنشئ شاشة متجر إلكتروني تعرض المنتجات');
-    await tester.tap(find.byKey(const ValueKey('visual_ai_generate')));
+    final generateButton = find.byKey(const ValueKey('visual_ai_generate'));
+    await tester.ensureVisible(generateButton);
+    await tester.pumpAndSettle();
+    await tester.tap(generateButton);
     await tester.pumpAndSettle();
     expect(find.text('متجر المنتجات'), findsOneWidget);
     expect(find.text('إضافة إلى السلة'), findsOneWidget);
