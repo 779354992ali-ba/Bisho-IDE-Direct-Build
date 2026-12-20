@@ -308,4 +308,89 @@ void main() {
     );
   });
 
+  test('imports legacy Else If event blocks and exports compiler-compatible JSON', () {
+    final legacy = <String, Object?>{
+      'id': 'if-root',
+      'type': 'ifElse',
+      'inputs': {
+        'expression': 'score > 90',
+        'elseIfBranches': [
+          {
+            'condition': {
+              'id': 'legacy-condition-1',
+              'type': 'condition',
+              'inputs': {'expression': 'score >= 70'},
+            },
+            'children': [
+              {
+                'id': 'legacy-message-1',
+                'type': 'showMessage',
+                'inputs': {'message': 'جيد جداً'},
+              },
+            ],
+          },
+        ],
+      },
+      'children': [],
+    };
+
+    final block = VisualAstBlock.fromJson(legacy);
+    expect(block.elseIfBranches, hasLength(1));
+    expect(block.elseIfBranches.single.id, 'legacy-condition-1');
+    expect(block.elseIfBranches.single.condition, 'score >= 70');
+    expect(block.elseIfBranches.single.children.single.id, 'legacy-message-1');
+
+    final exported = block.toLegacyJson();
+    final exportedInputs = Map<String, Object?>.from(exported['inputs'] as Map);
+    final exportedBranches = exportedInputs['elseIfBranches'] as List;
+    final exportedBranch = Map<String, Object?>.from(exportedBranches.single as Map);
+    final exportedCondition = Map<String, Object?>.from(exportedBranch['condition'] as Map);
+    final exportedConditionInputs = Map<String, Object?>.from(exportedCondition['inputs'] as Map);
+    expect(exportedConditionInputs['expression'], 'score >= 70');
+    expect((exportedBranch['children'] as List).single, isA<Map>());
+    expect(exported.containsKey('elseIfBranches'), isFalse);
+  });
+
+  test('rejects duplicate Else If branch identifiers', () {
+    final document = VisualBuilderAst(
+      id: 'duplicate-branches',
+      name: 'Duplicate branches',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [
+                    VisualAstBlock(
+                      id: 'if-root',
+                      type: VisualAstBlockType.ifElse,
+                      elseIfBranches: [
+                        VisualAstBranch(id: 'same-branch', condition: 'a > 1'),
+                        VisualAstBranch(id: 'same-branch', condition: 'b > 1'),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    expect(
+      document.validate().any((error) => error.contains('duplicate branch id')),
+      isTrue,
+    );
+  });
+
 }
