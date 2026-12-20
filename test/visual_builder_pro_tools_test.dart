@@ -272,6 +272,15 @@ void main() {
     await tester.tap(deleteYes);
     await tester.pumpAndSettle();
     expect(find.textContaining('نعم 1 / لا 0'), findsOneWidget);
+
+    // Delete the remaining child after the first deletion has synchronized
+    // the editor tree. This catches stale-list writes that can make a second
+    // removal appear successful in memory but disappear after page sync.
+    final deleteRemainingYes = find.byTooltip('حذف إجراء فرع نعم');
+    await tester.ensureVisible(deleteRemainingYes);
+    await tester.tap(deleteRemainingYes);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('نعم 0 / لا 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
