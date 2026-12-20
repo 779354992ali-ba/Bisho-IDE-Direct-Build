@@ -4006,7 +4006,20 @@ class MainActivity : ComponentActivity() {
     int branchIndex=0,
     int childIndex=0,
   }) {
-    final blocks=_visualBlocks(node,eventName);
+    // Snapshot synchronizes the active editor tree into its page. Never keep
+    // block/list references acquired before that boundary: they may point at
+    // the previous in-memory page copy.
+    final pageId=activePageId;
+    final nodeId=node.id;
+    _snapshot();
+    final pageIndex=pages.indexWhere((page)=>page.id==pageId);
+    if(pageIndex<0)return;
+    final page=pages[pageIndex];
+    final targetNode=activePageId==pageId
+        ?_findNodeById(nodeId)
+        :_findNodeById(nodeId,page.nodes);
+    if(targetNode==null)return;
+    final blocks=_visualBlocks(targetNode,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
     final root=Map<String,dynamic>.from(blocks[blockIndex]);
     final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
@@ -4016,21 +4029,30 @@ class MainActivity : ComponentActivity() {
     else if(branch=='catch')raw=root['catchBlocks'];
     else if(branch=='success')raw=root['successBlocks'];
     else if(branch=='error')raw=root['errorBlocks'];
-    else if(branch=='elseIf'){if(branchIndex<0||branchIndex>=branches.length)return;raw=branches[branchIndex]['children'];}
-    else raw=root['children'];
+    else if(branch=='elseIf'){
+      if(branchIndex<0||branchIndex>=branches.length)return;
+      raw=branches[branchIndex]['children'];
+    }else{raw=root['children'];}
     if(raw is! List||childIndex<0||childIndex>=raw.length)return;
     final nested=raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
-    _snapshot();
+    if(nested.length!=raw.length)return;
     nested.removeAt(childIndex);
-    if(branch=='else'){if(nested.isEmpty){inputs.remove('elseBlocks');}else{inputs['elseBlocks']=nested;}root['inputs']=inputs;}
-    else if(branch=='catch'){if(nested.isEmpty){root.remove('catchBlocks');}else{root['catchBlocks']=nested;}}
-    else if(branch=='success'){if(nested.isEmpty){root.remove('successBlocks');}else{root['successBlocks']=nested;}}
-    else if(branch=='error'){if(nested.isEmpty){root.remove('errorBlocks');}else{root['errorBlocks']=nested;}}
-    else if(branch=='elseIf'){if(branchIndex<0||branchIndex>=branches.length)return;branches[branchIndex]['children']=nested;root['elseIf']=branches;}
-    else{root['children']=nested;}
+    if(branch=='else'){
+      if(nested.isEmpty){inputs.remove('elseBlocks');}else{inputs['elseBlocks']=nested;}
+      root['inputs']=inputs;
+    }else if(branch=='catch'){
+      if(nested.isEmpty){root.remove('catchBlocks');}else{root['catchBlocks']=nested;}
+    }else if(branch=='success'){
+      if(nested.isEmpty){root.remove('successBlocks');}else{root['successBlocks']=nested;}
+    }else if(branch=='error'){
+      if(nested.isEmpty){root.remove('errorBlocks');}else{root['errorBlocks']=nested;}
+    }else if(branch=='elseIf'){
+      branches[branchIndex]['children']=nested;
+      root['elseIf']=branches;
+    }else{root['children']=nested;}
     blocks[blockIndex]=root;
-    node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
-    _syncActivePage();
+    targetNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+    if(activePageId==pageId)_syncActivePage();
     setState((){});
   }
 
