@@ -352,4 +352,18 @@ void main() {
     expect(result.code, contains('_switch();'));
   });
 
+  test('rejects an empty primary If condition instead of silently compiling false', () {
+    final result = compiler.compile([
+      {
+        'id': 'if-empty',
+        'type': 'ifElse',
+        'inputs': {'expression': '   '},
+        'children': [],
+      },
+    ], validScreenIds: {1});
+    expect(result.isValid, isFalse);
+    expect(result.diagnostics, contains('شرط كتلة If لا يمكن أن يكون فارغاً.'));
+    expect(result.code, contains('if (false)'));
+  });
+
 }
