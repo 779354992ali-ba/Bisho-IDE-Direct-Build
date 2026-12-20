@@ -77,6 +77,9 @@ void main() {
         {
           'type': 'mockApiRequest',
           'inputs': {'endpointId': 'users', 'resultVariable': 'apiResponse', 'errorVariable': 'apiError'},
+          'loadingBlocks': [
+            {'type': 'showMessage', 'inputs': {'message': 'جار التحميل'}},
+          ],
           'successChildren': [
             {'type': 'setVariable', 'inputs': {'name': 'loadedName', 'expression': 'سارة'}},
             {'type': 'showMessage', 'inputs': {'message': 'تم تحميل المستخدم'}},
@@ -92,7 +95,7 @@ void main() {
       expect(execution.runtimeResult.variables['apiResponse'], isA<Map>());
       expect((execution.runtimeResult.variables['apiResponse'] as Map)['user']['name'], 'سارة');
       expect(execution.runtimeResult.variables['loadedName'], 'سارة');
-      expect(execution.runtimeResult.messages, ['تم تحميل المستخدم']);
+      expect(execution.runtimeResult.messages, ['جار التحميل', 'تم تحميل المستخدم']);
     });
 
     test('routes mock Error 400/500 through async error branch', () async {
@@ -100,6 +103,7 @@ void main() {
         {
           'type': 'mockApiRequest',
           'inputs': {'endpointId': 'users', 'mockState': 'error', 'resultVariable': 'response', 'errorVariable': 'apiError'},
+          'loadingBlocks': [{'type': 'showMessage', 'inputs': {'message': 'جار التحميل'}}],
           'successChildren': [{'type': 'showMessage', 'inputs': {'message': 'unexpected success'}}],
           'errorChildren': [{'type': 'showMessage', 'inputs': {'message': 'تم تنفيذ فرع الخطأ'}}],
         },
@@ -109,7 +113,7 @@ void main() {
       expect(execution.apiResults['users']?.statusCode, 500);
       expect(execution.runtimeResult.variables['apiError'], 'تعذر تحميل البيانات');
       expect(execution.runtimeResult.variables.containsKey('response'), isFalse);
-      expect(execution.runtimeResult.messages, ['تم تنفيذ فرع الخطأ']);
+      expect(execution.runtimeResult.messages, ['جار التحميل', 'تم تنفيذ فرع الخطأ']);
     });
 
     test('missing endpoint safely routes to error branch', () async {
