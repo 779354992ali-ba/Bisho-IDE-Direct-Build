@@ -148,13 +148,12 @@ void main() {
     expect(restored.validate(), isEmpty);
   });
 
-  test('removing a widget that references a variable leaves a valid AST', () {
+  test('removing a widget removes its owned event subtree from the AST', () {
     final original = buildNestedDocument();
     final originalNode = original.screens.single.nodes.single;
 
-    // The visual node has a variable binding, and its event tree references
-    // variables too. Removing the owning node must remove the whole subtree
-    // from the serialized document rather than leaving dangling AST children.
+    // Removing the owning visual node must also remove its attached event tree
+    // from the persisted document rather than leaving detached event records.
     expect(originalNode.properties['textVariable'], 'buttonLabel');
 
     final reduced = VisualBuilderAst(
