@@ -3664,6 +3664,103 @@ class MainActivity : ComponentActivity() {
     setState((){});
   }
 
+  Future<void> _editNestedVisualBlock(
+    _Node node,
+    int blockIndex, {
+    String eventName='onPressed',
+    String branch='children',
+    int? elseIfBranchIndex,
+    int childIndex=0,
+  }) async {
+    final current=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=current.length)return;
+    final root=Map<String,dynamic>.from(current[blockIndex]);
+    final rootInputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
+    List<Map<String,dynamic>> readNested() {
+      if(elseIfBranchIndex!=null){
+        final rawBranches=rootInputs['elseIfBranches'];
+        if(rawBranches is! List||elseIfBranchIndex<0||elseIfBranchIndex>=rawBranches.length)return [];
+        final selected=Map<String,dynamic>.from(rawBranches[elseIfBranchIndex] as Map);
+        final raw=selected['children'];
+        return raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():[];
+      }
+      final raw=branch=='else'?rootInputs['elseBlocks']:root['children'];
+      return raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():[];
+    }
+    final nested=readNested();
+    if(childIndex<0||childIndex>=nested.length)return;
+    final child=Map<String,dynamic>.from(nested[childIndex]);
+    final type=child['type']?.toString()??'';
+    final inputs=Map<String,dynamic>.from((child['inputs'] as Map?)??const {});
+    final fields=switch(type){
+      'showMessage'=>['message'],
+      'showDialog'=>['title','message'],
+      'setVariable'=>['name','expression'],
+      'navigate'=>['screenId'],
+      'openUrl'=>['url'],
+      'httpRequest'=>['method','url'],
+      'saveLocal'=>['key','expression'],
+      'readLocal'=>['key'],
+      'setText'=>['targetNodeId','text'],
+      'setColor'=>['targetNodeId','color'],
+      'ifElse'=>['expression'],
+      'loop'=>['count'],
+      'while'=>['expression'],
+      'forEach'=>['iterable','item'],
+      _=><String>[],
+    };
+    if(fields.isEmpty)return;
+    for(final field in fields){
+      final value=await _requestText(
+        title:'تعديل ${field} في الكتلة ${childIndex+1}',
+        initialValue:inputs[field]?.toString()??'',
+        label:field,
+        confirmLabel:field==fields.last?'حفظ':'التالي',
+      );
+      if(!mounted||value==null)return;
+      if(field=='screenId'||field=='targetNodeId'||field=='count'){
+        inputs[field]=int.tryParse(value)??value;
+      }else{
+        inputs[field]=value;
+      }
+    }
+    final latest=_visualBlocks(node,eventName);
+    if(blockIndex<0||blockIndex>=latest.length)return;
+    final updatedRoot=Map<String,dynamic>.from(latest[blockIndex]);
+    final updatedInputs=Map<String,dynamic>.from((updatedRoot['inputs'] as Map?)??const {});
+    List<Map<String,dynamic>> updatedNested;
+    if(elseIfBranchIndex!=null){
+      final rawBranches=updatedInputs['elseIfBranches'];
+      if(rawBranches is! List||elseIfBranchIndex<0||elseIfBranchIndex>=rawBranches.length)return;
+      final branches=rawBranches.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+      final selected=Map<String,dynamic>.from(branches[elseIfBranchIndex]);
+      final raw=selected['children'];
+      updatedNested=raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():[];
+      if(childIndex>=updatedNested.length)return;
+      updatedNested[childIndex]={...updatedNested[childIndex],'inputs':inputs};
+      selected['children']=updatedNested;
+      branches[elseIfBranchIndex]=selected;
+      updatedInputs['elseIfBranches']=branches;
+      updatedRoot['inputs']=updatedInputs;
+    }else{
+      final raw=branch=='else'?updatedInputs['elseBlocks']:updatedRoot['children'];
+      updatedNested=raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():[];
+      if(childIndex>=updatedNested.length)return;
+      updatedNested[childIndex]={...updatedNested[childIndex],'inputs':inputs};
+      if(branch=='else'){
+        updatedInputs['elseBlocks']=updatedNested;
+        updatedRoot['inputs']=updatedInputs;
+      }else{
+        updatedRoot['children']=updatedNested;
+      }
+    }
+    _snapshot();
+    latest[blockIndex]=updatedRoot;
+    node.events[_visualBlocksKey(eventName)]=jsonEncode(latest);
+    _syncActivePage();
+    setState((){});
+  }
+
   Future<void> _editNestedMessageBlock(
     _Node node,
     int blockIndex, {
@@ -4079,11 +4176,11 @@ class MainActivity : ComponentActivity() {
                       IconButton(tooltip:'إضافة إجراء لفرع نعم',onPressed:()=>_appendNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة إجراء لفرع لا',onPressed:()=>_appendNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) ...[
-                        IconButton(tooltip:'تعديل إجراء فرع نعم',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'تعديل إجراء فرع نعم',onPressed:()=>_editNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:Colors.lightGreenAccent,size:17),visualDensity:VisualDensity.compact),
                         IconButton(tooltip:'حذف إجراء فرع نعم',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       ],
                       if(elseCount>0) ...[
-                        IconButton(tooltip:'تعديل إجراء فرع لا',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.edit_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'تعديل إجراء فرع لا',onPressed:()=>_editNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.edit_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
                         IconButton(tooltip:'حذف إجراء فرع لا',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       ],
                     ] else if(type=='loop'||type=='while'||type=='forEach') ...[
