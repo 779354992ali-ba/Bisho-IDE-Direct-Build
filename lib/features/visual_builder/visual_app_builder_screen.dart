@@ -3749,6 +3749,37 @@ class MainActivity : ComponentActivity() {
       block['inputs']={'errorVariable':errorVariable.trim()};
       block['children']=<Map<String,dynamic>>[];
       block['catchBlocks']=<Map<String,dynamic>>[];
+    }else if(type=='mockApiRequest'){
+      if(_mockEndpoints.isEmpty){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أنشئ نقطة اتصال وهمية أولاً من أداة API أعلى المصمم.')));
+        return;
+      }
+      final endpointId=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('اختر Mock Endpoint'),
+        children:_mockEndpoints.map((endpoint)=>SimpleDialogOption(
+          onPressed:()=>Navigator.pop(ctx,endpoint.id),
+          child:Text(endpoint.name+' · '+endpoint.method+' '+endpoint.path),
+        )).toList(),
+      ));
+      if(!mounted||endpointId==null)return;
+      final endpoint=_mockEndpoints.firstWhere((item)=>item.id==endpointId);
+      final resultVariable=await _requestText(title:'متغير الاستجابة',initialValue:'apiResponse',label:'اسم متغير JSON',confirmLabel:'التالي');
+      if(!mounted||resultVariable==null||resultVariable.trim().isEmpty)return;
+      final errorVariable=await _requestText(title:'متغير الخطأ',initialValue:'apiError',label:'اسم متغير رسالة الخطأ',confirmLabel:'إضافة');
+      if(!mounted||errorVariable==null||errorVariable.trim().isEmpty)return;
+      final state=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        title:const Text('حالة الاستجابة في المعاينة'),
+        children:[
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'success'),child:const Text('Success 200')),
+          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'error'),child:const Text('Error')),
+        ],
+      ));
+      if(!mounted||state==null)return;
+      block['type']='await';
+      block['inputs']={'endpointId':endpointId,'endpointName':endpoint.name,'expression':'Future<void>.value()','resultVariable':resultVariable.trim(),'errorVariable':errorVariable.trim(),'mockState':state};
+      block['loadingBlocks']=[{'id':block['id'].toString()+'-loading','type':'showMessage','inputs':{'message':'جار تحميل البيانات...'}}];
+      block['successBlocks']=<Map<String,dynamic>>[];
+      block['errorBlocks']=<Map<String,dynamic>>[];
     }else if(type=='await'){
       final expression=await _requestText(title:'انتظار Async / Await',initialValue:'Future<void>.delayed(const Duration(milliseconds: 300))',label:'تعبير Dart قابل للانتظار',confirmLabel:'إضافة');
       if(!mounted||expression==null||expression.trim().isEmpty)return;
@@ -4266,11 +4297,12 @@ class MainActivity : ComponentActivity() {
       'setVariable':'تعيين متغير','callFunction':'استدعاء دالة',
       'navigate':'الانتقال إلى شاشة','setText':'تغيير نص عنصر',
       'setColor':'تغيير لون عنصر','httpRequest':'طلب HTTP / API',
+      'mockApiRequest':'محاكاة API محلية',
       'saveLocal':'حفظ محلي','readLocal':'قراءة محلية',
       'openUrl':'فتح رابط','pickFile':'اختيار ملف','pickImage':'اختيار صورة',
       'playAudio':'تشغيل صوت','hiveSave':'حفظ Hive','hiveRead':'قراءة Hive',
       'firebaseSignIn':'تسجيل دخول Firebase','firestoreWrite':'كتابة Firestore',
-      'firestoreRead':'قراءة Firestore','await':'انتظار Async',
+      'firestoreRead':'قراءة Firestore','await':'انتظار Async','mockApiRequest':'محاكاة API محلية',
       'ifElse':'شرط If / Else','for':'حلقة For','while':'حلقة While',
       'forEach':'حلقة ForEach','loop':'حلقة تكرار',
       'tryCatch':'معالجة Try / Catch','break':'إيقاف الحلقة Break',
@@ -4663,6 +4695,7 @@ class MainActivity : ComponentActivity() {
         _draggableBlockTool('forEach', OutlinedButton.icon(onPressed:()=>addBlock('forEach'),icon:const Icon(Icons.list_alt,size:16),label:const Text('ForEach'))),
         _draggableBlockTool('tryCatch', OutlinedButton.icon(onPressed:()=>addBlock('tryCatch'),icon:const Icon(Icons.bug_report_outlined,size:16),label:const Text('Try/Catch'))),
         _draggableBlockTool('await', OutlinedButton.icon(onPressed:()=>addBlock('await'),icon:const Icon(Icons.hourglass_bottom,size:16),label:const Text('Await'))),
+        _draggableBlockTool('mockApiRequest', OutlinedButton.icon(onPressed:()=>addBlock('mockApiRequest'),icon:const Icon(Icons.api_outlined,size:16),label:const Text('Mock API'))),
         _draggableBlockTool('break', OutlinedButton.icon(onPressed:()=>addBlock('break'),icon:const Icon(Icons.stop_circle_outlined,size:16),label:const Text('Break'))),
         _draggableBlockTool('continue', OutlinedButton.icon(onPressed:()=>addBlock('continue'),icon:const Icon(Icons.skip_next,size:16),label:const Text('Continue'))),
         _draggableBlockTool('httpRequest', OutlinedButton.icon(onPressed:()=>addBlock('httpRequest'),icon:const Icon(Icons.cloud_outlined,size:16),label:const Text('HTTP'))),
