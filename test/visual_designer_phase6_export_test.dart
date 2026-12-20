@@ -187,8 +187,6 @@ class _VisualScreen2State extends State<VisualScreen2> {
     addTearDown(() => temp.delete(recursive: true));
     final source = '''
 import 'package:flutter/material.dart';
-part 'screens/visual_screen_1.dart';
-part 'screens/visual_screen_2.dart';
 
 Future<void> main() async {\n  runApp(const VisualApp());\n}
 class VisualApp extends StatelessWidget {
