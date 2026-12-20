@@ -3954,6 +3954,8 @@ class MainActivity : ComponentActivity() {
     }else{raw=root['children'];}
     if(raw is! List||childIndex<0||childIndex>=raw.length||raw[childIndex] is! Map)return;
     final child=Map<String,dynamic>.from(raw[childIndex] as Map);
+    final rootId=root['id']?.toString();
+    final childId=child['id']?.toString();
     final pageId=activePageId;
     final nodeId=node.id;
     await _editVisualBlock(
@@ -3970,8 +3972,9 @@ class MainActivity : ComponentActivity() {
           :_findNodeById(nodeId,page.nodes);
         if(currentNode==null)return;
         final latest=_visualBlocks(currentNode,eventName);
-        if(blockIndex<0||blockIndex>=latest.length)return;
-        final latestRoot=Map<String,dynamic>.from(latest[blockIndex]);
+        final latestRootIndex=latest.indexWhere((item)=>item['id']?.toString()==rootId);
+        if(latestRootIndex<0)return;
+        final latestRoot=Map<String,dynamic>.from(latest[latestRootIndex]);
         final latestInputs=Map<String,dynamic>.from((latestRoot['inputs'] as Map?)??const {});
         final latestBranches=(latestRoot['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
         dynamic latestRaw;
@@ -3983,16 +3986,21 @@ class MainActivity : ComponentActivity() {
           if(branchIndex<0||branchIndex>=latestBranches.length)return;
           latestRaw=latestBranches[branchIndex]['children'];
         }else{latestRaw=latestRoot['children'];}
-        if(latestRaw is! List||childIndex<0||childIndex>=latestRaw.length)return;
+        if(latestRaw is! List)return;
         final nested=latestRaw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
-        nested[childIndex]=updated;
+        if(nested.length!=latestRaw.length)return;
+        final latestChildIndex=childId==null
+            ?childIndex
+            :nested.indexWhere((item)=>item['id']?.toString()==childId);
+        if(latestChildIndex<0||latestChildIndex>=nested.length)return;
+        nested[latestChildIndex]=updated;
         if(branch=='else'){latestInputs['elseBlocks']=nested;latestRoot['inputs']=latestInputs;}
         else if(branch=='catch'){latestRoot['catchBlocks']=nested;}
         else if(branch=='success'){latestRoot['successBlocks']=nested;}
         else if(branch=='error'){latestRoot['errorBlocks']=nested;}
         else if(branch=='elseIf'){latestBranches[branchIndex]['children']=nested;latestRoot['elseIf']=latestBranches;}
         else{latestRoot['children']=nested;}
-        latest[blockIndex]=latestRoot;
+        latest[latestRootIndex]=latestRoot;
         currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(latest);
       },
     );
