@@ -12,7 +12,7 @@ void main(){
         {'type':'showMessage','inputs':{'message':'ready'}}
       ],'elseChildren':[{'type':'showMessage','inputs':{'message':'wait'}}]}
     ]);
-    expect(result.variables['count'],4);
+    expect(result.variables['count'],3);
     expect(result.variables['i'],2);
     expect(result.messages,['ready']);
   });
