@@ -259,11 +259,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     // scroll subtree hosting the event controls and could disappear after
     // nested branch actions on compact screens.
     return showDialog<String>(
-      // All designer dialogs must use the bottom-sheet navigator while the
-      // phone editor is open. Mixing the root navigator with the sheet's
-      // local navigator leaves nested block prompts behind the active route.
+      // Keep prompt routes synchronous with the editor's modal stack. Nested
+      // block pickers can immediately open a text prompt after being dismissed;
+      // removing the transition prevents the outgoing route from covering it.
       context:_designerPanelContext??context,
       useRootNavigator:false,
+      animationStyle:AnimationStyle.noAnimation,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
         title:title,
         initialValue:initialValue,
@@ -1895,7 +1896,11 @@ class MainActivity : ComponentActivity() {
 
   Future<void> _showGeneratedCode() async {
     try {
-      final source=_generate();
+      _syncActivePage();
+      // Code Preview must use the complete Flutter project generator so
+      // async input callbacks, lifecycle runners and variable state are
+      // identical to the source that is exported and built.
+      final source=target==0?_flutterCode():_generate();
       await showDialog<void>(
         context:_designerPanelContext??context,
         useRootNavigator:false,
@@ -1929,12 +1934,26 @@ class MainActivity : ComponentActivity() {
       if(mounted&&name!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));
       return;
     }
-    final type=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(value),child:Text(value))]));
+    final type=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,animationStyle:AnimationStyle.noAnimation,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(value),child:Text(value))]));
     if(!mounted||type==null)return;
     final initial=type=='String'?'أحمد':type=='int'?'0':'false';
     final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
     if(!mounted||value==null)return;
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
+    final confirmed=await showDialog<bool>(
+      context:_designerPanelContext??context,
+      useRootNavigator:false,
+      animationStyle:AnimationStyle.noAnimation,
+      builder:(dialogContext)=>AlertDialog(
+        title:const Text('تأكيد إنشاء المتغير'),
+        content:Text('إنشاء المتغير $name من النوع $type بالقيمة $value؟'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(false),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(true),child:const Text('إنشاء')),
+        ],
+      ),
+    );
+    if(!mounted||confirmed!=true)return;
     _snapshot();
     setState(()=>variables.add(_VisualVariable(name,type,value)));
     onChanged?.call();
@@ -2001,6 +2020,7 @@ class MainActivity : ComponentActivity() {
       await showDialog<void>(
         context:_designerPanelContext??context,
         useRootNavigator:false,
+        animationStyle:AnimationStyle.noAnimation,
         builder:(dialogContext)=>StatefulBuilder(
           builder:(dialogContext,refresh)=>AlertDialog(
             title:const Text('المتغيرات والحالة'),
@@ -4598,6 +4618,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     final selected=await showDialog<String>(
       context:_designerPanelContext??context,
       useRootNavigator:false,
+      animationStyle:AnimationStyle.noAnimation,
       builder:(ctx)=>SimpleDialog(
         title:const Text('اختر إجراءً متداخلاً'),
         children:actions.entries.map((entry)=>SimpleDialogOption(
