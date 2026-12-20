@@ -140,4 +140,25 @@ void main() {
       }
     }
   });
+  test('migrates legacy saved-widget JSON into the versioned component library', () {
+    final legacy = jsonEncode([
+      {
+        'name': 'Legacy header',
+        'nodes': [
+          {
+            'id': 3,
+            'type': 'heading',
+            'properties': {'text': 'عنوان قديم'},
+            'events': <String, String>{},
+            'children': <dynamic>[],
+          },
+        ],
+      },
+    ]);
+    final migrated = VisualBuilderComponentLibrary.readStored(null, legacyJson: legacy);
+    expect(migrated.single['format'], VisualBuilderComponentLibrary.format);
+    expect(migrated.single['name'], 'Legacy header');
+    expect((migrated.single['nodes'] as List).single['id'], 3);
+  });
+
 }
