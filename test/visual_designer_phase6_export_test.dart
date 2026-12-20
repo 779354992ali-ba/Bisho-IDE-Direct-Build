@@ -168,7 +168,7 @@ import 'package:flutter/material.dart';
 part 'screens/visual_screen_1.dart';
 part 'screens/visual_screen_2.dart';
 
-Future<void> main() async => runApp(const VisualApp());
+Future<void> main() async {\n  runApp(const VisualApp());\n}
 class VisualApp extends StatelessWidget {
   const VisualApp({super.key});
   @override Widget build(BuildContext context) => const MaterialApp(home: VisualScreen1());
