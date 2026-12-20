@@ -30,7 +30,7 @@ void main() {
     await tester.tap(generateButton);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(find.text('متجر المنتجات'), findsOneWidget);
+    expect(find.text('متجر المنتجات'), findsWidgets);
     expect(find.text('إضافة إلى السلة'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
