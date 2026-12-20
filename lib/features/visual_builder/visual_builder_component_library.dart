@@ -243,10 +243,8 @@ class VisualBuilderComponentLibrary {
         _node(5, 'input', 'كلمة المرور', properties: {'height': 58}),
         _node(6, 'button', 'تسجيل الدخول', events: _action(6, 'تم التحقق التجريبي من بيانات الدخول.', variable: 'loginStatus', value: true)),
         _node(7, 'text', 'نسيت كلمة المرور؟'),
-        _node(8, 'container', '', properties: {'height': 72}, children: [
-          _node(9, 'column', '', children: [
-            _node(10, 'expanded', '', children: [_node(11, 'text', 'إنشاء حساب جديد')]),
-          ]),
+        _node(8, 'container', '', properties: {'height': 112}, children: [
+          _node(9, 'expanded', '', children: [_node(10, 'text', 'إنشاء حساب جديد')]),
         ]),
       ])]},
     {'key': 'profile', 'title': 'الملف الشخصي', 'description': 'بطاقة مستخدم وأحداث حفظ قابلة للتعديل.', 'nodes': [
@@ -282,17 +280,13 @@ class VisualBuilderComponentLibrary {
       _node(60, 'column', '', children: [
         _node(61, 'heading', 'الإعدادات', properties: {'size': 26}),
         _node(62, 'text', 'إدارة تفضيلات التطبيق والحساب.'),
-        _node(63, 'container', '', properties: {'height': 92}, children: [
-          _node(64, 'column', '', children: [
-            _node(65, 'expanded', '', children: [_node(66, 'text', 'الوضع الداكن')]),
-            _node(67, 'button', 'تفعيل', events: _action(67, 'تم تفعيل الوضع الداكن في المعاينة.', variable: 'darkMode', value: true)),
-          ]),
+        _node(63, 'container', '', properties: {'height': 112}, children: [
+          _node(64, 'expanded', '', children: [_node(65, 'text', 'الوضع الداكن')]),
+          _node(66, 'button', 'تفعيل', events: _action(66, 'تم تفعيل الوضع الداكن في المعاينة.', variable: 'darkMode', value: true)),
         ]),
-        _node(68, 'container', '', properties: {'height': 92}, children: [
-          _node(69, 'column', '', children: [
-            _node(70, 'expanded', '', children: [_node(71, 'text', 'الإشعارات')]),
-            _node(72, 'button', 'تفعيل', events: _action(72, 'تم تفعيل الإشعارات في المعاينة.', variable: 'notificationsEnabled', value: true)),
-          ]),
+        _node(67, 'container', '', properties: {'height': 112}, children: [
+          _node(68, 'expanded', '', children: [_node(69, 'text', 'الإشعارات')]),
+          _node(70, 'button', 'تفعيل', events: _action(70, 'تم تفعيل الإشعارات في المعاينة.', variable: 'notificationsEnabled', value: true)),
         ]),
         _node(71, 'button', 'حفظ الإعدادات', events: _action(71, 'تم حفظ تفضيلاتك.', variable: 'settingsSaved', value: true)),
       ])]},
@@ -305,10 +299,8 @@ class VisualBuilderComponentLibrary {
             _node(85, 'text', 'حوّل أفكارك إلى تطبيقات بسهولة.'),
           ])]),
         _node(86, 'container', '', properties: {'height': 124}, children: [
-          _node(87, 'column', '', children: [
-            _node(88, 'expanded', '', children: [_node(89, 'button', 'تخطي', events: _action(89, 'تم تخطي خطوات التعريف.'))]),
-            _node(90, 'expanded', '', children: [_node(91, 'button', 'التالي', events: _action(91, 'تم الانتقال إلى الخطوة التالية.', variable: 'onboardingStep', value: 2))]),
-          ]),
+          _node(87, 'expanded', '', children: [_node(88, 'button', 'تخطي', events: _action(88, 'تم تخطي خطوات التعريف.'))]),
+          _node(89, 'expanded', '', children: [_node(90, 'button', 'التالي', events: _action(90, 'تم الانتقال إلى الخطوة التالية.', variable: 'onboardingStep', value: 2))]),
         ]),
       ])]},
     {'key': 'stats', 'title': 'لوحة الإحصائيات', 'description': 'مؤشرات أداء وبطاقات أرقام مرنة.', 'nodes': [
@@ -316,17 +308,13 @@ class VisualBuilderComponentLibrary {
         _node(101, 'heading', 'نظرة عامة', properties: {'size': 26}),
         _node(102, 'text', 'ملخص الأداء خلال الفترة الحالية.'),
         _node(103, 'container', '', properties: {'height': 152, 'background': 0xFFF1F5F9}, children: [
-          _node(104, 'column', '', children: [
-            _node(105, 'expanded', '', children: [_node(106, 'heading', 'المستخدمون')]),
-            _node(107, 'heading', '1,284', properties: {'size': 22, 'color': 0xFF2563EB}),
-            _node(108, 'divider', ''),
-          ]),
+          _node(104, 'expanded', '', children: [_node(105, 'heading', 'المستخدمون')]),
+          _node(106, 'heading', '1,284', properties: {'size': 22, 'color': 0xFF2563EB}),
+          _node(107, 'divider', ''),
         ]),
-        _node(109, 'container', '', properties: {'height': 152, 'background': 0xFFF1F5F9}, children: [
-          _node(110, 'column', '', children: [
-            _node(111, 'expanded', '', children: [_node(112, 'heading', 'الطلبات')]),
-            _node(113, 'heading', '348', properties: {'size': 22, 'color': 0xFF2563EB}),
-          ]),
+        _node(108, 'container', '', properties: {'height': 152, 'background': 0xFFF1F5F9}, children: [
+          _node(109, 'expanded', '', children: [_node(110, 'heading', 'الطلبات')]),
+          _node(111, 'heading', '348', properties: {'size': 22, 'color': 0xFF2563EB}),
         ]),
         _node(114, 'button', 'تحديث المؤشرات', events: _action(114, 'تم تحديث بيانات الإحصائيات التجريبية.', variable: 'statsRefreshed', value: true)),
       ])]},
