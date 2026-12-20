@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - work/visual-designer-phase5-ai-generator
+      - work/visual-designer-phase6-export
   workflow_dispatch:
 
 permissions:
