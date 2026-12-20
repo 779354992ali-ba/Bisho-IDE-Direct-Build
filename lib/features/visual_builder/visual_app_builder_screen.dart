@@ -2515,7 +2515,7 @@ class MainActivity : ComponentActivity() {
           TextField(controller:binding,decoration:const InputDecoration(labelText:'مثال: user.name أو products')),
           Wrap(spacing:6,children:[
             TextButton(key:const ValueKey('visual_bind_selected_text'),onPressed:selected==null?null:(){
-              _snapshot();setState(()=>selected!.text='{{\${binding.text.trim().replaceAll(RegExp(r'^\{\{|\}\}
+              _snapshot();setState(()=>selected!.text='{{${binding.text.trim().replaceAll(RegExp(r'^\{\{|\}\}
     final object=_canvasSurfaceKey.currentContext?.findRenderObject();if(object is! RenderBox||!object.hasSize)return;
     final local=object.globalToLocal(globalPosition),size=object.size;final xs=<double>[],ys=<double>[];final cx=size.width/2,cy=size.height/2;
     if((local.dx-cx).abs()<9)xs.add(cx);if((local.dy-cy).abs()<9)ys.add(cy);
@@ -5358,7 +5358,7 @@ class _VisualBuilderTextRequestDialogState
 ), '')}}}');_syncActivePage();Navigator.pop(dialogContext);
             },child:const Text('ربط النص')),
             TextButton(key:const ValueKey('visual_bind_selected_image'),onPressed:selected==null?null:(){
-              _snapshot();setState(()=>selected!.text='{{\${binding.text.trim().replaceAll(RegExp(r'^\{\{|\}\}
+              _snapshot();setState(()=>selected!.text='{{${binding.text.trim().replaceAll(RegExp(r'^\{\{|\}\}
     final object=_canvasSurfaceKey.currentContext?.findRenderObject();if(object is! RenderBox||!object.hasSize)return;
     final local=object.globalToLocal(globalPosition),size=object.size;final xs=<double>[],ys=<double>[];final cx=size.width/2,cy=size.height/2;
     if((local.dx-cx).abs()<9)xs.add(cx);if((local.dy-cy).abs()<9)ys.add(cy);
@@ -8201,7 +8201,7 @@ class _VisualBuilderTextRequestDialogState
 ), '')}}}');_syncActivePage();Navigator.pop(dialogContext);
             },child:const Text('ربط رابط الصورة')),
             TextButton(key:const ValueKey('visual_bind_selected_list'),onPressed:selected==null?null:(){
-              final node=selected!;_snapshot();setState(()=>{node.kind='listView';node.text='{{\${binding.text.trim().replaceAll(RegExp(r'^\{\{|\}\}
+              final node=selected!;_snapshot();setState((){node.kind='listView';node.text='{{${binding.text.trim().replaceAll(RegExp(r'^\{\{|\}\}
     final object=_canvasSurfaceKey.currentContext?.findRenderObject();if(object is! RenderBox||!object.hasSize)return;
     final local=object.globalToLocal(globalPosition),size=object.size;final xs=<double>[],ys=<double>[];final cx=size.width/2,cy=size.height/2;
     if((local.dx-cx).abs()<9)xs.add(cx);if((local.dy-cy).abs()<9)ys.add(cy);
@@ -11056,7 +11056,7 @@ class _VisualBuilderTextRequestDialogState
               try{
                 final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
                 final result=await VisualMockApiSimulator().execute(endpoint,succeed:true,onLoading:(v){if(mounted)setState(()=>_lastMockApiResult=v);});
-                if(!mounted)return;setState(()=>{_lastMockApiResult=result;if(result.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(result.data as Map));_previewNotice='نجح Mock API: \${result.statusCode}';});refresh((){});
+                if(!mounted)return;setState((){_lastMockApiResult=result;if(result.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(result.data as Map));_previewNotice='نجح Mock API: ${result.statusCode}';});refresh((){});
               }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('خطأ المحاكاة: $e')));}
             },child:const Text('اختبار نجاح')),
             OutlinedButton(key:const ValueKey('visual_mock_api_test_error'),onPressed:()async{
@@ -11067,7 +11067,7 @@ class _VisualBuilderTextRequestDialogState
               }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('خطأ المحاكاة: $e')));}
             },child:const Text('اختبار خطأ')),
           ]),
-          if(_lastMockApiResult!=null)Text(_lastMockApiResult!.state==VisualMockApiState.loading?'Loading...':_lastMockApiResult!.isSuccess?'Success \${_lastMockApiResult!.statusCode}':'Error \${_lastMockApiResult!.statusCode}: \${_lastMockApiResult!.errorMessage}',style:const TextStyle(color:Color(0xFF10B981))),
+          if(_lastMockApiResult!=null)Text(_lastMockApiResult!.state==VisualMockApiState.loading?'Loading...':_lastMockApiResult!.isSuccess?'Success ${_lastMockApiResult!.statusCode}':'Error ${_lastMockApiResult!.statusCode}: ${_lastMockApiResult!.errorMessage}',style:const TextStyle(color:Color(0xFF10B981))),
           const Text('استخدم {{user.name}} للنصوص و{{products}} للقوائم. اربط mockApiRequest بحدث زر لتشغيل فروع AST.',style:TextStyle(color:Colors.white54,fontSize:11)),
         ]))),
         actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
