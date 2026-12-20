@@ -255,25 +255,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     required String confirmLabel,
     String? hint,
   }) {
-    // Keep event-block prompts inside the active designer sheet. This avoids
-    // stacking a dialog route over a draggable sheet whose nested navigator
-    // can leave the prompt obscured or detach it from the active editor.
-    if(_mobileDesignerPanelOpen&&!_variablesDialogOpen&&_mobilePanelRevision!=null){
-      final completer=Completer<String?>();
-      if(_inlineRequestCompleter!=null)_finishInlineTextRequest(null);
-      setState((){
-        _inlineRequestTitle=title;
-        _inlineRequestLabel=label;
-        _inlineRequestHint=hint;
-        _inlineRequestConfirmLabel=confirmLabel;
-        _inlineRequestInitialValue=initialValue;
-        _inlineRequestValue=initialValue;
-        _inlineRequestCompleter=completer;
-      });
-      return completer.future;
-    }
-    // Variable management is presented as a dialog over the event sheet;
-    // prompts created from it must be dialog routes above that manager.
+    // Use a modal route consistently. The inline prompt was split from the
+    // scroll subtree hosting the event controls and could disappear after
+    // nested branch actions on compact screens.
     return showDialog<String>(
       context:_designerPanelContext??context,
       useRootNavigator:false,
@@ -731,7 +715,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       }
       case 'input':{
         final callback=_eventCallback(n,'onChanged',argument:'value');
-        final isAsync=RegExp(r'\)\s+async\s*\{').hasMatch(callback);
+        final isAsync=callback.contains(' async {')||RegExp(r'\bawait\b').hasMatch(callback);
         return "      Padding(padding: EdgeInsets.all($p), child: TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value)${isAsync?' async ':''}{ _visualInputValues[${n.id}]=value; ${isAsync?'await ':''}($callback)(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       }
       case 'icon':return "      Icon(${_flutterIconExpression(n.iconName)}, color: Color($c), size: 32),";
@@ -1945,9 +1929,22 @@ class MainActivity : ComponentActivity() {
     final type=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(value),child:Text(value))]));
     if(!mounted||type==null)return;
     final initial=type=='String'?'أحمد':type=='int'?'0':'false';
-    final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
+    final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'التالي');
     if(!mounted||value==null)return;
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
+    final confirmed=await showDialog<bool>(
+      context:_designerPanelContext??context,
+      useRootNavigator:false,
+      builder:(dialogContext)=>AlertDialog(
+        title:const Text('إنشاء المتغير'),
+        content:Text('$type $name = $value'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(false),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(true),child:const Text('إنشاء')),
+        ],
+      ),
+    );
+    if(!mounted||confirmed!=true)return;
     _snapshot();setState(()=>variables.add(_VisualVariable(name,type,value)));
   }
   Future<void> _editVariable(_VisualVariable variable) async {
@@ -4882,7 +4879,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     if(statements.isNotEmpty){
       final body=statements.join(' ');
       final signature=argument==null?'()':'($argument)';
-      final isAsync=compiled.isAsync||RegExp(r'\bawait\b').hasMatch(source);
+      final isAsync=compiled.isAsync||RegExp(r'\bawait\b').hasMatch(source)||RegExp(r'\bawait\b').hasMatch(compiled.code);
       return isAsync?'$signature async { $body }':'$signature { $body }';
     }
     if(eventName=='onPressed'&&node.actionTargetPageId!=null)return '() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()))';
