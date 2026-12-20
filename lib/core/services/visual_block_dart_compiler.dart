@@ -160,10 +160,16 @@ class VisualBlockDartCompiler {
               final branchInputs = Map<String, dynamic>.from(
                 (branch['inputs'] as Map?) ?? const {},
               );
-              final conditionBlock = branchInputs['condition'];
+              // Accept both the editor's legacy top-level condition block
+              // and the normalized inputs.condition / inputs.expression shape.
+              final conditionBlock = branch['condition'] is Map
+                  ? branch['condition']
+                  : branchInputs['condition'];
               final raw = conditionBlock is Map
                   ? expression(Map<String, dynamic>.from(conditionBlock))
-                  : (branchInputs['expression']?.toString().trim() ?? '');
+                  : (branchInputs['expression']?.toString().trim() ??
+                      branch['expression']?.toString().trim() ??
+                      '');
               if (raw.isEmpty) {
                 diagnostics.add('شرط فرع $label لا يمكن أن يكون فارغاً.');
                 return 'false';
