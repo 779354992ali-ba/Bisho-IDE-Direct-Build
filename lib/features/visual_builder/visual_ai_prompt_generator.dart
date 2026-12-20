@@ -13,8 +13,50 @@ class VisualAiGenerationResult {
   Map<String, dynamic> toJson() => {'schemaVersion': 1, 'title': title, 'mode': mode.name, 'intent': intent, 'nodes': nodes, 'variables': variables, 'mockEndpoints': mockEndpoints};
 }
 
+abstract class VisualAiCloudProvider {
+  /// Implementations own transport and secret storage; keys are never embedded
+  /// in this package or persisted by the Visual Designer.
+  Future<Map<String, dynamic>> generateAst(String prompt, {String? apiKey});
+}
+
 class VisualAiPromptToAstEngine {
   const VisualAiPromptToAstEngine();
+
+  Future<VisualAiGenerationResult> generateWithCloud(
+    String prompt, VisualAiCloudProvider provider, {String? apiKey}
+  ) async {
+    final response = await provider.generateAst(prompt, apiKey: apiKey);
+    final rawNodes = response['nodes'];
+    if (rawNodes is! List || rawNodes.isEmpty) {
+      throw const FormatException('استجابة Cloud AI لا تحتوي شجرة عناصر صالحة.');
+    }
+    final ids = <int>{};
+    const allowed = {'column','row','container','card','listView','drawer','padding','center','expanded','heading','text','button','image','input','icon','divider','spacer','nav'};
+    List<Map<String, dynamic>> validate(List raw) => raw.map((item) {
+      if (item is! Map) throw const FormatException('عنصر AST غير صالح.');
+      final node = Map<String, dynamic>.from(item);
+      final id = (node['id'] as num?)?.toInt();
+      final type = node['type']?.toString() ?? '';
+      if (id == null || !ids.add(id) || !allowed.contains(type)) {
+        throw const FormatException('معرّف أو نوع عنصر AST غير صالح.');
+      }
+      node['properties'] = Map<String, dynamic>.from((node['properties'] as Map?) ?? const {});
+      node['events'] = Map<String, dynamic>.from((node['events'] as Map?) ?? const {});
+      node['children'] = validate((node['children'] as List?) ?? const []);
+      return node;
+    }).toList();
+    final nodes = validate(rawNodes);
+    final endpoints = (response['mockEndpoints'] as List? ?? const [])
+        .whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final variables = (response['variables'] as List? ?? const [])
+        .whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    return VisualAiGenerationResult(
+      title: response['title']?.toString() ?? 'شاشة مولّدة',
+      nodes: nodes, variables: variables, mockEndpoints: endpoints,
+      mode: VisualAiGenerationMode.cloud, intent: 'cloud',
+    );
+  }
+
   VisualAiGenerationResult generate(String prompt, {int firstId = 1}) {
     final value = prompt.trim();
     if (value.isEmpty) throw const FormatException('اكتب وصف الشاشة أولاً.');
@@ -44,7 +86,7 @@ class VisualAiPromptToAstEngine {
         node('card', '', children: [
           node('heading', '{{item.name}}', properties: {'textVariable': 'item.name'}),
           node('text', '{{item.price}}', properties: {'textVariable': 'item.price'}),
-          node('button', 'إضافة إلى السلة', events: {'onPressed': _event('cartCount', 1, 'تمت إضافة المنتج إلى السلة.')}),
+          node('button', 'إضافة إلى السلة', events: {'onPressed': _event('cartCount', 1, 'تمت إضافة المنتج إلى السلة.', endpointId: 'ai_shop')}),
         ]),
       ]));
       children.add(node('button', 'عرض السلة', events: {'onPressed': _event('cartOpened', true, 'تم فتح السلة.')}));
@@ -53,13 +95,13 @@ class VisualAiPromptToAstEngine {
         node('icon', 'person', properties: {'iconName': 'person', 'size': 42}),
         node('heading', '{{user.name}}', properties: {'textVariable': 'user.name'}),
         node('text', '{{user.email}}', properties: {'textVariable': 'user.email'}),
-        node('button', 'حفظ التعديلات', events: {'onPressed': _event('profileSaved', true, 'تم حفظ الملف الشخصي.')}),
+        node('button', 'حفظ التعديلات', events: {'onPressed': _event('profileSaved', true, 'تم حفظ الملف الشخصي.', endpointId: 'ai_profile')}),
       ]);
     } else if (intent == 'stats') {
       children.addAll([
         node('card', 'إجمالي المستخدمين', children: [node('heading', '{{stats.users}}', properties: {'textVariable': 'stats.users'})]),
         node('card', 'الطلبات', children: [node('heading', '{{stats.orders}}', properties: {'textVariable': 'stats.orders'})]),
-        node('button', 'تحديث الإحصائيات', events: {'onPressed': _event('statsRefreshed', true, 'تم تحديث المؤشرات.')}),
+        node('button', 'تحديث الإحصائيات', events: {'onPressed': _event('statsRefreshed', true, 'تم تحديث المؤشرات.', endpointId: 'ai_stats')}),
       ]);
     } else if (intent == 'tasks') {
       children.add(node('listView', '', children: [
@@ -108,7 +150,17 @@ class VisualAiPromptToAstEngine {
     'profile' => 'معلومات حسابك وإعداداته.', 'stats' => 'نظرة سريعة على مؤشرات الأداء.',
     'tasks' => 'نظّم أعمالك وتابع إنجازك.', _ => 'واجهة مولّدة من وصفك النصي.',
   };
-  String _event(String variable, Object value, String message) => jsonEncode([
-    {'id': 'ai-action', 'type': 'setVariable', 'inputs': {'name': variable, 'expression': {'type': 'literal', 'inputs': {'value': value}}}, 'next': {'id': 'ai-message', 'type': 'showMessage', 'inputs': {'message': message}}},
+  String _event(String variable, Object value, String message, {String? endpointId}) => jsonEncode([
+    if (endpointId != null) {
+      'id': 'ai-await-$endpointId', 'type': 'await',
+      'inputs': {'endpointId': endpointId, 'resultVariable': 'aiResponse', 'errorVariable': 'aiError'},
+      'loadingBlocks': [{'id': 'ai-loading', 'type': 'showMessage', 'inputs': {'message': 'جار تحميل البيانات...'}}],
+      'successChildren': [{'id': 'ai-success', 'type': 'showMessage', 'inputs': {'message': message}}],
+      'errorChildren': [{'id': 'ai-error', 'type': 'showMessage', 'inputs': {'message': 'تعذر تحميل البيانات.'}}],
+    } else {
+      'id': 'ai-action', 'type': 'setVariable',
+      'inputs': {'name': variable, 'expression': {'type': 'literal', 'inputs': {'value': value}}},
+      'next': {'id': 'ai-message', 'type': 'showMessage', 'inputs': {'message': message}},
+    },
   ]);
 }
