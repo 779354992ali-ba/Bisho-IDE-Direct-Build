@@ -330,7 +330,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       if(inputs['elseBlocks'] is List)inputs['elseBlocks']=cloneBlocks(inputs['elseBlocks']);
       clone['inputs']=inputs;
     }
-    for(final key in const ['elseBlocks','catchBlocks','successBlocks','errorBlocks']){
+    for(final key in const ['elseBlocks','catchBlocks','loadingBlocks','successBlocks','errorBlocks']){
       if(clone[key] is List)clone[key]=cloneBlocks(clone[key]);
     }
     final rawElseIf=clone['elseIf'];
@@ -587,7 +587,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       }
       final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
       for(final rawBranch in [
-        inputs['elseBlocks'], block['catchBlocks'], block['successBlocks'],
+        inputs['elseBlocks'], block['catchBlocks'], block['loadingBlocks'], block['successBlocks'],
         block['errorBlocks'],
       ]){
         final nested=(rawBranch as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
@@ -732,9 +732,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           case 'await':
             final expression=inputs['expression']?.toString().trim()??'';
             if(expression.isEmpty){diagnostics.add('كتلة Await تحتاج تعبيراً.');break;}
+            final loadingBlocks=list(block['loadingBlocks'],'Await loading blocks');
             final successBlocks=list(block['successBlocks'],'Await success blocks');
             final errorBlocks=list(block['errorBlocks'],'Await error blocks');
             if(errorBlocks.isNotEmpty){
+              visit(loadingBlocks,depth);
               output.add('try {');
               output.add('await $expression;');
               visit(successBlocks,depth);
@@ -742,6 +744,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
               visit(errorBlocks,depth);
               output.add('}');
             }else{
+              visit(loadingBlocks,depth);
               output.add('await $expression;');
               visit(successBlocks,depth);
             }
@@ -4091,6 +4094,23 @@ class MainActivity : ComponentActivity() {
         inputs['errorVariable']=errorName.trim();
         break;
       case 'await':
+        if(inputs.containsKey('endpointId')){
+          if(_mockEndpoints.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا توجد نقاط اتصال وهمية محفوظة.')));return;}
+          final endpointId=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+            title:const Text('اختيار Mock Endpoint'),
+            children:_mockEndpoints.map((endpoint)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,endpoint.id),child:Text(endpoint.name+' · '+endpoint.path))).toList(),
+          ));
+          if(!mounted||endpointId==null)return;
+          final endpoint=_mockEndpoints.firstWhere((item)=>item.id==endpointId);
+          inputs['endpointId']=endpointId;inputs['endpointName']=endpoint.name;
+          final state=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+            title:const Text('حالة الاستجابة'),
+            children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'success'),child:const Text('Success 200')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'error'),child:const Text('Error'))],
+          ));
+          if(!mounted||state==null)return;
+          inputs['mockState']=state;
+          break;
+        }
         final expression=await ask('تعديل تعبير Await','تعبير قابل للانتظار','expression',fallback:'Future<void>.value()');
         if(!mounted||expression==null||expression.trim().isEmpty)return;
         inputs['expression']=expression;
@@ -4391,6 +4411,7 @@ class MainActivity : ComponentActivity() {
     dynamic raw;
     if(branch=='else')raw=inputs['elseBlocks'];
     else if(branch=='catch')raw=root['catchBlocks'];
+    else if(branch=='loading')raw=root['loadingBlocks'];
     else if(branch=='success')raw=root['successBlocks'];
     else if(branch=='error')raw=root['errorBlocks'];
     else if(branch=='elseIf'){
@@ -4425,6 +4446,7 @@ class MainActivity : ComponentActivity() {
         dynamic latestRaw;
         if(branch=='else')latestRaw=latestInputs['elseBlocks'];
         else if(branch=='catch')latestRaw=latestRoot['catchBlocks'];
+        else if(branch=='loading')latestRaw=latestRoot['loadingBlocks'];
         else if(branch=='success')latestRaw=latestRoot['successBlocks'];
         else if(branch=='error')latestRaw=latestRoot['errorBlocks'];
         else if(branch=='elseIf'){
@@ -4441,6 +4463,7 @@ class MainActivity : ComponentActivity() {
         nested[latestChildIndex]=updated;
         if(branch=='else'){latestInputs['elseBlocks']=nested;latestRoot['inputs']=latestInputs;}
         else if(branch=='catch'){latestRoot['catchBlocks']=nested;}
+        else if(branch=='loading'){latestRoot['loadingBlocks']=nested;}
         else if(branch=='success'){latestRoot['successBlocks']=nested;}
         else if(branch=='error'){latestRoot['errorBlocks']=nested;}
         else if(branch=='elseIf'){latestBranches[branchIndex]['children']=nested;latestRoot['elseIf']=latestBranches;}
@@ -4474,6 +4497,7 @@ class MainActivity : ComponentActivity() {
     dynamic preflightBranch;
     if(branch=='else')preflightBranch=preflightInputs['elseBlocks'];
     else if(branch=='catch')preflightBranch=preflightRoot['catchBlocks'];
+    else if(branch=='loading')preflightBranch=preflightRoot['loadingBlocks'];
     else if(branch=='success')preflightBranch=preflightRoot['successBlocks'];
     else if(branch=='error')preflightBranch=preflightRoot['errorBlocks'];
     else if(branch=='elseIf'){
@@ -4499,6 +4523,7 @@ class MainActivity : ComponentActivity() {
     dynamic raw;
     if(branch=='else')raw=inputs['elseBlocks'];
     else if(branch=='catch')raw=root['catchBlocks'];
+    else if(branch=='loading')raw=root['loadingBlocks'];
     else if(branch=='success')raw=root['successBlocks'];
     else if(branch=='error')raw=root['errorBlocks'];
     else if(branch=='elseIf'){
@@ -4514,6 +4539,8 @@ class MainActivity : ComponentActivity() {
       root['inputs']=inputs;
     }else if(branch=='catch'){
       if(nested.isEmpty){root.remove('catchBlocks');}else{root['catchBlocks']=nested;}
+    }else if(branch=='loading'){
+      if(nested.isEmpty){root.remove('loadingBlocks');}else{root['loadingBlocks']=nested;}
     }else if(branch=='success'){
       if(nested.isEmpty){root.remove('successBlocks');}else{root['successBlocks']=nested;}
     }else if(branch=='error'){
