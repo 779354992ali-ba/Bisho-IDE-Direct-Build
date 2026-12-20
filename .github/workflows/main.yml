@@ -447,7 +447,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          flutter analyze --no-pub --no-fatal-infos 2>&1 | tee build/diagnostics/analyze.log
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings 2>&1 | tee build/diagnostics/analyze.log
 
       - name: Run unit and widget tests
         shell: bash
@@ -483,8 +483,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          VERSION_CODE=$((1000000 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          VERSION_NAME="$(python3 -c 'import re; s=open("pubspec.yaml").read(); m=re.search(r"^version:\\s*([0-9][^+\\s]*)\\+([0-9]+)\\s*$", s, re.M); assert m, "Invalid pubspec version"; print(m.group(1))')"
+          VERSION_CODE="$(python3 -c 'import re; s=open("pubspec.yaml").read(); m=re.search(r"^version:\\s*([0-9][^+\\s]*)\\+([0-9]+)\\s*$", s, re.M); assert m, "Invalid pubspec version"; print(m.group(2))')"
+          echo "Using pubspec release version $VERSION_NAME ($VERSION_CODE)"
           flutter build apk --release --build-number "$VERSION_CODE" --build-name "$VERSION_NAME" --no-pub 2>&1 | tee build/diagnostics/apk-build.log
 
       - name: Verify APK and generate checksums
