@@ -42,9 +42,10 @@ void main(){
     expect(()=>VisualPreviewRuntime().execute([
       {'type':'callFunction','inputs':{'name':'arbitraryDart'}}
     ]),throwsUnsupportedError);
-    expect(()=>VisualPreviewRuntime().execute([
+    final literal=VisualPreviewRuntime().execute([
       {'type':'setVariable','inputs':{'name':'x','expression':'File.readAsString()'}}
-    ]),throwsFormatException);
+    ]);
+    expect(literal.variables['x'],'File.readAsString()');
   });
   test('enforces a bounded execution budget',(){
     expect(()=>VisualPreviewRuntime(maxSteps:2).execute([
