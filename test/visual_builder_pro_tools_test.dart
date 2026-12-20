@@ -418,9 +418,11 @@ void main() {
 
     // Exercise the actual SharedPreferences draft boundary, then restore
     // into a fresh screen state without relying on a Navigator pop from root.
-    final saveDraft = find.byTooltip('حفظ التصميم');
-    await tester.ensureVisible(saveDraft);
-    await tester.tap(saveDraft);
+    final designerMenu = find.byTooltip('أدوات المصمم');
+    await tester.ensureVisible(designerMenu);
+    await tester.tap(designerMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ التصميم'));
     await tester.pumpAndSettle();
     expect(find.text('تم حفظ التصميم محلياً على الجهاز.'), findsOneWidget);
 
