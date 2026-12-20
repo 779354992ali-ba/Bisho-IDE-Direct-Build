@@ -31,7 +31,7 @@ class VisualExportPreflight {
     final componentIds = project.components.map((component) => component.id).toSet();
     final variables = <String>{};
     for (final name in variableNames) {
-      if (!_isValidIdentifier(name)) {
+      if (!isValidDartIdentifier(name)) {
         issues.add('اسم المتغير "$name" غير صالح في Dart.');
       } else if (!variables.add(name)) {
         issues.add('اسم المتغير "$name" مكرر.');
