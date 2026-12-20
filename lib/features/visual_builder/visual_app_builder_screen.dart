@@ -269,8 +269,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         label:label,
         confirmLabel:confirmLabel,
         hint:hint,
-        onCancel:()=>Navigator.of(dialogContext,rootNavigator:true).pop(),
-        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:true).pop(value.trim()),
+        onCancel:()=>Navigator.of(dialogContext,rootNavigator:false).pop(),
+        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:false).pop(value.trim()),
       ),
     );
   }
