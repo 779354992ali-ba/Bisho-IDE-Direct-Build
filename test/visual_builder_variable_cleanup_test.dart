@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_variable_cleanup.dart';
 
+// Regression suite for recursive deletion of variable references.
 void main() {
   test('removes deleted variable actions recursively from every branch', () {
     final source = <dynamic>[
