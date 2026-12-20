@@ -262,8 +262,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       // Keep prompt routes synchronous with the editor's modal stack. Nested
       // block pickers can immediately open a text prompt after being dismissed;
       // removing the transition prevents the outgoing route from covering it.
-      context:_designerPanelContext??context,
-      useRootNavigator:false,
+      // Text prompts can be opened immediately after a nested action picker
+      // hosted by the mobile bottom sheet. Present them on the root navigator
+      // so the outgoing sheet-navigator route cannot cover the new input dialog.
+      context:context,
+      useRootNavigator:true,
       animationStyle:AnimationStyle.noAnimation,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
         title:title,
@@ -271,8 +274,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         label:label,
         confirmLabel:confirmLabel,
         hint:hint,
-        onCancel:()=>Navigator.of(dialogContext,rootNavigator:false).pop(),
-        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:false).pop(value.trim()),
+        onCancel:()=>Navigator.of(dialogContext,rootNavigator:true).pop(),
+        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:true).pop(value.trim()),
       ),
     );
   }
@@ -1940,20 +1943,9 @@ class MainActivity : ComponentActivity() {
     final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
     if(!mounted||value==null)return;
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
-    final confirmed=await showDialog<bool>(
-      context:_designerPanelContext??context,
-      useRootNavigator:false,
-      animationStyle:AnimationStyle.noAnimation,
-      builder:(dialogContext)=>AlertDialog(
-        title:const Text('تأكيد إنشاء المتغير'),
-        content:Text('إنشاء المتغير $name من النوع $type بالقيمة $value؟'),
-        actions:[
-          TextButton(onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(false),child:const Text('إلغاء')),
-          FilledButton(onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(true),child:const Text('إنشاء')),
-        ],
-      ),
-    );
-    if(!mounted||confirmed!=true)return;
+    // The value prompt already carries the final "إنشاء" action. A second
+    // confirmation dialog made the manager require an undocumented extra tap,
+    // so commit immediately after validating the entered value.
     _snapshot();
     setState(()=>variables.add(_VisualVariable(name,type,value)));
     onChanged?.call();
