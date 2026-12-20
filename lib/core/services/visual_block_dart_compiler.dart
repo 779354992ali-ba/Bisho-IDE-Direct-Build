@@ -165,11 +165,12 @@ class VisualBlockDartCompiler {
               final conditionBlock = branch['condition'] is Map
                   ? branch['condition']
                   : branchInputs['condition'];
-              final raw = conditionBlock is Map
+              final rawValue = conditionBlock is Map
                   ? expression(Map<String, dynamic>.from(conditionBlock))
-                  : (branchInputs['expression']?.toString().trim() ??
-                      branch['expression']?.toString().trim() ??
+                  : (branchInputs['expression']?.toString() ??
+                      branch['expression']?.toString() ??
                       '');
+              final raw = rawValue.trim();
               if (raw.isEmpty) {
                 diagnostics.add('شرط فرع $label لا يمكن أن يكون فارغاً.');
                 return 'false';
