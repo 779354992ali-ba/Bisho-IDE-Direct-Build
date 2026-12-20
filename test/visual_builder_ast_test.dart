@@ -393,4 +393,24 @@ void main() {
     );
   });
 
+  test('preserves legacy while, forEach, break and continue blocks', () {
+    final legacyTypes = ['while', 'forEach', 'break', 'continue'];
+    final blocks = legacyTypes.map((type) => VisualAstBlock.fromJson({
+      'id': 'block-$type',
+      'type': type,
+      'inputs': <String, Object?>{},
+      'children': <Object?>[],
+    })).toList();
+    expect(blocks.map((block) => block.type), [
+      VisualAstBlockType.whileLoop,
+      VisualAstBlockType.forEachLoop,
+      VisualAstBlockType.breakLoop,
+      VisualAstBlockType.continueLoop,
+    ]);
+    expect(blocks.map((block) => block.toLegacyJson()['type']), legacyTypes);
+    final restored = blocks.map((block) =>
+      VisualAstBlock.fromJson(block.toJson())).toList();
+    expect(restored.map((block) => block.toLegacyJson()['type']), legacyTypes);
+  });
+
 }
