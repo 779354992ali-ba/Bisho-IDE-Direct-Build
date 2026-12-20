@@ -164,6 +164,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _mobileInspectorExpanded=true;
   bool _mobileDesignerPanelOpen=false;
   ValueNotifier<int>? _mobilePanelRevision;
+  BuildContext? _designerPanelContext;
+  String? _inlineRequestTitle;
+  String? _inlineRequestLabel;
+  String? _inlineRequestHint;
+  String? _inlineRequestConfirmLabel;
+  String _inlineRequestInitialValue='';
+  String _inlineRequestValue='';
+  Completer<String?>? _inlineRequestCompleter;
   bool _showLayoutBounds=false;
   bool _livePreviewMode=false;
   final Map<String,Object?> _previewVariables=<String,Object?>{};
@@ -246,22 +254,87 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     required String confirmLabel,
     String? hint,
   }) {
+    if(_designerPanelContext!=null){
+      final completer=Completer<String?>();
+      setState((){
+        _inlineRequestTitle=title;
+        _inlineRequestLabel=label;
+        _inlineRequestHint=hint;
+        _inlineRequestConfirmLabel=confirmLabel;
+        _inlineRequestInitialValue=initialValue;
+        _inlineRequestValue=initialValue;
+        _inlineRequestCompleter=completer;
+      });
+      return completer.future;
+    }
     return showDialog<String>(
-      // Event editing runs inside a modal bottom sheet. Keep text-entry
-      // dialogs on the root navigator so they are presented above that sheet
-      // instead of being clipped by its draggable viewport.
       context:context,
-      useRootNavigator:true,
+      useRootNavigator:false,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
         title:title,
         initialValue:initialValue,
         label:label,
         confirmLabel:confirmLabel,
         hint:hint,
-        onCancel:()=>Navigator.pop(dialogContext),
-        onConfirm:(value)=>Navigator.pop(dialogContext,value.trim()),
+        onCancel:()=>Navigator.of(dialogContext).pop(),
+        onConfirm:(value)=>Navigator.of(dialogContext).pop(value.trim()),
       ),
     );
+  }
+
+  Widget _inlineTextRequestCard(){
+    final completer=_inlineRequestCompleter;
+    if(completer==null)return const SizedBox.shrink();
+    return Card(
+      color:const Color(0xFF1E293B),
+      margin:const EdgeInsets.only(bottom:8),
+      child:Padding(
+        padding:const EdgeInsets.all(12),
+        child:Column(
+          crossAxisAlignment:CrossAxisAlignment.stretch,
+          children:[
+            Text(_inlineRequestTitle??'',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13)),
+            const SizedBox(height:8),
+            TextFormField(
+              key:const ValueKey('visual_builder_request_text_field'),
+              initialValue:_inlineRequestInitialValue,
+              autofocus:true,
+              onChanged:(value)=>_inlineRequestValue=value,
+              style:const TextStyle(color:Colors.white),
+              decoration:InputDecoration(labelText:_inlineRequestLabel,hintText:_inlineRequestHint,labelStyle:const TextStyle(color:Colors.white70)),
+            ),
+            const SizedBox(height:8),
+            Wrap(
+              alignment:WrapAlignment.end,
+              spacing:8,
+              runSpacing:4,
+              children:[
+                TextButton(onPressed:()=>_finishInlineTextRequest(null),child:const Text('إلغاء')),
+                FilledButton(
+                  key:const ValueKey('visual_builder_request_text_confirm'),
+                  onPressed:()=>_finishInlineTextRequest(_inlineRequestValue.trim()),
+                  child:Text(_inlineRequestConfirmLabel??'تأكيد'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _finishInlineTextRequest(String? value){
+    final completer=_inlineRequestCompleter;
+    setState((){
+      _inlineRequestTitle=null;
+      _inlineRequestLabel=null;
+      _inlineRequestHint=null;
+      _inlineRequestConfirmLabel=null;
+      _inlineRequestInitialValue='';
+      _inlineRequestValue='';
+      _inlineRequestCompleter=null;
+    });
+    if(completer!=null&&!completer.isCompleted)completer.complete(value);
   }
 
   Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_snapshot();_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
@@ -451,7 +524,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   Future<void> _chooseNestedChild(int parentId) async {
     final kind=await showModalBottomSheet<String>(
-      context:context,
+      context:_designerPanelContext??context,
       backgroundColor:panel,
       builder:(sheetContext)=>SafeArea(
         child:Wrap(children:[
@@ -522,7 +595,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       'Create a product shop with a cart button',
     ];
     final prompt=await showModalBottomSheet<String>(
-      context:context,isScrollControlled:true,backgroundColor:panel,
+      context:_designerPanelContext??context,isScrollControlled:true,backgroundColor:panel,
       shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
       builder:(sheetContext)=>StatefulBuilder(builder:(sheetContext,refresh)=>SafeArea(
         child:Padding(
@@ -594,7 +667,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String get fileName=>const ['lib/main.dart','index.html','src/App.jsx','src/App.vue','Sources/VisualApp/VisualScreen.swift','app/src/main/java/com/example/visualapp/VisualScreen.kt'][target.clamp(0,5).toInt()];
   String _hex(int c)=>'#'+(c&0xFFFFFF).toRadixString(16).padLeft(6,'0');
   String _esc(String s)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
-  String _dEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll("'", "\\'").replaceAll(r'$', r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n');
+  String _dEsc(String s){
+    // Convert user-entered escape sequences to their intended control characters,
+    // then escape the result for a Dart single-quoted string.
+    final normalized=s.replaceAll(r'\n','\n').replaceAll(r'\r','\r').replaceAll(r'\t','\t');
+    return normalized.replaceAll('\\','\\\\').replaceAll("'", "\\'").replaceAll(r'$', r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n');
+  }
   String _swiftEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
   String _kotlinEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
 
@@ -1751,7 +1829,7 @@ class MainActivity : ComponentActivity() {
     final issues=_designIssues();
     if(!mounted)return;
     await showDialog<void>(
-      context:context,
+      context:_designerPanelContext??context,
       builder:(dialogContext)=>AlertDialog(
         title:Row(children:[
           Icon(issues.isEmpty?Icons.verified_rounded:Icons.rule_rounded,color:issues.isEmpty?Colors.green:Colors.orange),
@@ -1825,7 +1903,8 @@ class MainActivity : ComponentActivity() {
     try {
       final source=_generate();
       await showDialog<void>(
-        context:context,
+        context:_designerPanelContext??context,
+        useRootNavigator:false,
         builder:(dialogContext)=>Directionality(
           textDirection:TextDirection.ltr,
           child:AlertDialog(
@@ -1837,8 +1916,8 @@ class MainActivity : ComponentActivity() {
               child:SelectableText(source,style:const TextStyle(color:Color(0xFFE2E8F0),fontFamily:'monospace',fontSize:11)),
             ),
             actions:[
+              TextButton(onPressed:()=>Clipboard.setData(ClipboardData(text:source)),child:const Text('نسخ الكود')),
               TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق')),
-              FilledButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:source)),icon:const Icon(Icons.copy,size:16),label:const Text('نسخ الكود')),
             ],
           ),
         ),
@@ -1856,7 +1935,7 @@ class MainActivity : ComponentActivity() {
       if(mounted&&name!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));
       return;
     }
-    final type=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,value),child:Text(value))]));
+    final type=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(value),child:Text(value))]));
     if(!mounted||type==null)return;
     final initial=type=='String'?'أحمد':type=='int'?'0':'false';
     final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
@@ -1920,23 +1999,45 @@ class MainActivity : ComponentActivity() {
     _commitVisualBlock(pageId:activePageId,nodeId:node.id,eventName:_activeEventName,block:{'id':'variable-${node.id}-${DateTime.now().microsecondsSinceEpoch}','type':'setVariable','inputs':{'name':variable.name,'expression':expression.trim(),'state':true}});
   }
   Future<void> _showVariablesManager() async {
-    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:bg,useSafeArea:true,builder:(sheetContext)=>StatefulBuilder(builder:(context,refresh)=>SizedBox(
-      height:MediaQuery.sizeOf(context).height*.68,
-      child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Row(children:[const Expanded(child:Text('المتغيرات والحالة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:16))),IconButton(onPressed:()=>Navigator.pop(sheetContext),icon:const Icon(Icons.close,color:Colors.white70))]),
-        const Text('String · int · bool — الحالة تُولد داخل StatefulWidget.',style:TextStyle(color:Colors.white54,fontSize:11)),
-        Align(alignment:AlignmentDirectional.centerEnd,child:FilledButton.icon(onPressed:()async{await _createVariable();refresh((){});},icon:const Icon(Icons.add),label:const Text('متغير جديد'))),
-        Expanded(child:variables.isEmpty?const Center(child:Text('لا توجد متغيرات بعد.',style:TextStyle(color:Colors.white54))):ListView.builder(itemCount:variables.length,itemBuilder:(context,index){
-          final variable=variables[index];
-          return ListTile(dense:true,title:Text(variable.name,style:const TextStyle(color:Colors.white)),subtitle:Text('${variable.type} = ${variable.value}',style:const TextStyle(color:Colors.white60)),leading:Icon(variable.type=='bool'?Icons.toggle_on:variable.type=='int'?Icons.numbers:Icons.text_fields,color:cyan),trailing:Wrap(children:[
-            IconButton(tooltip:'إضافة حدث',onPressed:()=>_appendVariableAction(variable),icon:const Icon(Icons.bolt,color:cyan)),
-            IconButton(tooltip:'تعديل',onPressed:()async{await _editVariable(variable);refresh((){});},icon:const Icon(Icons.edit,color:Colors.white70)),
-            IconButton(tooltip:'حذف',onPressed:(){_deleteVariable(variable);refresh((){});},icon:const Icon(Icons.delete,color:Colors.redAccent)),
-          ]));
-        })),
-      ])),
-    )));
+    await _showMobileDesignerPanel('المتغيرات والحالة',_variablesManagerPanel);
   }
+
+  Widget _variablesManagerPanel()=>Column(
+    crossAxisAlignment:CrossAxisAlignment.stretch,
+    children:[
+      const Text('String · int · bool — الحالة تُولد داخل StatefulWidget.',style:TextStyle(color:Colors.white54,fontSize:11)),
+      Align(
+        alignment:AlignmentDirectional.centerEnd,
+        child:FilledButton.icon(
+          onPressed:_createVariable,
+          icon:const Icon(Icons.add),
+          label:const Text('متغير جديد'),
+        ),
+      ),
+      Expanded(
+        child:variables.isEmpty
+          ?const Center(child:Text('لا توجد متغيرات بعد.',style:TextStyle(color:Colors.white54)))
+          :ListView.builder(
+            itemCount:variables.length,
+            itemBuilder:(context,index){
+              final variable=variables[index];
+              return ListTile(
+                dense:true,
+                title:Text(variable.name,style:const TextStyle(color:Colors.white)),
+                subtitle:Text('\${variable.type} = \${variable.value}',style:const TextStyle(color:Colors.white60)),
+                leading:Icon(variable.type=='bool'?Icons.toggle_on:variable.type=='int'?Icons.numbers:Icons.text_fields,color:cyan),
+                trailing:Wrap(children:[
+                  IconButton(tooltip:'إضافة حدث',onPressed:()=>_appendVariableAction(variable),icon:const Icon(Icons.bolt,color:cyan)),
+                  IconButton(tooltip:'تعديل',onPressed:()=>_editVariable(variable),icon:const Icon(Icons.edit,color:Colors.white70)),
+                  IconButton(tooltip:'حذف',onPressed:()=>_deleteVariable(variable),icon:const Icon(Icons.delete,color:Colors.redAccent)),
+                ]),
+              );
+            },
+          ),
+      ),
+    ],
+  );
+
   void _insertReadyTemplate(String key){
     final templates=<String,(String,List<(String,String)>)>{
       'login':('نموذج تسجيل دخول',<(String,String)>[('heading','تسجيل الدخول'),('input','البريد الإلكتروني'),('input','كلمة المرور'),('button','دخول')]),
@@ -1986,7 +2087,7 @@ class MainActivity : ComponentActivity() {
     };
     String query='';
     final chosen=await showDialog<String>(
-      context:context,
+      context:_designerPanelContext??context,
       builder:(dialogContext)=>StatefulBuilder(
         builder:(context,refresh)=>AlertDialog(
           backgroundColor:panel,
@@ -2341,7 +2442,7 @@ class MainActivity : ComponentActivity() {
     setState((){selectedId=n.id;selectedIds.clear();});
     if(MediaQuery.sizeOf(context).height<430){
       showModalBottomSheet<void>(
-        context:context,
+        context:_designerPanelContext??context,
         isScrollControlled:true,
         backgroundColor:bg,
         builder:(_)=>SizedBox(
@@ -2588,7 +2689,7 @@ class MainActivity : ComponentActivity() {
     final binding=TextEditingController(text:'user.name');
     var errorStatus=500;
     try {
-      await showDialog<void>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,refresh)=>AlertDialog(
+      await showDialog<void>(context:_designerPanelContext??context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,refresh)=>AlertDialog(
         backgroundColor:panel,
         title:const Text('محاكي API وربط البيانات',style:TextStyle(color:Colors.white)),
         content:SizedBox(width:520,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -2737,8 +2838,13 @@ class MainActivity : ComponentActivity() {
         case 'image':final source=_variableValue(null,n.text);final isDataImage=source.startsWith('data:image/');final boundRemote=n.text.contains('{{')&&source.startsWith('http');content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:isDataImage?Image.memory(base64Decode(source.substring(source.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):boundRemote?const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35))):Image.network(source,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
         case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
-        case 'input':content=IgnorePointer(child:TextField(enabled:false,decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:8),hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius)))));break;
-        case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
+        case 'input':content=TextField(
+           enabled:true,
+           onTap:()=>_selectNode(n),
+           onChanged:(value)=>_previewTextOverrides[n.id]=value,
+           decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:8),hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))),
+         );break;
+case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         case 'divider':content=const Divider();break;
         default:content=SizedBox(height:n.height>0?n.height:18);
       }
@@ -2835,7 +2941,7 @@ class MainActivity : ComponentActivity() {
         PopupMenuItem(value:'app_dashboard',child:Text('تطبيق إدارة · 3 شاشات')),
       ]),
       DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:10),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Compose'))],onChanged:(value)=>setState(()=>target=value??target)),
-      PopupMenuButton<String>(tooltip:'أدوات المصمم',icon:const Icon(Icons.more_horiz,color:cyan,size:18),onSelected:_handleCanvasMenuAction,itemBuilder:(_)=>const [
+      if(widget.embedded)PopupMenuButton<String>(tooltip:'أدوات المصمم',icon:const Icon(Icons.more_horiz,color:cyan,size:18),onSelected:_handleCanvasMenuAction,itemBuilder:(_)=>const [
         PopupMenuItem(value:'rename',child:Text('إعادة تسمية الشاشة')),
         PopupMenuItem(value:'deletePage',child:Text('حذف الشاشة الحالية')),
         PopupMenuDivider(),
@@ -2923,10 +3029,10 @@ class MainActivity : ComponentActivity() {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حجم الصورة أكبر من 3 ميغابايت. اختر صورة أصغر لتجنب استهلاك الذاكرة.')));
       return;
     }
-    final convert=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final convert=await showDialog<bool>(context:_designerPanelContext??context,builder:(ctx)=>AlertDialog(
       title:const Text('استيراد صورة واستخراج النصوص'),
       content:const Text('يمكنك حفظ الصورة كعنصر مرئي، أو تشغيل Tesseract OCR محلياً لاستخراج النصوص العربية وتحويل كل سطر إلى عنصر نصي قابل للتحرير.'),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إضافة كصورة')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('استخراج النصوص OCR'))],
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),OutlinedButton(onPressed:()=>Navigator.of(ctx).pop(false),child:const Text('إضافة كصورة')),FilledButton(onPressed:()=>Navigator.of(ctx).pop(true),child:const Text('استخراج النصوص OCR'))],
     ));
     if(!mounted||convert==null)return;
     if(convert){await _extractTextWithOcr(bytes);return;}
@@ -3261,7 +3367,7 @@ class MainActivity : ComponentActivity() {
       initialValue: '',
       label: 'اسم المكوّن',
       hint: 'بطاقة المنتج أو الشريط العلوي',
-      confirmLabel: 'حفظ JSON',
+      confirmLabel: 'حفظ',
     );
     if (!mounted || name == null || name.trim().isEmpty) return;
     try {
@@ -3312,6 +3418,7 @@ class MainActivity : ComponentActivity() {
       }
       final choice = await showDialog<int>(
         context: context,
+        useRootNavigator: false,
         builder: (dialogContext) => SimpleDialog(
           title: const Text('مكتبة المكونات المخصصة'),
           children: [
@@ -3469,7 +3576,7 @@ class MainActivity : ComponentActivity() {
   }
 
   Future<void> _openSketchImporter() async {
-    final result=await showDialog<List<List<Offset>>>(context:context,builder:(dialogContext){
+    final result=await showDialog<List<List<Offset>>>(context:_designerPanelContext??context,builder:(dialogContext){
       final strokes=<List<Offset>>[];
       var current=<Offset>[];
       return StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
@@ -3515,30 +3622,52 @@ class MainActivity : ComponentActivity() {
   Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
   Future<void> _showMobileDesignerPanel(String title, Widget Function() buildChild) async {
     final screenHeight=MediaQuery.sizeOf(context).height;
+    final previousPanelContext=_designerPanelContext;
+    final previousPanelRevision=_mobilePanelRevision;
+    final wasPanelOpen=_mobileDesignerPanelOpen;
     final panelRevision=ValueNotifier<int>(0);
     _mobilePanelRevision=panelRevision;
     if(mounted)setState(()=>_mobileDesignerPanelOpen=true);
     try{
       await showModalBottomSheet<void>(
-        context:context,
+        context:_designerPanelContext??context,
         isScrollControlled:true,
+        useRootNavigator:false,
         backgroundColor:bg,
         useSafeArea:true,
         barrierColor:Colors.black54,
-        builder:(sheetContext)=>ValueListenableBuilder<int>(
+        builder:(sheetContext){
+          _designerPanelContext=sheetContext;
+          return ValueListenableBuilder<int>(
           valueListenable:panelRevision,
           builder:(context,revision,_)=>SizedBox(
-            height:(screenHeight*(title.contains('الأحداث') ? .97 : .86)).clamp(300.0,(screenHeight-12).clamp(300.0,screenHeight)),
+            height:(screenHeight-8).clamp(300.0,screenHeight),
             child:DraggableScrollableSheet(
               expand:false,
-              initialChildSize:title.contains('الأحداث') ? .97 : .86,
-              minChildSize:.48,
+              initialChildSize:.97,
+              minChildSize:.55,
               maxChildSize:.99,
               builder:(sheetContext,scrollController)=>Padding(
                 padding:const EdgeInsets.fromLTRB(10,8,10,10),
                 child:Column(children:[
                   Row(children:[
                     Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800))),
+                    PopupMenuButton<String>(
+                      tooltip:'أدوات المصمم',
+                      icon:const Icon(Icons.more_horiz,color:cyan),
+                      onSelected:_handleCanvasMenuAction,
+                      itemBuilder:(_)=>const [
+                        PopupMenuItem(value:'rename',child:Text('إعادة تسمية الشاشة')),
+                        PopupMenuItem(value:'deletePage',child:Text('حذف الشاشة الحالية')),
+                        PopupMenuDivider(),
+                        PopupMenuItem(value:'saveWidget',child:Text('حفظ كمكوّن قابل لإعادة الاستخدام')),
+                        PopupMenuItem(value:'loadWidget',child:Text('إدراج مكوّن محفوظ')),
+                        PopupMenuItem(value:'saveDesign',child:Text('حفظ التصميم')),
+                        PopupMenuItem(value:'restoreDesign',child:Text('استعادة التصميم')),
+                        PopupMenuItem(value:'export',child:Text('معاينة الكود')),
+                      ],
+                    ),
+                    IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),
                     IconButton(
                       tooltip:'إغلاق اللوحة',
                       onPressed:()=>Navigator.of(sheetContext).pop(),
@@ -3546,18 +3675,33 @@ class MainActivity : ComponentActivity() {
                     ),
                   ]),
                   const Divider(color:Colors.white12,height:1),
-                  const SizedBox(height:8),
+                  SizedBox(
+                    height:42,
+                    child:ListView(scrollDirection:Axis.horizontal,children:[
+                      IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),
+                      IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),
+                      IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
+                      IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
+                      IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
+                      IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
+                    ]),
+                  ),
+                  const SizedBox(height:5),
+                  if(_inlineRequestCompleter!=null)_inlineTextRequestCard(),
                   Expanded(child:PrimaryScrollController(controller:scrollController,child:buildChild())),
                 ]),
               ),
             ),
           ),
-        ),
+          );
+        },
       );
     }finally{
-      if(identical(_mobilePanelRevision,panelRevision))_mobilePanelRevision=null;
+      if(_inlineRequestCompleter!=null)_finishInlineTextRequest(null);
+      _designerPanelContext=previousPanelContext;
+      _mobilePanelRevision=previousPanelRevision;
       panelRevision.dispose();
-      if(mounted)setState(()=>_mobileDesignerPanelOpen=false);
+      if(mounted)setState(()=>_mobileDesignerPanelOpen=wasPanelOpen);
     }
   }
 
@@ -3761,9 +3905,9 @@ class MainActivity : ComponentActivity() {
       if(!mounted||message==null)return;
       block['inputs']={'title':title,'message':message};
     }else if(type=='navigate'){
-      final pageId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+      final pageId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
         title:const Text('انتقال إلى شاشة'),
-        children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList(),
+        children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(page.id),child:Text(page.title))).toList(),
       ));
       if(!mounted||pageId==null)return;
       block['inputs']={'screenId':pageId};
@@ -3774,13 +3918,13 @@ class MainActivity : ComponentActivity() {
       if(!mounted||expression==null)return;
       block['inputs']={'name':name,'expression':expression,'state':variables.any((item)=>item.name==name)};
     }else if(type=='ifElse'){
-      final conditionType=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      final conditionType=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
         title:const Text('نوع الشرط'),
         children:[
-          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'compare'),child:const Text('مقارنة قيمتين')),
-          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'logical'),child:const Text('شرط منطقي AND / OR')),
-          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'literal'),child:const Text('شرط مباشر true / false')),
-          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'expression'),child:const Text('تعبير منطقي مباشر')),
+          SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('compare'),child:const Text('مقارنة قيمتين')),
+          SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('logical'),child:const Text('شرط منطقي AND / OR')),
+          SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('literal'),child:const Text('شرط مباشر true / false')),
+          SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('expression'),child:const Text('تعبير منطقي مباشر')),
         ],
       ));
       if(!mounted||conditionType==null)return;
@@ -3788,9 +3932,9 @@ class MainActivity : ComponentActivity() {
       if(conditionType=='compare'){
         final left=await _requestText(title:'القيمة الأولى',initialValue:'counter',label:'تعبير Dart',confirmLabel:'التالي');
         if(!mounted||left==null||left.isEmpty)return;
-        final operator=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        final operator=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
           title:const Text('عامل المقارنة'),
-          children:[for(final op in const ['==','!=','>','<','>=','<='])SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,op),child:Text(op))],
+          children:[for(final op in const ['==','!=','>','<','>=','<='])SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(op),child:Text(op))],
         ));
         if(!mounted||operator==null)return;
         final right=await _requestText(title:'القيمة الثانية',initialValue:'0',label:'تعبير Dart',confirmLabel:'إضافة الشرط');
@@ -3799,18 +3943,18 @@ class MainActivity : ComponentActivity() {
       }else if(conditionType=='logical'){
         final left=await _requestText(title:'الشرط الأول',initialValue:'isLoggedIn',label:'تعبير Dart منطقي',confirmLabel:'التالي');
         if(!mounted||left==null||left.isEmpty)return;
-        final operator=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        final operator=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
           title:const Text('العامل المنطقي'),
-          children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'&&'),child:const Text('AND · &&')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'||'),child:const Text('OR · ||'))],
+          children:[SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('&&'),child:const Text('AND · &&')),SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('||'),child:const Text('OR · ||'))],
         ));
         if(!mounted||operator==null)return;
         final right=await _requestText(title:'الشرط الثاني',initialValue:'hasPermission',label:'تعبير Dart منطقي',confirmLabel:'إضافة الشرط');
         if(!mounted||right==null||right.isEmpty)return;
         condition={'id':'${block['id']}-condition','type':'logical','inputs':{'left':left,'operator':operator,'right':right}};
       }else if(conditionType=='literal'){
-        final value=await showDialog<bool>(context:context,builder:(ctx)=>SimpleDialog(
+        final value=await showDialog<bool>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
           title:const Text('قيمة الشرط'),
-          children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,true),child:const Text('صحيح · true')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,false),child:const Text('خطأ · false'))],
+          children:[SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(true),child:const Text('صحيح · true')),SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(false),child:const Text('خطأ · false'))],
         ));
         if(!mounted||value==null)return;
         condition={'id':'${block['id']}-condition','type':'literal','inputs':{'value':value}};
@@ -3857,10 +4001,10 @@ class MainActivity : ComponentActivity() {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أنشئ نقطة اتصال وهمية أولاً من أداة API أعلى المصمم.')));
         return;
       }
-      final endpointId=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      final endpointId=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
         title:const Text('اختر Mock Endpoint'),
         children:_mockEndpoints.map((endpoint)=>SimpleDialogOption(
-          onPressed:()=>Navigator.pop(ctx,endpoint.id),
+          onPressed:()=>Navigator.of(ctx).pop(endpoint.id),
           child:Text(endpoint.name+' · '+endpoint.method+' '+endpoint.path),
         )).toList(),
       ));
@@ -3870,11 +4014,11 @@ class MainActivity : ComponentActivity() {
       if(!mounted||resultVariable==null||resultVariable.trim().isEmpty)return;
       final errorVariable=await _requestText(title:'متغير الخطأ',initialValue:'apiError',label:'اسم متغير رسالة الخطأ',confirmLabel:'إضافة');
       if(!mounted||errorVariable==null||errorVariable.trim().isEmpty)return;
-      final state=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      final state=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
         title:const Text('حالة الاستجابة في المعاينة'),
         children:[
-          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'success'),child:const Text('Success 200')),
-          SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'error'),child:const Text('Error')),
+          SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('success'),child:const Text('Success 200')),
+          SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('error'),child:const Text('Error')),
         ],
       ));
       if(!mounted||state==null)return;
@@ -3901,9 +4045,9 @@ class MainActivity : ComponentActivity() {
     }else if(type=='httpRequest'){
       final url=await _requestText(title:'طلب HTTP',initialValue:'https://example.com/api',label:'رابط API',confirmLabel:'التالي');
       if(!mounted||url==null||url.isEmpty)return;
-      final method=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      final method=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
         title:const Text('طريقة الطلب'),
-        children:[for(final item in const ['GET','POST','PUT','DELETE'])SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item),child:Text(item))],
+        children:[for(final item in const ['GET','POST','PUT','DELETE'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(item),child:Text(item))],
       ));
       if(!mounted||method==null)return;
       String body='';
@@ -3916,9 +4060,9 @@ class MainActivity : ComponentActivity() {
     }else if(type=='setText'||type=='setColor'){
       final targets=_walkNodes(nodes).toList();
       if(targets.isEmpty)return;
-      final targetId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+      final targetId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
         title:const Text('اختر العنصر المستهدف'),
-        children:targets.map((target)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,target.id),child:Text(target.text.isEmpty?target.kind:target.text))).toList(),
+        children:targets.map((target)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(target.id),child:Text(target.text.isEmpty?target.kind:target.text))).toList(),
       ));
       if(!mounted||targetId==null)return;
       if(type=='setText'){
@@ -3926,9 +4070,9 @@ class MainActivity : ComponentActivity() {
         if(!mounted||value==null)return;
         block['inputs']={'targetNodeId':targetId,'text':value};
       }else{
-        final property=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        final property=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
           title:const Text('نوع اللون'),
-          children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'background'),child:const Text('لون الخلفية')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'text'),child:const Text('لون النص'))],
+          children:[SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('background'),child:const Text('لون الخلفية')),SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('text'),child:const Text('لون النص'))],
         ));
         if(!mounted||property==null)return;
         final color=await _requestText(title:'تغيير اللون',initialValue:'#2563EB',label:'HEX مثل #2563EB',confirmLabel:'إضافة');
@@ -3944,9 +4088,9 @@ class MainActivity : ComponentActivity() {
       if(!mounted||variable==null||variable.isEmpty)return;
       block['inputs']={'variable':variable};
     }else if(type=='pickImage'){
-      final source=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      final source=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
         title:const Text('مصدر الصورة'),
-        children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'camera'),child:const Text('الكاميرا')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'gallery'),child:const Text('المعرض'))],
+        children:[SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('camera'),child:const Text('الكاميرا')),SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('gallery'),child:const Text('المعرض'))],
       ));
       if(!mounted||source==null)return;
       final variable=await _requestText(title:'مسار الصورة',initialValue:'selectedImagePath',label:'اسم متغير مسار الصورة',confirmLabel:'إضافة');
@@ -3976,15 +4120,15 @@ class MainActivity : ComponentActivity() {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أضف حقلي إدخال للبريد وكلمة المرور أولاً.')));
         return;
       }
-      final emailNodeId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+      final emailNodeId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
         title:const Text('اختر حقل البريد الإلكتروني'),
-        children:inputNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList(),
+        children:inputNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList(),
       ));
       if(!mounted||emailNodeId==null)return;
       final passwordNodes=inputNodes.where((item)=>item.id!=emailNodeId).toList();
-      final passwordNodeId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+      final passwordNodeId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
         title:const Text('اختر حقل كلمة المرور'),
-        children:passwordNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList(),
+        children:passwordNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList(),
       ));
       if(!mounted||passwordNodeId==null)return;
       block['inputs']={'emailNodeId':emailNodeId,'passwordNodeId':passwordNodeId};
@@ -4119,7 +4263,7 @@ class MainActivity : ComponentActivity() {
         inputs['count']=count;
         break;
       case 'navigate':
-        final pageId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('انتقال إلى شاشة'),children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,page.id),child:Text(page.title))).toList()));
+        final pageId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('انتقال إلى شاشة'),children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(page.id),child:Text(page.title))).toList()));
         if(!mounted||pageId==null)return;
         inputs['screenId']=pageId;
         break;
@@ -4127,7 +4271,7 @@ class MainActivity : ComponentActivity() {
       case 'setColor':
         final targets=_walkNodes(nodes).toList();
         if(targets.isEmpty)return;
-        final targetId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('اختر العنصر المستهدف'),children:targets.map((target)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,target.id),child:Text(target.text.isEmpty?target.kind:target.text))).toList()));
+        final targetId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('اختر العنصر المستهدف'),children:targets.map((target)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(target.id),child:Text(target.text.isEmpty?target.kind:target.text))).toList()));
         if(!mounted||targetId==null)return;
         inputs['targetNodeId']=targetId;
         if(type=='setText'){
@@ -4135,7 +4279,7 @@ class MainActivity : ComponentActivity() {
           if(!mounted||value==null)return;
           inputs['text']=value;
         }else{
-          final property=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('نوع اللون'),children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'background'),child:const Text('لون الخلفية')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'text'),child:const Text('لون النص'))]));
+          final property=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('نوع اللون'),children:[SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('background'),child:const Text('لون الخلفية')),SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('text'),child:const Text('لون النص'))]));
           if(!mounted||property==null)return;
           final color=await ask('تعديل اللون','HEX مثل #2563EB','color',fallback:'#2563EB');
           if(!mounted||color==null)return;
@@ -4145,10 +4289,10 @@ class MainActivity : ComponentActivity() {
       case 'firebaseSignIn':
         final inputNodes=_walkNodes(nodes).where((item)=>item.kind=='input').toList();
         if(inputNodes.length<2){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أضف حقلي إدخال للبريد وكلمة المرور أولاً.')));return;}
-        final emailNodeId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('اختر حقل البريد الإلكتروني'),children:inputNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList()));
+        final emailNodeId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('اختر حقل البريد الإلكتروني'),children:inputNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList()));
         if(!mounted||emailNodeId==null)return;
         final passwordNodes=inputNodes.where((item)=>item.id!=emailNodeId).toList();
-        final passwordNodeId=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('اختر حقل كلمة المرور'),children:passwordNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList()));
+        final passwordNodeId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('اختر حقل كلمة المرور'),children:passwordNodes.map((item)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(item.id),child:Text(item.text.isEmpty?'حقل ${item.id}':item.text))).toList()));
         if(!mounted||passwordNodeId==null)return;
         inputs['emailNodeId']=emailNodeId;inputs['passwordNodeId']=passwordNodeId;
         break;
@@ -4196,16 +4340,16 @@ class MainActivity : ComponentActivity() {
       case 'await':
         if(inputs.containsKey('endpointId')){
           if(_mockEndpoints.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا توجد نقاط اتصال وهمية محفوظة.')));return;}
-          final endpointId=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+          final endpointId=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
             title:const Text('اختيار Mock Endpoint'),
-            children:_mockEndpoints.map((endpoint)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,endpoint.id),child:Text(endpoint.name+' · '+endpoint.path))).toList(),
+            children:_mockEndpoints.map((endpoint)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(endpoint.id),child:Text(endpoint.name+' · '+endpoint.path))).toList(),
           ));
           if(!mounted||endpointId==null)return;
           final endpoint=_mockEndpoints.firstWhere((item)=>item.id==endpointId);
           inputs['endpointId']=endpointId;inputs['endpointName']=endpoint.name;
-          final state=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+          final state=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
             title:const Text('حالة الاستجابة'),
-            children:[SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'success'),child:const Text('Success 200')),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'error'),child:const Text('Error'))],
+            children:[SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('success'),child:const Text('Success 200')),SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('error'),child:const Text('Error'))],
           ));
           if(!mounted||state==null)return;
           inputs['mockState']=state;
@@ -4221,9 +4365,9 @@ class MainActivity : ComponentActivity() {
       case 'httpRequest':
         final url=await ask('تعديل طلب HTTP','رابط API','url',fallback:'https://example.com/api');
         if(!mounted||url==null||url.isEmpty)return;
-        final method=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+        final method=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
           title:const Text('طريقة الطلب'),
-          children:[for(final item in const ['GET','POST','PUT','DELETE'])SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,item),child:Text(item))],
+          children:[for(final item in const ['GET','POST','PUT','DELETE'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(item),child:Text(item))],
         ));
         if(!mounted||method==null)return;
         inputs['url']=url;inputs['method']=method;
@@ -4431,11 +4575,12 @@ class MainActivity : ComponentActivity() {
       'continue':'تخطي التكرار Continue',
     };
     final selected=await showDialog<String>(
-      context:context,
+      context:_designerPanelContext??context,
+      useRootNavigator:false,
       builder:(ctx)=>SimpleDialog(
         title:const Text('اختر إجراءً متداخلاً'),
         children:actions.entries.map((entry)=>SimpleDialogOption(
-          onPressed:()=>Navigator.pop(ctx,entry.key),
+          onPressed:()=>Navigator.of(ctx).pop(entry.key),
           child:Text(entry.value),
         )).toList(),
       ),
@@ -5291,7 +5436,7 @@ class MainActivity : ComponentActivity() {
       const SizedBox(width:5),
       Expanded(child:_mobileAction(Icons.build_rounded,'بناء APK',()=>_export(onComplete:widget.onBuild))),
       const SizedBox(width:5),
-      Expanded(child:_mobileAction(Icons.ios_share_rounded,'تصدير',_export,key:const ValueKey('visual_builder_export_action'))),
+      if(widget.embedded)Expanded(child:_mobileAction(Icons.ios_share_rounded,'تصدير',_export,key:const ValueKey('visual_builder_export_action'))),
     ]),
   );
 
@@ -5416,7 +5561,7 @@ class MainActivity : ComponentActivity() {
                     Expanded(flex:25,child:Column(children:[
                       Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_properties'),child:_mobileDesignerPanelOpen?const SizedBox.shrink():_properties())),
                       const SizedBox(height:7),
-                      Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_events'),child:selected==null?_panel(const Center(child:Text('حدد عنصراً لعرض الأحداث'))):_panel(_eventEditor(selected!)))),
+                      Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_events'),child:_mobileDesignerPanelOpen?const SizedBox.shrink():selected==null?_panel(const Center(child:Text('حدد عنصراً لعرض الأحداث'))):_panel(_eventEditor(selected!)))),
                     ])),
                   ])
                 :medium
@@ -5460,9 +5605,34 @@ class MainActivity : ComponentActivity() {
           foregroundColor:Colors.white,
           title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
           actions:[
-            IconButton(tooltip:'اسم الشاشة',onPressed:_rename,icon:const Icon(Icons.edit)),
-            IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),
-            IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,icon:const Icon(Icons.restore_rounded,color:cyan)),
+            if(!_mobileDesignerPanelOpen)PopupMenuButton<String>(
+              tooltip:'أدوات المصمم',
+              icon:const Icon(Icons.more_horiz,color:cyan),
+              onSelected:_handleCanvasMenuAction,
+              itemBuilder:(_)=>const [
+                PopupMenuItem(value:'rename',child:Text('إعادة تسمية الشاشة')),
+                PopupMenuItem(value:'deletePage',child:Text('حذف الشاشة الحالية')),
+                PopupMenuItem(value:'duplicate',child:Text('تكرار العنصر المحدد')),
+                PopupMenuItem(value:'importImage',child:Text('استيراد صورة / لقطة شاشة')),
+                PopupMenuItem(value:'sketch',child:Text('تحويل الرسم إلى عناصر')),
+                PopupMenuDivider(),
+                PopupMenuItem(value:'saveWidget',child:Text('حفظ كمكوّن قابل لإعادة الاستخدام')),
+                PopupMenuItem(value:'loadWidget',child:Text('إدراج مكوّن محفوظ')),
+                PopupMenuItem(value:'saveDesign',child:Text('حفظ التصميم')),
+                PopupMenuItem(value:'restoreDesign',child:Text('استعادة التصميم')),
+                PopupMenuItem(value:'designReport',child:Text('فحص التصميم قبل التصدير')),
+                PopupMenuItem(value:'export',child:Text('معاينة الكود')),
+              ],
+            ),
+            if(!_mobileDesignerPanelOpen)TextButton(
+              key:const ValueKey('visual_builder_export_action'),
+              onPressed:_export,
+              style:TextButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:5),minimumSize:const Size(0,32),visualDensity:VisualDensity.compact),
+              child:const Text('تصدير',style:TextStyle(fontSize:11)),
+            ),
+            IconButton(tooltip:'اسم الشاشة',onPressed:_rename,visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36),icon:const Icon(Icons.edit)),
+            IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36),icon:const Icon(Icons.save_outlined,color:cyan)),
+            IconButton(tooltip:'استعادة التصميم المحفوظ',onPressed:_loadDesign,visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36),icon:const Icon(Icons.restore_rounded,color:cyan)),
           ],
         ),
         body:_workspaceLayout(context,includeModeSwitcher:true),
