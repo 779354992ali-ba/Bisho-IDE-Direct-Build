@@ -6,6 +6,37 @@ import 'dart:convert';
 class VisualBuilderVariableCleanup {
   const VisualBuilderVariableCleanup._();
 
+  static final Object _removed = Object();
+
+  static Object? _cleanNestedValue(Object? value, String variableName) {
+    if (value is List) {
+      return value
+          .map((item) => _cleanNestedValue(item, variableName))
+          .where((item) => !identical(item, _removed))
+          .toList();
+    }
+    if (value is Map) {
+      final map = Map<String, dynamic>.from(value);
+      final type = map['type']?.toString();
+      final inputs = map['inputs'];
+      if ((type == 'setVariable' || type == 'getVariable') &&
+          inputs is Map &&
+          inputs['name']?.toString() == variableName) {
+        return _removed;
+      }
+      for (final key in map.keys.toList()) {
+        final cleaned = _cleanNestedValue(map[key], variableName);
+        if (identical(cleaned, _removed)) {
+          map.remove(key);
+        } else {
+          map[key] = cleaned;
+        }
+      }
+      return map;
+    }
+    return value;
+  }
+
   static List<Map<String, dynamic>> removeActions(
     List<dynamic> source,
     String variableName,
@@ -26,7 +57,10 @@ class VisualBuilderVariableCleanup {
         continue;
       }
 
-      block['inputs'] = inputs;
+      final cleanedInputs = _cleanNestedValue(inputs, variableName);
+      block['inputs'] = cleanedInputs is Map
+          ? Map<String, dynamic>.from(cleanedInputs)
+          : <String, dynamic>{};
       _cleanBlockChildren(block, variableName);
       result.add(block);
     }
