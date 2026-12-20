@@ -2547,7 +2547,7 @@ class MainActivity : ComponentActivity() {
             OutlinedButton(key:const ValueKey('visual_mock_api_test_success'),onPressed:()async{
               try{
                 final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
-                final result=await VisualMockApiSimulator().execute(endpoint,succeed:true,onLoading:(value){if(mounted)setState(()=>_lastMockApiResult=value);});
+                final result=await VisualMockApiSimulator().execute(endpoint,succeed:true,onLoading:(value){if(mounted){setState(()=>_lastMockApiResult=value);refresh((){});}});
                 if(!mounted)return;
                 setState((){
                   _lastMockApiResult=result;
@@ -2560,7 +2560,7 @@ class MainActivity : ComponentActivity() {
             OutlinedButton(key:const ValueKey('visual_mock_api_test_error'),onPressed:()async{
               try{
                 final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
-                final result=await VisualMockApiSimulator().execute(endpoint,succeed:false,onLoading:(value){if(mounted)setState(()=>_lastMockApiResult=value);});
+                final result=await VisualMockApiSimulator().execute(endpoint,succeed:false,onLoading:(value){if(mounted){setState(()=>_lastMockApiResult=value);refresh((){});}});
                 if(!mounted)return;
                 setState(()=>_lastMockApiResult=result);
                 refresh((){});
