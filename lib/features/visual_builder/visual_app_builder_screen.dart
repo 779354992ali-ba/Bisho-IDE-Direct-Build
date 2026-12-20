@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/core/services/visual_builder_ast.dart';
+import 'package:bisho_ide/features/visual_builder/visual_builder_event_codec.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
@@ -2689,9 +2690,9 @@ class MainActivity : ComponentActivity() {
         final blocks=<VisualAstBlock>[];
         final rawBlocks=_visualBlocks(node,eventName);
         for(final raw in rawBlocks){
-          // Never discard a malformed block while saving. Let the typed AST
-          // parser report the exact invalid structure to the save boundary.
-          blocks.add(VisualAstBlock.fromJson(Map<String,Object?>.from(raw)));
+          // Normalize every legacy branch key before AST parsing. Invalid
+          // structures propagate to _saveDesign instead of being dropped.
+          blocks.add(VisualBuilderEventCodec.legacyBlockToAst(raw));
         }
         final source=node.events[eventName]?.trim()??'';
         if(source.isNotEmpty){
@@ -2729,7 +2730,9 @@ class MainActivity : ComponentActivity() {
       }
       final visualBlocks=event.blocks.where((block)=>!sourceBlocks.contains(block)).toList();
       if(visualBlocks.isNotEmpty){
-        events['__visualBlocks_${event.name}']=jsonEncode(visualBlocks.map((block)=>block.toJson()).toList());
+        events['__visualBlocks_${event.name}']=jsonEncode(
+          visualBlocks.map(VisualBuilderEventCodec.astBlockToLegacyJson).toList(),
+        );
       }
     }
     return {
