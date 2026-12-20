@@ -12,7 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_event_codec.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_variable_cleanup.dart';
-import 'package:bisho_ide/features/visual_builder/visual_preview_runtime.dart';
 import 'package:bisho_ide/features/visual_builder/visual_data_binding_runtime.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_component_library.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
@@ -4324,7 +4323,7 @@ class MainActivity : ComponentActivity() {
       'openUrl':'فتح رابط','pickFile':'اختيار ملف','pickImage':'اختيار صورة',
       'playAudio':'تشغيل صوت','hiveSave':'حفظ Hive','hiveRead':'قراءة Hive',
       'firebaseSignIn':'تسجيل دخول Firebase','firestoreWrite':'كتابة Firestore',
-      'firestoreRead':'قراءة Firestore','await':'انتظار Async','mockApiRequest':'محاكاة API محلية',
+      'firestoreRead':'قراءة Firestore','await':'انتظار Async',
       'ifElse':'شرط If / Else','for':'حلقة For','while':'حلقة While',
       'forEach':'حلقة ForEach','loop':'حلقة تكرار',
       'tryCatch':'معالجة Try / Catch','break':'إيقاف الحلقة Break',
