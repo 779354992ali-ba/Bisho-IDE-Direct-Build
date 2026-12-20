@@ -102,6 +102,61 @@ void main() {
     expect(result.code, contains('غير جاهز'));
   });
 
+  test('compiles ordered Else If branches before the final Else branch', () {
+    final result = compiler.compile([
+      {
+        'id': 'if-chain',
+        'type': 'ifElse',
+        'inputs': {
+          'condition': {'id': 'first', 'type': 'condition', 'inputs': {'expression': 'score >= 90'}},
+          'elseIfBranches': [
+            {
+              'condition': {'id': 'second', 'type': 'condition', 'inputs': {'expression': 'score >= 70'}},
+              'children': [{'id': 'good', 'type': 'showMessage', 'inputs': {'message': 'جيد'}}],
+            },
+            {
+              'condition': {'id': 'third', 'type': 'condition', 'inputs': {'expression': 'score >= 50'}},
+              'children': [{'id': 'pass', 'type': 'showMessage', 'inputs': {'message': 'مقبول'}}],
+            },
+          ],
+          'elseBlocks': [{'id': 'fail', 'type': 'showMessage', 'inputs': {'message': 'راسب'}}],
+        },
+        'children': [{'id': 'excellent', 'type': 'showMessage', 'inputs': {'message': 'ممتاز'}}],
+      },
+    ], validScreenIds: {});
+    expect(result.isValid, isTrue);
+    final first = result.code.indexOf('if (score >= 90)');
+    final second = result.code.indexOf('else if (score >= 70)');
+    final third = result.code.indexOf('else if (score >= 50)');
+    final last = result.code.indexOf('else {');
+    expect(first, lessThan(second));
+    expect(second, lessThan(third));
+    expect(third, lessThan(last));
+    expect(result.code, contains('جيد'));
+    expect(result.code, contains('مقبول'));
+    expect(result.code, contains('راسب'));
+  });
+
+  test('reports malformed Else If branches and empty branch conditions', () {
+    final result = compiler.compile([
+      {
+        'id': 'bad-chain',
+        'type': 'ifElse',
+        'inputs': {
+          'condition': {'id': 'first', 'type': 'condition', 'inputs': {'expression': 'ready'}},
+          'elseIfBranches': [
+            {'condition': {'id': 'empty', 'type': 'condition', 'inputs': {'expression': '  '}}},
+            'not-a-map',
+            {'condition': {'id': 'ok', 'type': 'condition', 'inputs': {'expression': 'retry'}}},
+          ],
+        },
+      },
+    ], validScreenIds: {});
+    expect(result.isValid, isFalse);
+    expect(result.diagnostics, contains('شرط فرع Else If 1 لا يمكن أن يكون فارغاً.'));
+    expect(result.diagnostics, contains('فرع Else If رقم 2 غير صالح.'));
+  });
+
   test('compiles a configurable confirmation dialog', () {
     final result = compiler.compile([
       {'id': 'dialog', 'type': 'showDialog', 'inputs': {
