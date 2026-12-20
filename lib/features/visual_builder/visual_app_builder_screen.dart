@@ -258,8 +258,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     // text entry on the root navigator so it is always above the active sheet
     // instead of rendering an inline field behind a nested variables sheet.
     return showDialog<String>(
-      context:context,
-      useRootNavigator:true,
+      // Use the active designer sheet's navigator. The sheet may be hosted
+      // below a nested navigator; pushing to the app root can place the
+      // prompt behind that sheet, leaving event and variable editors blocked.
+      context:_designerPanelContext??context,
+      useRootNavigator:false,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
         title:title,
         initialValue:initialValue,
@@ -2014,7 +2017,7 @@ class MainActivity : ComponentActivity() {
               return ListTile(
                 dense:true,
                 title:Text(variable.name,style:const TextStyle(color:Colors.white)),
-                subtitle:Text('\${variable.type} = \${variable.value}',style:const TextStyle(color:Colors.white60)),
+                subtitle:Text('${variable.type} = ${variable.value}',style:const TextStyle(color:Colors.white60)),
                 leading:Icon(variable.type=='bool'?Icons.toggle_on:variable.type=='int'?Icons.numbers:Icons.text_fields,color:cyan),
                 trailing:Wrap(children:[
                   IconButton(tooltip:'إضافة حدث',onPressed:()=>_appendVariableAction(variable),icon:const Icon(Icons.bolt,color:cyan)),
