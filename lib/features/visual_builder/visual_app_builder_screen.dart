@@ -163,6 +163,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int _mobileInspectorTab=0;
   bool _mobileInspectorExpanded=true;
   bool _mobileDesignerPanelOpen=false;
+  bool _variablesDialogOpen=false;
   ValueNotifier<int>? _mobilePanelRevision;
   BuildContext? _designerPanelContext;
   String? _inlineRequestTitle;
@@ -254,13 +255,26 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     required String confirmLabel,
     String? hint,
   }) {
-    // Event and variable editors can be stacked modal bottom sheets. Keep
-    // text entry on the root navigator so it is always above the active sheet
-    // instead of rendering an inline field behind a nested variables sheet.
+    // Keep event-block prompts inside the active designer sheet. This avoids
+    // stacking a dialog route over a draggable sheet whose nested navigator
+    // can leave the prompt obscured or detach it from the active editor.
+    if(_mobileDesignerPanelOpen&&!_variablesDialogOpen&&_mobilePanelRevision!=null){
+      final completer=Completer<String?>();
+      if(_inlineRequestCompleter!=null)_finishInlineTextRequest(null);
+      setState((){
+        _inlineRequestTitle=title;
+        _inlineRequestLabel=label;
+        _inlineRequestHint=hint;
+        _inlineRequestConfirmLabel=confirmLabel;
+        _inlineRequestInitialValue=initialValue;
+        _inlineRequestValue=initialValue;
+        _inlineRequestCompleter=completer;
+      });
+      return completer.future;
+    }
+    // Variable management is presented as a dialog over the event sheet;
+    // prompts created from it must be dialog routes above that manager.
     return showDialog<String>(
-      // Use the active designer sheet's navigator. The sheet may be hosted
-      // below a nested navigator; pushing to the app root can place the
-      // prompt behind that sheet, leaving event and variable editors blocked.
       context:_designerPanelContext??context,
       useRootNavigator:false,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
@@ -717,7 +731,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       }
       case 'input':{
         final callback=_eventCallback(n,'onChanged',argument:'value');
-        final isAsync=callback.contains(' async {');
+        final isAsync=RegExp(r'\\)\\s+async\\s*\\{').hasMatch(callback);
         return "      Padding(padding: EdgeInsets.all($p), child: TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value)${isAsync?' async ':''}{ _visualInputValues[${n.id}]=value; ${isAsync?'await ':''}($callback)(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       }
       case 'icon':return "      Icon(${_flutterIconExpression(n.iconName)}, color: Color($c), size: 32),";
@@ -1992,7 +2006,30 @@ class MainActivity : ComponentActivity() {
     _commitVisualBlock(pageId:activePageId,nodeId:node.id,eventName:_activeEventName,block:{'id':'variable-${node.id}-${DateTime.now().microsecondsSinceEpoch}','type':'setVariable','inputs':{'name':variable.name,'expression':expression.trim(),'state':true}});
   }
   Future<void> _showVariablesManager() async {
-    await _showMobileDesignerPanel('المتغيرات والحالة',_variablesManagerPanel);
+    if(_variablesDialogOpen)return;
+    _variablesDialogOpen=true;
+    try{
+      await showDialog<void>(
+        context:_designerPanelContext??context,
+        useRootNavigator:false,
+        builder:(dialogContext)=>AlertDialog(
+          title:const Text('المتغيرات والحالة'),
+          content:SizedBox(
+            width:420,
+            height:MediaQuery.sizeOf(dialogContext).height*.55,
+            child:_variablesManagerPanel(),
+          ),
+          actions:[
+            TextButton(
+              onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(),
+              child:const Text('إغلاق'),
+            ),
+          ],
+        ),
+      );
+    }finally{
+      _variablesDialogOpen=false;
+    }
   }
 
   Widget _variablesManagerPanel()=>Column(
