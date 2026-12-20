@@ -30,6 +30,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_live_preview_toggle')));
     await tester.pump();
     final loginAction = find.widgetWithText(FilledButton, 'تسجيل الدخول');
+    await tester.drag(find.byKey(const ValueKey('visual_builder_canvas_nodes')), const Offset(0, -520));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(loginAction);
     await tester.pumpAndSettle();
     await tester.tap(loginAction);
