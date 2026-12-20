@@ -156,14 +156,45 @@ class VisualBlockDartCompiler {
             break;
           }
           case 'ifElse':
+            String branchCondition(Map<String, dynamic> branch, String label) {
+              final branchInputs = Map<String, dynamic>.from(
+                (branch['inputs'] as Map?) ?? const {},
+              );
+              final conditionBlock = branchInputs['condition'];
+              final raw = conditionBlock is Map
+                  ? expression(Map<String, dynamic>.from(conditionBlock))
+                  : (branchInputs['expression']?.toString().trim() ?? '');
+              if (raw.isEmpty) {
+                diagnostics.add('شرط فرع $label لا يمكن أن يكون فارغاً.');
+                return 'false';
+              }
+              return raw;
+            }
+
             final conditionBlock = inputs['condition'];
             final condition = conditionBlock is Map
                 ? expression(Map<String, dynamic>.from(conditionBlock))
-                : (inputs['expression']?.toString() ?? 'false');
+                : (inputs['expression']?.toString().trim().isNotEmpty == true
+                    ? inputs['expression'].toString().trim()
+                    : 'false');
             final yesBlocks = (block['children'] as List? ?? const [])
                 .whereType<Map>()
                 .map((item) => Map<String, dynamic>.from(item))
                 .toList();
+            final rawElseIf = inputs['elseIfBranches'];
+            final elseIfBranches = <Map<String, dynamic>>[];
+            if (rawElseIf is List) {
+              for (var branchIndex = 0; branchIndex < rawElseIf.length; branchIndex++) {
+                final rawBranch = rawElseIf[branchIndex];
+                if (rawBranch is! Map) {
+                  diagnostics.add('فرع Else If رقم ${branchIndex + 1} غير صالح.');
+                  continue;
+                }
+                elseIfBranches.add(Map<String, dynamic>.from(rawBranch));
+              }
+            } else if (rawElseIf != null) {
+              diagnostics.add('قائمة فروع Else If يجب أن تكون قائمة صالحة.');
+            }
             final noBlocks = (inputs['elseBlocks'] as List? ?? const [])
                 .whereType<Map>()
                 .map((item) => Map<String, dynamic>.from(item))
@@ -171,6 +202,24 @@ class VisualBlockDartCompiler {
             output.add('${indent}if ($condition) {');
             final yesCode = compileList(yesBlocks, depth + 1, loopDepth);
             if (yesCode.isNotEmpty) output.add(yesCode);
+            for (var branchIndex = 0; branchIndex < elseIfBranches.length; branchIndex++) {
+              final branch = elseIfBranches[branchIndex];
+              final branchConditionValue = branchCondition(
+                branch,
+                'Else If ${branchIndex + 1}',
+              );
+              final rawChildren = branch['children'];
+              final branchChildren = rawChildren is List
+                  ? rawChildren.whereType<Map>()
+                      .map((item) => Map<String, dynamic>.from(item)).toList()
+                  : <Map<String, dynamic>>[];
+              if (rawChildren != null && rawChildren is! List) {
+                diagnostics.add('إجراءات فرع Else If رقم ${branchIndex + 1} غير صالحة.');
+              }
+              output.add('${indent}} else if ($branchConditionValue) {');
+              final branchCode = compileList(branchChildren, depth + 1, loopDepth);
+              if (branchCode.isNotEmpty) output.add(branchCode);
+            }
             if (noBlocks.isNotEmpty) {
               output.add('${indent}} else {');
               final noCode = compileList(noBlocks, depth + 1, loopDepth);
