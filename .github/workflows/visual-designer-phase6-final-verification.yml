@@ -1,0 +1,69 @@
+name: Visual Designer Phase 6 Final Export Verification
+
+on:
+  push:
+    branches:
+      - work/visual-designer-phase6-export
+  pull_request:
+    branches:
+      - work/visual-designer-phase5-ai-generator
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual-designer-phase6:
+    name: Export Preflight, Generated Flutter Analyze and Full Regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout phase 6 branch
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve repository dependencies
+        run: flutter pub get
+      - name: Analyze Visual Designer phases 1–6
+        run: >-
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          lib/features/visual_builder/visual_app_builder_screen.dart
+          lib/features/visual_builder/visual_builder_component_library.dart
+          lib/features/visual_builder/visual_preview_runtime.dart
+          lib/features/visual_builder/visual_data_binding_runtime.dart
+          lib/features/visual_builder/visual_ai_prompt_generator.dart
+          lib/features/visual_builder/visual_flutter_project_layout.dart
+          lib/features/visual_builder/visual_export_preflight.dart
+          lib/features/visual_builder/visual_builder_variable_cleanup.dart
+          lib/core/services/visual_builder_ast.dart
+          lib/core/services/visual_block_dart_compiler.dart
+          test/visual_builder_phase1_event_integrity_test.dart
+          test/visual_builder_variable_cleanup_test.dart
+          test/visual_builder_phase1_widget_test.dart
+          test/visual_preview_runtime_test.dart
+          test/visual_designer_phase2_workspace_test.dart
+          test/visual_designer_phase3_component_library_test.dart
+          test/visual_designer_phase3_gallery_test.dart
+          test/visual_designer_phase4_data_api_runtime_test.dart
+          test/visual_designer_phase4_data_api_widget_test.dart
+          test/visual_designer_phase5_ai_generator_test.dart
+          test/visual_designer_phase5_ai_generator_widget_test.dart
+          test/visual_designer_phase6_export_test.dart
+      - name: Run complete regression and phase 6 E2E test batch
+        run: >-
+          flutter test --no-pub
+          test/visual_builder_phase1_event_integrity_test.dart
+          test/visual_builder_variable_cleanup_test.dart
+          test/visual_builder_phase1_widget_test.dart
+          test/visual_preview_runtime_test.dart
+          test/visual_designer_phase2_workspace_test.dart
+          test/visual_designer_phase3_component_library_test.dart
+          test/visual_designer_phase3_gallery_test.dart
+          test/visual_designer_phase4_data_api_runtime_test.dart
+          test/visual_designer_phase4_data_api_widget_test.dart
+          test/visual_designer_phase5_ai_generator_test.dart
+          test/visual_designer_phase5_ai_generator_widget_test.dart
+          test/visual_designer_phase6_export_test.dart
