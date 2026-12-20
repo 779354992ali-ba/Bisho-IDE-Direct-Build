@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -2140,21 +2139,6 @@ class MainActivity : ComponentActivity() {
     setState((){pages..clear()..addAll([home,catalog,profile]);activePageId=home.id;screenTitle=home.title;nodes..clear()..addAll(home.nodes.map((n)=>n.copy()));selectedId=nodes.first.id;selectedIds.clear();});
   }
 
-  Widget _top()=>_panel(Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:5,children:[
-    const Icon(Icons.dashboard_customize,color:cyan),const Text('المصمم المرئي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
-    PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan),onSelected:_applyTemplate,itemBuilder:(_)=>const [PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),PopupMenuItem(value:'store',child:Text('متجر إلكتروني')),PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم')),PopupMenuItem(value:'profile',child:Text('ملف شخصي')),PopupMenuItem(value:'products',child:Text('قائمة منتجات')),PopupMenuItem(value:'navigation',child:Text('تنقل سفلي')),PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متكامل · 3 شاشات')),PopupMenuItem(value:'app_dashboard',child:Text('تطبيق إدارة · 3 شاشات'))]),
-    DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue 3')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Jetpack Compose'))],onChanged:(v)=>setState(()=>target=v??target)),
-    IconButton(tooltip:'استيراد صورة / لقطة شاشة',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
-    IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
-    IconButton(tooltip:'تكرار العنصر المحدد',onPressed:selectedId==null?null:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,color:cyan)),
-    IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
-    IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
-    PopupMenuButton<String>(tooltip:'لوحات ألوان جاهزة',icon:const Icon(Icons.color_lens_outlined,color:cyan),onSelected:_applyPalette,itemBuilder:(_)=>const [PopupMenuItem(value:'ocean',child:Text('محيط أزرق')),PopupMenuItem(value:'violet',child:Text('بنفسجي')),PopupMenuItem(value:'emerald',child:Text('زمردي')),PopupMenuItem(value:'sunset',child:Text('غروب'))]),
-    IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
-    IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
-    IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
-    OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.code,size:16),label:const Text('توليد الكود'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:violet))),
-  ]));
   Widget _paletteItem(String kind,IconData icon,String label){
     final compact=MediaQuery.sizeOf(context).width<760;
     return Container(
@@ -3543,106 +3527,6 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-  Widget _mobileDesignerTopBar()=>Container(
-    height:48,
-    padding:const EdgeInsets.symmetric(horizontal:7,vertical:3),
-    decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
-    child:ListView(scrollDirection:Axis.horizontal,children:[
-      PopupMenuButton<int>(
-        tooltip:'الشاشات',
-        icon:const Icon(Icons.layers_outlined,color:cyan),
-        onSelected:_openPage,
-        itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList(),
-      ),
-      IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),
-      IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),
-      IconButton(tooltip:'إعادة تسمية الشاشة',onPressed:_rename,icon:const Icon(Icons.edit_outlined,color:cyan)),
-      PopupMenuButton<String>(
-        tooltip:'قوالب جاهزة',
-        icon:const Icon(Icons.auto_awesome,color:cyan),
-        onSelected:_applyTemplate,
-        itemBuilder:(_)=>const [
-          PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),
-          PopupMenuItem(value:'store',child:Text('متجر')),
-          PopupMenuItem(value:'profile',child:Text('ملف شخصي')),
-          PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم')),
-          PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متعدد الشاشات')),
-        ],
-      ),
-      DropdownButton<int>(
-        value:target,dropdownColor:panel,underline:const SizedBox.shrink(),
-        style:const TextStyle(color:Colors.white,fontSize:11),
-        items:const [
-          DropdownMenuItem(value:0,child:Text('Flutter')),
-          DropdownMenuItem(value:1,child:Text('HTML')),
-          DropdownMenuItem(value:2,child:Text('React')),
-          DropdownMenuItem(value:3,child:Text('Vue')),
-          DropdownMenuItem(value:4,child:Text('SwiftUI')),
-          DropdownMenuItem(value:5,child:Text('Compose')),
-        ],
-        onChanged:(value)=>setState(()=>target=value??target),
-      ),
-      IconButton(tooltip:'استيراد صورة / OCR',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
-      IconButton(tooltip:'حفظ كمكوّن',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
-      IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
-      IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
-      IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
-      IconButton(tooltip:'فحص التصميم',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
-    ]),
-  );
-
-  Widget _mobilePropertyBar(){
-    final node=selected;
-    if(node==null)return Container(
-      height:48,alignment:Alignment.center,
-      decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12)),
-      child:const Text('اختر عنصراً لعرض خصائصه',style:TextStyle(color:Colors.white54,fontSize:11)),
-    );
-    Widget action(String label,IconData icon,VoidCallback onTap)=>Padding(
-      padding:const EdgeInsetsDirectional.only(end:6),
-      child:OutlinedButton(
-        onPressed:onTap,
-        style:OutlinedButton.styleFrom(
-          foregroundColor:Colors.white,
-          side:const BorderSide(color:Color(0x558B5CF6)),
-          padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
-          visualDensity:VisualDensity.compact,
-        ),
-        child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:15,color:cyan),const SizedBox(width:5),Text(label,style:const TextStyle(fontSize:10))]),
-      ),
-    );
-    Future<void> editNumber(String label,double current,ValueChanged<double> apply) async {
-      final value=await _requestText(title:label,initialValue:current.toString(),label:label,confirmLabel:'تطبيق');
-      final parsed=double.tryParse(value??'');
-      if(!mounted||parsed==null||!parsed.isFinite||parsed<0)return;
-      _snapshot();setState(()=>apply(parsed));
-    }
-    return Container(
-      height:50,
-      padding:const EdgeInsets.symmetric(horizontal:7,vertical:4),
-      decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
-      child:ListView(scrollDirection:Axis.horizontal,children:[
-        action('النص',Icons.text_fields,()async{
-          final value=await _requestText(title:'محتوى العنصر',initialValue:node.text,label:'النص',confirmLabel:'حفظ');
-          if(!mounted||value==null)return;_snapshot();setState(()=>node.text=value);
-        }),
-        action('العرض',Icons.width_wide,()=>editNumber('العرض',node.width,(v)=>node.width=v)),
-        action('الارتفاع',Icons.height,()=>editNumber('الارتفاع',node.height,(v)=>node.height=v)),
-        action('Padding',Icons.padding,()=>editNumber('المسافة الداخلية',node.padding,(v)=>node.padding=v)),
-        action('Margin V',Icons.space_bar,()=>editNumber('الهامش الرأسي',node.spacing,(v)=>node.spacing=v)),
-        action('Margin H',Icons.swap_horiz,()=>editNumber('الهامش الأفقي',node.marginHorizontal,(v)=>node.marginHorizontal=v)),
-        action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node.color=v),node.color))),
-        action('المحاذاة',Icons.align_horizontal_center,(){
-          _showMobileDesignerPanel('محاذاة العنصر',()=>Wrap(spacing:8,children:[
-            for(final item in const [('تمدد','stretch'),('بداية','start'),('توسيط','center'),('نهاية','end')])
-              OutlinedButton(onPressed:(){_snapshot();setState(()=>node.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1)),
-          ]));
-        }),
-        action('الأحداث',Icons.bolt,()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(node))),
-      ]),
-    );
-  }
-
   String _visualBlocksKey(String eventName)=>'__visualBlocks_$eventName';
   _Node _currentVisualNode(_Node fallback)=>_findNodeById(fallback.id)??fallback;
   List<Map<String,dynamic>> _visualBlocks(_Node node,String eventName){
@@ -4429,54 +4313,6 @@ class MainActivity : ComponentActivity() {
     );
   }
 
-  Future<void> _appendNestedMessageBlock(
-    _Node node,
-    int blockIndex, {
-    String eventName='onPressed',
-    String branch='children',
-    int branchIndex=0,
-  }) async {
-    final message=await _requestText(
-      title:branch=='else'?'إضافة إجراء لفرع لا':branch=='catch'||branch=='error'?'إضافة إجراء لمعالجة الخطأ':branch=='success'?'إضافة إجراء عند النجاح':branch=='elseIf'?'إضافة إجراء لفرع Else If':'إضافة إجراء داخل الكتلة',
-      initialValue:'تم تنفيذ الإجراء',
-      label:'نص الرسالة',
-      confirmLabel:'إضافة الإجراء',
-    );
-    if(!mounted||message==null)return;
-    _snapshot();
-    final currentNode=_currentVisualNode(node);
-    final blocks=_visualBlocks(currentNode,eventName);
-    if(blockIndex<0||blockIndex>=blocks.length)return;
-    final root=Map<String,dynamic>.from(blocks[blockIndex]);
-    final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
-    final branches=(root['elseIf'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
-    dynamic raw;
-    if(branch=='else'){raw=inputs['elseBlocks'];}
-    else if(branch=='catch'){raw=root['catchBlocks'];}
-    else if(branch=='loading'){raw=root['loadingBlocks'];}
-    else if(branch=='success'){raw=root['successBlocks'];}
-    else if(branch=='error'){raw=root['errorBlocks'];}
-    else if(branch=='elseIf'){
-      if(branchIndex<0||branchIndex>=branches.length)return;
-      raw=branches[branchIndex]['children'];
-    }else{raw=root['children'];}
-    final nested=raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():<Map<String,dynamic>>[];
-    nested.add({'id':'nested-${root['id']}-${DateTime.now().microsecondsSinceEpoch}','type':'showMessage','inputs':{'message':message}});
-    if(branch=='else'){inputs['elseBlocks']=nested;root['inputs']=inputs;}
-    else if(branch=='elseIf'){branches[branchIndex]['children']=nested;root['elseIf']=branches;}
-    else if(branch=='catch'){root['catchBlocks']=nested;}
-    else if(branch=='loading'){root['loadingBlocks']=nested;}
-    else if(branch=='success'){root['successBlocks']=nested;}
-    else if(branch=='error'){root['errorBlocks']=nested;}
-    else{root['children']=nested;}
-    // The action already captured its undo snapshot before mutation. A second
-    // snapshot here records the same old state and creates a phantom undo step.
-    blocks[blockIndex]=root;
-    currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
-    _syncActivePage();
-    setState((){});
-  }
-
   Future<void> _editNestedMessageBlock(
     _Node node,
     int blockIndex, {
@@ -4652,28 +4488,6 @@ class MainActivity : ComponentActivity() {
     final moving=blocks.removeAt(index);
     blocks.insert(next,moving);
     setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
-  }
-  void _reorderVisualBlock(_Node node,int oldIndex,int newIndex,{String eventName='onPressed'}){
-    final blocks=_visualBlocks(node,eventName);
-    if(oldIndex<0||oldIndex>=blocks.length)return;
-    if(newIndex>oldIndex)newIndex--;
-    if(newIndex<0||newIndex>=blocks.length)return;
-    _snapshot();
-    final moving=blocks.removeAt(oldIndex);
-    blocks.insert(newIndex,moving);
-    setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
-  }
-  String _visualBlockDart(Map<String,dynamic> block){
-    final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
-    switch(block['type']){
-      case 'showMessage':
-        return "ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));";
-      case 'navigate':
-        final id=(inputs['screenId'] as num?)?.toInt();
-        if(id==null||!pages.any((page)=>page.id==id))return '';
-        return "Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen$id()));";
-      default:return '';
-    }
   }
   String _eventCallback(_Node node,String eventName,{String? argument}){
     final compiled=_compileVisualBlockTree(
@@ -5104,26 +4918,6 @@ class MainActivity : ComponentActivity() {
     _=>Icons.widgets_outlined,
   };
 
-  Widget _mobileWorkspaceBody(){
-    switch(_mobileWorkspaceTab){
-      case 1:return _palette();
-      case 2:
-        final node=selected;
-        return node==null
-          ?_panel(const Center(child:Text('اختر عنصراً من المعاينة لربط الأحداث به.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70))))
-          :_panel(_eventEditor(node));
-      case 3:return _properties();
-      case 4:return _layerTree();
-      default:return Column(
-        children:[
-          Expanded(child:_canvas()),
-          const SizedBox(height:6),
-          _mobileInspector(),
-        ],
-      );
-    }
-  }
-
   Widget _mobileInspector(){
     final node=selected;
     return AnimatedContainer(
@@ -5357,7 +5151,7 @@ class MainActivity : ComponentActivity() {
               const SizedBox(width:4),
               action('الهامش',Icons.space_bar,()=>_editCompactNumber('الهامش',node!.spacing,(v)=>node.spacing=v)),
               const SizedBox(width:4),
-              action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node!.color=v),node!.color))),
+              action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node.color=v),node!.color))),
               const SizedBox(width:4),
               action('الخط',Icons.text_fields,()=>_showMobileDesignerPanel('الخط العربي',()=>Wrap(spacing:5,children:[for(final font in const ['Cairo','Tajawal','Almarai','Noto Naskh Arabic','Arial'])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.fontFamily=font);Navigator.pop(context);},child:Text(font,style:const TextStyle(fontSize:9)))]))),
             ]),
@@ -5450,9 +5244,9 @@ class MainActivity : ComponentActivity() {
 }
 
 class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter(this.color,{this.radius=9});
+  const _DashedBorderPainter(this.color);
   final Color color;
-  final double radius;
+  final double radius=9;
   @override
   void paint(Canvas canvas,Size size){
     final paint=Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=1;
