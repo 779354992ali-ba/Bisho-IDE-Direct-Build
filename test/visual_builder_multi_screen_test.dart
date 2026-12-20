@@ -1227,7 +1227,7 @@ void main() {
     await tester.tap(find.text('بطاقة مركبة'));
     await tester.pumpAndSettle();
 
-    expect(find.text('زر المكوّن المحفوظ'), findsOneWidget);
+    expect(_canvasNode(find.text('زر المكوّن المحفوظ')), findsOneWidget);
     expect(find.text('بطاقة محفوظة'), findsOneWidget);
     await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
