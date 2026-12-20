@@ -3139,7 +3139,7 @@ class MainActivity : ComponentActivity() {
                         crossAxisCount: columns,
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
-                        childAspectRatio: columns == 3 ? 1.35 : 1.18,
+                        childAspectRatio: columns == 3 ? 1.25 : 1.0,
                       ),
                       itemCount: templates.length,
                       itemBuilder: (context, index) {
@@ -3153,11 +3153,11 @@ class MainActivity : ComponentActivity() {
                             borderRadius: BorderRadius.circular(13),
                             onTap: () => Navigator.pop(dialogContext, key),
                             child: Padding(
-                              padding: const EdgeInsets.all(12),
+                              padding: const EdgeInsets.all(8),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Icon(Icons.dashboard_customize_outlined, color: cyan, size: 24),
+                                  const Icon(Icons.dashboard_customize_outlined, color: cyan, size: 20),
                                   const Spacer(),
                                   Text(
                                     item['title'].toString(),
@@ -3166,9 +3166,9 @@ class MainActivity : ComponentActivity() {
                                   const SizedBox(height: 4),
                                   Text(
                                     item['description'].toString(),
-                                    maxLines: 2,
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white60, fontSize: 10),
+                                    style: const TextStyle(color: Colors.white60, fontSize: 9),
                                   ),
                                 ],
                               ),
