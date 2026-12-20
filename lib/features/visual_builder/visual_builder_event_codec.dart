@@ -112,6 +112,16 @@ class VisualBuilderEventCodec {
   /// Converts canonical AST JSON back into the legacy event editor format.
   static Map<String, dynamic> astBlockToLegacyJson(VisualAstBlock block) {
     final result = Map<String, dynamic>.from(block.toJson());
+    // Keep the editor/compiler's established legacy action names stable.
+    result['type'] = switch (block.type) {
+      VisualAstBlockType.forLoop => 'for',
+      VisualAstBlockType.whileLoop => 'while',
+      VisualAstBlockType.forEachLoop => 'forEach',
+      VisualAstBlockType.breakLoop => 'break',
+      VisualAstBlockType.continueLoop => 'continue',
+      VisualAstBlockType.awaitResult => 'await',
+      _ => block.type.name,
+    };
     result['children'] = block.children
         .map(astBlockToLegacyJson)
         .toList();
