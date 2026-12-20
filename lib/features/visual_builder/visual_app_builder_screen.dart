@@ -2689,7 +2689,9 @@ class MainActivity : ComponentActivity() {
         final blocks=<VisualAstBlock>[];
         final rawBlocks=_visualBlocks(node,eventName);
         for(final raw in rawBlocks){
-          try{blocks.add(VisualAstBlock.fromJson(Map<String,Object?>.from(raw)));}catch(_){}
+          // Never discard a malformed block while saving. Let the typed AST
+          // parser report the exact invalid structure to the save boundary.
+          blocks.add(VisualAstBlock.fromJson(Map<String,Object?>.from(raw)));
         }
         final source=node.events[eventName]?.trim()??'';
         if(source.isNotEmpty){
@@ -2713,12 +2715,19 @@ class MainActivity : ComponentActivity() {
     final properties = Map<String, Object?>.from(node.properties);
     final events = <String, String>{};
     for (final event in node.events) {
-      final sourceBlocks=event.blocks.where((block)=>block.type==VisualAstBlockType.callFunction);
+      // Raw Dart entered in the legacy code field is encoded as a dedicated
+      // callFunction source record. A real visual callFunction has name and
+      // arguments instead; treating every callFunction as source used to
+      // silently erase those visual actions on save/restore.
+      final sourceBlocks=event.blocks.where((block)=>
+        block.type==VisualAstBlockType.callFunction &&
+        block.inputs['source'] is String &&
+        block.inputs['language']=='dart',
+      ).toList();
       if(sourceBlocks.isNotEmpty){
-        final source=sourceBlocks.first.inputs['source'];
-        if(source is String)events[event.name]=source;
+        events[event.name]=sourceBlocks.first.inputs['source'] as String;
       }
-      final visualBlocks=event.blocks.where((block)=>block.type!=VisualAstBlockType.callFunction).toList();
+      final visualBlocks=event.blocks.where((block)=>!sourceBlocks.contains(block)).toList();
       if(visualBlocks.isNotEmpty){
         events['__visualBlocks_${event.name}']=jsonEncode(visualBlocks.map((block)=>block.toJson()).toList());
       }
@@ -2765,7 +2774,24 @@ class MainActivity : ComponentActivity() {
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
     _syncActivePage();
-    final ast = _buildAstDocument();
+    late final VisualBuilderAst ast;
+    try {
+      ast = _buildAstDocument();
+    } on FormatException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر حفظ الأحداث دون فقدان بيانات: ${error.message}')),
+        );
+      }
+      return;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر تجهيز التصميم للحفظ: $error')),
+        );
+      }
+      return;
+    }
     final astIssues = ast.validate();
     if (astIssues.isNotEmpty) {
       if (mounted) {
