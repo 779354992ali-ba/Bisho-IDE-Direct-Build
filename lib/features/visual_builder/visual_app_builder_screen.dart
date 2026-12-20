@@ -538,6 +538,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         ),
       )),
     );
+    // Modal routes finish their reverse transition after the result future resolves.
+    // Keep the controller alive until the sheet subtree has detached.
+    await Future<void>.delayed(const Duration(milliseconds:350));
     promptController.dispose();
     if(!mounted||prompt==null)return;
     final separator=prompt.indexOf('|');
