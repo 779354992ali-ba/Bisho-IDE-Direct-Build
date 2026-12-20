@@ -256,16 +256,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     String? hint,
   }) async {
     if(!mounted)return null;
-    // The event editor and variable manager are modal routes on mobile.
-    // Push each prompt onto that same Navigator so confirming it dismisses
-    // only the prompt, never the event editor or the manager beneath it.
-    await Future<void>.delayed(Duration.zero);
-    if(!mounted)return null;
-    final panelContext=_designerPanelContext;
-    final useRootNavigator=panelContext==null;
+    // Prompts must be pushed on the root navigator. The event editor is
+    // hosted in a draggable bottom-sheet route; using its transient builder
+    // context can target a navigator that is replaced during sheet rebuilds.
+    // A root dialog overlays the editor and pops only itself on confirmation.
     return showDialog<String>(
-      context:panelContext??context,
-      useRootNavigator:useRootNavigator,
+      context:context,
+      useRootNavigator:true,
       barrierDismissible:false,
       animationStyle:AnimationStyle.noAnimation,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
@@ -274,8 +271,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         label:label,
         confirmLabel:confirmLabel,
         hint:hint,
-        onCancel:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(),
-        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(value.trim()),
+        onCancel:()=>Navigator.of(dialogContext,rootNavigator:true).pop(),
+        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:true).pop(value.trim()),
       ),
     );
   }
@@ -730,9 +727,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         );
         // Use the AST compiler's async metadata as the source of truth. A
         // nested Await must make both the input handler and callback async.
+        final rawEventBlocks=n.events[_visualBlocksKey('onChanged')]??'';
         final isAsync=callbackCompilation.isAsync
           ||callback.contains(' async {')
-          ||RegExp(r'\bawait\b').hasMatch(callback);
+          ||RegExp(r'\bawait\b').hasMatch(callback)
+          // Keep async semantics even when a nested branch is represented in
+          // legacy event JSON that predates compiler async metadata.
+          ||RegExp(r'"type"\s*:\s*"await"').hasMatch(rawEventBlocks);
         return "      Padding(padding: EdgeInsets.all($p), child: TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value)${isAsync?' async ':''}{ _visualInputValues[${n.id}]=value; ${isAsync?'await ':''}($callback)(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       }
       case 'icon':return "      Icon(${_flutterIconExpression(n.iconName)}, color: Color($c), size: 32),";
@@ -1947,35 +1948,15 @@ class MainActivity : ComponentActivity() {
       if(mounted&&name!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));
       return;
     }
-    final type=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,animationStyle:AnimationStyle.noAnimation,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(value),child:Text(value))]));
+    final type=await showDialog<String>(context:context,useRootNavigator:true,animationStyle:AnimationStyle.noAnimation,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx,rootNavigator:true).pop(value),child:Text(value))]));
     if(!mounted||type==null)return;
     final initial=type=='String'?'أحمد':type=='int'?'0':'false';
     final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
     if(!mounted||value==null)return;
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
-    // The value prompt collects the initial value; this final confirmation
-    // commits the variable and leaves the manager open for its refreshed list.
-    final useRootNavigator=_designerPanelContext==null;
-    final confirmed=await showDialog<bool>(
-      context:_designerPanelContext??context,
-      useRootNavigator:useRootNavigator,
-      animationStyle:AnimationStyle.noAnimation,
-      builder:(dialogContext)=>AlertDialog(
-        title:const Text('تأكيد إنشاء المتغير'),
-        content:Text('إنشاء المتغير $name من النوع $type بالقيمة الابتدائية $value؟'),
-        actions:[
-          TextButton(
-            onPressed:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(false),
-            child:const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(true),
-            child:const Text('إنشاء'),
-          ),
-        ],
-      ),
-    );
-    if(!mounted||confirmed!=true)return;
+    // The value dialog's "إنشاء" action is the final confirmation.
+    // Do not ask the user to confirm a second time: commit immediately after
+    // validating the value, then refresh the manager while keeping it open.
     _snapshot();
     setState(()=>variables.add(_VisualVariable(name,type,value)));
     onChanged?.call();
