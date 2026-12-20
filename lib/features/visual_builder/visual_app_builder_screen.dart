@@ -599,7 +599,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final child=n.events['__boundIcon']=='true'&&n.kind!='icon'?"Row(mainAxisSize: MainAxisSize.min, children: [Icon(${_flutterIconExpression(n.iconName)}), ${_flutterNodeRaw(n)}])":_flutterNodeRaw(n);
     final withImage=n.assetImage==null?child:"Stack(children: [Positioned.fill(child: Image.memory(base64Decode('${n.assetImage!.split(',').last}'), fit: BoxFit.cover)), $child])";
     final sized=n.height>0?"SizedBox(height: ${n.height}, child: $withImage)":withImage;
-    return "      Visibility(visible: ${n.visibilityVariable??'true'}, child: $sized),";
+    final hasTapEvent=(n.events['onPressed']?.trim().isNotEmpty??false)||_visualBlocks(n,'onPressed').isNotEmpty;
+    final interactive=hasTapEvent&&!const {'button','input'}.contains(n.kind)
+      ?"GestureDetector(behavior: HitTestBehavior.opaque, onTap: ${_eventCallback(n,'onPressed')}, child: $sized)"
+      :sized;
+    return "      Visibility(visible: ${n.visibilityVariable??'true'}, child: $interactive),";
   }
   String _flutterNodeRaw(_Node n){
     final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
@@ -3518,9 +3522,12 @@ class MainActivity : ComponentActivity() {
         barrierColor:Colors.black54,
         builder:(sheetContext)=>ValueListenableBuilder<int>(
           valueListenable:panelRevision,
-          builder:(context,revision,_)=>SizedBox(
-            height:(screenHeight*(title.contains('الأحداث') ? .97 : .86)).clamp(300.0,(screenHeight-12).clamp(300.0,screenHeight)),
-            child:DraggableScrollableSheet(expand:false,initialChildSize:title.contains('الأحداث') ? .97 : .86,minChildSize:.48,maxChildSize:.99,builder:(sheetContext,scrollController)=>Padding(
+          builder:(context,revision,_)=>DraggableScrollableSheet(
+            expand:false,
+            initialChildSize:title.contains('الأحداث') ? .97 : .86,
+            minChildSize:.48,
+            maxChildSize:.99,
+            builder:(sheetContext,scrollController)=>Padding(
               padding:const EdgeInsets.fromLTRB(10,8,10,10),
               child:Column(children:[
                 Row(children:[
@@ -3536,7 +3543,6 @@ class MainActivity : ComponentActivity() {
                 Expanded(child:PrimaryScrollController(controller:scrollController,child:buildChild())),
               ]),
             )),
-          ),
         ),
       );
     }finally{
