@@ -328,6 +328,7 @@ void main() {
 
   test('round-trips the expanded event control block types', () {
     for (final type in [
+      VisualAstBlockType.forLoop,
       VisualAstBlockType.whileLoop,
       VisualAstBlockType.forEachLoop,
       VisualAstBlockType.breakLoop,
@@ -384,6 +385,85 @@ void main() {
     );
     expect(
       document.validate().any((error) => error.contains('maximum visual block nesting depth')),
+      isTrue,
+    );
+  });
+
+
+  test('round-trips asynchronous success, error and catch action branches', () {
+    final asyncBlock = VisualAstBlock(
+      id: 'request',
+      type: VisualAstBlockType.awaitResult,
+      inputs: const {'operation': 'loadProfile', 'resultVariable': 'profile'},
+      successChildren: [
+        VisualAstBlock(
+          id: 'show-profile',
+          type: VisualAstBlockType.showMessage,
+          value: 'Loaded',
+        ),
+      ],
+      errorChildren: [
+        VisualAstBlock(
+          id: 'show-error',
+          type: VisualAstBlockType.showMessage,
+          value: 'Failed',
+        ),
+      ],
+      catchChildren: [
+        VisualAstBlock(
+          id: 'recover',
+          type: VisualAstBlockType.setVariable,
+          inputs: const {'name': 'hasError', 'expression': 'true'},
+        ),
+      ],
+    );
+    final decoded = VisualAstBlock.fromJson(
+      jsonDecode(jsonEncode(asyncBlock.toJson())) as Map<String, Object?>,
+    );
+    expect(decoded.successChildren.single.value, 'Loaded');
+    expect(decoded.errorChildren.single.value, 'Failed');
+    expect(decoded.catchChildren.single.type, VisualAstBlockType.setVariable);
+  });
+
+  test('validates duplicate IDs inside async and catch branches', () {
+    final duplicate = VisualAstBlock(
+      id: 'same',
+      type: VisualAstBlockType.awaitResult,
+      successChildren: [
+        VisualAstBlock(id: 'same-child', type: VisualAstBlockType.showMessage),
+      ],
+      errorChildren: [
+        VisualAstBlock(id: 'same-child', type: VisualAstBlockType.showMessage),
+      ],
+    );
+    final document = VisualBuilderAst(
+      id: 'async-duplicate',
+      name: 'Async duplicate',
+      target: 'flutter',
+      screens: [
+        VisualAstScreen(
+          id: 'main',
+          name: 'Main',
+          initial: true,
+          nodes: [
+            VisualAstNode(
+              id: 'button',
+              type: VisualAstNodeType.button,
+              events: [
+                VisualAstEvent(
+                  id: 'tap',
+                  name: 'onPressed',
+                  trigger: 'tap',
+                  blocks: [duplicate],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    expect(
+      document.validate().any((error) => error.contains('duplicate block id')),
       isTrue,
     );
   });
