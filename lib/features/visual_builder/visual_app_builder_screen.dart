@@ -4682,6 +4682,129 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'tryCatch':'معالجة Try / Catch','break':'إيقاف الحلقة Break',
       'continue':'تخطي التكرار Continue',
     };
+
+    // Else If uses one combined picker/editor so choosing an action never
+    // removes the text field from the active dialog route.
+    if(branch=='elseIf'){
+      var selectedAction='showMessage';
+      var message='تم تنفيذ الإجراء';
+      final result=await showDialog<Map<String,String>>(
+        context:_designerPanelContext??context,
+        useRootNavigator:false,
+        animationStyle:AnimationStyle.noAnimation,
+        builder:(dialogContext)=>StatefulBuilder(
+          builder:(ctx,updateDialog)=>AlertDialog(
+            title:const Text('إضافة إجراء لفرع Else If'),
+            content:SizedBox(
+              width:double.maxFinite,
+              child:Column(
+                mainAxisSize:MainAxisSize.min,
+                crossAxisAlignment:CrossAxisAlignment.stretch,
+                children:[
+                  const Text('نوع الإجراء',style:TextStyle(fontWeight:FontWeight.w800)),
+                  const SizedBox(height:6),
+                  SizedBox(
+                    height:190,
+                    child:SingleChildScrollView(
+                      child:Column(
+                        mainAxisSize:MainAxisSize.min,
+                        children:actions.entries.map((entry)=>ListTile(
+                          dense:true,
+                          selected:selectedAction==entry.key,
+                          leading:Icon(
+                            selectedAction==entry.key?Icons.radio_button_checked:Icons.radio_button_unchecked,
+                            color:selectedAction==entry.key?cyan:Colors.white54,
+                            size:19,
+                          ),
+                          title:Text(entry.value,style:TextStyle(
+                            color:selectedAction==entry.key?cyan:null,
+                            fontWeight:selectedAction==entry.key?FontWeight.w800:FontWeight.normal,
+                          )),
+                          onTap:()=>updateDialog(()=>selectedAction=entry.key),
+                        )).toList(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height:8),
+                  TextFormField(
+                    key:const ValueKey('visual_builder_request_text_field'),
+                    initialValue:message,
+                    autofocus:false,
+                    onChanged:(value)=>message=value,
+                    decoration:const InputDecoration(
+                      labelText:'نص الرسالة',
+                      hintText:'اكتب النص الذي سيظهر عند تنفيذ الفرع',
+                      border:OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions:[
+              TextButton(
+                onPressed:()=>Navigator.of(dialogContext).pop(),
+                child:const Text('إلغاء'),
+              ),
+              FilledButton(
+                key:const ValueKey('visual_builder_request_text_confirm'),
+                onPressed:()=>Navigator.of(dialogContext).pop({
+                  'type':selectedAction,
+                  'message':message,
+                }),
+                child:const Text('إضافة الإجراء'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if(!mounted||result==null)return;
+      final selected=result['type']??'showMessage';
+      if(selected!='showMessage'){
+        await _addVisualBlock(
+          node,selected,eventName:eventName,nestedParentIndex:blockIndex,
+          nestedBranch:branch,nestedBranchIndex:branchIndex,
+        );
+        return;
+      }
+
+      final pageId=activePageId;
+      final nodeId=node.id;
+      _snapshot();
+      final pageIndex=pages.indexWhere((page)=>page.id==pageId);
+      if(pageIndex<0)return;
+      final page=pages[pageIndex];
+      final currentNode=activePageId==pageId
+          ?_findNodeById(nodeId)
+          :_findNodeById(nodeId,page.nodes);
+      if(currentNode==null)return;
+      final blocks=_visualBlocks(currentNode,eventName);
+      if(blockIndex<0||blockIndex>=blocks.length)return;
+      final root=Map<String,dynamic>.from(blocks[blockIndex]);
+      final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
+      final branches=(root['elseIf'] as List?)
+          ?.whereType<Map>()
+          .map((item)=>Map<String,dynamic>.from(item))
+          .toList()??<Map<String,dynamic>>[];
+      dynamic raw;
+      if(branchIndex<0||branchIndex>=branches.length)return;
+      raw=branches[branchIndex]['children'];
+      final nested=raw is List
+          ?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
+          :<Map<String,dynamic>>[];
+      nested.add({
+        'id':'nested-${root['id']}-${DateTime.now().microsecondsSinceEpoch}',
+        'type':'showMessage',
+        'inputs':{'message':result['message']??''},
+      });
+      branches[branchIndex]['children']=nested;
+      root['elseIf']=branches;
+      blocks[blockIndex]=root;
+      currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+      _syncActivePage();
+      setState((){});
+      return;
+    }
+
     final selected=await showDialog<String>(
       context:_designerPanelContext??context,
       useRootNavigator:false,
