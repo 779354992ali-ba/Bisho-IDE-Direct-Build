@@ -4988,7 +4988,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       _eventEditorRefresh=()=>refresh((){});
       // Resolve the current node on every local rebuild. The modal editor owns
       // its subtree, so commit completion must refresh this subtree directly.
-      final editorNode=_findNodeById(node.id)??node;
+      final editorNode=_findNodeById(selectedId??node.id)??_findNodeById(node.id)??node;
       Future<void> addBlock(String type)=>_addVisualBlock(
         editorNode,type,
         // Read the active event at the moment the user adds the block. This
@@ -5236,7 +5236,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                       IconButton(tooltip:'إضافة فرع Else If',onPressed:()=>_addVisualElseIfBranch(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.alt_route,color:cyan,size:18),visualDensity:VisualDensity.compact),
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) ...[
                         IconButton(tooltip:'إضافة رسالة مباشرة لفرع Else If',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.message_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
-                        IconButton(tooltip:'إضافة إجراء لفرع Else If',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.add_circle_outline,color:cyan,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'إضافة إجراء لفرع Else If',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.add_circle_outline,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       ],
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'تحرير شرط Else If',onPressed:()=>_editVisualElseIfBranch(editorNode,index,branchIndex,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'حذف فرع Else If',onPressed:()=>_removeVisualElseIfBranch(editorNode,index,branchIndex,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
