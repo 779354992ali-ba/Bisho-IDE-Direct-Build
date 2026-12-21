@@ -257,27 +257,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     String? hint,
   }) async {
     if(!mounted)return null;
-    // Keep mobile event prompts inside the active editor so they cannot be
-    // hidden behind a nested Navigator route.
-    // Inline prompts are safe only while the event editor's own modal
-    // subtree is mounted and can be refreshed directly. Other panels and
-    // nested variable dialogs use a dialog route instead.
-    final useInlinePrompt=_mobileDesignerPanelOpen &&
-        !_variablesDialogOpen && _eventEditorRefresh!=null;
-    if(useInlinePrompt){
-      final completer=Completer<String?>();
-      setState((){
-        _inlineRequestTitle=title;
-        _inlineRequestLabel=label;
-        _inlineRequestHint=hint;
-        _inlineRequestConfirmLabel=confirmLabel;
-        _inlineRequestInitialValue=initialValue;
-        _inlineRequestValue=initialValue;
-        _inlineRequestCompleter=completer;
-      });
-      _eventEditorRefresh?.call();
-      return completer.future;
-    }
+    // Always use a real dialog route for prompts. Rebuilding the mobile
+    // bottom-sheet subtree while a nested branch editor is awaiting input can
+    // detach its inline prompt card and leave the caller waiting without a
+    // visible TextField. The dialog is pushed on the active panel's nearest
+    // Navigator below, so it remains above the sheet and returns reliably.
     await Future<void>.delayed(Duration.zero);
     if(!mounted)return null;
     final panelContext=_designerPanelContext;
@@ -2004,9 +1988,29 @@ class MainActivity : ComponentActivity() {
     final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
     if(!mounted||value==null)return;
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
-    // The initial-value dialog is the final confirmation. Validate it,
-    // then commit immediately so the new variable appears in the manager.
-    if(!mounted)return;
+    // Keep a distinct final confirmation after validating the initial value.
+    // This makes the create operation explicit and prevents a valid value entry
+    // from committing a variable before the user confirms the summary.
+    final confirmed=await showDialog<bool>(
+      context:_designerPanelContext??context,
+      useRootNavigator:false,
+      animationStyle:AnimationStyle.noAnimation,
+      builder:(dialogContext)=>AlertDialog(
+        title:const Text('تأكيد إنشاء المتغير'),
+        content:Text('إنشاء المتغير $name من النوع $type بالقيمة $value؟'),
+        actions:[
+          TextButton(
+            onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(false),
+            child:const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(true),
+            child:const Text('إنشاء'),
+          ),
+        ],
+      ),
+    );
+    if(!mounted||confirmed!=true)return;
     _snapshot();
     setState(()=>variables.add(_VisualVariable(name,type,value)));
     onChanged?.call();
