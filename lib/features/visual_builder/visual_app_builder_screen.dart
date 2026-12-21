@@ -272,11 +272,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     // Navigator. The sheet can rebuild or be detached while a nested event
     // editor awaits input; a root route remains mounted and discoverable.
     // Existing sheets/dialogs stay underneath and resume when this prompt pops.
-    final promptContext=_designerPanelContext??context;
-    final useRootNavigator=_designerPanelContext==null;
+    // Text prompts must live on the root Navigator. The compact inspector is
+    // hosted in a modal sheet; using its route context can lose the prompt
+    // when the sheet's StatefulBuilder refreshes after an AST block is added.
     return showDialog<String>(
-      context:promptContext,
-      useRootNavigator:useRootNavigator,
+      context:context,
+      useRootNavigator:true,
       barrierDismissible:false,
       animationStyle:AnimationStyle.noAnimation,
       builder:(dialogContext)=>_VisualBuilderTextRequestDialog(
@@ -285,8 +286,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         label:label,
         confirmLabel:confirmLabel,
         hint:hint,
-        onCancel:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(),
-        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(value.trim()),
+        onCancel:()=>Navigator.of(dialogContext,rootNavigator:true).pop(),
+        onConfirm:(value)=>Navigator.of(dialogContext,rootNavigator:true).pop(value.trim()),
       ),
     );
   }
@@ -2428,7 +2429,7 @@ class MainActivity : ComponentActivity() {
   bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
-      ('column',Icons.view_agenda,'عمود'),('row',Icons.view_week,'صف'),('container',Icons.crop_square,'حاوية'),('listView',Icons.list_alt,'قائمة'),('drawer',Icons.menu_open,'قائمة جانبية'),
+      ('listView',Icons.list_alt,'قائمة'),('drawer',Icons.menu_open,'قائمة جانبية'),
       ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
       ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
@@ -2461,6 +2462,13 @@ class MainActivity : ComponentActivity() {
     return _panel(SingleChildScrollView(
       padding:const EdgeInsets.only(bottom:72),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+      const Text('عناصر التخطيط السريعة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+      Wrap(spacing:4,runSpacing:4,children:[
+        _paletteItem('container',Icons.crop_square,'حاوية'),
+        _paletteItem('column',Icons.view_agenda,'عمود'),
+        _paletteItem('row',Icons.view_week,'صف'),
+      ]),
+      const SizedBox(height:8),
       const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
       Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('search','نموذج بحث'),('checkout','إتمام الطلب'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
       const SizedBox(height:5),
@@ -2908,8 +2916,14 @@ class MainActivity : ComponentActivity() {
             child:Text(n.kind=='drawer'?'قائمة جانبية':'أفلت عنصراً هنا',style:const TextStyle(color:Color(0xFF2563EB),fontSize:10)),
           )]
         : children.map((child)=>_previewNestedDropTarget(child,children)).toList();
-      if(n.kind=='card'&&n.text.trim().isNotEmpty){
-        rendered.insert(0,Text(_variableValue(null,n.text),style:TextStyle(color:Color(n.color),fontSize:n.size,fontFamily:n.fontFamily)));
+      if(n.text.trim().isNotEmpty){
+        rendered.insert(0,Padding(
+          padding:const EdgeInsets.only(bottom:4),
+          child:Text(
+            _variableValue(n.textVariable,n.text),
+            style:TextStyle(color:Color(n.color),fontSize:n.size,fontWeight:FontWeight.w700,fontFamily:n.fontFamily),
+          ),
+        ));
       }
       content=DragTarget<int>(
         onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,n),
@@ -5973,7 +5987,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white54,
             tabs: [
-              Tab(text: 'الخصائص'),
+              Tab(
+                key: const ValueKey('visual_builder_inspector_tab_0'),
+                text: 'الخصائص',
+              ),
               Tab(
                 key: const ValueKey('visual_builder_desktop_layers'),
                 text: 'الطبقات',
