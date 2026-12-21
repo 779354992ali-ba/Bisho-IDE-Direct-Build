@@ -2463,10 +2463,6 @@ class MainActivity : ComponentActivity() {
     return _panel(SingleChildScrollView(
       padding:const EdgeInsets.only(bottom:72),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-      const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
-      Row(children:[Expanded(child:OutlinedButton.icon(onPressed:_showIconPicker,icon:const Icon(Icons.apps,size:14),label:const Text('الأيقونات',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2)))),const SizedBox(width:4),Expanded(child:OutlinedButton.icon(onPressed:_pickImageForSelected,icon:const Icon(Icons.image_outlined,size:14),label:const Text('ربط صورة',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2))))]),
-      const SizedBox(height:5),
-      Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('search','نموذج بحث'),('checkout','إتمام الطلب'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
       const Text('عناصر التخطيط السريعة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
       Wrap(spacing:4,runSpacing:4,children:[
         _paletteItem('container',Icons.crop_square,'حاوية'),
@@ -2474,6 +2470,11 @@ class MainActivity : ComponentActivity() {
         _paletteItem('row',Icons.view_week,'صف'),
       ]),
       const SizedBox(height:8),
+      const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+      Row(children:[Expanded(child:OutlinedButton.icon(onPressed:_showIconPicker,icon:const Icon(Icons.apps,size:14),label:const Text('الأيقونات',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2)))),const SizedBox(width:4),Expanded(child:OutlinedButton.icon(onPressed:_pickImageForSelected,icon:const Icon(Icons.image_outlined,size:14),label:const Text('ربط صورة',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2))))]),
+      const SizedBox(height:5),
+      Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('search','نموذج بحث'),('checkout','إتمام الطلب'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
+
       const Divider(color:Colors.white12,height:10),
       Wrap(spacing:3,runSpacing:3,children:[
         Tooltip(message:'حفظ كمكوّن قابل لإعادة الاستخدام',child:OutlinedButton.icon(onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,size:13),label:const Text('حفظ مكوّن',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:4,vertical:2)))),
@@ -5175,25 +5176,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة dispose')),
       ],onChanged:(value){if(value!=null){setState(()=>_activeEventName=value);refresh((){});}}),
       const SizedBox(height:6),
-      TextFormField(
-        key:ValueKey('event_${_activeEventName}_${editorNode.id}_$_propertyFieldRevision'),
-        initialValue:editorNode.events[_activeEventName]??'',
-        minLines:3,maxLines:7,
-        style:const TextStyle(color:Colors.white,fontFamily:'monospace',fontSize:12),
-        decoration:const InputDecoration(hintText:'// اكتب أوامر Dart التي تنفذ عند الضغط',border:OutlineInputBorder()),
-        onChanged:(value){
-          final eventKey='${editorNode.id}:$_activeEventName';
-          if(_editingEventKey!=eventKey){
-            _snapshot();
-            _editingEventKey=eventKey;
-          }
-          setState(()=>editorNode.events[_activeEventName]=value);
-        },
-        onEditingComplete:()=>_editingEventKey=null,
-        onFieldSubmitted:(_)=>_editingEventKey=null,
-      ),
-      if(_activeEventName=='onPressed'||_activeEventName=='onChanged'||_activeEventName=='onInit'||_activeEventName=='onDispose') ...[
-      const SizedBox(height:12),
       Text(_activeEventName=='onInit'?'كتل بدء الشاشة — تعمل بعد ظهور الواجهة':_activeEventName=='onDispose'?'تنظيف الشاشة — استخدم استدعاءات دوال متزامنة فقط':'كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:const TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
       Wrap(spacing:7,runSpacing:7,children:[
@@ -5218,6 +5200,26 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         _draggableBlockTool('setText', OutlinedButton.icon(onPressed:()=>addBlock('setText'),icon:const Icon(Icons.text_fields,size:16),label:const Text('تغيير نص'))),
         _draggableBlockTool('setColor', OutlinedButton.icon(onPressed:()=>addBlock('setColor'),icon:const Icon(Icons.palette_outlined,size:16),label:const Text('تغيير لون'))),
       ]),
+      TextFormField(
+        key:ValueKey('event_${_activeEventName}_${editorNode.id}_$_propertyFieldRevision'),
+        initialValue:editorNode.events[_activeEventName]??'',
+        minLines:3,maxLines:7,
+        style:const TextStyle(color:Colors.white,fontFamily:'monospace',fontSize:12),
+        decoration:const InputDecoration(hintText:'// اكتب أوامر Dart التي تنفذ عند الضغط',border:OutlineInputBorder()),
+        onChanged:(value){
+          final eventKey='${editorNode.id}:$_activeEventName';
+          if(_editingEventKey!=eventKey){
+            _snapshot();
+            _editingEventKey=eventKey;
+          }
+          setState(()=>editorNode.events[_activeEventName]=value);
+        },
+        onEditingComplete:()=>_editingEventKey=null,
+        onFieldSubmitted:(_)=>_editingEventKey=null,
+      ),
+      if(_activeEventName=='onPressed'||_activeEventName=='onChanged'||_activeEventName=='onInit'||_activeEventName=='onDispose') ...[
+      const SizedBox(height:12),
+
       const SizedBox(height:8),
       const Text('التكاملات والخدمات',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:7),
@@ -6019,9 +6021,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         closeTooltip: 'طي لوحة الأدوات',
         onClose: () => setState(() => _compactToolsExpanded = false),
         child:Column(children:[
-          if (_mobileWorkspaceTab == 2)
+          if (_mobileWorkspaceTab != 0)
             SizedBox(height:38,child:Row(children:[
-              const Expanded(child:Text('محرر الأحداث',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
+              Expanded(child:Text(_mobileWorkspaceTab == 1 ? 'اختيار المكونات' : 'محرر الأحداث',style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
               IconButton(tooltip:'طي لوحة الأدوات',visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>_compactToolsExpanded=false),icon:const Icon(Icons.keyboard_double_arrow_right,color:cyan,size:18)),
             ]))
           else
