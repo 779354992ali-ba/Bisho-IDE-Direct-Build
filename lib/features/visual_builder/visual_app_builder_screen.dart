@@ -2939,10 +2939,11 @@ class MainActivity : ComponentActivity() {
             final child=n.kind=='row'
               ? SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:rendered))
               : Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered);
-            return AnimatedContainer(
+            return SizedBox(
+              width:n.width>0?n.width:null,
+              child:AnimatedContainer(
               duration:const Duration(milliseconds:120),
               constraints:const BoxConstraints(minHeight:64,minWidth:84),
-              width:n.width>0?n.width:null,
               padding:EdgeInsets.all(n.padding),
               alignment:n.kind=='center'?Alignment.center:null,
               decoration:BoxDecoration(
@@ -2952,6 +2953,7 @@ class MainActivity : ComponentActivity() {
                 boxShadow:isHovering?const [BoxShadow(color:Color(0x553B82F6),blurRadius:9,spreadRadius:1)]:const [],
               ),
               child:child,
+              ),
             );
           },
         ),
@@ -6012,13 +6014,19 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         title: _mobileWorkspaceTab == 1 ? 'المكونات' : _mobileWorkspaceTab == 2 ? 'الأحداث' : 'الخصائص',
         closeTooltip: 'طي لوحة الأدوات',
         onClose: () => setState(() => _compactToolsExpanded = false),
-        child: _mobileWorkspaceTab == 1
-          ? KeyedSubtree(key: const ValueKey('visual_builder_compact_palette'), child: _palette())
-          : _mobileWorkspaceTab == 2
-            ? (selected == null
-                ? const Center(child: Text('اختر عنصراً لربط الأحداث به.', style: TextStyle(color: Colors.white70)))
-                : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected!)))
-            : KeyedSubtree(key: const ValueKey('visual_builder_compact_properties'), child: _properties(showInspectorNavigation:false,scrollable:true)),
+        child:Column(children:[
+          // Keep the compact inspector controls available beside the full-height
+          // canvas. The inspector opens focused sheets for properties, layers
+          // and events, while the main drawer remains independently collapsible.
+          _compactInspector(),
+          Expanded(child:_mobileWorkspaceTab == 1
+            ? KeyedSubtree(key: const ValueKey('visual_builder_compact_palette'), child: _palette())
+            : _mobileWorkspaceTab == 2
+              ? (selected == null
+                  ? const Center(child: Text('اختر عنصراً لربط الأحداث به.', style: TextStyle(color: Colors.white70)))
+                  : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected!)))
+              : KeyedSubtree(key: const ValueKey('visual_builder_compact_properties'), child: _properties(showInspectorNavigation:false,scrollable:true))),
+        ]),
       );
 
       Widget compactToolRail() => Container(
@@ -6036,21 +6044,34 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             icon: const Icon(Icons.keyboard_double_arrow_left, color: cyan, size: 19),
           ),
           const Divider(height: 1, color: Color(0x3348DDF5)),
-          for (final entry in const [
-            (1, Icons.widgets_outlined, 'المكونات'),
-            (0, Icons.tune, 'الخصائص'),
-            (2, Icons.account_tree_outlined, 'الأحداث'),
-          ])
-            IconButton(
-              tooltip: entry.$3,
-              visualDensity: VisualDensity.compact,
-              onPressed: () => setState(() {
-                _mobileWorkspaceTab = entry.$1;
-                _compactToolsExpanded = true;
-              }),
-              icon: Icon(entry.$2, size: 18,
-                color: _mobileWorkspaceTab == entry.$1 ? cyan : Colors.white60),
-            ),
+          IconButton(
+            key:const ValueKey('visual_builder_compact_palette_rail'),
+            tooltip:'المكونات',
+            visualDensity:VisualDensity.compact,
+            onPressed:()=>setState(()=>_mobileWorkspaceTab=1),
+            icon:Icon(Icons.widgets_outlined,size:18,color:_mobileWorkspaceTab==1?cyan:Colors.white60),
+          ),
+          IconButton(
+            key:const ValueKey('visual_builder_inspector_tab_0'),
+            tooltip:'الخصائص',
+            visualDensity:VisualDensity.compact,
+            onPressed:()=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true)),
+            icon:const Icon(Icons.tune,size:18,color:Colors.white60),
+          ),
+          IconButton(
+            key:const ValueKey('visual_builder_inspector_tab_1'),
+            tooltip:'الطبقات',
+            visualDensity:VisualDensity.compact,
+            onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),
+            icon:const Icon(Icons.layers_outlined,size:18,color:Colors.white60),
+          ),
+          IconButton(
+            key:const ValueKey('visual_builder_inspector_tab_2'),
+            tooltip:'الأحداث',
+            visualDensity:VisualDensity.compact,
+            onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(selected??nodes.first)),
+            icon:const Icon(Icons.account_tree_outlined,size:18,color:Colors.white60),
+          ),
         ]),
       );
 
