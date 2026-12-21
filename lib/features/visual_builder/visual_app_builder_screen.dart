@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -4792,7 +4791,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       final blocks=_visualBlocks(currentNode,eventName);
       if(blockIndex<0||blockIndex>=blocks.length)return;
       final root=Map<String,dynamic>.from(blocks[blockIndex]);
-      final inputs=Map<String,dynamic>.from((root['inputs'] as Map?)??const {});
       final branches=(root['elseIf'] as List?)
           ?.whereType<Map>()
           .map((item)=>Map<String,dynamic>.from(item))
