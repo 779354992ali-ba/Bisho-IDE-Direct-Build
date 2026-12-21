@@ -295,7 +295,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     super.dispose();
   }
 
-  String get _path => _shellWorkingDirectory;
+
 
   void _scheduleOutputFlush() {
     if (_outputFlushTimer != null || !mounted) return;
@@ -376,99 +376,11 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     );
   }
 
-  Future<String?> _resolveDirectory(String input) async {
-    final resolved = await _resolveItem(input);
-    if (resolved == null || !resolved.item.isDir) return null;
-    if (input.startsWith('/')) {
-      _directoryNames.clear();
-    }
-    final normalizedInput = input.replaceAll('\\', '/');
-    final parts = normalizedInput.startsWith('/')
-        ? <String>[]
-        : List<String>.from(_directoryNames);
-    for (final part in normalizedInput.split('/')) {
-      if (part.isEmpty || part == '.') continue;
-      if (part == '..') {
-        if (parts.isNotEmpty) parts.removeLast();
-      } else {
-        parts.add(part);
-      }
-    }
-    _directoryNames
-      ..clear()
-      ..addAll(parts);
-    _currentUri = resolved.item.uri;
-    return _currentUri;
-  }
 
-  Future<void> _list(String path, {bool all = false, bool long = false}) async {
-    final resolved = await _resolveItem(path);
-    if (resolved == null || !resolved.item.isDir) {
-      _write('المجلد غير موجود: $path', _red);
-      return;
-    }
-    final items = await widget.files.listDirectory(resolved.item.uri);
-    items.sort((a, b) {
-      if (a.isDir != b.isDir) return a.isDir ? -1 : 1;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-    if (items.isEmpty) {
-      _write('(المجلد فارغ)', _muted);
-      return;
-    }
-    for (final item in items) {
-      if (!all && item.name.startsWith('.')) continue;
-      _write(
-        long
-            ? '${item.isDir ? 'DIR ' : 'FILE'}  ${item.name}  ${item.uri}'
-            : '${item.isDir ? '📁 ' : '📄 '}${item.name}${item.isDir ? '/' : ''}',
-        item.isDir ? _cyan : Colors.white70,
-      );
-    }
-  }
 
-  Future<void> _tree(
-    String uri,
-    String prefix, {
-    int depth = 0,
-    int maxDepth = 6,
-    int maxItems = 250,
-    required List<int> count,
-  }) async {
-    if (depth >= maxDepth || count.first >= maxItems) {
-      _write('$prefix… تم إيقاف العرض عند الحد الآمن', _muted);
-      return;
-    }
-    final children = await widget.files.listDirectory(uri);
-    children.sort((a, b) {
-      if (a.isDir != b.isDir) return a.isDir ? -1 : 1;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-    for (var i = 0; i < children.length; i++) {
-      if (count.first >= maxItems) break;
-      if (i > 0 && i % 32 == 0) {
-        await Future<void>.delayed(Duration.zero);
-        if (!mounted) return;
-      }
-      final item = children[i];
-      count[0]++;
-      final last = i == children.length - 1;
-      _write(
-        '$prefix${last ? '└── ' : '├── '}${item.name}${item.isDir ? '/' : ''}',
-        item.isDir ? _cyan : Colors.white70,
-      );
-      if (item.isDir) {
-        await _tree(
-          item.uri,
-          '$prefix${last ? '    ' : '│   '}',
-          depth: depth + 1,
-          maxDepth: maxDepth,
-          maxItems: maxItems,
-          count: count,
-        );
-      }
-    }
-  }
+
+
+
 
   Future<void> _walkFiles(
     String uri,
@@ -497,85 +409,9 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     }
   }
 
-  Future<void> _printFile(String path, {int? first, int? last}) async {
-    final resolved = await _resolveItem(path);
-    if (resolved == null || resolved.item.isDir) {
-      _write('الملف غير موجود: $path', _red);
-      return;
-    }
-    final bytes = await widget.files.readFile(resolved.item.uri);
-    if (first == null && last == null && bytes.length > 2 * 1024 * 1024) {
-      throw const FormatException(
-        'الملف أكبر من 2 MB. استخدم head أو tail لعرض جزء منه.',
-      );
-    }
-    final content = utf8.decode(bytes, allowMalformed: true);
-    final lines = const LineSplitter().convert(content);
-    if (lines.isEmpty) {
-      _write('(ملف فارغ)', _muted);
-      return;
-    }
-    final selected = first != null
-        ? lines.take(first)
-        : last != null
-            ? lines.skip(lines.length > last ? lines.length - last : 0)
-            : lines;
-    for (final line in selected) {
-      _write(line);
-    }
-  }
 
-  Future<void> _makeDirectory(String path, {bool parents = false}) async {
-    final normalized = path.replaceAll('\\', '/');
-    if (!parents) {
-      final destination = await _resolveParent(normalized);
-      if (destination == null) {
-        throw const FormatException('المجلد الأب غير موجود.');
-      }
-      final name = normalized.split('/').last;
-      final existing = await _child(destination.parentUri, name);
-      if (existing != null) {
-        throw FormatException('العنصر موجود بالفعل: $name');
-      }
-      await widget.files.createFolder(
-        parentUri: destination.parentUri,
-        folderName: name,
-      );
-      _write('تم إنشاء المجلد $path', _green);
-      return;
-    }
 
-    // Resolve from project root so relative paths honor cwd and never escape it.
-    final names = normalized.startsWith('/')
-        ? <String>[]
-        : List<String>.from(_directoryNames);
-    for (final segment in normalized.split('/')) {
-      if (segment.isEmpty || segment == '.') continue;
-      if (segment == '..') {
-        if (names.isNotEmpty) names.removeLast();
-      } else {
-        names.add(segment);
-      }
-    }
 
-    var uri = widget.projectUri!;
-    for (final segment in names) {
-      final existing = await _child(uri, segment);
-      if (existing != null) {
-        if (!existing.isDir) {
-          throw StateError('$segment موجود كملف وليس مجلدًا.');
-        }
-        uri = existing.uri;
-      } else {
-        final created = await widget.files.createFolder(
-          parentUri: uri,
-          folderName: segment,
-        );
-        uri = created.uri;
-      }
-    }
-    _write('تم إنشاء المسار $path', _green);
-  }
 
   Future<void> _writeFile(String path, String content, {bool append = false}) async {
     final destination = await _resolveParent(path);
@@ -680,158 +516,13 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     return answer == true;
   }
 
-  Future<void> _remove(List<String> args) async {
-    final recursive = args.contains('-r') || args.contains('-rf') || args.contains('-R');
-    final force = args.contains('-f') || args.contains('-rf');
-    final targetNames = args.where((a) => !a.startsWith('-')).toList();
-    final targetName = targetNames.isEmpty ? null : targetNames.first;
-    if (targetName == null) throw const FormatException('استخدم: rm [-r] <مسار>');
-    final resolved = await _resolveItem(targetName);
-    if (resolved == null) {
-      if (force) {
-        _write('العنصر غير موجود؛ تم تجاهله.', _muted);
-        return;
-      }
-      throw FormatException('العنصر غير موجود: $targetName');
-    }
-    if (widget.projectUri == resolved.item.uri) {
-      throw const FormatException('لا يمكن حذف جذر المشروع من الطرفية.');
-    }
-    if (resolved.item.isDir) {
-      final children = await widget.files.listDirectory(resolved.item.uri);
-      if (children.isNotEmpty && !recursive) {
-        throw const FormatException('المجلد غير فارغ. استخدم rm -r بعد التأكد.');
-      }
-      if (recursive) {
-        final ok = await _confirm(
-          'تأكيد الحذف',
-          'سيتم حذف "${resolved.item.name}" وكل محتوياته نهائيًا. هل تريد المتابعة؟',
-        );
-        if (!ok) {
-          _write('تم إلغاء الحذف.', _yellow);
-          return;
-        }
-        await widget.files.deleteTree(resolved.item.uri);
-      } else {
-        await widget.files.deleteItem(resolved.item.uri);
-      }
-    } else {
-      await widget.files.deleteItem(resolved.item.uri);
-    }
-    _write('تم حذف ${resolved.item.name}', _green);
-  }
 
-  Future<void> _copyFile(String source, String destination) async {
-    final from = await _resolveItem(source);
-    if (from == null || from.item.isDir) {
-      throw const FormatException('المصدر غير موجود أو ليس ملفًا.');
-    }
-    final target = await _resolveItem(destination);
-    String parentUri;
-    String newName;
-    if (target != null && target.item.isDir) {
-      parentUri = target.item.uri;
-      newName = from.item.name;
-    } else {
-      final parent = await _resolveParent(destination);
-      if (parent == null) throw const FormatException('مجلد الوجهة غير موجود.');
-      parentUri = parent.parentUri;
-      newName = destination.replaceAll('\\', '/').split('/').last;
-    }
 
-    final existing = await _child(parentUri, newName);
-    if (existing?.uri == from.item.uri) {
-      throw const FormatException('المصدر والوجهة هما الملف نفسه.');
-    }
-    if (existing != null && existing.isDir) {
-      throw const FormatException('لا يمكن استبدال مجلد بملف.');
-    }
-    if (existing != null) {
-      final ok = await _confirm(
-        'تأكيد استبدال الملف',
-        'الملف \"$newName\" موجود بالفعل. هل تريد استبداله؟',
-      );
-      if (!ok) {
-        _write('تم إلغاء النسخ.', _yellow);
-        return;
-      }
-    }
-    final bytes = await widget.files.readFile(from.item.uri);
-    final saved = await widget.files.saveFile(
-      parentUri: parentUri,
-      fileName: newName,
-      bytes: bytes,
-      overwrite: existing != null,
-    );
-    _write('تم نسخ ${from.item.name} إلى ${saved.name}', _green);
-  }
 
-  Future<void> _grep(String pattern, String path) async {
-    final resolved = await _resolveItem(path);
-    if (resolved == null) {
-      _write('المسار غير موجود: $path', _red);
-      return;
-    }
-    var matches = 0;
-    Future<void> inspect(SafDocumentFile file, String relative) async {
-      if (matches >= 150) return;
-      try {
-        final text = utf8.decode(
-          await widget.files.readFile(file.uri),
-          allowMalformed: true,
-        );
-        final lines = const LineSplitter().convert(text);
-        for (var i = 0; i < lines.length; i++) {
-          if (lines[i].contains(pattern)) {
-            _write('$relative:${i + 1}: ${lines[i]}', _yellow);
-            matches++;
-            if (matches >= 150) break;
-          }
-        }
-      } catch (_) {
-        // Binary or unreadable files are skipped.
-      }
-    }
 
-    if (resolved.item.isDir) {
-      await _walkFiles(resolved.item.uri, '', inspect);
-    } else {
-      await inspect(resolved.item, resolved.item.name);
-    }
-    if (matches == 0) _write('لم يتم العثور على "$pattern".', _muted);
-    if (matches >= 150) _write('تم إيقاف النتائج عند 150 تطابقًا.', _muted);
-  }
 
-  Future<void> _find(String name, String path) async {
-    final resolved = await _resolveItem(path);
-    if (resolved == null || !resolved.item.isDir) {
-      _write('المجلد غير موجود: $path', _red);
-      return;
-    }
-    var matches = 0;
-    var scanned = 0;
-    Future<void> inspect(SafDocumentFile file, String relative) async {
-      scanned++;
-      if (file.name.toLowerCase().contains(name.toLowerCase())) {
-        _write(relative, file.isDir ? _cyan : Colors.white70);
-        matches++;
-      }
-    }
-    // Include folders as well as files.
-    Future<void> visit(String uri, String prefix, int depth) async {
-      if (depth > 12 || matches >= 150 || scanned >= 1000) return;
-      final children = await widget.files.listDirectory(uri);
-      for (final item in children) {
-        if (matches >= 150 || scanned >= 1000) break;
-        final relative = prefix.isEmpty ? item.name : '$prefix/${item.name}';
-        await inspect(item, relative);
-        if (item.isDir) await visit(item.uri, relative, depth + 1);
-      }
-    }
-    await visit(resolved.item.uri, '', 0);
-    if (matches == 0) _write('لم يتم العثور على "$name".', _muted);
-    if (scanned >= 1000) _write('تم إيقاف البحث بعد فحص 1000 عنصر.', _muted);
-  }
+
+
 
   Future<void> _ensureLinuxWorkspace() async {
     if (_workspacePath != null) return;
@@ -1103,45 +794,7 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
     }
   }
 
-  Widget _quickBar() {
-    Widget chip(String label, VoidCallback onTap, {IconData? icon}) => Padding(
-          padding: const EdgeInsetsDirectional.only(end: 7),
-          child: ActionChip(
-            visualDensity: VisualDensity.compact,
-            side: const BorderSide(color: Color(0xFF202541)),
-            backgroundColor: const Color(0xFF131629),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            avatar: icon == null ? null : Icon(icon, size: 15, color: _cyan),
-            label: Text(label, style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
-            onPressed: _busy ? null : onTap,
-          ),
-        );
-    return Container(
-      height: 46,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0E1022),
-        border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
-      ),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        children: [
-          chip('Tab', _complete, icon: Icons.keyboard_tab_rounded),
-          chip('↑', () => _historyMove(-1)),
-          chip('↓', () => _historyMove(1)),
-          chip('ls', () => _insertQuickCommand('ls')),
-          chip('pwd', () => _insertQuickCommand('pwd')),
-          chip('tree', () => _insertQuickCommand('tree')),
-          chip('cd ..', () => _insertQuickCommand('cd ..')),
-          chip('cat ', () => _insertQuickCommand('cat ', run: false)),
-          chip('help', () => _insertQuickCommand('help')),
-          chip('sync', () => _insertQuickCommand('sync'), icon: Icons.sync_rounded),
-          chip('نسخ الناتج', _copyOutput, icon: Icons.copy_rounded),
-          chip('مسح', _clearOutput, icon: Icons.delete_sweep_rounded),
-        ],
-      ),
-    );
-  }
+
 
   void _clearOutput() {
     _outputFlushTimer?.cancel();
@@ -1202,15 +855,8 @@ class _BishoTerminalSessionPanelState extends State<_BishoTerminalSessionPanel> 
   }
 }
 
-class _TerminalHistoryIntent extends Intent {
-  final int direction;
-  const _TerminalHistoryIntent(this.direction);
-}
 
-class _TerminalCompleteIntent extends Intent {
-  const _TerminalCompleteIntent();
-}
 
-class _TerminalClearIntent extends Intent {
-  const _TerminalClearIntent();
-}
+
+
+
