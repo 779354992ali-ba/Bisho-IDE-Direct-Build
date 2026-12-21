@@ -2463,6 +2463,9 @@ class MainActivity : ComponentActivity() {
     return _panel(SingleChildScrollView(
       padding:const EdgeInsets.only(bottom:72),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+       const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+       Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('search','نموذج بحث'),('checkout','إتمام الطلب'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
+       const SizedBox(height:8),
       const Text('عناصر التخطيط السريعة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
       Wrap(spacing:4,runSpacing:4,children:[
         _paletteItem('container',Icons.crop_square,'حاوية'),
@@ -2473,7 +2476,6 @@ class MainActivity : ComponentActivity() {
       const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
       Row(children:[Expanded(child:OutlinedButton.icon(onPressed:_showIconPicker,icon:const Icon(Icons.apps,size:14),label:const Text('الأيقونات',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2)))),const SizedBox(width:4),Expanded(child:OutlinedButton.icon(onPressed:_pickImageForSelected,icon:const Icon(Icons.image_outlined,size:14),label:const Text('ربط صورة',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2))))]),
       const SizedBox(height:5),
-      Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('search','نموذج بحث'),('checkout','إتمام الطلب'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
 
       const Divider(color:Colors.white12,height:10),
       Wrap(spacing:3,runSpacing:3,children:[
@@ -5178,7 +5180,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       const SizedBox(height:6),
       Text(_activeEventName=='onInit'?'كتل بدء الشاشة — تعمل بعد ظهور الواجهة':_activeEventName=='onDispose'?'تنظيف الشاشة — استخدم استدعاءات دوال متزامنة فقط':'كتل مرئية — تُحفظ مع الحدث وتتحول إلى كود Flutter',style:const TextStyle(color:cyan,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
-      Wrap(spacing:7,runSpacing:7,children:[
+       SingleChildScrollView(
+         scrollDirection:Axis.horizontal,
+         child:Row(mainAxisSize:MainAxisSize.min,children:[
         _draggableBlockTool('showMessage', OutlinedButton.icon(onPressed:()=>addBlock('showMessage'),icon:const Icon(Icons.message_outlined,size:16),label:const Text('رسالة'))),
         _draggableBlockTool('showDialog', OutlinedButton.icon(onPressed:()=>addBlock('showDialog'),icon:const Icon(Icons.chat_bubble_outline,size:16),label:const Text('حوار'))),
         _draggableBlockTool('callFunction', OutlinedButton.icon(onPressed:()=>addBlock('callFunction'),icon:const Icon(Icons.functions,size:16),label:const Text('دالة'))),
@@ -5199,7 +5203,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         _draggableBlockTool('readLocal', OutlinedButton.icon(onPressed:()=>addBlock('readLocal'),icon:const Icon(Icons.folder_open,size:16),label:const Text('قراءة'))),
         _draggableBlockTool('setText', OutlinedButton.icon(onPressed:()=>addBlock('setText'),icon:const Icon(Icons.text_fields,size:16),label:const Text('تغيير نص'))),
         _draggableBlockTool('setColor', OutlinedButton.icon(onPressed:()=>addBlock('setColor'),icon:const Icon(Icons.palette_outlined,size:16),label:const Text('تغيير لون'))),
-      ]),
+         ]),
+       ),
       TextFormField(
         key:ValueKey('event_${_activeEventName}_${editorNode.id}_$_propertyFieldRevision'),
         initialValue:editorNode.events[_activeEventName]??'',
