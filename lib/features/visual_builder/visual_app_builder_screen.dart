@@ -2463,6 +2463,10 @@ class MainActivity : ComponentActivity() {
     return _panel(SingleChildScrollView(
       padding:const EdgeInsets.only(bottom:72),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+      const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+      Row(children:[Expanded(child:OutlinedButton.icon(onPressed:_showIconPicker,icon:const Icon(Icons.apps,size:14),label:const Text('الأيقونات',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2)))),const SizedBox(width:4),Expanded(child:OutlinedButton.icon(onPressed:_pickImageForSelected,icon:const Icon(Icons.image_outlined,size:14),label:const Text('ربط صورة',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2))))]),
+      const SizedBox(height:5),
+      Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('search','نموذج بحث'),('checkout','إتمام الطلب'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))])
       const Text('عناصر التخطيط السريعة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
       Wrap(spacing:4,runSpacing:4,children:[
         _paletteItem('container',Icons.crop_square,'حاوية'),
@@ -2470,10 +2474,7 @@ class MainActivity : ComponentActivity() {
         _paletteItem('row',Icons.view_week,'صف'),
       ]),
       const SizedBox(height:8),
-      const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
-      Row(children:[Expanded(child:OutlinedButton.icon(onPressed:_showIconPicker,icon:const Icon(Icons.apps,size:14),label:const Text('الأيقونات',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2)))),const SizedBox(width:4),Expanded(child:OutlinedButton.icon(onPressed:_pickImageForSelected,icon:const Icon(Icons.image_outlined,size:14),label:const Text('ربط صورة',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2))))]),
-      const SizedBox(height:5),
-      Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('search','نموذج بحث'),('checkout','إتمام الطلب'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
+,
       const Divider(color:Colors.white12,height:10),
       Wrap(spacing:3,runSpacing:3,children:[
         Tooltip(message:'حفظ كمكوّن قابل لإعادة الاستخدام',child:OutlinedButton.icon(onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,size:13),label:const Text('حفظ مكوّن',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:4,vertical:2)))),
@@ -2938,7 +2939,9 @@ class MainActivity : ComponentActivity() {
             final border=isHovering?const Color(0xFF2563EB):const Color(0xFF93C5FD);
             final child=n.kind=='row'
               ? SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:rendered))
-              : Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered);
+              : n.height>0&&const {'container','card','drawer'}.contains(n.kind)
+                ? SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered))
+                : Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered);
             return SizedBox(
               width:n.width>0?n.width:null,
               child:AnimatedContainer(
@@ -5130,7 +5133,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       );
       return SingleChildScrollView(
     key:const ValueKey('visual_builder_event_editor_list'),
-    controller:PrimaryScrollController.maybeOf(context)??_eventEditorScrollController,
+    controller:_eventEditorScrollController,
     padding:const EdgeInsets.all(8),
     child:Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,
@@ -5893,10 +5896,15 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: TextButton.icon(
           key: ValueKey('visual_builder_mobile_tab_$value'),
-          onPressed: () => setState(() {
-            _mobileWorkspaceTab = value;
-            _compactToolsExpanded = compact && value != 0;
-          }),
+          onPressed: () {
+            if (value == 2 && _eventEditorScrollController.hasClients) {
+              _eventEditorScrollController.jumpTo(0);
+            }
+            setState(() {
+              _mobileWorkspaceTab = value;
+              _compactToolsExpanded = compact && value != 0;
+            });
+          },
           icon: Icon(icon, size: 15),
           label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: compact ? 10 : 11)),
@@ -6154,10 +6162,15 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                     key: const ValueKey('visual_builder_mobile_events'),
                     tooltip: 'الأحداث',
                     visualDensity: VisualDensity.compact,
-                    onPressed: () => setState(() {
-                      _mobileWorkspaceTab = 2;
-                      _compactToolsExpanded = true;
-                    }),
+                    onPressed: () {
+                      if (_eventEditorScrollController.hasClients) {
+                        _eventEditorScrollController.jumpTo(0);
+                      }
+                      setState(() {
+                        _mobileWorkspaceTab = 2;
+                        _compactToolsExpanded = true;
+                      });
+                    },
                     icon: const Icon(Icons.account_tree_outlined, color: cyan),
                   ),
                 ]),
