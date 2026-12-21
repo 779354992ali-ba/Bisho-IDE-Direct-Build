@@ -2463,10 +2463,7 @@ class MainActivity : ComponentActivity() {
     return _panel(SingleChildScrollView(
       padding:const EdgeInsets.only(bottom:72),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-       const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
-       Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('search','نموذج بحث'),('checkout','إتمام الطلب'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
-       const SizedBox(height:8),
-const Text('عناصر التخطيط السريعة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+       const Text('عناصر التخطيط السريعة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
        Wrap(spacing:4,runSpacing:4,children:[
          _paletteItem('container',Icons.crop_square,'حاوية'),
          _paletteItem('column',Icons.view_agenda,'عمود'),
@@ -2478,6 +2475,9 @@ const Text('عناصر التخطيط السريعة',style:TextStyle(color:cyan
          const SizedBox(width:4),
          Expanded(child:OutlinedButton.icon(onPressed:_pickImageForSelected,icon:const Icon(Icons.image_outlined,size:13),label:const Text('ربط صورة',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2),minimumSize:const Size(0,30),visualDensity:VisualDensity.compact))),
        ]),
+       const SizedBox(height:8),
+       const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+       Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('search','نموذج بحث'),('checkout','إتمام الطلب'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
        const SizedBox(height:6),
 
 
