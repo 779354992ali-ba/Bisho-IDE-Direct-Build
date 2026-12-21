@@ -3029,7 +3029,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       case 'export':_showGeneratedCode();break;
     }
   }
-  Widget _canvas()=>DragTarget<String>(key:const ValueKey('visual_builder_canvas_surface'),onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(mainAxisSize:MainAxisSize.min,children:[
+  Widget _canvas()=>DragTarget<String>(key:const ValueKey('visual_builder_canvas_surface'),onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(mainAxisSize:MainAxisSize.max,children:[
     Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
       const Icon(Icons.phone_iphone,color:cyan,size:16),const SizedBox(width:6),
       SizedBox(width:84,child:Text(_livePreviewMode?'وضع التشغيل':'المعاينة الفورية',key:const ValueKey('visual_builder_canvas_title'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_livePreviewMode?const Color(0xFF10B981):Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
@@ -3038,7 +3038,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       IconButton(key:const ValueKey('visual_builder_template_gallery'),tooltip:'معرض القوالب الجاهزة',onPressed:_showTemplateGallery,icon:const Icon(Icons.grid_view_rounded,color:cyan,size:17)),
       IconButton(key:const ValueKey('visual_builder_data_api'),tooltip:'ربط البيانات ومحاكي API',onPressed:_showDataApiWorkbench,icon:const Icon(Icons.api_rounded,color:cyan,size:17)),
       IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan,size:17)),
-      IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan,size:17)),
+      if(!widget.embedded)IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan,size:17)),
       IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan,size:17)),
       IconButton(key:const ValueKey('visual_builder_create_page'),tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
       PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
@@ -3061,7 +3061,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         PopupMenuItem(value:'sketch',child:Text('تحويل الرسم إلى عناصر')),
         PopupMenuItem(value:'duplicate',child:Text('تكرار العنصر المحدد')),
         PopupMenuItem(value:'saveWidget',child:Text('حفظ كمكوّن قابل لإعادة الاستخدام')),
-        PopupMenuItem(value:'loadWidget',child:Text('إدراج مكوّن محفوظ')),
         PopupMenuDivider(),
         PopupMenuItem(value:'designReport',child:Text('فحص التصميم قبل التصدير')),
         PopupMenuItem(value:'saveDesign',child:Text('حفظ التصميم')),
@@ -3072,7 +3071,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     if(!_livePreviewMode)_canvasMicroToolbar(),
     if(_livePreviewMode)Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_previewNotice??'وضع التشغيل: الأزرار تنفذ أحداث AST وتحدّث الحالة.',style:const TextStyle(color:Color(0xFF10B981),fontSize:9),maxLines:2,overflow:TextOverflow.ellipsis),if(_previewVariables.isNotEmpty)SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final entry in _previewVariables.entries)Padding(padding:const EdgeInsetsDirectional.only(end:8),child:Text('${entry.key} = ${entry.value}',style:const TextStyle(color:Colors.white70,fontSize:9)))]))])),
     Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),child:Row(children:[Expanded(child:Text(screenTitle,style:const TextStyle(color:Colors.white54,fontSize:9))),Text('${devicePreset==0?360:devicePreset==1?412:768}px',style:const TextStyle(color:cyan,fontSize:9))])),
-    Flexible(fit:FlexFit.loose,child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?360.0:devicePreset==1?412.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=(box.maxHeight-(tablet?8:12)).clamp(1.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(key:_canvasSurfaceKey,color:Colors.white,child:Stack(children:[
+    Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?360.0:devicePreset==1?412.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=(box.maxHeight-(tablet?8:12)).clamp(1.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(key:_canvasSurfaceKey,color:Colors.white,child:Stack(children:[
       if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
        if(_smartGuideXs.isNotEmpty||_smartGuideYs.isNotEmpty)Positioned.fill(child:IgnorePointer(child:CustomPaint(key:const ValueKey('visual_builder_smart_guides_layer'),painter:_SmartGuidePainter(_smartGuideXs,_smartGuideYs)))),
       Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ReorderableListView(
@@ -5866,7 +5865,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             PopupMenuItem(value: 'sketch', child: Text('تحويل الرسم إلى عناصر')),
             PopupMenuDivider(),
             PopupMenuItem(value: 'saveWidget', child: Text('حفظ كمكوّن مخصص')),
-            PopupMenuItem(value: 'loadWidget', child: Text('إدراج مكوّن محفوظ')),
+            if (widget.embedded) PopupMenuItem(value: 'loadWidget', child: Text('إدراج مكوّن محفوظ')),
             PopupMenuItem(value: 'saveDesign', child: Text('حفظ التصميم')),
             PopupMenuItem(value: 'restoreDesign', child: Text('استعادة التصميم')),
             PopupMenuItem(value: 'designReport', child: Text('فحص التصميم')),
@@ -5894,6 +5893,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: TextButton.icon(
+          key: ValueKey('visual_builder_mobile_tab_$value'),
           onPressed: () => setState(() => _mobileWorkspaceTab = value),
           icon: Icon(icon, size: 15),
           label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -5933,6 +5933,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if (showEvents && !_splitViewFullScreen) ...[
         const SizedBox(height: 7),
         AnimatedContainer(
+          key: const ValueKey('visual_builder_desktop_events'),
           duration: const Duration(milliseconds: 220),
           height: _splitShowEvents ? (compact ? 150 : 205) : 38,
           decoration: BoxDecoration(
@@ -6002,7 +6003,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           if (includeModeSwitcher) ...[_ideModeSwitcher(), const SizedBox(height: 5)],
           if (compact && !_splitViewFullScreen) ...[_splitTabBar(compact: true), const SizedBox(height: 6)],
           if (wide && !_splitViewFullScreen) ...[
-            Expanded(child: Row(
+            Expanded(key: const ValueKey('visual_builder_adaptive_desktop'), child: Row(
               textDirection: TextDirection.rtl,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -6021,7 +6022,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               ],
             )),
           ] else if (medium && !_splitViewFullScreen) ...[
-            Expanded(child: Row(textDirection: TextDirection.rtl, children: [
+            Expanded(key: const ValueKey('visual_builder_adaptive_tablet'), child: Row(textDirection: TextDirection.rtl, children: [
               Expanded(flex: 58, child: _splitCanvasArea(compact: false, showEvents: true)),
               const SizedBox(width: 7),
               Expanded(flex: 42, child: _mobileWorkspaceTab == 1 ? palettePanel() : inspectorPanel()),
@@ -6029,7 +6030,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             const SizedBox(height: 5),
             _splitTabBar(compact: false),
           ] else if (compact) ...[
-            Expanded(child: _mobileWorkspaceTab == 1
+            Expanded(key: const ValueKey('visual_builder_adaptive_mobile'), child: _mobileWorkspaceTab == 1
               ? palettePanel()
               : _mobileWorkspaceTab == 2
                 ? (selected == null ? _panel(const Center(child: Text('اختر عنصراً لربط الأحداث به.'))) : _panel(_eventEditor(selected!)))
@@ -6046,13 +6047,21 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(children: [
+                  GestureDetector(
+                    key: const ValueKey('visual_builder_mobile_sheet_handle'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _showMobileDesignerPanel('خصائص العنصر', () => _properties(showInspectorNavigation: false)),
+                    onVerticalDragEnd: (_) => _showMobileDesignerPanel('خصائص العنصر', () => _properties(showInspectorNavigation: false)),
+                    child: Center(child: Container(width: 34, height: 4, margin: const EdgeInsets.only(top: 3), decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(4)))),
+                  ),
                   SizedBox(height: 34, child: Row(children: [
                     const SizedBox(width: 9),
                     const Expanded(child: Text('خصائص العنصر', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))),
                     IconButton(tooltip: 'فتح/طي الخصائص', onPressed: () => setState(() => _mobileInspectorExpanded = !_mobileInspectorExpanded),
                       icon: Icon(_mobileInspectorExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up, color: cyan)),
-                    IconButton(tooltip: 'شجرة الواجهات', onPressed: () => _showMobileDesignerPanel('شجرة الواجهات', _layerTree),
-                      icon: const Icon(Icons.account_tree, color: Color(0xFFC4A7FF))),
+                    IconButton(key: const ValueKey('visual_builder_inspector_tab_0'), tooltip: 'خصائص العنصر', onPressed: () => _showMobileDesignerPanel('خصائص العنصر', () => _properties(showInspectorNavigation: false)), icon: const Icon(Icons.tune, color: cyan)),
+                    IconButton(key: const ValueKey('visual_builder_inspector_tab_1'), tooltip: 'شجرة الواجهات', onPressed: () => _showMobileDesignerPanel('شجرة الواجهات', _layerTree), icon: const Icon(Icons.account_tree, color: Color(0xFFC4A7FF))),
+                    IconButton(key: const ValueKey('visual_builder_inspector_tab_2'), tooltip: 'أحداث العنصر', onPressed: () => _showMobileDesignerPanel('أحداث العنصر', () => _eventEditor(selected ?? nodes.first)), icon: const Icon(Icons.bolt, color: cyan)),
                   ])),
                   if (_mobileInspectorExpanded) Expanded(child: SingleChildScrollView(child: _properties(showInspectorNavigation: false))),
                 ]),
@@ -6068,6 +6077,13 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               if (!_splitShowInspector) TextButton.icon(onPressed: () => setState(() => _splitShowInspector = true), icon: const Icon(Icons.tune, size: 15), label: const Text('الخصائص')),
             ]),
           ],
+          if (compact && !_splitViewFullScreen) Padding(
+            padding: const EdgeInsets.symmetric(vertical: 1),
+            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              IconButton(key: const ValueKey('visual_builder_mobile_add'), tooltip: 'إضافة مكوّن', visualDensity: VisualDensity.compact, onPressed: () => setState(() => _mobileWorkspaceTab = 1), icon: const Icon(Icons.add_box_outlined, color: cyan)),
+              IconButton(key: const ValueKey('visual_builder_mobile_events'), tooltip: 'الأحداث', visualDensity: VisualDensity.compact, onPressed: () => setState(() => _mobileWorkspaceTab = 2), icon: const Icon(Icons.account_tree_outlined, color: cyan)),
+            ]),
+          ),
           const SizedBox(height: 6),
           _mobilePrototypeFooter(),
         ]),
@@ -6105,7 +6121,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 PopupMenuItem(value:'sketch',child:Text('تحويل الرسم إلى عناصر')),
                 PopupMenuDivider(),
                 PopupMenuItem(value:'saveWidget',child:Text('حفظ كمكوّن قابل لإعادة الاستخدام')),
-                PopupMenuItem(value:'loadWidget',child:Text('إدراج مكوّن محفوظ')),
+                if (!widget.embedded) PopupMenuItem(value:'loadWidget',child:Text('إدراج مكوّن محفوظ')),
                 PopupMenuItem(value:'saveDesign',child:Text('حفظ التصميم')),
                 PopupMenuItem(value:'restoreDesign',child:Text('استعادة التصميم')),
                 PopupMenuItem(value:'designReport',child:Text('فحص التصميم قبل التصدير')),
