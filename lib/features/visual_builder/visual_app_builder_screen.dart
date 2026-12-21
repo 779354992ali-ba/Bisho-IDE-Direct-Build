@@ -2174,7 +2174,7 @@ class MainActivity : ComponentActivity() {
       if(spec.$1=='image')child.height=110;
       parent.children.add(child);
     }
-    setState(() { nodes.add(parent); selectedId=parent.id; selectedIds.clear(); if(MediaQuery.sizeOf(context).width<760)_mobileWorkspaceTab=0; _syncActivePage(); });
+    setState(() { nodes.add(parent); selectedId=parent.id; selectedIds.clear(); _syncActivePage(); });
     // Newly inserted templates are appended to the canvas tree. Bring them
     // into view so users immediately see and can edit the inserted controls.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -6012,13 +6012,19 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         closeTooltip: 'طي لوحة الأدوات',
         onClose: () => setState(() => _compactToolsExpanded = false),
         child:Column(children:[
-          _compactInspector(),
+          if (_mobileWorkspaceTab == 2)
+            SizedBox(height:38,child:Row(children:[
+              const Expanded(child:Text('محرر الأحداث',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
+              IconButton(tooltip:'طي لوحة الأدوات',visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>_compactToolsExpanded=false),icon:const Icon(Icons.keyboard_double_arrow_right,color:cyan,size:18)),
+            ]))
+          else
+            _compactInspector(),
           SizedBox(height:34,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
             IconButton(key:const ValueKey('visual_builder_template_gallery'),tooltip:'معرض القوالب الجاهزة',visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:42,height:32),onPressed:_showTemplateGallery,icon:const Icon(Icons.grid_view_rounded,color:cyan,size:18)),
             IconButton(key:const ValueKey('visual_builder_data_api'),tooltip:'ربط البيانات ومحاكي API',visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:42,height:32),onPressed:_showDataApiWorkbench,icon:const Icon(Icons.api_rounded,color:cyan,size:18)),
           ])),
           Expanded(child:_mobileWorkspaceTab == 1
-            ? KeyedSubtree(key: const ValueKey('visual_builder_compact_palette'), child: _palette())
+            ? KeyedSubtree(key: const ValueKey('visual_builder_widget_palette'), child: _palette())
             : _mobileWorkspaceTab == 2
               ? (selected == null
                   ? const Center(child: Text('اختر عنصراً لربط الأحداث به.', style: TextStyle(color: Colors.white70)))
