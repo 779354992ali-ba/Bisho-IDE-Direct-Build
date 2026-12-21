@@ -3029,7 +3029,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       case 'export':_showGeneratedCode();break;
     }
   }
-  Widget _canvas()=>DragTarget<String>(key:const ValueKey('visual_builder_canvas_surface'),onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(mainAxisSize:MainAxisSize.max,children:[
+  Widget _canvas({bool showSavedComponentButton=true})=>DragTarget<String>(key:const ValueKey('visual_builder_canvas_surface'),onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(mainAxisSize:MainAxisSize.max,children:[
     Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
       const Icon(Icons.phone_iphone,color:cyan,size:16),const SizedBox(width:6),
       SizedBox(width:84,child:Text(_livePreviewMode?'وضع التشغيل':'المعاينة الفورية',key:const ValueKey('visual_builder_canvas_title'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_livePreviewMode?const Color(0xFF10B981):Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
@@ -3038,7 +3038,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       IconButton(key:const ValueKey('visual_builder_template_gallery'),tooltip:'معرض القوالب الجاهزة',onPressed:_showTemplateGallery,icon:const Icon(Icons.grid_view_rounded,color:cyan,size:17)),
       IconButton(key:const ValueKey('visual_builder_data_api'),tooltip:'ربط البيانات ومحاكي API',onPressed:_showDataApiWorkbench,icon:const Icon(Icons.api_rounded,color:cyan,size:17)),
       IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan,size:17)),
-      if(!widget.embedded)IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan,size:17)),
+      if(!widget.embedded&&showSavedComponentButton)IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan,size:17)),
       IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan,size:17)),
       IconButton(key:const ValueKey('visual_builder_create_page'),tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
       PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
@@ -5927,7 +5927,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             boxShadow: const [BoxShadow(color: Color(0x2238DDF5), blurRadius: 18)],
           ),
           padding: EdgeInsets.all(compact ? 3 : 8),
-          child: KeyedSubtree(key: const ValueKey('visual_builder_phone_canvas'), child: _canvas()),
+          child: KeyedSubtree(key: const ValueKey('visual_builder_phone_canvas'), child: _canvas(showSavedComponentButton: compact)),
         ),
       ),
       if (showEvents && !_splitViewFullScreen) ...[
