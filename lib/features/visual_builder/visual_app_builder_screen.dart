@@ -256,9 +256,23 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     String? hint,
   }) async {
     if(!mounted)return null;
-    // Keep prompts on the same navigator as the mobile designer sheet.
-    // This makes each prompt an overlay of the editor route and ensures that
-    // confirming it removes only the prompt, not the editor underneath.
+    // Keep mobile event prompts inside the active editor so they cannot be
+    // hidden behind a nested Navigator route.
+    final useInlinePrompt=_mobileDesignerPanelOpen ||
+        (_mobileWorkspaceTab==2 && !_variablesDialogOpen);
+    if(useInlinePrompt){
+      final completer=Completer<String?>();
+      setState((){
+        _inlineRequestTitle=title;
+        _inlineRequestLabel=label;
+        _inlineRequestHint=hint;
+        _inlineRequestConfirmLabel=confirmLabel;
+        _inlineRequestInitialValue=initialValue;
+        _inlineRequestValue=initialValue;
+        _inlineRequestCompleter=completer;
+      });
+      return completer.future;
+    }
     await Future<void>.delayed(Duration.zero);
     if(!mounted)return null;
     final panelContext=_designerPanelContext;
@@ -674,6 +688,31 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _swiftEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
   String _kotlinEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
 
+  bool _containsAwaitVisualBlock(List<Map<String,dynamic>> blocks){
+    for(final block in blocks){
+      if(block['type']=='await')return true;
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      for(final raw in <dynamic>[
+        block['children'],inputs['elseBlocks'],block['catchBlocks'],
+        block['loadingBlocks'],block['successBlocks'],block['errorBlocks'],
+      ]){
+        if(raw is List){
+          final nested=raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+          if(_containsAwaitVisualBlock(nested))return true;
+        }
+      }
+      final elseIf=block['elseIf'];
+      if(elseIf is List){
+        for(final rawBranch in elseIf.whereType<Map>()){
+          final children=(rawBranch['children'] as List?)?.whereType<Map>()
+              .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+          if(_containsAwaitVisualBlock(children))return true;
+        }
+      }
+    }
+    return false;
+  }
+
   String _flutterIconExpression(String name)=>name.startsWith('cupertino_')?'CupertinoIcons.${name.substring(10)}':'Icons.$name';
   String _flutterNode(_Node n){
     final child=n.events['__boundIcon']=='true'&&n.kind!='icon'?"Row(mainAxisSize: MainAxisSize.min, children: [Icon(${_flutterIconExpression(n.iconName)}), ${_flutterNodeRaw(n)}])":_flutterNodeRaw(n);
@@ -732,11 +771,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         // nested Await must make both the input handler and callback async.
         final rawEventBlocks=n.events[_visualBlocksKey('onChanged')]??'';
         final isAsync=callbackCompilation.isAsync
+          ||_containsAwaitVisualBlock(_visualBlocks(n,'onChanged'))
           ||callback.contains(' async {')
-          ||RegExp(r'\bawait\b').hasMatch(callback)
-          // Keep async semantics even when a nested branch is represented in
-          // legacy event JSON that predates compiler async metadata.
-          ||RegExp(r'"type"\s*:\s*"await"').hasMatch(rawEventBlocks);
+          ||RegExp(r'\\bawait\\b').hasMatch(callback)
+          ||RegExp(r'"type"\\s*:\\s*"await"').hasMatch(rawEventBlocks);
         return "      Padding(padding: EdgeInsets.all($p), child: TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value)${isAsync?' async ':''}{ _visualInputValues[${n.id}]=value; ${isAsync?'await ':''}($callback)(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))),";
       }
       case 'icon':return "      Icon(${_flutterIconExpression(n.iconName)}, color: Color($c), size: 32),";
@@ -1957,29 +1995,9 @@ class MainActivity : ComponentActivity() {
     final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
     if(!mounted||value==null)return;
     if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
-    // Confirm the complete variable definition before committing it.
-    // Keep the manager open so the newly created variable is immediately visible.
-    final useRootNavigator=_designerPanelContext==null;
-    final confirmed=await showDialog<bool>(
-      context:_designerPanelContext??context,
-      useRootNavigator:useRootNavigator,
-      animationStyle:AnimationStyle.noAnimation,
-      builder:(dialogContext)=>AlertDialog(
-        title:const Text('تأكيد إنشاء المتغير'),
-        content:Text('إنشاء المتغير $name من النوع $type بالقيمة الابتدائية $value؟'),
-        actions:[
-          TextButton(
-            onPressed:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(false),
-            child:const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed:()=>Navigator.of(dialogContext,rootNavigator:useRootNavigator).pop(true),
-            child:const Text('إنشاء'),
-          ),
-        ],
-      ),
-    );
-    if(!mounted||confirmed!=true)return;
+    // The initial-value dialog is the final confirmation. Validate it,
+    // then commit immediately so the new variable appears in the manager.
+    if(!mounted)return;
     _snapshot();
     setState(()=>variables.add(_VisualVariable(name,type,value)));
     onChanged?.call();
@@ -4962,6 +4980,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     child:Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,
       children:[
+      if(_inlineRequestCompleter!=null&&!_mobileDesignerPanelOpen)_inlineTextRequestCard(),
       Row(children:[const Expanded(child:Text('الحدث المستهدف',style:TextStyle(color:cyan,fontWeight:FontWeight.w800))),OutlinedButton.icon(onPressed:_showVariablesManager,icon:const Icon(Icons.data_object,size:15),label:const Text('المتغيرات والحالة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:7,vertical:3)))]),
       DragTarget<String>(
         key: const ValueKey('visual_builder_logic_drop_zone'),
