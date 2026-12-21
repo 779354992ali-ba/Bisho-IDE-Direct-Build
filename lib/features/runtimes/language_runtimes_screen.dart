@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:simple_icons/simple_icons.dart';
-import '../../core/ui/bisho_3d_components.dart';
 import '../../core/services/language_runtime_catalog.dart';
 import '../../core/services/language_runtime_service.dart';
 import 'language_server_packages_panel.dart';
