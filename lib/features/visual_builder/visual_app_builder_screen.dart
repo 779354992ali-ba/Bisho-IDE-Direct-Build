@@ -167,6 +167,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _splitShowPalette=true;
   bool _splitShowInspector=true;
   bool _splitShowEvents=true;
+  bool _compactToolsExpanded=true;
   bool _variablesDialogOpen=false;
   VoidCallback? _eventEditorRefresh;
   ValueNotifier<int>? _mobilePanelRevision;
@@ -6004,6 +6005,52 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         ])),
       );
 
+      Widget compactToolsPanel() => _splitPanel(
+        title: _mobileWorkspaceTab == 1 ? 'المكونات' : _mobileWorkspaceTab == 2 ? 'الأحداث' : 'الخصائص',
+        closeTooltip: 'طي لوحة الأدوات',
+        onClose: () => setState(() => _compactToolsExpanded = false),
+        child: _mobileWorkspaceTab == 1
+          ? KeyedSubtree(key: const ValueKey('visual_builder_compact_palette'), child: _palette())
+          : _mobileWorkspaceTab == 2
+            ? (selected == null
+                ? const Center(child: Text('اختر عنصراً لربط الأحداث به.', style: TextStyle(color: Colors.white70)))
+                : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected!)))
+            : KeyedSubtree(key: const ValueKey('visual_builder_compact_properties'), child: _properties(showInspectorNavigation:false,scrollable:true)),
+      );
+
+      Widget compactToolRail() => Container(
+        width: 42,
+        decoration: BoxDecoration(
+          color: const Color(0xFF10162B),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x6648DDF5)),
+        ),
+        child: Column(children: [
+          IconButton(
+            tooltip: 'فتح لوحة الأدوات',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() => _compactToolsExpanded = true),
+            icon: const Icon(Icons.keyboard_double_arrow_left, color: cyan, size: 19),
+          ),
+          const Divider(height: 1, color: Color(0x3348DDF5)),
+          for (final entry in const [
+            (1, Icons.widgets_outlined, 'المكونات'),
+            (0, Icons.tune, 'الخصائص'),
+            (2, Icons.account_tree_outlined, 'الأحداث'),
+          ])
+            IconButton(
+              tooltip: entry.$3,
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() {
+                _mobileWorkspaceTab = entry.$1;
+                _compactToolsExpanded = true;
+              }),
+              icon: Icon(entry.$2, size: 18,
+                color: _mobileWorkspaceTab == entry.$1 ? cyan : Colors.white60),
+            ),
+        ]),
+      );
+
       return Padding(
         padding: EdgeInsets.all(padding),
         child: Column(children: [
@@ -6011,7 +6058,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           _splitTopBar(compact: compact),
           const SizedBox(height: 6),
           if (includeModeSwitcher) ...[_ideModeSwitcher(), const SizedBox(height: 5)],
-          if (compact && !_splitViewFullScreen) ...[_splitTabBar(compact: true), const SizedBox(height: 6)],
           if (wide && !_splitViewFullScreen) ...[
             Expanded(key: const ValueKey('visual_builder_adaptive_desktop'), child: Row(
               textDirection: TextDirection.rtl,
@@ -6040,12 +6086,21 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             const SizedBox(height: 5),
             _splitTabBar(compact: false),
           ] else if (compact) ...[
-            Expanded(key: const ValueKey('visual_builder_adaptive_mobile'), child: _mobileWorkspaceTab == 1
-              ? palettePanel()
-              : _mobileWorkspaceTab == 2
-                ? (selected == null ? _panel(const Center(child: Text('اختر عنصراً لربط الأحداث به.'))) : _panel(_eventEditor(selected!)))
-                : _splitCanvasArea(compact: true, showEvents: false)),
-            if (_mobileWorkspaceTab == 0 && !_splitViewFullScreen) _compactInspector(),
+            Expanded(
+              key: const ValueKey('visual_builder_adaptive_mobile'),
+              child: Row(
+                textDirection: TextDirection.rtl,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 64, child: _splitCanvasArea(compact: true, showEvents: false)),
+                  const SizedBox(width: 5),
+                  if (_compactToolsExpanded)
+                    Expanded(flex: 36, child: compactToolsPanel())
+                  else
+                    compactToolRail(),
+                ],
+              ),
+            ),
           ] else ...[
             Expanded(child: _splitCanvasArea(compact: false, showEvents: true)),
           ],
@@ -6056,13 +6111,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               if (!_splitShowInspector) TextButton.icon(onPressed: () => setState(() => _splitShowInspector = true), icon: const Icon(Icons.tune, size: 15), label: const Text('الخصائص')),
             ]),
           ],
-          if (compact && !_splitViewFullScreen) Padding(
-            padding: const EdgeInsets.symmetric(vertical: 1),
-            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              IconButton(key: const ValueKey('visual_builder_mobile_add'), tooltip: 'إضافة مكوّن', visualDensity: VisualDensity.compact, onPressed: () => setState(() => _mobileWorkspaceTab = 1), icon: const Icon(Icons.add_box_outlined, color: cyan)),
-              IconButton(key: const ValueKey('visual_builder_mobile_events'), tooltip: 'الأحداث', visualDensity: VisualDensity.compact, onPressed: () => setState(() => _mobileWorkspaceTab = 2), icon: const Icon(Icons.account_tree_outlined, color: cyan)),
-            ]),
-          ),
           const SizedBox(height: 6),
           _mobilePrototypeFooter(),
         ]),
