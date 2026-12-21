@@ -264,13 +264,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     // Navigator below, so it remains above the sheet and returns reliably.
     await Future<void>.delayed(Duration.zero);
     if(!mounted)return null;
-    final panelContext=_designerPanelContext;
-    // Variable prompts are nested inside the variables-manager route. They
-    // must use that same nearest Navigator so dismissing a prompt leaves the
-    // manager and its type-selection flow mounted.
-    final useRootNavigator=panelContext==null&&!_variablesDialogOpen;
+    // Put prompts on the app Navigator, not inside the mobile bottom-sheet
+    // Navigator. The sheet can rebuild or be detached while a nested event
+    // editor awaits input; a root route remains mounted and discoverable.
+    // Existing sheets/dialogs stay underneath and resume when this prompt pops.
+    const useRootNavigator=true;
     return showDialog<String>(
-      context:panelContext??context,
+      context:context,
       useRootNavigator:useRootNavigator,
       barrierDismissible:false,
       animationStyle:AnimationStyle.noAnimation,
@@ -1997,7 +1997,17 @@ class MainActivity : ComponentActivity() {
       animationStyle:AnimationStyle.noAnimation,
       builder:(dialogContext)=>AlertDialog(
         title:const Text('تأكيد إنشاء المتغير'),
-        content:Text('إنشاء المتغير $name من النوع $type بالقيمة $value؟'),
+        content:Column(
+          mainAxisSize:MainAxisSize.min,
+          crossAxisAlignment:CrossAxisAlignment.start,
+          children:[
+            Text(name,style:const TextStyle(fontWeight:FontWeight.w800)),
+            const SizedBox(height:6),
+            Text('$type = $value'),
+            const SizedBox(height:8),
+            const Text('هل تريد إنشاء هذا المتغير؟'),
+          ],
+        ),
         actions:[
           TextButton(
             onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(false),
