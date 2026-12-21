@@ -5894,7 +5894,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: TextButton.icon(
           key: ValueKey('visual_builder_mobile_tab_$value'),
-          onPressed: () => setState(() => _mobileWorkspaceTab = value),
+          onPressed: () => setState(() {
+            _mobileWorkspaceTab = value;
+            _compactToolsExpanded = compact && value != 0;
+          }),
           icon: Icon(icon, size: 15),
           label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: compact ? 10 : 11)),
@@ -6097,7 +6100,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                     if (_compactToolsExpanded)
                       PositionedDirectional(
                         start: 0,
-                        top: 0,
+                        // Keep the canvas action strip (preview mode, templates,
+                        // API workbench and screen actions) reachable while the
+                        // tools drawer is open.
+                        top: 88,
                         bottom: 0,
                         width: toolsWidth,
                         child: compactToolsPanel(),
