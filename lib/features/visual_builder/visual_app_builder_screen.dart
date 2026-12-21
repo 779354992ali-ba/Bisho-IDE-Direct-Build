@@ -2361,7 +2361,21 @@ class MainActivity : ComponentActivity() {
     setState((){pages..clear()..addAll([home,catalog,profile]);activePageId=home.id;screenTitle=home.title;nodes..clear()..addAll(home.nodes.map((n)=>n.copy()));selectedId=nodes.first.id;selectedIds.clear();});
   }
 
-
+  Widget _top()=>_panel(Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:5,children:[
+    const Icon(Icons.dashboard_customize,color:cyan),const Text('المصمم المرئي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+    PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan),onSelected:_applyTemplate,itemBuilder:(_)=>const [PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),PopupMenuItem(value:'store',child:Text('متجر إلكتروني')),PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم')),PopupMenuItem(value:'profile',child:Text('ملف شخصي')),PopupMenuItem(value:'products',child:Text('قائمة منتجات')),PopupMenuItem(value:'navigation',child:Text('تنقل سفلي')),PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متكامل · 3 شاشات')),PopupMenuItem(value:'app_dashboard',child:Text('تطبيق إدارة · 3 شاشات'))]),
+    DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML / CSS')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue 3')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Jetpack Compose'))],onChanged:(v)=>setState(()=>target=v??target)),
+    IconButton(tooltip:'استيراد صورة / لقطة شاشة',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
+    IconButton(tooltip:'رسم تخطيطي إلى عناصر',onPressed:_openSketchImporter,icon:const Icon(Icons.draw_outlined,color:cyan)),
+    IconButton(tooltip:'تكرار العنصر المحدد',onPressed:selectedId==null?null:_duplicateSelected,icon:const Icon(Icons.control_point_duplicate,color:cyan)),
+    IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
+    IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
+    PopupMenuButton<String>(tooltip:'لوحات ألوان جاهزة',icon:const Icon(Icons.color_lens_outlined,color:cyan),onSelected:_applyPalette,itemBuilder:(_)=>const [PopupMenuItem(value:'ocean',child:Text('محيط أزرق')),PopupMenuItem(value:'violet',child:Text('بنفسجي')),PopupMenuItem(value:'emerald',child:Text('زمردي')),PopupMenuItem(value:'sunset',child:Text('غروب'))]),
+    IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
+    IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
+    IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
+    OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.code,size:16),label:const Text('توليد الكود'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:violet))),
+  ]));
   Widget _paletteItem(String kind,IconData icon,String label){
     final compact=MediaQuery.sizeOf(context).width<760;
     return Container(
@@ -3810,9 +3824,89 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     }
   }
 
+  Widget _mobileDesignerTopBar()=>Container(
+    height:48,
+    padding:const EdgeInsets.symmetric(horizontal:7,vertical:3),
+    decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
+    child:ListView(scrollDirection:Axis.horizontal,children:[
+      PopupMenuButton<int>(
+        tooltip:'الشاشات',
+        icon:const Icon(Icons.layers_outlined,color:cyan),
+        onSelected:_openPage,
+        itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList(),
+      ),
+      IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),
+      IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),
+      IconButton(tooltip:'إعادة تسمية الشاشة',onPressed:_rename,icon:const Icon(Icons.edit_outlined,color:cyan)),
+      PopupMenuButton<String>(
+        tooltip:'قوالب جاهزة',
+        icon:const Icon(Icons.auto_awesome,color:cyan),
+        onSelected:_applyTemplate,
+        itemBuilder:(_)=>const [
+          PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),
+          PopupMenuItem(value:'store',child:Text('متجر')),
+          PopupMenuItem(value:'profile',child:Text('ملف شخصي')),
+          PopupMenuItem(value:'dashboard',child:Text('لوحة تحكم')),
+          PopupMenuItem(value:'app_store',child:Text('تطبيق متجر متعدد الشاشات')),
+        ],
+      ),
+      DropdownButton<int>(
+        value:target,dropdownColor:panel,underline:const SizedBox.shrink(),
+        style:const TextStyle(color:Colors.white,fontSize:11),
+        items:const [
+          DropdownMenuItem(value:0,child:Text('Flutter')),
+          DropdownMenuItem(value:1,child:Text('HTML')),
+          DropdownMenuItem(value:2,child:Text('React')),
+          DropdownMenuItem(value:3,child:Text('Vue')),
+          DropdownMenuItem(value:4,child:Text('SwiftUI')),
+          DropdownMenuItem(value:5,child:Text('Compose')),
+        ],
+        onChanged:(value)=>setState(()=>target=value??target),
+      ),
+      IconButton(tooltip:'استيراد صورة / OCR',onPressed:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined,color:cyan)),
+      IconButton(tooltip:'حفظ كمكوّن',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
+      IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
+      IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
+      IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
+      IconButton(tooltip:'فحص التصميم',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan)),
+    ]),
+  );
 
-
-),
+  Widget _mobilePropertyBar(){
+    final node=selected;
+    if(node==null)return Container(
+      height:48,alignment:Alignment.center,
+      decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12)),
+      child:const Text('اختر عنصراً لعرض خصائصه',style:TextStyle(color:Colors.white54,fontSize:11)),
+    );
+    Widget action(String label,IconData icon,VoidCallback onTap)=>Padding(
+      padding:const EdgeInsetsDirectional.only(end:6),
+      child:OutlinedButton(
+        onPressed:onTap,
+        style:OutlinedButton.styleFrom(
+          foregroundColor:Colors.white,
+          side:const BorderSide(color:Color(0x558B5CF6)),
+          padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
+          visualDensity:VisualDensity.compact,
+        ),
+        child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:15,color:cyan),const SizedBox(width:5),Text(label,style:const TextStyle(fontSize:10))]),
+      ),
+    );
+    Future<void> editNumber(String label,double current,ValueChanged<double> apply) async {
+      final value=await _requestText(title:label,initialValue:current.toString(),label:label,confirmLabel:'تطبيق');
+      final parsed=double.tryParse(value??'');
+      if(!mounted||parsed==null||!parsed.isFinite||parsed<0)return;
+      _snapshot();setState(()=>apply(parsed));
+    }
+    return Container(
+      height:50,
+      padding:const EdgeInsets.symmetric(horizontal:7,vertical:4),
+      decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x2638BDF8))),
+      child:ListView(scrollDirection:Axis.horizontal,children:[
+        action('النص',Icons.text_fields,()async{
+          final value=await _requestText(title:'محتوى العنصر',initialValue:node.text,label:'النص',confirmLabel:'حفظ');
+          if(!mounted||value==null)return;_snapshot();setState(()=>node.text=value);
+        }),
         action('العرض',Icons.width_wide,()=>editNumber('العرض',node.width,(v)=>node.width=v)),
         action('الارتفاع',Icons.height,()=>editNumber('الارتفاع',node.height,(v)=>node.height=v)),
         action('Padding',Icons.padding,()=>editNumber('المسافة الداخلية',node.padding,(v)=>node.padding=v)),
@@ -4964,8 +5058,18 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     blocks.insert(next,moving);
     setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
   }
-
-);
+  void _reorderVisualBlock(_Node node,int oldIndex,int newIndex,{String eventName='onPressed'}){
+    final blocks=_visualBlocks(node,eventName);
+    if(oldIndex<0||oldIndex>=blocks.length)return;
+    if(newIndex>oldIndex)newIndex--;
+    if(newIndex<0||newIndex>=blocks.length)return;
+    _snapshot();
+    final moving=blocks.removeAt(oldIndex);
+    blocks.insert(newIndex,moving);
+    setState(()=>node.events[_visualBlocksKey(eventName)]=jsonEncode(blocks));
+  }
+  String _visualBlockDart(Map<String,dynamic> block){
+    final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
     switch(block['type']){
       case 'showMessage':
         return "ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_dEsc(inputs['message']?.toString()??'')}')));";
@@ -5433,7 +5537,25 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     _=>Icons.widgets_outlined,
   };
 
-
+  Widget _mobileWorkspaceBody(){
+    switch(_mobileWorkspaceTab){
+      case 1:return _palette();
+      case 2:
+        final node=selected;
+        return node==null
+          ?_panel(const Center(child:Text('اختر عنصراً من المعاينة لربط الأحداث به.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70))))
+          :_panel(_eventEditor(node));
+      case 3:return _properties();
+      case 4:return _layerTree();
+      default:return Column(
+        children:[
+          Expanded(child:_canvas()),
+          const SizedBox(height:6),
+          _mobileInspector(),
+        ],
+      );
+    }
+  }
 
   Widget _mobileInspector(){
     final node=selected;
@@ -5495,7 +5617,60 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     );
   }
 
-
+  Widget _mobileWorkspaceNavigation()=>Container(
+    height:44,
+    padding:const EdgeInsets.all(3),
+    decoration:BoxDecoration(
+      color:const Color(0xFF111827),
+      borderRadius:BorderRadius.circular(13),
+      border:Border.all(color:const Color(0x2638BDF8)),
+    ),
+    child:Row(children:[
+      for(final item in const [
+        (0,'المعاينة',Icons.phone_iphone_rounded),
+        (1,'المكونات',Icons.widgets_outlined),
+        (2,'الأحداث',Icons.account_tree_outlined),
+      ])
+        Expanded(child:Padding(
+          padding:const EdgeInsets.symmetric(horizontal:2),
+          child:Material(
+            color:_mobileWorkspaceTab==item.$1?const Color(0xFF123B78):Colors.transparent,
+            borderRadius:BorderRadius.circular(10),
+            child:InkWell(
+              key:ValueKey('visual_builder_mobile_tab_${item.$1}'),
+              borderRadius:BorderRadius.circular(10),
+              onTap:(){
+                setState((){
+                  _mobileWorkspaceTab=item.$1;
+                  if(item.$1==2&&selectedId==null&&nodes.isNotEmpty){
+                    selectedId=nodes.first.id;
+                    selectedIds.clear();
+                  }
+                });
+                if(item.$1==0){
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if(!mounted||!_canvasScrollController.hasClients)return;
+                    _canvasScrollController.animateTo(
+                      _canvasScrollController.position.maxScrollExtent,
+                      duration:const Duration(milliseconds:220),
+                      curve:Curves.easeOutCubic,
+                    );
+                  });
+                }
+              },
+              child:Padding(
+                padding:const EdgeInsets.symmetric(vertical:5,horizontal:3),
+                child:Row(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
+                  Icon(item.$3,size:15,color:_mobileWorkspaceTab==item.$1?Colors.white:Colors.white60),
+                  const SizedBox(width:5),
+                  Flexible(child:Text(item.$2,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:10,fontWeight:_mobileWorkspaceTab==item.$1?FontWeight.w800:FontWeight.w600,color:_mobileWorkspaceTab==item.$1?Colors.white:Colors.white60))),
+                ]),
+              ),
+            ),
+          ),
+        )),
+    ]),
+  );
 
   Widget _designerHeader()=>Container(
     height:38,
