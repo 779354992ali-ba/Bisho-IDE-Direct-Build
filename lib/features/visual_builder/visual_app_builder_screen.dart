@@ -5857,7 +5857,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           tooltip: 'أدوات المصمم',
           icon: const Icon(Icons.more_vert, color: Color(0xFFC4A7FF)),
           onSelected: _handleCanvasMenuAction,
-          itemBuilder: (_) => const [
+          itemBuilder: (_) => [
             PopupMenuItem(value: 'rename', child: Text('إعادة تسمية الشاشة')),
             PopupMenuItem(value: 'deletePage', child: Text('حذف الشاشة الحالية')),
             PopupMenuItem(value: 'duplicate', child: Text('تكرار العنصر المحدد')),
@@ -6113,7 +6113,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               tooltip:'أدوات المصمم',
               icon:const Icon(Icons.more_horiz,color:cyan),
               onSelected:_handleCanvasMenuAction,
-              itemBuilder:(_)=>const [
+              itemBuilder:(_)=>[
                 PopupMenuItem(value:'rename',child:Text('إعادة تسمية الشاشة')),
                 PopupMenuItem(value:'deletePage',child:Text('حذف الشاشة الحالية')),
                 PopupMenuItem(value:'duplicate',child:Text('تكرار العنصر المحدد')),
