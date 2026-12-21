@@ -5839,6 +5839,25 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           onSelected: _openPage,
           itemBuilder: (_) => pages.map((page) => PopupMenuItem(value: page.id, child: Text(page.title))).toList(),
         ),
+        PopupMenuButton<String>(
+          tooltip: 'أدوات المصمم',
+          icon: const Icon(Icons.more_vert, color: Color(0xFFC4A7FF)),
+          onSelected: _handleCanvasMenuAction,
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'rename', child: Text('إعادة تسمية الشاشة')),
+            PopupMenuItem(value: 'deletePage', child: Text('حذف الشاشة الحالية')),
+            PopupMenuItem(value: 'duplicate', child: Text('تكرار العنصر المحدد')),
+            PopupMenuItem(value: 'importImage', child: Text('استيراد صورة')),
+            PopupMenuItem(value: 'sketch', child: Text('تحويل الرسم إلى عناصر')),
+            PopupMenuDivider(),
+            PopupMenuItem(value: 'saveWidget', child: Text('حفظ كمكوّن مخصص')),
+            PopupMenuItem(value: 'loadWidget', child: Text('إدراج مكوّن محفوظ')),
+            PopupMenuItem(value: 'saveDesign', child: Text('حفظ التصميم')),
+            PopupMenuItem(value: 'restoreDesign', child: Text('استعادة التصميم')),
+            PopupMenuItem(value: 'designReport', child: Text('فحص التصميم')),
+            PopupMenuItem(value: 'export', child: Text('معاينة الكود')),
+          ],
+        ),
         IconButton(
           tooltip: _splitViewFullScreen ? 'استعادة اللوحات' : 'ملء الشاشة للمعاينة',
           onPressed: () => setState(() {
@@ -5965,7 +5984,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           _splitTopBar(compact: compact),
           const SizedBox(height: 6),
           if (includeModeSwitcher) ...[_ideModeSwitcher(), const SizedBox(height: 5)],
-          if (compact) ...[_splitTabBar(compact: true), const SizedBox(height: 6)],
+          if (compact && !_splitViewFullScreen) ...[_splitTabBar(compact: true), const SizedBox(height: 6)],
           if (wide && !_splitViewFullScreen) ...[
             Expanded(child: Row(
               textDirection: TextDirection.rtl,
