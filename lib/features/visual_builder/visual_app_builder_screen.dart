@@ -6088,18 +6088,31 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           ] else if (compact) ...[
             Expanded(
               key: const ValueKey('visual_builder_adaptive_mobile'),
-              child: Row(
-                textDirection: TextDirection.rtl,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(flex: 64, child: _splitCanvasArea(compact: true, showEvents: false)),
-                  const SizedBox(width: 5),
-                  if (_compactToolsExpanded)
-                    Expanded(flex: 36, child: compactToolsPanel())
-                  else
-                    compactToolRail(),
-                ],
-              ),
+              child: LayoutBuilder(builder: (context, mobileConstraints) {
+                final toolsWidth = (mobileConstraints.maxWidth * .78).clamp(230.0, 320.0);
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _splitCanvasArea(compact: true, showEvents: false),
+                    if (_compactToolsExpanded)
+                      PositionedDirectional(
+                        start: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: toolsWidth,
+                        child: compactToolsPanel(),
+                      )
+                    else
+                      PositionedDirectional(
+                        start: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: 46,
+                        child: compactToolRail(),
+                      ),
+                  ],
+                );
+              }),
             ),
           ] else ...[
             Expanded(child: _splitCanvasArea(compact: false, showEvents: true)),
