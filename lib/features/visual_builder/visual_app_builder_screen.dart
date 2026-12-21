@@ -4989,9 +4989,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       // Resolve the current node on every local rebuild. The modal editor owns
       // its subtree, so commit completion must refresh this subtree directly.
       final editorNode=_findNodeById(node.id)??node;
+      var editorEventName=_activeEventName;
       Future<void> addBlock(String type)=>_addVisualBlock(
         editorNode,type,
-        eventName:_activeEventName,
+        eventName:editorEventName,
         onCommitted:(){
           refresh((){});
           // Keep the event tool palette at the top after insertion. Automatically
@@ -5042,7 +5043,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged')),
         DropdownMenuItem(value:'onInit',child:Text('عند بدء الشاشة initState')),
         DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة dispose')),
-      ],onChanged:(value){if(value!=null){setState(()=>_activeEventName=value);refresh((){});}}),
+      ],onChanged:(value){if(value!=null){editorEventName=value;_activeEventName=value;refresh((){});}}),
       const SizedBox(height:6),
       TextFormField(
         key:ValueKey('event_${_activeEventName}_${editorNode.id}_$_propertyFieldRevision'),
@@ -5231,7 +5232,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                       IconButton(tooltip:'إضافة حلقة داخل فرع نعم',onPressed:()=>_appendNestedLoopBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.repeat,color:cyan,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة إجراء لفرع لا',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else'),icon:const Icon(Icons.alt_route,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
                       IconButton(tooltip:'إضافة فرع Else If',onPressed:()=>_addVisualElseIfBranch(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.alt_route,color:cyan,size:18),visualDensity:VisualDensity.compact),
-                      for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'إضافة إجراء لفرع Else If',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
+                      for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) ...[
+                        IconButton(tooltip:'إضافة إجراء لفرع Else If',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:editorEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'اختيار كتلة لفرع Else If',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:editorEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.playlist_add,color:cyan,size:17),visualDensity:VisualDensity.compact),
+                      ],
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'تحرير شرط Else If',onPressed:()=>_editVisualElseIfBranch(editorNode,index,branchIndex,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'حذف فرع Else If',onPressed:()=>_removeVisualElseIfBranch(editorNode,index,branchIndex,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++)
@@ -5253,12 +5257,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                        for(var childIndex=1;childIndex<elseCount;childIndex++) IconButton(tooltip:'حذف إجراء فرع لا ${childIndex+1}',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'else',childIndex:childIndex),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                       ],
                     ] else if(type=='tryCatch') ...[
-                      IconButton(tooltip:'إضافة إجراء داخل Try',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء داخل Try',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:editorEventName),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'اختيار كتلة داخل Try',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:editorEventName),icon:const Icon(Icons.playlist_add,color:cyan,size:18),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) IconButton(tooltip:'تعديل إجراء Try',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                        for(var childIndex=1;childIndex<nestedCount;childIndex++) IconButton(tooltip:'تعديل إجراء Try ${childIndex+1}',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,childIndex:childIndex),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       if(nestedCount>0) IconButton(tooltip:'حذف إجراء Try',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
                        for(var childIndex=1;childIndex<nestedCount;childIndex++) IconButton(tooltip:'حذف إجراء Try ${childIndex+1}',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,childIndex:childIndex),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
-                      IconButton(tooltip:'إضافة إجراء إلى Catch',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'إضافة إجراء إلى Catch',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:editorEventName,branch:'catch'),icon:const Icon(Icons.add_circle_outline,color:Colors.orangeAccent,size:18),visualDensity:VisualDensity.compact),
+                      IconButton(tooltip:'اختيار كتلة إلى Catch',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:editorEventName,branch:'catch'),icon:const Icon(Icons.playlist_add,color:cyan,size:18),visualDensity:VisualDensity.compact),
                       if(catchCount>0) IconButton(tooltip:'تعديل إجراء Catch',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                        for(var childIndex=1;childIndex<catchCount;childIndex++) IconButton(tooltip:'تعديل إجراء Catch ${childIndex+1}',onPressed:()=>_editNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'catch',childIndex:childIndex),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       if(catchCount>0) IconButton(tooltip:'حذف إجراء Catch',onPressed:()=>_removeNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'catch'),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
