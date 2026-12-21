@@ -258,8 +258,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(!mounted)return null;
     // Keep mobile event prompts inside the active editor so they cannot be
     // hidden behind a nested Navigator route.
-    final useInlinePrompt=_mobileDesignerPanelOpen ||
-        (_mobileWorkspaceTab==2 && !_variablesDialogOpen);
+    final useInlinePrompt=(_mobileDesignerPanelOpen || _mobileInspectorTab==2) &&
+        !_variablesDialogOpen;
     if(useInlinePrompt){
       final completer=Completer<String?>();
       setState((){
@@ -276,7 +276,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     await Future<void>.delayed(Duration.zero);
     if(!mounted)return null;
     final panelContext=_designerPanelContext;
-    final useRootNavigator=panelContext==null;
+    // Variable prompts are nested inside the variables-manager route. They
+    // must use that same nearest Navigator so dismissing a prompt leaves the
+    // manager and its type-selection flow mounted.
+    final useRootNavigator=panelContext==null&&!_variablesDialogOpen;
     return showDialog<String>(
       context:panelContext??context,
       useRootNavigator:useRootNavigator,
