@@ -6114,6 +6114,35 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 );
               }),
             ),
+            if (!_splitViewFullScreen) ...[
+              const SizedBox(height: 5),
+              _splitTabBar(compact: true),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 1),
+                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  IconButton(
+                    key: const ValueKey('visual_builder_mobile_add'),
+                    tooltip: 'إضافة مكوّن',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() {
+                      _mobileWorkspaceTab = 1;
+                      _compactToolsExpanded = true;
+                    }),
+                    icon: const Icon(Icons.add_box_outlined, color: cyan),
+                  ),
+                  IconButton(
+                    key: const ValueKey('visual_builder_mobile_events'),
+                    tooltip: 'الأحداث',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() {
+                      _mobileWorkspaceTab = 2;
+                      _compactToolsExpanded = true;
+                    }),
+                    icon: const Icon(Icons.account_tree_outlined, color: cyan),
+                  ),
+                ]),
+              ),
+            ],
           ] else ...[
             Expanded(child: _splitCanvasArea(compact: false, showEvents: true)),
           ],
