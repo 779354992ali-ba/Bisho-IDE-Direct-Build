@@ -164,6 +164,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _mobileInspectorExpanded=true;
   bool _mobileDesignerPanelOpen=false;
   bool _variablesDialogOpen=false;
+  VoidCallback? _eventEditorRefresh;
   ValueNotifier<int>? _mobilePanelRevision;
   BuildContext? _designerPanelContext;
   String? _inlineRequestTitle;
@@ -258,8 +259,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(!mounted)return null;
     // Keep mobile event prompts inside the active editor so they cannot be
     // hidden behind a nested Navigator route.
-    final useInlinePrompt=(_mobileDesignerPanelOpen || _mobileInspectorTab==2) &&
-        !_variablesDialogOpen;
+    // Inline prompts are safe only while the event editor's own modal
+    // subtree is mounted and can be refreshed directly. Other panels and
+    // nested variable dialogs use a dialog route instead.
+    final useInlinePrompt=_mobileDesignerPanelOpen &&
+        !_variablesDialogOpen && _eventEditorRefresh!=null;
     if(useInlinePrompt){
       final completer=Completer<String?>();
       setState((){
@@ -271,6 +275,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         _inlineRequestValue=initialValue;
         _inlineRequestCompleter=completer;
       });
+      _eventEditorRefresh?.call();
       return completer.future;
     }
     await Future<void>.delayed(Duration.zero);
@@ -349,6 +354,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       _inlineRequestValue='';
       _inlineRequestCompleter=null;
     });
+    _eventEditorRefresh?.call();
     if(completer!=null&&!completer.isCompleted)completer.complete(value);
   }
 
@@ -3775,7 +3781,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                     ]),
                   ),
                   const SizedBox(height:5),
-                  if(_inlineRequestCompleter!=null)_inlineTextRequestCard(),
                   Expanded(child:PrimaryScrollController(controller:scrollController,child:buildChild())),
                 ]),
               ),
@@ -3786,6 +3791,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       );
     }finally{
       if(_inlineRequestCompleter!=null)_finishInlineTextRequest(null);
+      _eventEditorRefresh=null;
       _designerPanelContext=previousPanelContext;
       _mobilePanelRevision=previousPanelRevision;
       panelRevision.dispose();
@@ -4963,6 +4969,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   );
 
   Widget _eventEditor(_Node node)=>StatefulBuilder(builder:(context,refresh){
+      // Keep the inline request card in this route's own StatefulBuilder
+      // subtree; parent-screen setState alone is not a reliable route refresh.
+      _eventEditorRefresh=()=>refresh((){});
       // Resolve the current node on every local rebuild. The modal editor owns
       // its subtree, so commit completion must refresh this subtree directly.
       final editorNode=_findNodeById(node.id)??node;
@@ -4983,7 +4992,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     child:Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,
       children:[
-      if(_inlineRequestCompleter!=null&&!_mobileDesignerPanelOpen)_inlineTextRequestCard(),
+      if(_inlineRequestCompleter!=null)_inlineTextRequestCard(),
       Row(children:[const Expanded(child:Text('الحدث المستهدف',style:TextStyle(color:cyan,fontWeight:FontWeight.w800))),OutlinedButton.icon(onPressed:_showVariablesManager,icon:const Icon(Icons.data_object,size:15),label:const Text('المتغيرات والحالة',style:TextStyle(fontSize:10)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:7,vertical:3)))]),
       DragTarget<String>(
         key: const ValueKey('visual_builder_logic_drop_zone'),
