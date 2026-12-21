@@ -5680,27 +5680,42 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       border:Border.all(color:const Color(0x2638BDF8)),
     ),
     child:Row(children:[
-      Expanded(child:_mobileAction(Icons.play_arrow_rounded,'تشغيل',()=>_export(onComplete:widget.onRun))),
+      Expanded(child:_mobileAction(Icons.play_arrow_rounded,'تشغيل',()=>_export(onComplete:widget.onRun),
+        gradientColors:const [Color(0xFF087F5B),Color(0xFF10B981)])),
       const SizedBox(width:5),
-      Expanded(child:_mobileAction(Icons.build_rounded,'بناء APK',()=>_export(onComplete:widget.onBuild))),
+      Expanded(child:_mobileAction(Icons.build_rounded,'بناء APK',()=>_export(onComplete:widget.onBuild),
+        gradientColors:const [Color(0xFF5426A8),Color(0xFF8B5CF6)])),
       const SizedBox(width:5),
-      if(widget.embedded)Expanded(child:_mobileAction(Icons.ios_share_rounded,'تصدير',_export,key:const ValueKey('visual_builder_export_action'))),
+      if(widget.embedded)Expanded(child:_mobileAction(Icons.ios_share_rounded,'تصدير',_export,
+        key:const ValueKey('visual_builder_export_action'),
+        gradientColors:const [Color(0xFF124C9C),Color(0xFF1677E8)])),
     ]),
   );
 
-  Widget _mobileAction(IconData icon, String label, VoidCallback onPressed,{Key? key}) =>
-    OutlinedButton.icon(
-      key:key,
-      onPressed: onPressed,
-      icon: Icon(icon, size: 17),
-      label: Text(label, style: const TextStyle(fontSize: 11)),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: Color(0x558B5CF6)),
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 5),
-        minimumSize: const Size(0,36),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
+  Widget _mobileAction(IconData icon, String label, VoidCallback onPressed,{Key? key,List<Color> gradientColors=const [Color(0xFF25304B),Color(0xFF35265C)]}) =>
+    Container(
+      decoration:BoxDecoration(
+        gradient:LinearGradient(colors:gradientColors),
+        borderRadius:BorderRadius.circular(11),
+        border:Border.all(color:Colors.white24),
+        boxShadow:[BoxShadow(color:gradientColors.last.withOpacity(.22),blurRadius:9)],
+      ),
+      child:Material(
+        color:Colors.transparent,
+        child:InkWell(
+          key:key,
+          onTap:onPressed,
+          borderRadius:BorderRadius.circular(11),
+          child:Padding(
+            padding:const EdgeInsets.symmetric(vertical:8,horizontal:5),
+            child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+              Icon(icon,size:17,color:Colors.white),
+              const SizedBox(width:4),
+              Flexible(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,
+                style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
+            ]),
+          ),
+        ),
       ),
     );
 
