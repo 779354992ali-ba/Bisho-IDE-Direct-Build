@@ -369,6 +369,7 @@ class VisualBuilderAst {
     if (screens.isEmpty) errors.add('At least one screen is required.');
     final screenIds = <String>{};
     final nodeIds = <String>{};
+    final visualControlIds = <String>{};
     final blockIds = <String>{};
     final branchIds = <String>{};
     final eventIds = <String>{};
@@ -380,10 +381,13 @@ class VisualBuilderAst {
         errors.add('$path: maximum visual block nesting depth (64) exceeded.');
         return;
       }
-      if (block.id.trim().isEmpty ||
-          branchIds.contains(block.id) ||
-          !blockIds.add(block.id)) {
-        errors.add('$path: empty or duplicate block/branch id "${block.id}".');
+      final blockIdIsUnique = visualControlIds.add(block.id);
+      blockIds.add(block.id);
+      if (block.id.trim().isEmpty || !blockIdIsUnique) {
+        final message = branchIds.contains(block.id)
+            ? 'empty or duplicate block/branch id'
+            : 'empty or duplicate block id';
+        errors.add('$path: $message "${block.id}".');
       }
       final isLoop = block.type == VisualAstBlockType.loop ||
           block.type == VisualAstBlockType.forLoop ||
@@ -434,10 +438,14 @@ class VisualBuilderAst {
       for (var i = 0; i < block.elseIfBranches.length; i++) {
         final branch = block.elseIfBranches[i];
         final branchPath = '$path.elseIfBranches[$i]';
-        if (branch.id.trim().isEmpty ||
-            blockIds.contains(branch.id) ||
-            !branchIds.add(branch.id)) {
-          errors.add('$branchPath: empty or duplicate block/branch id "${branch.id}".');
+        final duplicateBlockId = blockIds.contains(branch.id);
+        final branchIdIsUnique = visualControlIds.add(branch.id);
+        branchIds.add(branch.id);
+        if (branch.id.trim().isEmpty || !branchIdIsUnique) {
+          final message = duplicateBlockId
+              ? 'empty or duplicate block/branch id'
+              : 'empty or duplicate branch id';
+          errors.add('$branchPath: $message "${branch.id}".');
         }
         if (branch.condition.trim().isEmpty) {
           errors.add('$branchPath: condition is required.');

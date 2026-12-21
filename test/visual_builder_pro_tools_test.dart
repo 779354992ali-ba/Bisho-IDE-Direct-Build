@@ -413,9 +413,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_2')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('visual_builder_logic_tool_await')));
+    final awaitTool = find.byKey(const ValueKey('visual_builder_logic_tool_await'));
+    await tester.ensureVisible(awaitTool);
+    await tester.pumpAndSettle();
+    await tester.tap(awaitTool);
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('visual_builder_request_text_field'));
+    await tester.ensureVisible(field);
     await tester.enterText(field, 'loadProfile()');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();
@@ -426,6 +430,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('عرض رسالة'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(field);
     await tester.enterText(field, 'تم تحميل الملف الشخصي');
     await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
     await tester.pumpAndSettle();

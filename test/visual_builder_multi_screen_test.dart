@@ -8,9 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_builder_screen.dart';
 
+Finder _canvasNode(Finder target)=>find.descendant(of:find.byKey(const ValueKey('visual_builder_phone_canvas')),matching:target);
+
 Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async {
+  final canvasTarget=_canvasNode(target);
   await tester.pumpAndSettle();
-  if(target.evaluate().isEmpty){
+  if(canvasTarget.evaluate().isEmpty){
     final list=find.byKey(const ValueKey('visual_builder_canvas_nodes'));
     expect(list,findsOneWidget,reason:'The active phone canvas must expose its node list.');
     final scrollables=find.descendant(of:list,matching:find.byType(Scrollable));
@@ -26,8 +29,8 @@ Future<void> _ensureCanvasNodeVisible(WidgetTester tester, Finder target) async 
     }
     await tester.pumpAndSettle();
   }
-  expect(target,findsOneWidget,reason:'The requested node must be present in the active screen tree.');
-  await tester.ensureVisible(target);
+  expect(canvasTarget,findsOneWidget,reason:'The requested node must be present in the active phone canvas, not only in the layer tree.');
+  await tester.ensureVisible(canvasTarget);
   await tester.pumpAndSettle();
 }
 
@@ -51,7 +54,7 @@ void main() {
     expect(find.byKey(const ValueKey('visual_builder_mobile_tab_0')), findsOneWidget);
     expect(find.text('مرحباً بك 👋'), findsOneWidget);
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
-    expect(find.text('ابدأ الآن'), findsOneWidget);
+    expect(_canvasNode(find.text('ابدأ الآن')), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('تشغيل'), findsOneWidget);
     expect(find.text('بناء APK'), findsOneWidget);
@@ -80,8 +83,10 @@ void main() {
       home: VisualAppBuilderScreen(onExport: (value) => exported = value),
     ));
 
+    await tester.ensureVisible(find.byKey(const ValueKey('visual_builder_add_container')));
     await tester.tap(find.byKey(const ValueKey('visual_builder_add_container')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('visual_builder_add_button')));
     await tester.tap(find.byKey(const ValueKey('visual_builder_add_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تصدير').last);
@@ -287,7 +292,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
-    expect(find.text('ابدأ الآن'), findsOneWidget);
+    expect(_canvasNode(find.text('ابدأ الآن')), findsOneWidget);
   });
 
   testWidgets('multi-screen store template wires preview navigation', (tester) async {
@@ -304,10 +309,10 @@ void main() {
 
     expect(find.text('مصمم التطبيقات · 3 شاشات'), findsOneWidget);
     await _ensureCanvasNodeVisible(tester, find.text('تصفح المنتجات'));
-    await tester.tap(find.text('تصفح المنتجات'));
+    await tester.tap(_canvasNode(find.text('تصفح المنتجات')));
     await tester.pumpAndSettle();
     await _ensureCanvasNodeVisible(tester, find.text('منتج مميز · 49 ر.س'));
-    expect(find.text('منتج مميز · 49 ر.س'), findsOneWidget);
+    expect(_canvasNode(find.text('منتج مميز · 49 ر.س')), findsOneWidget);
   });
   testWidgets('Flutter export contains every screen and cross-screen routes', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
@@ -459,7 +464,7 @@ void main() {
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
     await tester.dragFrom(
       tester.getCenter(handle),
-      tester.getCenter(find.text('ابدأ الآن')),
+      tester.getCenter(_canvasNode(find.text('ابدأ الآن'))),
     );
     await tester.pumpAndSettle();
 
@@ -497,7 +502,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, r'السعر $25' + '\n"عرض"');
+    final exportTextField = find.byType(TextFormField).first;
+    await tester.ensureVisible(exportTextField);
+    await tester.enterText(exportTextField, r'السعر $25' + '\\n\"عرض\"');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
@@ -520,6 +527,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
     final field = find.byType(TextFormField).first;
+    await tester.ensureVisible(field);
     final original = tester.widget<TextFormField>(field).initialValue;
     expect(original, isNotNull);
 
@@ -595,8 +603,9 @@ void main() {
     await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
     await _ensureCanvasNodeVisible(tester, find.text('مرحباً بك 👋'));
-    await tester.tap(find.text('مرحباً بك 👋').first);
+    await tester.tap(_canvasNode(find.text('مرحباً بك 👋')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('أدوات المصمم'));
     await tester.tap(find.byTooltip('أدوات المصمم'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تكرار العنصر المحدد'));
@@ -618,10 +627,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    await tester.longPress(find.text('مرحباً بك 👋').first);
+    await tester.longPress(_canvasNode(find.text('مرحباً بك 👋')));
     await tester.pumpAndSettle();
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
-    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.longPress(_canvasNode(find.text('ابدأ الآن')));
     await tester.pumpAndSettle();
 
     expect(find.text('تم تحديد 2 عناصر · اضغط خصائص العنصر لإدارة المجموعة'), findsOneWidget);
@@ -647,18 +656,18 @@ void main() {
     await tester.tap(find.text('تكرار المجموعة'));
     await tester.pumpAndSettle();
     expect(find.text('أدوات المجموعة · 2 عناصر'), findsOneWidget);
-    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
+    expect(_canvasNode(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋')), findsNWidgets(2));
     await tester.tap(find.text('حذف المجموعة'));
     await tester.pumpAndSettle();
-    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsOneWidget);
+    expect(_canvasNode(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋')), findsOneWidget);
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('تراجع'));
     await tester.pumpAndSettle();
-    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
+    expect(_canvasNode(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋')), findsNWidgets(2));
     await tester.tap(find.byTooltip('إعادة'));
     await tester.pumpAndSettle();
-    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsOneWidget);
+    expect(_canvasNode(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -684,7 +693,7 @@ void main() {
     ));
     await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('مرحباً بك 👋').first);
+    await tester.tap(_canvasNode(find.text('مرحباً بك 👋')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
@@ -693,10 +702,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
-    await tester.longPress(find.text('مرحباً بك 👋').first);
+    await tester.longPress(_canvasNode(find.text('مرحباً بك 👋')));
     await tester.pumpAndSettle();
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
-    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.longPress(_canvasNode(find.text('ابدأ الآن')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
@@ -748,7 +757,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Give the heading a large height and the button a small height.
-      await tester.tap(find.text('مرحباً بك 👋').first);
+      await tester.tap(_canvasNode(find.text('مرحباً بك 👋')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
       await tester.pumpAndSettle();
@@ -766,7 +775,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
-      await tester.tap(find.text('ابدأ الآن').first);
+      await tester.tap(_canvasNode(find.text('ابدأ الآن')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
       await tester.pumpAndSettle();
@@ -775,9 +784,9 @@ void main() {
       await tester.tap(find.byTooltip('إغلاق اللوحة'));
       await tester.pumpAndSettle();
 
-      await tester.longPress(find.text('مرحباً بك 👋').first);
+      await tester.longPress(_canvasNode(find.text('مرحباً بك 👋')));
       await tester.pumpAndSettle();
-      final secondNodeText = find.text('ابدأ الآن').first;
+      final secondNodeText = _canvasNode(find.text('ابدأ الآن'));
       await _ensureCanvasNodeVisible(tester, secondNodeText);
       await tester.pumpAndSettle();
       await tester.longPress(secondNodeText);
@@ -814,8 +823,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
     await tester.tap(find.byTooltip('إضافة شاشة'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'شاشة قابلة للاستعادة');
-    await tester.tap(find.text('إنشاء'));
+    final newScreenField = find.byType(TextFormField).last;
+    await tester.ensureVisible(newScreenField);
+    await tester.enterText(newScreenField, 'شاشة قابلة للاستعادة');
+    await tester.ensureVisible(find.text('إنشاء').last);
+    await tester.tap(find.text('إنشاء').last);
     await tester.pumpAndSettle();
     expect(find.text('مصمم التطبيقات · 2 شاشات'), findsOneWidget);
 
@@ -853,6 +865,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
     final textField = find.byType(TextFormField).first;
+    await tester.ensureVisible(textField);
     await tester.enterText(textField, 'محتوى محفوظ');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
@@ -862,7 +875,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, 'تغيير مؤقت');
+    final temporaryField = find.byType(TextFormField).first;
+    await tester.ensureVisible(temporaryField);
+    await tester.enterText(temporaryField, 'تغيير مؤقت');
     await tester.pumpAndSettle();
     expect(find.text('تغيير مؤقت'), findsWidgets);
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
@@ -884,25 +899,30 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: VisualAppBuilderScreen()));
-    await tester.longPress(find.text('مرحباً بك 👋').first);
+    await tester.longPress(_canvasNode(find.text('مرحباً بك 👋')));
     await tester.pumpAndSettle();
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
-    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.longPress(_canvasNode(find.text('ابدأ الآن')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('حفظ كمكوّن قابل لإعادة الاستخدام'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'بطاقة ترحيب');
+    final componentNameField = find.byType(TextFormField).last;
+    await tester.ensureVisible(componentNameField);
+    await tester.enterText(componentNameField, 'بطاقة ترحيب');
+    await tester.ensureVisible(find.text('حفظ').last);
     await tester.tap(find.text('حفظ').last);
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip('إدراج مكوّن محفوظ'));
     await tester.tap(find.byTooltip('إدراج مكوّن محفوظ'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('بطاقة ترحيب'));
     await tester.tap(find.text('بطاقة ترحيب'));
     await tester.pumpAndSettle();
 
-    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋'), findsNWidgets(2));
-    expect(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'ابدأ الآن'), findsNWidgets(2));
+    expect(_canvasNode(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'مرحباً بك 👋')), findsNWidgets(2));
+    expect(_canvasNode(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'ابدأ الآن')), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
@@ -1028,7 +1048,7 @@ void main() {
     await tester.tap(find.text('فتح المصمم'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('مرحباً بك 👋').first);
+    await tester.tap(_canvasNode(find.text('مرحباً بك 👋')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
@@ -1037,10 +1057,10 @@ void main() {
     await tester.tap(find.byTooltip('إغلاق اللوحة'));
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.text('مرحباً بك 👋').first);
+    await tester.longPress(_canvasNode(find.text('مرحباً بك 👋')));
     await tester.pumpAndSettle();
     await _ensureCanvasNodeVisible(tester, find.text('ابدأ الآن'));
-    await tester.longPress(find.text('ابدأ الآن').first);
+    await tester.longPress(_canvasNode(find.text('ابدأ الآن')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
     await tester.pumpAndSettle();
@@ -1222,8 +1242,8 @@ void main() {
     await tester.tap(find.text('بطاقة مركبة'));
     await tester.pumpAndSettle();
 
-    expect(find.text('زر المكوّن المحفوظ'), findsOneWidget);
-    expect(find.text('بطاقة محفوظة'), findsOneWidget);
+    expect(_canvasNode(find.text('زر المكوّن المحفوظ')), findsOneWidget);
+    expect(_canvasNode(find.text('بطاقة محفوظة')), findsOneWidget);
     await tester.tap(find.text('تصدير').last);
     await tester.pumpAndSettle();
 

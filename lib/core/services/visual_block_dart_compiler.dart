@@ -108,6 +108,17 @@ class VisualBlockDartCompiler {
         );
 
         switch (type) {
+          case 'await': {
+            final expression = inputs['expression']?.toString().trim() ?? '';
+            if (expression.isEmpty) {
+              diagnostics.add('كتلة Await تحتاج إلى تعبير Future صالح.');
+              break;
+            }
+            isAsync = true;
+            final statement = expression.endsWith(';') ? expression : '$expression;';
+            output.add('${indent}await $statement');
+            break;
+          }
           case 'showMessage':
             output.add(
               "${indent}ScaffoldMessenger.of(context).showSnackBar("

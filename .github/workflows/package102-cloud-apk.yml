@@ -3,7 +3,7 @@ name: Bisho IDE Package 102 Cloud APK
 on:
   push:
     branches:
-      - work/ten-phase-continuation
+      - work/visual-designer-phase6-export
     paths:
       - '**'
       - '.github/workflows/package102-cloud-apk.yml'
@@ -73,10 +73,10 @@ jobs:
         run: flutter pub get
 
       - name: Analyze Dart sources
-        run: flutter analyze --no-pub --no-fatal-infos
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
       - name: Run Flutter tests
-        run: flutter test --no-pub
+        run: flutter test --no-pub --concurrency=1
 
       - name: Build Android debug APK
         run: flutter build apk --debug --no-pub

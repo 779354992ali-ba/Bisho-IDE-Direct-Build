@@ -14,6 +14,9 @@ Future<void> _openEvents(WidgetTester tester) async {
 
 Future<void> _enterVisualValue(WidgetTester tester, String value) async {
   final field = find.byKey(const ValueKey('visual_builder_request_text_field'));
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
   await tester.enterText(field, value);
   await tester.tap(find.byKey(const ValueKey('visual_builder_request_text_confirm')));
   await tester.pumpAndSettle();
@@ -92,8 +95,10 @@ void main() {
     await tester.ensureVisible(find.text('شرط').last);
     await tester.tap(find.text('شرط').last);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('شرط مباشر true / false'));
     await tester.tap(find.text('شرط مباشر true / false'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('صحيح · true'));
     await tester.tap(find.text('صحيح · true'));
     await tester.pumpAndSettle();
     await _enterVisualValue(tester, 'فرع If');
@@ -220,15 +225,19 @@ void main() {
   testWidgets('declared state variables are updated through setState in visual events', (tester) async {
     await _openEvents(tester);
 
+    await tester.ensureVisible(find.text('المتغيرات والحالة'));
     await tester.tap(find.text('المتغيرات والحالة'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('متغير جديد'));
     await tester.tap(find.text('متغير جديد'));
     await tester.pumpAndSettle();
     await _enterVisualValue(tester, 'counter');
+    await tester.ensureVisible(find.text('int'));
     await tester.tap(find.text('int'));
     await tester.pumpAndSettle();
     await _enterVisualValue(tester, '0');
-    await tester.tap(find.text('إنشاء'));
+    await tester.ensureVisible(find.text('إنشاء').last);
+    await tester.tap(find.text('إنشاء').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
