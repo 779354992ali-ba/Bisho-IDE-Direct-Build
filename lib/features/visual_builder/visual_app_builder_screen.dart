@@ -5409,65 +5409,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
 
 
-  Widget _mobileInspector(){
-    final node=selected;
-    return AnimatedContainer(
-      duration:const Duration(milliseconds:180),
-      curve:Curves.easeOut,
-      height:_mobileInspectorExpanded?180:44,
-      decoration:BoxDecoration(
-        color:panel,
-        borderRadius:BorderRadius.circular(13),
-        border:Border.all(color:const Color(0x2638BDF8)),
-      ),
-      clipBehavior:Clip.antiAlias,
-      child:Column(children:[
-        SizedBox(
-          height:40,
-          child:Row(children:[
-            const SizedBox(width:10),
-            const Expanded(child:Text('لوحة الفحص',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:11))),
-            if(_mobileInspectorExpanded) ...[
-              for(final item in const [(0,'الخصائص',Icons.tune),(1,'الطبقات',Icons.layers),(2,'الأحداث',Icons.bolt)])
-                Padding(
-                  padding:const EdgeInsetsDirectional.only(start:3),
-                  child:TextButton(
-                    key:ValueKey('visual_builder_inspector_tab_${item.$1}'),
-                    onPressed:()=>setState(()=>_mobileInspectorTab=item.$1),
-                    style:TextButton.styleFrom(
-                      foregroundColor:_mobileInspectorTab==item.$1?cyan:Colors.white60,
-                      padding:const EdgeInsets.symmetric(horizontal:7),
-                      minimumSize:const Size(0,30),
-                      visualDensity:VisualDensity.compact,
-                    ),
-                    child:Text(item.$2,style:const TextStyle(fontSize:9)),
-                  ),
-                ),
-            ],
-            IconButton(
-              key:const ValueKey('visual_builder_inspector_toggle'),
-              tooltip:_mobileInspectorExpanded?'طي لوحة الفحص':'فتح لوحة الفحص',
-              onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),
-              icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:20),
-            ),
-          ]),
-        ),
-        if(_mobileInspectorExpanded)
-          Expanded(
-            child:Padding(
-              padding:const EdgeInsets.fromLTRB(5,0,5,3),
-              child:switch(_mobileInspectorTab){
-                1=>_layerTree(),
-                2=>node==null
-                  ?_panel(const Center(child:Text('اختر عنصراً لإضافة حدث.',style:TextStyle(color:Colors.white60,fontSize:10))))
-                  :_panel(_eventEditor(node)),
-                _=>_properties(),
-              },
-            ),
-          ),
-      ]),
-    );
-  }
+
 
 
 
@@ -5613,7 +5555,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               const SizedBox(width:4),
               action('الهامش',Icons.space_bar,()=>_editCompactNumber('الهامش',node!.spacing,(v)=>node.spacing=v)),
               const SizedBox(width:4),
-              action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node!.color=v),node!.color))),
+              action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node.color=v),node!.color))),
               const SizedBox(width:4),
               action('الخط',Icons.text_fields,()=>_showMobileDesignerPanel('الخط العربي',()=>Wrap(spacing:5,children:[for(final font in const ['Cairo','Tajawal','Almarai','Noto Naskh Arabic','Arial'])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.fontFamily=font);Navigator.pop(context);},child:Text(font,style:const TextStyle(fontSize:9)))]))),
             ]),
@@ -5790,7 +5732,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             ])),
             if (_splitShowEvents) Expanded(child: selected == null
               ? const Center(child: Text('حدد عنصراً لعرض أحداثه', style: TextStyle(color: Colors.white54)))
-              : KeyedSubtree(key: const ValueKey('visual_builder_split_events'), child: _eventEditor(selected))),
+              : KeyedSubtree(key: const ValueKey('visual_builder_split_events'), child: _eventEditor(selected!))),
           ]),
         ),
       ],
@@ -5861,7 +5803,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             : _mobileWorkspaceTab == 2
               ? (selected == null
                   ? const Center(child: Text('اختر عنصراً لربط الأحداث به.', style: TextStyle(color: Colors.white70)))
-                  : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected)))
+                  : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected!)))
               : const Center(child:Text('حدد عنصراً من المعاينة، ثم افتح الخصائص لإجراء التعديلات.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:10)))),
         ]),
       );
