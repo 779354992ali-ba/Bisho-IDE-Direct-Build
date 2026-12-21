@@ -1222,10 +1222,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     }
   }
 
-  Future<void> _cancelAlpineInstall() async {
-    await _alpineInstaller.cancel();
-    if (mounted) setState(() => _localBuildLog = 'تم طلب إلغاء تنزيل Alpine.');
-  }
+
 
   Future<void> _probeLocalBuildEngine() async {
     if (_probingLocalEngine || _engineInstalling || _localBuildRunning) return;
@@ -1367,71 +1364,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     }
   }
 
-  Future<void> _repairProjectFiles() async {
-    final uri = _projectUri;
-    if (uri == null || uri.isEmpty || !_isFlutterSource || _repairingProject) return;
-    setState(() => _repairingProject = true);
-    try {
-      final report = await ProjectScaffoldRepairService(widget.safFiles)
-          .repairFlutterAndroid(
-            projectRootUri: uri,
-            projectName: _projectName,
-            includeAndroid: _repairAndroidFiles,
-            includeEntryPoint: _repairEntryPoint,
-          );
-      await _checkProject();
-      if (!mounted) return;
-      final message = StringBuffer()
-        ..writeln('اكتملت عملية الفحص والإصلاح.')
-        ..writeln('ملفات ومجلدات أُضيفت: ${report.created.length}')
-        ..writeln('عناصر كانت موجودة: ${report.alreadyPresent.length}')
-        ..writeln('الملاحظات قبل الإصلاح: ${report.beforeIssues.length}')
-        ..writeln('الملاحظات بعد الإصلاح: ${report.afterIssues.length}');
-      if (report.beforeIssues.isNotEmpty) {
-        message.writeln('\nقبل الإصلاح:');
-        for (final issue in report.beforeIssues) {
-          message.writeln('- ${issue.path}: ${issue.message}');
-        }
-      }
-      if (report.afterIssues.isNotEmpty) {
-        message.writeln('\nما بقي بعد الإصلاح:');
-        for (final issue in report.afterIssues) {
-          message.writeln('- ${issue.path}: ${issue.message}');
-        }
-      }
-      if (report.conflicts.isNotEmpty) {
-        message.writeln('تعارضات تحتاج مراجعة: ${report.conflicts.length}');
-        message.writeln(report.conflicts.join('\n'));
-      }
-      if (report.created.isNotEmpty) {
-        message.writeln('\nالعناصر المضافة:\n${report.created.join('\n')}');
-      }
-      if (report.conflicts.isNotEmpty) {
-        message.writeln('\nلم يتم استبدال أي عنصر متعارض أو موجود مسبقًا.');
-      }
-      if (mounted) {
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('تقرير إصلاح المشروع'),
-            content: SingleChildScrollView(child: SelectableText(message.toString())),
-            actions: [TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('حسنًا'),
-            )],
-          ),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر إكمال المشروع: $error')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _repairingProject = false);
-    }
-  }
+
 
   Future<bool> _containsMainActivity(String directoryUri, {int depth = 0}) async {
     if (depth > 12) return false;
@@ -2033,41 +1966,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     ]),
   );
 
-  Widget _localBuildInfoRow(String label, String value) => Container(
-    margin: const EdgeInsets.symmetric(vertical: 3),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-      color: const Color(0xFF181C32),
-      borderRadius: BorderRadius.circular(11),
-      border: Border.all(color: const Color(0x12FFFFFF)),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Flexible(
-          flex: 4,
-          child: Text(
-            label,
-            style: const TextStyle(color: _muted, fontSize: 10, height: 1.4),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          flex: 6,
-          child: Text(
-            value,
-            textAlign: TextAlign.start,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              height: 1.4,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+
 
   Widget _panel({required Widget child}) => Container(
     width: double.infinity,
