@@ -5877,6 +5877,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           tooltip: _splitViewFullScreen ? 'استعادة اللوحات' : 'ملء الشاشة للمعاينة',
           onPressed: () => setState(() {
             _splitViewFullScreen = !_splitViewFullScreen;
+            _mobileWorkspaceTab = 0;
             _splitShowPalette = !_splitViewFullScreen;
             _splitShowInspector = !_splitViewFullScreen;
             _splitShowEvents = !_splitViewFullScreen;
