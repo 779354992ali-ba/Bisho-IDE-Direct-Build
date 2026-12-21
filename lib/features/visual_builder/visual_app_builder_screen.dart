@@ -163,6 +163,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int _mobileInspectorTab=0;
   bool _mobileInspectorExpanded=true;
   bool _mobileDesignerPanelOpen=false;
+  bool _splitViewFullScreen=false;
+  bool _splitShowPalette=true;
+  bool _splitShowInspector=true;
+  bool _splitShowEvents=true;
   bool _variablesDialogOpen=false;
   VoidCallback? _eventEditorRefresh;
   ValueNotifier<int>? _mobilePanelRevision;
@@ -5778,58 +5782,263 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     );
   }
 
-  Widget _workspaceLayout(BuildContext context,{required bool includeModeSwitcher})=>
-    SafeArea(child:LayoutBuilder(builder:(context,c){
-      final wide=c.maxWidth>900;
-      final medium=c.maxWidth>=600&&c.maxWidth<=900;
-      return Padding(
-        padding:EdgeInsets.fromLTRB(wide?10:7,6,wide?10:7,7),
-        child:Column(children:[
-          if(widget.embedded)...[
-            _designerHeader(),
-            const SizedBox(height:7),
-          ],
-          if(includeModeSwitcher)...[_ideModeSwitcher(),const SizedBox(height:5)],
-          _mobileWorkspaceNavigation(),
-          const SizedBox(height:7),
-          Expanded(child:_mobileWorkspaceTab==1
-            ?KeyedSubtree(key:const ValueKey('visual_builder_widget_palette'),child:_palette())
-            :_mobileWorkspaceTab==2
-              ?(selected==null?_panel(const Center(child:Text('اختر عنصراً من المعاينة لربط الأحداث به.'))):_panel(_eventEditor(selected!)))
-              :wide
-                ?Row(key:const ValueKey('visual_builder_adaptive_desktop'),textDirection:TextDirection.rtl,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                    Expanded(flex:22,child:Column(children:[Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_layers'),child:_layerTree())),const SizedBox(height:8),SizedBox(height:150,child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_quick_palette'),child:_palette(horizontal:true)))])),
-                    const SizedBox(width:9),
-                    Expanded(flex:53,child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
-                    const SizedBox(width:9),
-                    Expanded(flex:25,child:Column(children:[
-                      Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_properties'),child:_mobileDesignerPanelOpen?const SizedBox.shrink():_properties())),
-                      const SizedBox(height:7),
-                      Expanded(child:KeyedSubtree(key:const ValueKey('visual_builder_desktop_events'),child:_mobileDesignerPanelOpen?const SizedBox.shrink():selected==null?_panel(const Center(child:Text('حدد عنصراً لعرض الأحداث'))):_panel(_eventEditor(selected!)))),
-                    ])),
-                  ])
-                :medium
-                  ?Row(key:const ValueKey('visual_builder_adaptive_tablet'),textDirection:TextDirection.rtl,children:[
-                      Expanded(flex:62,child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas())),
-                      const SizedBox(width:8),
-                      Expanded(flex:38,child:KeyedSubtree(key:const ValueKey('visual_builder_widget_palette'),child:_palette())),
-                    ])
-                  :Stack(key:const ValueKey('visual_builder_adaptive_mobile'),children:[
-                      Positioned.fill(child:Padding(padding:const EdgeInsets.only(bottom:104),child:KeyedSubtree(key:const ValueKey('visual_builder_phone_canvas'),child:_canvas()))),
-                      PositionedDirectional(end:10,bottom:112,child:Column(mainAxisSize:MainAxisSize.min,children:[
-                        FloatingActionButton.small(heroTag:'visual_builder_add_fab',key:const ValueKey('visual_builder_mobile_add'),tooltip:'إضافة عنصر',onPressed:()=>_showMobileDesignerPanel('إضافة عنصر',_palette),child:const Icon(Icons.add)),
-                        const SizedBox(height:8),
-                        FloatingActionButton.small(heroTag:'visual_builder_events_fab',key:const ValueKey('visual_builder_mobile_events'),tooltip:'محرر الأحداث بملء الشاشة',onPressed:()=>selected==null?ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أولاً'))):_showMobileDesignerPanel('محرر الأحداث',()=>_eventEditor(selected!)),child:const Icon(Icons.bolt)),
-                      ])),
-                      PositionedDirectional(start:5,end:5,bottom:0,child:_compactInspector()),
-                    ]),
+  Widget _splitPanel({required String title,required Widget child,required VoidCallback onClose,Widget? trailing}) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeInOut,
+      decoration: BoxDecoration(
+        color: const Color(0xFF10162B),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x6648DDF5), width: 1),
+        boxShadow: const [BoxShadow(color: Color(0x1838BDF8), blurRadius: 14, spreadRadius: 1)],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 5, 5, 5),
+          child: Row(children: [
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12))),
+            if (trailing != null) trailing,
+            IconButton(
+              tooltip: 'طي اللوحة', visualDensity: VisualDensity.compact,
+              onPressed: onClose, icon: const Icon(Icons.keyboard_double_arrow_right, color: cyan, size: 18),
+            ),
+          ]),
+        ),
+        const Divider(height: 1, color: Color(0x3329D8F2)),
+        Expanded(child: child),
+      ]),
+    );
+  }
+
+  Widget _splitTopBar({required bool compact}) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 10, vertical: 4),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF10172D), Color(0xFF21143C)]),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x665C4CCB)),
+        boxShadow: const [BoxShadow(color: Color(0x1838DDF5), blurRadius: 12)],
+      ),
+      child: Row(children: [
+        const Icon(Icons.auto_awesome_mosaic, color: Color(0xFF43DDF5), size: 20),
+        const SizedBox(width: 6),
+        Expanded(child: Text('Bisho IDE · مصمم التطبيقات',
+          maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: compact ? 11 : 14))),
+        Text('${pages.length} شاشة', style: const TextStyle(color: Colors.white60, fontSize: 10)),
+        IconButton(tooltip: 'تراجع', onPressed: undoStack.isEmpty ? null : _undo,
+          visualDensity: VisualDensity.compact, icon: const Icon(Icons.undo_rounded, color: Colors.white70)),
+        IconButton(tooltip: 'إعادة', onPressed: redoStack.isEmpty ? null : _redo,
+          visualDensity: VisualDensity.compact, icon: const Icon(Icons.redo_rounded, color: Colors.white70)),
+        IconButton(tooltip: 'حفظ', onPressed: _saveDesign,
+          visualDensity: VisualDensity.compact, icon: const Icon(Icons.save_outlined, color: cyan)),
+        if (!compact) PopupMenuButton<int>(
+          tooltip: 'الشاشات', icon: const Icon(Icons.layers_outlined, color: Colors.white70),
+          onSelected: _openPage,
+          itemBuilder: (_) => pages.map((page) => PopupMenuItem(value: page.id, child: Text(page.title))).toList(),
+        ),
+        IconButton(
+          tooltip: _splitViewFullScreen ? 'استعادة اللوحات' : 'ملء الشاشة للمعاينة',
+          onPressed: () => setState(() {
+            _splitViewFullScreen = !_splitViewFullScreen;
+            _splitShowPalette = !_splitViewFullScreen;
+            _splitShowInspector = !_splitViewFullScreen;
+            _splitShowEvents = !_splitViewFullScreen;
+          }),
+          visualDensity: VisualDensity.compact,
+          icon: Icon(_splitViewFullScreen ? Icons.fullscreen_exit : Icons.fullscreen, color: const Color(0xFFC4A7FF)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _splitTabBar({required bool compact}) {
+    Widget tab(String label, IconData icon, int value) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: TextButton.icon(
+          onPressed: () => setState(() => _mobileWorkspaceTab = value),
+          icon: Icon(icon, size: 15),
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: compact ? 10 : 11)),
+          style: TextButton.styleFrom(
+            foregroundColor: _mobileWorkspaceTab == value ? Colors.white : Colors.white60,
+            backgroundColor: _mobileWorkspaceTab == value ? const Color(0xFF244C9B) : const Color(0xFF151D32),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11),
+              side: BorderSide(color: _mobileWorkspaceTab == value ? cyan : const Color(0x334A5A78))),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           ),
-          if(_mobileWorkspaceTab==0&&medium)...[const SizedBox(height:7),_compactInspector()],
-          const SizedBox(height:7),
+        ),
+      ),
+    );
+    return Row(children: [
+      tab('المعاينة', Icons.phone_android, 0),
+      tab('المكونات', Icons.widgets_outlined, 1),
+      tab('الأحداث', Icons.account_tree_outlined, 2),
+    ]);
+  }
+
+  Widget _splitCanvasArea({required bool compact,required bool showEvents}) {
+    return Column(children: [
+      Expanded(
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFF10172B), Color(0xFF1A103C)]),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0x8847D9F4)),
+            boxShadow: const [BoxShadow(color: Color(0x2238DDF5), blurRadius: 18)],
+          ),
+          padding: EdgeInsets.all(compact ? 3 : 8),
+          child: KeyedSubtree(key: const ValueKey('visual_builder_phone_canvas'), child: _canvas()),
+        ),
+      ),
+      if (showEvents && !_splitViewFullScreen) ...[
+        const SizedBox(height: 7),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          height: _splitShowEvents ? (compact ? 150 : 205) : 38,
+          decoration: BoxDecoration(
+            color: const Color(0xFF10172B),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0x775C4CCB)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            SizedBox(height: 36, child: Row(children: [
+              const SizedBox(width: 10),
+              const Expanded(child: Text('الأحداث والكتل المرئية', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))),
+              IconButton(
+                tooltip: _splitShowEvents ? 'طي الأحداث' : 'فتح الأحداث',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(() => _splitShowEvents = !_splitShowEvents),
+                icon: Icon(_splitShowEvents ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up, color: cyan),
+              ),
+            ])),
+            if (_splitShowEvents) Expanded(child: selected == null
+              ? const Center(child: Text('حدد عنصراً لعرض أحداثه', style: TextStyle(color: Colors.white54)))
+              : KeyedSubtree(key: const ValueKey('visual_builder_split_events'), child: _eventEditor(selected!))),
+          ]),
+        ),
+      ],
+    ]);
+  }
+
+  Widget _workspaceLayout(BuildContext context,{required bool includeModeSwitcher}) =>
+    SafeArea(child: LayoutBuilder(builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final wide = width >= 1120;
+      final medium = width >= 760 && width < 1120;
+      final compact = !wide && !medium;
+      final padding = compact ? 5.0 : 9.0;
+
+      Widget palettePanel() => _splitPanel(
+        title: 'مكتبة المكونات',
+        onClose: () => setState(() => _splitShowPalette = false),
+        trailing: IconButton(tooltip: 'حفظ مكوّن', onPressed: _saveAsCustomWidget,
+          icon: const Icon(Icons.widgets_outlined, color: Color(0xFFC4A7FF), size: 18)),
+        child: KeyedSubtree(key: const ValueKey('visual_builder_widget_palette'), child: _palette()),
+      );
+      Widget inspectorPanel() => _splitPanel(
+        title: 'الخصائص وشجرة الواجهات',
+        onClose: () => setState(() => _splitShowInspector = false),
+        child: DefaultTabController(length: 2, child: Column(children: [
+          const TabBar(
+            indicatorColor: Color(0xFF43DDF5),
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white54,
+            tabs: [Tab(text: 'الخصائص'), Tab(text: 'الطبقات')],
+          ),
+          Expanded(child: TabBarView(children: [
+            KeyedSubtree(key: const ValueKey('visual_builder_desktop_properties'), child: _properties()),
+            KeyedSubtree(key: const ValueKey('visual_builder_desktop_layers'), child: _layerTree()),
+          ])),
+        ])),
+      );
+
+      return Padding(
+        padding: EdgeInsets.all(padding),
+        child: Column(children: [
+          if (widget.embedded) ...[_designerHeader(), const SizedBox(height: 6)],
+          _splitTopBar(compact: compact),
+          const SizedBox(height: 6),
+          if (includeModeSwitcher) ...[_ideModeSwitcher(), const SizedBox(height: 5)],
+          if (compact) ...[_splitTabBar(compact: true), const SizedBox(height: 6)],
+          if (wide && !_splitViewFullScreen) ...[
+            Expanded(child: Row(
+              textDirection: TextDirection.rtl,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_splitShowInspector) Expanded(flex: 25, child: inspectorPanel()),
+                if (_splitShowInspector) const SizedBox(width: 7),
+                Expanded(flex: 52, child: _splitCanvasArea(compact: false, showEvents: true)),
+                if (_splitShowPalette) const SizedBox(width: 7),
+                if (_splitShowPalette) Expanded(flex: 23, child: palettePanel()),
+                if (!_splitShowPalette || !_splitShowInspector) ...[
+                  const SizedBox(width: 4),
+                  SizedBox(width: 42, child: Column(children: [
+                    if (!_splitShowPalette) IconButton(tooltip: 'فتح المكونات', onPressed: () => setState(() => _splitShowPalette = true), icon: const Icon(Icons.widgets, color: cyan)),
+                    if (!_splitShowInspector) IconButton(tooltip: 'فتح الخصائص', onPressed: () => setState(() => _splitShowInspector = true), icon: const Icon(Icons.tune, color: cyan)),
+                  ])),
+                ],
+              ],
+            )),
+          ] else if (medium && !_splitViewFullScreen) ...[
+            Expanded(child: Row(textDirection: TextDirection.rtl, children: [
+              Expanded(flex: 58, child: _splitCanvasArea(compact: false, showEvents: true)),
+              const SizedBox(width: 7),
+              Expanded(flex: 42, child: _mobileWorkspaceTab == 1 ? palettePanel() : inspectorPanel()),
+            ])),
+            const SizedBox(height: 5),
+            _splitTabBar(compact: false),
+          ] else if (compact) ...[
+            Expanded(child: _mobileWorkspaceTab == 1
+              ? palettePanel()
+              : _mobileWorkspaceTab == 2
+                ? (selected == null ? _panel(const Center(child: Text('اختر عنصراً لربط الأحداث به.'))) : _panel(_eventEditor(selected!)))
+                : _splitCanvasArea(compact: true, showEvents: false)),
+            if (_mobileWorkspaceTab == 0 && !_splitViewFullScreen) ...[
+              const SizedBox(height: 5),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: _mobileInspectorExpanded ? 118 : 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10172B),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0x775C4CCB)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(children: [
+                  SizedBox(height: 34, child: Row(children: [
+                    const SizedBox(width: 9),
+                    const Expanded(child: Text('خصائص العنصر', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))),
+                    IconButton(tooltip: 'فتح/طي الخصائص', onPressed: () => setState(() => _mobileInspectorExpanded = !_mobileInspectorExpanded),
+                      icon: Icon(_mobileInspectorExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up, color: cyan)),
+                    IconButton(tooltip: 'شجرة الواجهات', onPressed: () => _showMobileDesignerPanel('شجرة الواجهات', _layerTree),
+                      icon: const Icon(Icons.account_tree, color: Color(0xFFC4A7FF))),
+                  ])),
+                  if (_mobileInspectorExpanded) Expanded(child: SingleChildScrollView(child: _properties(showInspectorNavigation: false))),
+                ]),
+              ),
+            ],
+          ] else ...[
+            Expanded(child: _splitCanvasArea(compact: false, showEvents: true)),
+          ],
+          if ((wide || medium) && !_splitViewFullScreen) ...[
+            const SizedBox(height: 5),
+            Row(children: [
+              if (!_splitShowPalette) TextButton.icon(onPressed: () => setState(() => _splitShowPalette = true), icon: const Icon(Icons.widgets, size: 15), label: const Text('المكونات')),
+              if (!_splitShowInspector) TextButton.icon(onPressed: () => setState(() => _splitShowInspector = true), icon: const Icon(Icons.tune, size: 15), label: const Text('الخصائص')),
+            ]),
+          ],
+          const SizedBox(height: 6),
           _mobilePrototypeFooter(),
         ]),
       );
     }));
+
 
   @override
   Widget build(BuildContext context){
