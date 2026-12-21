@@ -665,8 +665,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   Widget _canvasMicroToolbar()=>Container(height:34,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
     IconButton(tooltip:'مولّد الواجهات AI',onPressed:_openAiPromptPanel,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:30),icon:const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6),size:18)),
-    IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.undo,color:Colors.white70,size:17)),
-    IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.redo,color:Colors.white70,size:17)),
     IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
     PopupMenuButton<int>(tooltip:'مقاس الشاشة',padding:EdgeInsets.zero,icon:const Icon(Icons.devices_outlined,color:Colors.white70,size:18),initialValue:devicePreset,onSelected:(value)=>setState(()=>devicePreset=value),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('Mobile Small · 360px')),PopupMenuItem(value:1,child:Text('Mobile Standard · 412px')),PopupMenuItem(value:2,child:Text('Tablet · 768px'))]),
     IconButton(tooltip:'معاينة الكود',onPressed:_showGeneratedCode,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.code,color:cyan,size:18)),
@@ -6042,38 +6040,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               : _mobileWorkspaceTab == 2
                 ? (selected == null ? _panel(const Center(child: Text('اختر عنصراً لربط الأحداث به.'))) : _panel(_eventEditor(selected!)))
                 : _splitCanvasArea(compact: true, showEvents: false)),
-            if (_mobileWorkspaceTab == 0 && !_splitViewFullScreen) ...[
-              const SizedBox(height: 5),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                height: _mobileInspectorExpanded ? 118 : 36,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF10172B),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0x775C4CCB)),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(children: [
-                  GestureDetector(
-                    key: const ValueKey('visual_builder_mobile_sheet_handle'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _showMobileDesignerPanel('خصائص العنصر', () => _properties(showInspectorNavigation: false, scrollable: true)),
-                    onVerticalDragEnd: (_) => _showMobileDesignerPanel('خصائص العنصر', () => _properties(showInspectorNavigation: false, scrollable: true)),
-                    child: Center(child: Container(width: 34, height: 4, margin: const EdgeInsets.only(top: 3), decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(4)))),
-                  ),
-                  SizedBox(height: 34, child: Row(children: [
-                    const SizedBox(width: 9),
-                    const Expanded(child: Text('خصائص العنصر', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))),
-                    IconButton(tooltip: 'فتح/طي الخصائص', onPressed: () => setState(() => _mobileInspectorExpanded = !_mobileInspectorExpanded),
-                      icon: Icon(_mobileInspectorExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up, color: cyan)),
-                    IconButton(key: const ValueKey('visual_builder_inspector_tab_0'), tooltip: 'خصائص العنصر', onPressed: () => _showMobileDesignerPanel('خصائص العنصر', () => _properties(showInspectorNavigation: false, scrollable: true)), icon: const Icon(Icons.tune, color: cyan)),
-                    IconButton(key: const ValueKey('visual_builder_inspector_tab_1'), tooltip: 'شجرة الواجهات', onPressed: () => _showMobileDesignerPanel('شجرة الواجهات', _layerTree), icon: const Icon(Icons.account_tree, color: Color(0xFFC4A7FF))),
-                    IconButton(key: const ValueKey('visual_builder_inspector_tab_2'), tooltip: 'أحداث العنصر', onPressed: () => _showMobileDesignerPanel('أحداث العنصر', () => _eventEditor(selected ?? nodes.first)), icon: const Icon(Icons.bolt, color: cyan)),
-                  ])),
-                  if (_mobileInspectorExpanded) Expanded(child: SingleChildScrollView(child: _properties(showInspectorNavigation: false))),
-                ]),
-              ),
-            ],
+            if (_mobileWorkspaceTab == 0 && !_splitViewFullScreen) _compactInspector(),
           ] else ...[
             Expanded(child: _splitCanvasArea(compact: false, showEvents: true)),
           ],
