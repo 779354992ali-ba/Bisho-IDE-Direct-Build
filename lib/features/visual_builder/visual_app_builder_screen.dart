@@ -2171,7 +2171,7 @@ class MainActivity : ComponentActivity() {
       if(spec.$1=='image')child.height=110;
       parent.children.add(child);
     }
-    setState(() { nodes.add(parent); selectedId=parent.id; selectedIds.clear(); _syncActivePage(); });
+    setState(() { nodes.add(parent); selectedId=parent.id; selectedIds.clear(); if(MediaQuery.sizeOf(context).width<760)_mobileWorkspaceTab=0; _syncActivePage(); });
     // Newly inserted templates are appended to the canvas tree. Bring them
     // into view so users immediately see and can edit the inserted controls.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3057,7 +3057,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),child:Row(children:[Expanded(child:Text(screenTitle,style:const TextStyle(color:Colors.white54,fontSize:9))),Text('${devicePreset==0?360:devicePreset==1?412:768}px',style:const TextStyle(color:cyan,fontSize:9))])),
     Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?360.0:devicePreset==1?412.0:768.0;final w=tablet?(box.maxWidth-16).clamp(180.0,768.0):desiredWidth.clamp(180.0,box.maxWidth-22);final h=(box.maxHeight-(tablet?8:12)).clamp(1.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(key:_canvasSurfaceKey,color:Colors.white,child:Stack(children:[
       if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
-       if(_draggingGuideNodeId!=null||_smartGuideXs.isNotEmpty||_smartGuideYs.isNotEmpty)Positioned.fill(child:IgnorePointer(child:CustomPaint(key:const ValueKey('visual_builder_smart_guides_layer'),painter:_SmartGuidePainter(_smartGuideXs,_smartGuideYs)))),
+       Positioned.fill(child:IgnorePointer(child:CustomPaint(key:const ValueKey('visual_builder_smart_guides_layer'),painter:_SmartGuidePainter(_smartGuideXs,_smartGuideYs)))),
       Column(children:[Container(height:34,color:const Color(0xFFF8FAFC),padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[const Icon(Icons.circle,size:7,color:Color(0xFFFB7185)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFFFBBF24)),const SizedBox(width:4),const Icon(Icons.circle,size:7,color:Color(0xFF34D399)),const Spacer(),Text(screenTitle,style:const TextStyle(fontSize:9,color:Colors.blueGrey))])),Expanded(child:DragTarget<String>(onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidate,rejected)=>ReorderableListView(
         padding:const EdgeInsets.fromLTRB(8,4,8,6),
         // Keep the small visual tree eagerly mounted so off-screen phone
@@ -5780,7 +5780,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     );
   }
 
-  Widget _splitPanel({required String title,required Widget child,required VoidCallback onClose,Widget? trailing}) {
+  Widget _splitPanel({required String title,required Widget child,required VoidCallback onClose,Widget? trailing,String closeTooltip='إغلاق اللوحة'}) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
@@ -5799,7 +5799,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12))),
             if (trailing != null) trailing,
             IconButton(
-              tooltip: 'إغلاق اللوحة', visualDensity: VisualDensity.compact,
+              tooltip: closeTooltip, visualDensity: VisualDensity.compact,
               onPressed: onClose, icon: const Icon(Icons.keyboard_double_arrow_right, color: cyan, size: 18),
             ),
           ]),
@@ -5837,7 +5837,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           onSelected: _openPage,
           itemBuilder: (_) => pages.map((page) => PopupMenuItem(value: page.id, child: Text(page.title))).toList(),
         ),
-        PopupMenuButton<String>(
+        if (!_mobileDesignerPanelOpen) PopupMenuButton<String>(
           tooltip: 'أدوات المصمم',
           icon: const Icon(Icons.more_vert, color: Color(0xFFC4A7FF)),
           onSelected: _handleCanvasMenuAction,
@@ -5957,6 +5957,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
       Widget palettePanel() => _splitPanel(
         title: 'مكتبة المكونات',
+        closeTooltip: 'إغلاق مكتبة المكونات',
         onClose: () => setState(() => _splitShowPalette = false),
         trailing: IconButton(tooltip: 'حفظ مكوّن', onPressed: _saveAsCustomWidget,
           icon: const Icon(Icons.widgets_outlined, color: Color(0xFFC4A7FF), size: 18)),
