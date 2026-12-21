@@ -5045,7 +5045,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         DropdownMenuItem(value:'onChanged',child:Text('عند التغيير onChanged')),
         DropdownMenuItem(value:'onInit',child:Text('عند بدء الشاشة initState')),
         DropdownMenuItem(value:'onDispose',child:Text('عند إغلاق الشاشة dispose')),
-      ],onChanged:(value){if(value!=null){_activeEventName=value;refresh((){});}}),
+      ],onChanged:(value){if(value!=null){setState(()=>_activeEventName=value);refresh((){});}}),
       const SizedBox(height:6),
       TextFormField(
         key:ValueKey('event_${_activeEventName}_${editorNode.id}_$_propertyFieldRevision'),
@@ -5236,7 +5236,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                       IconButton(tooltip:'إضافة فرع Else If',onPressed:()=>_addVisualElseIfBranch(editorNode,index,eventName:_activeEventName),icon:const Icon(Icons.alt_route,color:cyan,size:18),visualDensity:VisualDensity.compact),
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) ...[
                         IconButton(tooltip:'إضافة رسالة مباشرة لفرع Else If',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.message_outlined,color:Colors.orangeAccent,size:17),visualDensity:VisualDensity.compact),
-                        IconButton(tooltip:'إضافة إجراء لفرع Else If',onPressed:()=>_chooseNestedVisualBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.add_circle_outline,color:cyan,size:17),visualDensity:VisualDensity.compact),
+                        IconButton(tooltip:'إضافة إجراء لفرع Else If',onPressed:()=>_appendNestedMessageBlock(editorNode,index,eventName:_activeEventName,branch:'elseIf',branchIndex:branchIndex),icon:const Icon(Icons.add_circle_outline,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       ],
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'تحرير شرط Else If',onPressed:()=>_editVisualElseIfBranch(editorNode,index,branchIndex,eventName:_activeEventName),icon:const Icon(Icons.edit_outlined,color:cyan,size:17),visualDensity:VisualDensity.compact),
                       for(var branchIndex=0;branchIndex<elseIfBranches.length;branchIndex++) IconButton(tooltip:'حذف فرع Else If',onPressed:()=>_removeVisualElseIfBranch(editorNode,index,branchIndex,eventName:_activeEventName),icon:const Icon(Icons.remove_circle_outline,color:Colors.redAccent,size:17),visualDensity:VisualDensity.compact),
