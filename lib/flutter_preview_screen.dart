@@ -58,8 +58,6 @@ class FlutterPreviewScreen extends StatefulWidget {
 
 class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     with TickerProviderStateMixin {
-  static const _background = Color(0xFF070812);
-  static const _panelColor = Color(0xFF131629);
   static const _cyan = Color(0xFF38BDF8);
   static const _muted = Color(0xFF94A3B8);
 
@@ -175,7 +173,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
   bool _repairAndroidFiles = true;
   bool _repairEntryPoint = true;
   bool _isFlutterSource = false;
-  bool _hasAndroidPlatform = false;
   bool _isFlutterProject = false;
   List<ProjectHealthIssue> _projectIssues = const [];
   String _projectMessage = 'اختر مجلد مشروع Flutter لفحصه';
@@ -1299,7 +1296,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
         _isFlutterProject = false;
         _projectIssues = const [];
         _isFlutterSource = false;
-        _hasAndroidPlatform = false;
         _projectMessage = 'لا يوجد مجلد مشروع مفتوح';
       });
       return;
@@ -1331,7 +1327,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
         setState(() {
           _isFlutterProject = false;
           _isFlutterSource = false;
-          _hasAndroidPlatform = false;
           _projectIssues = const [];
           _projectMessage = 'المجلد لا يحتوي على pubspec.yaml؛ ليس جذر مشروع Flutter.';
         });
@@ -1352,7 +1347,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
       setState(() {
         _projectIssues = issues;
         _isFlutterSource = hasFlutterSdk;
-        _hasAndroidPlatform = hasAndroidDirectory;
         _isFlutterProject = hasFlutterSdk && hasAndroidDirectory;
         _projectMessage = !hasFlutterSdk
             ? 'تم العثور على pubspec.yaml، لكن لم يتم تأكيد اعتماد Flutter SDK.'
@@ -1365,7 +1359,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
       setState(() {
         _isFlutterProject = false;
         _isFlutterSource = false;
-        _hasAndroidPlatform = false;
         _projectIssues = const [];
         _projectMessage = 'تعذر فحص المشروع: $error';
       });
