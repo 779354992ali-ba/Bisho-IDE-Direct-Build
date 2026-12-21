@@ -5998,7 +5998,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             ],
           ),
           Expanded(child: TabBarView(children: [
-            KeyedSubtree(key: const ValueKey('visual_builder_desktop_properties'), child: _properties(scrollable:true)),
+            KeyedSubtree(key: const ValueKey('visual_builder_desktop_properties'), child: _properties(showInspectorNavigation:false,scrollable:true)),
             _layerTree(),
           ])),
         ])),
