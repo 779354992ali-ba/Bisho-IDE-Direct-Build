@@ -5790,7 +5790,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             ])),
             if (_splitShowEvents) Expanded(child: selected == null
               ? const Center(child: Text('حدد عنصراً لعرض أحداثه', style: TextStyle(color: Colors.white54)))
-              : KeyedSubtree(key: const ValueKey('visual_builder_split_events'), child: _eventEditor(selected!))),
+              : KeyedSubtree(key: const ValueKey('visual_builder_split_events'), child: _eventEditor(selected))),
           ]),
         ),
       ],
@@ -5861,7 +5861,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             : _mobileWorkspaceTab == 2
               ? (selected == null
                   ? const Center(child: Text('اختر عنصراً لربط الأحداث به.', style: TextStyle(color: Colors.white70)))
-                  : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected!)))
+                  : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected)))
               : const Center(child:Text('حدد عنصراً من المعاينة، ثم افتح الخصائص لإجراء التعديلات.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:10)))),
         ]),
       );
@@ -6054,9 +6054,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 }
 
 class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter(this.color,{this.radius=9});
+  const _DashedBorderPainter(this.color);
   final Color color;
-  final double radius;
+  final double radius=9;
   @override
   void paint(Canvas canvas,Size size){
     final paint=Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=1;
