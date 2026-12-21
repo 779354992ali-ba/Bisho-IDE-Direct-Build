@@ -24,6 +24,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.47.9'
           channel: stable
           cache: true
       - name: Resolve repository dependencies
@@ -53,18 +54,5 @@ jobs:
           test/visual_designer_phase5_ai_generator_test.dart
           test/visual_designer_phase5_ai_generator_widget_test.dart
           test/visual_designer_phase6_export_test.dart
-      - name: Run complete regression and phase 6 E2E test batch
-        run: >-
-          flutter test --no-pub
-          test/visual_builder_phase1_event_integrity_test.dart
-          test/visual_builder_variable_cleanup_test.dart
-          test/visual_builder_phase1_widget_test.dart
-          test/visual_preview_runtime_test.dart
-          test/visual_designer_phase2_workspace_test.dart
-          test/visual_designer_phase3_component_library_test.dart
-          test/visual_designer_phase3_gallery_test.dart
-          test/visual_designer_phase4_data_api_runtime_test.dart
-          test/visual_designer_phase4_data_api_widget_test.dart
-          test/visual_designer_phase5_ai_generator_test.dart
-          test/visual_designer_phase5_ai_generator_widget_test.dart
-          test/visual_designer_phase6_export_test.dart
+      - name: Run full repository regression and phase 6 E2E test batch
+        run: flutter test --no-pub --concurrency=1
