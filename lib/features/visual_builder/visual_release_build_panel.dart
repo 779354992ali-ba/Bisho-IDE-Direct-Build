@@ -87,7 +87,7 @@ class _VisualReleaseBuildPanelState extends State<VisualReleaseBuildPanel>{
       await dest.writeAsBytes(b,flush:true);
       final p=await SharedPreferences.getInstance();
       await p.setString(icon?'visual_release_icon_path':'visual_release_keystore_path',dest.path);
-      if(!mounted)return;setState(()=>icon?(iconBytes=b,iconName=f.name):(keyBytes=b,keyName=f.name));
+      if(!mounted)return;setState((){if(icon){iconBytes=b;iconName=f.name;}else{keyBytes=b;keyName=f.name;}});
     }catch(e){_notice('تعذر حفظ الملف: $e');}
   }
   void _notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
