@@ -5793,7 +5793,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
              ('tryCatch',Icons.bug_report_outlined,'Try/Catch'),
              ('await',Icons.hourglass_bottom,'Await'),
              ('mockApiRequest',Icons.api_outlined,'Mock API'),
-             ('callApi',Icons.cloud_sync_outlined,'Call API'),
+             ('callApi',Icons.cloud_outlined,'Call API'),
              ('break',Icons.stop_circle_outlined,'Break'),
              ('continue',Icons.skip_next,'Continue'),
              ('httpRequest',Icons.cloud_outlined,'HTTP'),
