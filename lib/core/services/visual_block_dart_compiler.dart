@@ -137,23 +137,42 @@ class VisualBlockDartCompiler {
               "child: const Text('حسناً'))]));",
             );
             break;
-          case 'navigate':
+          case 'navigate': {
+            final mode = inputs['navigationMode']?.toString() ?? 'push';
+            final navigator = 'Navigator.of(context)';
+            if (mode == 'pop') {
+              output.add('${indent}$navigator.maybePop();');
+              break;
+            }
+            if (!const {'push', 'replace', 'clearStack'}.contains(mode)) {
+              diagnostics.add('نوع تنقل غير مدعوم: $mode');
+              break;
+            }
             final screenId = (inputs['screenId'] as num?)?.toInt();
             if (screenId == null || !validScreenIds.contains(screenId)) {
               diagnostics.add('كتلة الانتقال تشير إلى شاشة غير موجودة.');
+              break;
+            }
+            final rawArguments = inputs['arguments'];
+            if (rawArguments != null && rawArguments is! Map) {
+              diagnostics.add('وسائط التنقل يجب أن تكون كائن Map.');
+              break;
+            }
+            final routeArguments = rawArguments is Map
+                ? rawArguments.entries.map((entry) =>
+                    '${jsonEncode(entry.key.toString())}: ${jsonEncode(entry.value)}').join(', ')
+                : '';
+            final route = 'MaterialPageRoute(builder: (_) => VisualScreen$screenId('
+                'appState: widget.appState, routeArgs: <String, Object?>{$routeArguments}))';
+            if (mode == 'replace') {
+              output.add('${indent}$navigator.pushReplacement($route);');
+            } else if (mode == 'clearStack') {
+              output.add('${indent}$navigator.pushAndRemoveUntil($route, (route) => false);');
             } else {
-              final rawArguments = inputs['arguments'];
-              final routeArguments = rawArguments is Map
-                  ? rawArguments.entries.map((entry) =>
-                      '${jsonEncode(entry.key.toString())}: ${jsonEncode(entry.value)}').join(', ')
-                  : '';
-              output.add(
-                '${indent}Navigator.of(context).push('
-                'MaterialPageRoute(builder: (_) => VisualScreen$screenId('
-                'appState: widget.appState, routeArgs: <String, Object?>{$routeArguments})));',
-              );
+              output.add('${indent}$navigator.push($route);');
             }
             break;
+          }
           case 'setVariable': {
             final name = identifier(inputs['name'] ?? block['value'], 'value');
             final value = inputs['expression']?.toString() ?? quote(inputs['value']);

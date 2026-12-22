@@ -3933,12 +3933,37 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if(!mounted||message==null)return;
       block['inputs']={'title':title,'message':message};
     }else if(type=='navigate'){
-      final pageId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
-        title:const Text('انتقال إلى شاشة'),
-        children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(page.id),child:Text(page.title))).toList(),
+      final mode=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
+        title:const Text('نوع التنقل'),
+        children:[
+          SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('push'),child:const Text('فتح شاشة جديدة')),
+          SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('replace'),child:const Text('استبدال الشاشة الحالية')),
+          SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('clearStack'),child:const Text('فتح الشاشة ومسح سجل التنقل')),
+          SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('pop'),child:const Text('العودة للشاشة السابقة')),
+        ],
       ));
-      if(!mounted||pageId==null)return;
-      block['inputs']={'screenId':pageId};
+      if(!mounted||mode==null)return;
+      if(mode=='pop'){
+        block['inputs']={'navigationMode':'pop'};
+      }else{
+        final targetPageId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
+          title:const Text('انتقال إلى شاشة'),
+          children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(page.id),child:Text(page.title))).toList(),
+        ));
+        if(!mounted||targetPageId==null)return;
+        final rawArgs=await _requestText(title:'وسائط الشاشة',initialValue:'{}',label:'كائن JSON اختياري مثل {"productId":12}',confirmLabel:'إضافة');
+        if(!mounted||rawArgs==null)return;
+        Map<String,dynamic> routeArgs;
+        try{
+          final decoded=jsonDecode(rawArgs.trim().isEmpty?'{}':rawArgs);
+          if(decoded is! Map)throw const FormatException('يجب إدخال كائن JSON.');
+          routeArgs=Map<String,dynamic>.from(decoded);
+        }catch(_){
+          if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('وسائط الشاشة يجب أن تكون كائن JSON صالحاً.')));
+          return;
+        }
+        block['inputs']={'screenId':targetPageId,'navigationMode':mode,'arguments':routeArgs};
+      }
     }else if(type=='setVariable'){
       final name=await _requestText(title:'إنشاء متغير',initialValue:'counter',label:'اسم المتغير',confirmLabel:'التالي');
       if(!mounted||name==null||name.isEmpty)return;
@@ -4291,9 +4316,38 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         inputs['count']=count;
         break;
       case 'navigate':
-        final pageId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('انتقال إلى شاشة'),children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(page.id),child:Text(page.title))).toList()));
-        if(!mounted||pageId==null)return;
-        inputs['screenId']=pageId;
+        final currentMode=inputs['navigationMode']?.toString()??'push';
+        final mode=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
+          title:const Text('نوع التنقل'),
+          children:[
+            for(final option in <MapEntry<String,String>>[
+              const MapEntry('push','فتح شاشة جديدة'),
+              const MapEntry('replace','استبدال الشاشة الحالية'),
+              const MapEntry('clearStack','فتح الشاشة ومسح سجل التنقل'),
+              const MapEntry('pop','العودة للشاشة السابقة'),
+            ]) SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(option.key),child:Text(option.value+(currentMode==option.key?' ✓':''))),
+          ],
+        ));
+        if(!mounted||mode==null)return;
+        inputs['navigationMode']=mode;
+        if(mode=='pop'){
+          inputs.remove('screenId');
+          inputs.remove('arguments');
+        }else{
+          final pageId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('انتقال إلى شاشة'),children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(page.id),child:Text(page.title))).toList()));
+          if(!mounted||pageId==null)return;
+          final rawArgs=await _requestText(title:'وسائط الشاشة',initialValue:jsonEncode(inputs['arguments']??<String,dynamic>{}),label:'كائن JSON اختياري',confirmLabel:'حفظ');
+          if(!mounted||rawArgs==null)return;
+          try{
+            final decoded=jsonDecode(rawArgs.trim().isEmpty?'{}':rawArgs);
+            if(decoded is! Map)throw const FormatException('Expected JSON object.');
+            inputs['arguments']=Map<String,dynamic>.from(decoded);
+          }catch(_){
+            if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('وسائط الشاشة يجب أن تكون كائن JSON صالحاً.')));
+            return;
+          }
+          inputs['screenId']=pageId;
+        }
         break;
       case 'setText':
       case 'setColor':
