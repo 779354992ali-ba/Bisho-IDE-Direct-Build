@@ -147,13 +147,14 @@ class VisualBlockDartCompiler {
                       : (inputs['signInPath']?.toString() ?? '/auth/login');
               final emailField = inputs['emailField']?.toString() ?? 'email';
               final usernameField = inputs['usernameField']?.toString() ?? 'username';
+              final usernamePayload = type == 'authSignUp' ? usernameExpr : identityExpr;
               final passwordField = inputs['passwordField']?.toString() ?? 'password';
               final tokenField = inputs['tokenField']?.toString() ?? 'token';
               final roleField = inputs['roleField']?.toString() ?? 'role';
               final idField = inputs['userIdField']?.toString() ?? 'id';
               final userPath = inputs['userObjectPath']?.toString() ?? '';
               imports.add("package:http/http.dart' as http");
-              output.add("${indent}final ${user}Response = await http.post(Uri.parse(${quote(base + path)}), headers: const {'Accept': 'application/json', 'Content-Type': 'application/json'}, body: jsonEncode({${quote(emailField)}: ${identityExpr}, ${quote(usernameField)}: ${identityExpr}, ${quote(passwordField)}: ${passwordExpr}}));");
+              output.add("${indent}final ${user}Response = await http.post(Uri.parse(${quote(base + path)}), headers: const {'Accept': 'application/json', 'Content-Type': 'application/json'}, body: jsonEncode({${quote(emailField)}: ${identityExpr}, ${quote(usernameField)}: ${usernamePayload}, ${quote(passwordField)}: ${passwordExpr}, ${quote(roleField)}: ${quote(role)}}));");
               output.add("${indent}if (${user}Response.statusCode < 200 || ${user}Response.statusCode >= 300) { throw StateError('Authentication request failed: ${user}Response.statusCode'); }");
               output.add("${indent}final Map<String, dynamic> ${user}Json = jsonDecode(${user}Response.body) as Map<String, dynamic>;");
               output.add("${indent}final Map<String, dynamic> ${user}Data = ${userPath.isEmpty ? user + 'Json' : 'Map<String, dynamic>.from(' + user + 'Json[' + quote(userPath) + '] as Map)'};");
