@@ -8042,8 +8042,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       showMessage('تشغيل وبناء APK متاحان لمشاريع Flutter فقط. استخدم تصدير لهذا الهدف.');
       return;
     }
+    final target = generated.buildTarget;
     final exported = await _exportVisualBuilderProject(generated);
     if (!exported || !mounted) return;
+    if (target == 'appBundle') {
+      showMessage('تم تصدير مشروع Android App Bundle وإعداداته. محرك البناء المحلي الحالي ينتج APK فقط؛ لبناء AAB استخدم flutter build appbundle --release من طرفية المشروع.');
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bisho_local_build_mode', target == 'releaseApk' ? 'release' : 'debug');
+    if (target == 'releaseApk') {
+      showMessage('تم تجهيز Release APK. يعتمد نجاحه على دعم AOT في حزمة محرك البناء المثبتة.');
+    }
     await openFlutterPreview(
       autoRunAndroid: !build,
       autoBuild: build,
