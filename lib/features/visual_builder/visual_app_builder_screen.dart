@@ -361,6 +361,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final redirectRaw=await _requestText(title:'شاشة إعادة التوجيه',initialValue:page.redirectScreenId?.toString()??'0',label:'معرّف الشاشة (0 لتعطيل التوجيه)',hint:redirectOptions,confirmLabel:'حفظ الحماية');
     if(!mounted||redirectRaw==null)return;
     final redirectId=int.tryParse(redirectRaw.trim())??-1;
+    if(redirectId==page.id){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يمكن توجيه الشاشة إلى نفسها.')));return;}
     if(redirectId!=0&&!pages.any((item)=>item.id==redirectId)){
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('معرّف شاشة إعادة التوجيه غير موجود.')));
       return;
@@ -2446,6 +2447,20 @@ class MainActivity : ComponentActivity() {
       }
       if(page.nodes.isEmpty) {
         issues.add('الشاشة "${title}" فارغة؛ أضف إليها عناصر قبل التصدير.');
+      }
+    }
+    if(pages.any((page)=>page.accessLevel!='public')&&!pages.any((page)=>page.accessLevel=='public')){
+      issues.add('أضف شاشة عامة واحدة على الأقل لتكون وجهة آمنة عند رفض الوصول.');
+    }
+    for(final page in pages){
+      if(page.accessLevel=='role'&&page.requiredRole.trim().isEmpty){
+        issues.add('الشاشة "${page.title}" تتطلب دوراً محدداً لكن قيمة Role فارغة.');
+      }
+      if(page.redirectScreenId==page.id){
+        issues.add('شاشة إعادة التوجيه للشاشة "${page.title}" لا يمكن أن تشير إلى نفسها.');
+      }
+      if(page.redirectScreenId!=null&&!pageIds.contains(page.redirectScreenId)){
+        issues.add('شاشة إعادة التوجيه للشاشة "${page.title}" غير موجودة.');
       }
     }
     final validPageIds=pageIds.toSet();
