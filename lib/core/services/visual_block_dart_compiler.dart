@@ -173,6 +173,20 @@ class VisualBlockDartCompiler {
             }
             break;
           }
+          case 'readRouteArgument': {
+            final key = inputs['key']?.toString().trim() ?? '';
+            final variable = identifier(inputs['variable'], 'routeValue');
+            final fallback = inputs['fallback']?.toString().trim() ?? '';
+            if (key.isEmpty) {
+              diagnostics.add('كتلة قراءة وسيط الشاشة تحتاج إلى مفتاح غير فارغ.');
+              break;
+            }
+            final read = 'widget.routeArgs[${quote(key)}]';
+            output.add(fallback.isEmpty
+                ? '${indent}final $variable = $read;'
+                : '${indent}final $variable = $read ?? ($fallback);');
+            break;
+          }
           case 'setVariable': {
             final name = identifier(inputs['name'] ?? block['value'], 'value');
             final value = inputs['expression']?.toString() ?? quote(inputs['value']);
