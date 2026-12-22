@@ -598,22 +598,22 @@ class VisualBlockDartCompiler {
             final titleExpr = validVariableNames?.contains(rawTitle) == true ? identifier(rawTitle, 'title') : quote(rawTitle);
             final bodyExpr = validVariableNames?.contains(rawBody) == true ? identifier(rawBody, 'body') : quote(rawBody);
             final notificationId = int.tryParse(inputs['id']?.toString() ?? '') ?? (suffix.hashCode & 0x7fffffff);
-            output.add('\${indent}tzdata.initializeTimeZones();');
-            output.add('\${indent}final $plugin = FlutterLocalNotificationsPlugin();');
-            output.add('\${indent}await $plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings("@mipmap/ic_launcher"), iOS: DarwinInitializationSettings()));');
-            output.add('\${indent}const \${plugin}Details = NotificationDetails(android: AndroidNotificationDetails("bisho_local_notifications", "Local notifications", channelDescription: "Notifications from this app", importance: Importance.high, priority: Priority.high), iOS: DarwinNotificationDetails());');
+            output.add('${indent}tzdata.initializeTimeZones();');
+            output.add('${indent}final $plugin = FlutterLocalNotificationsPlugin();');
+            output.add('${indent}await $plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings("@mipmap/ic_launcher"), iOS: DarwinInitializationSettings()));');
+            output.add('${indent}const ${plugin}Details = NotificationDetails(android: AndroidNotificationDetails("bisho_local_notifications", "Local notifications", channelDescription: "Notifications from this app", importance: Importance.high, priority: Priority.high), iOS: DarwinNotificationDetails());');
             if (type == 'showLocalNotification') {
-              output.add('\${indent}await $plugin.show($notificationId, $titleExpr, $bodyExpr, \${plugin}Details);');
+              output.add('${indent}await $plugin.show($notificationId, $titleExpr, $bodyExpr, ${plugin}Details);');
             } else {
               final delay = num.tryParse(inputs['delay']?.toString() ?? '') ?? 5;
               final unit = inputs['unit']?.toString() == 'minutes' ? 'minutes' : 'seconds';
-              output.add('\${indent}final scheduledAt_$suffix = tz.TZDateTime.now(tz.local).add(Duration($unit: \${delay.toString()}));');
-              output.add('\${indent}await $plugin.zonedSchedule($notificationId, $titleExpr, $bodyExpr, scheduledAt_$suffix, \${plugin}Details, androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle);');
+              output.add('${indent}final scheduledAt_$suffix = tz.TZDateTime.now(tz.local).add(Duration($unit: ${delay.toString()}));');
+              output.add('${indent}await $plugin.zonedSchedule($notificationId, $titleExpr, $bodyExpr, scheduledAt_$suffix, ${plugin}Details, androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle);');
             }
             final variable = identifier(inputs['variable'] ?? 'notificationResult', 'notificationResult');
-            output.add('\${indent}final $variable = true;');
+            output.add('${indent}final $variable = true;');
             final stateKey = inputs['stateKey']?.toString().trim().isNotEmpty == true ? inputs['stateKey'].toString().trim() : variable;
-            output.add('\${indent}widget.appState.write(\${quote(stateKey)}, $variable);');
+            output.add('${indent}widget.appState.write(${quote(stateKey)}, $variable);');
             break;
           }
           case 'shareText':
@@ -623,15 +623,15 @@ class VisualBlockDartCompiler {
             if (type == 'shareText') {
               final rawText = inputs['text']?.toString() ?? '';
               final textExpr = validVariableNames?.contains(rawText) == true ? identifier(rawText, 'shareText') : quote(rawText);
-              output.add('\${indent}await Share.share($textExpr);');
+              output.add('${indent}await Share.share($textExpr);');
             } else {
               final rawPath = inputs['path']?.toString() ?? '';
               final pathExpr = validVariableNames?.contains(rawPath) == true ? identifier(rawPath, 'shareFilePath') : quote(rawPath);
               final message = inputs['message']?.toString() ?? '';
               final suffix = identifier(block['id'], 'share').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
               final filePath = 'sharedFilePath_$suffix';
-              output.add('\${indent}final $filePath = $pathExpr;');
-              output.add("\${indent}if ($filePath.trim().isNotEmpty) { await Share.shareXFiles([XFile($filePath)], text: \${quote(message)}); }");
+              output.add('${indent}final $filePath = $pathExpr;');
+              output.add("${indent}if ($filePath.trim().isNotEmpty) { await Share.shareXFiles([XFile($filePath)], text: ${quote(message)}); }");
             }
             break;
           }
@@ -640,10 +640,10 @@ class VisualBlockDartCompiler {
             final duration = int.tryParse(inputs['durationMs']?.toString() ?? '') ?? 0;
             if (duration > 0) {
               imports.add('package:vibration/vibration.dart');
-              output.add('\${indent}await Vibration.vibrate(duration: \${duration.clamp(1, 10000)});');
+              output.add('${indent}await Vibration.vibrate(duration: ${duration.clamp(1, 10000)});');
             } else {
               imports.add('package:flutter/services.dart');
-              output.add('\${indent}await HapticFeedback.mediumImpact();');
+              output.add('${indent}await HapticFeedback.mediumImpact();');
             }
             break;
           }
@@ -653,9 +653,9 @@ class VisualBlockDartCompiler {
             final phone = inputs['phone']?.toString() ?? '';
             final rawUrl = inputs['url']?.toString() ?? '';
             final target = type == 'callPhone'
-                ? 'tel:\${phone.replaceAll(RegExp(r'[^0-9+*#]'), '')}'
+                ? 'tel:${phone.replaceAll(RegExp(r'[^0-9+*#]'), '')}'
                 : action == 'whatsapp'
-                    ? 'https://wa.me/\${phone.replaceAll(RegExp(r'[^0-9]'), '')}'
+                    ? 'https://wa.me/${phone.replaceAll(RegExp(r'[^0-9]'), '')}'
                     : action == 'email'
                         ? (rawUrl.startsWith('mailto:') ? rawUrl : 'mailto:$rawUrl')
                         : rawUrl;
@@ -666,9 +666,9 @@ class VisualBlockDartCompiler {
             }
             imports.add('package:url_launcher/url_launcher.dart');
             isAsync = true;
-            final actionUri = 'actionUri_\${identifier(block['id'], 'action')}';
-            output.add('\${indent}final $actionUri = Uri.parse(\${quote(target)});');
-            output.add('\${indent}if (!await launchUrl($actionUri, mode: LaunchMode.externalApplication)) { throw StateError("Unable to launch external action."); }');
+            final actionUri = 'actionUri_${identifier(block['id'], 'action')}';
+            output.add('${indent}final $actionUri = Uri.parse(${quote(target)});');
+            output.add('${indent}if (!await launchUrl($actionUri, mode: LaunchMode.externalApplication)) { throw StateError("Unable to launch external action."); }');
             break;
           }
           case 'copyToClipboard': {
@@ -676,7 +676,7 @@ class VisualBlockDartCompiler {
             isAsync = true;
             final rawText = inputs['text']?.toString() ?? '';
             final textExpr = validVariableNames?.contains(rawText) == true ? identifier(rawText, 'clipboardText') : quote(rawText);
-            output.add('\${indent}await Clipboard.setData(ClipboardData(text: $textExpr));');
+            output.add('${indent}await Clipboard.setData(ClipboardData(text: $textExpr));');
             break;
           }
           case 'openUrl':
