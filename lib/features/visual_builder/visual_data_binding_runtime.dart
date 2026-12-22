@@ -163,11 +163,10 @@ class VisualMockApiAstExecutor {
     for (final effect in loadingEffects) {
       runtimeVariables.addAll(effect.variables);
     }
-    final result = await VisualPreviewRuntime().executeAsync(
+    final result = await VisualPreviewRuntime(onTrace:onTrace).executeAsync(
       transformed,
       initialVariables: runtimeVariables,
       onExternalOperation: onExternalOperation,
-      onTrace:onTrace,
     );
     final messages = <String>[
       for (final effect in loadingEffects) ...effect.messages,
