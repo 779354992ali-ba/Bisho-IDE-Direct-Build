@@ -363,12 +363,14 @@ class VisualBlockDartCompiler {
               output.add("${indent}  apiRequest.body = jsonEncode(jsonDecode($bodyExpr));");
               output.add("${indent}  apiRequest.headers.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');");
             }
-            output.add("${indent}  final apiStreamed = await http.Client().send(apiRequest);");
+            output.add("${indent}  final apiClient = http.Client();");
+            output.add("${indent}  final apiStreamed = await apiClient.send(apiRequest);");
             output.add("${indent}  final apiHttpResponse = await http.Response.fromStream(apiStreamed);");
             output.add("${indent}  $statusName = apiHttpResponse.statusCode;");
             output.add("${indent}  try { $responseName = apiHttpResponse.body.isEmpty ? null : jsonDecode(apiHttpResponse.body); } on FormatException { $responseName = apiHttpResponse.body; }");
             output.add("${indent}  if ($statusName >= 400) $errorName = 'HTTP ' + $statusName.toString();");
             output.add("${indent}} catch (error) { $errorName = error.toString(); } finally {");
+            output.add("${indent}  apiClient.close();");
             if(loadingKey.isNotEmpty)output.add("${indent}  widget.appState.write(${quote(loadingKey)}, false);");
             output.add("${indent}}");
             if(responseKey.isNotEmpty)output.add("${indent}widget.appState.write(${quote(responseKey)}, $responseName);");
