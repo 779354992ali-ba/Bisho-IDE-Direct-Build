@@ -182,13 +182,13 @@ class VisualBlockDartCompiler {
               if (type == 'authSignUp') {
                 output.add("${indent}final ${user}Id = DateTime.now().microsecondsSinceEpoch.toString();");
                 output.add("${indent}final ${user}Salt = List<int>.generate(16, (_) => Random.secure().nextInt(256)).map((value) => value.toRadixString(16).padLeft(2, '0')).join();");
-                output.add("${indent}await ${db}.insert('users', {'id': ${user}Id, 'email': ${identityExpr}, 'username': ${usernameExpr}, 'password_hash': sha256.convert(utf8.encode('${user}Salt:' + (${passwordExpr}).toString())).toString(), 'password_salt': ${user}Salt, 'role': ${quote(role)}});");
+                output.add("${indent}await ${db}.insert('users', {'id': ${user}Id, 'email': ${identityExpr}, 'username': ${usernameExpr}, 'password_hash': sha256.convert(utf8.encode(${user}Salt + ':' + (${passwordExpr}).toString())).toString(), 'password_salt': ${user}Salt, 'role': ${quote(role)}});");
               } else if (type == 'authSignIn') {
                 output.add("${indent}final ${user}Rows = await ${db}.query('users', where: 'email = ? OR username = ?', whereArgs: [${identityExpr}, ${identityExpr}], limit: 1);");
                 output.add("${indent}if (${user}Rows.isEmpty || ${user}Rows.first['password_hash'] != sha256.convert(utf8.encode((${user}Rows.first['password_salt']?.toString() ?? '') + ':' + (${passwordExpr}).toString())).toString()) { throw const FormatException('Invalid credentials'); }");
               } else {
                 output.add("${indent}final ${user}Salt = List<int>.generate(16, (_) => Random.secure().nextInt(256)).map((value) => value.toRadixString(16).padLeft(2, '0')).join();");
-                output.add("${indent}final ${changed} = await ${db}.update('users', {'password_hash': sha256.convert(utf8.encode('${user}Salt:' + (${passwordExpr}).toString())).toString(), 'password_salt': ${user}Salt}, where: 'email = ? OR username = ?', whereArgs: [${identityExpr}, ${identityExpr}]);");
+                output.add("${indent}final ${changed} = await ${db}.update('users', {'password_hash': sha256.convert(utf8.encode(${user}Salt + ':' + (${passwordExpr}).toString())).toString(), 'password_salt': ${user}Salt}, where: 'email = ? OR username = ?', whereArgs: [${identityExpr}, ${identityExpr}]);");
                 output.add("${indent}if (${changed} == 0) { throw const FormatException('User not found'); }");
               }
               if (type != 'authResetPassword') {
