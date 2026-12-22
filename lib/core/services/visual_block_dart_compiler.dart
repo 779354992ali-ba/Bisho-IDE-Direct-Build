@@ -348,33 +348,33 @@ class VisualBlockDartCompiler {
             final responseKey=inputs['responseStateKey']?.toString().trim()??'';
             final statusKey=inputs['statusStateKey']?.toString().trim()??'';
             final errorKey=inputs['errorStateKey']?.toString().trim()??'';
-            String interpolate(String value)=>"(\${quote(value)}).replaceAllMapped(RegExp(r'\\\\{\\\\{\\\\s*([A-Za-z_][A-Za-z0-9_]*)\\\\s*\\\\}\\\\}'), (match) => (widget.appState[match.group(1)!] ?? '').toString())";
+            String interpolate(String value)=>"(${quote(value)}).replaceAllMapped(RegExp(r'\\{\\{\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\}\\}'), (match) => (widget.appState[match.group(1)!] ?? '').toString())";
             final urlExpr=interpolate(url);
             final headersExpr=interpolate(headersJson);
             final bodyExpr=interpolate(bodyJson);
-            if(loadingKey.isNotEmpty)output.add("\${indent}widget.appState.write(\${quote(loadingKey)}, true);");
-            output.add("\${indent}Object? $responseName;");
-            output.add("\${indent}int $statusName = 0;");
-            output.add("\${indent}String? $errorName;");
-            output.add("\${indent}try {");
-            output.add("\${indent}  final apiHeaders = Map<String, String>.from(jsonDecode($headersExpr) as Map);");
-            output.add("\${indent}  final apiRequest = http.Request(\${quote(method)}, Uri.parse($urlExpr))..headers.addAll(apiHeaders);");
+            if(loadingKey.isNotEmpty)output.add("${indent}widget.appState.write(${quote(loadingKey)}, true);");
+            output.add("${indent}Object? $responseName;");
+            output.add("${indent}int $statusName = 0;");
+            output.add("${indent}String? $errorName;");
+            output.add("${indent}try {");
+            output.add("${indent}  final apiHeaders = Map<String, String>.from(jsonDecode($headersExpr) as Map);");
+            output.add("${indent}  final apiRequest = http.Request(${quote(method)}, Uri.parse($urlExpr))..headers.addAll(apiHeaders);");
             if(bodyJson.trim().isNotEmpty&&method!='GET'&&method!='DELETE'){
-              output.add("\${indent}  apiRequest.body = jsonEncode(jsonDecode($bodyExpr));");
-              output.add("\${indent}  apiRequest.headers.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');");
+              output.add("${indent}  apiRequest.body = jsonEncode(jsonDecode($bodyExpr));");
+              output.add("${indent}  apiRequest.headers.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');");
             }
-            output.add("\${indent}  final apiStreamed = await http.Client().send(apiRequest);");
-            output.add("\${indent}  final apiHttpResponse = await http.Response.fromStream(apiStreamed);");
-            output.add("\${indent}  $statusName = apiHttpResponse.statusCode;");
-            output.add("\${indent}  try { $responseName = apiHttpResponse.body.isEmpty ? null : jsonDecode(apiHttpResponse.body); } on FormatException { $responseName = apiHttpResponse.body; }");
-            output.add("\${indent}  if ($statusName >= 400) $errorName = 'HTTP ' + $statusName.toString();");
-            output.add("\${indent}} catch (error) { $errorName = error.toString(); } finally {");
-            if(loadingKey.isNotEmpty)output.add("\${indent}  widget.appState.write(\${quote(loadingKey)}, false);");
-            output.add("\${indent}}");
-            if(responseKey.isNotEmpty)output.add("\${indent}widget.appState.write(\${quote(responseKey)}, $responseName);");
-            if(statusKey.isNotEmpty)output.add("\${indent}widget.appState.write(\${quote(statusKey)}, $statusName);");
-            if(errorKey.isNotEmpty)output.add("\${indent}widget.appState.write(\${quote(errorKey)}, $errorName ?? '');");
-            output.add("\${indent}if ($errorName != null) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text($errorName!))); }");
+            output.add("${indent}  final apiStreamed = await http.Client().send(apiRequest);");
+            output.add("${indent}  final apiHttpResponse = await http.Response.fromStream(apiStreamed);");
+            output.add("${indent}  $statusName = apiHttpResponse.statusCode;");
+            output.add("${indent}  try { $responseName = apiHttpResponse.body.isEmpty ? null : jsonDecode(apiHttpResponse.body); } on FormatException { $responseName = apiHttpResponse.body; }");
+            output.add("${indent}  if ($statusName >= 400) $errorName = 'HTTP ' + $statusName.toString();");
+            output.add("${indent}} catch (error) { $errorName = error.toString(); } finally {");
+            if(loadingKey.isNotEmpty)output.add("${indent}  widget.appState.write(${quote(loadingKey)}, false);");
+            output.add("${indent}}");
+            if(responseKey.isNotEmpty)output.add("${indent}widget.appState.write(${quote(responseKey)}, $responseName);");
+            if(statusKey.isNotEmpty)output.add("${indent}widget.appState.write(${quote(statusKey)}, $statusName);");
+            if(errorKey.isNotEmpty)output.add("${indent}widget.appState.write(${quote(errorKey)}, $errorName ?? '');");
+            output.add("${indent}if ($errorName != null) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text($errorName!))); }");
             break;
           }
           case 'saveLocal':
