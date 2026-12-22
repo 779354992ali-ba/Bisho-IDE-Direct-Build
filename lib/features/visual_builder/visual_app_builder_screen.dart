@@ -785,24 +785,63 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     )));
   }
 
-  Future<List<Map<String,dynamic>>> _executePreviewDatabaseBlocks(List<Map<String,dynamic>> blocks,Map<String,Object?> values) async {
-    final engine=_previewDatabase;if(engine==null)return blocks;
-    final rest=<Map<String,dynamic>>[];
-    for(final block in blocks){
-      final type=block['type']?.toString()??'';
-      if(!const {'dbInsert','dbQuery','dbUpdate','dbDelete'}.contains(type)){rest.add(block);continue;}
-      final input=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
-      final table=input['table']?.toString()??'';
-      Map<String,Object?> data(String key){final raw=input[key];final decoded=raw is Map?raw:jsonDecode(raw?.toString()??'{}');if(decoded is! Map)throw FormatException('Invalid '+key);return Map<String,Object?>.from(decoded);}
-      Object? result;
-      if(type=='dbInsert')result=await engine.insert(table,data('values'));
-      if(type=='dbQuery')result=await engine.query(table,where:data('where'),orderBy:(input['orderBy']?.toString().isEmpty??true)?null:input['orderBy'].toString(),descending:input['descending']==true||input['descending']?.toString()=='true');
-      if(type=='dbUpdate')result=await engine.update(table,data('values'),where:data('where'));
-      if(type=='dbDelete')result=await engine.delete(table,where:data('where'));
-      final variable=input['variable']?.toString().trim()??'';if(variable.isNotEmpty)values[variable]=result;
-      if(mounted)setState(()=>_previewDataContext['database.'+table+'.rows']=engine.snapshot()[table]??<Map<String,Object?>>[]);
+  Future<Object?> _executePreviewExternalOperation(String type,Map<String,dynamic> input,Map<String,Object?> variables) async {
+    Object? resolveValue(Object? value){
+      if(value is String){
+        final trimmed=value.trim();
+        if(variables.containsKey(trimmed))return variables[trimmed];
+        if(trimmed=='true')return true;
+        if(trimmed=='false')return false;
+        if(trimmed=='null')return null;
+        return num.tryParse(trimmed)??value;
+      }
+      if(value is Map)return <String,Object?>{for(final entry in value.entries)entry.key.toString():resolveValue(entry.value)};
+      if(value is List)return value.map(resolveValue).toList();
+      return value;
     }
-    return rest;
+    Map<String,Object?> data(String key){
+      final raw=input[key];
+      final decoded=raw is Map?raw:jsonDecode(raw?.toString()??'{}');
+      if(decoded is! Map)throw FormatException('Invalid '+key);
+      return Map<String,Object?>.from(decoded.map((key,value)=>MapEntry(key.toString(),resolveValue(value))));
+    }
+    if(const {'dbInsert','dbQuery','dbUpdate','dbDelete'}.contains(type)){
+      final engine=_previewDatabase;
+      if(engine==null)throw StateError('أنشئ مخطط قاعدة البيانات أولاً.');
+      final table=input['table']?.toString().trim()??'';
+      Object? result;
+      switch(type){
+        case 'dbInsert':result=await engine.insert(table,data('values'));break;
+        case 'dbQuery':result=await engine.query(table,where:data('where'),orderBy:(input['orderBy']?.toString().isEmpty??true)?null:input['orderBy'].toString(),descending:input['descending']==true||input['descending']?.toString()=='true');break;
+        case 'dbUpdate':result=await engine.update(table,data('values'),where:data('where'));break;
+        case 'dbDelete':result=await engine.delete(table,where:data('where'));break;
+      }
+      final rows=engine.snapshot()[table]??<Map<String,Object?>>[];
+      if(mounted)setState((){
+        _previewDataContext['database.$table.rows']=rows;
+        final stateKey=input['stateKey']?.toString().trim()??'';
+        if(stateKey.isNotEmpty){_previewSharedState[stateKey]=rows;_previewDataContext[stateKey]=rows;}
+      });
+      return result;
+    }
+    if(type=='saveLocal'||type=='readLocal'){
+      final key=input['key']?.toString().trim()??'';
+      if(key.isEmpty)throw const FormatException('كتلة التخزين المحلي تحتاج إلى مفتاح.');
+      final prefs=await SharedPreferences.getInstance();
+      final storageKey='visual_builder_preview_storage_'+key;
+      if(type=='readLocal')return prefs.get(storageKey);
+      final value=resolveValue(input['value']);
+      final valueType=input['valueType']?.toString()??'auto';
+      final success=switch(valueType){
+        'int'=>await prefs.setInt(storageKey,value is num?value.toInt():int.parse(value.toString())),
+        'double'=>await prefs.setDouble(storageKey,value is num?value.toDouble():double.parse(value.toString())),
+        'bool'=>await prefs.setBool(storageKey,value==true||value.toString().toLowerCase()=='true'),
+        'string'=>await prefs.setString(storageKey,value?.toString()??''),
+        _=>value is bool?await prefs.setBool(storageKey,value):value is int?await prefs.setInt(storageKey,value):value is double?await prefs.setDouble(storageKey,value):await prefs.setString(storageKey,value?.toString()??''),
+      };
+      return success;
+    }
+    throw UnsupportedError('عملية غير مدعومة في المعاينة: '+type);
   }
 
   void _move(int delta){if(selectedId==null)return;final siblings=_siblingsForNode(selectedId!);if(siblings==null)return;final i=siblings.indexWhere((node)=>node.id==selectedId);if(i<0||i+delta<0||i+delta>=siblings.length)return;_snapshot();setState((){final node=siblings.removeAt(i);siblings.insert(i+delta,node);});}
@@ -3027,10 +3066,10 @@ class MainActivity : ComponentActivity() {
       _seedPreviewRouteFallbacks(_visualBlocks(node,'onPressed'),initial);
       _previewPendingNavigationMode=null;
       final endpoints=<String,VisualMockEndpoint>{for(final endpoint in _mockEndpoints)endpoint.id:endpoint};
-      final databaseResolved=await _executePreviewDatabaseBlocks(_visualBlocks(node,'onPressed'),initial);
       final execution=await VisualMockApiAstExecutor().execute(
-        _prepareLivePreviewBlocks(databaseResolved),
+        _prepareLivePreviewBlocks(_visualBlocks(node,'onPressed')),
         endpoints:endpoints,
+        onExternalOperation:(type,inputs)=>_executePreviewExternalOperation(type,inputs,initial),
         initialVariables:initial,
         onState:(endpointId,response){
           if(!mounted)return;
