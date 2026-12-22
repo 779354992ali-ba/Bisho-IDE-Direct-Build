@@ -3067,7 +3067,7 @@ class MainActivity : ComponentActivity() {
   }
   String _variableValue(String? name,String fallback){if(name!=null&&_previewVariables.containsKey(name))return _previewVariables[name]?.toString()??'';for(final item in variables){if(item.name==name)return item.value;}if(fallback.contains('{{'))return const VisualDataBindingResolver().interpolate(fallback,_previewDataContext);return fallback;}
   String _previewNodeText(_Node node){final key=node.sharedTextKey;if(key!=null&&key.trim().isNotEmpty&&_previewSharedState.containsKey(key)){return _previewSharedState[key]?.toString()??_variableValue(node.textVariable,node.text);}return _variableValue(node.textVariable,node.text);}
-  bool _previewNodeVisible(_Node node){final key=node.sharedVisibilityKey;if(key!=null&&key.trim().isNotEmpty){final value=_previewSharedState[key];return value is bool?value:true;}return _variableVisible(node.visibilityVariable);}
+  bool _previewNodeVisible(_Node node){if(!_nodeAccessAllowed(node))return false;final key=node.sharedVisibilityKey;if(key!=null&&key.trim().isNotEmpty){final value=_previewSharedState[key];return value is bool?value:true;}return _variableVisible(node.visibilityVariable);}
   bool _previewNodeValue(_Node node){final key=node.sharedValueKey;if(key==null||key.trim().isEmpty)return false;final value=_previewSharedState[key];return value is bool?value:false;}
   bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
   Widget _palette({bool horizontal=false}){
