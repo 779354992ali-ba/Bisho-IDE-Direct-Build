@@ -886,7 +886,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String _flutterIconExpression(String name)=>name.startsWith('cupertino_')?'CupertinoIcons.${name.substring(10)}':'Icons.$name';
   _Node _listBoundNode(_Node source,String itemVariable){
     final copy=source.copy();
-    final pattern=RegExp(r'\\{\\{item\\.([A-Za-z_][A-Za-z0-9_]*)\\}\\}');
+    final pattern=RegExp(r'\{\{item\.([A-Za-z_][A-Za-z0-9_]*)\}\}');
     final matches=pattern.allMatches(source.text).toList();
     if(matches.isNotEmpty){
       final parts=<String>[];var offset=0;
