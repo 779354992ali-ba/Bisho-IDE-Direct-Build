@@ -287,7 +287,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     try{
       await _getPreviewAuthEngine();
       if(!mounted)return;
-      final page=pages.where((item)=>item.id==activePageId).firstOrNull;
+      final pageIndex=pages.indexWhere((item)=>item.id==activePageId);
+      final page=pageIndex<0?null:pages[pageIndex];
       if(page!=null&&!_pageAccessAllowed(page)){
         final redirect=page.redirectScreenId;
         if(redirect!=null)_openPage(redirect);
