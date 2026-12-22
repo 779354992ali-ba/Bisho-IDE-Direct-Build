@@ -2187,6 +2187,7 @@ dependencies:
     sdk: flutter
   http: ^1.2.2
   shared_preferences: ^2.3.2
+  flutter_secure_storage: ^9.2.4
 $generatedDependencies
 flutter:
   uses-material-design: true
