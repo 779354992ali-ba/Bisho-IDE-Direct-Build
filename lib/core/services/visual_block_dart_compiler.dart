@@ -321,11 +321,40 @@ class VisualBlockDartCompiler {
               );
             }
             break;
+          case 'extractJsonField': {
+            final path=inputs['path']?.toString().trim()??'';
+            final sourceStateKey=inputs['sourceStateKey']?.toString().trim()??'';
+            final sourceVariable=identifier(inputs['sourceVariable']??'apiResponse','apiResponse');
+            final variable=identifier(inputs['variable']??'extractedValue','extractedValue');
+            final stateKey=inputs['stateKey']?.toString().trim()??'';
+            if(path.isEmpty){diagnostics.add('Extract JSON Field يحتاج إلى مسار JSON.');break;}
+            final parts=<String>[];
+            for(final match in RegExp(r'[^.\\[\\]]+|\\[(\\d+)\\]').allMatches(path)){
+              final index=match.group(1);
+              final token=index??match.group(0)??'';
+              if(token.isNotEmpty)parts.add(index==null?quote(token):index);
+            }
+            if(parts.isEmpty){diagnostics.add('مسار JSON غير صالح.');break;}
+            final source=sourceStateKey.isNotEmpty?'widget.appState[${quote(sourceStateKey)}]':sourceVariable;
+            final pathList='<Object?>[${parts.map((part)=>part.startsWith('"')?part:part).join(', ')}]';
+            final suffix=identifier(block['id'],'jsonPath').replaceAll(RegExp(r'[^A-Za-z0-9_]'),'_');
+            final cursor='jsonValue_$suffix';
+            output.add('${indent}Object? $cursor = $source;');
+            output.add('${indent}for (final segment in $pathList) {');
+            output.add("${indent}  if (segment is int) { if ($cursor is List && segment >= 0 && segment < $cursor.length) { $cursor = $cursor[segment]; } else { $cursor = null; break; } }");
+            output.add("${indent}  else { if ($cursor is Map) { $cursor = $cursor[segment]; } else { $cursor = null; break; } }");
+            output.add('${indent}}');
+            output.add('${indent}final $variable = $cursor;');
+            if(stateKey.isNotEmpty)output.add('${indent}widget.appState.write(${quote(stateKey)}, $cursor);');
+            break;
+          }
           case 'callApi': {
             final method=(inputs['method']?.toString()??'GET').toUpperCase();
             final url=inputs['url']?.toString().trim()??'';
             final headersJson=inputs['headers']?.toString().trim().isNotEmpty==true?inputs['headers'].toString():'{}';
             final bodyJson=inputs['body']?.toString()??'';
+            final contentType=inputs['contentType']?.toString()=='multipart'?'multipart':'json';
+            final multipartJson=inputs['multipartJson']?.toString()??'{"fields":{},"files":{}}';
             if(!const {'GET','POST','PUT','DELETE','PATCH'}.contains(method)){
               diagnostics.add('طريقة REST غير مدعومة: $method');break;
             }
@@ -335,7 +364,10 @@ class VisualBlockDartCompiler {
             }
             try{
               if(jsonDecode(headersJson) is! Map)throw const FormatException();
-              if(bodyJson.trim().isNotEmpty){final parsed=jsonDecode(bodyJson);if(parsed is! Map&&parsed is! List)throw const FormatException();}
+              if(contentType=='multipart'){
+                final config=jsonDecode(multipartJson);
+                if(config is! Map||(config['fields']!=null&&config['fields'] is! Map)||(config['files']!=null&&config['files'] is! Map))throw const FormatException();
+              }else if(bodyJson.trim().isNotEmpty){final parsed=jsonDecode(bodyJson);if(parsed is! Map&&parsed is! List)throw const FormatException();}
             }catch(_){diagnostics.add('ترويسات API وBody يجب أن تكون JSON صالحاً.');break;}
             imports.add('dart:convert');
             imports.add("package:http/http.dart' as http");
@@ -359,6 +391,7 @@ class VisualBlockDartCompiler {
             final urlExpr=interpolate(url);
             final headersExpr=interpolate(headersJson);
             final bodyExpr=interpolate(bodyJson);
+            final multipartExpr=interpolate(multipartJson);
             if(loadingKey.isNotEmpty)output.add("${indent}widget.appState.write(${quote(loadingKey)}, true);");
             output.add("${indent}Object? $responseName;");
             output.add("${indent}int $statusName = 0;");
@@ -366,10 +399,20 @@ class VisualBlockDartCompiler {
             output.add("${indent}final apiClient = http.Client();");
             output.add("${indent}try {");
             output.add("${indent}  final apiHeaders = Map<String, String>.from(jsonDecode($headersExpr) as Map);");
-            output.add("${indent}  final apiRequest = http.Request(${quote(method)}, Uri.parse($urlExpr))..headers.addAll(apiHeaders);");
-            if(bodyJson.trim().isNotEmpty&&method!='GET'&&method!='DELETE'){
-              output.add("${indent}  apiRequest.body = jsonEncode(jsonDecode($bodyExpr));");
-              output.add("${indent}  apiRequest.headers.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');");
+            if(contentType=='multipart'){
+              output.add("${indent}  final apiRequest = http.MultipartRequest(${quote(method)}, Uri.parse($urlExpr))..headers.addAll(apiHeaders);");
+              output.add("${indent}  apiRequest.headers.removeWhere((key, value) => key.toLowerCase() == 'content-type');");
+              output.add("${indent}  final apiMultipart = jsonDecode($multipartExpr) as Map;");
+              output.add("${indent}  final apiFields = apiMultipart['fields'];");
+              output.add("${indent}  if (apiFields is Map) { for (final entry in apiFields.entries) { apiRequest.fields[entry.key.toString()] = entry.value?.toString() ?? ''; } }");
+              output.add("${indent}  final apiFiles = apiMultipart['files'];");
+              output.add("${indent}  if (apiFiles is Map) { for (final entry in apiFiles.entries) { final path = entry.value?.toString().trim() ?? ''; if (path.isNotEmpty) { apiRequest.files.add(await http.MultipartFile.fromPath(entry.key.toString(), path)); } } }");
+            }else{
+              output.add("${indent}  final apiRequest = http.Request(${quote(method)}, Uri.parse($urlExpr))..headers.addAll(apiHeaders);");
+              if(bodyJson.trim().isNotEmpty&&method!='GET'&&method!='DELETE'){
+                output.add("${indent}  apiRequest.body = jsonEncode(jsonDecode($bodyExpr));");
+                output.add("${indent}  apiRequest.headers.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');");
+              }
             }
             output.add("${indent}  final apiStreamed = await apiClient.send(apiRequest).timeout(Duration(seconds: $timeoutSeconds));");
             output.add("${indent}  final apiHttpResponse = await http.Response.fromStream(apiStreamed).timeout(Duration(seconds: $timeoutSeconds));");
