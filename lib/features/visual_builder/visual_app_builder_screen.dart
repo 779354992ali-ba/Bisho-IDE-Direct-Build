@@ -997,8 +997,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             IconButton(tooltip:'منشئ REST API',onPressed:_openVisualApiClient,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.cloud_sync,color:Color(0xFF10B981),size:18)),
             IconButton(tooltip:'الحسابات والمصادقة',onPressed:_showAuthWorkbench,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.verified_user_outlined,color:Color(0xFF8B5CF6),size:18)),
             IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
-          ]),
-        ),
+          ]),        ),
       ),
       IconButton(
         tooltip:'معاينة الكود',
@@ -1260,6 +1259,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       if(value is String){
         final trimmed=value.trim();
         if(variables.containsKey(trimmed))return variables[trimmed];
+        if(trimmed.contains('.')){
+          Object? current=variables;
+          for(final part in trimmed.split('.')){
+            if(current is Map){current=current[part];}
+            else{current=null;break;}
+          }
+          if(current!=null)return current;
+        }
         if(trimmed=='true')return true;
         if(trimmed=='false')return false;
         if(trimmed=='null')return null;
@@ -1997,8 +2004,7 @@ $variableDeclarations
   @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('$title')),
     $drawerCode
-    body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [
-$body
+    body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [$body
     ])))),
   ));
 }''';
@@ -2997,8 +3003,7 @@ class MainActivity : ComponentActivity() {
     if((variable.type=='int'&&int.tryParse(value)==null)||(variable.type=='bool'&&!const ['true','false'].contains(value.toLowerCase())))return;
     final previousName=variable.name;
     _snapshot();
-    _syncActivePage();
-    for(final node in _walkNodes(pages.expand((page)=>page.nodes))){
+    _syncActivePage();    for(final node in _walkNodes(pages.expand((page)=>page.nodes))){
       if(node.textVariable==previousName)node.textVariable=name;
       if(node.visibilityVariable==previousName)node.visibilityVariable=name;
       for(final key in node.events.keys.where((key)=>key.startsWith('__visualBlocks_')).toList()){
@@ -3997,8 +4002,7 @@ class MainActivity : ComponentActivity() {
       final decoded=jsonDecode(raw);
       if(decoded is! List)return;
       final loaded=decoded.whereType<Map>().map((item)=>VisualMockEndpoint.fromJson(Map<String,dynamic>.from(item))).toList();
-      if(mounted)setState((){_mockEndpoints..clear()..addAll(loaded);});
-    } catch (_) {}
+      if(mounted)setState((){_mockEndpoints..clear()..addAll(loaded);});    } catch (_) {}
   }
 
   Future<void> _persistMockEndpoint(VisualMockEndpoint endpoint) async {
@@ -4997,8 +5001,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           TextButton(onPressed:()=>setDialogState(()=>strokes.clear()),child:const Text('مسح')),
           TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
           FilledButton(onPressed:()=>Navigator.pop(dialogContext,strokes),child:const Text('تحويل إلى عناصر')),
-        ],
-      ));
+        ],      ));
     });
     if(!mounted||result==null||result.isEmpty)return;
     final ordered=result.where((stroke)=>stroke.length>1).toList()
@@ -5997,8 +6000,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       default:
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تحرير هذه الكتلة يتم بحذفها وإضافتها من جديد حالياً.')));
         return;
-    }
-    _snapshot();
+    }    _snapshot();
     final currentNode=_currentVisualNode(node);
     if(onBlockSaved!=null){
       onBlockSaved({...original,'inputs':inputs});
@@ -6997,8 +6999,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               ),
             ),
           );
-        },
-      )),
+        },      )),
     ]));
   }
   int _nodeDepth(int id){
