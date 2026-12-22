@@ -349,7 +349,13 @@ class VisualBlockDartCompiler {
             final statusKey=inputs['statusStateKey']?.toString().trim()??'';
             final timeoutSeconds=((inputs['timeoutSeconds'] as num?)?.toInt()??20).clamp(1,120).toInt();
             final errorKey=inputs['errorStateKey']?.toString().trim()??'';
-            String interpolate(String value)=>"(${quote(value)}).replaceAllMapped(RegExp(r'\\{\\{\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\}\\}'), (match) => (widget.appState[match.group(1)!] ?? '').toString())";
+            String interpolate(String value) {
+              final names=RegExp(r'\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}')
+                  .allMatches(value).map((match)=>match.group(1)!).toSet();
+              final variableCases=names.where((name)=>validVariableNames?.contains(name)==true)
+                  .map((name)=>"case " + quote(name) + ": return " + name + ".toString();").join(' ');
+              return "(${quote(value)}).replaceAllMapped(RegExp(r'\\{\\{\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\}\\}'), (match) { switch (match.group(1)) { $variableCases default: return (widget.appState[match.group(1)!] ?? '').toString(); } })";
+            }
             final urlExpr=interpolate(url);
             final headersExpr=interpolate(headersJson);
             final bodyExpr=interpolate(bodyJson);
