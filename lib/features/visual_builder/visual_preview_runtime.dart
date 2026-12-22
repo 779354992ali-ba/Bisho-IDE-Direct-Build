@@ -241,7 +241,7 @@ class VisualPreviewRuntime {
         case 'navigate':
           final id=_number(inputs['screenId']??inputs['targetPageId'])?.toInt();if(id!=null)_navigationTarget=id;break;
         case 'dbInsert':case 'dbQuery':case 'dbUpdate':case 'dbDelete':
-        case 'saveLocal':case 'readLocal':case 'callApi':
+        case 'saveLocal':case 'readLocal':case 'callApi':case 'pickFile':case 'pickImage':
           if(onExternalOperation==null)throw UnsupportedError('The $type action is unavailable in this preview.');
           final result=await onExternalOperation(type,inputs,_variables);
           final resultName=type=='callApi'?(inputs['responseVariable']?.toString()??'apiResponse'):(inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue'));
@@ -393,7 +393,7 @@ class _PreviewContinue implements Exception {}
         case 'navigate':
           final id=_number(inputs['screenId']??inputs['targetPageId'])?.toInt();if(id!=null)_navigationTarget=id;break;
         case 'returnValue':return;
-        case 'callFunction':case 'httpRequest':case 'saveLocal':case 'readLocal':case 'openUrl':case 'pickFile':case 'pickImage':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':
+        case 'callFunction':case 'httpRequest':case 'saveLocal':case 'readLocal':case 'openUrl':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':
           throw UnsupportedError('The $type action is unavailable in offline safe preview.');
         default:throw UnsupportedError('Unknown visual event block: $type');
       }
@@ -457,14 +457,14 @@ class _PreviewContinue implements Exception {}
         case 'navigate':
           final id=_number(inputs['screenId']??inputs['targetPageId'])?.toInt();if(id!=null)_navigationTarget=id;break;
         case 'dbInsert':case 'dbQuery':case 'dbUpdate':case 'dbDelete':
-        case 'saveLocal':case 'readLocal':case 'callApi':
+        case 'saveLocal':case 'readLocal':case 'callApi':case 'pickFile':case 'pickImage':
           if(onExternalOperation==null)throw UnsupportedError('The $type action is unavailable in this preview.');
           final result=await onExternalOperation(type,inputs,_variables);
           final resultName=type=='callApi'?(inputs['responseVariable']?.toString()??'apiResponse'):(inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue'));
           if(resultName.isNotEmpty&&type!='saveLocal')_variables[resultName]=result;
           break;
         case 'returnValue':return;
-        case 'callFunction':case 'httpRequest':case 'openUrl':case 'pickFile':case 'pickImage':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':
+        case 'callFunction':case 'httpRequest':case 'openUrl':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':
           throw UnsupportedError('The $type action is unavailable in offline safe preview.');
         default:throw UnsupportedError('Unknown visual event block: $type');
       }
