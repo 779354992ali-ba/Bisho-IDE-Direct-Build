@@ -7,6 +7,12 @@ class VisualAppRuntimeSource {
 /// Shared application state used by every generated screen.
 class VisualAppState extends ChangeNotifier {
   final Map<String, Object?> _values = <String, Object?>{};
+  final Map<String, ValueNotifier<Object?>> _keyNotifiers = <String, ValueNotifier<Object?>>{};
+
+  ValueListenable<Object?> listenable(String key, {Object? fallback}) {
+    if (key.trim().isEmpty) throw ArgumentError.value(key, 'key', 'State keys cannot be empty.');
+    return _keyNotifiers.putIfAbsent(key, () => ValueNotifier<Object?>(_values.containsKey(key) ? _values[key] : fallback));
+  }
 
   T read<T>(String key, T fallback) {
     final value = _values[key];
@@ -28,6 +34,7 @@ class VisualAppState extends ChangeNotifier {
     }
     if (_values.containsKey(key) && _values[key] == value) return;
     _values[key] = value;
+    _keyNotifiers[key]?.value = value;
     notifyListeners();
   }
 
@@ -36,6 +43,7 @@ class VisualAppState extends ChangeNotifier {
   bool remove(String key) {
     if (!_values.containsKey(key)) return false;
     _values.remove(key);
+    _keyNotifiers[key]?.value = null;
     notifyListeners();
     return true;
   }
@@ -47,12 +55,15 @@ class VisualAppState extends ChangeNotifier {
     _values
       ..clear()
       ..addAll(values);
+    for (final entry in _keyNotifiers.entries) { entry.value.value = _values[entry.key]; }
     notifyListeners();
   }
 
   @override
   void dispose() {
     _values.clear();
+    for (final notifier in _keyNotifiers.values) { notifier.dispose(); }
+    _keyNotifiers.clear();
     super.dispose();
   }
 }

@@ -43,14 +43,15 @@ class _Node {
   String alignment;
   String fontFamily;
   String? textVariable, visibilityVariable, assetImage;
+  String? sharedTextKey, sharedVisibilityKey, sharedValueKey;
   String iconName='star';
   int? actionTargetPageId;
   final List<_Node> children;
   final Map<String,String> events;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..sharedTextKey=sharedTextKey..sharedVisibilityKey=sharedVisibilityKey..sharedValueKey=sharedValueKey..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId;
   Map<String,dynamic> toJson()=>{
     'schemaVersion':1,'id':id,'type':kind,
-    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'fontFamily':fontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
+    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'fontFamily':fontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'sharedTextKey':sharedTextKey,'sharedVisibilityKey':sharedVisibilityKey,'sharedValueKey':sharedValueKey,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
     'events':events,
     'children':children.map((node)=>node.toJson()).toList(),
   };
@@ -80,6 +81,9 @@ class _Node {
     );
     node.textVariable=properties['textVariable']?.toString();
     node.visibilityVariable=properties['visibilityVariable']?.toString();
+    node.sharedTextKey=properties['sharedTextKey']?.toString();
+    node.sharedVisibilityKey=properties['sharedVisibilityKey']?.toString();
+    node.sharedValueKey=properties['sharedValueKey']?.toString();
     node.assetImage=properties['assetImage']?.toString();
     node.iconName=properties['iconName']?.toString()??'star';
     node.actionTargetPageId=(properties['actionTargetPageId'] as num?)?.toInt();
@@ -504,7 +508,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final canNest=nestInSelection&&parent!=null&&
         const {'column','row','container','card','listView','drawer'}.contains(parent.kind);
     _snapshot();
-    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','checkbox':'اختيار','switch':'تفعيل','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
     if(const {'column','row','container','listView','drawer'}.contains(kind)){n.height=kind=='container'?120:kind=='drawer'?180:72;}
     setState(() {
@@ -720,6 +724,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final interactive=hasTapEvent&&!const {'button','input'}.contains(n.kind)
       ?"GestureDetector(behavior: HitTestBehavior.opaque, onTap: ${_eventCallback(n,'onPressed')}, child: $sized)"
       :sized;
+    final visibility=n.sharedVisibilityKey;
+    if(visibility!=null&&visibility.trim().isNotEmpty){final key=_dEsc(visibility);return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$key', fallback: true), builder: (context, value, child) => Visibility(visible: value is bool ? value : true, child: $interactive)),";}
     return "      Visibility(visible: ${n.visibilityVariable??'true'}, child: $interactive),";
   }
   String _flutterNodeRaw(_Node n){
@@ -743,16 +749,40 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
       case 'container': return "      Container(width: ${n.width>0?n.width:'double.infinity'}, constraints: const BoxConstraints(minHeight: 64), padding: EdgeInsets.all($p), decoration: BoxDecoration(color: _visualBackgroundColors[${n.id}] ?? Color($b), border: Border.all(color: (_visualBackgroundColors[${n.id}] ?? Color($b)).withValues(alpha: .75)), borderRadius: BorderRadius.circular($r)), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.isEmpty?"const Text('أفلت عنصراً هنا')":n.children.map(_flutterNode).join('\n')} ])),";
 
-      case 'heading':return "      Padding(padding: EdgeInsets.all($p), child: Text(_visualText[${n.id}] ?? ${n.textVariable??"'$t'"}, style: TextStyle(fontSize: $sz, fontWeight: FontWeight.w800, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'text':return "      Padding(padding: EdgeInsets.all($p), child: Text(_visualText[${n.id}] ?? ${n.textVariable??"'$t'"}, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), height: 1.6, fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),";
-      case 'button':return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${_buttonOnPressed(n)}, style: FilledButton.styleFrom(backgroundColor: _visualBackgroundColors[${n.id}] ?? Color($b), foregroundColor: _visualTextColors[${n.id}] ?? Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: Text(_visualText[${n.id}] ?? ${n.textVariable??"'$t'"}, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))),";
+      case 'heading':
+      case 'text': {
+        final fallback=n.textVariable??"'$t'";
+        final style="TextStyle(fontSize: $sz, fontWeight: ${n.kind=='heading'?'FontWeight.w800':'FontWeight.normal'}, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])";
+        final key=n.sharedTextKey;
+        final label=key==null||key.trim().isEmpty ? "Text(_visualText[${n.id}] ?? $fallback, style: $style)" : "ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: $style))";
+        return "      Padding(padding: EdgeInsets.all($p), child: $label),";
+      }
+      case 'button': {
+        final fallback=n.textVariable??"'$t'";
+        final key=n.sharedTextKey;
+        final label=key==null||key.trim().isEmpty ? "Text(_visualText[${n.id}] ?? $fallback, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))" : "ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))";
+        return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${_buttonOnPressed(n)}, style: FilledButton.styleFrom(backgroundColor: _visualBackgroundColors[${n.id}] ?? Color($b), foregroundColor: _visualTextColors[${n.id}] ?? Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: $label)),";
+      }
+      case 'checkbox':
+      case 'switch': {
+        final key=n.sharedValueKey;
+        if(key==null||key.trim().isEmpty)return "      ListTile(title: Text('$t'), trailing: const Icon(Icons.link_off, color: Colors.orange)),";
+        final escaped=_dEsc(key);
+        final control=n.kind=='checkbox' ? "Checkbox(value: value is bool ? value : false, onChanged: (next) { if(next!=null) widget.appState.write('$escaped', next); })" : "Switch(value: value is bool ? value : false, onChanged: (next) => widget.appState.write('$escaped', next))";
+        return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$escaped', fallback: false), builder: (context, value, child) => ListTile(title: Text('$t'), trailing: $control)),";
+      }
 
       case 'image':
         final image=n.text.startsWith('data:image/') ? "Image.memory(base64Decode('${n.text.split(',').last}'), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)" : "Image.network('$t', height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image),";
       case 'card': {
         final cardChildren=<String>[];
-        if(n.text.trim().isNotEmpty){cardChildren.add("Text(_visualText[${n.id}] ?? ${n.textVariable??"'$t'"}, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])),");}
+        if(n.text.trim().isNotEmpty){
+          final fallback=n.textVariable??"'$t'";
+          final key=n.sharedTextKey;
+          if(key==null||key.trim().isEmpty){cardChildren.add("Text(_visualText[${n.id}] ?? $fallback, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])),");}
+          else{cardChildren.add("ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),");}
+        }
         cardChildren.addAll(n.children.map(_flutterNode));
         final cardBody=cardChildren.isEmpty?'const SizedBox.shrink()':'Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [${cardChildren.join('\n')}])';
         return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: $cardBody)),";
@@ -2437,12 +2467,13 @@ class MainActivity : ComponentActivity() {
       ('listView',Icons.list_alt,'قائمة'),('drawer',Icons.menu_open,'قائمة جانبية'),
       ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
+      ('checkbox',Icons.check_box_outlined,'مربع اختيار'),('switch',Icons.toggle_on_outlined,'مفتاح تبديل'),
       ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
     ];
     const categories=<String>['الكل','Layouts','Widgets','Lists','Material'];
     bool belongsToCategory(String kind,int category)=>switch(category){
       1=>const {'column','row','container','drawer'}.contains(kind),
-      2=>const {'heading','text','button','image','input','icon','divider','spacer'}.contains(kind),
+      2=>const {'heading','text','button','image','input','checkbox','switch','icon','divider','spacer'}.contains(kind),
       3=>const {'listView','nav'}.contains(kind),
       _=>const {'card','button','input','icon'}.contains(kind),
     };
@@ -2979,6 +3010,8 @@ class MainActivity : ComponentActivity() {
         case 'image':final source=_variableValue(null,n.text);final isDataImage=source.startsWith('data:image/');final boundRemote=n.text.contains('{{')&&source.startsWith('http');content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:isDataImage?Image.memory(base64Decode(source.substring(source.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):boundRemote?const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35))):Image.network(source,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
         case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
+        case 'checkbox':content=CheckboxListTile(value:false,onChanged:null,title:Text(n.text));break;
+        case 'switch':content=SwitchListTile(value:false,onChanged:null,title:Text(n.text));break;
         case 'input':content=TextField(
            enabled:true,
            onTap:()=>_selectNode(n),
@@ -3141,7 +3174,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     Row(children:[const Expanded(child:Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),if(showNodeActions&&n!=null&&const {'column','row','container','card','listView','drawer'}.contains(n.kind))IconButton(tooltip:'إضافة عنصر داخل الحاوية',onPressed:()=>_chooseNestedChild(n.id),icon:const Icon(Icons.add_box_outlined,color:cyan,size:18)),if(showNodeActions)IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:17)),if(showNodeActions)IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:17)),if(showNodeActions)IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:18))]),if(showInspectorNavigation)Padding(padding:const EdgeInsets.only(top:4,bottom:6),child:Row(children:[Expanded(child:TextButton(key:const ValueKey('visual_builder_properties_navigation_tab_0'),onPressed:()=>setState(()=>_mobileInspectorTab=0),child:const Text('الخصائص',style:TextStyle(fontSize:9)))),Expanded(child:TextButton(key:const ValueKey('visual_builder_inspector_tab_1'),onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),child:const Text('الطبقات',style:TextStyle(fontSize:9)))),Expanded(child:TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(_findNodeById(selectedId??n!.id)??n!)),child:const Text('الأحداث',style:TextStyle(fontSize:9))))])),
     if(selectedIds.length>1)Padding(padding:const EdgeInsets.only(bottom:6),child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',key:const ValueKey('visual_builder_group_selection_status'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9))),
     if(n==null)const Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11)))
-    else ListView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),children:[_groupTools(),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);_syncActivePage();},onEditingComplete:(){_editingNodeId=null;_syncActivePage();},onFieldSubmitted:(_){_editingNodeId=null;_syncActivePage();}),Row(children:[Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.textVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('ربط النص بمتغير'),items:[const DropdownMenuItem<String?>(value:null,child:Text('نص ثابت')),for(final variable in variables.where((item)=>item.type=='String'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.textVariable=value);})),const SizedBox(width:8),Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.visibilityVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('الظهور'),items:[const DropdownMenuItem<String?>(value:null,child:Text('ظاهر دائماً')),for(final variable in variables.where((item)=>item.type=='bool'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.visibilityVariable=value);} ))]),const SizedBox(height:8),_slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),_slider('الهامش الأفقي',n.marginHorizontal,0,32,(v)=>setState(()=>n.marginHorizontal=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(const {'button','card','container'}.contains(n.kind))... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v){_snapshot();setState(()=>n.background=v);},n.background)]])
+    else ListView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),children:[_groupTools(),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);_syncActivePage();},onEditingComplete:(){_editingNodeId=null;_syncActivePage();},onFieldSubmitted:(_){_editingNodeId=null;_syncActivePage();}),Row(children:[Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.textVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('ربط النص بمتغير'),items:[const DropdownMenuItem<String?>(value:null,child:Text('نص ثابت')),for(final variable in variables.where((item)=>item.type=='String'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.textVariable=value);})),const SizedBox(width:8),Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.visibilityVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('الظهور'),items:[const DropdownMenuItem<String?>(value:null,child:Text('ظاهر دائماً')),for(final variable in variables.where((item)=>item.type=='bool'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.visibilityVariable=value);} ))]),const SizedBox(height:8),
+       if(const {'heading','text','button','card'}.contains(n.kind))TextFormField(key:ValueKey('node_'+n.id.toString()+'_shared_text_key'),initialValue:n.sharedTextKey??'',style:const TextStyle(color:Colors.white,fontSize:11),decoration:const InputDecoration(labelText:'مفتاح النص من الحالة المشتركة',hintText:'مثلاً cartTitle',isDense:true),onTap:()=>_snapshot(),onChanged:(value){n.sharedTextKey=value.trim().isEmpty?null:value.trim();_syncActivePage();}),
+       TextFormField(key:ValueKey('node_'+n.id.toString()+'_shared_visibility_key'),initialValue:n.sharedVisibilityKey??'',style:const TextStyle(color:Colors.white,fontSize:11),decoration:const InputDecoration(labelText:'مفتاح الظهور من الحالة المشتركة',hintText:'مثلاً isVisible',isDense:true),onTap:()=>_snapshot(),onChanged:(value){n.sharedVisibilityKey=value.trim().isEmpty?null:value.trim();_syncActivePage();}),
+       if(const {'checkbox','switch'}.contains(n.kind))TextFormField(key:ValueKey('node_'+n.id.toString()+'_shared_value_key'),initialValue:n.sharedValueKey??'',style:const TextStyle(color:Colors.white,fontSize:11),decoration:const InputDecoration(labelText:'مفتاح القيمة المشتركة',hintText:'مثلاً isLoggedIn',isDense:true),onTap:()=>_snapshot(),onChanged:(value){n.sharedValueKey=value.trim().isEmpty?null:value.trim();_syncActivePage();}),
+       _slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),_slider('الهامش الأفقي',n.marginHorizontal,0,32,(v)=>setState(()=>n.marginHorizontal=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(const {'button','card','container'}.contains(n.kind))... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v){_snapshot();setState(()=>n.background=v);},n.background)]])
   ]);return _panel(scrollable?ListView(shrinkWrap:true,children:[content]):content);}
   Future<void> _pickImage() async {
     final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
@@ -5495,7 +5532,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 selectedTileColor:const Color(0x330066FF),
                 leading:Icon(_nodeIcon(node.kind),size:17,color:active?cyan:Colors.white54),
                 title:Text(node.text.isEmpty?node.kind:node.text,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:active?Colors.white:Colors.white70,fontSize:11,fontWeight:active?FontWeight.w800:FontWeight.w500)),
-                subtitle:Text(node.kind,style:const TextStyle(color:Colors.white38,fontSize:9)),
+                subtitle:Text([node.kind,if(node.sharedTextKey!=null)'نص ↔ '+node.sharedTextKey!,if(node.sharedVisibilityKey!=null)'ظهور ↔ '+node.sharedVisibilityKey!,if(node.sharedValueKey!=null)'قيمة ↔ '+node.sharedValueKey!].join(' · '),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.cyanAccent,fontSize:9)),
                 onTap:(){_selectNode(node);if(_mobileDesignerPanelOpen&&Navigator.of(context).canPop())Navigator.pop(context);},
               ),
             ),
@@ -5529,7 +5566,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   IconData _nodeIcon(String kind)=>switch(kind){
     'column'=>Icons.view_agenda,'row'=>Icons.view_week,'center'=>Icons.center_focus_strong,'padding'=>Icons.padding,'expanded'=>Icons.expand,
     'container'=>Icons.crop_square,'card'=>Icons.credit_card,
-    'button'=>Icons.smart_button,'input'=>Icons.input,
+    'button'=>Icons.smart_button,'input'=>Icons.input,'checkbox'=>Icons.check_box_outlined,'switch'=>Icons.toggle_on_outlined,
     'image'=>Icons.image_outlined,'heading'=>Icons.title,'text'=>Icons.notes,
     'listView'=>Icons.list_alt,'nav'=>Icons.navigation_outlined,
     _=>Icons.widgets_outlined,
