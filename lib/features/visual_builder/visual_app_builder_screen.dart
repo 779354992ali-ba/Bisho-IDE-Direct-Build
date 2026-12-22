@@ -750,15 +750,27 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
                 if(!mounted||name==null||!VisualDatabaseSchema.isIdentifier(name.trim()))return;
                 final type=await showDialog<VisualDatabaseColumnType>(context:_designerPanelContext??context,useRootNavigator:false,builder:(c)=>SimpleDialog(title:const Text('نوع العمود'),children:VisualDatabaseColumnType.values.map((v)=>SimpleDialogOption(onPressed:()=>Navigator.of(c).pop(v),child:Text(v.name.toUpperCase()))).toList()));
                 if(!mounted||type==null)return;
-                final rawFlags=await _requestText(title:'خصائص العمود',initialValue:'false,false,false',label:'PrimaryKey, AutoIncrement, NotNull (true/false)',confirmLabel:'التالي');
-                if(!mounted||rawFlags==null)return;
-                final flags=rawFlags.split(',').map((v)=>v.trim().toLowerCase()=='true').toList();
+                var primaryKey=false,autoIncrement=false,notNull=false;
+                final flags=await showDialog<List<bool>>(context:_designerPanelContext??context,useRootNavigator:false,builder:(c)=>StatefulBuilder(builder:(c,setFlags)=>AlertDialog(
+                  title:const Text('خصائص العمود'),
+                  content:Column(mainAxisSize:MainAxisSize.min,children:[
+                    CheckboxListTile(value:primaryKey,title:const Text('Primary Key'),onChanged:(v)=>setFlags(()=>primaryKey=v??false)),
+                    CheckboxListTile(value:autoIncrement,title:const Text('Auto Increment'),onChanged:(v)=>setFlags(()=>autoIncrement=v??false)),
+                    CheckboxListTile(value:notNull,title:const Text('Not Null'),onChanged:(v)=>setFlags(()=>notNull=v??false)),
+                  ]),
+                  actions:[TextButton(onPressed:()=>Navigator.of(c).pop([primaryKey,autoIncrement,notNull]),child:const Text('حفظ'))],
+                )));
+                if(!mounted||flags==null)return;
                 final def=await _requestText(title:'Default Value',initialValue:'',label:'قيمة افتراضية (اختياري)',confirmLabel:'التالي');
                 if(!mounted||def==null)return;
                 final fk=await _requestText(title:'Foreign Key',initialValue:'',label:'اختياري: products.id',confirmLabel:'إضافة');
                 if(!mounted||fk==null)return;
                 final parts=fk.trim().split('.');
-                refresh(()=>tables[i].columns.add(VisualDatabaseColumn(name:name.trim(),type:type,primaryKey:flags.isNotEmpty&&flags[0],autoIncrement:flags.length>1&&flags[1],notNull:flags.length>2&&flags[2],defaultValue:def.trim().isEmpty?null:def.trim(),referencesTable:parts.length==2?parts[0]:null,referencesColumn:parts.length==2?parts[1]:null)));
+                if(fk.trim().isNotEmpty&&(parts.length!=2||!VisualDatabaseSchema.isIdentifier(parts[0])||!VisualDatabaseSchema.isIdentifier(parts[1]))){
+                  if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('صيغة Foreign Key هي table.column')));
+                  return;
+                }
+                refresh(()=>tables[i].columns.add(VisualDatabaseColumn(name:name.trim(),type:type,primaryKey:flags[0],autoIncrement:flags[1],notNull:flags[2],defaultValue:def.trim().isEmpty?null:def.trim(),referencesTable:parts.length==2?parts[0]:null,referencesColumn:parts.length==2?parts[1]:null)));
               },icon:const Icon(Icons.add,color:cyan),label:const Text('إضافة عمود')),
             ],
           ),
