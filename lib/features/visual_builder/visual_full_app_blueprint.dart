@@ -66,10 +66,10 @@ class VisualFullAppBlueprintSynthesizer {
     final admin=_has(t,['admin','dashboard','management','إدارة','مدير','لوحة التحكم']);
     final auth=admin||_has(t,['login','sign in','auth','account','تسجيل الدخول','دخول','حساب']);
     final intent=shop?'shop':tasks?'tasks':'custom';
-    final title=shop?'تطبيق متجر إلكتروني':tasks?'تطبيق إدارة المهام':'تطبيق \${_shortTitle(prompt)}';
+    final title=shop?'تطبيق متجر إلكتروني':tasks?'تطبيق إدارة المهام':'تطبيق '+_shortTitle(prompt);
     var id=firstId;
     Map<String,dynamic> n(String type,String text,{List<Map<String,dynamic>> children=const [],Map<String,String> events=const {},Map<String,dynamic> props=const {}})=>{'schemaVersion':1,'id':id++,'type':type,'properties':{'text':text,'color':0xFF1F2937,'background':0xFFFFFFFF,'size':type=='heading'?24:15,'padding':10,'radius':14,'height':0,'width':0,'spacing':8,'marginHorizontal':0,'alignment':'stretch','fontFamily':'Cairo',...props},'events':events,'children':children};
-    Map<String,dynamic> b(String type,Map<String,Object?> inputs,{Map<String,dynamic>? next})=>{'id':'full_app_\${id}_$type','type':type,'inputs':inputs,if(next!=null)'next':next};
+    Map<String,dynamic> b(String type,Map<String,Object?> inputs,{Map<String,dynamic>? next})=>{'id':'full_app_'+id.toString()+'_'+type,'type':type,'inputs':inputs,if(next!=null)'next':next};
     Map<String,dynamic> msg(String text)=>b('showMessage',{'message':text});
     Map<String,String> tap(List<Map<String,dynamic>> blocks)=>{'__visualBlocks_onPressed':jsonEncode(blocks)};
     final tables=<VisualDatabaseTable>[],seed=<String,List<Map<String,Object?>>>{};
@@ -126,5 +126,5 @@ class VisualFullAppBlueprintSynthesizer {
     ],auth:{'provider':'local','enabled':auth,'roles':['user','admin'],'defaultRole':'user','adminRole':'admin','loginPageIndex':auth?0:null},mode:VisualAiGenerationMode.offline);
   }
   bool _has(String value,List<String> words)=>words.any(value.contains);
-  String _shortTitle(String prompt){final clean=prompt.replaceAll(RegExp(r'[\n\r]+'),' ').trim();return clean.length>28?'\${clean.substring(0,28)}…':clean;}
+  String _shortTitle(String prompt){final clean=prompt.replaceAll(RegExp(r'[\n\r]+'),' ').trim();return clean.length>28?clean.substring(0,28)+'…':clean;}
 }
