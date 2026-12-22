@@ -166,6 +166,9 @@ class VisualBlockDartCompiler {
             output.add(inputs['state'] == true
                 ? '${indent}setState(() { $name = $value; });'
                 : '${indent}var $name = $value;');
+            if (inputs['state'] == true) {
+              output.add("${indent}widget.appState.write('$name', $name);");
+            }
             break;
           }
           case 'ifElse':

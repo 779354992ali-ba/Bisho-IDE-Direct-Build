@@ -1055,10 +1055,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final variableDeclarations=variables.map((item){
         final name=item.name;
         return switch(item.type){
-          'int'=>"  int get $name => widget.appState.read<int>('$name', ${int.tryParse(item.value)??0});\n  set $name(int value) => widget.appState.write('$name', value);",
-          'bool'=>"  bool get $name => widget.appState.read<bool>('$name', ${item.value.toLowerCase()=='true'});\n  set $name(bool value) => widget.appState.write('$name', value);",
-          _=>"  String get $name => widget.appState.read<String>('$name', '${_dEsc(item.value)}');\n  set $name(String value) => widget.appState.write('$name', value);",
+          'int'=>'  int $name = ${int.tryParse(item.value)??0};',
+          'bool'=>'  bool $name = ${item.value.toLowerCase()=='true'};',
+          _=>"  String $name = '${_dEsc(item.value)}';",
         };
+      }).join('\n');
+      final sharedStateSync=variables.map((item){
+        final name=item.name;
+        final type=item.type=='int'?'int':item.type=='bool'?'bool':'String';
+        final fallback=item.type=='int'?'${int.tryParse(item.value)??0}':item.type=='bool'?'${item.value.toLowerCase()=='true'}':"'${_dEsc(item.value)}'";
+        return "    $name = widget.appState.read<$type>('$name', $fallback);";
       }).join('\n');
       final body=page.nodes.where((n)=>n.kind!='drawer').map((n){
         final margin=n.marginHorizontal==0
@@ -1074,7 +1080,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
 }
 class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
-  void _onVisualAppStateChanged() { if (mounted) setState(() {}); }
+  void _onVisualAppStateChanged() { if (!mounted) return; setState(() {\n$sharedStateSync\n  }); }
   final Map<int, String> _visualText = {};
   final Map<int, String> _visualInputValues = {};
   final Map<int, Color> _visualTextColors = {};
@@ -1083,7 +1089,7 @@ $variableDeclarations
   $audioState
   @override void initState() {
     super.initState();
-    widget.appState.addListener(_onVisualAppStateChanged);
+    widget.appState.addListener(_onVisualAppStateChanged);\n    $sharedStateSync
     $initCode
     $initVisualRunner
   }
