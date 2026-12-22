@@ -347,6 +347,7 @@ class VisualBlockDartCompiler {
             final loadingKey=inputs['loadingStateKey']?.toString().trim()??'';
             final responseKey=inputs['responseStateKey']?.toString().trim()??'';
             final statusKey=inputs['statusStateKey']?.toString().trim()??'';
+            final timeoutSeconds=((inputs['timeoutSeconds'] as num?)?.toInt()??20).clamp(1,120);
             final errorKey=inputs['errorStateKey']?.toString().trim()??'';
             String interpolate(String value)=>"(${quote(value)}).replaceAllMapped(RegExp(r'\\{\\{\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\}\\}'), (match) => (widget.appState[match.group(1)!] ?? '').toString())";
             final urlExpr=interpolate(url);
@@ -364,8 +365,8 @@ class VisualBlockDartCompiler {
               output.add("${indent}  apiRequest.body = jsonEncode(jsonDecode($bodyExpr));");
               output.add("${indent}  apiRequest.headers.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');");
             }
-            output.add("${indent}  final apiStreamed = await apiClient.send(apiRequest);");
-            output.add("${indent}  final apiHttpResponse = await http.Response.fromStream(apiStreamed);");
+            output.add("${indent}  final apiStreamed = await apiClient.send(apiRequest).timeout(Duration(seconds: $timeoutSeconds));");
+            output.add("${indent}  final apiHttpResponse = await http.Response.fromStream(apiStreamed).timeout(Duration(seconds: $timeoutSeconds));");
             output.add("${indent}  $statusName = apiHttpResponse.statusCode;");
             output.add("${indent}  try { $responseName = apiHttpResponse.body.isEmpty ? null : jsonDecode(apiHttpResponse.body); } on FormatException { $responseName = apiHttpResponse.body; }");
             output.add("${indent}  if ($statusName >= 400) $errorName = 'HTTP ' + $statusName.toString();");
