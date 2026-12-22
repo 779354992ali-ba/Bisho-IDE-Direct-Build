@@ -1330,10 +1330,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       ?"GestureDetector(behavior: HitTestBehavior.opaque, onTap: ${_eventCallback(n,'onPressed')}, child: $sized)"
       :sized;
     final authConditions=<String>[];
-    if(n.authVisibility=='loggedIn')authConditions.add("widget.appState.read<bool>('currentUser.isLoggedIn', false)");
-    if(n.authVisibility=='guests')authConditions.add("!widget.appState.read<bool>('currentUser.isLoggedIn', false)");
+    if(n.authVisibility=='loggedIn')authConditions.add('widget.appState.isAuthenticated');
+    if(n.authVisibility=='guests')authConditions.add('!widget.appState.isAuthenticated');
     final roles=n.allowedRoles.split(',').map((value)=>value.trim()).where((value)=>value.isNotEmpty).toSet().toList();
-    if(roles.isNotEmpty)authConditions.add("widget.appState.read<bool>('currentUser.isLoggedIn', false) && const <String>[${roles.map((role)=>"'"+_dEsc(role)+"'").join(', ')}].contains(widget.appState.read<String>('currentUser.role', ''))");
+    if(roles.isNotEmpty)authConditions.add("widget.appState.hasAnyRole(const <String>[${roles.map((role)=>"'"+_dEsc(role)+"'").join(', ')}])");
     final accessExpression=<String>[n.visibilityVariable??'true',...authConditions].join(' && ');
     final visibility=n.sharedVisibilityKey;
     if(visibility!=null&&visibility.trim().isNotEmpty){final key=_dEsc(visibility);return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$key', fallback: true), builder: (context, value, child) => Visibility(visible: (value is bool ? value : true) && ($accessExpression), child: $interactive)),";}
@@ -1763,11 +1763,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final redirectCandidates=all.where((item)=>item.id==page.redirectScreenId&&item.id!=page.id).toList();
       final redirectPage=redirectCandidates.isNotEmpty?redirectCandidates.first:all.firstWhere((item)=>item.accessLevel=='public',orElse:()=>all.first);
       final publicFallback=all.firstWhere((item)=>item.accessLevel=='public',orElse:()=>all.first);
-      String accessExpressionFor(_BuilderPage candidate)=>candidate.accessLevel=='public'
-          ?'true'
-          :candidate.accessLevel=='authenticated'
-              ?"widget.appState.read<bool>('currentUser.isLoggedIn', false)"
-              :"widget.appState.read<bool>('currentUser.isLoggedIn', false) && widget.appState.read<String>('currentUser.role', '') == '${_dEsc(candidate.requiredRole)}'";
+      String accessExpressionFor(_BuilderPage candidate)=>"widget.appState.canAccess(accessLevel: '${candidate.accessLevel}', requiredRole: '${_dEsc(candidate.requiredRole)}')";
       final routeAccessExpression=accessExpressionFor(page);
       final redirectAccessExpression=accessExpressionFor(redirectPage);
       final redirectDestination="($redirectAccessExpression ? VisualScreen${redirectPage.id}(appState: widget.appState) : VisualScreen${publicFallback.id}(appState: widget.appState))";
