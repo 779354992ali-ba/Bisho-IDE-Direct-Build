@@ -3251,7 +3251,7 @@ class MainActivity : ComponentActivity() {
               final node=selected!;
               final pathValue=binding.text.trim().replaceAll('{','').replaceAll('}','');
               _snapshot();setState((){
-                node.kind='listView';node.text='{{'+pathValue+'}}';
+                if(!const {'listView','gridView'}.contains(node.kind))node.kind='listView';node.text='{{'+pathValue+'}}';
                 if(node.children.isEmpty)node.children.add(_Node(nextId++,'text','{{item.name}}'));
               });_syncActivePage();Navigator.pop(dialogContext);
             },child:const Text('ربط قائمة')),
