@@ -11,8 +11,9 @@ class VisualPreviewResult {
 }
 
 class VisualPreviewRuntime {
-  VisualPreviewRuntime({this.maxSteps=1000,this.maxLoopIterations=100,this.onTrace});
+  VisualPreviewRuntime({this.maxSteps=1000,this.maxLoopIterations=100,this.onTrace,this.onError});
   final void Function(Map<String,dynamic> block,int step)? onTrace;
+  final void Function(Map<String,dynamic> block,int step,Object error)? onError;
   final int maxSteps;
   final int maxLoopIterations;
   int _steps=0;
@@ -190,6 +191,7 @@ class VisualPreviewRuntime {
       _tick(depth);
       final type=block['type']?.toString()??'',inputs=_inputs(block);
       onTrace?.call(Map<String,dynamic>.unmodifiable(block),_steps);
+      try {
       switch(type){
         case 'event':await _visitAsync(_list(block['children']),depth+1,onExternalOperation);break;
         case 'literal':case 'condition':case 'compare':case 'logical':case 'getVariable':break;
@@ -257,6 +259,12 @@ class VisualPreviewRuntime {
         default:throw UnsupportedError('Unknown visual event block: $type');
       }
       if(block['next'] is Map)await _visitAsync([Map<String,dynamic>.from(block['next'] as Map)],depth+1,onExternalOperation);
+      } catch (error) {
+        if (error is! _PreviewBreak && error is! _PreviewContinue) {
+          onError?.call(Map<String,dynamic>.unmodifiable(block),_steps,error);
+        }
+        rethrow;
+      }
     }
   }
 }

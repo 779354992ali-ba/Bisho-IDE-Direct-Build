@@ -3741,7 +3741,8 @@ class MainActivity : ComponentActivity() {
       final execution=await VisualMockApiAstExecutor().execute(
         _prepareLivePreviewBlocks(_visualBlocks(node,'onPressed')),
         endpoints:endpoints,
-        onTrace:(block,step)=>_recordPreviewDebug('Trace','الخطوة $step · ${block['type']??'unknown'}',elementId:node.id,blockType:block['type']?.toString()),
+        onTrace:(block,step)=>_recordPreviewDebug('Trace','الخطوة $step · ${block['type']??'unknown'} · ${block['id']??'بدون معرّف'}',elementId:node.id,blockType:block['type']?.toString()),
+        onError:(block,step,error)=>_recordPreviewDebug('Errors','فشل تنفيذ الخطوة $step · ${block['type']??'unknown'} · ${error.toString()}',error:true,elementId:node.id,blockType:block['type']?.toString(),details:'Block ID: ${block['id']??'unknown'} · Inputs: ${jsonEncode(block['inputs']??{})}'),
         onExternalOperation:(type,inputs,values)=>_executePreviewExternalOperation(type,inputs,values),
         initialVariables:initial,
         onState:(endpointId,response){
