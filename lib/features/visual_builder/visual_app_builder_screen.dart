@@ -659,7 +659,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _sourceSyncPending=true;
     setState((){
     _propertyFieldRevision++;
-    pages..clear()..addAll(snapshot.pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),routeParameters:page.routeParameters.map((item)=>Map<String,String>.from(item)).toList())));
+    pages..clear()..addAll(snapshot.pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),routeParameters:page.routeParameters.map((item)=>Map<String,String>.from(item)).toList(),accessLevel:page.accessLevel,requiredRole:page.requiredRole,redirectScreenId:page.redirectScreenId)));
     activePageId=snapshot.activePageId;
     nextPageId=snapshot.nextPageId;
     nextId=snapshot.nextId;
