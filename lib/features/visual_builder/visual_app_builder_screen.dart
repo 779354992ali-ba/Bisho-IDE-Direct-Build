@@ -17,6 +17,7 @@ import 'package:bisho_ide/features/visual_builder/visual_builder_component_libra
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:bisho_ide/features/visual_builder/visual_flutter_project_layout.dart';
 import 'package:bisho_ide/features/visual_builder/visual_export_preflight.dart';
+import 'package:bisho_ide/features/visual_builder/visual_app_runtime_source.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -726,7 +727,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
     final navItems=n.text.split('|').asMap().entries.map((entry){
       final page=entry.key<pages.length?pages[entry.key]:null;
-      final action=page==null?'null':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${page.id}()))';
+      final action=page==null?'null':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${page.id}(appState: widget.appState)))';
       return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
     }).join(', ');
     switch(n.kind){
@@ -1054,9 +1055,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final variableDeclarations=variables.map((item){
         final name=item.name;
         return switch(item.type){
-          'int'=>'  int $name = ${int.tryParse(item.value)??0};',
-          'bool'=>'  bool $name = ${item.value.toLowerCase()=='true'};',
-          _=>"  String $name = '${_dEsc(item.value)}';",
+          'int'=>"  int get $name => widget.appState.read<int>('$name', ${int.tryParse(item.value)??0});\n  set $name(int value) => widget.appState.write('$name', value);",
+          'bool'=>"  bool get $name => widget.appState.read<bool>('$name', ${item.value.toLowerCase()=='true'});\n  set $name(bool value) => widget.appState.write('$name', value);",
+          _=>"  String get $name => widget.appState.read<String>('$name', '${_dEsc(item.value)}');\n  set $name(String value) => widget.appState.write('$name', value);",
         };
       }).join('\n');
       final body=page.nodes.where((n)=>n.kind!='drawer').map((n){
@@ -1067,10 +1068,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       }).join('\n');
       final title=_dEsc(page.title);
       return '''class VisualScreen${page.id} extends StatefulWidget {
-  const VisualScreen${page.id}({super.key});
+  const VisualScreen${page.id}({super.key, required this.appState, this.routeArgs = const <String, Object?>{}});
+  final VisualAppState appState;
+  final Map<String, Object?> routeArgs;
   @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
 }
 class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
+  void _onVisualAppStateChanged() { if (mounted) setState(() {}); }
   final Map<int, String> _visualText = {};
   final Map<int, String> _visualInputValues = {};
   final Map<int, Color> _visualTextColors = {};
@@ -1079,10 +1083,12 @@ $variableDeclarations
   $audioState
   @override void initState() {
     super.initState();
+    widget.appState.addListener(_onVisualAppStateChanged);
     $initCode
     $initVisualRunner
   }
   @override void dispose() {
+    widget.appState.removeListener(_onVisualAppStateChanged);
     $disposeCode
     $disposeVisualCode
     $audioCleanup
@@ -1101,18 +1107,24 @@ $body
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'visual_app_runtime.dart';
 $extraImports
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   $initialization
   runApp(const VisualApp());
 }
-class VisualApp extends StatelessWidget {
+class VisualApp extends StatefulWidget {
   const VisualApp({super.key});
+  @override State<VisualApp> createState() => _VisualAppState();
+}
+class _VisualAppState extends State<VisualApp> {
+  final VisualAppState appState = VisualAppState();
+  @override void dispose() { appState.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF2563EB), fontFamily: 'Cairo'),
-    home: const VisualScreen${all.first.id}(),
+    home: VisualScreen${all.first.id}(appState: appState),
   );
 }
 $screenCode
@@ -1638,6 +1650,7 @@ $firebaseSetup$cameraSetup
           source,
           _exportPages().map((page) => page.id).toList(),
         ),
+        'lib/visual_app_runtime.dart': VisualAppRuntimeSource.generatedSource,
       };
       case 1:return {
         'README.md':'# HTML visual app\n\nOpen `index.html` in a modern browser. The generated page is responsive, uses right-to-left layout, and loads the bundled Cairo Arabic font from `fonts/`.\n',
@@ -4967,7 +4980,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       final isAsync=compiled.isAsync||RegExp(r'\bawait\b').hasMatch(source)||RegExp(r'\bawait\b').hasMatch(compiled.code);
       return isAsync?'$signature async { $body }':'$signature { $body }';
     }
-    if(eventName=='onPressed'&&node.actionTargetPageId!=null)return '() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}()))';
+    if(eventName=='onPressed'&&node.actionTargetPageId!=null)return '() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${node.actionTargetPageId}(appState: widget.appState)))';
     return argument==null?'() {}':'($argument) {}';
   }
   String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');

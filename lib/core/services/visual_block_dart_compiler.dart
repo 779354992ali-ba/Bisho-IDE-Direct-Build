@@ -142,9 +142,15 @@ class VisualBlockDartCompiler {
             if (screenId == null || !validScreenIds.contains(screenId)) {
               diagnostics.add('كتلة الانتقال تشير إلى شاشة غير موجودة.');
             } else {
+              final rawArguments = inputs['arguments'];
+              final routeArguments = rawArguments is Map
+                  ? rawArguments.entries.map((entry) =>
+                      '${jsonEncode(entry.key.toString())}: ${jsonEncode(entry.value)}').join(', ')
+                  : '';
               output.add(
                 '${indent}Navigator.of(context).push('
-                'MaterialPageRoute(builder: (_) => VisualScreen$screenId()));',
+                'MaterialPageRoute(builder: (_) => VisualScreen$screenId('
+                'appState: widget.appState, routeArgs: <String, Object?>{$routeArguments})));',
               );
             }
             break;
