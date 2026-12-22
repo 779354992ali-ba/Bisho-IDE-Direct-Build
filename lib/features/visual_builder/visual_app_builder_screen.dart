@@ -2934,6 +2934,7 @@ class MainActivity : ComponentActivity() {
   }
 
   Future<void> _showReleaseConfiguration({bool startBuild=false}) async {
+    if(startBuild&&target!=0)setState(()=>target=0);
     final appName=TextEditingController(text:_releaseConfiguration.appName);
     final packageName=TextEditingController(text:_releaseConfiguration.applicationId);
     final versionName=TextEditingController(text:_releaseConfiguration.versionName);
@@ -2992,7 +2993,7 @@ class MainActivity : ComponentActivity() {
       }),
     );
     appName.dispose();packageName.dispose();versionName.dispose();versionCode.dispose();storePassword.dispose();keyAlias.dispose();keyPassword.dispose();
-    if(saved==true&&mounted&&startBuild)await _runReleasePreflight();
+    if(saved==true&&mounted){if(startBuild){await _runReleasePreflight();}else{await _export();}}
   }
 
   Future<VisualReleasePreflightReport> _createReleasePreflightReport() async {
@@ -3072,12 +3073,13 @@ class MainActivity : ComponentActivity() {
     final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
     final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
     final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
-    final files=_applyReleaseFiles(_projectFiles());
+    final generatedFiles=_projectFiles();
+    final files=target==0?_applyReleaseFiles(generatedFiles):generatedFiles;
     final binaryFiles=<String,Uint8List>{
       _exportedFontPath:fontBytes,
       'LICENSES/Cairo-OFL.txt':licenseBytes,
-      if(_releaseIconBytes!=null)'android/app/src/main/res/drawable-nodpi/bisho_app_icon.png':_releaseIconBytes!,
-      if(_releaseKeystoreBytes!=null)'android/app/release-key.jks':_releaseKeystoreBytes!,
+      if(target==0&&_releaseIconBytes!=null)'android/app/src/main/res/drawable-nodpi/bisho_app_icon.png':_releaseIconBytes!,
+      if(target==0&&_releaseKeystoreBytes!=null)'android/app/release-key.jks':_releaseKeystoreBytes!,
     };
     final result=VisualBuilderExport(
       fileName:fileName,
@@ -3085,8 +3087,8 @@ class MainActivity : ComponentActivity() {
       source:target==0?_generate():files[fileName]??_generate(),
       files:files,
       binaryFiles:binaryFiles,
-      releaseConfiguration:_releaseConfiguration,
-      buildTarget:_releaseConfiguration.target,
+      releaseConfiguration:target==0?_releaseConfiguration:null,
+      buildTarget:target==0?_releaseConfiguration.target:null,
     );
     final callback=onComplete??widget.onExport;
     if(callback!=null){callback(result);return;}
@@ -7801,7 +7803,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           actions:[
             if(!_mobileDesignerPanelOpen)TextButton(
               key:const ValueKey('visual_builder_export_action'),
-              onPressed:()=>_showReleaseConfiguration(),
+              onPressed:()=>target==0?_showReleaseConfiguration():_export(),
               style:TextButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:5),minimumSize:const Size(0,32),visualDensity:VisualDensity.compact),
               child:const Text('تصدير',style:TextStyle(fontSize:11)),
             ),
