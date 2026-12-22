@@ -245,7 +245,7 @@ class VisualPreviewRuntime {
         case 'authSignUp':case 'authSignIn':case 'authSignOut':case 'authResetPassword':
           if(onExternalOperation==null)throw UnsupportedError('The $type action is unavailable in this preview.');
           final result=await onExternalOperation(type,inputs,_variables);
-          final resultName=type=='callApi'?(inputs['responseVariable']?.toString()??'apiResponse'):(inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue'));
+          final resultName=type=='callApi'?(inputs['responseVariable']?.toString()??'apiResponse'):(type=='openMapCoordinates'?'':(inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue')));
           if(resultName.isNotEmpty&&type!='saveLocal'){_variables[resultName]=result;if(type=='pickFile'||type=='pickImage'||type=='capturePhoto'||type=='getCurrentLocation')_variables['__bisho_shared_'+(inputs['stateKey']?.toString().trim().isNotEmpty==true?inputs['stateKey'].toString().trim():resultName)]=result;}
           break;
         case 'returnValue':return;

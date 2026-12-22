@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work/visual-designer-phase6-export
+      - ui-redesign
   pull_request:
     branches:
       - work/visual-designer-phase5-ai-generator
