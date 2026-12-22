@@ -176,6 +176,17 @@ class VisualPreviewRuntime {
         case 'setVariable':
           final name=inputs['name']?.toString()??'';if(name.isEmpty)throw const FormatException('setVariable requires a name.');
           final raw=inputs.containsKey('expression')?inputs['expression']:inputs['value'];_variables[name]=_value(raw);break;
+
+        case 'extractJsonField':
+          final sourceName=inputs['sourceVariable']?.toString()??'apiResponse';
+          final sourceKey=inputs['sourceStateKey']?.toString()??'';
+          final source=sourceKey.isNotEmpty?_variables[sourceKey]:_variables[sourceName];
+          final extracted=_jsonPath(source,inputs['path']?.toString()??'');
+          final variable=inputs['variable']?.toString()??'';
+          final stateKey=inputs['stateKey']?.toString()??'';
+          if(variable.isNotEmpty)_variables[variable]=extracted;
+          if(stateKey.isNotEmpty)_variables[stateKey]=extracted;
+          break;
         case 'ifElse':
           if(_condition(inputs['condition']??inputs['expression']??block['value'])){await _visitAsync(_list(block['children']),depth+1,onExternalOperation);}
           else{
@@ -317,6 +328,17 @@ class _PreviewContinue implements Exception {}
         case 'setVariable':
           final name=inputs['name']?.toString()??'';if(name.isEmpty)throw const FormatException('setVariable requires a name.');
           final raw=inputs.containsKey('expression')?inputs['expression']:inputs['value'];_variables[name]=_value(raw);break;
+
+        case 'extractJsonField':
+          final sourceName=inputs['sourceVariable']?.toString()??'apiResponse';
+          final sourceKey=inputs['sourceStateKey']?.toString()??'';
+          final source=sourceKey.isNotEmpty?_variables[sourceKey]:_variables[sourceName];
+          final extracted=_jsonPath(source,inputs['path']?.toString()??'');
+          final variable=inputs['variable']?.toString()??'';
+          final stateKey=inputs['stateKey']?.toString()??'';
+          if(variable.isNotEmpty)_variables[variable]=extracted;
+          if(stateKey.isNotEmpty)_variables[stateKey]=extracted;
+          break;
         case 'ifElse':
           if(_condition(inputs['condition']??inputs['expression']??block['value'])){_visit(_list(block['children']),depth+1);}
           else{
@@ -370,6 +392,17 @@ class _PreviewContinue implements Exception {}
         case 'setVariable':
           final name=inputs['name']?.toString()??'';if(name.isEmpty)throw const FormatException('setVariable requires a name.');
           final raw=inputs.containsKey('expression')?inputs['expression']:inputs['value'];_variables[name]=_value(raw);break;
+
+        case 'extractJsonField':
+          final sourceName=inputs['sourceVariable']?.toString()??'apiResponse';
+          final sourceKey=inputs['sourceStateKey']?.toString()??'';
+          final source=sourceKey.isNotEmpty?_variables[sourceKey]:_variables[sourceName];
+          final extracted=_jsonPath(source,inputs['path']?.toString()??'');
+          final variable=inputs['variable']?.toString()??'';
+          final stateKey=inputs['stateKey']?.toString()??'';
+          if(variable.isNotEmpty)_variables[variable]=extracted;
+          if(stateKey.isNotEmpty)_variables[stateKey]=extracted;
+          break;
         case 'ifElse':
           if(_condition(inputs['condition']??inputs['expression']??block['value'])){await _visitAsync(_list(block['children']),depth+1,onExternalOperation);}
           else{
