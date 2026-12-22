@@ -884,6 +884,23 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
 
   String _flutterIconExpression(String name)=>name.startsWith('cupertino_')?'CupertinoIcons.${name.substring(10)}':'Icons.$name';
+  _Node _listBoundNode(_Node source,String itemVariable){
+    final copy=source.copy();
+    final pattern=RegExp(r'\\{\\{item\\.([A-Za-z_][A-Za-z0-9_]*)\\}\\}');
+    final matches=pattern.allMatches(source.text).toList();
+    if(matches.isNotEmpty){
+      final parts=<String>[];var offset=0;
+      for(final match in matches){
+        if(match.start>offset)parts.add("'"+_dEsc(source.text.substring(offset,match.start))+"'");
+        parts.add("($itemVariable[${jsonEncode(match.group(1))}]?.toString() ?? '')");
+        offset=match.end;
+      }
+      if(offset<source.text.length)parts.add("'"+_dEsc(source.text.substring(offset))+"'");
+      copy.textVariable=parts.isEmpty?"''":parts.join(' + ');
+    }
+    copy.children..clear()..addAll(source.children.map((child)=>_listBoundNode(child,itemVariable)));
+    return copy;
+  }
   String _flutterNode(_Node n){
     final child=n.events['__boundIcon']=='true'&&n.kind!='icon'?"Row(mainAxisSize: MainAxisSize.min, children: [Icon(${_flutterIconExpression(n.iconName)}), ${_flutterNodeRaw(n)}])":_flutterNodeRaw(n);
     final withImage=n.assetImage==null?child:"Stack(children: [Positioned.fill(child: Image.memory(base64Decode('${n.assetImage!.split(',').last}'), fit: BoxFit.cover)), $child])";
@@ -909,8 +926,24 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'padding': return "      Padding(padding: EdgeInsets.all($p), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
       case 'center': return "      Center(child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
       case 'drawer': return "      Drawer(child: SafeArea(child: ListView(children: [${n.children.isEmpty?"const ListTile(title: Text('القائمة الجانبية'))":n.children.map(_flutterNode).join('\n')} ]))),";
-      case 'listView': return "      Padding(padding: EdgeInsets.all($p), child: ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [${n.children.map(_flutterNode).join('\n')} ])),";
-
+      case 'listView':
+      case 'gridView': {
+        final source=n.text.trim().replaceAll('{{','').replaceAll('}}','');
+        if(source.isEmpty){
+          final children=n.children.map(_flutterNode).join('\\n');
+          return n.kind=='gridView'
+            ? "      Padding(padding: EdgeInsets.all($p), child: GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2, children: [$children ])),"
+            : "      Padding(padding: EdgeInsets.all($p), child: ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [$children ])),";
+        }
+        final safeId=n.id.abs();
+        final items='_visualItems$safeId';
+        final item='_visualItem$safeId';
+        final children=n.children.map((child)=>_flutterNode(_listBoundNode(child,item))).join('\\n');
+        final builder=n.kind=='gridView'
+          ? "GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 6, crossAxisSpacing: 6), itemCount: $items.length, itemBuilder: (context, index) { final $item = $items[index] is Map ? Map<String, Object?>.from($items[index] as Map) : <String, Object?>{'value': $items[index]}; return Column(mainAxisSize: MainAxisSize.min, children: [$children ]); })"
+          : "ListView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: $items.length, itemBuilder: (context, index) { final $item = $items[index] is Map ? Map<String, Object?>.from($items[index] as Map) : <String, Object?>{'value': $items[index]}; return Column(mainAxisSize: MainAxisSize.min, children: [$children ]); })";
+        return "      Padding(padding: EdgeInsets.all($p), child: ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(source)}', fallback: const <Object?>[]), builder: (context, value, child) { final $items = value is List ? value : const <Object?>[]; return $builder; })),";
+      }
       case 'column': return "      Padding(padding: EdgeInsets.all($p), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\n')} ])),";
 
       case 'row': return "      Padding(padding: EdgeInsets.all($p), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\n')} ]))),";
@@ -2675,7 +2708,7 @@ class MainActivity : ComponentActivity() {
   bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
-      ('listView',Icons.list_alt,'قائمة'),('drawer',Icons.menu_open,'قائمة جانبية'),
+      ('listView',Icons.list_alt,'قائمة'),('gridView',Icons.grid_view,'شبكة'),('drawer',Icons.menu_open,'قائمة جانبية'),
       ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
       ('checkbox',Icons.check_box_outlined,'مربع اختيار'),('switch',Icons.toggle_on_outlined,'مفتاح تبديل'),
@@ -2685,7 +2718,7 @@ class MainActivity : ComponentActivity() {
     bool belongsToCategory(String kind,int category)=>switch(category){
       1=>const {'column','row','container','drawer'}.contains(kind),
       2=>const {'heading','text','button','image','input','checkbox','switch','icon','divider','spacer'}.contains(kind),
-      3=>const {'listView','nav'}.contains(kind),
+      3=>const {'listView','gridView','nav'}.contains(kind),
       _=>const {'card','button','input','icon'}.contains(kind),
     };
     final categoryItems=_paletteCategory<0
@@ -3284,8 +3317,8 @@ class MainActivity : ComponentActivity() {
     final active=n.id==selectedId||selectedIds.contains(n.id);
     final c=Color(n.color);
     Widget content;
-    if(const {'column','row','container','card','listView','drawer','expanded','padding','center'}.contains(n.kind)){
-      final children=n.kind=='listView'&&n.text.contains('{{')?_buildBoundListChildren(n):n.children;
+    if(const {'column','row','container','card','listView','gridView','drawer','expanded','padding','center'}.contains(n.kind)){
+      final children=(n.kind=='listView'||n.kind=='gridView')&&n.text.contains('{{')?_buildBoundListChildren(n):n.children;
       final empty=children.isEmpty;
       final rendered=empty
         ? <Widget>[Container(
@@ -3316,7 +3349,9 @@ class MainActivity : ComponentActivity() {
             final border=isHovering?const Color(0xFF2563EB):const Color(0xFF93C5FD);
             final child=n.kind=='row'
               ? SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:rendered))
-              : n.height>0&&const {'container','card','drawer'}.contains(n.kind)
+              : n.kind=='gridView'
+                ? GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,children:rendered)
+                : n.height>0&&const {'container','card','drawer'}.contains(n.kind)
                 ? SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered))
                 : Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered);
             return SizedBox(
