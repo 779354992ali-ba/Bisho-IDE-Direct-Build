@@ -766,7 +766,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final url=TextEditingController(text:_apiEndpoints.isEmpty?'https://jsonplaceholder.typicode.com/posts':_apiEndpoints.first.url);
     final headers=TextEditingController(text:_apiEndpoints.isEmpty?'{"Accept":"application/json"}':_apiEndpoints.first.headersJson);
     final body=TextEditingController(text:_apiEndpoints.isEmpty?'{}':_apiEndpoints.first.bodyJson);
+    final multipart=TextEditingController(text:_apiEndpoints.isEmpty?'{"fields":{"caption":"{{caption}}"},"files":{"image":"{{imagePath}}"}}':_apiEndpoints.first.multipartJson);
     var method=_apiEndpoints.isEmpty?'GET':_apiEndpoints.first.method;
+    var contentType=_apiEndpoints.isEmpty?'json':_apiEndpoints.first.contentType;
     var timeout=20;
     VisualApiResponse? tested;
     String? testError;
@@ -774,13 +776,24 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       textDirection:TextDirection.rtl,
       child:AlertDialog(backgroundColor:panel,title:const Text('منشئ REST API والاتصالات',style:TextStyle(color:Colors.white)),
         content:SizedBox(width:620,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          if(_apiEndpoints.isNotEmpty)Wrap(spacing:5,children:[for(final endpoint in _apiEndpoints)ActionChip(label:Text(endpoint.name),onPressed:(){refresh((){id.text=endpoint.id;name.text=endpoint.name;url.text=endpoint.url;headers.text=endpoint.headersJson;body.text=endpoint.bodyJson;method=endpoint.method;});})]),
+          if(_apiEndpoints.isNotEmpty)Wrap(spacing:5,children:[for(final endpoint in _apiEndpoints)ActionChip(label:Text(endpoint.name),onPressed:(){refresh((){id.text=endpoint.id;name.text=endpoint.name;url.text=endpoint.url;headers.text=endpoint.headersJson;body.text=endpoint.bodyJson;multipart.text=endpoint.multipartJson;method=endpoint.method;contentType=endpoint.contentType;tested=null;});})]),
           TextField(controller:id,decoration:const InputDecoration(labelText:'معرّف الطلب مثل getProducts')),
           TextField(controller:name,decoration:const InputDecoration(labelText:'اسم الطلب')),
           DropdownButtonFormField<String>(value:method,decoration:const InputDecoration(labelText:'HTTP Method'),items:const ['GET','POST','PUT','DELETE','PATCH'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>method=v??'GET')),
           TextField(controller:url,decoration:const InputDecoration(labelText:'URL · يدعم {{productId}}')),
           TextField(controller:headers,maxLines:3,decoration:const InputDecoration(labelText:'Headers · JSON')),
-          TextField(controller:body,maxLines:5,decoration:const InputDecoration(labelText:'JSON Body · يدعم {{token}}')),
+          DropdownButtonFormField<String>(value:contentType,decoration:const InputDecoration(labelText:'نوع المحتوى'),items:const [
+            DropdownMenuItem(value:'json',child:Text('JSON')),
+            DropdownMenuItem(value:'multipart',child:Text('Multipart Form-Data')),
+          ],onChanged:(v)=>refresh(()=>contentType=v??'json')),
+          if(contentType=='json')
+            TextField(controller:body,maxLines:5,decoration:const InputDecoration(labelText:'JSON Body · يدعم {{token}}'))
+          else
+            TextField(controller:multipart,maxLines:7,decoration:const InputDecoration(
+              labelText:'Multipart Config · JSON',
+              helperText:'{"fields":{"title":"{{title}}"},"files":{"photo":"{{photoPath}}"}}',
+            )),
+          if(contentType=='multipart')const Text('اربط مسار الملف بمتغير من الحالة المشتركة أو نتيجة كتلة اختيار ملف/صورة. لا تضع Content-Type يدوياً؛ سيُنشأ boundary تلقائياً.',style:TextStyle(color:Colors.white54,fontSize:11)),
           DropdownButtonFormField<int>(value:timeout,decoration:const InputDecoration(labelText:'مهلة الاتصال'),items:const [10,20,30,60,120].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()+' ثانية'))).toList(),onChanged:(v)=>refresh(()=>timeout=v??20)),
           if(tested!=null)Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xFF0B1120),borderRadius:BorderRadius.circular(10)),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Text('Status: '+tested!.statusCode.toString()+' · '+tested!.durationMs.toString()+' ms',style:TextStyle(color:tested!.isSuccess?const Color(0xFF10B981):Colors.orange,fontWeight:FontWeight.bold)),
@@ -793,14 +806,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق')),
           OutlinedButton(onPressed:()async{
             try{
-              final endpoint=VisualApiEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':method,'url':url.text.trim(),'headersJson':headers.text,'bodyJson':body.text,'timeoutSeconds':timeout});
+              final endpoint=VisualApiEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':method,'url':url.text.trim(),'headersJson':headers.text,'bodyJson':body.text,'contentType':contentType,'multipartJson':multipart.text,'timeoutSeconds':timeout});
               final apiClient=VisualApiClient();
               try{final response=await apiClient.send(endpoint,variables:_previewVariables,state:_previewSharedState);refresh(()=>tested=response);}finally{apiClient.close();}
             }catch(error){refresh(()=>testError=error.toString());}
           },child:const Text('اختبار الطلب الحقيقي')),
           FilledButton(onPressed:()async{
             try{
-              final endpoint=VisualApiEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':method,'url':url.text.trim(),'headersJson':headers.text,'bodyJson':body.text,'timeoutSeconds':timeout});
+              final endpoint=VisualApiEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':method,'url':url.text.trim(),'headersJson':headers.text,'bodyJson':body.text,'contentType':contentType,'multipartJson':multipart.text,'timeoutSeconds':timeout});
               await _persistRealApiEndpoint(endpoint);
               refresh(()=>testError=null);
               if(dialogContext.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ REST Endpoint محلياً.')));
