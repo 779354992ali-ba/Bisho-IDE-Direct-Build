@@ -57,6 +57,24 @@ class VisualAppState extends ChangeNotifier {
     return fallback;
   }
 
+  bool get isAuthenticated => read<bool>('currentUser.isLoggedIn', false);
+  String get currentRole => read<String>('currentUser.role', '');
+  bool hasAnyRole(List<String> roles) => isAuthenticated && roles.contains(currentRole);
+  bool canAccess({required String accessLevel, String requiredRole = ''}) {
+    switch (accessLevel) {
+      case 'public':
+        return true;
+      case 'authenticated':
+        return isAuthenticated;
+      case 'role':
+        return requiredRole.trim().isNotEmpty &&
+            isAuthenticated &&
+            currentRole == requiredRole.trim();
+      default:
+        return false;
+    }
+  }
+
   Object? operator [](String key) => _values[key];
 
   void write(String key, Object? value) {
