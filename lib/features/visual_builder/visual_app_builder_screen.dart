@@ -1297,12 +1297,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'visual_app_runtime.dart';
 $extraImports
-$databaseSource
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   $initialization
   runApp(const VisualApp());
 }
+$databaseSource
 class VisualApp extends StatefulWidget {
   const VisualApp({super.key});
   @override State<VisualApp> createState() => _VisualAppState();
