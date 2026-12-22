@@ -1719,12 +1719,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       }).join(', ');
       final redirectCandidates=all.where((item)=>item.id==page.redirectScreenId&&item.id!=page.id).toList();
       final redirectPage=redirectCandidates.isNotEmpty?redirectCandidates.first:all.firstWhere((item)=>item.accessLevel=='public',orElse:()=>all.first);
-      final routeAccessExpression=page.accessLevel=='public'
+      final publicFallback=all.firstWhere((item)=>item.accessLevel=='public',orElse:()=>all.first);
+      String accessExpressionFor(_BuilderPage candidate)=>candidate.accessLevel=='public'
           ?'true'
-          :page.accessLevel=='authenticated'
+          :candidate.accessLevel=='authenticated'
               ?"widget.appState.read<bool>('currentUser.isLoggedIn', false)"
-              :"widget.appState.read<bool>('currentUser.isLoggedIn', false) && widget.appState.read<String>('currentUser.role', '') == '${_dEsc(page.requiredRole)}'";
-      final routeGuardRunner=page.accessLevel=='public'?'':"WidgetsBinding.instance.addPostFrameCallback((_) async { await widget.appState.restoreAuthSession(); if (!mounted) return; final allowed = $routeAccessExpression; if (!allowed) { Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => VisualScreen${redirectPage.id}(appState: widget.appState))); } });";
+              :"widget.appState.read<bool>('currentUser.isLoggedIn', false) && widget.appState.read<String>('currentUser.role', '') == '${_dEsc(candidate.requiredRole)}'";
+      final routeAccessExpression=accessExpressionFor(page);
+      final redirectAccessExpression=accessExpressionFor(redirectPage);
+      final redirectDestination="($redirectAccessExpression ? VisualScreen${redirectPage.id}(appState: widget.appState) : VisualScreen${publicFallback.id}(appState: widget.appState))";
+      final routeGuardRunner=page.accessLevel=='public'?'':"WidgetsBinding.instance.addPostFrameCallback((_) async { await widget.appState.restoreAuthSession(); if (!mounted) return; final allowed = $routeAccessExpression; if (!allowed) { Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => $redirectDestination)); } });";
       final routeParamSuffix=routeParams.isEmpty?'':', $routeParams';
       final initializerSuffix=routeInitializers.isEmpty?'':' : $routeInitializers';
       final constPrefix=routeInitializers.isEmpty?'const ':'';
