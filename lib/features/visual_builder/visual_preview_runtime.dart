@@ -241,12 +241,12 @@ class VisualPreviewRuntime {
         case 'navigate':
           final id=_number(inputs['screenId']??inputs['targetPageId'])?.toInt();if(id!=null)_navigationTarget=id;break;
         case 'dbInsert':case 'dbQuery':case 'dbUpdate':case 'dbDelete':
-        case 'saveLocal':case 'readLocal':case 'callApi':case 'pickFile':case 'pickImage':
+        case 'saveLocal':case 'readLocal':case 'callApi':case 'pickFile':case 'pickImage':case 'capturePhoto':case 'getCurrentLocation':case 'openMapCoordinates':
         case 'authSignUp':case 'authSignIn':case 'authSignOut':case 'authResetPassword':
           if(onExternalOperation==null)throw UnsupportedError('The $type action is unavailable in this preview.');
           final result=await onExternalOperation(type,inputs,_variables);
           final resultName=type=='callApi'?(inputs['responseVariable']?.toString()??'apiResponse'):(inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue'));
-          if(resultName.isNotEmpty&&type!='saveLocal'){_variables[resultName]=result;if(type=='pickFile'||type=='pickImage')_variables['__bisho_shared_'+resultName]=result;}
+          if(resultName.isNotEmpty&&type!='saveLocal'){_variables[resultName]=result;if(type=='pickFile'||type=='pickImage'||type=='capturePhoto'||type=='getCurrentLocation')_variables['__bisho_shared_'+(inputs['stateKey']?.toString().trim().isNotEmpty==true?inputs['stateKey'].toString().trim():resultName)]=result;}
           break;
         case 'returnValue':return;
         case 'callFunction':case 'httpRequest':case 'openUrl':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':

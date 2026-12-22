@@ -24,6 +24,7 @@ import 'package:bisho_ide/features/visual_builder/visual_api_client.dart';
 import 'package:bisho_ide/features/visual_builder/visual_auth_runtime.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class VisualBuilderExport {
   const VisualBuilderExport({required this.fileName, required this.language, required this.source, this.files=const {}, this.binaryFiles=const {}});
@@ -1218,16 +1219,27 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         client.close();
       }
     }
-    if(type=='pickFile'||type=='pickImage'){
-      final result=await FilePicker.platform.pickFiles(
-        type:type=='pickImage'?FileType.image:FileType.any,
-        allowMultiple:false,
-        withData:false,
-      );
+    if(type=='pickFile'||type=='pickImage'||type=='capturePhoto'){
+      final result=await FilePicker.platform.pickFiles(type:type=='pickFile'?FileType.any:FileType.image,allowMultiple:false,withData:false);
       if(result==null||result.files.isEmpty)return null;
       final selectedPath=result.files.first.path;
       if(selectedPath==null||selectedPath.isEmpty)throw StateError('تعذر الوصول إلى مسار الملف المحدد.');
+      if(mounted)setState(()=>_previewNotice=type=='capturePhoto'?'محاكاة الكاميرا: تم اختيار صورة من ملفات الجهاز.':'تم اختيار الصورة وتحديث مسارها في المعاينة.');
       return selectedPath;
+    }
+    if(type=='getCurrentLocation'){
+      final location=<String,double>{'latitude':12.7855,'longitude':45.0187,'accuracy':12.0};
+      if(mounted)setState(()=>_previewNotice='موقع تجريبي · ${location['latitude']}, ${location['longitude']} · دقة ${location['accuracy']} م');
+      return location;
+    }
+    if(type=='openMapCoordinates'){
+      final latitude=double.tryParse(input['latitude']?.toString()??'');
+      final longitude=double.tryParse(input['longitude']?.toString()??'');
+      if(latitude==null||longitude==null||latitude < -90||latitude > 90||longitude < -180||longitude > 180)throw FormatException('إحداثيات الخرائط غير صالحة.');
+      final uri=Uri.https('www.google.com','/maps/search/',{'api':'1','query':'$latitude,$longitude'});
+      if(mounted)setState(()=>_previewNotice='فتح الخرائط للإحداثيات $latitude, $longitude');
+      await launchUrl(uri,mode:LaunchMode.externalApplication);
+      return true;
     }
     if(const {'dbInsert','dbQuery','dbUpdate','dbDelete'}.contains(type)){
       final engine=_previewDatabase;
@@ -1431,7 +1443,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'image': {
         final fallback=n.textVariable??"'$t'";
         final key=n.sharedTextKey;
-        final image="source.startsWith('data:image/') ? Image.memory(base64Decode(source.substring(source.indexOf(',') + 1)), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover) : Image.network(source, height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
+        final image="source.startsWith('data:image/') ? Image.memory(base64Decode(source.substring(source.indexOf(',') + 1)), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover) : (source.startsWith('http://') || source.startsWith('https://') ? Image.network(source, height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover) : Image.file(File(source), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover))";
         if(key==null||key.trim().isEmpty){
           final source=n.text.startsWith('data:image/')?"'${_dEsc(n.text)}'":fallback;
           return "      Builder(builder: (context) { final source = $source; return ClipRRect(borderRadius: BorderRadius.circular($r), child: $image); }),";
@@ -1719,7 +1731,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(databaseIssues.isNotEmpty)throw ArgumentError('Invalid database schema: '+databaseIssues.first);
     final databaseSource=hasDatabase?const VisualDatabaseFlutterGenerator().generate(_databaseSchema):'';
     final databaseImports=hasDatabase?"import 'package:sqflite/sqflite.dart';\nimport 'package:path/path.dart';":'';
-    final extraImports=[blockImports.map((value)=>"import '$value';").join('\n'),databaseImports].where((value)=>value.isNotEmpty).join('\n');
+    final extraImports=[
+      if(blockImports.contains('package:image_picker/image_picker.dart'))"import 'dart:io';",
+      blockImports.map((value)=>"import '$value';").join('\n'),
+      databaseImports,
+    ].where((value)=>value.isNotEmpty).join('\n');
     final usesHive=blockImports.contains('package:hive_flutter/hive_flutter.dart');
     final usesFirebase=blockImports.contains('package:firebase_core/firebase_core.dart');
     final usesAudio=blockImports.contains('package:audioplayers/audioplayers.dart');
@@ -2360,6 +2376,7 @@ $branches
       if(source.contains("package:url_launcher/"))'  url_launcher: ^6.3.2',
       if(source.contains("package:file_picker/"))'  file_picker: ^10.3.3',
       if(source.contains("package:image_picker/"))'  image_picker: ^1.1.2',
+      if(source.contains("package:geolocator/"))'  geolocator: ^13.0.2',
       if(source.contains("package:audioplayers/"))'  audioplayers: ^6.1.0',
       if(source.contains("package:hive_flutter/"))'  hive_flutter: ^1.1.0',
       if(source.contains("package:firebase_core/"))'  firebase_core: ^3.8.1',
@@ -2373,8 +2390,14 @@ $branches
         ?'\nFirebase setup: configure your own Firebase project, add google-services.json and the Google Services Gradle plugin for Android, or GoogleService-Info.plist for iOS. The generated entry point calls Firebase.initializeApp() and reads the native platform configuration.\n'
         :'';
     final cameraSetup=source.contains('package:image_picker/')
-        ?'\nCamera permissions: add android.permission.CAMERA to the Android manifest and the appropriate camera usage description to iOS Info.plist.\n'
+        ?'\nCamera and media permissions are injected into AndroidManifest.xml when required. image_picker uses Android Photo Picker for gallery access where available.\n'
         :'';
+    final androidPermissions=<String>[
+      if(source.contains('package:image_picker/'))'    <uses-permission android:name="android.permission.CAMERA"/>',
+      if(source.contains('package:image_picker/'))'    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>',
+      if(source.contains('package:geolocator/'))'    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
+      if(source.contains('package:geolocator/'))'    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>',
+    ].join('\\n');
     switch(target){
       case 0:return {
         'pubspec.yaml': '''name: visual_app
@@ -2409,6 +2432,17 @@ $firebaseSetup$cameraSetup
           _exportPages().map((page) => page.id).toList(),
         ),
         'lib/visual_app_runtime.dart': VisualAppRuntimeSource.generatedSource,
+        'android/app/src/main/AndroidManifest.xml': '''<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+$androidPermissions
+    <application android:label="visual_app">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:theme="@style/LaunchTheme" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/NormalTheme"/>
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+        <meta-data android:name="flutterEmbedding" android:value="2"/>
+    </application>
+</manifest>
+''',
       };
       case 1:return {
         'README.md':'# HTML visual app\n\nOpen `index.html` in a modern browser. The generated page is responsive, uses right-to-left layout, and loads the bundled Cairo Arabic font from `fonts/`.\n',
@@ -5200,15 +5234,24 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       final variable=await _requestText(title:'اختيار ملف',initialValue:'selectedFilePath',label:'اسم متغير مسار الملف',confirmLabel:'إضافة');
       if(!mounted||variable==null||variable.isEmpty)return;
       block['inputs']={'variable':variable};
-    }else if(type=='pickImage'){
-      final source=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
-        title:const Text('مصدر الصورة'),
-        children:[SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('camera'),child:const Text('الكاميرا')),SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('gallery'),child:const Text('المعرض'))],
-      ));
-      if(!mounted||source==null)return;
-      final variable=await _requestText(title:'مسار الصورة',initialValue:'selectedImagePath',label:'اسم متغير مسار الصورة',confirmLabel:'إضافة');
+    }else if(type=='pickImage'||type=='capturePhoto'){
+      final variable=await _requestText(title:type=='capturePhoto'?'التقاط صورة بالكاميرا':'اختيار صورة من المعرض',initialValue:type=='capturePhoto'?'capturedPhotoPath':'selectedImagePath',label:'اسم متغير مسار الصورة',confirmLabel:'التالي');
       if(!mounted||variable==null||variable.isEmpty)return;
-      block['inputs']={'source':source,'variable':variable};
+      final stateKey=await _requestText(title:'مفتاح VisualAppState (اختياري)',initialValue:variable,label:'اسم مفتاح الحالة المشتركة',confirmLabel:'إضافة');
+      if(!mounted||stateKey==null)return;
+      block['inputs']={'source':type=='capturePhoto'?'camera':'gallery','variable':variable,'stateKey':stateKey.trim().isEmpty?variable:stateKey.trim()};
+    }else if(type=='getCurrentLocation'){
+      final variable=await _requestText(title:'جلب الموقع الحالي',initialValue:'currentLocation',label:'اسم متغير كائن الموقع',confirmLabel:'التالي');
+      if(!mounted||variable==null||variable.isEmpty)return;
+      final stateKey=await _requestText(title:'مفتاح VisualAppState',initialValue:variable,label:'اسم مفتاح الحالة المشتركة',confirmLabel:'إضافة');
+      if(!mounted||stateKey==null)return;
+      block['inputs']={'variable':variable,'stateKey':stateKey.trim().isEmpty?variable:stateKey.trim()};
+    }else if(type=='openMapCoordinates'){
+      final latitude=await _requestText(title:'فتح الموقع في الخرائط',initialValue:'12.7855',label:'Latitude',confirmLabel:'التالي');
+      if(!mounted||latitude==null)return;
+      final longitude=await _requestText(title:'إحداثيات الخرائط',initialValue:'45.0187',label:'Longitude',confirmLabel:'إضافة');
+      if(!mounted||longitude==null)return;
+      block['inputs']={'latitude':latitude,'longitude':longitude};
     }else if(type=='playAudio'){
       final url=await _requestText(title:'تشغيل ملف صوتي',initialValue:'https://example.com/audio.mp3',label:'رابط الملف الصوتي',confirmLabel:'إضافة');
       if(!mounted||url==null||url.isEmpty)return;
@@ -5732,8 +5775,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'setColor':'تغيير لون عنصر','httpRequest':'طلب HTTP / API',
       'mockApiRequest':'محاكاة API محلية','callApi':'استدعاء REST API فعلي','extractJsonField':'استخراج حقل JSON',
       'saveLocal':'حفظ محلي','readLocal':'قراءة محلية',
-      'openUrl':'فتح رابط','pickFile':'اختيار ملف','pickImage':'اختيار صورة',
-      'playAudio':'تشغيل صوت','hiveSave':'حفظ Hive','hiveRead':'قراءة Hive',
+      'openUrl':'فتح رابط','pickFile':'اختيار ملف','pickImage':'اختيار صورة من المعرض',
+      'capturePhoto':'التقاط صورة بالكاميرا','getCurrentLocation':'جلب الموقع الحالي',
+      'openMapCoordinates':'فتح الإحداثيات في الخرائط','playAudio':'تشغيل صوت','hiveSave':'حفظ Hive','hiveRead':'قراءة Hive',
       'firebaseSignIn':'تسجيل دخول Firebase','firestoreWrite':'كتابة Firestore',
       'firestoreRead':'قراءة Firestore','await':'انتظار Async',
       'ifElse':'شرط If / Else','for':'حلقة For','while':'حلقة While',
@@ -6292,7 +6336,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       Wrap(spacing:7,runSpacing:7,children:[
         _draggableBlockTool('openUrl', OutlinedButton.icon(onPressed:()=>addBlock('openUrl'),icon:const Icon(Icons.open_in_new,size:16),label:const Text('رابط'))),
         _draggableBlockTool('pickFile', OutlinedButton.icon(onPressed:()=>addBlock('pickFile'),icon:const Icon(Icons.attach_file,size:16),label:const Text('ملف'))),
-        _draggableBlockTool('pickImage', OutlinedButton.icon(onPressed:()=>addBlock('pickImage'),icon:const Icon(Icons.camera_alt_outlined,size:16),label:const Text('صورة/كاميرا'))),
+        _draggableBlockTool('pickImage', OutlinedButton.icon(onPressed:()=>addBlock('pickImage'),icon:const Icon(Icons.photo_library_outlined,size:16),label:const Text('المعرض'))),
+        _draggableBlockTool('capturePhoto', OutlinedButton.icon(onPressed:()=>addBlock('capturePhoto'),icon:const Icon(Icons.camera_alt_outlined,size:16),label:const Text('التقاط صورة'))),
+        _draggableBlockTool('getCurrentLocation', OutlinedButton.icon(onPressed:()=>addBlock('getCurrentLocation'),icon:const Icon(Icons.my_location,size:16),label:const Text('GPS'))),
+        _draggableBlockTool('openMapCoordinates', OutlinedButton.icon(onPressed:()=>addBlock('openMapCoordinates'),icon:const Icon(Icons.map_outlined,size:16),label:const Text('الخرائط'))),
         _draggableBlockTool('playAudio', OutlinedButton.icon(onPressed:()=>addBlock('playAudio'),icon:const Icon(Icons.volume_up_outlined,size:16),label:const Text('صوت'))),
         _draggableBlockTool('hiveSave', OutlinedButton.icon(onPressed:()=>addBlock('hiveSave'),icon:const Icon(Icons.storage,size:16),label:const Text('Hive حفظ'))),
         _draggableBlockTool('hiveRead', OutlinedButton.icon(onPressed:()=>addBlock('hiveRead'),icon:const Icon(Icons.storage_outlined,size:16),label:const Text('Hive قراءة'))),
@@ -6354,7 +6401,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           'setColor'=>'تغيير اللون للعنصر ${inputs['targetNodeId']??''}',
           'openUrl'=>'فتح: ${inputs['url']??''}',
           'pickFile'=>'اختيار ملف → ${inputs['variable']??''}',
-          'pickImage'=>'اختيار صورة من ${inputs['source']??''}',
+          'pickImage'=>'اختيار صورة من المعرض → ${inputs['variable']??''}',
+          'capturePhoto'=>'التقاط صورة بالكاميرا → ${inputs['variable']??''}',
+          'getCurrentLocation'=>'جلب الموقع → ${inputs['variable']??''}',
+          'openMapCoordinates'=>'فتح الخرائط: ${inputs['latitude']??''}, ${inputs['longitude']??''}',
           'playAudio'=>'تشغيل صوت: ${inputs['url']??''}',
           'hiveSave'=>'Hive حفظ: ${inputs['box']??''}/${inputs['key']??''}',
           'hiveRead'=>'Hive قراءة: ${inputs['box']??''}/${inputs['key']??''}',
@@ -6399,7 +6449,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                       'setColor'=>Icons.palette_outlined,
                       'openUrl'=>Icons.open_in_new,
                       'pickFile'=>Icons.attach_file,
-                      'pickImage'=>Icons.camera_alt_outlined,
+                      'pickImage'=>Icons.photo_library_outlined,
+                      'capturePhoto'=>Icons.camera_alt_outlined,
+                      'getCurrentLocation'=>Icons.my_location,
+                      'openMapCoordinates'=>Icons.map_outlined,
                       'playAudio'=>Icons.volume_up_outlined,
                       'hiveSave'=>Icons.storage,
                       'hiveRead'=>Icons.storage_outlined,

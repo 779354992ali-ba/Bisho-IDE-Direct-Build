@@ -610,8 +610,53 @@ class VisualBlockDartCompiler {
             final stateKey=inputs['stateKey']?.toString().trim().isNotEmpty==true?inputs['stateKey'].toString().trim():variable;
             output.add('${indent}widget.appState.write(${quote(stateKey)}, $variable);');
             break;
-          case 'pickImage':
+          case 'capturePhoto':
+          case 'pickImage': {
             imports.add('package:image_picker/image_picker.dart');
+            isAsync = true;
+            final suffix = identifier(block['id'], 'image').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final picker = 'imagePicker_$suffix';
+            final image = 'pickedImage_$suffix';
+            final variable = identifier(inputs['variable'] ?? (type == 'capturePhoto' ? 'capturedPhotoPath' : 'pickedImagePath'), 'pickedImagePath');
+            final source = type == 'capturePhoto' || inputs['source']?.toString() == 'camera' ? 'camera' : 'gallery';
+            output.add('${indent}final $picker = ImagePicker();');
+            output.add('${indent}final $image = await $picker.pickImage(source: ImageSource.$source);');
+            output.add('${indent}final $variable = $image?.path;');
+            final stateKey=inputs['stateKey']?.toString().trim().isNotEmpty==true?inputs['stateKey'].toString().trim():variable;
+            output.add('${indent}widget.appState.write(${quote(stateKey)}, $variable);');
+            break;
+          }
+          case 'getCurrentLocation': {
+            imports.add('package:geolocator/geolocator.dart');
+            isAsync = true;
+            final suffix = identifier(block['id'], 'location').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final position = 'position_$suffix';
+            final variable = identifier(inputs['variable'] ?? 'currentLocation', 'currentLocation');
+            output.add('${indent}final locationServiceEnabled = await Geolocator.isLocationServiceEnabled();');
+            output.add("${indent}if (!locationServiceEnabled) { throw StateError('Location services are disabled.'); }");
+            output.add('${indent}var locationPermission = await Geolocator.checkPermission();');
+            output.add('${indent}if (locationPermission == LocationPermission.denied) { locationPermission = await Geolocator.requestPermission(); }');
+            output.add("${indent}if (locationPermission == LocationPermission.denied || locationPermission == LocationPermission.deniedForever) { throw StateError('Location permission was not granted.'); }");
+            output.add('${indent}final $position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));');
+            output.add("${indent}final $variable = <String, double>{'latitude': $position.latitude, 'longitude': $position.longitude, 'accuracy': $position.accuracy};");
+            final stateKey=inputs['stateKey']?.toString().trim().isNotEmpty==true?inputs['stateKey'].toString().trim():variable;
+            output.add('${indent}widget.appState.write(${quote(stateKey)}, $variable);');
+            break;
+          }
+          case 'openMapCoordinates': {
+            final latitude = inputs['latitude']?.toString().trim() ?? '';
+            final longitude = inputs['longitude']?.toString().trim() ?? '';
+            final lat = double.tryParse(latitude), lon = double.tryParse(longitude);
+            if (lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+              diagnostics.add('كتلة فتح الخرائط تحتاج إلى إحداثيات latitude/longitude صالحة.');
+              break;
+            }
+            imports.add('package:url_launcher/url_launcher.dart');
+            isAsync = true;
+            output.add("${indent}final mapUri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${lat.toString()},${lon.toString()}');");
+            output.add('${indent}await launchUrl(mapUri, mode: LaunchMode.externalApplication);');
+            break;
+          }
             isAsync = true;
             final suffix = identifier(block['id'], 'image').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
             final picker = 'imagePicker_$suffix';
