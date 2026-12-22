@@ -1204,7 +1204,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final client=VisualApiClient();
       try{
         final response=await client.send(selectedEndpoint,variables:variables,state:_previewSharedState);
-        _previewApiLogs.insert(0,{'name':selectedEndpoint.name,'method':selectedEndpoint.method,'url':selectedEndpoint.url,'status':response.statusCode,'response':response.data??response.rawBody,'error':response.errorMessage,'durationMs':response.durationMs});
+        _previewApiLogs.insert(0,{'name':selectedEndpoint.name,'method':selectedEndpoint.method,'url':selectedEndpoint.url,'status':response.statusCode,'response':response.rawBody.isNotEmpty?response.rawBody:response.data,'error':response.errorMessage,'durationMs':response.durationMs,'timestamp':DateTime.now().toIso8601String()});
         if(_previewApiLogs.length>50)_previewApiLogs.removeLast();
         _recordPreviewDebug('Network',selectedEndpoint.method+' '+selectedEndpoint.name+' · HTTP '+response.statusCode.toString(),error:!response.isSuccess,blockType:'callApi',details:response.errorMessage??response.rawBody);
         _previewSharedState[loadingKey]=false;
@@ -3675,6 +3675,28 @@ class MainActivity : ComponentActivity() {
     if(_previewDebugLogs.length>500)_previewDebugLogs.removeLast();
     if(mounted)setState((){});
   }
+  void _mutatePreviewDebugValue(String scope,String key,Object? value) {
+    if(!mounted)return;
+    setState((){
+      switch(scope){
+        case 'shared':
+          _previewSharedState[key]=value;
+          _previewDataContext[key]=value;
+          break;
+        case 'event':
+          _previewVariables[key]=value;
+          _previewDataContext[key]=value;
+          break;
+        case 'route':
+          _previewRouteArguments[key]=value;
+          _previewVariables[key]=value;
+          _previewDataContext[key]=value;
+          _previewDataContext['__bisho_route_$key']=value;
+          break;
+      }
+    });
+    _recordPreviewDebug('State','تعديل مباشر · $scope.$key',details:jsonEncode(value));
+  }
   Object? _parsePreviewDebugValue(String raw) {
     final value=raw.trim();if(value.isEmpty)return '';
     try{return jsonDecode(value);}catch(_){}
@@ -3685,22 +3707,33 @@ class MainActivity : ComponentActivity() {
     if(!_livePreviewMode){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('شغّل المعاينة الحية أولاً.')));return;}
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:panel,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(20))),builder:(sheetContext)=>StatefulBuilder(builder:(context,refresh)=>SizedBox(height:MediaQuery.sizeOf(context).height*.84,child:Directionality(textDirection:TextDirection.rtl,child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
       Row(children:[const Icon(Icons.bug_report_outlined,color:cyan),const SizedBox(width:8),const Expanded(child:Text('مصحح التشغيل المباشر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900))),IconButton(tooltip:'مسح السجل',onPressed:(){setState((){_previewDebugLogs.clear();_previewApiLogs.clear();});refresh((){});},icon:const Icon(Icons.delete_sweep_outlined,color:Colors.white70)),IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:Colors.white70))]),
-      SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final item in const [(0,'الحالة والمتغيرات'),(1,'سجل التنفيذ'),(2,'قاعدة البيانات و API')])Padding(padding:const EdgeInsetsDirectional.only(end:6),child:ChoiceChip(label:Text(item.$2),selected:_previewDebugTab==item.$1,onSelected:(_){setState(()=>_previewDebugTab=item.$1);refresh((){});},selectedColor:cyan))])),
+      SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final item in const [(0,'الحالة والمتغيرات'),(1,'سجل التنفيذ'),(2,'قاعدة البيانات'),(3,'الشبكة API')])Padding(padding:const EdgeInsetsDirectional.only(end:6),child:ChoiceChip(label:Text(item.$2),selected:_previewDebugTab==item.$1,onSelected:(_){setState(()=>_previewDebugTab=item.$1);refresh((){});},selectedColor:cyan))])),
       const Divider(color:Color(0x33475570)),
       Expanded(child:Builder(builder:(context){
         if(_previewDebugTab==0){
-          final state=<String,Object?>{..._previewSharedState,..._previewVariables};
+          Widget valueEditor(String scope,String key,Object? value){
+            return Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[
+              Expanded(flex:4,child:Text(key,style:const TextStyle(color:Colors.white70,fontSize:11),overflow:TextOverflow.ellipsis)),
+              Expanded(flex:6,child:TextFormField(
+                key:ValueKey('debug_${scope}_${key}_${value}'),
+                initialValue:jsonEncode(value),
+                style:const TextStyle(color:Colors.white,fontSize:11),
+                decoration:const InputDecoration(isDense:true,filled:true,fillColor:bg,border:OutlineInputBorder()),
+                onFieldSubmitted:(raw){_mutatePreviewDebugValue(scope,key,_parsePreviewDebugValue(raw));refresh((){});},
+              )),
+            ]));
+          }
           return ListView(children:[
-            const Text('VisualAppState · تعديل JSON مباشر',style:TextStyle(color:Color(0xFF10B981),fontWeight:FontWeight.w800)),
-            if(state.isEmpty)const Text('لا توجد قيم بعد.',style:TextStyle(color:Colors.white54)),
-            for(final entry in state.entries)Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[
-              Expanded(flex:4,child:Text(entry.key,style:const TextStyle(color:Colors.white70,fontSize:11))),
-              Expanded(flex:6,child:TextFormField(key:ValueKey('debug_${entry.key}_${entry.value}'),initialValue:jsonEncode(entry.value),style:const TextStyle(color:Colors.white,fontSize:11),decoration:const InputDecoration(isDense:true,filled:true,fillColor:bg,border:OutlineInputBorder()),onFieldSubmitted:(raw){final value=_parsePreviewDebugValue(raw);setState((){if(_previewSharedState.containsKey(entry.key))_previewSharedState[entry.key]=value;else _previewVariables[entry.key]=value;_previewDataContext[entry.key]=value;});refresh((){});})),
-            ])),
-            const SizedBox(height:10),const Text('Event Variables',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
-            for(final entry in _previewVariables.entries)ListTile(dense:true,title:Text(entry.key,style:const TextStyle(color:Colors.white70,fontSize:11)),trailing:Text(jsonEncode(entry.value),style:const TextStyle(color:Colors.white54,fontSize:10))),
-            const Text('Route Arguments',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
-            for(final entry in _previewRouteArguments.entries)ListTile(dense:true,title:Text(entry.key,style:const TextStyle(color:Colors.white70,fontSize:11)),trailing:Text(jsonEncode(entry.value),style:const TextStyle(color:Colors.white54,fontSize:10))),
+            const Text('VisualAppState · تعديل فوري',style:TextStyle(color:Color(0xFF10B981),fontWeight:FontWeight.w800)),
+            if(_previewSharedState.isEmpty)const Text('لا توجد قيم حالة مشتركة بعد.',style:TextStyle(color:Colors.white54)),
+            for(final entry in _previewSharedState.entries)valueEditor('shared',entry.key,entry.value),
+            const SizedBox(height:10),const Text('Event Variables · متغيرات الحدث',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+            if(_previewVariables.isEmpty)const Text('لا توجد متغيرات حدث بعد.',style:TextStyle(color:Colors.white54)),
+            for(final entry in _previewVariables.entries)valueEditor('event',entry.key,entry.value),
+            const SizedBox(height:10),const Text('Route Arguments · وسائط التنقل',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+            if(_previewRouteArguments.isEmpty)const Text('لا توجد وسائط تنقل بعد.',style:TextStyle(color:Colors.white54)),
+            for(final entry in _previewRouteArguments.entries)valueEditor('route',entry.key,entry.value),
+            const Padding(padding:EdgeInsets.only(top:8),child:Text('اكتب قيمة JSON ثم اضغط Enter لتحديث المعاينة مباشرة.',style:TextStyle(color:Colors.white38,fontSize:10))),
           ]);
         }
         if(_previewDebugTab==1){
@@ -3710,14 +3743,75 @@ class MainActivity : ComponentActivity() {
             Expanded(child:logs.isEmpty?const Center(child:Text('لا توجد سجلات.',style:TextStyle(color:Colors.white54))):ListView.builder(itemCount:logs.length,itemBuilder:(context,index){final e=logs[index],failed=e['error']==true;return Container(margin:const EdgeInsets.symmetric(vertical:3),padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(8),border:Border.all(color:failed?const Color(0x99EF4444):const Color(0x33475570))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Text(e['category'].toString(),style:TextStyle(color:failed?const Color(0xFFF87171):cyan,fontSize:10,fontWeight:FontWeight.bold)),const Spacer(),Text(e['time'].toString().substring(11,19),style:const TextStyle(color:Colors.white38,fontSize:9))]),Text(e['message'].toString(),style:TextStyle(color:failed?const Color(0xFFFCA5A5):Colors.white,fontSize:11)),Text([e['screen'],e['element'],e['block']].where((v)=>v!=null).join(' · '),style:const TextStyle(color:Colors.white38,fontSize:9)),if(e['details']!=null)Text(e['details'].toString(),style:const TextStyle(color:Colors.white54,fontSize:9))]));})),
           ]);
         }
-        final snapshot=_previewDatabase?.snapshot()??<String,List<Map<String,Object?>>>{};
+        if(_previewDebugTab==2){
+          final engine=_previewDatabase;
+          final snapshot=engine?.snapshot()??<String,List<Map<String,Object?>>>{};
+          return ListView(children:[
+            Row(children:[
+              const Expanded(child:Text('Live DB Inspector · قاعدة بيانات المعاينة',style:TextStyle(color:Color(0xFF10B981),fontWeight:FontWeight.w800))),
+              IconButton(tooltip:'تحديث الجداول والسجلات',onPressed:(){setState((){});refresh((){});},icon:const Icon(Icons.refresh,color:cyan)),
+            ]),
+            const Text('المحرك الحالي محاكي SQLite داخل الذاكرة؛ يعرض سجلات عمليات المعاينة الحالية.',style:TextStyle(color:Colors.white54,fontSize:10)),
+            if(_databaseSchema.tables.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('لا توجد جداول. أنشئ مخطط قاعدة البيانات أولاً.',style:TextStyle(color:Colors.white54))),
+            for(final definition in _databaseSchema.tables)
+              Builder(builder:(_){
+                final rows=snapshot[definition.name]??<Map<String,Object?>>[];
+                final columns=definition.columns.map((column)=>column.name).toList();
+                return ExpansionTile(
+                  key:PageStorageKey<String>('debug_db_${definition.name}'),
+                  title:Text(definition.name,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+                  subtitle:Text('${rows.length} سجل · ${columns.length} عمود',style:const TextStyle(color:Colors.white54,fontSize:10)),
+                  children:[
+                    Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
+                      onPressed:engine==null?null:(){
+                        final removed=engine.clearTable(definition.name);
+                        setState((){
+                          _previewDataContext['database.${definition.name}.rows']=<Map<String,Object?>>[];
+                          if(_previewSharedState.containsKey('database.${definition.name}.rows'))_previewSharedState['database.${definition.name}.rows']=<Map<String,Object?>>[];
+                        });
+                        _recordPreviewDebug('Database','Clear Table · ${definition.name}',details:'تم حذف $removed سجل من محرك المعاينة.');
+                        refresh((){});
+                      },
+                      icon:const Icon(Icons.delete_sweep_outlined,color:Color(0xFFF87171),size:17),
+                      label:const Text('تفريغ الجدول'),
+                    )),
+                    if(rows.isEmpty)const Padding(padding:EdgeInsets.all(10),child:Text('الجدول فارغ.',style:TextStyle(color:Colors.white38,fontSize:10))),
+                    if(rows.isNotEmpty&&columns.isNotEmpty)SingleChildScrollView(
+                      scrollDirection:Axis.horizontal,
+                      child:DataTable(
+                        headingRowHeight:36,dataRowMinHeight:32,dataRowMaxHeight:56,
+                        columns:[for(final column in columns)DataColumn(label:Text(column,style:const TextStyle(color:cyan,fontSize:10)))],
+                        rows:[for(final row in rows)DataRow(cells:[for(final column in columns)DataCell(ConstrainedBox(constraints:const BoxConstraints(maxWidth:180),child:Text(jsonEncode(row[column]),style:const TextStyle(color:Colors.white70,fontSize:10),overflow:TextOverflow.ellipsis)))])],
+                      ),
+                    ),
+                  ],
+                );
+              }),
+          ]);
+        }
         return ListView(children:[
-          const Text('Preview DB · بيانات قاعدة المعاينة',style:TextStyle(color:Color(0xFF10B981),fontWeight:FontWeight.w800)),
-          if(snapshot.isEmpty)const Text('لا توجد بيانات؛ قاعدة المعاينة الحالية تعمل في الذاكرة.',style:TextStyle(color:Colors.white54,fontSize:11)),
-          for(final table in snapshot.entries)ExpansionTile(title:Text(table.key,style:const TextStyle(color:Colors.white)),subtitle:Text('${table.value.length} rows'),children:[for(final row in table.value)ListTile(dense:true,title:Text(jsonEncode(row),style:const TextStyle(color:Colors.white70,fontSize:10)))]),
-          const Divider(color:Color(0x33475570)),const Text('REST API · آخر الطلبات',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
-          if(_previewApiLogs.isEmpty)const Text('لا توجد طلبات بعد.',style:TextStyle(color:Colors.white54,fontSize:11)),
-          for(final e in _previewApiLogs)Container(margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(8)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${e['method']} · ${e['name']} · HTTP ${e['status']}',style:TextStyle(color:e['error']!=null?const Color(0xFFF87171):const Color(0xFF10B981),fontWeight:FontWeight.bold,fontSize:11)),Text(e['url'].toString(),style:const TextStyle(color:Colors.white54,fontSize:9)),Text(jsonEncode(e['response']),style:const TextStyle(color:Colors.white70,fontSize:10)),if(e['error']!=null)Text(e['error'].toString(),style:const TextStyle(color:Color(0xFFF87171),fontSize:10))])),
+          Row(children:[
+            const Expanded(child:Text('Live Network / API Inspector · سجل REST',style:TextStyle(color:cyan,fontWeight:FontWeight.w800))),
+            IconButton(tooltip:'تحديث سجل الطلبات',onPressed:(){setState((){});refresh((){});},icon:const Icon(Icons.refresh,color:cyan)),
+          ]),
+          if(_previewApiLogs.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('لا توجد طلبات REST منفذة في هذه المعاينة بعد.',style:TextStyle(color:Colors.white54,fontSize:11))),
+          for(final e in _previewApiLogs)Container(
+            margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(10),
+            decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(8),border:Border.all(color:e['error']!=null?const Color(0x667F1D1D):const Color(0x33475570))),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Wrap(spacing:8,runSpacing:4,children:[
+                Text(e['method'].toString(),style:const TextStyle(color:cyan,fontWeight:FontWeight.w900,fontSize:11)),
+                Text('HTTP ${e['status']}',style:TextStyle(color:e['error']!=null?const Color(0xFFF87171):const Color(0xFF10B981),fontWeight:FontWeight.bold,fontSize:11)),
+                Text('${e['durationMs']??0} ms',style:const TextStyle(color:Colors.white54,fontSize:10)),
+              ]),
+              Text(e['name'].toString(),style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700)),
+              SelectableText(e['url'].toString(),style:const TextStyle(color:Colors.white54,fontSize:9)),
+              const SizedBox(height:5),
+              const Text('Response Body',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.bold)),
+              SelectableText(e['response'] is String?e['response'].toString():const JsonEncoder.withIndent('  ').convert(e['response']),style:const TextStyle(color:Colors.white70,fontSize:10)),
+              if(e['error']!=null&&e['error'].toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:5),child:Text('Error: ${e['error']}',style:const TextStyle(color:Color(0xFFF87171),fontSize:10))),
+            ]),
+          ),
         ]);
       })),
     ]))))));

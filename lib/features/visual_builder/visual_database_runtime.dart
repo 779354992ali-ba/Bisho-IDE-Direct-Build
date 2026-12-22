@@ -74,6 +74,13 @@ class VisualDatabasePreviewEngine {
     for(final row in selected){for(final t in schema.tables){for(final c in t.columns){if(c.referencesTable==name&&_rows[t.name]!.any((r)=>r[c.name]==row[c.referencesColumn]))throw StateError('Referenced row exists in '+t.name);}}}
     _rows[name]!.removeWhere((r)=>_matches(r,where));return selected.length;
   }
+  int clearTable(String name) {
+    _table(name);
+    final removed=_rows[name]!.length;
+    _rows[name]!.clear();
+    _ids[name]=1;
+    return removed;
+  }
   bool _matches(Map<String,Object?> row,Map<String,Object?> where){for(final e in where.entries){final a=row[e.key],v=e.value;if(v is Map&&v.length==1){final op=v.keys.first.toString(),x=v.values.first;final n=a is num&&x is num?a.compareTo(x):(a?.toString()??'').compareTo(x?.toString()??'');final ok=switch(op){'gt'=>n>0,'gte'=>n>=0,'lt'=>n<0,'lte'=>n<=0,'ne'=>a!=x,'contains'=>(a?.toString()??'').contains(x?.toString()??''),_=>a==x};if(!ok)return false;}else if(a!=v)return false;}return true;}
   Object? _default(VisualDatabaseColumn c)=>switch(c.type){VisualDatabaseColumnType.integer=>int.tryParse(c.defaultValue??''),VisualDatabaseColumnType.real=>double.tryParse(c.defaultValue??''),VisualDatabaseColumnType.boolean=>(c.defaultValue??'').toLowerCase()=='true'||c.defaultValue=='1'?1:0,VisualDatabaseColumnType.text=>c.defaultValue};
   Object? _convert(VisualDatabaseColumn c,Object? v){if(v==null)return null;return switch(c.type){VisualDatabaseColumnType.integer=>v is num?v.toInt():int.parse(v.toString()),VisualDatabaseColumnType.real=>v is num?v.toDouble():double.parse(v.toString()),VisualDatabaseColumnType.boolean=>v==true||v==1||v.toString().toLowerCase()=='true'?1:0,VisualDatabaseColumnType.text=>v.toString()};}
