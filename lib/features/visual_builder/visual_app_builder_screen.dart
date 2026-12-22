@@ -816,7 +816,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         case 'dbUpdate':result=await engine.update(table,data('values'),where:data('where'));break;
         case 'dbDelete':result=await engine.delete(table,where:data('where'));break;
       }
-      final rows=engine.snapshot()[table]??<Map<String,Object?>>[];
+      final rows=type=='dbQuery'&&result is List
+        ? result.whereType<Map>().map((row)=>Map<String,Object?>.from(row)).toList()
+        : engine.snapshot()[table]??<Map<String,Object?>>[];
       if(mounted)setState((){
         _previewDataContext['database.$table.rows']=rows;
         final stateKey=input['stateKey']?.toString().trim()??'';
@@ -4434,9 +4436,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     }else if(type=='readLocal'){
       final key=await _requestText(title:'قراءة إعداد محلي',initialValue:'app_language',label:'مفتاح التخزين الدائم',confirmLabel:'التالي');
       if(!mounted||key==null||key.trim().isEmpty)return;
-      final variable=await _requestText(title:'متغير القيمة المسترجعة',initialValue:'savedValue',label:'اسم متغير Dart',confirmLabel:'إضافة');
+      final variable=await _requestText(title:'متغير القيمة المسترجعة',initialValue:'savedValue',label:'اسم متغير Dart',confirmLabel:'التالي');
       if(!mounted||variable==null||variable.trim().isEmpty)return;
-      block['inputs']={'key':key.trim(),'variable':variable.trim()};
+      final valueType=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
+        title:const Text('نوع القيمة المخزنة'),
+        children:[for(final option in const [('string','نص'),('int','عدد صحيح'),('double','عدد عشري'),('bool','منطقي'),('auto','تلقائي')])SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(option.$1),child:Text(option.$2))],
+      ));
+      if(!mounted||valueType==null)return;
+      block['inputs']={'key':key.trim(),'variable':variable.trim(),'valueType':valueType};
     }else if(type=='setVariable'){
       final name=await _requestText(title:'إنشاء متغير',initialValue:'counter',label:'اسم المتغير',confirmLabel:'التالي');
       if(!mounted||name==null||name.isEmpty)return;
