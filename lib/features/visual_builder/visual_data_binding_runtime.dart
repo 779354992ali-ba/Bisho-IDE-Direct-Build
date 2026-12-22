@@ -138,7 +138,7 @@ class VisualMockApiAstExecutor {
     required Map<String, VisualMockEndpoint> endpoints,
     Map<String, Object?> initialVariables = const {},
     void Function(String endpointId, VisualMockApiResult result)? onState,
-    Future<Object?> Function(String, Map<String, dynamic>)? onExternalOperation,
+    Future<Object?> Function(String, Map<String, dynamic>, Map<String, Object?>)? onExternalOperation,
   }) async {
     final apiResults = <String, VisualMockApiResult>{};
     final states = <VisualMockApiState>[];
