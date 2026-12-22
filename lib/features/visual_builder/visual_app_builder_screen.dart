@@ -819,7 +819,21 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             const SizedBox(height:12),
             TextField(controller:promptController,maxLines:3,minLines:2,decoration:const InputDecoration(hintText:'مثال: أنشئ شاشة متجر إلكتروني...',filled:true,fillColor:Color(0xFF0B1120),border:OutlineInputBorder()),style:const TextStyle(color:Colors.white)),
             const SizedBox(height:10),const Text('أمثلة سريعة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
-            Wrap(spacing:6,runSpacing:6,children:[for(final example in examples) ActionChip(label:Text(example,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11)),onPressed:(){promptController.text=example;refresh((){});})]),
+            LayoutBuilder(builder:(context,constraints)=>Wrap(
+              spacing:6,
+              runSpacing:6,
+              children:[
+                for(final example in examples)
+                  ActionChip(
+                    materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
+                    label:ConstrainedBox(
+                      constraints:BoxConstraints(maxWidth:(constraints.maxWidth-52).clamp(120.0,280.0)),
+                      child:Text(example,maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11)),
+                    ),
+                    onPressed:(){promptController.text=example;refresh((){});},
+                  ),
+              ],
+            )),
             const SizedBox(height:12),const Text('مكان إنشاء الواجهة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
             RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,value:'new',groupValue:destination,title:const Text('إنشاء شاشة جديدة',style:TextStyle(color:Colors.white)),onChanged:(value)=>refresh(()=>destination=value??'new')),
             RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,value:'current',groupValue:destination,title:const Text('إضافة إلى الشاشة الحالية',style:TextStyle(color:Colors.white)),onChanged:(value)=>refresh(()=>destination=value??'new')),
@@ -6772,21 +6786,40 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         Expanded(child: Text('Bisho IDE · مصمم التطبيقات',
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: compact ? 11 : 14))),
-        Text('${pages.length} شاشة', style: const TextStyle(color: Colors.white60, fontSize: 10)),
-        IconButton(tooltip: 'تراجع', onPressed: undoStack.isEmpty ? null : _undo,
-          visualDensity: VisualDensity.compact, icon: const Icon(Icons.undo_rounded, color: Colors.white70)),
-        IconButton(tooltip: 'إعادة', onPressed: redoStack.isEmpty ? null : _redo,
-          visualDensity: VisualDensity.compact, icon: const Icon(Icons.redo_rounded, color: Colors.white70)),
-        IconButton(tooltip: 'حفظ', onPressed: _saveDesign,
-          visualDensity: VisualDensity.compact, icon: const Icon(Icons.save_outlined, color: cyan)),
-        if (!compact) PopupMenuButton<int>(
-          tooltip: 'الشاشات', icon: const Icon(Icons.layers_outlined, color: Colors.white70),
-          onSelected: _openPage,
-          itemBuilder: (_) => pages.map((page) => PopupMenuItem(value: page.id, child: Text(page.title))).toList(),
+        if(!compact)Text('${pages.length} شاشة', style: const TextStyle(color: Colors.white60, fontSize: 10)),
+        IconButton(
+          tooltip:'تراجع',
+          onPressed:undoStack.isEmpty?null:_undo,
+          constraints:BoxConstraints.tightFor(width:compact?30:40,height:compact?30:40),
+          padding:EdgeInsets.zero,
+          visualDensity:VisualDensity.compact,
+          icon:const Icon(Icons.undo_rounded,color:Colors.white70,size:18),
         ),
-        if (!_mobileDesignerPanelOpen) PopupMenuButton<String>(
-          tooltip: 'أدوات المصمم',
-          icon: const Icon(Icons.more_vert, color: Color(0xFFC4A7FF)),
+        IconButton(
+          tooltip:'إعادة',
+          onPressed:redoStack.isEmpty?null:_redo,
+          constraints:BoxConstraints.tightFor(width:compact?30:40,height:compact?30:40),
+          padding:EdgeInsets.zero,
+          visualDensity:VisualDensity.compact,
+          icon:const Icon(Icons.redo_rounded,color:Colors.white70,size:18),
+        ),
+        IconButton(
+          tooltip:'حفظ',
+          onPressed:_saveDesign,
+          constraints:BoxConstraints.tightFor(width:compact?30:40,height:compact?30:40),
+          padding:EdgeInsets.zero,
+          visualDensity:VisualDensity.compact,
+          icon:const Icon(Icons.save_outlined,color:cyan,size:18),
+        ),
+        if(!compact)PopupMenuButton<int>(
+          tooltip:'الشاشات',
+          icon:const Icon(Icons.layers_outlined,color:Colors.white70),
+          onSelected:_openPage,
+          itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList(),
+        ),
+        if(!_mobileDesignerPanelOpen)PopupMenuButton<String>(
+          tooltip:'أدوات المصمم',
+          icon:const Icon(Icons.more_vert,color:Color(0xFFC4A7FF),size:18),
           onSelected: _handleCanvasMenuAction,
           itemBuilder: (_) => [
             PopupMenuItem(value: 'rename', child: Text('إعادة تسمية الشاشة')),
@@ -6805,16 +6838,18 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           ],
         ),
         IconButton(
-          tooltip: _splitViewFullScreen ? 'استعادة اللوحات' : 'ملء الشاشة للمعاينة',
-          onPressed: () => setState(() {
-            _splitViewFullScreen = !_splitViewFullScreen;
-            _mobileWorkspaceTab = 0;
-            _splitShowPalette = !_splitViewFullScreen;
-            _splitShowInspector = !_splitViewFullScreen;
-            _splitShowEvents = !_splitViewFullScreen;
+          tooltip:_splitViewFullScreen?'استعادة اللوحات':'ملء الشاشة للمعاينة',
+          onPressed:()=>setState((){
+            _splitViewFullScreen=!_splitViewFullScreen;
+            _mobileWorkspaceTab=0;
+            _splitShowPalette=!_splitViewFullScreen;
+            _splitShowInspector=!_splitViewFullScreen;
+            _splitShowEvents=!_splitViewFullScreen;
           }),
-          visualDensity: VisualDensity.compact,
-          icon: Icon(_splitViewFullScreen ? Icons.fullscreen_exit : Icons.fullscreen, color: const Color(0xFFC4A7FF)),
+          constraints:BoxConstraints.tightFor(width:compact?30:40,height:compact?30:40),
+          padding:EdgeInsets.zero,
+          visualDensity:VisualDensity.compact,
+          icon:Icon(_splitViewFullScreen?Icons.fullscreen_exit:Icons.fullscreen,color:const Color(0xFFC4A7FF),size:18),
         ),
       ]),
     );
