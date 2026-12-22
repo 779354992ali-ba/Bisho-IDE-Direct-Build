@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
@@ -25,7 +26,7 @@ class VisualReleaseBuildConfig {
     if(appName.trim().isEmpty)e.add('اسم التطبيق مطلوب.');
     if(!isValidApplicationId(applicationId))e.add('معرّف الحزمة غير صالح.');
     if(!isValidVersion(versionName))e.add('Version Name غير صالح.');
-    if(versionCode<1)e.add('Version Code يجب أن يكون موجباً.');
+    if(versionCode<1||versionCode>2100000000)e.add('Version Code يجب أن يكون بين 1 و2,100,000,000.');
     if(target==VisualBuildTarget.releaseApk||target==VisualBuildTarget.appBundle){
       if(!useReleaseSigning)e.add('مخرج Release يحتاج توقيع إصدار.');
       if(keystoreBytes==null||keystoreBytes!.isEmpty)e.add('اختر ملف Keystore صالحاً.');
@@ -66,7 +67,7 @@ class _VisualReleaseBuildPanelState extends State<VisualReleaseBuildPanel>{
   Future<void> _restore()async{
     try{
       final p=await SharedPreferences.getInstance();
-      final ip=p.getString('visual_release_icon_path'),kp=p.getString('visual_release_keystore_path');
+      final ip=p.getString('visual_release_icon_path'),kp=p.getString('visual_release_keystore_path');\n      final saved=p.getString('visual_release_config');\n      if(saved!=null){final v=jsonDecode(saved);if(v is Map){name.text=v['appName']?.toString()??name.text;appId.text=v['applicationId']?.toString()??appId.text;version.text=v['versionName']?.toString()??version.text;code.text=v['versionCode']?.toString()??code.text;target=VisualBuildTarget.values.firstWhere((x)=>x.name==v['target'],orElse:()=>target);signing=v['useReleaseSigning']==true;alias.text=v['keyAlias']?.toString()??alias.text;}}\n      iconName=p.getString('visual_release_icon_name')??iconName;keyName=p.getString('visual_release_keystore_name')??keyName;
       if(iconBytes==null&&ip!=null&&await File(ip).exists())iconBytes=await File(ip).readAsBytes();
       if(keyBytes==null&&kp!=null&&await File(kp).exists())keyBytes=await File(kp).readAsBytes();
       storePass.text=await _secure.read(key:'visual_release_store_password')??'';
@@ -79,14 +80,14 @@ class _VisualReleaseBuildPanelState extends State<VisualReleaseBuildPanel>{
     final r=await FilePicker.platform.pickFiles(type:icon?FileType.image:FileType.custom,allowedExtensions:icon?null:const ['jks','keystore'],withData:true);
     if(r==null||r.files.isEmpty)return;final f=r.files.single,b=f.bytes;
     if(b==null||b.isEmpty){_notice('تعذر قراءة الملف.');return;}
-    if(icon&&!['png','jpg','jpeg','webp'].contains(f.extension?.toLowerCase())){_notice('اختر PNG أو JPG أو WebP.');return;}
+    if(icon&&f.extension?.toLowerCase()!='png'){_notice('أيقونة Android يجب أن تكون PNG.');return;}
     if(!icon&&!['jks','keystore'].contains(f.extension?.toLowerCase())){_notice('اختر JKS أو keystore.');return;}
     try{
       final d=await getApplicationSupportDirectory();
       final dest=File('${d.path}/${icon?'visual_app_icon':'visual_release_key'}.${f.extension}');
       await dest.writeAsBytes(b,flush:true);
       final p=await SharedPreferences.getInstance();
-      await p.setString(icon?'visual_release_icon_path':'visual_release_keystore_path',dest.path);
+      await p.setString(icon?'visual_release_icon_path':'visual_release_keystore_path',dest.path);\n      await p.setString(icon?'visual_release_icon_name':'visual_release_keystore_name',f.name);
       if(!mounted)return;setState((){if(icon){iconBytes=b;iconName=f.name;}else{keyBytes=b;keyName=f.name;}});
     }catch(e){_notice('تعذر حفظ الملف: $e');}
   }
@@ -98,7 +99,7 @@ class _VisualReleaseBuildPanelState extends State<VisualReleaseBuildPanel>{
     await _secure.write(key:'visual_release_store_password',value:storePass.text);
     await _secure.write(key:'visual_release_key_password',value:keyPass.text);
     await _secure.write(key:'visual_release_key_alias',value:alias.text.trim());
-    final p=await SharedPreferences.getInstance();await p.setString('visual_release_config',c.toJson().toString());
+    final p=await SharedPreferences.getInstance();await p.setString('visual_release_config',jsonEncode(c.toJson()));
     if(mounted)widget.onSave(c);
   }
   @override void dispose(){for(final c in [name,appId,version,code,alias,storePass,keyPass]){c.dispose();}super.dispose();}
