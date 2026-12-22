@@ -21,6 +21,7 @@ import 'package:bisho_ide/features/visual_builder/visual_export_preflight.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_runtime_source.dart';
 import 'package:bisho_ide/features/visual_builder/visual_database_runtime.dart';
 import 'package:bisho_ide/features/visual_builder/visual_api_client.dart';
+import 'package:bisho_ide/features/visual_builder/visual_auth_runtime.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -200,6 +201,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final Map<String,Object?> _previewDataContext=<String,Object?>{};
   final List<VisualMockEndpoint> _mockEndpoints=<VisualMockEndpoint>[];
   final List<VisualApiEndpoint> _apiEndpoints=<VisualApiEndpoint>[];
+  VisualAuthConfig _authConfig=const VisualAuthConfig();
+  VisualAuthEngine? _previewAuthEngine;
   VisualMockApiResult? _lastMockApiResult;
   final Map<int,String> _previewTextOverrides=<int,String>{};
   final Map<int,int> _previewColorOverrides=<int,int>{};
@@ -725,6 +728,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             PopupMenuButton<int>(tooltip:'مقاس الشاشة',padding:EdgeInsets.zero,position:PopupMenuPosition.under,offset:const Offset(0,4),icon:const Icon(Icons.devices_outlined,color:Colors.white70,size:18),initialValue:devicePreset,onSelected:(value){if(value!=devicePreset)setState(()=>devicePreset=value);},itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('Mobile Small · 360px')),PopupMenuItem(value:1,child:Text('Mobile Standard · 412px')),PopupMenuItem(value:2,child:Text('Tablet · 768px'))]),
             IconButton(tooltip:'مولّد الواجهات AI',onPressed:_openAiPromptPanel,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6),size:18)),
             IconButton(tooltip:'منشئ REST API',onPressed:_openVisualApiClient,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.cloud_sync,color:Color(0xFF10B981),size:18)),
+            IconButton(tooltip:'الحسابات والمصادقة',onPressed:_showAuthWorkbench,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.verified_user_outlined,color:Color(0xFF8B5CF6),size:18)),
             IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
           ]),
         ),
@@ -738,6 +742,92 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       ),
     ]),
   );
+
+
+  Future<void> _loadAuthConfiguration() async {
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      final raw=prefs.getString('visual_builder_auth_config_v1');
+      if(raw==null||raw.isEmpty)return;
+      final decoded=jsonDecode(raw);
+      if(decoded is Map&&mounted)setState(()=>_authConfig=VisualAuthConfig.fromJson(Map<String,dynamic>.from(decoded)));
+    } catch (_) {}
+  }
+
+  Future<void> _showAuthWorkbench() async {
+    final base=TextEditingController(text:_authConfig.baseUrl);
+    final signup=TextEditingController(text:_authConfig.signUpPath);
+    final signin=TextEditingController(text:_authConfig.signInPath);
+    final reset=TextEditingController(text:_authConfig.resetPasswordPath);
+    final email=TextEditingController(text:_authConfig.emailField);
+    final username=TextEditingController(text:_authConfig.usernameField);
+    final password=TextEditingController(text:_authConfig.passwordField);
+    final token=TextEditingController(text:_authConfig.tokenField);
+    final role=TextEditingController(text:_authConfig.roleField);
+    final userId=TextEditingController(text:_authConfig.userIdField);
+    final userPath=TextEditingController(text:_authConfig.userObjectPath);
+    var provider=_authConfig.provider;
+    try {
+      await showDialog<void>(context:_designerPanelContext??context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,refresh)=>AlertDialog(
+        backgroundColor:panel,
+        title:const Text('الحسابات والمصادقة',style:TextStyle(color:Colors.white)),
+        content:SizedBox(width:540,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('اختر مصدر الحسابات وحدد أسماء حقول REST عند استخدام API مخصص.',style:TextStyle(color:Colors.white70)),
+          const SizedBox(height:8),
+          DropdownButtonFormField<String>(value:provider,dropdownColor:panel,decoration:const InputDecoration(labelText:'مزوّد المصادقة'),items:const [
+            DropdownMenuItem(value:'local',child:Text('محلي — SQLite Users Table')),
+            DropdownMenuItem(value:'api',child:Text('Custom REST Auth Endpoint')),
+          ],onChanged:(value)=>refresh(()=>provider=value??'local')),
+          if(provider=='api')...[
+            TextField(controller:base,decoration:const InputDecoration(labelText:'Base URL · HTTPS')),
+            TextField(controller:signup,decoration:const InputDecoration(labelText:'مسار التسجيل')),
+            TextField(controller:signin,decoration:const InputDecoration(labelText:'مسار تسجيل الدخول')),
+            TextField(controller:reset,decoration:const InputDecoration(labelText:'مسار استعادة كلمة المرور')),
+            TextField(controller:userPath,decoration:const InputDecoration(labelText:'مسار كائن المستخدم داخل JSON (اختياري)')),
+            const Divider(),
+            TextField(controller:email,decoration:const InputDecoration(labelText:'حقل البريد الإلكتروني')),
+            TextField(controller:username,decoration:const InputDecoration(labelText:'حقل اسم المستخدم')),
+            TextField(controller:password,decoration:const InputDecoration(labelText:'حقل كلمة المرور')),
+            TextField(controller:token,decoration:const InputDecoration(labelText:'حقل Token')),
+            TextField(controller:role,decoration:const InputDecoration(labelText:'حقل Role')),
+            TextField(controller:userId,decoration:const InputDecoration(labelText:'حقل User ID')),
+          ],
+          const SizedBox(height:10),
+          const Align(alignment:AlignmentDirectional.centerStart,child:Text('حسابات المعاينة المحلية',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700))),
+          const Text('admin@example.com / admin123  ·  role: admin\nuser@example.com / user123  ·  role: user',style:TextStyle(color:Colors.white70,fontSize:12)),
+          Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(onPressed:()async{
+            final engine=VisualAuthEngine(config:const VisualAuthConfig());
+            await engine.initialize(seedPreviewUsers:true);
+            await engine.dispose();
+            if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content:Text('تم تجهيز حسابات المعاينة المحلية.')));
+          },icon:const Icon(Icons.person_add_alt_1),label:const Text('تهيئة مستخدمي المعاينة'))),
+        ]))),
+        actions:[
+          TextButton(onPressed:()=>Navigator.of(dialogContext).pop(),child:const Text('إلغاء')),
+          FilledButton(onPressed:()async{
+            final config=VisualAuthConfig(provider:provider,baseUrl:base.text.trim(),signUpPath:signup.text.trim(),signInPath:signin.text.trim(),resetPasswordPath:reset.text.trim(),emailField:email.text.trim().isEmpty?'email':email.text.trim(),usernameField:username.text.trim().isEmpty?'username':username.text.trim(),passwordField:password.text.trim().isEmpty?'password':password.text.trim(),tokenField:token.text.trim().isEmpty?'token':token.text.trim(),roleField:role.text.trim().isEmpty?'role':role.text.trim(),userIdField:userId.text.trim().isEmpty?'id':userId.text.trim(),userObjectPath:userPath.text.trim());
+            final prefs=await SharedPreferences.getInstance();
+            await prefs.setString('visual_builder_auth_config_v1',jsonEncode(config.toJson()));
+            if(mounted)setState(()=>_authConfig=config);
+            await _previewAuthEngine?.dispose();
+            _previewAuthEngine=null;
+            if(dialogContext.mounted)Navigator.of(dialogContext).pop();
+          },child:const Text('حفظ إعدادات المصادقة')),
+        ],
+      )));
+    } finally {
+      for(final controller in [base,signup,signin,reset,email,username,password,token,role,userId,userPath]){controller.dispose();}
+    }
+  }
+
+  Future<VisualAuthEngine> _getPreviewAuthEngine() async {
+    final existing=_previewAuthEngine;
+    if(existing!=null)return existing;
+    final engine=VisualAuthEngine(config:_authConfig);
+    await engine.initialize(seedPreviewUsers:!_authConfig.usesApi);
+    _previewAuthEngine=engine;
+    return engine;
+  }
 
   Future<void> _loadRealApiEndpoints() async {
     try {
@@ -1002,6 +1092,29 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         _=>value is bool?await prefs.setBool(storageKey,value):value is int?await prefs.setInt(storageKey,value):value is double?await prefs.setDouble(storageKey,value):await prefs.setString(storageKey,value?.toString()??''),
       };
       return success;
+    }
+    if(const {'authSignUp','authSignIn','authSignOut','authResetPassword'}.contains(type)){
+      final engine=await _getPreviewAuthEngine();
+      final identity=(resolveValue(input['identity']??input['email'])??'').toString();
+      final secret=(resolveValue(input['password'])??'').toString();
+      if(type=='authSignUp'){
+        await engine.signUp(email:identity,password:secret,username:(resolveValue(input['username'])??'').toString(),role:(input['role']?.toString()??'user'));
+      }else if(type=='authSignIn'){
+        await engine.signIn(identity:identity,password:secret);
+      }else if(type=='authResetPassword'){
+        await engine.resetPassword(identity:identity,newPassword:secret);
+      }else{
+        await engine.signOut();
+      }
+      final user=engine.currentUser?.toJson()??<String,Object?>{'isLoggedIn':false,'id':null,'email':null,'role':null,'token':null,'username':null};
+      for(final entry in user.entries){
+        final key='currentUser.'+entry.key;
+        variables[key]=entry.value;
+        _previewSharedState[key]=entry.value;
+        _previewDataContext[key]=entry.value;
+      }
+      if(mounted)setState(()=>_previewNotice=type=='authSignOut'?'تم تسجيل الخروج':(engine.currentUser==null?'لم يتم تسجيل الدخول':'تم تحديث جلسة '+(engine.currentUser?.role??'')));
+      return user;
     }
     throw UnsupportedError('عملية غير مدعومة في المعاينة: '+type);
   }
@@ -4502,6 +4615,23 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       final arguments=await _requestText(title:'وسائط الدالة',initialValue:'',label:'وسائط مفصولة بفواصل (اختياري)',confirmLabel:'إضافة');
       if(!mounted||arguments==null)return;
       block['inputs']={'name':name.trim(),'arguments':arguments.trim()};
+    }else if(const {'authSignUp','authSignIn','authSignOut','authResetPassword'}.contains(type)){
+      final identity=await _requestText(title:'هوية المستخدم',initialValue:'email',label:'اسم متغير البريد/اسم المستخدم أو قيمة ثابتة',confirmLabel:'التالي');
+      if(!mounted||identity==null)return;
+      if(type=='authSignOut'){
+        block['inputs']={'identity':identity.trim()};
+      }else{
+        final secret=await _requestText(title:'كلمة المرور',initialValue:'password',label:'اسم متغير كلمة المرور أو قيمة ثابتة',confirmLabel:'التالي');
+        if(!mounted||secret==null)return;
+        final inputs=<String,dynamic>{'identity':identity.trim(),'password':secret.trim()};
+        if(type=='authSignUp'){
+          final name=await _requestText(title:'اسم المستخدم',initialValue:'username',label:'اسم متغير اسم المستخدم أو قيمة ثابتة',confirmLabel:'التالي');
+          if(!mounted||name==null)return;
+          inputs['username']=name.trim();
+          inputs['role']=await _requestText(title:'دور الحساب',initialValue:'user',label:'Role مثل admin أو user',confirmLabel:'إضافة')??'user';
+        }
+        block['inputs']=inputs;
+      }
     }else if(type=='showDialog'){
       final title=await _requestText(title:'عنوان مربع الحوار',initialValue:'تأكيد العملية',label:'العنوان',confirmLabel:'التالي');
       if(!mounted||title==null)return;
@@ -5854,6 +5984,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
              ('mockApiRequest',Icons.api_outlined,'Mock API'),
              ('callApi',Icons.cloud_outlined,'Call API'),
              ('extractJsonField',Icons.data_object,'Extract JSON Field'),
+             ('authSignUp',Icons.person_add_alt_1,'Auth Sign Up'),
+             ('authSignIn',Icons.login,'Auth Sign In'),
+             ('authSignOut',Icons.logout,'Auth Sign Out'),
+             ('authResetPassword',Icons.lock_reset,'Auth Reset Password'),
              ('break',Icons.stop_circle_outlined,'Break'),
              ('continue',Icons.skip_next,'Continue'),
              ('httpRequest',Icons.cloud_outlined,'HTTP'),
