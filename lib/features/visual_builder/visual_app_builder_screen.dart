@@ -2962,8 +2962,7 @@ class MainActivity : ComponentActivity() {
     files['android/key.properties.example']='storeFile=app/release-key.jks\nstorePassword=YOUR_STORE_PASSWORD\nkeyAlias=YOUR_KEY_ALIAS\nkeyPassword=YOUR_KEY_PASSWORD\n';
     if(c.useReleaseSigning){files['android/key.properties']='storeFile=app/release-key.jks\\nstorePassword='+c.storePassword+'\\nkeyAlias='+c.keyAlias+'\\nkeyPassword='+c.keyPassword+'\\n';}
     files['android/.gitignore']='/key.properties\n/app/release-key.jks\n';
-    files['.bisho/release-config.json']=jsonEncode({'schemaVersion':1,'appName':c.appName,'applicationId':c.applicationId,'versionName':c.versionName,'versionCode':c.versionCode,'buildTarget':c.target.name,'releaseSigning':c.useReleaseSigning,'keyAlias':c.keyAlias,'keystoreFile':'android/app/release-key.jks','secretsStoredOutsideProject':false,'secretsStoredInGitIgnoredKeyProperties':c.useReleaseSigning});
-    if(c.useReleaseSigning&&c.keystoreBytes!=null)binaries['android/app/release-key.jks']=c.keystoreBytes!;
+    files['.bisho/release-config.json']=jsonEncode({'schemaVersion':1,'appName':c.appName,'applicationId':c.applicationId,'versionName':c.versionName,'versionCode':c.versionCode,'buildTarget':c.target.name,'releaseSigning':c.useReleaseSigning,'keyAlias':c.keyAlias,'keystoreFile':'android/app/release-key.jks','secretsStoredOutsideProject':true,'secretsStoredInGitIgnoredKeyProperties':c.useReleaseSigning});
     files['README.md']=(files['README.md']??'')+'\n\nBuild commands: flutter build apk --debug; flutter build apk --release; flutter build appbundle --release. Release signing reads android/key.properties (copy key.properties.example). Keep key.properties and the keystore private; passwords are not embedded in source files.\n';
   }
 
