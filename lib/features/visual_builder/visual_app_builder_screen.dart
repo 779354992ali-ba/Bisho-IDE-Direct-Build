@@ -705,7 +705,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
 
   Widget _canvasMicroToolbar()=>Container(height:34,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
-    IconButton(tooltip:'قاعدة البيانات المحلية',onPressed:_openDatabaseDesigner,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:30),icon:const Icon(Icons.storage_rounded,color:Color(0xFF10B981),size:18)),
     IconButton(tooltip:'مولّد الواجهات AI',onPressed:_openAiPromptPanel,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:30),icon:const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6),size:18)),
     IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
     PopupMenuButton<int>(tooltip:'مقاس الشاشة',padding:EdgeInsets.zero,icon:const Icon(Icons.devices_outlined,color:Colors.white70,size:18),initialValue:devicePreset,onSelected:(value)=>setState(()=>devicePreset=value),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('Mobile Small · 360px')),PopupMenuItem(value:1,child:Text('Mobile Standard · 412px')),PopupMenuItem(value:2,child:Text('Tablet · 768px'))]),
@@ -3384,6 +3383,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       case 'saveWidget':_saveAsCustomWidget();break;
       case 'loadWidget':_loadCustomWidget();break;
       case 'designReport':_showDesignReport();break;
+      case 'database':_openDatabaseDesigner();break;
       case 'saveDesign':_saveDesign();break;
       case 'restoreDesign':_loadDesign();break;
       case 'export':_showGeneratedCode();break;
@@ -6126,6 +6126,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             PopupMenuItem(value: 'saveDesign', child: Text('حفظ التصميم')),
             PopupMenuItem(value: 'restoreDesign', child: Text('استعادة التصميم')),
             PopupMenuItem(value: 'designReport', child: Text('فحص التصميم')),
+            PopupMenuItem(value: 'database', child: Text('قاعدة البيانات المحلية')),
             PopupMenuItem(value: 'export', child: Text('معاينة الكود')),
           ],
         ),
