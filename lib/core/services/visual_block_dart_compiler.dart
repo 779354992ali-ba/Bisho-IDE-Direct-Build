@@ -329,7 +329,7 @@ class VisualBlockDartCompiler {
             final stateKey=inputs['stateKey']?.toString().trim()??'';
             if(path.isEmpty){diagnostics.add('Extract JSON Field يحتاج إلى مسار JSON.');break;}
             final parts=<String>[];
-            for(final match in RegExp(r'[^.\\[\\]]+|\\[(\\d+)\\]').allMatches(path)){
+            for(final match in RegExp(r'[^.\[\]]+|\[(\d+)\]').allMatches(path)){
               final index=match.group(1);
               final token=index??match.group(0)??'';
               if(token.isNotEmpty)parts.add(index==null?quote(token):index);
