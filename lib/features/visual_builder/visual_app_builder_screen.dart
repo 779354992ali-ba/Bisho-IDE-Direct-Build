@@ -3104,7 +3104,7 @@ class MainActivity : ComponentActivity() {
       final execution=await VisualMockApiAstExecutor().execute(
         _prepareLivePreviewBlocks(_visualBlocks(node,'onPressed')),
         endpoints:endpoints,
-        onExternalOperation:(type,inputs)=>_executePreviewExternalOperation(type,inputs,initial),
+        onExternalOperation:(type,inputs,values)=>_executePreviewExternalOperation(type,inputs,values),
         initialVariables:initial,
         onState:(endpointId,response){
           if(!mounted)return;
