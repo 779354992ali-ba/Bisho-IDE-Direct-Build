@@ -1164,7 +1164,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   ${constPrefix}VisualScreen${page.id}({super.key, required this.appState, this.routeArgs = const <String, Object?>{}$routeParamSuffix})$initializerSuffix;
   final VisualAppState appState;
   final Map<String, Object?> routeArgs;
-$routeFields;
+$routeFields
   @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
 }
 class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
