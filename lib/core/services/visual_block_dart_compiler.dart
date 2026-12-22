@@ -183,7 +183,11 @@ class VisualBlockDartCompiler {
                 output.add("${indent}if (${changed} == 0) { throw const FormatException('User not found'); }");
               }
               if (type != 'authResetPassword') {
-                output.add("${indent}final ${user}Map = ${type == 'authSignUp' ? \"{'id': ${user}Id, 'email': ${identityExpr}, 'username': ${usernameExpr}, 'role': ${quote(role)}}\" : 'Map<String, dynamic>.from(' + user + 'Rows.first)'};");
+                if (type == 'authSignUp') {
+                  output.add("${indent}final ${user}Map = <String, dynamic>{'id': ${user}Id, 'email': ${identityExpr}, 'username': ${usernameExpr}, 'role': ${quote(role)}};");
+                } else {
+                  output.add("${indent}final ${user}Map = Map<String, dynamic>.from(${user}Rows.first);");
+                }
                 output.add("${indent}final ${prefs} = await SharedPreferences.getInstance(); await ${prefs}.setString('visual_auth_current_user_v1', jsonEncode({'id': ${user}Map['id'], 'email': ${user}Map['email'], 'username': ${user}Map['username'], 'role': ${user}Map['role'], 'isLoggedIn': true}));");
                 output.add("${indent}for (final entry in <String, Object?>{'isLoggedIn': true, 'id': ${user}Map['id'], 'email': ${user}Map['email'], 'role': ${user}Map['role'], 'token': null}.entries) { widget.appState.write('currentUser.' + entry.key, entry.value); }");
               }
