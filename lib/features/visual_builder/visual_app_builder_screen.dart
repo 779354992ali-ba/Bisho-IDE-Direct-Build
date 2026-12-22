@@ -684,6 +684,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _restore(_BuilderSnapshot snapshot){
     _sourceSyncPending=true;
+    unawaited(_previewAuthEngine?.dispose()??Future<void>.value());
+    _previewAuthEngine=null;
     setState((){
     _propertyFieldRevision++;
     pages..clear()..addAll(snapshot.pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),routeParameters:page.routeParameters.map((item)=>Map<String,String>.from(item)).toList(),accessLevel:page.accessLevel,requiredRole:page.requiredRole,redirectScreenId:page.redirectScreenId)));
@@ -700,6 +702,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     variables..clear()..addAll(snapshot.variables.map((item)=>item.copy()));
     _databaseSchema=VisualDatabaseSchema.fromJson(snapshot.databaseSchema.toJson());
     _previewDatabase=VisualDatabasePreviewEngine(_databaseSchema);
+    _previewDataContext.removeWhere((key,value)=>key.startsWith('database.'));
+    _previewSharedState.removeWhere((key,value)=>key.startsWith('database.'));
     _authConfig=snapshot.authConfig;
     for(final entry in snapshot.databaseRows.entries){
       if(_databaseSchema.tables.any((table)=>table.name==entry.key)){
@@ -908,7 +912,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     for(var i=0;i<blueprint.pages.length;i++){
       final source=blueprint.pages[i];
       final pageNodes=source.nodes.map((raw)=>_Node.fromJson(raw)).toList();
-      for(final node in pageNodes){_remapBlueprintNavigation(node,pageIds);}
+      for(final node in pageNodes){_remapBlueprintNavigation(node,pageIds,renames);}
       final redirect=source.redirectPageIndex;
       newPages.add(_BuilderPage(pageIds[i],source.title,pageNodes,accessLevel:source.accessLevel,requiredRole:source.requiredRole,
         redirectScreenId:redirect!=null&&redirect>=0&&redirect<pageIds.length?pageIds[redirect]:null));
@@ -931,6 +935,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       _databaseSchema=schema;_previewDatabase=database;
       _authConfig=VisualAuthConfig.fromJson(Map<String,dynamic>.from(blueprint.auth));
       _previewDataContext.removeWhere((key,value)=>key.startsWith('database.'));
+      _previewSharedState.removeWhere((key,value)=>key.startsWith('database.'));
       _sourceSyncPending=true;_syncActivePage();
     });
     for(final entry in database.snapshot().entries){_previewDataContext['database.'+entry.key]=entry.value;_previewSharedState['database.'+entry.key]=entry.value;}
@@ -940,7 +945,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم '+(replaceCurrent?'إنشاء ':'دمج ')+blueprint.title+': '+blueprint.pages.length.toString()+' شاشة و'+blueprint.databaseSchema.tables.length.toString()+' جدول. يمكنك التراجع.')));
   }
 
-  void _remapBlueprintNavigation(_Node node,List<int> pageIds){
+  void _remapBlueprintNavigation(_Node node,List<int> pageIds,Map<String,String> tableNames){
+    if(node.kind=='listView'&&tableNames.containsKey(node.text)){node.text=tableNames[node.text]!;}
+    if(node.textVariable!=null){
+      for(final entry in tableNames.entries){if(node.textVariable=='database.'+entry.key)node.textVariable='database.'+entry.value;}
+    }
+    if(node.sharedValueKey!=null){
+      for(final entry in tableNames.entries){if(node.sharedValueKey=='database.'+entry.key)node.sharedValueKey='database.'+entry.value;}
+    }
     for(final entry in node.events.entries){
       if(!entry.key.startsWith('__visualBlocks_'))continue;
       try{
@@ -948,14 +960,21 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         void visit(Object? raw){
           if(raw is! Map)return;
           final block=Map<String,dynamic>.from(raw);final inputs=block['inputs'];
-          if(block['type']=='navigate'&&inputs is Map){final target=(inputs['screenId'] as num?)?.toInt();if(target!=null&&target>=1&&target<=pageIds.length){inputs['screenId']=pageIds[target-1];}}
+          if(inputs is Map){
+            if(block['type']=='navigate'){
+              final target=(inputs['screenId'] as num?)?.toInt();
+              if(target!=null&&target>=1&&target<=pageIds.length){inputs['screenId']=pageIds[target-1];}
+            }
+            final table=inputs['table']?.toString();
+            if(table!=null&&tableNames.containsKey(table)){inputs['table']=tableNames[table];}
+          }
           for(final key in ['children','successChildren','successBlocks','errorChildren','errorBlocks','loadingBlocks','elseChildren','elseBlocks']){final children=block[key];if(children is List){for(final child in children){visit(child);}}}
           visit(block['next']);
         }
         if(decoded is List){for(final block in decoded){visit(block);}node.events[entry.key]=jsonEncode(decoded);}
       }catch(_){}
     }
-    for(final child in node.children){_remapBlueprintNavigation(child,pageIds);}
+    for(final child in node.children){_remapBlueprintNavigation(child,pageIds,tableNames);}
   }
 
   Widget _canvasMicroToolbar()=>Container(
@@ -997,8 +1016,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final prefs=await SharedPreferences.getInstance();
       final raw=prefs.getString('visual_builder_auth_config_v1');
       if(raw==null||raw.isEmpty)return;
-      final decoded=jsonDecode(raw);
-      if(decoded is Map&&mounted)setState(()=>_authConfig=VisualAuthConfig.fromJson(Map<String,dynamic>.from(decoded)));
+      final decoded=jsonDecode(raw);      if(decoded is Map&&mounted)setState(()=>_authConfig=VisualAuthConfig.fromJson(Map<String,dynamic>.from(decoded)));
     } catch (_) {}
   }
 
@@ -1997,8 +2015,7 @@ Future<void> main() async {
   runApp(const VisualApp());
 }
 $databaseSource
-class VisualApp extends StatefulWidget {
-  const VisualApp({super.key});
+class VisualApp extends StatefulWidget {  const VisualApp({super.key});
   @override State<VisualApp> createState() => _VisualAppState();
 }
 class _VisualAppState extends State<VisualApp> {
@@ -2997,8 +3014,7 @@ class MainActivity : ComponentActivity() {
       for(final key in node.events.keys.where((key)=>key.startsWith('__visualBlocks_')).toList()){
         try{
           node.events[key]=VisualBuilderVariableCleanup.cleanEventJson(node.events[key]!,name);
-        }catch(_){
-          // Discard only the malformed event payload; keep the rest of the node.
+        }catch(_){          // Discard only the malformed event payload; keep the rest of the node.
           node.events.remove(key);
         }
       }
@@ -3997,8 +4013,7 @@ class MainActivity : ComponentActivity() {
     final result=< _Node >[];
     for(var itemIndex=0;itemIndex<items.length;itemIndex++){
       var sequence=0;
-      _Node clone(_Node source){
-        final id=-((listNode.id.abs()+1)*100000+(itemIndex+1)*1000+(sequence++));
+      _Node clone(_Node source){        final id=-((listNode.id.abs()+1)*100000+(itemIndex+1)*1000+(sequence++));
         final copy=_Node(id,source.kind,
           const VisualDataBindingResolver().interpolate(source.text,_previewDataContext,scope:{'item':items[itemIndex]}),
           color:source.color,background:source.background,size:source.size,padding:source.padding,
@@ -4997,8 +5012,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         final height=ys.reduce((a,b)=>a>b?a:b)-ys.reduce((a,b)=>a<b?a:b);
         final kind=width>105&&height>24?'card':width>100?'heading':'button';
         final label=kind=='card'?'بطاقة من الرسم':kind=='heading'?'عنوان من الرسم':'زر من الرسم';
-        nodes.add(_addModel(kind,label,size:kind=='heading'?22:15));
-      }
+        nodes.add(_addModel(kind,label,size:kind=='heading'?22:15));      }
       if(nodes.isEmpty)nodes.add(_addModel('heading','واجهة مستخرجة من الرسم'));
       selectedId=nodes.first.id;
       selectedIds.clear();
@@ -5997,8 +6011,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     latestBlocks[index]={...latestBlocks[index],'inputs':inputs};
     setState(()=>currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(latestBlocks));
   }
-  Future<void> _appendNestedLoopBlock(_Node node,int blockIndex,{String eventName='onPressed'}) async {
-    final rawCount=await _requestText(title:'حلقة تكرار متداخلة',initialValue:'2',label:'عدد التكرارات من 0 إلى 10000',confirmLabel:'التالي');
+  Future<void> _appendNestedLoopBlock(_Node node,int blockIndex,{String eventName='onPressed'}) async {    final rawCount=await _requestText(title:'حلقة تكرار متداخلة',initialValue:'2',label:'عدد التكرارات من 0 إلى 10000',confirmLabel:'التالي');
     if(!mounted||rawCount==null)return;
     final count=int.tryParse(rawCount);
     if(count==null||count<0||count>10000){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل عدداً بين 0 و10000.')));return;}    final message=await _requestText(title:'إجراء الحلقة المتداخلة',initialValue:'تكرار داخلي',label:'رسالة داخل الحلقة',confirmLabel:'إضافة الحلقة');
@@ -6997,8 +7010,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       }
       return -1;
     }
-    return walk(nodes,0).clamp(0,20).toInt();
-  }
+    return walk(nodes,0).clamp(0,20).toInt();  }
   IconData _iconData(String name)=>switch(name){
     'home'=>Icons.home,'person'=>Icons.person,'search'=>Icons.search,'settings'=>Icons.settings,    'favorite'=>Icons.favorite,'shopping_cart'=>Icons.shopping_cart,'menu'=>Icons.menu,'star'=>Icons.star,
     'email'=>Icons.email,'lock'=>Icons.lock,'visibility'=>Icons.visibility,'phone'=>Icons.phone,
