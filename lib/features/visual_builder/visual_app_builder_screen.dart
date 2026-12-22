@@ -290,9 +290,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final pageIndex=pages.indexWhere((item)=>item.id==activePageId);
       final page=pageIndex<0?null:pages[pageIndex];
       if(page!=null&&!_pageAccessAllowed(page)){
-        final redirect=page.redirectScreenId;
-        if(redirect!=null)_openPage(redirect);
-        else setState(()=>_previewNotice='هذه الشاشة محمية؛ سجّل الدخول أو اضبط شاشة إعادة توجيه.');
+        final fallbackIndex=pages.indexWhere((item)=>item.id==page.redirectScreenId&&item.id!=page.id);
+        final publicIndex=pages.indexWhere((item)=>item.accessLevel=='public'&&item.id!=page.id);
+        final targetIndex=fallbackIndex>=0?fallbackIndex:publicIndex;
+        if(targetIndex>=0)_openPage(pages[targetIndex].id);
+        else setState(()=>_previewNotice='هذه الشاشة محمية ولا توجد شاشة عامة لإعادة التوجيه إليها.');
       }
     }catch(error){if(mounted)setState(()=>_previewNotice='تعذر استعادة جلسة المعاينة: $error');}
   }
