@@ -248,7 +248,7 @@ class VisualPreviewRuntime {
           if(resultName.isNotEmpty&&type!='saveLocal')_variables[resultName]=result;
           break;
         case 'returnValue':return;
-        case 'callFunction':case 'httpRequest':case 'openUrl':case 'pickFile':case 'pickImage':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':
+        case 'callFunction':case 'httpRequest':case 'openUrl':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':
           throw UnsupportedError('The $type action is unavailable in offline safe preview.');
         default:throw UnsupportedError('Unknown visual event block: $type');
       }
