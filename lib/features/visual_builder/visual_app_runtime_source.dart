@@ -8,10 +8,16 @@ class VisualAppRuntimeSource {
 class VisualAppState extends ChangeNotifier {
   final Map<String, Object?> _values = <String, Object?>{};
   final Map<String, ValueNotifier<Object?>> _keyNotifiers = <String, ValueNotifier<Object?>>{};
+  final Map<String, Object?> _keyFallbacks = <String, Object?>{};
 
   ValueListenable<Object?> listenable(String key, {Object? fallback}) {
     if (key.trim().isEmpty) throw ArgumentError.value(key, 'key', 'State keys cannot be empty.');
-    return _keyNotifiers.putIfAbsent(key, () => ValueNotifier<Object?>(_values.containsKey(key) ? _values[key] : fallback));
+    final existing = _keyNotifiers[key];
+    if (existing != null) return existing;
+    _keyFallbacks[key] = fallback;
+    final notifier = ValueNotifier<Object?>(_values.containsKey(key) ? _values[key] : fallback);
+    _keyNotifiers[key] = notifier;
+    return notifier;
   }
 
   T read<T>(String key, T fallback) {
@@ -43,7 +49,7 @@ class VisualAppState extends ChangeNotifier {
   bool remove(String key) {
     if (!_values.containsKey(key)) return false;
     _values.remove(key);
-    _keyNotifiers[key]?.value = null;
+    _keyNotifiers[key]?.value = _keyFallbacks[key];
     notifyListeners();
     return true;
   }
@@ -55,7 +61,11 @@ class VisualAppState extends ChangeNotifier {
     _values
       ..clear()
       ..addAll(values);
-    for (final entry in _keyNotifiers.entries) { entry.value.value = _values[entry.key]; }
+    for (final entry in _keyNotifiers.entries) {
+      entry.value.value = _values.containsKey(entry.key)
+          ? _values[entry.key]
+          : _keyFallbacks[entry.key];
+    }
     notifyListeners();
   }
 
@@ -64,6 +74,7 @@ class VisualAppState extends ChangeNotifier {
     _values.clear();
     for (final notifier in _keyNotifiers.values) { notifier.dispose(); }
     _keyNotifiers.clear();
+    _keyFallbacks.clear();
     super.dispose();
   }
 }
