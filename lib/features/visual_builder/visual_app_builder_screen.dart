@@ -12,6 +12,7 @@ import 'package:bisho_ide/core/services/visual_builder_ast.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_event_codec.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_variable_cleanup.dart';
 import 'package:bisho_ide/features/visual_builder/visual_data_binding_runtime.dart';
+import 'package:bisho_ide/features/visual_builder/visual_preview_runtime.dart';
 import 'package:bisho_ide/features/visual_builder/visual_ai_prompt_generator.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_component_library.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
@@ -4178,7 +4179,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(page.id),child:Text(page.title))).toList(),
         ));
         if(!mounted||targetPageId==null)return;
-        final rawArgs=await _requestText(title:'وسائط الشاشة',initialValue:'{}',label:'وسائط JSON: قيم ثابتة أو $state أو $expression',hint:r'{"productId":{"$state":"productId"}} أو {"total":{"$expression":"cartCount + 1"}}',confirmLabel:'إضافة');
+        final rawArgs=await _requestText(title:'وسائط الشاشة',initialValue:'{}',label:'وسائط JSON: قيم ثابتة أو \$state أو \$expression',hint:r'{"productId":{"$state":"productId"}} أو {"total":{"$expression":"cartCount + 1"}}',confirmLabel:'إضافة');
         if(!mounted||rawArgs==null)return;
         Map<String,dynamic> routeArgs;
         try{
@@ -4610,7 +4611,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         }else{
           final pageId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('انتقال إلى شاشة'),children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(page.id),child:Text(page.title))).toList()));
           if(!mounted||pageId==null)return;
-          final rawArgs=await _requestText(title:'وسائط الشاشة',initialValue:jsonEncode(inputs['arguments']??<String,dynamic>{}),label:'وسائط JSON: ثابتة أو $state أو $expression',hint:r'{"productId":{"$state":"productId"}} أو {"total":{"$expression":"cartCount + 1"}}',confirmLabel:'حفظ');
+          final rawArgs=await _requestText(title:'وسائط الشاشة',initialValue:jsonEncode(inputs['arguments']??<String,dynamic>{}),label:'وسائط JSON: ثابتة أو \$state أو \$expression',hint:r'{"productId":{"$state":"productId"}} أو {"total":{"$expression":"cartCount + 1"}}',confirmLabel:'حفظ');
           if(!mounted||rawArgs==null)return;
           try{
             final decoded=jsonDecode(rawArgs.trim().isEmpty?'{}':rawArgs);
