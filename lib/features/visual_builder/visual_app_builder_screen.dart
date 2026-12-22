@@ -893,7 +893,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final statusKey=input['statusStateKey']?.toString()??'apiStatus';
       _previewSharedState[loadingKey]=true;
       _previewDataContext[loadingKey]=true;
-      if(mounted)setState(()=>_previewNotice='جار تنفيذ '+endpoint.name+'...');
+      if(mounted)setState(()=>_previewNotice='جار تنفيذ '+selectedEndpoint.name+'...');
       final client=VisualApiClient();
       try{
         final response=await client.send(selectedEndpoint,variables:variables,state:_previewSharedState);
