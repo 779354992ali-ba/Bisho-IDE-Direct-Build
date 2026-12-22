@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -62,7 +63,7 @@ class VisualAuthEngine {
   Future<void> initialize({bool seedPreviewUsers=false}) async {
     if(!config.usesApi){
       _db=await openDatabase(p.join(await getDatabasesPath(),'visual_auth_users_v1.db'),version:1,onCreate:(db,_) async {
-        await db.execute('CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL)');
+        await db.execute('CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, role TEXT NOT NULL)');
       });
       if(seedPreviewUsers) await seedDemoUsers();
     }
@@ -77,9 +78,10 @@ class VisualAuthEngine {
 
   Future<void> _insert(Database db,String email,String username,String password,String role) async {
     await db.insert('users',{'id':username,'email':email,'username':username,
-      'password_hash':_hash(password),'role':role},conflictAlgorithm:ConflictAlgorithm.ignore);
+      'password_hash':_hash(password,_salt()),'password_salt':_salt(),'role':role},conflictAlgorithm:ConflictAlgorithm.ignore);
   }
-  String _hash(String value)=>sha256.convert(utf8.encode(value)).toString();
+  String _salt()=>List<int>.generate(16,(_)=>Random.secure().nextInt(256)).map((value)=>value.toRadixString(16).padLeft(2,'0')).join();
+  String _hash(String value,String salt)=>sha256.convert(utf8.encode(salt+':'+value)).toString();
 
   Future<VisualAuthUser> signUp({required String email,required String password,String username='',String role='user'}) async {
     if(email.trim().isEmpty||password.length<6)throw const FormatException('أدخل بريداً صحيحاً وكلمة مرور من 6 أحرف على الأقل.');
@@ -89,9 +91,10 @@ class VisualAuthEngine {
     }
     final db=_db;if(db==null)throw StateError('يجب تهيئة محرك المصادقة أولاً.');
     final id=DateTime.now().microsecondsSinceEpoch.toString();
+    final salt=_salt();
     await db.insert('users',{'id':id,'email':email.trim().toLowerCase(),
       'username':username.trim().isEmpty?email.trim().split('@').first:username.trim(),
-      'password_hash':_hash(password),'role':role});
+      'password_hash':_hash(password,salt),'password_salt':salt,'role':role});
     final user=VisualAuthUser(id:id,email:email.trim().toLowerCase(),username:username.trim(),role:role);
     await _save(user);return user;
   }
@@ -103,7 +106,7 @@ class VisualAuthEngine {
     }
     final db=_db;if(db==null)throw StateError('يجب تهيئة محرك المصادقة أولاً.');
     final rows=await db.query('users',where:'email = ? OR username = ?',whereArgs:[identity.trim().toLowerCase(),identity.trim()],limit:1);
-    if(rows.isEmpty||rows.first['password_hash']!=_hash(password))throw const FormatException('بيانات تسجيل الدخول غير صحيحة.');
+    if(rows.isEmpty||rows.first['password_hash']!=_hash(password,rows.first['password_salt']?.toString()??''))throw const FormatException('بيانات تسجيل الدخول غير صحيحة.');
     final row=rows.first;
     final user=VisualAuthUser(id:row['id'].toString(),email:row['email'].toString(),username:row['username'].toString(),role:row['role'].toString());
     await _save(user);return user;
@@ -113,7 +116,8 @@ class VisualAuthEngine {
     if(newPassword.length<6)throw const FormatException('كلمة المرور الجديدة قصيرة جداً.');
     if(config.usesApi){await _request(config.resetPasswordPath,{config.emailField:identity.trim(),config.passwordField:newPassword});return;}
     final db=_db;if(db==null)throw StateError('يجب تهيئة محرك المصادقة أولاً.');
-    final count=await db.update('users',{'password_hash':_hash(newPassword)},where:'email = ? OR username = ?',whereArgs:[identity.trim().toLowerCase(),identity.trim()]);
+    final salt=_salt();
+    final count=await db.update('users',{'password_hash':_hash(newPassword,salt),'password_salt':salt},where:'email = ? OR username = ?',whereArgs:[identity.trim().toLowerCase(),identity.trim()]);
     if(count==0)throw const FormatException('لم يتم العثور على المستخدم.');
   }
 
