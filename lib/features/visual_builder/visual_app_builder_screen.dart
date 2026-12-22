@@ -2166,7 +2166,6 @@ $branches
       if(source.contains('package:sqflite/'))'  sqflite: ^2.4.2',
       if(source.contains("package:path/path.dart"))'  path: ^1.9.1',
       if(source.contains('package:crypto/'))'  crypto: ^3.0.6',
-      if(source.contains('package:flutter_secure_storage/'))'  flutter_secure_storage: ^9.2.4',
     ].join('\n');
     final firebaseSetup=source.contains('package:firebase_core/')
         ?'\nFirebase setup: configure your own Firebase project, add google-services.json and the Google Services Gradle plugin for Android, or GoogleService-Info.plist for iOS. The generated entry point calls Firebase.initializeApp() and reads the native platform configuration.\n'
