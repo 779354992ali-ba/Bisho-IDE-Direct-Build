@@ -77,8 +77,9 @@ class VisualAuthEngine {
   }
 
   Future<void> _insert(Database db,String email,String username,String password,String role) async {
+    final salt=_salt();
     await db.insert('users',{'id':username,'email':email,'username':username,
-      'password_hash':_hash(password,_salt()),'password_salt':_salt(),'role':role},conflictAlgorithm:ConflictAlgorithm.ignore);
+      'password_hash':_hash(password,salt),'password_salt':salt,'role':role},conflictAlgorithm:ConflictAlgorithm.ignore);
   }
   String _salt()=>List<int>.generate(16,(_)=>Random.secure().nextInt(256)).map((value)=>value.toRadixString(16).padLeft(2,'0')).join();
   String _hash(String value,String salt)=>sha256.convert(utf8.encode(salt+':'+value)).toString();
