@@ -19,6 +19,7 @@ import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:bisho_ide/features/visual_builder/visual_flutter_project_layout.dart';
 import 'package:bisho_ide/features/visual_builder/visual_export_preflight.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_runtime_source.dart';
+import 'package:bisho_ide/features/visual_builder/visual_database_runtime.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -155,6 +156,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int nextPageId=1, activePageId=1;
   final undoStack=<_BuilderSnapshot>[], redoStack=<_BuilderSnapshot>[];
   final variables=<_VisualVariable>[];
+  VisualDatabaseSchema _databaseSchema=VisualDatabaseSchema();
+  VisualDatabasePreviewEngine? _previewDatabase;
   int nextId=1, target=0, devicePreset=1;
   int? selectedId;
   final Set<int> selectedIds=<int>{};
@@ -250,6 +253,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   @override void initState(){
     super.initState();
     _loadMockEndpoints();
+    _loadDatabaseSchema();
     target=widget.initialTarget.clamp(0,5);
     nodes.addAll([_addModel('heading','مرحباً بك 👋',size:24),_addModel('text','سجّل الدخول إلى حسابك للمتابعة',color:0xFF64748B,size:13),_addModel('input','البريد الإلكتروني'),_addModel('input','كلمة المرور'),_addModel('button','ابدأ الآن',color:0xFFFFFFFF),_addModel('text','ليس لديك حساب؟ أنشئ حساباً',color:0xFF2563EB,size:11)]);
     for(final node in nodes){node.padding=6;}
@@ -701,11 +705,95 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
 
   Widget _canvasMicroToolbar()=>Container(height:34,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
+    IconButton(tooltip:'قاعدة البيانات المحلية',onPressed:_openDatabaseDesigner,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:30),icon:const Icon(Icons.storage_rounded,color:Color(0xFF10B981),size:18)),
     IconButton(tooltip:'مولّد الواجهات AI',onPressed:_openAiPromptPanel,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:30),icon:const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6),size:18)),
     IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
     PopupMenuButton<int>(tooltip:'مقاس الشاشة',padding:EdgeInsets.zero,icon:const Icon(Icons.devices_outlined,color:Colors.white70,size:18),initialValue:devicePreset,onSelected:(value)=>setState(()=>devicePreset=value),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('Mobile Small · 360px')),PopupMenuItem(value:1,child:Text('Mobile Standard · 412px')),PopupMenuItem(value:2,child:Text('Tablet · 768px'))]),
     IconButton(tooltip:'معاينة الكود',onPressed:_showGeneratedCode,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.code,color:cyan,size:18)),
   ])));
+
+  Future<void> _loadDatabaseSchema() async {
+    final prefs=await SharedPreferences.getInstance();
+    final raw=prefs.getString('visual_builder_database_schema_v1');
+    if(raw==null||raw.isEmpty)return;
+    try{
+      final value=jsonDecode(raw);
+      if(value is! Map)return;
+      final schema=VisualDatabaseSchema.fromJson(Map<String,Object?>.from(value));
+      final issues=schema.validate();if(issues.isNotEmpty)throw FormatException(issues.first);
+      if(mounted)setState((){_databaseSchema=schema;_previewDatabase=VisualDatabasePreviewEngine(schema);});
+    }catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Database schema: '+error.toString())));}
+  }
+
+  Future<void> _saveDatabaseSchema(VisualDatabaseSchema schema) async {
+    final issues=schema.validate();if(issues.isNotEmpty)throw FormatException(issues.first);
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('visual_builder_database_schema_v1',jsonEncode(schema.toJson()));
+    if(!mounted)return;
+    setState((){_databaseSchema=schema;_previewDatabase=VisualDatabasePreviewEngine(schema);});
+    _emitGeneratedCode();
+  }
+
+  Future<void> _openDatabaseDesigner() async {
+    final tables=_databaseSchema.tables.map((t)=>VisualDatabaseTable(name:t.name,columns:[...t.columns])).toList();
+    await showDialog<void>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,refresh)=>Directionality(
+      textDirection:TextDirection.rtl,
+      child:AlertDialog(backgroundColor:panel,title:const Text('منشئ قاعدة البيانات المحلية',style:TextStyle(color:Colors.white)),
+        content:SizedBox(width:560,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          for(var i=0;i<tables.length;i++)ExpansionTile(
+            title:Text(tables[i].name,style:const TextStyle(color:Colors.white)),
+            subtitle:Text(tables[i].columns.length.toString()+' columns',style:const TextStyle(color:Colors.white54)),
+            children:[
+              for(final col in tables[i].columns)ListTile(dense:true,title:Text(col.name,style:const TextStyle(color:Colors.white)),subtitle:Text(col.sqlType+(col.primaryKey?' · PK':'')+(col.autoIncrement?' · AI':'')+(col.notNull?' · NOT NULL':'')+(col.referencesTable==null?'':' · FK '+col.referencesTable!+'.'+col.referencesColumn!),style:const TextStyle(color:Colors.white54,fontSize:10)),trailing:IconButton(icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171)),onPressed:()=>refresh(()=>tables[i].columns.remove(col)))),
+              TextButton.icon(onPressed:()async{
+                final name=await _requestText(title:'إضافة عمود',initialValue:'name',label:'اسم العمود',confirmLabel:'التالي');
+                if(!mounted||name==null||!VisualDatabaseSchema.isIdentifier(name.trim()))return;
+                final type=await showDialog<VisualDatabaseColumnType>(context:_designerPanelContext??context,useRootNavigator:false,builder:(c)=>SimpleDialog(title:const Text('نوع العمود'),children:VisualDatabaseColumnType.values.map((v)=>SimpleDialogOption(onPressed:()=>Navigator.of(c).pop(v),child:Text(v.name.toUpperCase()))).toList()));
+                if(!mounted||type==null)return;
+                final rawFlags=await _requestText(title:'خصائص العمود',initialValue:'false,false,false',label:'PrimaryKey, AutoIncrement, NotNull (true/false)',confirmLabel:'التالي');
+                if(!mounted||rawFlags==null)return;
+                final flags=rawFlags.split(',').map((v)=>v.trim().toLowerCase()=='true').toList();
+                final def=await _requestText(title:'Default Value',initialValue:'',label:'قيمة افتراضية (اختياري)',confirmLabel:'التالي');
+                if(!mounted||def==null)return;
+                final fk=await _requestText(title:'Foreign Key',initialValue:'',label:'اختياري: products.id',confirmLabel:'إضافة');
+                if(!mounted||fk==null)return;
+                final parts=fk.trim().split('.');
+                refresh(()=>tables[i].columns.add(VisualDatabaseColumn(name:name.trim(),type:type,primaryKey:flags.isNotEmpty&&flags[0],autoIncrement:flags.length>1&&flags[1],notNull:flags.length>2&&flags[2],defaultValue:def.trim().isEmpty?null:def.trim(),referencesTable:parts.length==2?parts[0]:null,referencesColumn:parts.length==2?parts[1]:null)));
+              },icon:const Icon(Icons.add,color:cyan),label:const Text('إضافة عمود')),
+            ],
+          ),
+          OutlinedButton.icon(onPressed:()async{
+            final name=await _requestText(title:'إنشاء جدول',initialValue:'products',label:'اسم الجدول',confirmLabel:'إنشاء');
+            if(!mounted||name==null||!VisualDatabaseSchema.isIdentifier(name.trim())||tables.any((t)=>t.name==name.trim()))return;
+            refresh(()=>tables.add(VisualDatabaseTable(name:name.trim())));
+          },icon:const Icon(Icons.add,color:Color(0xFF10B981)),label:const Text('إنشاء جدول')),
+          const Text('الأنواع: INTEGER / TEXT / REAL / BOOLEAN. Foreign Key بصيغة table.column.',style:TextStyle(color:Colors.white54,fontSize:11)),
+        ]))),
+        actions:[TextButton(onPressed:()=>Navigator.of(dialogContext).pop(),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await _saveDatabaseSchema(VisualDatabaseSchema(tables:tables));if(dialogContext.mounted)Navigator.of(dialogContext).pop();}catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text(e.toString())));}},child:const Text('حفظ المخطط'))],
+      ),
+    )));
+  }
+
+  Future<List<Map<String,dynamic>>> _executePreviewDatabaseBlocks(List<Map<String,dynamic>> blocks,Map<String,Object?> values) async {
+    final engine=_previewDatabase;if(engine==null)return blocks;
+    final rest=<Map<String,dynamic>>[];
+    for(final block in blocks){
+      final type=block['type']?.toString()??'';
+      if(!const {'dbInsert','dbQuery','dbUpdate','dbDelete'}.contains(type)){rest.add(block);continue;}
+      final input=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      final table=input['table']?.toString()??'';
+      Map<String,Object?> data(String key){final raw=input[key];final decoded=raw is Map?raw:jsonDecode(raw?.toString()??'{}');if(decoded is! Map)throw FormatException('Invalid '+key);return Map<String,Object?>.from(decoded);}
+      Object? result;
+      if(type=='dbInsert')result=await engine.insert(table,data('values'));
+      if(type=='dbQuery')result=await engine.query(table,where:data('where'),orderBy:(input['orderBy']?.toString().isEmpty??true)?null:input['orderBy'].toString());
+      if(type=='dbUpdate')result=await engine.update(table,data('values'),where:data('where'));
+      if(type=='dbDelete')result=await engine.delete(table,where:data('where'));
+      final variable=input['variable']?.toString().trim()??'';if(variable.isNotEmpty)values[variable]=result;
+      if(mounted)setState(()=>_previewDataContext['database.'+table+'.rows']=engine.snapshot()[table]??<Map<String,Object?>>[]);
+    }
+    return rest;
+  }
+
   void _move(int delta){if(selectedId==null)return;final siblings=_siblingsForNode(selectedId!);if(siblings==null)return;final i=siblings.indexWhere((node)=>node.id==selectedId);if(i<0||i+delta<0||i+delta>=siblings.length)return;_snapshot();setState((){final node=siblings.removeAt(i);siblings.insert(i+delta,node);});}
   String get language=>const ['Dart','HTML','JavaScript','Vue','Swift','Kotlin'][target.clamp(0,5).toInt()];
   String get fileName=>const ['lib/main.dart','index.html','src/App.jsx','src/App.vue','Sources/VisualApp/VisualScreen.swift','app/src/main/java/com/example/visualapp/VisualScreen.kt'][target.clamp(0,5).toInt()];
@@ -1088,11 +1176,17 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(blockDiagnostics.isNotEmpty){
       throw ArgumentError('تعذر توليد كود آمن للكتل المرئية:\n${blockDiagnostics.join('\n')}');
     }
-    final extraImports=blockImports.map((value)=>"import '$value';").join('\n');
+    final hasDatabase=_databaseSchema.tables.isNotEmpty;
+    final databaseIssues=_databaseSchema.validate();
+    if(databaseIssues.isNotEmpty)throw ArgumentError('Invalid database schema: '+databaseIssues.first);
+    final databaseSource=hasDatabase?const VisualDatabaseFlutterGenerator().generate(_databaseSchema):'';
+    final databaseImports=hasDatabase?"import 'package:sqflite/sqflite.dart';\nimport 'package:path/path.dart';":'';
+    final extraImports=[blockImports.map((value)=>"import '$value';").join('\n'),databaseImports].where((value)=>value.isNotEmpty).join('\n');
     final usesHive=blockImports.contains('package:hive_flutter/hive_flutter.dart');
     final usesFirebase=blockImports.contains('package:firebase_core/firebase_core.dart');
     final usesAudio=blockImports.contains('package:audioplayers/audioplayers.dart');
     final initialization=<String>[
+      if(hasDatabase)'await VisualLocalDatabase.instance.database;',
       if(usesHive)'await Hive.initFlutter();',
       if(usesFirebase)'await Firebase.initializeApp();',
     ].join('\n  ');
@@ -1203,6 +1297,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'visual_app_runtime.dart';
 $extraImports
+$databaseSource
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   $initialization
@@ -1705,6 +1800,8 @@ $branches
       if(source.contains("package:firebase_core/"))'  firebase_core: ^3.8.1',
       if(source.contains("package:firebase_auth/"))'  firebase_auth: ^5.3.4',
       if(source.contains("package:cloud_firestore/"))'  cloud_firestore: ^5.5.1',
+      if(source.contains('class VisualLocalDatabase'))'  sqflite: ^2.4.2',
+      if(source.contains('class VisualLocalDatabase'))'  path: ^1.9.1',
     ].join('\n');
     final firebaseSetup=source.contains('package:firebase_core/')
         ?'\nFirebase setup: configure your own Firebase project, add google-services.json and the Google Services Gradle plugin for Android, or GoogleService-Info.plist for iOS. The generated entry point calls Firebase.initializeApp() and reads the native platform configuration.\n'
@@ -2919,8 +3016,9 @@ class MainActivity : ComponentActivity() {
       _seedPreviewRouteFallbacks(_visualBlocks(node,'onPressed'),initial);
       _previewPendingNavigationMode=null;
       final endpoints=<String,VisualMockEndpoint>{for(final endpoint in _mockEndpoints)endpoint.id:endpoint};
+      final databaseResolved=await _executePreviewDatabaseBlocks(_visualBlocks(node,'onPressed'),initial);
       final execution=await VisualMockApiAstExecutor().execute(
-        _prepareLivePreviewBlocks(_visualBlocks(node,'onPressed')),
+        _prepareLivePreviewBlocks(databaseResolved),
         endpoints:endpoints,
         initialVariables:initial,
         onState:(endpointId,response){
@@ -3626,6 +3724,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList(),'routeParameters':p.routeParameters}).toList(),
       'nodes':nodes.map((n)=>n.toJson()).toList(),
       'variables':variables.map((item)=>item.toJson()).toList(),
+      'databaseSchema':_databaseSchema.toJson(),
     }));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
       content:Text('تم حفظ التصميم محلياً على الجهاز.'),
@@ -3642,6 +3741,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     if(raw==null){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تصميم محفوظ بعد.')));return;}
     try{
       final data=jsonDecode(raw) as Map<String,dynamic>;
+      if(data['databaseSchema'] is Map){final schema=VisualDatabaseSchema.fromJson(Map<String,Object?>.from(data['databaseSchema'] as Map));await _saveDatabaseSchema(schema);}
       List<_Node> saved;
       List<_BuilderPage> savedPages;
       if (data['ast'] is Map) {
@@ -4214,6 +4314,22 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       final value=await _requestText(title:'قيمة الحالة المشتركة',initialValue:'0',label:'تعبير Dart للقيمة مثل cartCount + 1 أو "تم"',confirmLabel:'إضافة');
       if(!mounted||value==null||value.trim().isEmpty)return;
       block['inputs']={'key':key.trim(),'expression':value.trim()};
+
+    }else if(const {'dbInsert','dbQuery','dbUpdate','dbDelete'}.contains(type)){
+      final table=await _requestText(title:'عملية قاعدة البيانات',initialValue:_databaseSchema.tables.isEmpty?'products':_databaseSchema.tables.first.name,label:'اسم الجدول',confirmLabel:'التالي');
+      if(!mounted||table==null||!_databaseSchema.tables.any((t)=>t.name==table.trim()))return;
+      final inputs=<String,dynamic>{'table':table.trim()};
+      if(type=='dbInsert'||type=='dbUpdate'){
+        final values=await _requestText(title:'بيانات السجل',initialValue:'{}',label:'كائن JSON للأعمدة والقيم',confirmLabel:'التالي');
+        if(!mounted||values==null)return;try{if(jsonDecode(values) is! Map)throw const FormatException();}catch(_){return;}inputs['values']=values;
+      }
+      if(type!='dbInsert'){
+        final where=await _requestText(title:'شرط Where',initialValue:'{}',label:'كائن JSON للتصفية',confirmLabel:'التالي');
+        if(!mounted||where==null)return;try{if(jsonDecode(where) is! Map)throw const FormatException();}catch(_){return;}inputs['where']=where;
+      }
+      if(type=='dbQuery'){final order=await _requestText(title:'ترتيب النتائج',initialValue:'id',label:'عمود الترتيب (اختياري)',confirmLabel:'التالي');if(!mounted||order==null)return;inputs['orderBy']=order.trim();}
+      final variable=await _requestText(title:'متغير نتيجة العملية',initialValue:type=='dbQuery'?'records':'affectedRows',label:'اسم متغير Dart',confirmLabel:'إضافة');
+      if(!mounted||variable==null||variable.trim().isEmpty)return;inputs['variable']=variable.trim();block['inputs']=inputs;
     }else if(type=='setVariable'){
       final name=await _requestText(title:'إنشاء متغير',initialValue:'counter',label:'اسم المتغير',confirmLabel:'التالي');
       if(!mounted||name==null||name.isEmpty)return;
@@ -5413,6 +5529,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               ('readRouteArgument',Icons.input_rounded,'وسيط شاشة'),
               ('readAppState',Icons.cloud_download_outlined,'حالة مشتركة'),
               ('writeAppState',Icons.cloud_upload_outlined,'حفظ مشترك'),
+             ('dbInsert',Icons.add_to_photos_outlined,'DB Insert'),
+             ('dbQuery',Icons.table_view_outlined,'DB Query'),
+             ('dbUpdate',Icons.edit_note_outlined,'DB Update'),
+             ('dbDelete',Icons.delete_sweep_outlined,'DB Delete'),
              ('ifElse',Icons.call_split,'شرط'),
              ('loop',Icons.repeat,'تكرار'),
              ('for',Icons.loop,'For'),

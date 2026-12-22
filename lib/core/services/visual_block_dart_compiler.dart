@@ -501,6 +501,47 @@ class VisualBlockDartCompiler {
               '${indent}final $variable = (await FirebaseFirestore.instance.collection(${quote(collection)}).doc(${quote(document)}).get()).data();',
             );
             break;
+
+          case 'dbInsert': {
+            final table=inputs['table']?.toString().trim()??'';
+            final json=inputs['values']?.toString()??'{}';
+            final variable=identifier(inputs['variable'],'insertedId');
+            if(!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(table)){diagnostics.add('DB Insert requires a valid table.');break;}
+            try{if(jsonDecode(json) is! Map)throw const FormatException();}catch(_){diagnostics.add('DB Insert values must be a JSON object.');break;}
+            isAsync=true;
+            output.add("${indent}final $variable = await VisualLocalDatabase.instance.insert(${quote(table)}, Map<String, Object?>.from(jsonDecode(${quote(json)}) as Map));");
+            break;
+          }
+          case 'dbQuery': {
+            final table=inputs['table']?.toString().trim()??'';
+            final where=inputs['where']?.toString()??'{}';
+            final variable=identifier(inputs['variable'],'records');
+            if(!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(table)){diagnostics.add('DB Query requires a valid table.');break;}
+            try{if(jsonDecode(where) is! Map)throw const FormatException();}catch(_){diagnostics.add('DB Query where must be a JSON object.');break;}
+            final order=inputs['orderBy']?.toString().trim()??'';
+            isAsync=true;
+            output.add("${indent}final $variable = await VisualLocalDatabase.instance.query(${quote(table)}, where: Map<String, Object?>.from(jsonDecode(${quote(where)}) as Map), orderBy: ${order.isEmpty?'null':quote(order)});");
+            break;
+          }
+          case 'dbUpdate': {
+            final table=inputs['table']?.toString().trim()??'';
+            final json=inputs['values']?.toString()??'{}',where=inputs['where']?.toString()??'{}';
+            final variable=identifier(inputs['variable'],'affectedRows');
+            if(!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(table)){diagnostics.add('DB Update requires a valid table.');break;}
+            try{if(jsonDecode(json) is! Map||jsonDecode(where) is! Map)throw const FormatException();}catch(_){diagnostics.add('DB Update values and where must be JSON objects.');break;}
+            isAsync=true;
+            output.add("${indent}final $variable = await VisualLocalDatabase.instance.update(${quote(table)}, Map<String, Object?>.from(jsonDecode(${quote(json)}) as Map), where: Map<String, Object?>.from(jsonDecode(${quote(where)}) as Map));");
+            break;
+          }
+          case 'dbDelete': {
+            final table=inputs['table']?.toString().trim()??'',where=inputs['where']?.toString()??'{}';
+            final variable=identifier(inputs['variable'],'deletedRows');
+            if(!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(table)){diagnostics.add('DB Delete requires a valid table.');break;}
+            try{if(jsonDecode(where) is! Map)throw const FormatException();}catch(_){diagnostics.add('DB Delete where must be a JSON object.');break;}
+            isAsync=true;
+            output.add("${indent}final $variable = await VisualLocalDatabase.instance.delete(${quote(table)}, where: Map<String, Object?>.from(jsonDecode(${quote(where)}) as Map));");
+            break;
+          }
           case 'returnValue':
             diagnostics.add('كتلة returnValue غير مدعومة داخل حدث واجهة.');
             break;
