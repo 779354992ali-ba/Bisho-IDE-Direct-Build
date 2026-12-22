@@ -2919,7 +2919,7 @@ class MainActivity : ComponentActivity() {
     final start=pages.isNotEmpty&&pages.first.nodes.isNotEmpty&&ids.contains(activePageId);
     out.add((title:'Initial Route',passed:start,detail:start?'شاشة البداية موجودة.':'أضف شاشة بداية غير فارغة.'));
     final graph=<int,Set<int>>{for(final p in pages)p.id:<int>{}};
-    for(final p in pages){if(p.redirectScreenId!=null&&ids.contains(p.redirectScreenId))graph[p.id]!.add(p.redirectScreenId!);for(final n in _walkNodes(p.nodes)){if(n.actionTargetPageId!=null&&ids.contains(n.actionTargetPageId))graph[p.id]!.add(n.actionTargetPageId!);}}
+    for(final p in pages){if(p.redirectScreenId!=null&&ids.contains(p.redirectScreenId))graph[p.id]!.add(p.redirectScreenId!);for(final n in _walkNodes(p.nodes)){if(n.actionTargetPageId!=null&&ids.contains(n.actionTargetPageId))graph[p.id]!.add(n.actionTargetPageId!);for(final raw in n.events.values){for(final m in RegExp(r'["\x27]?screenId["\x27]?\s*:\s*["\x27]?(\d+)').allMatches(raw)){final target=int.tryParse(m.group(1)??'');if(target!=null&&ids.contains(target))graph[p.id]!.add(target);}}}}
     final reached=<int>{};if(pages.isNotEmpty){final q=<int>[pages.first.id];while(q.isNotEmpty){final id=q.removeAt(0);if(reached.add(id))q.addAll(graph[id]??const <int>{});}}
     final isolated=ids.difference(reached);
     out.add((title:'روابط التنقل والشاشات',passed:isolated.isEmpty,detail:isolated.isEmpty?'كل الشاشات متصلة.':'شاشات غير قابلة للوصول: '+isolated.join(', ')));
@@ -2927,6 +2927,8 @@ class MainActivity : ComponentActivity() {
     final api=<String>[];for(final e in _apiEndpoints){try{e.validate();}catch(x){api.add(e.name+': '+x.toString());}}
     out.add((title:'طلبات REST API',passed:api.isEmpty,detail:api.isEmpty?'كل نقاط API صالحة.':api.take(3).join(' | ')));
     final design=_designIssues();out.add((title:'سلامة التصميم وAST',passed:design.isEmpty,detail:design.isEmpty?'لا توجد مراجع مكسورة.':design.take(3).join(' | ')));
+    var packagesOk=false,permissionsOk=false;try{final generated=_projectFiles(),pub=generated['pubspec.yaml']??'',manifest=generated['android/app/src/main/AndroidManifest.xml']??'',code=_flutterCode();final required=<String>[if(code.contains('package:http/'))'http:',if(code.contains('package:sqflite/'))'sqflite:',if(code.contains('package:path/path.dart'))'path:',if(code.contains('package:url_launcher/'))'url_launcher:',if(code.contains('package:file_picker/'))'file_picker:',if(code.contains('package:image_picker/'))'image_picker:',if(code.contains('package:geolocator/'))'geolocator:',if(code.contains('package:firebase_core/'))'firebase_core:'];packagesOk=required.every(pub.contains);permissionsOk=(!code.contains('ImageSource.camera')||manifest.contains('android.permission.CAMERA'))&&(!code.contains('ImageSource.gallery')||manifest.contains('android.permission.READ_MEDIA_IMAGES'))&&(!code.contains('package:geolocator/')||manifest.contains('android.permission.ACCESS_FINE_LOCATION'))&&(!code.contains('package:http/')||manifest.contains('android.permission.INTERNET'));}catch(_){}
+    out.add((title:'حقن الحزم والأذونات',passed:packagesOk&&permissionsOk,detail:packagesOk&&permissionsOk?'الاعتمادات والأذونات موجودة.':'اعتماد أو إذن مطلوب غير موجود.'));
     return out;
   }
   Future<void> _showReleaseBuildPanel()async{
@@ -2946,6 +2948,9 @@ class MainActivity : ComponentActivity() {
     files['android/settings.gradle']='pluginManagement {\n def flutterSdkPath = { def p = new Properties(); file("local.properties").withInputStream { p.load(it) }; p.getProperty("flutter.sdk") }()\n includeBuild("\${flutterSdkPath}/packages/flutter_tools/gradle")\n repositories { google(); mavenCentral(); gradlePluginPortal() }\n}\nplugins { id "dev.flutter.flutter-plugin-loader" version "1.0.0"; id "com.android.application" version "8.11.1" apply false; id "org.jetbrains.kotlin.android" version "2.2.20" apply false }\ninclude ":app"\n';
     files['android/build.gradle']='allprojects { repositories { google(); mavenCentral() } }\nrootProject.buildDir = "../build"\nsubprojects { project.buildDir = "\${rootProject.buildDir}/\${project.name}" }\nsubprojects { project.evaluationDependsOn(":app") }\ntasks.register("clean", Delete) { delete rootProject.buildDir }\n';
     files['android/gradle.properties']='org.gradle.jvmargs=-Xmx4096M -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.enableJetifier=false\n';
+    files['android/gradle/wrapper/gradle-wrapper.properties']='distributionBase=GRADLE_USER_HOME\\ndistributionPath=wrapper/dists\\nzipStoreBase=GRADLE_USER_HOME\\nzipStorePath=wrapper/dists\\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.13-all.zip\\n';
+    files['android/app/src/main/res/values/styles.xml']='<resources><style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar"><item name="android:windowBackground">?android:colorBackground</item></style><style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar"><item name="android:windowBackground">?android:colorBackground</item></style></resources>\\n';
+    files['android/app/src/main/res/values-night/styles.xml']='<resources><style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar"><item name="android:windowBackground">?android:colorBackground</item></style><style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar"><item name="android:windowBackground">?android:colorBackground</item></style></resources>\\n';
     files['android/app/build.gradle']='plugins { id "com.android.application"; id "kotlin-android"; id "dev.flutter.flutter-gradle-plugin" }\n'+
       'def keyProps = new Properties()\ndef keyPropsFile = rootProject.file("key.properties")\nif (keyPropsFile.exists()) { keyPropsFile.withInputStream { keyProps.load(it) } }\n'+
       'android { namespace = "'+c.applicationId+'"; compileSdk = 36; defaultConfig { applicationId = "'+c.applicationId+'"; minSdk = 24; targetSdk = 35; versionCode = '+c.versionCode+'; versionName = "'+c.versionName+'" }; '+
@@ -2980,6 +2985,9 @@ class MainActivity : ComponentActivity() {
     };
     final config=_releaseConfig??VisualReleaseBuildConfig(appName:screenTitle,applicationId:'com.bisho.mystore',versionName:'1.0.0',versionCode:1,target:VisualBuildTarget.debugApk,useReleaseSigning:false);
     if(target==0){final failed=_releasePreflightChecks().where((x)=>!x.passed).toList();if(failed.isNotEmpty||config.validate().isNotEmpty){await _showReleaseBuildPanel();return;}_applyReleaseConfiguration(files,binaryFiles,config);}
+    final wrapperJar=await rootBundle.load('assets/templates/android/gradle/wrapper/gradle-wrapper.jar');
+    binaryFiles['android/gradle/wrapper/gradle-wrapper.jar']=Uint8List.fromList(wrapperJar.buffer.asUint8List(wrapperJar.offsetInBytes,wrapperJar.lengthInBytes));
+    try{files['android/gradlew']=await rootBundle.loadString('assets/templates/android/gradlew');files['android/gradlew.bat']=await rootBundle.loadString('assets/templates/android/gradlew.bat');}catch(_){}
     final result=VisualBuilderExport(
       fileName:fileName,
       language:language,
