@@ -356,6 +356,7 @@ class VisualBlockDartCompiler {
             output.add("${indent}Object? $responseName;");
             output.add("${indent}int $statusName = 0;");
             output.add("${indent}String? $errorName;");
+            output.add("${indent}final apiClient = http.Client();");
             output.add("${indent}try {");
             output.add("${indent}  final apiHeaders = Map<String, String>.from(jsonDecode($headersExpr) as Map);");
             output.add("${indent}  final apiRequest = http.Request(${quote(method)}, Uri.parse($urlExpr))..headers.addAll(apiHeaders);");
@@ -363,7 +364,6 @@ class VisualBlockDartCompiler {
               output.add("${indent}  apiRequest.body = jsonEncode(jsonDecode($bodyExpr));");
               output.add("${indent}  apiRequest.headers.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');");
             }
-            output.add("${indent}  final apiClient = http.Client();");
             output.add("${indent}  final apiStreamed = await apiClient.send(apiRequest);");
             output.add("${indent}  final apiHttpResponse = await http.Response.fromStream(apiStreamed);");
             output.add("${indent}  $statusName = apiHttpResponse.statusCode;");
