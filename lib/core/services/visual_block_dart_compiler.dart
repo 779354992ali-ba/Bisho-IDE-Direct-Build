@@ -108,6 +108,81 @@ class VisualBlockDartCompiler {
         );
 
         switch (type) {
+          case 'authSignUp':
+          case 'authSignIn':
+          case 'authSignOut':
+          case 'authResetPassword': {
+            final identity = inputs['identity']?.toString() ?? '';
+            final password = inputs['password']?.toString() ?? '';
+            final username = inputs['username']?.toString() ?? '';
+            final role = inputs['role']?.toString() ?? 'user';
+            final provider = inputs['provider']?.toString() ?? 'local';
+            final base = inputs['baseUrl']?.toString() ?? '';
+            final suffix = identifier(block['id'], 'auth').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final db = 'authDb_$suffix';
+            final prefs = 'authPrefs_$suffix';
+            final secure = 'authSecure_$suffix';
+            final user = 'authUser_$suffix';
+            final changed = 'authChanged_$suffix';
+            final identityExpr = validVariableNames?.contains(identity) == true ? identity : quote(identity);
+            final passwordExpr = validVariableNames?.contains(password) == true ? password : quote(password);
+            final usernameExpr = validVariableNames?.contains(username) == true ? username : quote(username);
+            imports.add('dart:convert');
+            imports.add('package:crypto/crypto.dart');
+            imports.add('package:shared_preferences/shared_preferences.dart');
+            imports.add('package:flutter_secure_storage/flutter_secure_storage.dart');
+            isAsync = true;
+            if (provider == 'api' && type != 'authSignOut') {
+              final path = type == 'authSignUp'
+                  ? (inputs['signUpPath']?.toString() ?? '/auth/signup')
+                  : type == 'authResetPassword'
+                      ? (inputs['resetPasswordPath']?.toString() ?? '/auth/reset-password')
+                      : (inputs['signInPath']?.toString() ?? '/auth/login');
+              final emailField = inputs['emailField']?.toString() ?? 'email';
+              final usernameField = inputs['usernameField']?.toString() ?? 'username';
+              final passwordField = inputs['passwordField']?.toString() ?? 'password';
+              final tokenField = inputs['tokenField']?.toString() ?? 'token';
+              final roleField = inputs['roleField']?.toString() ?? 'role';
+              final idField = inputs['userIdField']?.toString() ?? 'id';
+              final userPath = inputs['userObjectPath']?.toString() ?? '';
+              imports.add("package:http/http.dart' as http");
+              output.add("\${indent}final \${user}Response = await http.post(Uri.parse(\${quote(base + path)}), headers: const {'Accept': 'application/json', 'Content-Type': 'application/json'}, body: jsonEncode({\${quote(emailField)}: \${identityExpr}, \${quote(usernameField)}: \${identityExpr}, \${quote(passwordField)}: \${passwordExpr}}));");
+              output.add("\${indent}if (\${user}Response.statusCode < 200 || \${user}Response.statusCode >= 300) { throw StateError('Authentication request failed: \${user}Response.statusCode'); }");
+              output.add("\${indent}final Map<String, dynamic> \${user}Json = jsonDecode(\${user}Response.body) as Map<String, dynamic>;");
+              output.add("\${indent}final Map<String, dynamic> \${user}Data = \${userPath.isEmpty ? user + 'Json' : 'Map<String, dynamic>.from(' + user + 'Json[' + quote(userPath) + '] as Map)'};");
+              output.add("\${indent}final String? \${user}Token = \${user}Json[\${quote(tokenField)}]?.toString();");
+              output.add("\${indent}final \${prefs} = await SharedPreferences.getInstance();");
+              output.add("\${indent}final \${secure} = const FlutterSecureStorage();");
+              output.add("\${indent}await \${prefs}.setString('visual_auth_current_user_v1', jsonEncode({'id': \${user}Data[\${quote(idField)}], 'email': \${user}Data[\${quote(emailField)}], 'username': \${user}Data[\${quote(usernameField)}], 'role': \${user}Data[\${quote(roleField)}] ?? 'user', 'isLoggedIn': true}));");
+              output.add("\${indent}if (\${user}Token != null) { await \${secure}.write(key: 'visual_auth_token_v1', value: \${user}Token); }");
+              output.add("\${indent}widget.appState.write('currentUser.isLoggedIn', true); widget.appState.write('currentUser.id', \${user}Data[\${quote(idField)}]); widget.appState.write('currentUser.email', \${user}Data[\${quote(emailField)}]); widget.appState.write('currentUser.role', \${user}Data[\${quote(roleField)}] ?? 'user'); widget.appState.write('currentUser.token', \${user}Token);");
+            } else if (type == 'authSignOut') {
+              output.add("\${indent}final \${prefs} = await SharedPreferences.getInstance(); await \${prefs}.remove('visual_auth_current_user_v1');");
+              output.add("\${indent}const \${secure} = FlutterSecureStorage(); await \${secure}.delete(key: 'visual_auth_token_v1');");
+              output.add("\${indent}widget.appState.write('currentUser.isLoggedIn', false); widget.appState.write('currentUser.id', null); widget.appState.write('currentUser.email', null); widget.appState.write('currentUser.role', null); widget.appState.write('currentUser.token', null);");
+            } else {
+              imports.add("package:sqflite/sqflite.dart");
+              imports.add("package:path/path.dart' as p");
+              output.add("\${indent}final \${db} = await openDatabase(p.join(await getDatabasesPath(), 'visual_auth_users_v1.db'), version: 1, onCreate: (database, version) async { await database.execute('CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL)'); });");
+              if (type == 'authSignUp') {
+                output.add("\${indent}final \${user}Id = DateTime.now().microsecondsSinceEpoch.toString();");
+                output.add("\${indent}await \${db}.insert('users', {'id': \${user}Id, 'email': \${identityExpr}, 'username': \${usernameExpr}, 'password_hash': sha256.convert(utf8.encode(\${passwordExpr})).toString(), 'role': \${quote(role)}});");
+              } else if (type == 'authSignIn') {
+                output.add("\${indent}final \${user}Rows = await \${db}.query('users', where: 'email = ? OR username = ?', whereArgs: [\${identityExpr}, \${identityExpr}], limit: 1);");
+                output.add("\${indent}if (\${user}Rows.isEmpty || \${user}Rows.first['password_hash'] != sha256.convert(utf8.encode(\${passwordExpr})).toString()) { throw const FormatException('Invalid credentials'); }");
+              } else {
+                output.add("\${indent}final \${changed} = await \${db}.update('users', {'password_hash': sha256.convert(utf8.encode(\${passwordExpr})).toString()}, where: 'email = ? OR username = ?', whereArgs: [\${identityExpr}, \${identityExpr}]);");
+                output.add("\${indent}if (\${changed} == 0) { throw const FormatException('User not found'); }");
+              }
+              if (type != 'authResetPassword') {
+                output.add("\${indent}final \${user}Map = \${type == 'authSignUp' ? \"{'id': \${user}Id, 'email': \${identityExpr}, 'username': \${usernameExpr}, 'role': \${quote(role)}}\" : 'Map<String, dynamic>.from(' + user + 'Rows.first)'};");
+                output.add("\${indent}final \${prefs} = await SharedPreferences.getInstance(); await \${prefs}.setString('visual_auth_current_user_v1', jsonEncode({'id': \${user}Map['id'], 'email': \${user}Map['email'], 'username': \${user}Map['username'], 'role': \${user}Map['role'], 'isLoggedIn': true}));");
+                output.add("\${indent}for (final entry in <String, Object?>{'isLoggedIn': true, 'id': \${user}Map['id'], 'email': \${user}Map['email'], 'role': \${user}Map['role'], 'token': null}.entries) { widget.appState.write('currentUser.' + entry.key, entry.value); }");
+              }
+            }
+            break;
+          }
+
           case 'await': {
             final expression = inputs['expression']?.toString().trim() ?? '';
             if (expression.isEmpty) {
