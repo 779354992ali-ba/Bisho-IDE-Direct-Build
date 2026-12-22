@@ -454,7 +454,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         }catch(_){events[entry.key]=entry.value;}
       }else{events[entry.key]=entry.value;}
     }
-    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..assetImage=source.assetImage..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId;
+    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..sharedTextKey=source.sharedTextKey..sharedVisibilityKey=source.sharedVisibilityKey..sharedValueKey=source.sharedValueKey..assetImage=source.assetImage..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId;
   }
   List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())).toList();
   _BuilderSnapshot _captureSnapshot(){
