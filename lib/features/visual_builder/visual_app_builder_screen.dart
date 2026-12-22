@@ -300,6 +300,20 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   bool get _previewIsLoggedIn => _previewSharedState['currentUser.isLoggedIn']==true || _previewAuthEngine?.currentUser!=null;
   String _previewCurrentRole()=>(_previewSharedState['currentUser.role']??_previewAuthEngine?.currentUser?.role??'').toString().trim();
+  void _enforceCurrentPreviewRoute(){
+    final index=pages.indexWhere((page)=>page.id==activePageId);
+    if(index<0)return;
+    final page=pages[index];
+    if(_pageAccessAllowed(page))return;
+    final configured=page.redirectScreenId;
+    var targetIndex=configured==null?-1:pages.indexWhere((item)=>item.id==configured&&item.id!=page.id);
+    if(targetIndex<0||!_pageAccessAllowed(pages[targetIndex]))targetIndex=pages.indexWhere((item)=>item.accessLevel=='public'&&item.id!=page.id);
+    if(targetIndex>=0){
+      unawaited(_openPageAfterAuthRestore(pages[targetIndex].id));
+    }else if(mounted){
+      setState(()=>_previewNotice='انتهت صلاحية الوصول إلى هذه الشاشة، ولا توجد وجهة عامة.');
+    }
+  }
   bool _pageAccessAllowed(_BuilderPage page){
     if(page.accessLevel=='public')return true;
     if(!_previewIsLoggedIn)return false;
@@ -1767,7 +1781,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final routeAccessExpression=accessExpressionFor(page);
       final redirectAccessExpression=accessExpressionFor(redirectPage);
       final redirectDestination="($redirectAccessExpression ? VisualScreen${redirectPage.id}(appState: widget.appState) : VisualScreen${publicFallback.id}(appState: widget.appState))";
-      final routeGuardRunner=page.accessLevel=='public'?'':"WidgetsBinding.instance.addPostFrameCallback((_) async { await widget.appState.restoreAuthSession(); if (!mounted) return; final allowed = $routeAccessExpression; if (!allowed) { Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => $redirectDestination)); } });";
+      final routeGuardRunner=page.accessLevel=='public'?'':'_redirectIfUnauthorized();';
       final routeParamSuffix=routeParams.isEmpty?'':', $routeParams';
       final initializerSuffix=routeInitializers.isEmpty?'':' : $routeInitializers';
       final constPrefix=routeInitializers.isEmpty?'const ':'';
@@ -1779,7 +1793,25 @@ $routeFields
   @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
 }
 class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
-  void _onVisualAppStateChanged() { if (!mounted) return; setState(() {\n$sharedStateSync\n  }); }
+  bool _visualRouteRedirectScheduled = false;
+  void _redirectIfUnauthorized() {
+    if (!mounted || widget.appState.canAccess(accessLevel: '${page.accessLevel}', requiredRole: '${_dEsc(page.requiredRole)}') || _visualRouteRedirectScheduled) return;
+    _visualRouteRedirectScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await widget.appState.restoreAuthSession();
+      if (!mounted) return;
+      if (widget.appState.canAccess(accessLevel: '${page.accessLevel}', requiredRole: '${_dEsc(page.requiredRole)}')) {
+        _visualRouteRedirectScheduled = false;
+        return;
+      }
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => $redirectDestination));
+    });
+  }
+  void _onVisualAppStateChanged() {
+    if (!mounted) return;
+    setState(() {\n$sharedStateSync\n    });
+    _redirectIfUnauthorized();
+  }
   final Map<int, String> _visualText = {};
   final Map<int, String> _visualInputValues = {};
   final Map<int, Color> _visualTextColors = {};
@@ -3609,6 +3641,7 @@ class MainActivity : ComponentActivity() {
           _previewNotice=result.messages.join(' · ');
         }
       });
+      _enforceCurrentPreviewRoute();
       final target=result.navigationTarget;
       if(target!=null&&pages.any((page)=>page.id==target)){
         switch(_previewPendingNavigationMode){
