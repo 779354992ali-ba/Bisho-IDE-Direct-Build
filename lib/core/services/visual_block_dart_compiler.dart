@@ -198,6 +198,20 @@ class VisualBlockDartCompiler {
             output.add('${indent}final $variable = widget.appState.read<Object?>(${quote(key)}, $fallback);');
             break;
           }
+          case 'writeAppState': {
+            final key = inputs['key']?.toString().trim() ?? '';
+            final value = inputs['expression']?.toString().trim() ?? '';
+            if (key.isEmpty) {
+              diagnostics.add('كتلة كتابة الحالة المشتركة تحتاج إلى مفتاح غير فارغ.');
+              break;
+            }
+            if (value.isEmpty) {
+              diagnostics.add('كتلة كتابة الحالة المشتركة تحتاج إلى تعبير قيمة.');
+              break;
+            }
+            output.add('${indent}widget.appState.write(${quote(key)}, ($value));');
+            break;
+          }
           case 'setVariable': {
             final name = identifier(inputs['name'] ?? block['value'], 'value');
             final value = inputs['expression']?.toString() ?? quote(inputs['value']);
