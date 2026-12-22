@@ -752,7 +752,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'heading':
       case 'text': {
         final fallback=n.textVariable??"'$t'";
-        final style="TextStyle(fontSize: $sz, fontWeight: ${n.kind=='heading'?'FontWeight.w800':'FontWeight.normal'}, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])";
+        final style="TextStyle(fontSize: $sz, fontWeight: ${n.kind=='heading'?'FontWeight.w800':'FontWeight.normal'}, color: _visualTextColors[${n.id}] ?? Color($c), ${n.kind=='text'?'height: 1.6,':''}fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])";
         final key=n.sharedTextKey;
         final label=key==null||key.trim().isEmpty ? "Text(_visualText[${n.id}] ?? $fallback, style: $style)" : "ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: $style))";
         return "      Padding(padding: EdgeInsets.all($p), child: $label),";
