@@ -129,7 +129,7 @@ class _VisualSharedTextFieldState extends State<VisualSharedTextField> {
     final oldOffset = _controller.selection.baseOffset;
     final nextOffset = oldOffset < 0
         ? nextText.length
-        : oldOffset.clamp(0, nextText.length);
+        : oldOffset.clamp(0, nextText.length).toInt();
     _controller.value = TextEditingValue(
       text: nextText,
       selection: TextSelection.collapsed(offset: nextOffset),
