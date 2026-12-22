@@ -886,7 +886,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final endpointId=input['endpointId']?.toString()??'';
       VisualApiEndpoint? endpoint;
       for(final candidate in _apiEndpoints){if(candidate.id==endpointId){endpoint=candidate;break;}}
-      if(endpoint==null)throw StateError('REST Endpoint not found: '+endpointId);
+      final selectedEndpoint=endpoint;
+      if(selectedEndpoint==null)throw StateError('REST Endpoint not found: '+endpointId);
       final loadingKey=input['loadingStateKey']?.toString()??'isLoading';
       final responseKey=input['responseStateKey']?.toString()??'apiResponse';
       final errorKey=input['errorStateKey']?.toString()??'apiError';
@@ -896,7 +897,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       if(mounted)setState(()=>_previewNotice='جار تنفيذ '+endpoint.name+'...');
       final client=VisualApiClient();
       try{
-        final response=await client.send(endpoint,variables:variables,state:_previewSharedState);
+        final response=await client.send(selectedEndpoint,variables:variables,state:_previewSharedState);
         _lastRealApiResponse=response;
         _previewSharedState[loadingKey]=false;
         _previewSharedState[responseKey]=response.data;
@@ -909,8 +910,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         if(response.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(response.data as Map));
         if(response.data is List)_previewDataContext[responseKey]=response.data;
         if(mounted)setState(()=>_previewNotice=response.isSuccess
-          ?'نجح '+endpoint.name+' · '+response.statusCode.toString()+' · '+response.durationMs.toString()+' ms'
-          :'فشل '+endpoint.name+' · '+response.statusCode.toString()+' · '+(response.errorMessage??''));
+          ?'نجح '+selectedEndpoint.name+' · '+response.statusCode.toString()+' · '+response.durationMs.toString()+' ms'
+          :'فشل '+selectedEndpoint.name+' · '+response.statusCode.toString()+' · '+(response.errorMessage??''));
         return response.data;
       } finally {
         _previewSharedState[loadingKey]=false;
