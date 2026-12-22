@@ -283,7 +283,82 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   void _syncActivePage(){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}}
   void _sanitizePageLinks(){final ids=pages.map((page)=>page.id).toSet();for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId!=null&&!ids.contains(node.actionTargetPageId))node.actionTargetPageId=null;}}}
   List<_BuilderPage> _exportPages(){_syncActivePage();_sanitizePageLinks();return pages;}
-  void _openPage(int id){if(id==activePageId)return;_sourceSyncPending=true;_syncActivePage();final i=pages.indexWhere((p)=>p.id==id);if(i<0)return;final p=pages[i];setState((){activePageId=id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
+  bool get _previewIsLoggedIn => _previewSharedState['currentUser.isLoggedIn']==true || _previewAuthEngine?.currentUser!=null;
+  String _previewCurrentRole()=>(_previewSharedState['currentUser.role']??_previewAuthEngine?.currentUser?.role??'').toString().trim();
+  bool _pageAccessAllowed(_BuilderPage page){
+    if(page.accessLevel=='public')return true;
+    if(!_previewIsLoggedIn)return false;
+    if(page.accessLevel=='authenticated')return true;
+    return page.requiredRole.trim().isNotEmpty&&_previewCurrentRole()==page.requiredRole.trim();
+  }
+  bool _nodeAccessAllowed(_Node node){
+    if(!_livePreviewMode)return true;
+    final loggedIn=_previewIsLoggedIn;
+    if(node.authVisibility=='loggedIn'&&!loggedIn)return false;
+    if(node.authVisibility=='guests'&&loggedIn)return false;
+    final roles=node.allowedRoles.split(',').map((value)=>value.trim()).where((value)=>value.isNotEmpty).toSet();
+    return roles.isEmpty||roles.contains(_previewCurrentRole());
+  }
+  void _openPage(int id){
+    if(id==activePageId)return;
+    _sourceSyncPending=true;
+    _syncActivePage();
+    var targetIndex=pages.indexWhere((page)=>page.id==id);
+    if(targetIndex<0)return;
+    var target=pages[targetIndex];
+    if(_livePreviewMode&&!_pageAccessAllowed(target)){
+      final redirectId=target.redirectScreenId;
+      final redirectIndex=redirectId==null?-1:pages.indexWhere((page)=>page.id==redirectId);
+      if(redirectIndex<0||redirectId==target.id||!_pageAccessAllowed(pages[redirectIndex])){
+        setState(()=>_previewNotice='ليس لديك صلاحية لفتح شاشة ${target.title}.');
+        return;
+      }
+      targetIndex=redirectIndex;
+      target=pages[targetIndex];
+      _previewNotice='تم رفض الوصول وإعادة التوجيه إلى ${target.title}.';
+    }
+    setState((){
+      activePageId=target.id;
+      screenTitle=target.title;
+      nodes..clear()..addAll(target.nodes.map((node)=>node.copy()));
+      selectedId=nodes.isEmpty?null:nodes.first.id;
+      selectedIds.clear();
+    });
+  }
+  Future<void> _editActivePageAccess() async {
+    _syncActivePage();
+    final page=pages.firstWhere((item)=>item.id==activePageId);
+    final level=await _requestText(title:'حماية الشاشة · ${page.title}',initialValue:page.accessLevel,label:'public أو authenticated أو role',hint:'public = الجميع، authenticated = المسجلون، role = دور محدد',confirmLabel:'التالي');
+    if(!mounted||level==null)return;
+    final normalized=level.trim().toLowerCase();
+    if(!const {'public','authenticated','role'}.contains(normalized)){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اختر public أو authenticated أو role.')));
+      return;
+    }
+    var role=page.requiredRole;
+    if(normalized=='role'){
+      final value=await _requestText(title:'الدور المطلوب',initialValue:role.isEmpty?'admin':role,label:'Role مثل admin أو moderator',confirmLabel:'التالي');
+      if(!mounted||value==null)return;
+      role=value.trim();
+      if(role.isEmpty)return;
+    }
+    final redirectOptions=pages.map((item)=>'${item.id}: ${item.title}').join(' · ');
+    final redirectRaw=await _requestText(title:'شاشة إعادة التوجيه',initialValue:page.redirectScreenId?.toString()??'0',label:'معرّف الشاشة (0 لتعطيل التوجيه)',hint:redirectOptions,confirmLabel:'حفظ الحماية');
+    if(!mounted||redirectRaw==null)return;
+    final redirectId=int.tryParse(redirectRaw.trim())??-1;
+    if(redirectId!=0&&!pages.any((item)=>item.id==redirectId)){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('معرّف شاشة إعادة التوجيه غير موجود.')));
+      return;
+    }
+    _snapshot();
+    setState((){
+      page.accessLevel=normalized;
+      page.requiredRole=normalized=='role'?role:'';
+      page.redirectScreenId=redirectId==0?null:redirectId;
+    });
+    _syncActivePage();
+    _emitGeneratedCode();
+  }
   Future<String?> _requestText({
     required String title,
     required String initialValue,
@@ -3758,6 +3833,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       SizedBox(width:84,child:Text(_livePreviewMode?'وضع التشغيل':'المعاينة الفورية',key:const ValueKey('visual_builder_canvas_title'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_livePreviewMode?const Color(0xFF10B981):Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
       IconButton(key:const ValueKey('visual_builder_live_preview_toggle'),tooltip:_livePreviewMode?'إيقاف المعاينة':'تشغيل المعاينة الحية',onPressed:()=>setState(()=>_livePreviewMode=!_livePreviewMode),icon:Icon(_livePreviewMode?Icons.edit_outlined:Icons.play_circle_fill,color:_livePreviewMode?const Color(0xFF10B981):cyan,size:18)),
       PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
+      IconButton(key:const ValueKey('visual_builder_screen_access'),tooltip:'حماية الشاشة والصلاحيات',onPressed:_editActivePageAccess,icon:const Icon(Icons.admin_panel_settings_outlined,color:cyan,size:17)),
       if(showSavedComponentActions)IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan,size:17)),
       if(!widget.embedded&&showSavedComponentActions)IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan,size:17)),
       IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan,size:17)),
@@ -3837,6 +3913,28 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     if(selectedIds.length>1)Padding(padding:const EdgeInsets.only(bottom:6),child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',key:const ValueKey('visual_builder_group_selection_status'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9))),
     if(n==null)const Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11)))
     else ListView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),children:[_groupTools(),Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);_syncActivePage();},onEditingComplete:(){_editingNodeId=null;_syncActivePage();},onFieldSubmitted:(_){_editingNodeId=null;_syncActivePage();}),Row(children:[Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.textVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('ربط النص بمتغير'),items:[const DropdownMenuItem<String?>(value:null,child:Text('نص ثابت')),for(final variable in variables.where((item)=>item.type=='String'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.textVariable=value);})),const SizedBox(width:8),Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.visibilityVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('الظهور'),items:[const DropdownMenuItem<String?>(value:null,child:Text('ظاهر دائماً')),for(final variable in variables.where((item)=>item.type=='bool'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.visibilityVariable=value);} ))]),const SizedBox(height:8),
+       const Divider(color:Colors.white12,height:18),
+       const Text('الصلاحيات والرؤية',style:TextStyle(color:cyan,fontSize:11,fontWeight:FontWeight.w800)),
+       DropdownButtonFormField<String>(
+         key:ValueKey('visual_builder_widget_auth_visibility_${n.id}'),
+         value:n.authVisibility,
+         dropdownColor:panel,
+         decoration:const InputDecoration(labelText:'من يمكنه رؤية العنصر؟'),
+         items:const [
+           DropdownMenuItem(value:'all',child:Text('الجميع')),
+           DropdownMenuItem(value:'loggedIn',child:Text('المستخدمون المسجلون فقط')),
+           DropdownMenuItem(value:'guests',child:Text('الزوار فقط')),
+         ],
+         onChanged:(value){if(value==null)return;_snapshot();setState(()=>n.authVisibility=value);_syncActivePage();},
+       ),
+       TextFormField(
+         key:ValueKey('visual_builder_widget_allowed_roles_${n.id}'),
+         initialValue:n.allowedRoles,
+         style:const TextStyle(color:Colors.white,fontSize:11),
+         decoration:const InputDecoration(labelText:'الأدوار المسموح لها (افصل بفاصلة)',hintText:'admin, moderator · فارغ للجميع'),
+         onChanged:(value){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}n.allowedRoles=value;_syncActivePage();},
+         onEditingComplete:()=>_syncActivePage(),
+       ),
        if(const {'heading','text','button','card','image'}.contains(n.kind))TextFormField(key:ValueKey('node_'+n.id.toString()+'_shared_text_key'),initialValue:n.sharedTextKey??'',style:const TextStyle(color:Colors.white,fontSize:11),decoration:const InputDecoration(labelText:'مفتاح النص من الحالة المشتركة',hintText:'مثلاً cartTitle',isDense:true),onTap:()=>_snapshot(),onChanged:(value){n.sharedTextKey=value.trim().isEmpty?null:value.trim();_syncActivePage();}),
        TextFormField(key:ValueKey('node_'+n.id.toString()+'_shared_visibility_key'),initialValue:n.sharedVisibilityKey??'',style:const TextStyle(color:Colors.white,fontSize:11),decoration:const InputDecoration(labelText:'مفتاح الظهور من الحالة المشتركة',hintText:'مثلاً isVisible',isDense:true),onTap:()=>_snapshot(),onChanged:(value){n.sharedVisibilityKey=value.trim().isEmpty?null:value.trim();_syncActivePage();}),
        if(const {'checkbox','switch','input'}.contains(n.kind))TextFormField(key:ValueKey('node_'+n.id.toString()+'_shared_value_key'),initialValue:n.sharedValueKey??'',style:const TextStyle(color:Colors.white,fontSize:11),decoration:const InputDecoration(labelText:'مفتاح القيمة المشتركة',hintText:'مثلاً isLoggedIn',isDense:true),onTap:()=>_snapshot(),onChanged:(value){n.sharedValueKey=value.trim().isEmpty?null:value.trim();_syncActivePage();}),
