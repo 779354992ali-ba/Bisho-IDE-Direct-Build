@@ -1141,8 +1141,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         return "      Padding(padding: $margin, child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),";
       }).join('\n');
       final title=_dEsc(page.title);
-      final routeFields=page.routeParameters.map((p)=>'  final ${p['type']} ${p['name']};').join('\\n');
-      final routeParams=page.routeParameters.map((p)=>'${p['type']!.endsWith('?')?p['type']:'${p['type']}?'} ${p['name']}').join(', ');
+      final routeFields=page.routeParameters.map((p)=>'  final ${p['type']} ${p['name']};').join('\n');
+      final routeParams=page.routeParameters.map((p){
+        final type=p['type']!;
+        final parameterType=type.endsWith('?')?type:'$type?';
+        return '$parameterType ${p['name']}';
+      }).join(', ');
       final routeInitializers=page.routeParameters.map((p){
         final name=p['name']!;final type=p['type']!;final base=type.replaceAll('?','');final raw=p['default']??'';
         final fallback=type.endsWith('?')&&raw.isEmpty?'null':base=='String'?"'${_dEsc(raw)}'":base=='int'?' ${int.tryParse(raw)??0}':base=='double'?' ${double.tryParse(raw)??0.0}':base=='bool'?' ${raw.toLowerCase()=='true'}':'null';
@@ -4047,7 +4051,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(page.id),child:Text(page.title))).toList(),
         ));
         if(!mounted||targetPageId==null)return;
-        final rawArgs=await _requestText(title:'وسائط الشاشة',initialValue:'{}',label:'كائن JSON اختياري مثل {"productId":12}',confirmLabel:'إضافة');
+        final rawArgs=await _requestText(title:'وسائط الشاشة',initialValue:'{}',label:'وسائط JSON: قيم ثابتة أو $state أو $expression',hint:r'{"productId":{"$state":"productId"}} أو {"total":{"$expression":"cartCount + 1"}}',confirmLabel:'إضافة');
         if(!mounted||rawArgs==null)return;
         Map<String,dynamic> routeArgs;
         try{
@@ -4479,7 +4483,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         }else{
           final pageId=await showDialog<int>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('انتقال إلى شاشة'),children:pages.map((page)=>SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(page.id),child:Text(page.title))).toList()));
           if(!mounted||pageId==null)return;
-          final rawArgs=await _requestText(title:'وسائط الشاشة',initialValue:jsonEncode(inputs['arguments']??<String,dynamic>{}),label:'كائن JSON اختياري',confirmLabel:'حفظ');
+          final rawArgs=await _requestText(title:'وسائط الشاشة',initialValue:jsonEncode(inputs['arguments']??<String,dynamic>{}),label:'وسائط JSON: ثابتة أو $state أو $expression',hint:r'{"productId":{"$state":"productId"}} أو {"total":{"$expression":"cartCount + 1"}}',confirmLabel:'حفظ');
           if(!mounted||rawArgs==null)return;
           try{
             final decoded=jsonDecode(rawArgs.trim().isEmpty?'{}':rawArgs);
