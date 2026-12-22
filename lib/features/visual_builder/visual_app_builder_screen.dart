@@ -1732,7 +1732,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final databaseSource=hasDatabase?const VisualDatabaseFlutterGenerator().generate(_databaseSchema):'';
     final databaseImports=hasDatabase?"import 'package:sqflite/sqflite.dart';\nimport 'package:path/path.dart';":'';
     final extraImports=[
-      if(blockImports.contains('package:image_picker/image_picker.dart'))"import 'dart:io';",
+      "import 'dart:io';",
       blockImports.map((value)=>"import '$value';").join('\n'),
       databaseImports,
     ].where((value)=>value.isNotEmpty).join('\n');
