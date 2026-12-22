@@ -9,15 +9,18 @@ class VisualApiEndpoint {
     required this.url,
     this.headersJson = '{}',
     this.bodyJson = '',
+    this.contentType = 'json',
+    this.multipartJson = '{"fields":{},"files":{}}',
     this.timeoutSeconds = 20,
   });
 
-  final String id, name, method, url, headersJson, bodyJson;
+  final String id, name, method, url, headersJson, bodyJson, contentType, multipartJson;
   final int timeoutSeconds;
 
   Map<String, Object?> toJson() => {
     'id': id, 'name': name, 'method': method, 'url': url,
     'headersJson': headersJson, 'bodyJson': bodyJson,
+    'contentType': contentType, 'multipartJson': multipartJson,
     'timeoutSeconds': timeoutSeconds,
   };
 
@@ -28,6 +31,8 @@ class VisualApiEndpoint {
     url: json['url']?.toString() ?? '',
     headersJson: json['headersJson']?.toString() ?? '{}',
     bodyJson: json['bodyJson']?.toString() ?? '',
+    contentType: json['contentType']?.toString() == 'multipart' ? 'multipart' : 'json',
+    multipartJson: json['multipartJson']?.toString() ?? '{"fields":{},"files":{}}',
     timeoutSeconds: ((json['timeoutSeconds'] as num?)?.toInt() ?? 20).clamp(1, 120).toInt(),
   );
 
@@ -42,7 +47,13 @@ class VisualApiEndpoint {
     }
     final headers = jsonDecode(headersJson);
     if (headers is! Map) throw const FormatException('Headers must be a JSON object.');
-    if (bodyJson.trim().isNotEmpty) {
+    if (contentType == 'multipart') {
+      final config = jsonDecode(multipartJson);
+      if (config is! Map || (config['fields'] != null && config['fields'] is! Map) ||
+          (config['files'] != null && config['files'] is! Map)) {
+        throw const FormatException('Multipart config must contain fields/files JSON objects.');
+      }
+    } else if (bodyJson.trim().isNotEmpty) {
       final body = jsonDecode(bodyJson);
       if (body is! Map && body is! List) throw const FormatException('Request body must be a JSON object or array.');
     }
@@ -95,11 +106,46 @@ class VisualApiClient {
     final headers = <String, String>{
       for (final entry in rawHeaders.entries) entry.key.toString(): entry.value.toString(),
     };
-    final request = http.Request(endpoint.method.toUpperCase(), uri)..headers.addAll(headers);
-    if (endpoint.bodyJson.trim().isNotEmpty && !{'GET', 'DELETE'}.contains(endpoint.method.toUpperCase())) {
-      final decoded = jsonDecode(interpolate(endpoint.bodyJson));
-      request.body = jsonEncode(decoded);
-      request.headers.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');
+    http.BaseRequest request;
+    if (endpoint.contentType == 'multipart') {
+      final multipart = http.MultipartRequest(endpoint.method.toUpperCase(), uri);
+      multipart.headers.addAll(headers);
+      // MultipartRequest must own the boundary-bearing Content-Type header.
+      multipart.headers.removeWhere((key, _) => key.toLowerCase() == 'content-type');
+      final config = jsonDecode(interpolate(endpoint.multipartJson)) as Map;
+      final fields = config['fields'];
+      if (fields is Map) {
+        for (final entry in fields.entries) {
+          multipart.fields[entry.key.toString()] = entry.value?.toString() ?? '';
+        }
+      }
+      final files = config['files'];
+      if (files is Map) {
+        for (final entry in files.entries) {
+          final rawPath = entry.value?.toString().trim() ?? '';
+          if (rawPath.isEmpty) {
+            throw FormatException('Multipart file path is missing for field ${entry.key}.');
+          }
+          multipart.files.add(await http.MultipartFile.fromPath(
+            entry.key.toString(),
+            rawPath,
+          ));
+        }
+      }
+      request = multipart;
+    } else {
+      final standard = http.Request(endpoint.method.toUpperCase(), uri)
+        ..headers.addAll(headers);
+      if (endpoint.bodyJson.trim().isNotEmpty &&
+          !{'GET', 'DELETE'}.contains(endpoint.method.toUpperCase())) {
+        final decoded = jsonDecode(interpolate(endpoint.bodyJson));
+        standard.body = jsonEncode(decoded);
+        standard.headers.putIfAbsent(
+          'Content-Type',
+          () => 'application/json; charset=utf-8',
+        );
+      }
+      request = standard;
     }
     final watch = Stopwatch()..start();
     try {
