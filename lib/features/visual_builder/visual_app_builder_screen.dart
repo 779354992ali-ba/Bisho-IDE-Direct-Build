@@ -2884,6 +2884,26 @@ class MainActivity : ComponentActivity() {
 
   List<Map<String,dynamic>> _asPreviewBlockList(Object? raw)=>raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():<Map<String,dynamic>>[];
 
+  void _seedPreviewRouteFallbacks(List<Map<String,dynamic>> blocks,Map<String,Object?> initial){
+    for(final block in blocks){
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      final key=inputs['key']?.toString().trim()??'';
+      if(type=='readAppState'&&key.isNotEmpty){
+        final name='__bisho_shared_$key';
+        if(!initial.containsKey(name))initial[name]=_evaluatePreviewExpression(inputs['fallback']?.toString()??'null',initial);
+      }else if(type=='readRouteArgument'&&key.isNotEmpty){
+        final name='__bisho_route_$key';
+        if(!initial.containsKey(name))initial[name]=_evaluatePreviewExpression(inputs['fallback']?.toString()??'null',initial);
+      }
+      for(final branch in ['children','elseChildren','successChildren','errorChildren','catchChildren','loadingBlocks','successBlocks','errorBlocks','catchBlocks']){
+        if(block[branch] is List)_seedPreviewRouteFallbacks(_asPreviewBlockList(block[branch]),initial);
+      }
+      if(inputs['elseBlocks'] is List)_seedPreviewRouteFallbacks(_asPreviewBlockList(inputs['elseBlocks']),initial);
+      if(block['next'] is Map)_seedPreviewRouteFallbacks([Map<String,dynamic>.from(block['next'] as Map)],initial);
+    }
+  }
+
   Future<void> _runLiveEvent(_Node node) async {
     if(!_livePreviewMode)return;
     try{
@@ -2895,6 +2915,7 @@ class MainActivity : ComponentActivity() {
       for(final entry in _previewRouteArguments.entries){
         initial['__bisho_route_${entry.key}']=entry.value;
       }
+      _seedPreviewRouteFallbacks(_visualBlocks(node,'onPressed'),initial);
       _previewPendingNavigationMode=null;
       final endpoints=<String,VisualMockEndpoint>{for(final endpoint in _mockEndpoints)endpoint.id:endpoint};
       final execution=await VisualMockApiAstExecutor().execute(
@@ -2942,9 +2963,9 @@ class MainActivity : ComponentActivity() {
           if(!entry.key.startsWith('__bisho_')&&entry.key!='__bisho_route_arguments')entry.key:entry.value,
       };
       setState((){
-        _previewVariables..clear()..addAll(cleanVariables);
+        _previewVariables..clear()..addAll(cleanVariables)..addAll(nextRouteArguments);
         _previewSharedState.addAll(sharedUpdates);
-        _previewDataContext..addAll(cleanVariables)..addAll(sharedUpdates);
+        _previewDataContext..addAll(cleanVariables)..addAll(sharedUpdates)..addAll(nextRouteArguments);
         if(rawRouteArguments is Map)_previewRouteArguments..clear()..addAll(nextRouteArguments);
         _previewTextOverrides.addAll(result.textUpdates);
         _previewColorOverrides.addAll(result.colorUpdates);
