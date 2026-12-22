@@ -323,8 +323,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     var target=pages[targetIndex];
     if(_livePreviewMode&&!_pageAccessAllowed(target)){
       final redirectId=target.redirectScreenId;
-      final redirectIndex=redirectId==null?-1:pages.indexWhere((page)=>page.id==redirectId);
+      var redirectIndex=redirectId==null?-1:pages.indexWhere((page)=>page.id==redirectId);
       if(redirectIndex<0||redirectId==target.id||!_pageAccessAllowed(pages[redirectIndex])){
+        redirectIndex=pages.indexWhere((page)=>page.accessLevel=='public'&&page.id!=target.id);
+      }
+      if(redirectIndex<0){
         setState(()=>_previewNotice='ليس لديك صلاحية لفتح شاشة ${target.title}.');
         return;
       }
@@ -928,6 +931,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _previewAuthEngine=engine;
     final session=engine.currentUser?.toJson()??<String,Object?>{'isLoggedIn':false,'id':null,'email':null,'role':null,'token':null,'username':null};
     for(final entry in session.entries){final key='currentUser.'+entry.key;_previewSharedState[key]=entry.value;_previewDataContext[key]=entry.value;}
+    if(mounted)setState((){});
     return engine;
   }
 
