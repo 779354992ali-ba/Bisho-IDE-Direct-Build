@@ -138,7 +138,7 @@ class VisualPreviewRuntime {
           final variable=inputs['variable']?.toString()??'';
           final stateKey=inputs['stateKey']?.toString()??'';
           if(variable.isNotEmpty)_variables[variable]=extracted;
-          if(stateKey.isNotEmpty)_variables[stateKey]=extracted;
+          if(stateKey.isNotEmpty){_variables[stateKey]=extracted;_variables['__bisho_shared_'+stateKey]=extracted;}
           break;
 
         case 'ifElse':
@@ -203,7 +203,7 @@ class VisualPreviewRuntime {
           final variable=inputs['variable']?.toString()??'';
           final stateKey=inputs['stateKey']?.toString()??'';
           if(variable.isNotEmpty)_variables[variable]=extracted;
-          if(stateKey.isNotEmpty)_variables[stateKey]=extracted;
+          if(stateKey.isNotEmpty){_variables[stateKey]=extracted;_variables['__bisho_shared_'+stateKey]=extracted;}
           break;
         case 'ifElse':
           if(_condition(inputs['condition']??inputs['expression']??block['value'])){await _visitAsync(_list(block['children']),depth+1,onExternalOperation);}
@@ -355,7 +355,7 @@ class _PreviewContinue implements Exception {}
           final variable=inputs['variable']?.toString()??'';
           final stateKey=inputs['stateKey']?.toString()??'';
           if(variable.isNotEmpty)_variables[variable]=extracted;
-          if(stateKey.isNotEmpty)_variables[stateKey]=extracted;
+          if(stateKey.isNotEmpty){_variables[stateKey]=extracted;_variables['__bisho_shared_'+stateKey]=extracted;}
           break;
         case 'ifElse':
           if(_condition(inputs['condition']??inputs['expression']??block['value'])){_visit(_list(block['children']),depth+1);}
@@ -419,7 +419,7 @@ class _PreviewContinue implements Exception {}
           final variable=inputs['variable']?.toString()??'';
           final stateKey=inputs['stateKey']?.toString()??'';
           if(variable.isNotEmpty)_variables[variable]=extracted;
-          if(stateKey.isNotEmpty)_variables[stateKey]=extracted;
+          if(stateKey.isNotEmpty){_variables[stateKey]=extracted;_variables['__bisho_shared_'+stateKey]=extracted;}
           break;
         case 'ifElse':
           if(_condition(inputs['condition']??inputs['expression']??block['value'])){await _visitAsync(_list(block['children']),depth+1,onExternalOperation);}
