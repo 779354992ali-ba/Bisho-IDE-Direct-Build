@@ -102,11 +102,13 @@ class _VisualVariable {
 }
 
 class _BuilderPage {
-  _BuilderPage(this.id,this.title,this.nodes);
+  _BuilderPage(this.id,this.title,this.nodes,{List<Map<String,String>>? routeParameters})
+      : routeParameters=routeParameters??<Map<String,String>>[];
   final int id;
   String title;
   List<_Node> nodes;
-  Map<String,dynamic> toJson()=>{'id':id,'title':title,'nodes':nodes.map((n)=>n.toJson()).toList()};
+  List<Map<String,String>> routeParameters;
+  Map<String,dynamic> toJson()=>{'id':id,'title':title,'nodes':nodes.map((n)=>n.toJson()).toList(),'routeParameters':routeParameters};
 }
 
 class _BuilderSnapshot {
@@ -355,6 +357,29 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
 
   Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_snapshot();_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
+  Future<void> _editActivePageRouteParameters() async {
+    _syncActivePage();
+    final page=pages.firstWhere((item)=>item.id==activePageId);
+    final current=jsonEncode(page.routeParameters);
+    final raw=await _requestText(title:'معاملات الشاشة المستقبِلة',initialValue:current=='[]'?'[{"name":"productId","type":"int","default":"0"}]':current,label:'JSON: name, type (String/int/double/bool/Object?) و default',hint:'مثال: [{"name":"productId","type":"int","default":"0"}]',confirmLabel:'حفظ المعاملات');
+    if(!mounted||raw==null)return;
+    try{
+      final decoded=jsonDecode(raw.trim().isEmpty?'[]':raw);
+      if(decoded is! List)throw const FormatException('يجب إدخال قائمة معاملات.');
+      final parameters=<Map<String,String>>[];final names=<String>{};
+      for(final item in decoded){
+        if(item is! Map)throw const FormatException('كل معامل يجب أن يكون كائناً.');
+        final name=item['name']?.toString().trim()??'';final type=item['type']?.toString().trim()??'String';final value=item['default']?.toString()??'';
+        if(!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(name)||!names.add(name)||const {'appState','routeArgs','key','runtimeType'}.contains(name))throw const FormatException('اسم المعامل غير صالح أو مكرر أو محجوز.');
+        if(!const {'String','String?','int','int?','double','double?','bool','bool?','Object?'}.contains(type))throw FormatException('نوع غير مدعوم للمعامل $name.');
+        if(type.startsWith('int')&&value.isNotEmpty&&int.tryParse(value)==null)throw FormatException('القيمة الافتراضية لـ $name يجب أن تكون int.');
+        if(type.startsWith('double')&&value.isNotEmpty&&double.tryParse(value)==null)throw FormatException('القيمة الافتراضية لـ $name يجب أن تكون double.');
+        if(type.startsWith('bool')&&value.isNotEmpty&&!const {'true','false'}.contains(value.toLowerCase()))throw FormatException('القيمة الافتراضية لـ $name يجب أن تكون true أو false.');
+        parameters.add({'name':name,'type':type,'default':value});
+      }
+      _snapshot();setState(()=>page.routeParameters=parameters);_syncActivePage();_emitGeneratedCode();
+    }catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر حفظ معاملات الشاشة: $error')));}
+  }
   void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_snapshot();_syncActivePage();final removedId=activePageId;final i=pages.indexWhere((p)=>p.id==removedId);for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId==removedId)node.actionTargetPageId=null;}}setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1).toInt()];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
   _Node _addModel(String kind,String text,{int color=0xFF1F2937,double size=16})=>_Node(nextId++,kind,text,color:color,size:size);
   Iterable<_Node> _walkNodes(Iterable<_Node> source) sync* {
@@ -457,7 +482,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
     return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..sharedTextKey=source.sharedTextKey..sharedVisibilityKey=source.sharedVisibilityKey..sharedValueKey=source.sharedValueKey..assetImage=source.assetImage..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId;
   }
-  List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())).toList();
+  List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),routeParameters:page.routeParameters.map((item)=>Map<String,String>.from(item)).toList())).toList();
   _BuilderSnapshot _captureSnapshot(){
     _syncActivePage();
     return _BuilderSnapshot(
@@ -480,7 +505,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _sourceSyncPending=true;
     setState((){
     _propertyFieldRevision++;
-    pages..clear()..addAll(snapshot.pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList())));
+    pages..clear()..addAll(snapshot.pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),routeParameters:page.routeParameters.map((item)=>Map<String,String>.from(item)).toList())));
     activePageId=snapshot.activePageId;
     nextPageId=snapshot.nextPageId;
     nextId=snapshot.nextId;
@@ -1116,10 +1141,22 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         return "      Padding(padding: $margin, child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),";
       }).join('\n');
       final title=_dEsc(page.title);
+      final routeFields=page.routeParameters.map((p)=>'  final ${p['type']} ${p['name']};').join('\\n');
+      final routeParams=page.routeParameters.map((p)=>'${p['type']!.endsWith('?')?p['type']:'${p['type']}?'} ${p['name']}').join(', ');
+      final routeInitializers=page.routeParameters.map((p){
+        final name=p['name']!;final type=p['type']!;final base=type.replaceAll('?','');final raw=p['default']??'';
+        final fallback=type.endsWith('?')&&raw.isEmpty?'null':base=='String'?"'${_dEsc(raw)}'":base=='int'?' ${int.tryParse(raw)??0}':base=='double'?' ${double.tryParse(raw)??0.0}':base=='bool'?' ${raw.toLowerCase()=='true'}':'null';
+        final fromRoute=base=='int'?"(routeArgs['$name'] is num ? (routeArgs['$name'] as num).toInt() : $fallback)":base=='double'?"(routeArgs['$name'] is num ? (routeArgs['$name'] as num).toDouble() : $fallback)":base=='bool'?"(routeArgs['$name'] is bool ? routeArgs['$name'] as bool : $fallback)":base=='String'?"(routeArgs['$name'] is String ? routeArgs['$name'] as String : $fallback)":"(routeArgs['$name'] ?? $fallback)";
+        return "$name = $name ?? $fromRoute";
+      }).join(', ');
+      final routeParamSuffix=routeParams.isEmpty?'':', $routeParams';
+      final initializerSuffix=routeInitializers.isEmpty?'':' : $routeInitializers';
+      final constPrefix=routeInitializers.isEmpty?'const ':'';
       return '''class VisualScreen${page.id} extends StatefulWidget {
-  const VisualScreen${page.id}({super.key, required this.appState, this.routeArgs = const <String, Object?>{}});
+  ${constPrefix}VisualScreen${page.id}({super.key, required this.appState, this.routeArgs = const <String, Object?>{}$routeParamSuffix})$initializerSuffix;
   final VisualAppState appState;
   final Map<String, Object?> routeArgs;
+$routeFields;
   @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
 }
 class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
@@ -3120,6 +3157,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if(!widget.embedded&&showSavedComponentActions)IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan,size:17)),
       IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan,size:17)),
       IconButton(key:const ValueKey('visual_builder_create_page'),tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
+      IconButton(key:const ValueKey('visual_builder_route_parameters'),tooltip:'تعريف معاملات الشاشة المستقبِلة',onPressed:_editActivePageRouteParameters,icon:const Icon(Icons.input_rounded,color:cyan,size:17)),
       PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
         PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),
         PopupMenuItem(value:'login',child:Text('تسجيل الدخول')),
@@ -3453,7 +3491,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'ast':ast.toJson(),
       // Keep legacy fields for older installed app versions.
       'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
-      'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList()}).toList(),
+      'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList(),'routeParameters':p.routeParameters}).toList(),
       'nodes':nodes.map((n)=>n.toJson()).toList(),
       'variables':variables.map((item)=>item.toJson()).toList(),
     }));
@@ -3482,16 +3520,18 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         if (astIssues.isNotEmpty) {
           throw FormatException('Invalid visual AST: ${astIssues.first}');
         }
-        savedPages = ast.screens.map((page) => _BuilderPage(
-          int.tryParse(page.id) ?? 0,
-          page.name,
-          page.nodes.map((node) => _Node.fromJson(_fromAstNode(node))).toList(),
-        )).toList();
+        final savedParameterPages=(data['pages'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+        savedPages = ast.screens.map((page) {
+          final pageId=int.tryParse(page.id)??0;
+          final legacy=savedParameterPages.firstWhere((item)=>(item['id'] as num?)?.toInt()==pageId,orElse:()=> <String,dynamic>{});
+          final parameters=(legacy['routeParameters'] as List?)?.whereType<Map>().map((item)=>Map<String,String>.from(item.map((key,value)=>MapEntry(key.toString(),value.toString())))).toList()??<Map<String,String>>[];
+          return _BuilderPage(pageId,page.name,page.nodes.map((node)=>_Node.fromJson(_fromAstNode(node))).toList(),routeParameters:parameters);
+        }).toList();
         saved = savedPages.first.nodes.map((node) => node.copy()).toList();
       } else {
         // Backward compatibility with drafts saved before the AST format.
         saved=(data['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
-        savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList());}).toList()??<_BuilderPage>[];
+        savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList(),routeParameters:((p['routeParameters'] as List?)??const []).whereType<Map>().map((item)=>Map<String,String>.from(item.map((key,value)=>MapEntry(key.toString(),value.toString())))).toList());}).toList()??<_BuilderPage>[];
       }
       _snapshot();
       setState((){
