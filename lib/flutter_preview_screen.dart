@@ -1,10 +1,11 @@
 import 'dart:convert';
 
 import 'dart:async';
-import 'dart:io' show Directory;
+import 'dart:io' show Directory, File;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
@@ -471,7 +472,36 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
       _fullBuildLog.writeln('اكتمل تجهيز المشروع. جارٍ تشغيل Flutter محليًا...');
       _localBuildLogNotifier.value = _fullBuildLog.toString();
       setState(() => _localBuildLog = 'اكتمل تجهيز المشروع. جارٍ تشغيل Flutter محليًا...');
-      final buildMode = _localBuildMode;
+      final releaseConfigFile = File('$staged/.bisho/release-config.json');
+      Map<String, dynamic> releaseConfig = <String, dynamic>{};
+      if (await releaseConfigFile.exists()) {
+        final decoded = jsonDecode(await releaseConfigFile.readAsString());
+        if (decoded is Map) releaseConfig = Map<String, dynamic>.from(decoded);
+      }
+      final target = releaseConfig['buildTarget']?.toString() ?? 'debugApk';
+      if (target == 'appBundle') {
+        throw StateError('تم تصدير إعداد AAB، لكن محرك البناء المحلي الحالي ينتج APK فقط. استخدم flutter build appbundle --release من بيئة Flutter خارجية إلى أن يكتمل دعم AAB في المحرك.');
+      }
+      final buildMode = target == 'releaseApk' ? 'release' : target == 'debugApk' ? 'debug' : _localBuildMode;
+      if (buildMode == 'release' && releaseConfig['releaseSigning'] == true) {
+        final secure = const FlutterSecureStorage();
+        final storePassword = await secure.read(key: 'visual_release_store_password') ?? '';
+        final keyPassword = await secure.read(key: 'visual_release_key_password') ?? '';
+        final keyAlias = releaseConfig['keyAlias']?.toString() ?? '';
+        final keystore = File('$staged/android/app/release-key.jks');
+        if (!await keystore.exists() || storePassword.isEmpty || keyPassword.isEmpty || keyAlias.isEmpty) {
+          throw StateError('بيانات توقيع الإصدار غير مكتملة في التخزين الآمن أو ملف Keystore غير موجود.');
+        }
+        String property(String value) => value.replaceAll('\\', '\\\\').replaceAll('\n', '').replaceAll('\r', '');
+        final keyProperties = File('$staged/android/key.properties');
+        await keyProperties.writeAsString(
+          'storeFile=app/release-key.jks\\n'
+          'storePassword=${property(storePassword)}\\n'
+          'keyAlias=${property(keyAlias)}\\n'
+          'keyPassword=${property(keyPassword)}\\n',
+          flush: true,
+        );
+      }
       final apkPath = await _localBuildRunner.build(staged, mode: buildMode);
       final apkName = 'app-$buildMode.apk';
       final savedApkUri = await _localBuildRunner.saveArtifactToSaf(
