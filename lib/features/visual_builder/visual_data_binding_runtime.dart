@@ -81,7 +81,18 @@ class VisualDataBindingResolver {
   const VisualDataBindingResolver();
 
   Object? resolvePath(Object? source, String path, {Map<String, Object?> scope = const {}}) {
-    var normalized = path.trim().replaceAll(RegExp(r'^\{\{|\}\}
+    var normalized = path.trim();
+    final dollar = String.fromCharCode(36);
+    if (normalized.startsWith('{{') && normalized.endsWith('}}') && normalized.length >= 4) {
+      normalized = normalized.substring(2, normalized.length - 2).trim();
+    }
+    if (normalized.startsWith(dollar + '.')) normalized = normalized.substring(2);
+    if (normalized == dollar) return source;
+    if (normalized.isEmpty) return null;
+    final segments = normalized
+        .replaceAllMapped(RegExp(r'\[(\d+)\]'), (match) => '.' + match.group(1)!)
+        .split('.')
+        .where((part) => part.isNotEmpty);
     Object? current;
     var first = true;
     for (final segment in segments) {
@@ -93,6 +104,7 @@ class VisualDataBindingResolver {
         current = _read(current, segment);
       }
       first = false;
+      if (current == null) return null;
     }
     return current;
   }
