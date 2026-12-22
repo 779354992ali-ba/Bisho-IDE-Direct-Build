@@ -43,7 +43,25 @@ class VisualPreviewRuntime {
     var current = source;
     var normalized = path.trim();
     if (normalized.startsWith(r'$.')) normalized = normalized.substring(2);
-    if (normalized == r'
+    if (normalized.length == 1 && normalized.codeUnitAt(0) == 36) return current;
+    final segments = normalized
+        .replaceAllMapped(RegExp(r'\[(\d+)\]'), (match) => '.' + match.group(1)!)
+        .split('.')
+        .where((part) => part.isNotEmpty);
+    for (final segment in segments) {
+      if (current is Map) {
+        current = current[segment];
+      } else if (current is List) {
+        final index = int.tryParse(segment);
+        if (index == null || index < 0 || index >= current.length) return null;
+        current = current[index];
+      } else {
+        return null;
+      }
+      if (current == null) return null;
+    }
+    return current;
+  }
 
   Object? _resolve(Object? raw){
     if(raw is! String)return raw;
