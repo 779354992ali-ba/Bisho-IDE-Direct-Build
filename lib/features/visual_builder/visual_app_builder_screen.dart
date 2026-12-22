@@ -20,6 +20,7 @@ import 'package:bisho_ide/features/visual_builder/visual_flutter_project_layout.
 import 'package:bisho_ide/features/visual_builder/visual_export_preflight.dart';
 import 'package:bisho_ide/features/visual_builder/visual_app_runtime_source.dart';
 import 'package:bisho_ide/features/visual_builder/visual_database_runtime.dart';
+import 'package:bisho_ide/features/visual_builder/visual_api_client.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -198,6 +199,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String? _previewPendingNavigationMode;
   final Map<String,Object?> _previewDataContext=<String,Object?>{};
   final List<VisualMockEndpoint> _mockEndpoints=<VisualMockEndpoint>[];
+  final List<VisualApiEndpoint> _apiEndpoints=<VisualApiEndpoint>[];
   VisualMockApiResult? _lastMockApiResult;
   final Map<int,String> _previewTextOverrides=<int,String>{};
   final Map<int,int> _previewColorOverrides=<int,int>{};
@@ -253,6 +255,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   @override void initState(){
     super.initState();
     _loadMockEndpoints();
+    _loadRealApiEndpoints();
     _loadDatabaseSchema();
     target=widget.initialTarget.clamp(0,5);
     nodes.addAll([_addModel('heading','مرحباً بك 👋',size:24),_addModel('text','سجّل الدخول إلى حسابك للمتابعة',color:0xFF64748B,size:13),_addModel('input','البريد الإلكتروني'),_addModel('input','كلمة المرور'),_addModel('button','ابدأ الآن',color:0xFFFFFFFF),_addModel('text','ليس لديك حساب؟ أنشئ حساباً',color:0xFF2563EB,size:11)]);
@@ -706,10 +709,83 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   Widget _canvasMicroToolbar()=>Container(height:34,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
     IconButton(tooltip:'مولّد الواجهات AI',onPressed:_openAiPromptPanel,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:30),icon:const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6),size:18)),
+    IconButton(tooltip:'منشئ REST API',onPressed:_openVisualApiClient,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:30),icon:const Icon(Icons.cloud_sync,color:Color(0xFF10B981),size:18)),
     IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
     PopupMenuButton<int>(tooltip:'مقاس الشاشة',padding:EdgeInsets.zero,icon:const Icon(Icons.devices_outlined,color:Colors.white70,size:18),initialValue:devicePreset,onSelected:(value)=>setState(()=>devicePreset=value),itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('Mobile Small · 360px')),PopupMenuItem(value:1,child:Text('Mobile Standard · 412px')),PopupMenuItem(value:2,child:Text('Tablet · 768px'))]),
     IconButton(tooltip:'معاينة الكود',onPressed:_showGeneratedCode,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:31,height:30),icon:const Icon(Icons.code,color:cyan,size:18)),
   ])));
+
+  Future<void> _loadRealApiEndpoints() async {
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      final raw=prefs.getString('visual_builder_rest_endpoints_v1');
+      if(raw==null||raw.isEmpty)return;
+      final decoded=jsonDecode(raw);
+      if(decoded is! List)return;
+      final loaded=decoded.whereType<Map>().map((item)=>VisualApiEndpoint.fromJson(Map<String,dynamic>.from(item))).toList();
+      if(mounted)setState((){_apiEndpoints..clear()..addAll(loaded);});
+    } catch (_) {}
+  }
+
+  Future<void> _persistRealApiEndpoint(VisualApiEndpoint endpoint) async {
+    endpoint.validate();
+    final prefs=await SharedPreferences.getInstance();
+    final updated=<VisualApiEndpoint>[..._apiEndpoints.where((item)=>item.id!=endpoint.id),endpoint];
+    await prefs.setString('visual_builder_rest_endpoints_v1',jsonEncode(updated.map((item)=>item.toJson()).toList()));
+    if(mounted)setState((){_apiEndpoints..clear()..addAll(updated);});
+    _emitGeneratedCode();
+  }
+
+  Future<void> _openVisualApiClient() async {
+    final id=TextEditingController(text:_apiEndpoints.isEmpty?'getProducts':_apiEndpoints.first.id);
+    final name=TextEditingController(text:_apiEndpoints.isEmpty?'جلب المنتجات':_apiEndpoints.first.name);
+    final url=TextEditingController(text:_apiEndpoints.isEmpty?'https://jsonplaceholder.typicode.com/posts':_apiEndpoints.first.url);
+    final headers=TextEditingController(text:_apiEndpoints.isEmpty?'{"Accept":"application/json"}':_apiEndpoints.first.headersJson);
+    final body=TextEditingController(text:_apiEndpoints.isEmpty?'{}':_apiEndpoints.first.bodyJson);
+    var method=_apiEndpoints.isEmpty?'GET':_apiEndpoints.first.method;
+    var timeout=20;
+    VisualApiResponse? tested;
+    String? testError;
+    await showDialog<void>(context:_designerPanelContext??context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,refresh)=>Directionality(
+      textDirection:TextDirection.rtl,
+      child:AlertDialog(backgroundColor:panel,title:const Text('منشئ REST API والاتصالات',style:TextStyle(color:Colors.white)),
+        content:SizedBox(width:620,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          if(_apiEndpoints.isNotEmpty)Wrap(spacing:5,children:[for(final endpoint in _apiEndpoints)ActionChip(label:Text(endpoint.name),onPressed:(){refresh((){id.text=endpoint.id;name.text=endpoint.name;url.text=endpoint.url;headers.text=endpoint.headersJson;body.text=endpoint.bodyJson;method=endpoint.method;});})]),
+          TextField(controller:id,decoration:const InputDecoration(labelText:'معرّف الطلب مثل getProducts')),
+          TextField(controller:name,decoration:const InputDecoration(labelText:'اسم الطلب')),
+          DropdownButtonFormField<String>(value:method,decoration:const InputDecoration(labelText:'HTTP Method'),items:const ['GET','POST','PUT','DELETE','PATCH'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>method=v??'GET')),
+          TextField(controller:url,decoration:const InputDecoration(labelText:'URL · يدعم {{productId}}')),
+          TextField(controller:headers,maxLines:3,decoration:const InputDecoration(labelText:'Headers · JSON')),
+          TextField(controller:body,maxLines:5,decoration:const InputDecoration(labelText:'JSON Body · يدعم {{token}}')),
+          DropdownButtonFormField<int>(value:timeout,decoration:const InputDecoration(labelText:'مهلة الاتصال'),items:const [10,20,30,60,120].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()+' ثانية'))).toList(),onChanged:(v)=>refresh(()=>timeout=v??20)),
+          if(tested!=null)Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xFF0B1120),borderRadius:BorderRadius.circular(10)),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text('Status: '+tested!.statusCode.toString()+' · '+tested!.durationMs.toString()+' ms',style:TextStyle(color:tested!.isSuccess?const Color(0xFF10B981):Colors.orange,fontWeight:FontWeight.bold)),
+            SelectableText(const JsonEncoder.withIndent('  ').convert(tested!.data??tested!.rawBody),style:const TextStyle(color:Colors.white70,fontSize:11)),
+            if(tested!.errorMessage!=null)Text(tested!.errorMessage!,style:const TextStyle(color:Colors.orange)),
+          ])),
+          if(testError!=null)Text(testError!,style:const TextStyle(color:Colors.orange)),
+        ]))),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق')),
+          OutlinedButton(onPressed:()async{
+            try{
+              final endpoint=VisualApiEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':method,'url':url.text.trim(),'headersJson':headers.text,'bodyJson':body.text,'timeoutSeconds':timeout});
+              final response=await VisualApiClient().send(endpoint,variables:_previewVariables,state:_previewSharedState);
+              refresh(()=>tested=response);
+            }catch(error){refresh(()=>testError=error.toString());}
+          },child:const Text('اختبار الطلب الحقيقي')),
+          FilledButton(onPressed:()async{
+            try{
+              final endpoint=VisualApiEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':method,'url':url.text.trim(),'headersJson':headers.text,'bodyJson':body.text,'timeoutSeconds':timeout});
+              await _persistRealApiEndpoint(endpoint);
+              refresh(()=>testError=null);
+              if(dialogContext.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ REST Endpoint محلياً.')));
+            }catch(error){refresh(()=>testError=error.toString());}
+          },child:const Text('حفظ الطلب')),
+        ],
+      ),
+    )));
+  }
 
   Future<void> _loadDatabaseSchema() async {
     final prefs=await SharedPreferences.getInstance();
