@@ -2538,8 +2538,8 @@ $branches
     }
     return switch(target){0=>_flutterCode(),1=>_htmlCode(),2=>_reactCode(),3=>_vueCode(),4=>_swiftCode(),_=>_composeCode()};
   }
-  Map<String,String> _projectFiles(){
-    final source=_generate();
+  Map<String,String> _projectFiles({String? generatedSource}){
+    final source=generatedSource??_generate();
     final generatedDependencies=<String>[
       if(source.contains("package:url_launcher/"))'  url_launcher: ^6.3.2',
       if(source.contains("package:file_picker/"))'  file_picker: ^10.3.3',
@@ -2978,7 +2978,12 @@ class MainActivity : ComponentActivity() {
     final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
     final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
     final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
-    final files=Map<String,String>.from(_projectFiles());
+    // Generate the selected screen source once. Project layout generation and
+    // the export result must share the same immutable snapshot; regenerating
+    // the full AST/Dart source twice made multi-screen export tests needlessly
+    // expensive and could amplify slow generator paths.
+    final generatedSource=_generate();
+    final files=Map<String,String>.from(_projectFiles(generatedSource:generatedSource));
     final binaryFiles=<String,Uint8List>{
       _exportedFontPath:fontBytes,
       'LICENSES/Cairo-OFL.txt':licenseBytes,
@@ -2998,7 +3003,7 @@ class MainActivity : ComponentActivity() {
     final result=VisualBuilderExport(
       fileName:fileName,
       language:language,
-      source:target==0?_generate():files[fileName]??_generate(),
+      source:target==0?generatedSource:files[fileName]??generatedSource,
       files:files,
       binaryFiles:binaryFiles,
       buildTarget:config.target.name,
