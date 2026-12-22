@@ -631,12 +631,14 @@ class VisualBlockDartCompiler {
             isAsync = true;
             final suffix = identifier(block['id'], 'location').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
             final position = 'position_$suffix';
+            final service = 'locationServiceEnabled_$suffix';
+            final permission = 'locationPermission_$suffix';
             final variable = identifier(inputs['variable'] ?? 'currentLocation', 'currentLocation');
-            output.add('${indent}final locationServiceEnabled = await Geolocator.isLocationServiceEnabled();');
-            output.add("${indent}if (!locationServiceEnabled) { throw StateError('Location services are disabled.'); }");
-            output.add('${indent}var locationPermission = await Geolocator.checkPermission();');
-            output.add('${indent}if (locationPermission == LocationPermission.denied) { locationPermission = await Geolocator.requestPermission(); }');
-            output.add("${indent}if (locationPermission == LocationPermission.denied || locationPermission == LocationPermission.deniedForever) { throw StateError('Location permission was not granted.'); }");
+            output.add('${indent}final $service = await Geolocator.isLocationServiceEnabled();');
+            output.add("${indent}if (!$service) { throw StateError('Location services are disabled.'); }");
+            output.add('${indent}var $permission = await Geolocator.checkPermission();');
+            output.add('${indent}if ($permission == LocationPermission.denied) { $permission = await Geolocator.requestPermission(); }');
+            output.add("${indent}if ($permission == LocationPermission.denied || $permission == LocationPermission.deniedForever) { throw StateError('Location permission was not granted.'); }");
             output.add('${indent}final $position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));');
             output.add("${indent}final $variable = <String, double>{'latitude': $position.latitude, 'longitude': $position.longitude, 'accuracy': $position.accuracy};");
             final stateKey=inputs['stateKey']?.toString().trim().isNotEmpty==true?inputs['stateKey'].toString().trim():variable;
@@ -653,8 +655,10 @@ class VisualBlockDartCompiler {
             }
             imports.add('package:url_launcher/url_launcher.dart');
             isAsync = true;
-            output.add("${indent}final mapUri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${lat.toString()},${lon.toString()}');");
-            output.add('${indent}await launchUrl(mapUri, mode: LaunchMode.externalApplication);');
+            final suffix = identifier(block['id'], 'map').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final mapUri = 'mapUri_$suffix';
+            output.add("${indent}final $mapUri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${lat.toString()},${lon.toString()}');");
+            output.add('${indent}await launchUrl($mapUri, mode: LaunchMode.externalApplication);');
             break;
           }
             isAsync = true;
