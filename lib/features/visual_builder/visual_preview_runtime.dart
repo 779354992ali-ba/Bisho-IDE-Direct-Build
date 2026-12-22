@@ -28,6 +28,13 @@ class VisualPreviewRuntime {
     return VisualPreviewResult(variables:Map.unmodifiable(_variables),messages:List.unmodifiable(_messages),textUpdates:Map.unmodifiable(_textUpdates),colorUpdates:Map.unmodifiable(_colorUpdates),navigationTarget:_navigationTarget,steps:_steps);
   }
 
+  Future<VisualPreviewResult> executeAsync(List<Map<String,dynamic>> blocks,{Map<String,Object?> initialVariables=const {},Future<Object?> Function(String,Map<String,dynamic>)? onExternalOperation}) async{
+    _steps=0;_navigationTarget=null;_variables..clear()..addAll(initialVariables);
+    _messages.clear();_textUpdates.clear();_colorUpdates.clear();
+    await _visitAsync(blocks,0,onExternalOperation);
+    return VisualPreviewResult(variables:Map.unmodifiable(_variables),messages:List.unmodifiable(_messages),textUpdates:Map.unmodifiable(_textUpdates),colorUpdates:Map.unmodifiable(_colorUpdates),navigationTarget:_navigationTarget,steps:_steps);
+  }
+
   void _tick(int depth){if(depth>64)throw StateError('Visual event nesting exceeds 64 levels.');if(++_steps>maxSteps)throw StateError('Visual preview stopped after $maxSteps safe steps.');}
   List<Map<String,dynamic>> _list(Object? raw)=>raw is List?raw.whereType<Map>().map((v)=>Map<String,dynamic>.from(v)).toList():<Map<String,dynamic>>[];
   Map<String,dynamic> _inputs(Map<String,dynamic> block)=>Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
@@ -141,6 +148,66 @@ class VisualPreviewRuntime {
         default:throw UnsupportedError('Unknown visual event block: $type');
       }
       if(block['next'] is Map)_visit([Map<String,dynamic>.from(block['next'] as Map)],depth+1);
+    }
+  }
+  Future<void> _visitAsync(List<Map<String,dynamic>> blocks,int depth,Future<Object?> Function(String,Map<String,dynamic>)? onExternalOperation) async{
+    for(final block in blocks){
+      _tick(depth);
+      final type=block['type']?.toString()??'',inputs=_inputs(block);
+      switch(type){
+        case 'event':await _visitAsync(_list(block['children']),depth+1);break;
+        case 'literal':case 'condition':case 'compare':case 'logical':case 'getVariable':break;
+        case 'setVariable':
+          final name=inputs['name']?.toString()??'';if(name.isEmpty)throw const FormatException('setVariable requires a name.');
+          final raw=inputs.containsKey('expression')?inputs['expression']:inputs['value'];_variables[name]=_value(raw);break;
+        case 'ifElse':
+          if(_condition(inputs['condition']??inputs['expression']??block['value'])){await _visitAsync(_list(block['children']),depth+1);}
+          else{
+            var matched=false;
+            for(final branch in _list(block['elseIfBranches']??block['elseIf'])){if(_condition(branch['condition'])){await _visitAsync(_list(branch['children']),depth+1);matched=true;break;}}
+            if(!matched)await _visitAsync(_list(block['elseChildren']??block['elseBlocks']),depth+1);
+          }break;
+        case 'loop':
+          final count=(_number(inputs['count'])??0).toInt().clamp(0,maxLoopIterations);
+          for(var i=0;i<count;i++){_variables[inputs['index']?.toString()??'index']=i;try{await _visitAsync(_list(block['children']),depth+1);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}break;
+        case 'forLoop':case 'for':
+          final init=inputs['initializer']?.toString()??'',condition=inputs['condition']?.toString()??'',update=inputs['update']?.toString()??'';
+          if(init.isNotEmpty)_assign(init);
+          for(var i=0;i<maxLoopIterations&&_condition(condition);i++){_tick(depth);try{await _visitAsync(_list(block['children']),depth+1);}on _PreviewContinue{}on _PreviewBreak{break;}if(update.isNotEmpty)_assign(update);}break;
+        case 'whileLoop':case 'while':
+          for(var i=0;i<maxLoopIterations&&_condition(inputs['condition']);i++){_tick(depth);try{await _visitAsync(_list(block['children']),depth+1);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}break;
+        case 'forEachLoop':case 'forEach':
+          final iterable=_resolve(inputs['iterable']?.toString()??'');
+          if(iterable is List){for(final item in iterable.take(maxLoopIterations)){_variables[inputs['item']?.toString()??'item']=item;try{await _visitAsync(_list(block['children']),depth+1);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}}break;
+        case 'breakLoop':throw _PreviewBreak();
+        case 'continueLoop':throw _PreviewContinue();
+        case 'awaitResult':case 'await':
+          if(!inputs.containsKey('mockResult'))throw UnsupportedError('Async/network actions are not executed in safe preview; supply mockResult to preview success.');
+          final resultName=inputs['resultVariable']?.toString();if(resultName!=null&&resultName.isNotEmpty)_variables[resultName]=inputs['mockResult'];
+          _messages.add('تم استخدام نتيجة تجريبية لطلب غير متصل.');await _visitAsync(_list(block['successChildren']??block['successBlocks']),depth+1);break;
+        case 'tryCatch':
+          try{await _visitAsync(_list(block['children']),depth+1);}catch(error){_variables[inputs['errorVariable']?.toString()??'error']=error.toString();await _visitAsync(_list(block['catchChildren']??block['catchBlocks']),depth+1);}break;
+        case 'showMessage':case 'showDialog':_messages.add(inputs['message']?.toString()??inputs['title']?.toString()??'');break;
+        case 'setText':
+          final id=_number(inputs['targetNodeId'])?.toInt();if(id!=null)_textUpdates[id]=inputs['text']?.toString()??'';break;
+        case 'setColor':
+          final id=_number(inputs['targetNodeId'])?.toInt(),raw=(inputs['color']?.toString()??'').replaceFirst('#','');
+          if(id!=null&&RegExp(r'^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$').hasMatch(raw)){final color=int.parse(raw,radix:16);_colorUpdates[id]=raw.length==6?0xFF000000|color:color;}break;
+        case 'navigate':
+          final id=_number(inputs['screenId']??inputs['targetPageId'])?.toInt();if(id!=null)_navigationTarget=id;break;
+        case 'dbInsert':case 'dbQuery':case 'dbUpdate':case 'dbDelete':
+        case 'saveLocal':case 'readLocal':
+          if(onExternalOperation==null)throw UnsupportedError('The $type action is unavailable in this preview.');
+          final result=await onExternalOperation(type,inputs);
+          final resultName=inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue');
+          if(resultName.isNotEmpty&&type!='saveLocal')_variables[resultName]=result;
+          break;
+        case 'returnValue':return;
+        case 'callFunction':case 'httpRequest':case 'openUrl':case 'pickFile':case 'pickImage':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':
+          throw UnsupportedError('The $type action is unavailable in offline safe preview.');
+        default:throw UnsupportedError('Unknown visual event block: $type');
+      }
+      if(block['next'] is Map)await _visitAsync([Map<String,dynamic>.from(block['next'] as Map)],depth+1);
     }
   }
 }
