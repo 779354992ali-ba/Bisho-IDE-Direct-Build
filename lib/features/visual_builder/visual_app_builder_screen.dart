@@ -376,6 +376,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
               DropdownButtonFormField<String>(
                 value:level,
+                isExpanded:true,
                 dropdownColor:panel,
                 decoration:const InputDecoration(labelText:'مستوى الوصول'),
                 items:const [
@@ -4038,12 +4039,18 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
        DropdownButtonFormField<String>(
          key:ValueKey('visual_builder_widget_auth_visibility_${n.id}'),
          value:n.authVisibility,
+         isExpanded:true,
          dropdownColor:panel,
          decoration:const InputDecoration(labelText:'من يمكنه رؤية العنصر؟'),
+         selectedItemBuilder:(context)=>const [
+           Text('الجميع',maxLines:1,overflow:TextOverflow.ellipsis),
+           Text('المسجلون فقط',maxLines:1,overflow:TextOverflow.ellipsis),
+           Text('الزوار فقط',maxLines:1,overflow:TextOverflow.ellipsis),
+         ],
          items:const [
-           DropdownMenuItem(value:'all',child:Text('الجميع')),
-           DropdownMenuItem(value:'loggedIn',child:Text('المستخدمون المسجلون فقط')),
-           DropdownMenuItem(value:'guests',child:Text('الزوار فقط')),
+           DropdownMenuItem(value:'all',child:Text('الجميع',maxLines:1,overflow:TextOverflow.ellipsis)),
+           DropdownMenuItem(value:'loggedIn',child:Text('المستخدمون المسجلون فقط',maxLines:1,overflow:TextOverflow.ellipsis)),
+           DropdownMenuItem(value:'guests',child:Text('الزوار فقط',maxLines:1,overflow:TextOverflow.ellipsis)),
          ],
          onChanged:(value){if(value==null)return;_snapshot();setState(()=>n.authVisibility=value);_syncActivePage();},
        ),
