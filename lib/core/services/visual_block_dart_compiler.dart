@@ -169,17 +169,20 @@ class VisualBlockDartCompiler {
               output.add("${indent}const ${secure} = FlutterSecureStorage(); await ${secure}.delete(key: 'visual_auth_token_v1');");
               output.add("${indent}widget.appState.write('currentUser.isLoggedIn', false); widget.appState.write('currentUser.id', null); widget.appState.write('currentUser.email', null); widget.appState.write('currentUser.role', null); widget.appState.write('currentUser.token', null);");
             } else {
+              imports.add('dart:math');
               imports.add("package:sqflite/sqflite.dart");
               imports.add("package:path/path.dart' as p");
-              output.add("${indent}final ${db} = await openDatabase(p.join(await getDatabasesPath(), 'visual_auth_users_v1.db'), version: 1, onCreate: (database, version) async { await database.execute('CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL)'); });");
+              output.add("${indent}final ${db} = await openDatabase(p.join(await getDatabasesPath(), 'visual_auth_users_v1.db'), version: 1, onCreate: (database, version) async { await database.execute('CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, role TEXT NOT NULL)'); });");
               if (type == 'authSignUp') {
                 output.add("${indent}final ${user}Id = DateTime.now().microsecondsSinceEpoch.toString();");
-                output.add("${indent}await ${db}.insert('users', {'id': ${user}Id, 'email': ${identityExpr}, 'username': ${usernameExpr}, 'password_hash': sha256.convert(utf8.encode(${passwordExpr})).toString(), 'role': ${quote(role)}});");
+                output.add("${indent}final ${user}Salt = List<int>.generate(16, (_) => Random.secure().nextInt(256)).map((value) => value.toRadixString(16).padLeft(2, '0')).join();");
+                output.add("${indent}await ${db}.insert('users', {'id': ${user}Id, 'email': ${identityExpr}, 'username': ${usernameExpr}, 'password_hash': sha256.convert(utf8.encode('${user}Salt:' + (${passwordExpr}).toString())).toString(), 'password_salt': ${user}Salt, 'role': ${quote(role)}});");
               } else if (type == 'authSignIn') {
                 output.add("${indent}final ${user}Rows = await ${db}.query('users', where: 'email = ? OR username = ?', whereArgs: [${identityExpr}, ${identityExpr}], limit: 1);");
-                output.add("${indent}if (${user}Rows.isEmpty || ${user}Rows.first['password_hash'] != sha256.convert(utf8.encode(${passwordExpr})).toString()) { throw const FormatException('Invalid credentials'); }");
+                output.add("${indent}if (${user}Rows.isEmpty || ${user}Rows.first['password_hash'] != sha256.convert(utf8.encode((${user}Rows.first['password_salt']?.toString() ?? '') + ':' + (${passwordExpr}).toString())).toString()) { throw const FormatException('Invalid credentials'); }");
               } else {
-                output.add("${indent}final ${changed} = await ${db}.update('users', {'password_hash': sha256.convert(utf8.encode(${passwordExpr})).toString()}, where: 'email = ? OR username = ?', whereArgs: [${identityExpr}, ${identityExpr}]);");
+                output.add("${indent}final ${user}Salt = List<int>.generate(16, (_) => Random.secure().nextInt(256)).map((value) => value.toRadixString(16).padLeft(2, '0')).join();");
+                output.add("${indent}final ${changed} = await ${db}.update('users', {'password_hash': sha256.convert(utf8.encode('${user}Salt:' + (${passwordExpr}).toString())).toString(), 'password_salt': ${user}Salt}, where: 'email = ? OR username = ?', whereArgs: [${identityExpr}, ${identityExpr}]);");
                 output.add("${indent}if (${changed} == 0) { throw const FormatException('User not found'); }");
               }
               if (type != 'authResetPassword') {
