@@ -406,7 +406,7 @@ class VisualBlockDartCompiler {
               output.add("${indent}  final apiFields = apiMultipart['fields'];");
               output.add("${indent}  if (apiFields is Map) { for (final entry in apiFields.entries) { apiRequest.fields[entry.key.toString()] = entry.value?.toString() ?? ''; } }");
               output.add("${indent}  final apiFiles = apiMultipart['files'];");
-              output.add("${indent}  if (apiFiles is Map) { for (final entry in apiFiles.entries) { final path = entry.value?.toString().trim() ?? ''; if (path.isNotEmpty) { apiRequest.files.add(await http.MultipartFile.fromPath(entry.key.toString(), path)); } } }");
+              output.add("${indent}  if (apiFiles is Map) { for (final entry in apiFiles.entries) { final path = entry.value?.toString().trim() ?? ''; if (path.isEmpty) { throw FormatException('Missing multipart file: ' + entry.key.toString()); } apiRequest.files.add(await http.MultipartFile.fromPath(entry.key.toString(), path)); } }");
             }else{
               output.add("${indent}  final apiRequest = http.Request(${quote(method)}, Uri.parse($urlExpr))..headers.addAll(apiHeaders);");
               if(bodyJson.trim().isNotEmpty&&method!='GET'&&method!='DELETE'){
