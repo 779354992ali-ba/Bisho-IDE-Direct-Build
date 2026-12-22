@@ -260,13 +260,20 @@ class VisualPreviewRuntime {
       }
       if(block['next'] is Map)await _visitAsync([Map<String,dynamic>.from(block['next'] as Map)],depth+1,onExternalOperation);
       } catch (error) {
+        if (error is _PreviewReportedError) rethrow;
         if (error is! _PreviewBreak && error is! _PreviewContinue) {
           onError?.call(Map<String,dynamic>.unmodifiable(block),_steps,error);
+          throw _PreviewReportedError(error);
         }
         rethrow;
       }
     }
   }
+}
+class _PreviewReportedError implements Exception {
+  const _PreviewReportedError(this.original);
+  final Object original;
+  @override String toString()=>original.toString();
 }
 class _PreviewBreak implements Exception {}
 class _PreviewContinue implements Exception {}
