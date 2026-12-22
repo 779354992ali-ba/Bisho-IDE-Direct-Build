@@ -241,7 +241,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _sourceSyncTimer?.cancel();
     _canvasScrollController.dispose();
     _eventEditorScrollController.dispose();
-    _previewAuthEngine?.dispose();
+    if(_previewAuthEngine!=null)unawaited(_previewAuthEngine!.dispose());
     super.dispose();}
 
   @override
@@ -4618,11 +4618,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if(!mounted||arguments==null)return;
       block['inputs']={'name':name.trim(),'arguments':arguments.trim()};
     }else if(const {'authSignUp','authSignIn','authSignOut','authResetPassword'}.contains(type)){
-      final identity=await _requestText(title:'هوية المستخدم',initialValue:'email',label:'اسم متغير البريد/اسم المستخدم أو قيمة ثابتة',confirmLabel:'التالي');
-      if(!mounted||identity==null)return;
       if(type=='authSignOut'){
-        block['inputs']={'identity':identity.trim()};
+        block['inputs']=<String,dynamic>{};
       }else{
+        final identity=await _requestText(title:'هوية المستخدم',initialValue:'email',label:'اسم متغير البريد/اسم المستخدم أو قيمة ثابتة',confirmLabel:'التالي');
+        if(!mounted||identity==null)return;
         final secret=await _requestText(title:'كلمة المرور',initialValue:'password',label:'اسم متغير كلمة المرور أو قيمة ثابتة',confirmLabel:'التالي');
         if(!mounted||secret==null)return;
         final inputs=<String,dynamic>{'identity':identity.trim(),'password':secret.trim()};
