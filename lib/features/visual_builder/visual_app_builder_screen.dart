@@ -216,6 +216,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final Map<int,int> _previewColorOverrides=<int,int>{};
   String? _previewNotice;
   final List<String> _previewActionLog=<String>[];
+  final List<Map<String,Object?>> _previewDebugLogs=<Map<String,Object?>>[];
+  final List<Map<String,Object?>> _previewApiLogs=<Map<String,Object?>>[];
+  String _previewDebugFilter='All';
+  int _previewDebugTab=0;
   final GlobalKey _canvasSurfaceKey=GlobalKey();
   final Map<int,GlobalKey> _nodeGuideKeys=<int,GlobalKey>{};
   List<double> _smartGuideXs=<double>[];
@@ -1200,6 +1204,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final client=VisualApiClient();
       try{
         final response=await client.send(selectedEndpoint,variables:variables,state:_previewSharedState);
+        _previewApiLogs.insert(0,{'name':selectedEndpoint.name,'method':selectedEndpoint.method,'url':selectedEndpoint.url,'status':response.statusCode,'response':response.data??response.rawBody,'error':response.errorMessage,'durationMs':response.durationMs});
+        if(_previewApiLogs.length>50)_previewApiLogs.removeLast();
+        _recordPreviewDebug('Network',selectedEndpoint.method+' '+selectedEndpoint.name+' · HTTP '+response.statusCode.toString(),error:!response.isSuccess,blockType:'callApi',details:response.errorMessage??response.rawBody);
         _previewSharedState[loadingKey]=false;
         _previewSharedState[responseKey]=response.data;
         _previewSharedState[errorKey]=response.errorMessage??'';
@@ -1290,6 +1297,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final rows=type=='dbQuery'&&result is List
         ? result.whereType<Map>().map((row)=>Map<String,Object?>.from(row)).toList()
         : engine.snapshot()[table]??<Map<String,Object?>>[];
+      _recordPreviewDebug('Database',type+' · '+table,blockType:type,details:jsonEncode(rows));
       if(mounted)setState((){
         _previewDataContext['database.$table.rows']=rows;
         final stateKey=input['stateKey']?.toString().trim()??'';
@@ -3661,6 +3669,60 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  void _recordPreviewDebug(String category,String message,{bool error=false,String? blockType,int? elementId,Object? details}) {
+    final currentPage=pages.where((page)=>page.id==activePageId).toList();
+    _previewDebugLogs.insert(0,{'time':DateTime.now().toIso8601String(),'category':category,'message':message,'error':error,'screen':currentPage.isEmpty?screenTitle:currentPage.first.title,'element':elementId==null?null:'#$elementId','block':blockType,if(details!=null)'details':details});
+    if(_previewDebugLogs.length>500)_previewDebugLogs.removeLast();
+    if(mounted)setState((){});
+  }
+  Object? _parsePreviewDebugValue(String raw) {
+    final value=raw.trim();if(value.isEmpty)return '';
+    try{return jsonDecode(value);}catch(_){}
+    if(value=='true')return true;if(value=='false')return false;if(value=='null')return null;
+    return num.tryParse(value)??raw;
+  }
+  Future<void> _showLiveDebugger() async {
+    if(!_livePreviewMode){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('شغّل المعاينة الحية أولاً.')));return;}
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:panel,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(20))),builder:(sheetContext)=>StatefulBuilder(builder:(context,refresh)=>SizedBox(height:MediaQuery.sizeOf(context).height*.84,child:Directionality(textDirection:TextDirection.rtl,child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+      Row(children:[const Icon(Icons.bug_report_outlined,color:cyan),const SizedBox(width:8),const Expanded(child:Text('مصحح التشغيل المباشر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900))),IconButton(tooltip:'مسح السجل',onPressed:(){setState(()=>_previewDebugLogs.clear());refresh((){});},icon:const Icon(Icons.delete_sweep_outlined,color:Colors.white70)),IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:Colors.white70))]),
+      SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final item in const [(0,'الحالة والمتغيرات'),(1,'سجل التنفيذ'),(2,'قاعدة البيانات و API')])Padding(padding:const EdgeInsetsDirectional.only(end:6),child:ChoiceChip(label:Text(item.$2),selected:_previewDebugTab==item.$1,onSelected:(_){setState(()=>_previewDebugTab=item.$1);refresh((){});},selectedColor:cyan))])),
+      const Divider(color:Color(0x33475570)),
+      Expanded(child:Builder(builder:(context){
+        if(_previewDebugTab==0){
+          final state=<String,Object?>{..._previewSharedState,..._previewVariables};
+          return ListView(children:[
+            const Text('VisualAppState · تعديل JSON مباشر',style:TextStyle(color:Color(0xFF10B981),fontWeight:FontWeight.w800)),
+            if(state.isEmpty)const Text('لا توجد قيم بعد.',style:TextStyle(color:Colors.white54)),
+            for(final entry in state.entries)Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[
+              Expanded(flex:4,child:Text(entry.key,style:const TextStyle(color:Colors.white70,fontSize:11))),
+              Expanded(flex:6,child:TextFormField(key:ValueKey('debug_${entry.key}_${entry.value}'),initialValue:jsonEncode(entry.value),style:const TextStyle(color:Colors.white,fontSize:11),decoration:const InputDecoration(isDense:true,filled:true,fillColor:bg,border:OutlineInputBorder()),onFieldSubmitted:(raw){final value=_parsePreviewDebugValue(raw);setState((){if(_previewSharedState.containsKey(entry.key))_previewSharedState[entry.key]=value;else _previewVariables[entry.key]=value;_previewDataContext[entry.key]=value;});refresh((){});})),
+            ])),
+            const SizedBox(height:10),const Text('Event Variables',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+            for(final entry in _previewVariables.entries)ListTile(dense:true,title:Text(entry.key,style:const TextStyle(color:Colors.white70,fontSize:11)),trailing:Text(jsonEncode(entry.value),style:const TextStyle(color:Colors.white54,fontSize:10))),
+            const Text('Route Arguments',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+            for(final entry in _previewRouteArguments.entries)ListTile(dense:true,title:Text(entry.key,style:const TextStyle(color:Colors.white70,fontSize:11)),trailing:Text(jsonEncode(entry.value),style:const TextStyle(color:Colors.white54,fontSize:10))),
+          ]);
+        }
+        if(_previewDebugTab==1){
+          final logs=_previewDebugLogs.where((e)=>_previewDebugFilter=='All'||(_previewDebugFilter=='Errors'&&e['error']==true)||(_previewDebugFilter=='Network'&&e['category']=='Network')||(_previewDebugFilter=='Database'&&e['category']=='Database')).toList();
+          return Column(children:[
+            Wrap(spacing:4,children:[for(final filter in const ['All','Errors','Network','Database'])ChoiceChip(label:Text(filter),selected:_previewDebugFilter==filter,onSelected:(_){setState(()=>_previewDebugFilter=filter);refresh((){});})]),
+            Expanded(child:logs.isEmpty?const Center(child:Text('لا توجد سجلات.',style:TextStyle(color:Colors.white54))):ListView.builder(itemCount:logs.length,itemBuilder:(context,index){final e=logs[index],failed=e['error']==true;return Container(margin:const EdgeInsets.symmetric(vertical:3),padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(8),border:Border.all(color:failed?const Color(0x99EF4444):const Color(0x33475570))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Text(e['category'].toString(),style:TextStyle(color:failed?const Color(0xFFF87171):cyan,fontSize:10,fontWeight:FontWeight.bold)),const Spacer(),Text(e['time'].toString().substring(11,19),style:const TextStyle(color:Colors.white38,fontSize:9))]),Text(e['message'].toString(),style:TextStyle(color:failed?const Color(0xFFFCA5A5):Colors.white,fontSize:11)),Text([e['screen'],e['element'],e['block']].where((v)=>v!=null).join(' · '),style:const TextStyle(color:Colors.white38,fontSize:9)),if(e['details']!=null)Text(e['details'].toString(),style:const TextStyle(color:Colors.white54,fontSize:9))]));})),
+          ]);
+        }
+        final snapshot=_previewDatabase?.snapshot()??<String,List<Map<String,Object?>>>{};
+        return ListView(children:[
+          const Text('Preview DB · بيانات قاعدة المعاينة',style:TextStyle(color:Color(0xFF10B981),fontWeight:FontWeight.w800)),
+          if(snapshot.isEmpty)const Text('لا توجد بيانات؛ قاعدة المعاينة الحالية تعمل في الذاكرة.',style:TextStyle(color:Colors.white54,fontSize:11)),
+          for(final table in snapshot.entries)ExpansionTile(title:Text(table.key,style:const TextStyle(color:Colors.white)),subtitle:Text('${table.value.length} rows'),children:[for(final row in table.value)ListTile(dense:true,title:Text(jsonEncode(row),style:const TextStyle(color:Colors.white70,fontSize:10)))]),
+          const Divider(color:Color(0x33475570)),const Text('REST API · آخر الطلبات',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+          if(_previewApiLogs.isEmpty)const Text('لا توجد طلبات بعد.',style:TextStyle(color:Colors.white54,fontSize:11)),
+          for(final e in _previewApiLogs)Container(margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(8)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${e['method']} · ${e['name']} · HTTP ${e['status']}',style:TextStyle(color:e['error']!=null?const Color(0xFFF87171):const Color(0xFF10B981),fontWeight:FontWeight.bold,fontSize:11)),Text(e['url'].toString(),style:const TextStyle(color:Colors.white54,fontSize:9)),Text(jsonEncode(e['response']),style:const TextStyle(color:Colors.white70,fontSize:10)),if(e['error']!=null)Text(e['error'].toString(),style:const TextStyle(color:Color(0xFFF87171),fontSize:10))])),
+        ]);
+      })),
+    ]))))));
+  }
+
   Future<void> _runLiveEvent(_Node node) async {
     if(!_livePreviewMode)return;
     try{
@@ -3675,9 +3737,11 @@ class MainActivity : ComponentActivity() {
       _seedPreviewRouteFallbacks(_visualBlocks(node,'onPressed'),initial);
       _previewPendingNavigationMode=null;
       final endpoints=<String,VisualMockEndpoint>{for(final endpoint in _mockEndpoints)endpoint.id:endpoint};
+      _recordPreviewDebug('Trace','بدء onPressed',elementId:node.id,blockType:'event');
       final execution=await VisualMockApiAstExecutor().execute(
         _prepareLivePreviewBlocks(_visualBlocks(node,'onPressed')),
         endpoints:endpoints,
+        onTrace:(block,step)=>_recordPreviewDebug('Trace','الخطوة $step · ${block['type']??'unknown'}',elementId:node.id,blockType:block['type']?.toString()),
         onExternalOperation:(type,inputs,values)=>_executePreviewExternalOperation(type,inputs,values),
         initialVariables:initial,
         onState:(endpointId,response){
@@ -3733,6 +3797,7 @@ class MainActivity : ComponentActivity() {
           _previewNotice=result.messages.join(' · ');
         }
       });
+      _recordPreviewDebug('Trace','اكتمل الحدث · ${result.steps} خطوة',elementId:node.id,blockType:'event');
       _enforceCurrentPreviewRoute();
       final target=result.navigationTarget;
       if(target!=null&&pages.any((page)=>page.id==target)){
@@ -3744,7 +3809,7 @@ class MainActivity : ComponentActivity() {
         }
         _openPage(target);
       }
-    }catch(error){if(mounted)setState(()=>_previewNotice='تعذر تنفيذ المعاينة: '+error.toString());}
+    }catch(error){_recordPreviewDebug('Errors','تعذر تنفيذ المعاينة: '+error.toString(),error:true,elementId:node.id,blockType:'event');if(mounted)setState(()=>_previewNotice='تعذر تنفيذ المعاينة: '+error.toString());}
   }
   Future<void> _loadMockEndpoints() async {
     try {
@@ -4062,6 +4127,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       const Icon(Icons.phone_iphone,color:cyan,size:16),const SizedBox(width:6),
       SizedBox(width:84,child:Text(_livePreviewMode?'وضع التشغيل':'المعاينة الفورية',key:const ValueKey('visual_builder_canvas_title'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_livePreviewMode?const Color(0xFF10B981):Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
       IconButton(key:const ValueKey('visual_builder_live_preview_toggle'),tooltip:_livePreviewMode?'إيقاف المعاينة':'تشغيل المعاينة الحية',onPressed:(){if(_livePreviewMode){setState(()=>_livePreviewMode=false);}else{setState(()=>_livePreviewMode=true);unawaited(_restorePreviewPageAccess());}},icon:Icon(_livePreviewMode?Icons.edit_outlined:Icons.play_circle_fill,color:_livePreviewMode?const Color(0xFF10B981):cyan,size:18)),
+      if(_livePreviewMode)IconButton(key:const ValueKey('visual_builder_live_debugger'),tooltip:'مصحح التشغيل المباشر',onPressed:_showLiveDebugger,icon:const Icon(Icons.bug_report_outlined,color:Color(0xFF10B981),size:18)),
       PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
       IconButton(key:const ValueKey('visual_builder_screen_access'),tooltip:'حماية الشاشة والصلاحيات',onPressed:_editActivePageAccess,icon:const Icon(Icons.admin_panel_settings_outlined,color:cyan,size:17)),
       if(showSavedComponentActions)IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan,size:17)),

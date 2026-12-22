@@ -11,7 +11,8 @@ class VisualPreviewResult {
 }
 
 class VisualPreviewRuntime {
-  VisualPreviewRuntime({this.maxSteps=1000,this.maxLoopIterations=100});
+  VisualPreviewRuntime({this.maxSteps=1000,this.maxLoopIterations=100,this.onTrace});
+  final void Function(Map<String,dynamic> block,int step)? onTrace;
   final int maxSteps;
   final int maxLoopIterations;
   int _steps=0;
@@ -188,6 +189,7 @@ class VisualPreviewRuntime {
     for(final block in blocks){
       _tick(depth);
       final type=block['type']?.toString()??'',inputs=_inputs(block);
+      onTrace?.call(Map<String,dynamic>.unmodifiable(block),_steps);
       switch(type){
         case 'event':await _visitAsync(_list(block['children']),depth+1,onExternalOperation);break;
         case 'literal':case 'condition':case 'compare':case 'logical':case 'getVariable':break;
