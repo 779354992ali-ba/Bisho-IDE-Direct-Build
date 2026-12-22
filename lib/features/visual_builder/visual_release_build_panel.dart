@@ -83,7 +83,7 @@ class _VisualReleaseBuildPanelState extends State<VisualReleaseBuildPanel>{
     if(!icon&&!['jks','keystore'].contains(f.extension?.toLowerCase())){_notice('اختر JKS أو keystore.');return;}
     try{
       final d=await getApplicationSupportDirectory();
-      final dest=File('\${d.path}/\${icon?'visual_app_icon':'visual_release_key'}.\${f.extension}');
+      final dest=File('${d.path}/${icon?'visual_app_icon':'visual_release_key'}.${f.extension}');
       await dest.writeAsBytes(b,flush:true);
       final p=await SharedPreferences.getInstance();
       await p.setString(icon?'visual_release_icon_path':'visual_release_keystore_path',dest.path);
