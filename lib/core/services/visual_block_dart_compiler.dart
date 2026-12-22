@@ -335,13 +335,19 @@ class VisualBlockDartCompiler {
             final prefs = 'prefs_$suffix';
             output.add('${indent}final $prefs = await SharedPreferences.getInstance();');
             if (type == 'saveLocal') {
-              output.add(
-                '${indent}await $prefs.setString('
-                '${quote(key)}, ${quote(inputs['value'])});',
-              );
+              final valueType=inputs['valueType']?.toString()??'auto';
+              final value=inputs['value']?.toString()??'';
+              switch(valueType){
+                case 'int':output.add('${indent}await $prefs.setInt(${quote(key)}, int.parse(${quote(value)}));');break;
+                case 'double':output.add('${indent}await $prefs.setDouble(${quote(key)}, double.parse(${quote(value)}));');break;
+                case 'bool':output.add('${indent}await $prefs.setBool(${quote(key)}, ${value.toLowerCase()=='true'});');break;
+                default:output.add('${indent}await $prefs.setString(${quote(key)}, ${quote(value)});');
+              }
             } else {
               final variable = identifier(inputs['variable'] ?? 'savedValue_$suffix', 'savedValue_$suffix');
-              output.add('${indent}final $variable = $prefs.getString(${quote(key)});');
+              final valueType=inputs['valueType']?.toString()??'string';
+              final getter=switch(valueType){'int'=>'getInt','double'=>'getDouble','bool'=>'getBool','string'=>'getString',_=>'get'};
+              output.add('${indent}final $variable = $prefs.$getter(${quote(key)});');
             }
             break;
           case 'setText':
@@ -510,6 +516,8 @@ class VisualBlockDartCompiler {
             try{if(jsonDecode(json) is! Map)throw const FormatException();}catch(_){diagnostics.add('DB Insert values must be a JSON object.');break;}
             isAsync=true;
             output.add("${indent}final $variable = await VisualLocalDatabase.instance.insert(${quote(table)}, Map<String, Object?>.from(jsonDecode(${quote(json)}) as Map));");
+            final stateKey=inputs['stateKey']?.toString().trim()??'';
+            if(stateKey.isNotEmpty)output.add("${indent}widget.appState.write(${quote(stateKey)}, await VisualLocalDatabase.instance.query(${quote(table)}));");
             break;
           }
           case 'dbQuery': {
@@ -521,6 +529,8 @@ class VisualBlockDartCompiler {
             final order=inputs['orderBy']?.toString().trim()??'';
             isAsync=true;
             output.add("${indent}final $variable = await VisualLocalDatabase.instance.query(${quote(table)}, where: Map<String, Object?>.from(jsonDecode(${quote(where)}) as Map), orderBy: ${order.isEmpty?'null':quote(order)}, descending: ${inputs['descending']==true||inputs['descending']?.toString()=='true'});");
+            final stateKey=inputs['stateKey']?.toString().trim()??'';
+            if(stateKey.isNotEmpty)output.add("${indent}widget.appState.write(${quote(stateKey)}, $variable);");
             break;
           }
           case 'dbUpdate': {
@@ -531,6 +541,8 @@ class VisualBlockDartCompiler {
             try{if(jsonDecode(json) is! Map||jsonDecode(where) is! Map)throw const FormatException();}catch(_){diagnostics.add('DB Update values and where must be JSON objects.');break;}
             isAsync=true;
             output.add("${indent}final $variable = await VisualLocalDatabase.instance.update(${quote(table)}, Map<String, Object?>.from(jsonDecode(${quote(json)}) as Map), where: Map<String, Object?>.from(jsonDecode(${quote(where)}) as Map));");
+            final stateKey=inputs['stateKey']?.toString().trim()??'';
+            if(stateKey.isNotEmpty)output.add("${indent}widget.appState.write(${quote(stateKey)}, await VisualLocalDatabase.instance.query(${quote(table)}));");
             break;
           }
           case 'dbDelete': {
@@ -540,6 +552,8 @@ class VisualBlockDartCompiler {
             try{if(jsonDecode(where) is! Map)throw const FormatException();}catch(_){diagnostics.add('DB Delete where must be a JSON object.');break;}
             isAsync=true;
             output.add("${indent}final $variable = await VisualLocalDatabase.instance.delete(${quote(table)}, where: Map<String, Object?>.from(jsonDecode(${quote(where)}) as Map));");
+            final stateKey=inputs['stateKey']?.toString().trim()??'';
+            if(stateKey.isNotEmpty)output.add("${indent}widget.appState.write(${quote(stateKey)}, await VisualLocalDatabase.instance.query(${quote(table)}));");
             break;
           }
           case 'returnValue':
