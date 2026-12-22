@@ -78,5 +78,92 @@ class VisualAppState extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// Text field synchronized with a key in the shared application state.
+class VisualSharedTextField extends StatefulWidget {
+  const VisualSharedTextField({
+    super.key,
+    required this.appState,
+    required this.stateKey,
+    this.initialValue = '',
+    this.obscureText = false,
+    this.decoration,
+    this.onChanged,
+  });
+
+  final VisualAppState appState;
+  final String stateKey;
+  final String initialValue;
+  final bool obscureText;
+  final InputDecoration? decoration;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  State<VisualSharedTextField> createState() => _VisualSharedTextFieldState();
+}
+
+class _VisualSharedTextFieldState extends State<VisualSharedTextField> {
+  late final TextEditingController _controller;
+  late ValueListenable<Object?> _listenable;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: widget.appState.read<String>(widget.stateKey, widget.initialValue),
+    );
+    _bind();
+  }
+
+  void _bind() {
+    _listenable = widget.appState.listenable(
+      widget.stateKey,
+      fallback: widget.initialValue,
+    );
+    _listenable.addListener(_syncFromState);
+  }
+
+  void _syncFromState() {
+    final nextText = _listenable.value?.toString() ?? widget.initialValue;
+    if (nextText == _controller.text) return;
+    final oldOffset = _controller.selection.baseOffset;
+    final nextOffset = oldOffset < 0
+        ? nextText.length
+        : oldOffset.clamp(0, nextText.length);
+    _controller.value = TextEditingValue(
+      text: nextText,
+      selection: TextSelection.collapsed(offset: nextOffset),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant VisualSharedTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.appState != widget.appState ||
+        oldWidget.stateKey != widget.stateKey) {
+      _listenable.removeListener(_syncFromState);
+      _bind();
+      _syncFromState();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: _controller,
+        obscureText: widget.obscureText,
+        decoration: widget.decoration,
+        onChanged: (value) {
+          widget.appState.write(widget.stateKey, value);
+          widget.onChanged?.call(value);
+        },
+      );
+
+  @override
+  void dispose() {
+    _listenable.removeListener(_syncFromState);
+    _controller.dispose();
+    super.dispose();
+  }
+}
 ''';
 }
