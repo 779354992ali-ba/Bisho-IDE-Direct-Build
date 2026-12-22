@@ -2841,7 +2841,9 @@ class MainActivity : ComponentActivity() {
         final key=inputs['key']?.toString().trim()??'';
         if(key.isNotEmpty){
           block['type']='setVariable';
-          block['inputs']={'name':'__bisho_shared_$key','expression':inputs['expression']??'null'};
+          inputs
+            ..['name']='__bisho_shared_$key'
+            ..['expression']=inputs['expression']??'null';
         }
       }else if(type=='readAppState'||type=='readRouteArgument'){
         final key=inputs['key']?.toString().trim()??'';
@@ -2849,7 +2851,9 @@ class MainActivity : ComponentActivity() {
         final prefix=type=='readAppState'?'__bisho_shared_':'__bisho_route_';
         if(key.isNotEmpty){
           block['type']='setVariable';
-          block['inputs']={'name':variable,'expression':'$prefix$key'};
+          inputs
+            ..['name']=variable
+            ..['expression']='$prefix$key';
         }
       }else if(type=='navigate'){
         final mode=inputs['navigationMode']?.toString()??'push';
