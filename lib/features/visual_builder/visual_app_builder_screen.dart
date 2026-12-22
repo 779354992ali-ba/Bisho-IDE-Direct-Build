@@ -200,7 +200,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final Map<String,Object?> _previewDataContext=<String,Object?>{};
   final List<VisualMockEndpoint> _mockEndpoints=<VisualMockEndpoint>[];
   final List<VisualApiEndpoint> _apiEndpoints=<VisualApiEndpoint>[];
-  VisualApiResponse? _lastRealApiResponse;
   VisualMockApiResult? _lastMockApiResult;
   final Map<int,String> _previewTextOverrides=<int,String>{};
   final Map<int,int> _previewColorOverrides=<int,int>{};
@@ -898,7 +897,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final client=VisualApiClient();
       try{
         final response=await client.send(selectedEndpoint,variables:variables,state:_previewSharedState);
-        _lastRealApiResponse=response;
         _previewSharedState[loadingKey]=false;
         _previewSharedState[responseKey]=response.data;
         _previewSharedState[errorKey]=response.errorMessage??'';
