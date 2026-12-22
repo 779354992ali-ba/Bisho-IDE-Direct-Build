@@ -3972,6 +3972,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       final fallback=await _requestText(title:'قيمة افتراضية (اختياري)',initialValue:'',label:'تعبير Dart يُستخدم عند غياب الوسيط',confirmLabel:'إضافة');
       if(!mounted||fallback==null)return;
       block['inputs']={'key':key.trim(),'variable':variable.trim(),'fallback':fallback.trim()};
+    }else if(type=='readAppState'){
+      final key=await _requestText(title:'قراءة حالة التطبيق المشتركة',initialValue:'cartCount',label:'مفتاح الحالة المشتركة',confirmLabel:'التالي');
+      if(!mounted||key==null||key.trim().isEmpty)return;
+      final variable=await _requestText(title:'اسم المتغير المستقبِل',initialValue:'sharedValue',label:'اسم متغير Dart',confirmLabel:'التالي');
+      if(!mounted||variable==null||variable.trim().isEmpty)return;
+      final fallback=await _requestText(title:'قيمة افتراضية (اختياري)',initialValue:'null',label:'تعبير Dart عند عدم وجود قيمة',confirmLabel:'إضافة');
+      if(!mounted||fallback==null)return;
+      block['inputs']={'key':key.trim(),'variable':variable.trim(),'fallback':fallback.trim().isEmpty?'null':fallback.trim()};
     }else if(type=='setVariable'){
       final name=await _requestText(title:'إنشاء متغير',initialValue:'counter',label:'اسم المتغير',confirmLabel:'التالي');
       if(!mounted||name==null||name.isEmpty)return;
@@ -4306,6 +4314,15 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         final fallback=await ask('تعديل القيمة الافتراضية','تعبير Dart اختياري','fallback');
         if(!mounted||fallback==null)return;
         inputs['key']=key.trim();inputs['variable']=variable.trim();inputs['fallback']=fallback.trim();
+        break;
+      case 'readAppState':
+        final key=await ask('تعديل مفتاح الحالة المشتركة','مفتاح VisualAppState','key',fallback:'cartCount');
+        if(!mounted||key==null||key.trim().isEmpty)return;
+        final variable=await ask('تعديل المتغير المستقبِل','اسم متغير Dart','variable',fallback:'sharedValue');
+        if(!mounted||variable==null||variable.trim().isEmpty)return;
+        final fallback=await ask('تعديل القيمة الافتراضية','تعبير Dart عند غياب القيمة','fallback',fallback:'null');
+        if(!mounted||fallback==null)return;
+        inputs['key']=key.trim();inputs['variable']=variable.trim();inputs['fallback']=fallback.trim().isEmpty?'null':fallback.trim();
         break;
       case 'setVariable':
         final name=await ask('تعديل المتغير','اسم المتغير','name',fallback:'counter');
@@ -4659,7 +4676,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }) async {
     const actions=<String,String>{
       'showMessage':'عرض رسالة','showDialog':'مربع حوار',
-      'setVariable':'تعيين متغير','readRouteArgument':'قراءة وسيط شاشة','callFunction':'استدعاء دالة',
+      'setVariable':'تعيين متغير','readRouteArgument':'قراءة وسيط شاشة','readAppState':'قراءة حالة مشتركة','callFunction':'استدعاء دالة',
       'navigate':'الانتقال إلى شاشة','setText':'تغيير نص عنصر',
       'setColor':'تغيير لون عنصر','httpRequest':'طلب HTTP / API',
       'mockApiRequest':'محاكاة API محلية',
@@ -5153,6 +5170,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
              ('navigate',Icons.navigation_outlined,'انتقال'),
              ('setVariable',Icons.data_object,'متغير'),
               ('readRouteArgument',Icons.input_rounded,'وسيط شاشة'),
+              ('readAppState',Icons.cloud_download_outlined,'حالة مشتركة'),
              ('ifElse',Icons.call_split,'شرط'),
              ('loop',Icons.repeat,'تكرار'),
              ('for',Icons.loop,'For'),
@@ -5256,6 +5274,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           'navigate'=>'انتقال إلى: ${page?.title??'شاشة غير موجودة'}',
           'setVariable'=>'متغير ${inputs['name']??''} = ${inputs['expression']??''}',
           'readRouteArgument'=>'قراءة ${inputs['key']??''} ← ${inputs['variable']??''}',
+          'readAppState'=>'حالة مشتركة ${inputs['key']??''} ← ${inputs['variable']??''}',
           'ifElse'=>'إذا ${(inputs['condition'] is Map)?(inputs['condition'] as Map)['type']??'شرط':inputs['expression']??''}',
           'loop'=>'تكرار ${inputs['count']??0} مرة',
           'for'=>'For: ${inputs['initializer']??''} · ${inputs['condition']??''}',

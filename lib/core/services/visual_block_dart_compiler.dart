@@ -187,6 +187,17 @@ class VisualBlockDartCompiler {
                 : '${indent}final $variable = $read ?? ($fallback);');
             break;
           }
+          case 'readAppState': {
+            final key = inputs['key']?.toString().trim() ?? '';
+            final variable = identifier(inputs['variable'], 'sharedValue');
+            final fallback = inputs['fallback']?.toString().trim() ?? 'null';
+            if (key.isEmpty) {
+              diagnostics.add('كتلة قراءة الحالة المشتركة تحتاج إلى مفتاح غير فارغ.');
+              break;
+            }
+            output.add('${indent}final $variable = widget.appState.read<Object?>(${quote(key)}, $fallback);');
+            break;
+          }
           case 'setVariable': {
             final name = identifier(inputs['name'] ?? block['value'], 'value');
             final value = inputs['expression']?.toString() ?? quote(inputs['value']);
