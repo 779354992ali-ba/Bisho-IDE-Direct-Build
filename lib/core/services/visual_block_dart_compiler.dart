@@ -347,7 +347,7 @@ class VisualBlockDartCompiler {
             final loadingKey=inputs['loadingStateKey']?.toString().trim()??'';
             final responseKey=inputs['responseStateKey']?.toString().trim()??'';
             final statusKey=inputs['statusStateKey']?.toString().trim()??'';
-            final timeoutSeconds=((inputs['timeoutSeconds'] as num?)?.toInt()??20).clamp(1,120);
+            final timeoutSeconds=((inputs['timeoutSeconds'] as num?)?.toInt()??20).clamp(1,120).toInt();
             final errorKey=inputs['errorStateKey']?.toString().trim()??'';
             String interpolate(String value)=>"(${quote(value)}).replaceAllMapped(RegExp(r'\\{\\{\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\}\\}'), (match) => (widget.appState[match.group(1)!] ?? '').toString())";
             final urlExpr=interpolate(url);
