@@ -702,8 +702,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     variables..clear()..addAll(snapshot.variables.map((item)=>item.copy()));
     _databaseSchema=VisualDatabaseSchema.fromJson(snapshot.databaseSchema.toJson());
     _previewDatabase=VisualDatabasePreviewEngine(_databaseSchema);
-    _previewDataContext.removeWhere((key,value)=>key.startsWith('database.'));
-    _previewSharedState.removeWhere((key,value)=>key.startsWith('database.'));
+    _previewDataContext.removeWhere((key,value)=>key.startsWith('database.')||key.startsWith('currentUser.'));
+    _previewSharedState.removeWhere((key,value)=>key.startsWith('database.')||key.startsWith('currentUser.'));
     _authConfig=snapshot.authConfig;
     for(final entry in snapshot.databaseRows.entries){
       if(_databaseSchema.tables.any((table)=>table.name==entry.key)){
@@ -934,8 +934,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       for(final item in blueprint.variables){final name=item['name']?.toString()??'';if(name.isNotEmpty&&!variables.any((v)=>v.name==name)){variables.add(_VisualVariable(name,item['type']?.toString()??'String',item['value']?.toString()??''));}}
       _databaseSchema=schema;_previewDatabase=database;
       _authConfig=VisualAuthConfig.fromJson(Map<String,dynamic>.from(blueprint.auth));
-      _previewDataContext.removeWhere((key,value)=>key.startsWith('database.'));
-      _previewSharedState.removeWhere((key,value)=>key.startsWith('database.'));
+      _previewDataContext.removeWhere((key,value)=>key.startsWith('database.')||key.startsWith('currentUser.'));
+      _previewSharedState.removeWhere((key,value)=>key.startsWith('database.')||key.startsWith('currentUser.'));
       _sourceSyncPending=true;_syncActivePage();
     });
     for(final entry in database.snapshot().entries){_previewDataContext['database.'+entry.key]=entry.value;_previewSharedState['database.'+entry.key]=entry.value;}
@@ -997,8 +997,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
             IconButton(tooltip:'منشئ REST API',onPressed:_openVisualApiClient,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.cloud_sync,color:Color(0xFF10B981),size:18)),
             IconButton(tooltip:'الحسابات والمصادقة',onPressed:_showAuthWorkbench,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.verified_user_outlined,color:Color(0xFF8B5CF6),size:18)),
             IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
-          ]),        ),
-      ),
+          ]),        ),      ),
       IconButton(
         tooltip:'معاينة الكود',
         onPressed:_showGeneratedCode,
@@ -1997,8 +1996,7 @@ $variableDeclarations
   @override void dispose() {
     widget.appState.removeListener(_onVisualAppStateChanged);
     $disposeCode
-    $disposeVisualCode
-    $audioCleanup
+    $disposeVisualCode    $audioCleanup
     super.dispose();
   }
   @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
@@ -2997,8 +2995,7 @@ class MainActivity : ComponentActivity() {
   }
   Future<void> _editVariable(_VisualVariable variable) async {
     final name=await _requestText(title:'تعديل المتغير',initialValue:variable.name,label:'اسم المتغير',confirmLabel:'التالي');
-    if(!mounted||name==null||!_validVariableName(name)||variables.any((item)=>!identical(item,variable)&&item.name==name))return;
-    final value=await _requestText(title:'قيمة المتغير',initialValue:variable.value,label:variable.type,confirmLabel:'حفظ');
+    if(!mounted||name==null||!_validVariableName(name)||variables.any((item)=>!identical(item,variable)&&item.name==name))return;    final value=await _requestText(title:'قيمة المتغير',initialValue:variable.value,label:variable.type,confirmLabel:'حفظ');
     if(!mounted||value==null)return;
     if((variable.type=='int'&&int.tryParse(value)==null)||(variable.type=='bool'&&!const ['true','false'].contains(value.toLowerCase())))return;
     final previousName=variable.name;
@@ -3997,8 +3994,7 @@ class MainActivity : ComponentActivity() {
   Future<void> _loadMockEndpoints() async {
     try {
       final prefs=await SharedPreferences.getInstance();
-      final raw=prefs.getString('visual_builder_mock_endpoints_v1');
-      if(raw==null||raw.isEmpty)return;
+      final raw=prefs.getString('visual_builder_mock_endpoints_v1');      if(raw==null||raw.isEmpty)return;
       final decoded=jsonDecode(raw);
       if(decoded is! List)return;
       final loaded=decoded.whereType<Map>().map((item)=>VisualMockEndpoint.fromJson(Map<String,dynamic>.from(item))).toList();
@@ -4997,8 +4993,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             child:CustomPaint(painter:_SketchPainter(strokes,current),child:Container(color:Colors.white,width:300,height:300)),
           )),
         ]),
-        actions:[
-          TextButton(onPressed:()=>setDialogState(()=>strokes.clear()),child:const Text('مسح')),
+        actions:[          TextButton(onPressed:()=>setDialogState(()=>strokes.clear()),child:const Text('مسح')),
           TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
           FilledButton(onPressed:()=>Navigator.pop(dialogContext,strokes),child:const Text('تحويل إلى عناصر')),
         ],      ));
@@ -5997,8 +5992,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           inputs['variable']=variable;
         }
         break;
-      default:
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تحرير هذه الكتلة يتم بحذفها وإضافتها من جديد حالياً.')));
+      default:        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تحرير هذه الكتلة يتم بحذفها وإضافتها من جديد حالياً.')));
         return;
     }    _snapshot();
     final currentNode=_currentVisualNode(node);
@@ -6997,8 +6991,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 subtitle:Text([node.kind,if(node.sharedTextKey!=null)'نص ↔ '+node.sharedTextKey!,if(node.sharedVisibilityKey!=null)'ظهور ↔ '+node.sharedVisibilityKey!,if(node.sharedValueKey!=null)'قيمة ↔ '+node.sharedValueKey!].join(' · '),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.cyanAccent,fontSize:9)),
                 onTap:(){_selectNode(node);if(_mobileDesignerPanelOpen&&Navigator.of(context).canPop())Navigator.pop(context);},
               ),
-            ),
-          );
+            ),          );
         },      )),
     ]));
   }
