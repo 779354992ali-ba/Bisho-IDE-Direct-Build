@@ -281,7 +281,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(widget.exportOnInit){WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_export();});}
   }
   void _syncActivePage(){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}}
-  void _sanitizePageLinks(){final ids=pages.map((page)=>page.id).toSet();for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId!=null&&!ids.contains(node.actionTargetPageId))node.actionTargetPageId=null;}}}
+  void _sanitizePageLinks(){final ids=pages.map((page)=>page.id).toSet();for(final page in pages){if(page.redirectScreenId!=null&&!ids.contains(page.redirectScreenId))page.redirectScreenId=null;for(final node in page.nodes){if(node.actionTargetPageId!=null&&!ids.contains(node.actionTargetPageId))node.actionTargetPageId=null;}}}
   List<_BuilderPage> _exportPages(){_syncActivePage();_sanitizePageLinks();return pages;}
   Future<void> _restorePreviewPageAccess() async {
     try{
