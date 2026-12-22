@@ -245,7 +245,7 @@ class VisualPreviewRuntime {
           if(onExternalOperation==null)throw UnsupportedError('The $type action is unavailable in this preview.');
           final result=await onExternalOperation(type,inputs,_variables);
           final resultName=type=='callApi'?(inputs['responseVariable']?.toString()??'apiResponse'):(inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue'));
-          if(resultName.isNotEmpty&&type!='saveLocal')_variables[resultName]=result;
+          if(resultName.isNotEmpty&&type!='saveLocal'){_variables[resultName]=result;if(type=='pickFile'||type=='pickImage')_variables['__bisho_shared_'+resultName]=result;}
           break;
         case 'returnValue':return;
         case 'callFunction':case 'httpRequest':case 'openUrl':case 'playAudio':case 'hiveSave':case 'hiveRead':case 'firebaseSignIn':case 'firestoreWrite':case 'firestoreRead':
