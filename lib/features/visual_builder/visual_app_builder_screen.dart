@@ -954,6 +954,17 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         client.close();
       }
     }
+    if(type=='pickFile'||type=='pickImage'){
+      final result=await FilePicker.platform.pickFiles(
+        type:type=='pickImage'?FileType.image:FileType.any,
+        allowMultiple:false,
+        withData:false,
+      );
+      if(result==null||result.files.isEmpty)return null;
+      final selectedPath=result.files.first.path;
+      if(selectedPath==null||selectedPath.isEmpty)throw StateError('تعذر الوصول إلى مسار الملف المحدد.');
+      return selectedPath;
+    }
     if(const {'dbInsert','dbQuery','dbUpdate','dbDelete'}.contains(type)){
       final engine=_previewDatabase;
       if(engine==null)throw StateError('أنشئ مخطط قاعدة البيانات أولاً.');
