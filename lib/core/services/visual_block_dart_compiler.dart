@@ -520,7 +520,7 @@ class VisualBlockDartCompiler {
             try{if(jsonDecode(where) is! Map)throw const FormatException();}catch(_){diagnostics.add('DB Query where must be a JSON object.');break;}
             final order=inputs['orderBy']?.toString().trim()??'';
             isAsync=true;
-            output.add("${indent}final $variable = await VisualLocalDatabase.instance.query(${quote(table)}, where: Map<String, Object?>.from(jsonDecode(${quote(where)}) as Map), orderBy: ${order.isEmpty?'null':quote(order)});");
+            output.add("${indent}final $variable = await VisualLocalDatabase.instance.query(${quote(table)}, where: Map<String, Object?>.from(jsonDecode(${quote(where)}) as Map), orderBy: ${order.isEmpty?'null':quote(order)}, descending: ${inputs['descending']==true||inputs['descending']?.toString()=='true'});");
             break;
           }
           case 'dbUpdate': {
