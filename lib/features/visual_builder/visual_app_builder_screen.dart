@@ -881,6 +881,41 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       if(decoded is! Map)throw FormatException('Invalid '+key);
       return Map<String,Object?>.from(decoded.map((key,value)=>MapEntry(key.toString(),resolveValue(value))));
     }
+    if(type=='callApi'){
+      final endpointId=input['endpointId']?.toString()??'';
+      final endpoint=_apiEndpoints.where((item)=>item.id==endpointId).firstOrNull;
+      if(endpoint==null)throw StateError('REST Endpoint not found: '+endpointId);
+      final loadingKey=input['loadingStateKey']?.toString()??'isLoading';
+      final responseKey=input['responseStateKey']?.toString()??'apiResponse';
+      final errorKey=input['errorStateKey']?.toString()??'apiError';
+      final statusKey=input['statusStateKey']?.toString()??'apiStatus';
+      _previewSharedState[loadingKey]=true;
+      _previewDataContext[loadingKey]=true;
+      if(mounted)setState(()=>_previewNotice='جار تنفيذ '+endpoint.name+'...');
+      final client=VisualApiClient();
+      try{
+        final response=await client.send(endpoint,variables:variables,state:_previewSharedState);
+        _lastRealApiResponse=response;
+        _previewSharedState[loadingKey]=false;
+        _previewSharedState[responseKey]=response.data;
+        _previewSharedState[errorKey]=response.errorMessage??'';
+        _previewSharedState[statusKey]=response.statusCode;
+        _previewDataContext[loadingKey]=false;
+        _previewDataContext[responseKey]=response.data;
+        _previewDataContext[errorKey]=response.errorMessage??'';
+        _previewDataContext[statusKey]=response.statusCode;
+        if(response.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(response.data as Map));
+        if(response.data is List)_previewDataContext[responseKey]=response.data;
+        if(mounted)setState(()=>_previewNotice=response.isSuccess
+          ?'نجح '+endpoint.name+' · '+response.statusCode.toString()+' · '+response.durationMs.toString()+' ms'
+          :'فشل '+endpoint.name+' · '+response.statusCode.toString()+' · '+(response.errorMessage??''));
+        return response.data;
+      } finally {
+        _previewSharedState[loadingKey]=false;
+        _previewDataContext[loadingKey]=false;
+        client.close();
+      }
+    }
     if(const {'dbInsert','dbQuery','dbUpdate','dbDelete'}.contains(type)){
       final engine=_previewDatabase;
       if(engine==null)throw StateError('أنشئ مخطط قاعدة البيانات أولاً.');
