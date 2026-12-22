@@ -2983,8 +2983,15 @@ class MainActivity : ComponentActivity() {
       _exportedFontPath:fontBytes,
       'LICENSES/Cairo-OFL.txt':licenseBytes,
     };
+    // Exporting source is independent from release readiness. The release
+    // preflight belongs to the explicit Build action; running it here caused
+    // ordinary exports (including programmatic/E2E exports) to open a modal
+    // instead of returning the generated project.
     final config=_releaseConfig??VisualReleaseBuildConfig(appName:screenTitle,applicationId:'com.bisho.mystore',versionName:'1.0.0',versionCode:1,target:VisualBuildTarget.debugApk,useReleaseSigning:false);
-    if(target==0){final failed=_releasePreflightChecks().where((x)=>!x.passed).toList();if(failed.isNotEmpty||config.validate().isNotEmpty){await _showReleaseBuildPanel();return;}_applyReleaseConfiguration(files,binaryFiles,config);}
+    // Apply release metadata only after the user has explicitly saved a
+    // release configuration. A plain Flutter export must remain usable with
+    // the default project settings and must not force signing/preflight.
+    if(target==0&&_releaseConfig!=null){_applyReleaseConfiguration(files,binaryFiles,config);}
     final wrapperJar=await rootBundle.load('assets/templates/android/gradle/wrapper/gradle-wrapper.jar');
     binaryFiles['android/gradle/wrapper/gradle-wrapper.jar']=Uint8List.fromList(wrapperJar.buffer.asUint8List(wrapperJar.offsetInBytes,wrapperJar.lengthInBytes));
     try{files['android/gradlew']=await rootBundle.loadString('assets/templates/android/gradlew');files['android/gradlew.bat']=await rootBundle.loadString('assets/templates/android/gradlew.bat');}catch(_){}
