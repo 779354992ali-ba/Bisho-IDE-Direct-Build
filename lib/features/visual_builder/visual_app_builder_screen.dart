@@ -3914,7 +3914,24 @@ class MainActivity : ComponentActivity() {
         case 'heading':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'text':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,color:Color(_previewColorOverrides[n.id]??n.color),height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_previewNodeText(n),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
-        case 'image':final source=_previewNodeText(n);final isDataImage=source.startsWith('data:image/');final boundRemote=n.text.contains('{{')&&source.startsWith('http');content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:isDataImage?Image.memory(base64Decode(source.substring(source.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):boundRemote?const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35))):Image.network(source,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
+        case 'image':{
+          final source=_previewNodeText(n);
+          final isDataImage=source.startsWith('data:image/');
+          final boundRemote=n.text.contains('{{')&&source.startsWith('http');
+          final isLocalFile=source.isNotEmpty&&!isDataImage&&!source.startsWith('http://')&&!source.startsWith('https://')&&!boundRemote;
+          final imageHeight=n.height==0?160:n.height;
+          content=ClipRRect(
+            borderRadius:BorderRadius.circular(n.radius),
+            child:isDataImage
+              ?Image.memory(base64Decode(source.substring(source.indexOf(',')+1)),height:imageHeight,width:double.infinity,fit:BoxFit.cover)
+              :boundRemote
+                ?const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))
+                :isLocalFile
+                  ?Image.file(File(source),height:imageHeight,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35))))
+                  :Image.network(source,height:imageHeight,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))),
+          );
+          break;
+        }
         case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_previewNodeText(n),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
         case 'checkbox':{final key=n.sharedValueKey?.trim()??'';content=CheckboxListTile(value:_previewNodeValue(n),onChanged:!_livePreviewMode||key.isEmpty?null:(value){if(value!=null)setState(()=>_previewSharedState[key]=value);},title:Text(n.text));break;}
