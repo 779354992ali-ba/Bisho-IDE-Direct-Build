@@ -776,13 +776,13 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       case 'image': {
         final fallback=n.textVariable??"'$t'";
         final key=n.sharedTextKey;
-        final image="(source) => source.startsWith('data:image/') ? Image.memory(base64Decode(source.substring(source.indexOf(',') + 1)), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover) : Image.network(source, height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
+        final image="source.startsWith('data:image/') ? Image.memory(base64Decode(source.substring(source.indexOf(',') + 1)), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover) : Image.network(source, height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover)";
         if(key==null||key.trim().isEmpty){
           final source=n.text.startsWith('data:image/')?"'${_dEsc(n.text)}'":fallback;
-          return "      ClipRRect(borderRadius: BorderRadius.circular($r), child: $image($source)) ,";
+          return "      Builder(builder: (context) { final source = $source; return ClipRRect(borderRadius: BorderRadius.circular($r), child: $image); }),";
         }
         final escaped=_dEsc(key);
-        return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$escaped', fallback: $fallback), builder: (context, value, child) { final source=value?.toString() ?? $fallback; return ClipRRect(borderRadius: BorderRadius.circular($r), child: $image(source)); }),";
+        return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$escaped', fallback: $fallback), builder: (context, value, child) { final source=value?.toString() ?? $fallback; return ClipRRect(borderRadius: BorderRadius.circular($r), child: $image); }),";
       }
       case 'card': {
         final cardChildren=<String>[];
