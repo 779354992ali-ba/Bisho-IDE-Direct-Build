@@ -707,13 +707,37 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
   }
 
-  Widget _canvasMicroToolbar()=>Container(height:48,margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),padding:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(color:const Color(0xFF151F32),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x334D91FF))),child:SingleChildScrollView(scrollDirection:Axis.horizontal,physics:const ClampingScrollPhysics(),child:Center(child:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.center,children:[
-    IconButton(tooltip:'مولّد الواجهات AI',onPressed:_openAiPromptPanel,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6),size:18)),
-    IconButton(tooltip:'منشئ REST API',onPressed:_openVisualApiClient,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.cloud_sync,color:Color(0xFF10B981),size:18)),
-    IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
-    PopupMenuButton<int>(tooltip:'مقاس الشاشة',padding:EdgeInsets.zero,position:PopupMenuPosition.under,offset:const Offset(0,4),icon:const Icon(Icons.devices_outlined,color:Colors.white70,size:18),initialValue:devicePreset,onSelected:(value){if(value!=devicePreset)setState(()=>devicePreset=value);},itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('Mobile Small · 360px')),PopupMenuItem(value:1,child:Text('Mobile Standard · 412px')),PopupMenuItem(value:2,child:Text('Tablet · 768px'))]),
-    IconButton(tooltip:'معاينة الكود',onPressed:_showGeneratedCode,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.code,color:cyan,size:18)),
-  ]))));
+  Widget _canvasMicroToolbar()=>Container(
+    height:48,
+    margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),
+    padding:const EdgeInsets.symmetric(horizontal:5),
+    decoration:BoxDecoration(
+      color:const Color(0xFF151F32),
+      borderRadius:BorderRadius.circular(12),
+      border:Border.all(color:const Color(0x334D91FF)),
+    ),
+    child:Row(children:[
+      Expanded(
+        child:SingleChildScrollView(
+          scrollDirection:Axis.horizontal,
+          physics:const ClampingScrollPhysics(),
+          child:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.center,children:[
+            IconButton(tooltip:'مولّد الواجهات AI',onPressed:_openAiPromptPanel,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6),size:18)),
+            IconButton(tooltip:'منشئ REST API',onPressed:_openVisualApiClient,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.cloud_sync,color:Color(0xFF10B981),size:18)),
+            IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
+            PopupMenuButton<int>(tooltip:'مقاس الشاشة',padding:EdgeInsets.zero,position:PopupMenuPosition.under,offset:const Offset(0,4),icon:const Icon(Icons.devices_outlined,color:Colors.white70,size:18),initialValue:devicePreset,onSelected:(value){if(value!=devicePreset)setState(()=>devicePreset=value);},itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('Mobile Small · 360px')),PopupMenuItem(value:1,child:Text('Mobile Standard · 412px')),PopupMenuItem(value:2,child:Text('Tablet · 768px'))]),
+          ]),
+        ),
+      ),
+      IconButton(
+        tooltip:'معاينة الكود',
+        onPressed:_showGeneratedCode,
+        padding:EdgeInsets.zero,
+        constraints:const BoxConstraints.tightFor(width:38,height:40),
+        icon:const Icon(Icons.code,color:cyan,size:18),
+      ),
+    ]),
+  );
 
   Future<void> _loadRealApiEndpoints() async {
     try {
