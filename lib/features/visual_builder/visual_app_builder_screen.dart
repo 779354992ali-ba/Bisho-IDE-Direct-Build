@@ -2973,8 +2973,21 @@ class MainActivity : ComponentActivity() {
     // being forced through a design-report or release-preflight dialog.
     // Design diagnostics remain available from the dedicated validation/build
     // actions; they must never block source generation or wait for user input.
-    final fontData=await rootBundle.load('assets/fonts/Cairo.ttf');
-    final licenseData=await rootBundle.load('assets/fonts/OFL.txt');
+    // Resolve all bundled export assets together. Serial rootBundle awaits
+    // required several test-frame turns before the export callback could run;
+    // exportOnInit intentionally has a one-frame callback contract.
+    final bundledAssets=await Future.wait<Object>([
+      rootBundle.load('assets/fonts/Cairo.ttf'),
+      rootBundle.load('assets/fonts/OFL.txt'),
+      rootBundle.load('assets/templates/android/gradle/wrapper/gradle-wrapper.jar'),
+      rootBundle.loadString('assets/templates/android/gradlew'),
+      rootBundle.loadString('assets/templates/android/gradlew.bat'),
+    ]);
+    final fontData=bundledAssets[0] as ByteData;
+    final licenseData=bundledAssets[1] as ByteData;
+    final wrapperJar=bundledAssets[2] as ByteData;
+    final gradlew=bundledAssets[3] as String;
+    final gradlewBat=bundledAssets[4] as String;
     final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
     final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
     // Generate the selected screen source once. Project layout generation and
@@ -2996,9 +3009,9 @@ class MainActivity : ComponentActivity() {
     // release configuration. A plain Flutter export must remain usable with
     // the default project settings and must not force signing/preflight.
     if(target==0&&_releaseConfig!=null){_applyReleaseConfiguration(files,binaryFiles,config);}
-    final wrapperJar=await rootBundle.load('assets/templates/android/gradle/wrapper/gradle-wrapper.jar');
     binaryFiles['android/gradle/wrapper/gradle-wrapper.jar']=Uint8List.fromList(wrapperJar.buffer.asUint8List(wrapperJar.offsetInBytes,wrapperJar.lengthInBytes));
-    try{files['android/gradlew']=await rootBundle.loadString('assets/templates/android/gradlew');files['android/gradlew.bat']=await rootBundle.loadString('assets/templates/android/gradlew.bat');}catch(_){}
+    files['android/gradlew']=gradlew;
+    files['android/gradlew.bat']=gradlewBat;
     final result=VisualBuilderExport(
       fileName:fileName,
       language:language,
