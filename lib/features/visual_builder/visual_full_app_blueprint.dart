@@ -34,11 +34,13 @@ class VisualFullAppBlueprintSynthesizer {
     final raw=json['pages'];
     if(raw is! List||raw.isEmpty||raw.length>30)throw const FormatException('يجب أن يحتوي المخطط على شاشة واحدة إلى 30 شاشة.');
     final ids=<int>{};
+    var generatedId=firstNodeId;
     const allowed={'column','row','container','card','listView','drawer','padding','center','expanded','heading','text','button','image','input','icon','divider','spacer','nav'};
     List<Map<String,dynamic>> nodes(List source)=>source.map((v){
       if(v is! Map)throw const FormatException('عنصر واجهة غير صالح.');
-      final n=Map<String,dynamic>.from(v),id=(n['id'] as num?)?.toInt();
-      if(id==null||id<firstNodeId||!ids.add(id)||!allowed.contains(n['type']))throw const FormatException('معرّف أو نوع عنصر واجهة غير صالح.');
+      final n=Map<String,dynamic>.from(v),sourceId=(n['id'] as num?)?.toInt();
+      if(sourceId==null||!ids.add(sourceId)||!allowed.contains(n['type']))throw const FormatException('معرّف أو نوع عنصر واجهة غير صالح.');
+      n['id']=generatedId++;
       n['properties']=Map<String,dynamic>.from((n['properties'] as Map?)??const {});
       n['events']=Map<String,dynamic>.from((n['events'] as Map?)??const {});
       n['children']=nodes((n['children'] as List?)??const []);
@@ -96,9 +98,9 @@ class VisualFullAppBlueprintSynthesizer {
       n('heading',shop?'متجر المنتجات':tasks?'مهامي':'الرئيسية'),
       n('text',shop?'تصفح المنتجات وأضف ما تحتاجه إلى السلة.':tasks?'تابع أعمالك اليومية وأنجزها.':prompt),
       if(shop)n('listView','products',props:{'textVariable':'database.products','sharedValueKey':'database.products'},children:[
-        n('card','',children:[n('heading','{{item.name}}',props:{'textVariable':'item.name'}),n('text','{{item.price}}',props:{'textVariable':'item.price'}),n('button','إضافة للسلة',events:tap([b('dbInsert',{'table':'cart_items','values':{'product_id':1,'quantity':1},'variable':'lastCartItemId'}),msg('تمت إضافة المنتج إلى السلة.')]))]),
+        n('card','',children:[n('heading','{{item.name}}',props:{'textVariable':'item.name'}),n('text','{{item.price}}',props:{'textVariable':'item.price'}),n('button','إضافة للسلة',events:tap([b('dbInsert',{'table':'cart_items','values':{'product_id':'item.id','quantity':1},'variable':'lastCartItemId'}),msg('تمت إضافة المنتج إلى السلة.')]))]),
       ]),
-      if(tasks)n('listView','tasks',props:{'textVariable':'database.tasks'},children:[n('row','',children:[n('text','{{item.title}}',props:{'textVariable':'item.title'}),n('button','حذف',events:tap([b('dbDelete',{'table':'tasks','where':{'id':1},'variable':'deletedTaskCount'}),msg('تم حذف المهمة.')]))])]),
+      if(tasks)n('listView','tasks',props:{'textVariable':'database.tasks'},children:[n('row','',children:[n('text','{{item.title}}',props:{'textVariable':'item.title'}),n('button','تم',events:tap([b('dbUpdate',{'table':'tasks','values':{'done':1},'where':{'id':'item.id'},'variable':'updatedTaskCount'}),msg('تم تحديث المهمة.') ])),n('button','حذف',events:tap([b('dbDelete',{'table':'tasks','where':{'id':'item.id'},'variable':'deletedTaskCount'}),msg('تم حذف المهمة.')]))])]),
       if(shop)n('button','عرض السلة',events:tap([b('navigate',{'screenId':auth?3:2})])),
       if(tasks)n('button','إضافة مهمة',events:tap([b('dbInsert',{'table':'tasks','values':{'title':'مهمة جديدة','done':0},'variable':'newTaskId'}),msg('تمت إضافة المهمة.')])),
       if(admin)n('button','لوحة الإدارة',events:tap([b('navigate',{'screenId':shop?4:3})])),
@@ -106,7 +108,7 @@ class VisualFullAppBlueprintSynthesizer {
     final cart=<Map<String,dynamic>>[
       n('heading','سلة المشتريات'),n('listView','cart_items',props:{'textVariable':'database.cart_items'},children:[
         n('text','المنتج رقم {{item.product_id}} × {{item.quantity}}'),
-        n('button','إزالة',events:tap([b('dbDelete',{'table':'cart_items','where':{'id':1},'variable':'removedCartItems'}),msg('تم حذف العنصر من السلة.')]))
+        n('button','إزالة',events:tap([b('dbDelete',{'table':'cart_items','where':{'id':'item.id'},'variable':'removedCartItems'}),msg('تم حذف العنصر من السلة.')]))
       ]),
       n('button','إتمام الطلب',events:tap([b('dbInsert',{'table':'orders','values':{'total':0.0,'status':'pending','created_at':'now'},'variable':'newOrderId'}),msg('تم تسجيل الطلب تجريبياً.')]))
     ];
