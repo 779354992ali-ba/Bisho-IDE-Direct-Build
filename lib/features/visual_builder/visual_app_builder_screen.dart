@@ -200,6 +200,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final Map<String,Object?> _previewDataContext=<String,Object?>{};
   final List<VisualMockEndpoint> _mockEndpoints=<VisualMockEndpoint>[];
   final List<VisualApiEndpoint> _apiEndpoints=<VisualApiEndpoint>[];
+  VisualApiResponse? _lastRealApiResponse;
   VisualMockApiResult? _lastMockApiResult;
   final Map<int,String> _previewTextOverrides=<int,String>{};
   final Map<int,int> _previewColorOverrides=<int,int>{};
@@ -770,8 +771,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
           OutlinedButton(onPressed:()async{
             try{
               final endpoint=VisualApiEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':method,'url':url.text.trim(),'headersJson':headers.text,'bodyJson':body.text,'timeoutSeconds':timeout});
-              final response=await VisualApiClient().send(endpoint,variables:_previewVariables,state:_previewSharedState);
-              refresh(()=>tested=response);
+              final apiClient=VisualApiClient();
+              try{final response=await apiClient.send(endpoint,variables:_previewVariables,state:_previewSharedState);refresh(()=>tested=response);}finally{apiClient.close();}
             }catch(error){refresh(()=>testError=error.toString());}
           },child:const Text('اختبار الطلب الحقيقي')),
           FilledButton(onPressed:()async{
