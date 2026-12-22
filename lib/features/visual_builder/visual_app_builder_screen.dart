@@ -4605,6 +4605,31 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       block['inputs']={'errorVariable':errorVariable.trim()};
       block['children']=<Map<String,dynamic>>[];
       block['catchBlocks']=<Map<String,dynamic>>[];
+    }else if(type=='callApi'){
+      if(_apiEndpoints.isEmpty){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أنشئ REST Endpoint أولاً من زر السحابة في شريط المصمم.')));
+        return;
+      }
+      final endpointId=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
+        title:const Text('اختر REST Endpoint'),
+        children:_apiEndpoints.map((endpoint)=>SimpleDialogOption(
+          onPressed:()=>Navigator.of(ctx).pop(endpoint.id),
+          child:Text(endpoint.name+' · '+endpoint.method+' '+endpoint.url),
+        )).toList(),
+      ));
+      if(!mounted||endpointId==null)return;
+      final resultVariable=await _requestText(title:'متغير بيانات الاستجابة',initialValue:'apiResponse',label:'اسم متغير JSON (Map/List)',confirmLabel:'التالي');
+      if(!mounted||resultVariable==null||resultVariable.trim().isEmpty)return;
+      final loadingKey=await _requestText(title:'حالة التحميل',initialValue:'isLoading',label:'مفتاح VisualAppState',confirmLabel:'التالي');
+      if(!mounted||loadingKey==null||loadingKey.trim().isEmpty)return;
+      final responseKey=await _requestText(title:'بيانات الاستجابة',initialValue:resultVariable.trim(),label:'مفتاح VisualAppState',confirmLabel:'التالي');
+      if(!mounted||responseKey==null||responseKey.trim().isEmpty)return;
+      final errorKey=await _requestText(title:'رسالة الخطأ',initialValue:'apiError',label:'مفتاح VisualAppState',confirmLabel:'إضافة');
+      if(!mounted||errorKey==null||errorKey.trim().isEmpty)return;
+      block['type']='callApi';
+      block['inputs']={'endpointId':endpointId,'responseVariable':resultVariable.trim(),'loadingStateKey':loadingKey.trim(),'responseStateKey':responseKey.trim(),'errorStateKey':errorKey.trim(),'statusStateKey':'apiStatus'};
+      block['successChildren']=<Map<String,dynamic>>[];
+      block['errorChildren']=<Map<String,dynamic>>[];
     }else if(type=='mockApiRequest'){
       if(_mockEndpoints.isEmpty){
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أنشئ نقطة اتصال وهمية أولاً من أداة API أعلى المصمم.')));
