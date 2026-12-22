@@ -4379,8 +4379,29 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         if(!mounted||where==null)return;try{if(jsonDecode(where) is! Map)throw const FormatException();}catch(_){return;}inputs['where']=where;
       }
       if(type=='dbQuery'){final order=await _requestText(title:'ترتيب النتائج',initialValue:'id',label:'عمود الترتيب (اختياري)',confirmLabel:'التالي');if(!mounted||order==null)return;inputs['orderBy']=order.trim();final direction=await _requestText(title:'اتجاه الترتيب',initialValue:'asc',label:'اكتب asc تصاعدي أو desc تنازلي',confirmLabel:'إضافة');if(!mounted||direction==null)return;final normalizedDirection=direction.trim().toLowerCase();if(!const {'asc','desc'}.contains(normalizedDirection))return;inputs['descending']=normalizedDirection=='desc';}
-      final variable=await _requestText(title:'متغير نتيجة العملية',initialValue:type=='dbQuery'?'records':'affectedRows',label:'اسم متغير Dart',confirmLabel:'إضافة');
-      if(!mounted||variable==null||variable.trim().isEmpty)return;inputs['variable']=variable.trim();block['inputs']=inputs;
+      final variable=await _requestText(title:'متغير نتيجة العملية',initialValue:type=='dbQuery'?'records':'affectedRows',label:'اسم متغير Dart',confirmLabel:'التالي');
+      if(!mounted||variable==null||variable.trim().isEmpty)return;inputs['variable']=variable.trim();
+      final stateKey=await _requestText(title:'ربط نتائج الجدول بالحالة المشتركة',initialValue:table.trim(),label:'مفتاح القائمة في VisualAppState (اختياري)',confirmLabel:'إضافة');
+      if(!mounted||stateKey==null)return;
+      if(stateKey.trim().isNotEmpty)inputs['stateKey']=stateKey.trim();
+      block['inputs']=inputs;
+    }else if(type=='saveLocal'){
+      final key=await _requestText(title:'حفظ إعداد محلي',initialValue:'app_language',label:'مفتاح التخزين الدائم',confirmLabel:'التالي');
+      if(!mounted||key==null||key.trim().isEmpty)return;
+      final value=await _requestText(title:'قيمة الإعداد',initialValue:'ar',label:'القيمة المراد حفظها',confirmLabel:'التالي');
+      if(!mounted||value==null)return;
+      final valueType=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(
+        title:const Text('نوع القيمة'),
+        children:[for(final option in const [('string','نص'),('int','عدد صحيح'),('double','عدد عشري'),('bool','منطقي')])SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop(option.$1),child:Text(option.$2))],
+      ));
+      if(!mounted||valueType==null)return;
+      block['inputs']={'key':key.trim(),'value':value,'valueType':valueType};
+    }else if(type=='readLocal'){
+      final key=await _requestText(title:'قراءة إعداد محلي',initialValue:'app_language',label:'مفتاح التخزين الدائم',confirmLabel:'التالي');
+      if(!mounted||key==null||key.trim().isEmpty)return;
+      final variable=await _requestText(title:'متغير القيمة المسترجعة',initialValue:'savedValue',label:'اسم متغير Dart',confirmLabel:'إضافة');
+      if(!mounted||variable==null||variable.trim().isEmpty)return;
+      block['inputs']={'key':key.trim(),'variable':variable.trim()};
     }else if(type=='setVariable'){
       final name=await _requestText(title:'إنشاء متغير',initialValue:'counter',label:'اسم المتغير',confirmLabel:'التالي');
       if(!mounted||name==null||name.isEmpty)return;
