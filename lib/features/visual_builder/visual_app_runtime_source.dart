@@ -2,10 +2,35 @@
 class VisualAppRuntimeSource {
   const VisualAppRuntimeSource();
 
-  static const String generatedSource = r'''import 'package:flutter/material.dart';
+  static const String generatedSource = r'''import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Shared application state used by every generated screen.
 class VisualAppState extends ChangeNotifier {
+  Future<void> restoreAuthSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('visual_auth_current_user_v1');
+    if (raw == null || raw.isEmpty) {
+      write('currentUser.isLoggedIn', false);
+      return;
+    }
+    try {
+      final session = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      final token = await const FlutterSecureStorage().read(key: 'visual_auth_token_v1');
+      write('currentUser.isLoggedIn', true);
+      write('currentUser.id', session['id']);
+      write('currentUser.email', session['email']);
+      write('currentUser.role', session['role']);
+      write('currentUser.token', token);
+    } catch (_) {
+      await prefs.remove('visual_auth_current_user_v1');
+      await const FlutterSecureStorage().delete(key: 'visual_auth_token_v1');
+      write('currentUser.isLoggedIn', false);
+    }
+  }
+
   final Map<String, Object?> _values = <String, Object?>{};
   final Map<String, ValueNotifier<Object?>> _keyNotifiers = <String, ValueNotifier<Object?>>{};
   final Map<String, Object?> _keyFallbacks = <String, Object?>{};
