@@ -883,7 +883,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
     if(type=='callApi'){
       final endpointId=input['endpointId']?.toString()??'';
-      final endpoint=_apiEndpoints.where((item)=>item.id==endpointId).firstOrNull;
+      VisualApiEndpoint? endpoint;
+      for(final candidate in _apiEndpoints){if(candidate.id==endpointId){endpoint=candidate;break;}}
       if(endpoint==null)throw StateError('REST Endpoint not found: '+endpointId);
       final loadingKey=input['loadingStateKey']?.toString()??'isLoading';
       final responseKey=input['responseStateKey']?.toString()??'apiResponse';
@@ -4662,7 +4663,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       final errorKey=await _requestText(title:'رسالة الخطأ',initialValue:'apiError',label:'مفتاح VisualAppState',confirmLabel:'إضافة');
       if(!mounted||errorKey==null||errorKey.trim().isEmpty)return;
       block['type']='callApi';
-      block['inputs']={'endpointId':endpointId,'responseVariable':resultVariable.trim(),'loadingStateKey':loadingKey.trim(),'responseStateKey':responseKey.trim(),'errorStateKey':errorKey.trim(),'statusStateKey':'apiStatus'};
+      final configuredEndpoint=_apiEndpoints.firstWhere((item)=>item.id==endpointId);
+      block['inputs']={'endpointId':endpointId,'method':configuredEndpoint.method,'url':configuredEndpoint.url,'headers':configuredEndpoint.headersJson,'body':configuredEndpoint.bodyJson,'timeoutSeconds':configuredEndpoint.timeoutSeconds,'responseVariable':resultVariable.trim(),'loadingStateKey':loadingKey.trim(),'responseStateKey':responseKey.trim(),'errorStateKey':errorKey.trim(),'statusStateKey':'apiStatus'};
       block['successChildren']=<Map<String,dynamic>>[];
       block['errorChildren']=<Map<String,dynamic>>[];
     }else if(type=='mockApiRequest'){
