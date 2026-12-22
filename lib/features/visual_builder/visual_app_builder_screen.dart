@@ -1332,7 +1332,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(n.authVisibility=='guests')authConditions.add("!widget.appState.read<bool>('currentUser.isLoggedIn', false)");
     final roles=n.allowedRoles.split(',').map((value)=>value.trim()).where((value)=>value.isNotEmpty).toSet().toList();
     if(roles.isNotEmpty)authConditions.add("widget.appState.read<bool>('currentUser.isLoggedIn', false) && const <String>[${roles.map((role)=>"'"+_dEsc(role)+"'").join(', ')}].contains(widget.appState.read<String>('currentUser.role', ''))");
-    final accessExpression=<String>[${n.visibilityVariable??'true'},...authConditions].join(' && ');
+    final accessExpression=<String>[n.visibilityVariable??'true',...authConditions].join(' && ');
     final visibility=n.sharedVisibilityKey;
     if(visibility!=null&&visibility.trim().isNotEmpty){final key=_dEsc(visibility);return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$key', fallback: true), builder: (context, value, child) => Visibility(visible: (value is bool ? value : true) && ($accessExpression), child: $interactive)),";}
     return "      Visibility(visible: $accessExpression, child: $interactive),";
