@@ -14,6 +14,7 @@ import 'package:bisho_ide/features/visual_builder/visual_builder_variable_cleanu
 import 'package:bisho_ide/features/visual_builder/visual_data_binding_runtime.dart';
 import 'package:bisho_ide/features/visual_builder/visual_preview_runtime.dart';
 import 'package:bisho_ide/features/visual_builder/visual_ai_prompt_generator.dart';
+import 'package:bisho_ide/features/visual_builder/visual_full_app_blueprint.dart';
 import 'package:bisho_ide/features/visual_builder/visual_builder_component_library.dart';
 import 'package:bisho_ide/core/services/visual_block_dart_compiler.dart';
 import 'package:bisho_ide/features/visual_builder/visual_flutter_project_layout.dart';
@@ -125,19 +126,19 @@ class _BuilderPage {
 
 class _BuilderSnapshot {
   _BuilderSnapshot({
-    required this.pages,
-    required this.activePageId,
-    required this.nextPageId,
-    required this.nextId,
-    required this.selectedId,
-    required this.selectedIds,
-    required this.variables,
+    required this.pages, required this.activePageId, required this.nextPageId,
+    required this.nextId, required this.selectedId, required this.selectedIds,
+    required this.variables, required this.databaseSchema, required this.databaseRows,
+    required this.authConfig,
   });
   final List<_BuilderPage> pages;
   final int activePageId, nextPageId, nextId;
   final int? selectedId;
   final Set<int> selectedIds;
   final List<_VisualVariable> variables;
+  final VisualDatabaseSchema databaseSchema;
+  final Map<String,List<Map<String,Object?>>> databaseRows;
+  final VisualAuthConfig authConfig;
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
@@ -670,6 +671,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       selectedId:selectedId,
       selectedIds:Set<int>.from(selectedIds),
       variables:variables.map((item)=>item.copy()).toList(),
+      databaseSchema:VisualDatabaseSchema.fromJson(_databaseSchema.toJson()),
+      databaseRows:_previewDatabase?.snapshot()??<String,List<Map<String,Object?>>>{},
+      authConfig:_authConfig,
     );
   }
   void _snapshot(){
@@ -694,6 +698,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     selectedId=snapshot.selectedId!=null&&restoredIds.contains(snapshot.selectedId)?snapshot.selectedId:(nodes.isEmpty?null:nodes.first.id);
     selectedIds..clear()..addAll(snapshot.selectedIds.where(restoredIds.contains));
     variables..clear()..addAll(snapshot.variables.map((item)=>item.copy()));
+    _databaseSchema=VisualDatabaseSchema.fromJson(snapshot.databaseSchema.toJson());
+    _previewDatabase=VisualDatabasePreviewEngine(_databaseSchema);
+    _authConfig=snapshot.authConfig;
+    for(final entry in snapshot.databaseRows.entries){
+      if(_databaseSchema.tables.any((table)=>table.name==entry.key)){
+        for(final row in entry.value){_previewDatabase!.insert(entry.key,row);}
+      }
+    }
     });
   }
   void _undo(){
@@ -802,89 +814,141 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
     ]))));
   }
+
   Future<void> _openAiPromptPanel() async {
-    final promptController=TextEditingController();
-    var destination='new';
+    final controller=TextEditingController();
     const examples=<String>[
-      'أنشئ شاشة متجر إلكتروني تعرض قائمة منتجات مع زر إضافة للسلة',
-      'أنشئ شاشة تسجيل دخول بالبريد الإلكتروني وكلمة المرور',
-      'أنشئ صفحة ملف شخصي للمستخدم',
-      'أنشئ لوحة إحصائيات تعرض المستخدمين والطلبات',
-      'أنشئ قائمة مهام يومية مع أزرار إنجاز',
-      'Create a product shop with a cart button',
+      'متجر إلكتروني مع تسجيل دخول ومنتجات وسلة مشتريات ولوحة إدارة',
+      'تطبيق إدارة مهام مع إضافة المهام وحذفها وتحديد المنجز',
+      'تطبيق مخصص مع حسابات مستخدمين ولوحة تحكم',
     ];
-    final prompt=await showModalBottomSheet<String>(
+    final description=await showModalBottomSheet<String>(
       context:_designerPanelContext??context,isScrollControlled:true,backgroundColor:panel,
       shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
-      builder:(sheetContext)=>StatefulBuilder(builder:(sheetContext,refresh)=>SafeArea(
-        child:Padding(
-          padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.viewInsetsOf(sheetContext).bottom+16),
-          child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Row(children:[const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6)),const SizedBox(width:8),const Expanded(child:Text('مولّد الواجهات بالذكاء الاصطناعي',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>Navigator.pop(sheetContext),icon:const Icon(Icons.close,color:Colors.white70))]),
-            const Text('اكتب وصفك بالعربية أو الإنجليزية. يعمل المولّد المحلي دون إنترنت أو مفتاح API.',style:TextStyle(color:Colors.white70,fontSize:12)),
-            const SizedBox(height:12),
-            TextField(controller:promptController,maxLines:3,minLines:2,decoration:const InputDecoration(hintText:'مثال: أنشئ شاشة متجر إلكتروني...',filled:true,fillColor:Color(0xFF0B1120),border:OutlineInputBorder()),style:const TextStyle(color:Colors.white)),
-            const SizedBox(height:10),const Text('أمثلة سريعة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
-            LayoutBuilder(builder:(context,constraints)=>Wrap(
-              spacing:6,
-              runSpacing:6,
-              children:[
-                for(final example in examples)
-                  ActionChip(
-                    materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
-                    label:ConstrainedBox(
-                      constraints:BoxConstraints(maxWidth:(constraints.maxWidth-52).clamp(120.0,280.0)),
-                      child:Text(example,maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11)),
-                    ),
-                    onPressed:(){promptController.text=example;refresh((){});},
-                  ),
-              ],
-            )),
-            const SizedBox(height:12),const Text('مكان إنشاء الواجهة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
-            RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,value:'new',groupValue:destination,title:const Text('إنشاء شاشة جديدة',style:TextStyle(color:Colors.white)),onChanged:(value)=>refresh(()=>destination=value??'new')),
-            RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,value:'current',groupValue:destination,title:const Text('إضافة إلى الشاشة الحالية',style:TextStyle(color:Colors.white)),onChanged:(value)=>refresh(()=>destination=value??'new')),
-            const Text('وضع Offline جاهز. يمكن ربط مزود Cloud عبر واجهة VisualAiCloudProvider دون تضمين مفاتيح سرية في التطبيق.',style:TextStyle(color:Colors.white54,fontSize:11)),
-            const SizedBox(height:8),
-            FilledButton.icon(key:const ValueKey('visual_ai_generate'),onPressed:()=>Navigator.pop(sheetContext,destination+'|'+promptController.text.trim()),icon:const Icon(Icons.auto_awesome),label:const Text('توليد الواجهة')),
-          ])),
-        ),
+      builder:(sheet)=>SafeArea(child:Padding(
+        padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.viewInsetsOf(sheet).bottom+16),
+        child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Row(children:[const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6)),const SizedBox(width:8),const Expanded(child:Text('مهندس التطبيقات الذكي',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>Navigator.pop(sheet),icon:const Icon(Icons.close,color:Colors.white70))]),
+          const Text('صف التطبيق كاملاً: الشاشات والبيانات والحسابات والأحداث. ستظهر الخطة للمراجعة قبل تطبيقها.',style:TextStyle(color:Colors.white70,fontSize:12)),
+          const SizedBox(height:12),
+          TextField(controller:controller,maxLines:4,minLines:2,decoration:const InputDecoration(hintText:'مثال: متجر إلكتروني مع تسجيل دخول وسلة ولوحة إدارة...',filled:true,fillColor:Color(0xFF0B1120),border:OutlineInputBorder()),style:const TextStyle(color:Colors.white)),
+          const SizedBox(height:10),const Text('أفكار جاهزة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+          LayoutBuilder(builder:(context,c)=>Wrap(spacing:6,runSpacing:6,children:[for(final example in examples)ActionChip(
+            materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
+            label:ConstrainedBox(constraints:BoxConstraints(maxWidth:(c.maxWidth-24).clamp(120.0,280.0)),child:Text(example,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11))),
+            onPressed:(){controller.text=example;},
+          )])),
+          const SizedBox(height:12),
+          const Text('يستخدم المحرك المحلي مخطط Project Blueprint JSON موحداً. يمكن تمرير مزود Cloud متوافق عند ربطه بإعدادات IDE.',style:TextStyle(color:Colors.white54,fontSize:11)),
+          const SizedBox(height:8),
+          FilledButton.icon(key:const ValueKey('visual_ai_generate'),onPressed:()=>Navigator.pop(sheet,controller.text.trim()),icon:const Icon(Icons.auto_awesome),label:const Text('تحليل وبناء مخطط التطبيق')),
+        ])),
       )),
     );
-    // The modal route owns the TextField subtree and may rebuild during its
-    // reverse animation after its result future resolves. Do not dispose this
-    // short-lived controller here; it becomes collectible with the route.
-    if(!mounted||prompt==null)return;
-    final separator=prompt.indexOf('|');
-    if(separator<0)return;
-    final target=prompt.substring(0,separator);
-    final description=prompt.substring(separator+1);
-    try {
-      final generated=const VisualAiPromptToAstEngine().generate(description,firstId:nextId);
-      _snapshot();
-      final generatedNodes=generated.nodes.map((item)=>_Node.fromJson(item)).toList();
-      final maxId=_walkNodes(generatedNodes).fold<int>(nextId-1,(a,node)=>a>node.id?a:node.id);
-      setState((){
-        if(target=='new'){
-          _syncActivePage();
-          final page=_BuilderPage(nextPageId++,generated.title,generatedNodes);
-          pages.add(page);activePageId=page.id;screenTitle=page.title;
-          nodes..clear()..addAll(page.nodes.map((node)=>node.copy()));
-        }else{nodes.addAll(generatedNodes);}
-        nextId=maxId+1;
-        for(final item in generated.variables){
-          final name=item['name']?.toString()??'';
-          if(name.isNotEmpty&&!variables.any((variable)=>variable.name==name)){
-            variables.add(_VisualVariable(name,item['type']?.toString()??'String',item['value']?.toString()??''));
-          }
-        }
-        selectedId=generatedNodes.isEmpty?null:generatedNodes.first.id;
-        selectedIds.clear();_syncActivePage();_sourceSyncPending=true;
-      });
-      for(final raw in generated.mockEndpoints){await _persistMockEndpoint(VisualMockEndpoint.fromJson(raw));}
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم توليد '+generated.title+' وإضافة الأحداث وبيانات Mock API.')));
-    } on FormatException catch(error) {
+    if(!mounted||description==null||description.trim().isEmpty)return;
+    try{
+      final blueprint=await const VisualFullAppBlueprintSynthesizer().generate(description,firstNodeId:nextId);
+      if(!mounted)return;
+      final replace=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
+        backgroundColor:panel,title:Text('مخطط '+blueprint.title,style:const TextStyle(color:Colors.white)),
+        content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('الشاشات',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
+          for(var i=0;i<blueprint.pages.length;i++)Padding(padding:const EdgeInsets.only(top:4),child:Text((i+1).toString()+'. '+blueprint.pages[i].title+' · '+(blueprint.pages[i].accessLevel=='role'?'صلاحية '+blueprint.pages[i].requiredRole:blueprint.pages[i].accessLevel=='authenticated'?'يتطلب تسجيل الدخول':'عامة'),style:const TextStyle(color:Colors.white70,fontSize:12))),
+          const SizedBox(height:10),const Text('جداول قاعدة البيانات',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
+          for(final table in blueprint.databaseSchema.tables)Padding(padding:const EdgeInsets.only(top:4),child:Text(table.name+': '+table.columns.map((column)=>column.name).join('، '),style:const TextStyle(color:Colors.white70,fontSize:12))),
+          const SizedBox(height:10),
+          Text('المصادقة: '+(blueprint.auth['enabled']==true?'مفعّلة · user/admin':'غير مطلوبة'),style:const TextStyle(color:Colors.white70,fontSize:12)),
+          Text('متغيرات AST: '+blueprint.variables.length.toString()+' · السجلات الأولية: '+blueprint.seedData.values.fold<int>(0,(sum,rows)=>sum+rows.length).toString(),style:const TextStyle(color:Colors.white70,fontSize:12)),
+          const SizedBox(height:8),const Text('الدمج يحتفظ بعملك الحالي ويمكن التراجع عنه.',style:TextStyle(color:Colors.white54,fontSize:11)),
+        ])),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialog,null),child:const Text('إلغاء')),
+          OutlinedButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('دمج مع الحالي')),
+          FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('إنشاء تطبيق جديد')),
+        ],
+      ));
+      if(!mounted||replace==null)return;
+      await _applyFullAppBlueprint(blueprint,replaceCurrent:replace);
+    }on FormatException catch(error){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error.message)));
+    }catch(error){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر إنشاء التطبيق: '+error.toString())));
     }
+  }
+
+  Future<void> _applyFullAppBlueprint(VisualFullAppBlueprint blueprint,{required bool replaceCurrent}) async {
+    final validation=blueprint.databaseSchema.validate();
+    if(validation.isNotEmpty)throw FormatException(validation.first);
+    _snapshot();
+    final previousRows=replaceCurrent?<String,List<Map<String,Object?>>>{}:(_previewDatabase?.snapshot()??<String,List<Map<String,Object?>>>{});
+    final existing=replaceCurrent?<VisualDatabaseTable>[]:_databaseSchema.tables.map((t)=>VisualDatabaseTable(name:t.name,columns:t.columns)).toList();
+    final names=existing.map((t)=>t.name).toSet();
+    final renames=<String,String>{};
+    for(final table in blueprint.databaseSchema.tables){
+      var name=table.name;var suffix=2;
+      while(names.contains(name)){name=table.name+'_ai_'+suffix.toString();suffix++;}
+      renames[table.name]=name;names.add(name);
+    }
+    final tables=<VisualDatabaseTable>[...existing];
+    for(final table in blueprint.databaseSchema.tables){
+      tables.add(VisualDatabaseTable(name:renames[table.name]!,columns:table.columns.map((c)=>VisualDatabaseColumn(
+        name:c.name,type:c.type,primaryKey:c.primaryKey,autoIncrement:c.autoIncrement,notNull:c.notNull,defaultValue:c.defaultValue,
+        referencesTable:c.referencesTable==null?null:(renames[c.referencesTable]??c.referencesTable),referencesColumn:c.referencesColumn,
+      )).toList()));
+    }
+    final schema=VisualDatabaseSchema(tables:tables);
+    final schemaErrors=schema.validate();if(schemaErrors.isNotEmpty)throw FormatException(schemaErrors.first);
+    final firstPage=replaceCurrent?1:nextPageId;
+    final pageIds=List<int>.generate(blueprint.pages.length,(i)=>firstPage+i);
+    final newPages=< _BuilderPage >[];
+    for(var i=0;i<blueprint.pages.length;i++){
+      final source=blueprint.pages[i];
+      final pageNodes=source.nodes.map((raw)=>_Node.fromJson(raw)).toList();
+      for(final node in pageNodes){_remapBlueprintNavigation(node,pageIds);}
+      final redirect=source.redirectPageIndex;
+      newPages.add(_BuilderPage(pageIds[i],source.title,pageNodes,accessLevel:source.accessLevel,requiredRole:source.requiredRole,
+        redirectScreenId:redirect!=null&&redirect>=0&&redirect<pageIds.length?pageIds[redirect]:null));
+    }
+    final rows=<String,List<Map<String,Object?>>>{...previousRows};
+    for(final entry in blueprint.seedData.entries){final target=renames[entry.key];if(target!=null)rows[target]=entry.value;}
+    final database=VisualDatabasePreviewEngine(schema);
+    for(final entry in rows.entries){for(final row in entry.value){await database.insert(entry.key,row);}}
+    if(!mounted)return;
+    setState((){
+      if(replaceCurrent){pages.clear();variables.clear();_previewVariables.clear();_previewSharedState.clear();_previewRouteArguments.clear();nextPageId=1;}
+      else{_syncActivePage();}
+      pages.addAll(newPages);
+      nextPageId=pages.fold<int>(1,(max,page)=>max>page.id?max:page.id)+1;
+      activePageId=newPages.first.id;screenTitle=newPages.first.title;
+      nodes..clear()..addAll(newPages.first.nodes.map((n)=>n.copy()));
+      nextId=_walkNodes(newPages.expand((p)=>p.nodes).toList()).fold<int>(nextId,(max,n)=>max>n.id?max:n.id)+1;
+      selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();
+      for(final item in blueprint.variables){final name=item['name']?.toString()??'';if(name.isNotEmpty&&!variables.any((v)=>v.name==name)){variables.add(_VisualVariable(name,item['type']?.toString()??'String',item['value']?.toString()??''));}}
+      _databaseSchema=schema;_previewDatabase=database;
+      _authConfig=VisualAuthConfig.fromJson(Map<String,dynamic>.from(blueprint.auth));
+      _previewDataContext.removeWhere((key,value)=>key.startsWith('database.'));
+      _sourceSyncPending=true;_syncActivePage();
+    });
+    for(final entry in database.snapshot().entries){_previewDataContext['database.'+entry.key]=entry.value;_previewSharedState['database.'+entry.key]=entry.value;}
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم '+(replaceCurrent?'إنشاء ':'دمج ')+blueprint.title+': '+blueprint.pages.length.toString()+' شاشة و'+blueprint.databaseSchema.tables.length.toString()+' جدول. يمكنك التراجع.')));
+  }
+
+  void _remapBlueprintNavigation(_Node node,List<int> pageIds){
+    for(final entry in node.events.entries){
+      if(!entry.key.startsWith('__visualBlocks_'))continue;
+      try{
+        final decoded=jsonDecode(entry.value);
+        void visit(Object? raw){
+          if(raw is! Map)return;
+          final block=Map<String,dynamic>.from(raw);final inputs=block['inputs'];
+          if(block['type']=='navigate'&&inputs is Map){final target=(inputs['screenId'] as num?)?.toInt();if(target!=null&&target>=1&&target<=pageIds.length){inputs['screenId']=pageIds[target-1];}}
+          for(final key in ['children','successChildren','successBlocks','errorChildren','errorBlocks','loadingBlocks','elseChildren','elseBlocks']){final children=block[key];if(children is List){for(final child in children){visit(child);}}}
+          visit(block['next']);
+        }
+        if(decoded is List){for(final block in decoded){visit(block);}node.events[entry.key]=jsonEncode(decoded);}
+      }catch(_){}
+    }
+    for(final child in node.children){_remapBlueprintNavigation(child,pageIds);}
   }
 
   Widget _canvasMicroToolbar()=>Container(
@@ -997,8 +1061,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
   }
 
-  Future<VisualAuthEngine> _getPreviewAuthEngine() async {
-    final existing=_previewAuthEngine;
+  Future<VisualAuthEngine> _getPreviewAuthEngine() async {    final existing=_previewAuthEngine;
     if(existing!=null)return existing;
     final engine=VisualAuthEngine(config:_authConfig);
     await engine.initialize(seedPreviewUsers:!_authConfig.usesApi);
@@ -1997,8 +2060,7 @@ $screenCode
     return '''<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${_esc(all.first.title)}</title><style>@font-face{font-family:Cairo;src:url('./fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:Cairo,system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}img{display:block}</style></head>
-<body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script></body></html>''';
-  }
+<body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script></body></html>''';  }
   String _reactNode(_Node n,{List<_BuilderPage>? exportPages}){
     final text=jsonEncode(n.text), color=_hex(n.color), background=_hex(n.background);
     final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
@@ -2997,8 +3059,7 @@ class MainActivity : ComponentActivity() {
         child:FilledButton.icon(
           onPressed:()=>_createVariable(onChanged:onChanged),
           icon:const Icon(Icons.add),
-          label:const Text('متغير جديد'),
-        ),
+          label:const Text('متغير جديد'),        ),
       ),
       Expanded(
         child:variables.isEmpty
@@ -3997,8 +4058,7 @@ class MainActivity : ComponentActivity() {
                 final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
                 await _persistMockEndpoint(endpoint);
                 if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content:Text('تم حفظ نقطة الاتصال محلياً.')));
-              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('تعذر الحفظ: '+e.toString())));}
-            },child:const Text('حفظ')),
+              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('تعذر الحفظ: '+e.toString())));}            },child:const Text('حفظ')),
             OutlinedButton(key:const ValueKey('visual_mock_api_test_success'),onPressed:()async{
               try{
                 final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
@@ -4997,8 +5057,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                     ),
                   ]),
                   const Divider(color:Colors.white12,height:1),
-                  SizedBox(
-                    height:42,
+                  SizedBox(                    height:42,
                     child:ListView(scrollDirection:Axis.horizontal,children:[
                       IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),
                       IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),
@@ -5997,8 +6056,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
   Future<void> _addVisualElseIfBranch(_Node node,int blockIndex,{String eventName='onPressed'}) async {
     final expression=await _requestText(title:'شرط فرع Else If',initialValue:'isAdmin',label:'تعبير Dart يُرجع bool',confirmLabel:'إضافة الفرع');
-    if(!mounted||expression==null||expression.trim().isEmpty)return;
-    _snapshot();
+    if(!mounted||expression==null||expression.trim().isEmpty)return;    _snapshot();
     final currentNode=_currentVisualNode(node);
     final blocks=_visualBlocks(currentNode,eventName);
     if(blockIndex<0||blockIndex>=blocks.length)return;
@@ -6997,8 +7055,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     decoration:BoxDecoration(
       color:const Color(0xFF111827),
       borderRadius:BorderRadius.circular(12),
-      border:Border.all(color:const Color(0x2638BDF8)),
-    ),
+      border:Border.all(color:const Color(0x2638BDF8)),    ),
     child:Row(children:[
       Expanded(child:_mobileAction(Icons.play_arrow_rounded,'تشغيل',()=>_export(onComplete:widget.onRun),
         gradientColors:const [Color(0xFF087F5B),Color(0xFF10B981)])),
