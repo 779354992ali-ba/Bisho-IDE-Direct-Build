@@ -167,7 +167,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int _paletteCategory=-1;
   String _paletteSearchQuery='';
   int _mobileWorkspaceTab=0;
-  int _mobileInspectorTab=0;
   bool _mobileInspectorExpanded=true;
   bool _mobileDesignerPanelOpen=false;
   bool _splitViewFullScreen=false;
