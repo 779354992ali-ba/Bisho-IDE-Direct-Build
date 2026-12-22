@@ -28,7 +28,7 @@ class VisualPreviewRuntime {
     return VisualPreviewResult(variables:Map.unmodifiable(_variables),messages:List.unmodifiable(_messages),textUpdates:Map.unmodifiable(_textUpdates),colorUpdates:Map.unmodifiable(_colorUpdates),navigationTarget:_navigationTarget,steps:_steps);
   }
 
-  Future<VisualPreviewResult> executeAsync(List<Map<String,dynamic>> blocks,{Map<String,Object?> initialVariables=const {},Future<Object?> Function(String,Map<String,dynamic>)? onExternalOperation}) async{
+  Future<VisualPreviewResult> executeAsync(List<Map<String,dynamic>> blocks,{Map<String,Object?> initialVariables=const {},Future<Object?> Function(String,Map<String,dynamic>,Map<String,Object?>)? onExternalOperation}) async{
     _steps=0;_navigationTarget=null;_variables..clear()..addAll(initialVariables);
     _messages.clear();_textUpdates.clear();_colorUpdates.clear();
     await _visitAsync(blocks,0,onExternalOperation);
@@ -150,7 +150,7 @@ class VisualPreviewRuntime {
       if(block['next'] is Map)_visit([Map<String,dynamic>.from(block['next'] as Map)],depth+1);
     }
   }
-  Future<void> _visitAsync(List<Map<String,dynamic>> blocks,int depth,Future<Object?> Function(String,Map<String,dynamic>)? onExternalOperation) async{
+  Future<void> _visitAsync(List<Map<String,dynamic>> blocks,int depth,Future<Object?> Function(String,Map<String,dynamic>,Map<String,Object?>)? onExternalOperation) async{
     for(final block in blocks){
       _tick(depth);
       final type=block['type']?.toString()??'',inputs=_inputs(block);
@@ -198,7 +198,7 @@ class VisualPreviewRuntime {
         case 'dbInsert':case 'dbQuery':case 'dbUpdate':case 'dbDelete':
         case 'saveLocal':case 'readLocal':
           if(onExternalOperation==null)throw UnsupportedError('The $type action is unavailable in this preview.');
-          final result=await onExternalOperation(type,inputs);
+          final result=await onExternalOperation(type,inputs,_variables);
           final resultName=inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue');
           if(resultName.isNotEmpty&&type!='saveLocal')_variables[resultName]=result;
           break;
