@@ -4678,6 +4678,17 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       block['inputs']={'errorVariable':errorVariable.trim()};
       block['children']=<Map<String,dynamic>>[];
       block['catchBlocks']=<Map<String,dynamic>>[];
+    }else if(type=='extractJsonField'){
+      final sourceVariable=await _requestText(title:'مصدر JSON',initialValue:'apiResponse',label:'اسم متغير الاستجابة أو المصدر',confirmLabel:'التالي');
+      if(!mounted||sourceVariable==null||sourceVariable.trim().isEmpty)return;
+      final path=await _requestText(title:'مسار JSON',initialValue:'data.user.name',label:'مثال: data.user.name أو items[0].price أو results',confirmLabel:'التالي');
+      if(!mounted||path==null||path.trim().isEmpty)return;
+      final variable=await _requestText(title:'متغير النتيجة',initialValue:'extractedValue',label:'اسم متغير Dart',confirmLabel:'التالي');
+      if(!mounted||variable==null||variable.trim().isEmpty)return;
+      final stateKey=await _requestText(title:'حفظ في VisualAppState',initialValue:variable.trim(),label:'مفتاح الحالة المشتركة',confirmLabel:'إضافة');
+      if(!mounted||stateKey==null||stateKey.trim().isEmpty)return;
+      block['type']='extractJsonField';
+      block['inputs']={'sourceVariable':sourceVariable.trim(),'path':path.trim(),'variable':variable.trim(),'stateKey':stateKey.trim()};
     }else if(type=='callApi'){
       if(_apiEndpoints.isEmpty){
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أنشئ REST Endpoint أولاً من زر السحابة في شريط المصمم.')));
@@ -4701,7 +4712,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if(!mounted||errorKey==null||errorKey.trim().isEmpty)return;
       block['type']='callApi';
       final configuredEndpoint=_apiEndpoints.firstWhere((item)=>item.id==endpointId);
-      block['inputs']={'endpointId':endpointId,'method':configuredEndpoint.method,'url':configuredEndpoint.url,'headers':configuredEndpoint.headersJson,'body':configuredEndpoint.bodyJson,'timeoutSeconds':configuredEndpoint.timeoutSeconds,'responseVariable':resultVariable.trim(),'loadingStateKey':loadingKey.trim(),'responseStateKey':responseKey.trim(),'errorStateKey':errorKey.trim(),'statusStateKey':'apiStatus'};
+      block['inputs']={'endpointId':endpointId,'method':configuredEndpoint.method,'url':configuredEndpoint.url,'headers':configuredEndpoint.headersJson,'body':configuredEndpoint.bodyJson,'contentType':configuredEndpoint.contentType,'multipartJson':configuredEndpoint.multipartJson,'timeoutSeconds':configuredEndpoint.timeoutSeconds,'responseVariable':resultVariable.trim(),'loadingStateKey':loadingKey.trim(),'responseStateKey':responseKey.trim(),'errorStateKey':errorKey.trim(),'statusStateKey':'apiStatus'};
       block['successChildren']=<Map<String,dynamic>>[];
       block['errorChildren']=<Map<String,dynamic>>[];
     }else if(type=='mockApiRequest'){
@@ -5325,7 +5336,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'setVariable':'تعيين متغير','readRouteArgument':'قراءة وسيط شاشة','readAppState':'قراءة حالة مشتركة','writeAppState':'كتابة حالة مشتركة','callFunction':'استدعاء دالة',
       'navigate':'الانتقال إلى شاشة','setText':'تغيير نص عنصر',
       'setColor':'تغيير لون عنصر','httpRequest':'طلب HTTP / API',
-      'mockApiRequest':'محاكاة API محلية','callApi':'استدعاء REST API فعلي',
+      'mockApiRequest':'محاكاة API محلية','callApi':'استدعاء REST API فعلي','extractJsonField':'استخراج حقل JSON',
       'saveLocal':'حفظ محلي','readLocal':'قراءة محلية',
       'openUrl':'فتح رابط','pickFile':'اختيار ملف','pickImage':'اختيار صورة',
       'playAudio':'تشغيل صوت','hiveSave':'حفظ Hive','hiveRead':'قراءة Hive',
@@ -5831,6 +5842,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
              ('await',Icons.hourglass_bottom,'Await'),
              ('mockApiRequest',Icons.api_outlined,'Mock API'),
              ('callApi',Icons.cloud_outlined,'Call API'),
+             ('extractJsonField',Icons.data_object,'Extract JSON Field'),
              ('break',Icons.stop_circle_outlined,'Break'),
              ('continue',Icons.skip_next,'Continue'),
              ('httpRequest',Icons.cloud_outlined,'HTTP'),
