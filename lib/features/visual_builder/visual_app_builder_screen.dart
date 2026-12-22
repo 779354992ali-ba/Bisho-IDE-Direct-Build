@@ -358,7 +358,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   Future<void> _createPage() async {final title=await _requestText(title:'إنشاء شاشة جديدة',initialValue:'شاشة ${pages.length+1}',label:'اسم الشاشة',confirmLabel:'إنشاء');if(!mounted||title==null||title.isEmpty)return;_snapshot();_syncActivePage();final p=_BuilderPage(nextPageId++,title,[]);setState((){pages.add(p);activePageId=p.id;screenTitle=p.title;nodes.clear();selectedId=null;selectedIds.clear();});}
   Future<void> _editActivePageRouteParameters() async {
-    _syncActivePage();final page=pages.firstWhere((item)=>item.id==activePageId);
+    _syncActivePage();
+    final page=pages.firstWhere((item)=>item.id==activePageId);
     final current=jsonEncode(page.routeParameters);
     final raw=await _requestText(title:'معاملات الشاشة المستقبِلة',initialValue:current=='[]'?'[{"name":"productId","type":"int","default":"0"}]':current,label:'JSON: name, type (String/int/double/bool/Object?) و default',hint:'مثال: [{"name":"productId","type":"int","default":"0"}]',confirmLabel:'حفظ المعاملات');
     if(!mounted||raw==null)return;
@@ -1131,10 +1132,35 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         return "      Padding(padding: $margin, child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),";
       }).join('\n');
       final title=_dEsc(page.title);
+      final routeParameterFields=page.routeParameters.map((parameter)=>'  final ${parameter['type']??'String'} ${parameter['name']};').join('\\n');
+      final routeParameterConstructor=page.routeParameters.map((parameter){
+        final name=parameter['name']??'value';final type=parameter['type']??'String';final baseType=type.replaceAll('?', '');
+        return "${type.endsWith('?')?type:'$baseType?'} $name";
+      }).join(', ');
+      final routeParameterInitializers=page.routeParameters.map((parameter){
+        final name=parameter['name']??'value';final type=parameter['type']??'String';final baseType=type.replaceAll('?', '');
+        final rawDefault=parameter['default']??'';final nullable=type.endsWith('?');
+        final fallback=nullable&&rawDefault.isEmpty?'null':switch(baseType){
+          'int'=>'${int.tryParse(rawDefault)??0}','double'=>'${double.tryParse(rawDefault)??0.0}',
+          'bool'=>'${rawDefault.toLowerCase()=='true'}','Object'=>'null',_=>"' ${_dEsc(rawDefault)}'",
+        };
+        final routeValue=switch(baseType){
+          'int'=>"(routeArgs['$name'] is num ? (routeArgs['$name'] as num).toInt() : $fallback)",
+          'double'=>"(routeArgs['$name'] is num ? (routeArgs['$name'] as num).toDouble() : $fallback)",
+          'bool'=>"(routeArgs['$name'] is bool ? routeArgs['$name'] as bool : $fallback)",
+          'String'=>"(routeArgs['$name'] is String ? routeArgs['$name'] as String : $fallback)",
+          _=>"(routeArgs['$name'] ?? $fallback)",
+        };
+        return "$name = $name ?? $routeValue";
+      }).join(', ');
+      final constructorSuffix=routeParameterConstructor.isEmpty?'':', $routeParameterConstructor';
+      final initializerSuffix=routeParameterInitializers.isEmpty?'': ' : $routeParameterInitializers';
+      final constConstructor=routeParameterInitializers.isEmpty?'const ':'';
       return '''class VisualScreen${page.id} extends StatefulWidget {
-  const VisualScreen${page.id}({super.key, required this.appState, this.routeArgs = const <String, Object?>{}});
+  ${constConstructor}VisualScreen${page.id}({super.key, required this.appState, this.routeArgs = const <String, Object?>{}$constructorSuffix})$initializerSuffix;
   final VisualAppState appState;
   final Map<String, Object?> routeArgs;
+$routeParameterFields;
   @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
 }
 class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
@@ -3503,7 +3529,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           final pageId=int.tryParse(page.id)??0;
           final legacy=savedParameterPages.firstWhere((item)=>(item['id'] as num?)?.toInt()==pageId,orElse:()=> <String,dynamic>{});
           final parameters=(legacy['routeParameters'] as List?)?.whereType<Map>().map((item)=>Map<String,String>.from(item.map((key,value)=>MapEntry(key.toString(),value.toString())))).toList()??<Map<String,String>>[];
-          return _BuilderPage(pageId,page.name,page.nodes.map((node)=>_Node.fromJson(_fromAstNode(node))).toList(),routeParameters:parameters);
+          return _BuilderPage(pageId,page.name,page.nodes.map((node) => _Node.fromJson(_fromAstNode(node))).toList(),routeParameters:parameters);
         }).toList();
         saved = savedPages.first.nodes.map((node) => node.copy()).toList();
       } else {
@@ -9459,7 +9485,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           final pageId=int.tryParse(page.id)??0;
           final legacy=savedParameterPages.firstWhere((item)=>(item['id'] as num?)?.toInt()==pageId,orElse:()=> <String,dynamic>{});
           final parameters=(legacy['routeParameters'] as List?)?.whereType<Map>().map((item)=>Map<String,String>.from(item.map((key,value)=>MapEntry(key.toString(),value.toString())))).toList()??<Map<String,String>>[];
-          return _BuilderPage(pageId,page.name,page.nodes.map((node)=>_Node.fromJson(_fromAstNode(node))).toList(),routeParameters:parameters);
+          return _BuilderPage(pageId,page.name,page.nodes.map((node) => _Node.fromJson(_fromAstNode(node))).toList(),routeParameters:parameters);
         }).toList();
         saved = savedPages.first.nodes.map((node) => node.copy()).toList();
       } else {
