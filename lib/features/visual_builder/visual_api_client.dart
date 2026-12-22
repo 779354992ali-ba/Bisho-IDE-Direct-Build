@@ -76,7 +76,7 @@ class VisualApiClient {
   }) async {
     endpoint.validate();
     String interpolate(String value) => value.replaceAllMapped(
-      RegExp(r'\\{\\{\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s*\\}\\}'),
+      RegExp(r'\{\{\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\}\}'),
       (match) {
         Object? current = variables[match.group(1)] ?? state[match.group(1)];
         if (current == null && match.group(1)!.contains('.')) {
