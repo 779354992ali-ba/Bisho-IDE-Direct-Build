@@ -703,7 +703,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _authConfig=snapshot.authConfig;
     for(final entry in snapshot.databaseRows.entries){
       if(_databaseSchema.tables.any((table)=>table.name==entry.key)){
-        for(final row in entry.value){_previewDatabase!.insert(entry.key,row);}
+        for(final row in entry.value){unawaited(_previewDatabase!.insert(entry.key,row));}
+        _previewDataContext['database.'+entry.key]=entry.value;
+        _previewSharedState['database.'+entry.key]=entry.value;
       }
     }
     });
@@ -880,6 +882,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final validation=blueprint.databaseSchema.validate();
     if(validation.isNotEmpty)throw FormatException(validation.first);
     _snapshot();
+    await _previewAuthEngine?.dispose();
+    _previewAuthEngine=null;
     final previousRows=replaceCurrent?<String,List<Map<String,Object?>>>{}:(_previewDatabase?.snapshot()??<String,List<Map<String,Object?>>>{});
     final existing=replaceCurrent?<VisualDatabaseTable>[]:_databaseSchema.tables.map((t)=>VisualDatabaseTable(name:t.name,columns:t.columns)).toList();
     final names=existing.map((t)=>t.name).toSet();
@@ -930,6 +934,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       _sourceSyncPending=true;_syncActivePage();
     });
     for(final entry in database.snapshot().entries){_previewDataContext['database.'+entry.key]=entry.value;_previewSharedState['database.'+entry.key]=entry.value;}
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('visual_builder_database_schema_v1',jsonEncode(schema.toJson()));
+    await prefs.setString('visual_builder_auth_config_v1',jsonEncode(_authConfig.toJson()));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم '+(replaceCurrent?'إنشاء ':'دمج ')+blueprint.title+': '+blueprint.pages.length.toString()+' شاشة و'+blueprint.databaseSchema.tables.length.toString()+' جدول. يمكنك التراجع.')));
   }
 
@@ -997,8 +1004,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   Future<void> _showAuthWorkbench() async {
     final base=TextEditingController(text:_authConfig.baseUrl);
-    final signup=TextEditingController(text:_authConfig.signUpPath);
-    final signin=TextEditingController(text:_authConfig.signInPath);
+    final signup=TextEditingController(text:_authConfig.signUpPath);    final signin=TextEditingController(text:_authConfig.signInPath);
     final reset=TextEditingController(text:_authConfig.resetPasswordPath);
     final email=TextEditingController(text:_authConfig.emailField);
     final username=TextEditingController(text:_authConfig.usernameField);
@@ -1363,6 +1369,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       _recordPreviewDebug('Database',type+' · '+table,blockType:type,details:jsonEncode(rows));
       if(mounted)setState((){
         _previewDataContext['database.$table.rows']=rows;
+        _previewDataContext['database.$table']=rows;
+        _previewSharedState['database.$table']=rows;
         final stateKey=input['stateKey']?.toString().trim()??'';
         if(stateKey.isNotEmpty){_previewSharedState[stateKey]=rows;_previewDataContext[stateKey]=rows;}
       });
@@ -1997,8 +2005,7 @@ class _VisualAppState extends State<VisualApp> {
   final VisualAppState appState = VisualAppState();
   @override void initState() { super.initState(); appState.restoreAuthSession(); }
   @override void dispose() { appState.dispose(); super.dispose(); }
-  @override Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
+  @override Widget build(BuildContext context) => MaterialApp(    debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF2563EB), fontFamily: 'Cairo'),
     home: VisualScreen${all.first.id}(appState: appState),
   );
@@ -2997,8 +3004,7 @@ class MainActivity : ComponentActivity() {
       }
     }
   }
-  void _deleteVariable(_VisualVariable variable){
-    final name=variable.name;
+  void _deleteVariable(_VisualVariable variable){    final name=variable.name;
     _snapshot();
     setState((){
       variables.remove(variable);
@@ -3997,8 +4003,7 @@ class MainActivity : ComponentActivity() {
           const VisualDataBindingResolver().interpolate(source.text,_previewDataContext,scope:{'item':items[itemIndex]}),
           color:source.color,background:source.background,size:source.size,padding:source.padding,
           radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,
-          marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,
-          children:source.children.map(clone).toList(),events:Map<String,String>.from(source.events));
+          marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,          children:source.children.map(clone).toList(),events:Map<String,String>.from(source.events));
         copy.textVariable=null;copy.visibilityVariable=source.visibilityVariable;
         copy.assetImage=source.assetImage;copy.iconName=source.iconName;
         return copy;
@@ -4997,8 +5002,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if(nodes.isEmpty)nodes.add(_addModel('heading','واجهة مستخرجة من الرسم'));
       selectedId=nodes.first.id;
       selectedIds.clear();
-      screenTitle='تصميم من رسم يدوي';
-    });
+      screenTitle='تصميم من رسم يدوي';    });
   }
 
   Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
@@ -5997,8 +6001,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     final rawCount=await _requestText(title:'حلقة تكرار متداخلة',initialValue:'2',label:'عدد التكرارات من 0 إلى 10000',confirmLabel:'التالي');
     if(!mounted||rawCount==null)return;
     final count=int.tryParse(rawCount);
-    if(count==null||count<0||count>10000){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل عدداً بين 0 و10000.')));return;}
-    final message=await _requestText(title:'إجراء الحلقة المتداخلة',initialValue:'تكرار داخلي',label:'رسالة داخل الحلقة',confirmLabel:'إضافة الحلقة');
+    if(count==null||count<0||count>10000){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل عدداً بين 0 و10000.')));return;}    final message=await _requestText(title:'إجراء الحلقة المتداخلة',initialValue:'تكرار داخلي',label:'رسالة داخل الحلقة',confirmLabel:'إضافة الحلقة');
     if(!mounted||message==null)return;
     _snapshot();
     final currentNode=_currentVisualNode(node);
@@ -6997,8 +7000,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     return walk(nodes,0).clamp(0,20).toInt();
   }
   IconData _iconData(String name)=>switch(name){
-    'home'=>Icons.home,'person'=>Icons.person,'search'=>Icons.search,'settings'=>Icons.settings,
-    'favorite'=>Icons.favorite,'shopping_cart'=>Icons.shopping_cart,'menu'=>Icons.menu,'star'=>Icons.star,
+    'home'=>Icons.home,'person'=>Icons.person,'search'=>Icons.search,'settings'=>Icons.settings,    'favorite'=>Icons.favorite,'shopping_cart'=>Icons.shopping_cart,'menu'=>Icons.menu,'star'=>Icons.star,
     'email'=>Icons.email,'lock'=>Icons.lock,'visibility'=>Icons.visibility,'phone'=>Icons.phone,
     'add'=>Icons.add,'delete'=>Icons.delete,'edit'=>Icons.edit,'notifications'=>Icons.notifications,
     'camera_alt'=>Icons.camera_alt,'image'=>Icons.image,'check'=>Icons.check,'arrow_back'=>Icons.arrow_back,
