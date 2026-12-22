@@ -189,6 +189,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _livePreviewMode=false;
   final Map<String,Object?> _previewVariables=<String,Object?>{};
   final Map<String,Object?> _previewSharedState=<String,Object?>{};
+  final Map<String,Object?> _previewRouteArguments=<String,Object?>{};
+  final List<int> _previewNavigationStack=<int>[];
+  String? _previewPendingNavigationMode;
   final Map<String,Object?> _previewDataContext=<String,Object?>{};
   final List<VisualMockEndpoint> _mockEndpoints=<VisualMockEndpoint>[];
   VisualMockApiResult? _lastMockApiResult;
@@ -2819,13 +2822,79 @@ class MainActivity : ComponentActivity() {
       ),
     );
   }
+  Object? _evaluatePreviewExpression(String expression,Map<String,Object?> variables){
+    try{
+      return VisualPreviewRuntime().execute(
+        [{'type':'setVariable','inputs':{'name':'__preview_value','expression':expression}}],
+        initialVariables:variables,
+      ).variables['__preview_value'];
+    }catch(_){return expression;}
+  }
+
+  List<Map<String,dynamic>> _prepareLivePreviewBlocks(List<Map<String,dynamic>> source){
+    final output=<Map<String,dynamic>>[];
+    for(final raw in source){
+      final block=Map<String,dynamic>.from(raw);
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      if(type=='writeAppState'){
+        final key=inputs['key']?.toString().trim()??'';
+        if(key.isNotEmpty){
+          block['type']='setVariable';
+          block['inputs']={'name':'__bisho_shared_$key','expression':inputs['expression']??'null'};
+        }
+      }else if(type=='readAppState'||type=='readRouteArgument'){
+        final key=inputs['key']?.toString().trim()??'';
+        final variable=inputs['variable']?.toString().trim()??'value';
+        final prefix=type=='readAppState'?'__bisho_shared_':'__bisho_route_';
+        if(key.isNotEmpty){
+          block['type']='setVariable';
+          block['inputs']={'name':variable,'expression':'$prefix$key'};
+        }
+      }else if(type=='navigate'){
+        final mode=inputs['navigationMode']?.toString()??'push';
+        _previewPendingNavigationMode=mode;
+        if(mode=='pop')inputs['screenId']=_previewNavigationStack.isEmpty?null:_previewNavigationStack.last;
+        final rawArgs=inputs['arguments'];
+        if(rawArgs is Map){
+          output.add({
+            'type':'setVariable',
+            'inputs':{
+              'name':'__bisho_route_arguments',
+              'expression':{'type':'literal','inputs':{'value':Map<String,dynamic>.from(rawArgs)}},
+            },
+          });
+        }
+        block['inputs']=inputs;
+      }
+      if(inputs['elseBlocks'] is List)inputs['elseBlocks']=_prepareLivePreviewBlocks(_asPreviewBlockList(inputs['elseBlocks']));
+      block['inputs']=inputs;
+      for(final key in ['children','elseChildren','successChildren','errorChildren','catchChildren','loadingBlocks','successBlocks','errorBlocks','catchBlocks']){
+        if(block[key] is List)block[key]=_prepareLivePreviewBlocks(_asPreviewBlockList(block[key]));
+      }
+      if(block['next'] is Map)block['next']=_prepareLivePreviewBlocks([Map<String,dynamic>.from(block['next'] as Map)]).first;
+      output.add(block);
+    }
+    return output;
+  }
+
+  List<Map<String,dynamic>> _asPreviewBlockList(Object? raw)=>raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():<Map<String,dynamic>>[];
+
   Future<void> _runLiveEvent(_Node node) async {
     if(!_livePreviewMode)return;
     try{
       final initial=<String,Object?>{for(final variable in variables)variable.name:(variable.value=='true'?true:variable.value=='false'?false:num.tryParse(variable.value)??variable.value)}..addAll(_previewVariables);
+      for(final entry in _previewSharedState.entries){
+        initial[entry.key]=entry.value;
+        initial['__bisho_shared_${entry.key}']=entry.value;
+      }
+      for(final entry in _previewRouteArguments.entries){
+        initial['__bisho_route_${entry.key}']=entry.value;
+      }
+      _previewPendingNavigationMode=null;
       final endpoints=<String,VisualMockEndpoint>{for(final endpoint in _mockEndpoints)endpoint.id:endpoint};
       final execution=await VisualMockApiAstExecutor().execute(
-        _visualBlocks(node,'onPressed'),
+        _prepareLivePreviewBlocks(_visualBlocks(node,'onPressed')),
         endpoints:endpoints,
         initialVariables:initial,
         onState:(endpointId,response){
@@ -2845,9 +2914,34 @@ class MainActivity : ComponentActivity() {
       );
       if(!mounted)return;
       final result=execution.runtimeResult;
+      final sharedUpdates=<String,Object?>{};
+      for(final entry in result.variables.entries){
+        if(entry.key.startsWith('__bisho_shared_'))sharedUpdates[entry.key.substring('__bisho_shared_'.length)]=entry.value;
+      }
+      final rawRouteArguments=result.variables['__bisho_route_arguments'];
+      final nextRouteArguments=<String,Object?>{};
+      if(rawRouteArguments is Map){
+        for(final entry in rawRouteArguments.entries){
+          final value=entry.value;
+          if(value is Map&&value[r'$state'] is String){
+            final key=value[r'$state'].toString();
+            nextRouteArguments[entry.key.toString()]=result.variables['__bisho_shared_$key']??sharedUpdates[key]??_previewSharedState[key];
+          }else if(value is Map&&value[r'$expression'] is String){
+            nextRouteArguments[entry.key.toString()]=_evaluatePreviewExpression(value[r'$expression'].toString(),result.variables);
+          }else{
+            nextRouteArguments[entry.key.toString()]=value;
+          }
+        }
+      }
+      final cleanVariables=<String,Object?>{
+        for(final entry in result.variables.entries)
+          if(!entry.key.startsWith('__bisho_')&&entry.key!='__bisho_route_arguments')entry.key:entry.value,
+      };
       setState((){
-        _previewVariables..clear()..addAll(result.variables);
-        _previewDataContext.addAll(result.variables);
+        _previewVariables..clear()..addAll(cleanVariables);
+        _previewSharedState.addAll(sharedUpdates);
+        _previewDataContext..addAll(cleanVariables)..addAll(sharedUpdates);
+        if(rawRouteArguments is Map)_previewRouteArguments..clear()..addAll(nextRouteArguments);
         _previewTextOverrides.addAll(result.textUpdates);
         _previewColorOverrides.addAll(result.colorUpdates);
         if(execution.apiResults.isEmpty){
@@ -2857,7 +2951,15 @@ class MainActivity : ComponentActivity() {
         }
       });
       final target=result.navigationTarget;
-      if(target!=null&&pages.any((page)=>page.id==target))_openPage(target);
+      if(target!=null&&pages.any((page)=>page.id==target)){
+        switch(_previewPendingNavigationMode){
+          case 'push':_previewNavigationStack.add(activePageId);break;
+          case 'replace':break;
+          case 'clearStack':_previewNavigationStack.clear();break;
+          case 'pop':if(_previewNavigationStack.isNotEmpty)_previewNavigationStack.removeLast();break;
+        }
+        _openPage(target);
+      }
     }catch(error){if(mounted)setState(()=>_previewNotice='تعذر تنفيذ المعاينة: '+error.toString());}
   }
   Future<void> _loadMockEndpoints() async {
