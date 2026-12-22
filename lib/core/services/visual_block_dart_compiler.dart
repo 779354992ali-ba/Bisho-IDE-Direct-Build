@@ -157,7 +157,13 @@ class VisualBlockDartCompiler {
               output.add("${indent}final ${user}Response = await http.post(Uri.parse(${quote(base + path)}), headers: const {'Accept': 'application/json', 'Content-Type': 'application/json'}, body: jsonEncode({${quote(emailField)}: ${identityExpr}, ${quote(usernameField)}: ${usernamePayload}, ${quote(passwordField)}: ${passwordExpr}, ${quote(roleField)}: ${quote(role)}}));");
               output.add("${indent}if (${user}Response.statusCode < 200 || ${user}Response.statusCode >= 300) { throw StateError('Authentication request failed: ${user}Response.statusCode'); }");
               output.add("${indent}final Map<String, dynamic> ${user}Json = jsonDecode(${user}Response.body) as Map<String, dynamic>;");
-              output.add("${indent}final Map<String, dynamic> ${user}Data = ${userPath.isEmpty ? user + 'Json' : 'Map<String, dynamic>.from(' + user + 'Json[' + quote(userPath) + '] as Map)'};");
+              if (userPath.isEmpty) {
+                output.add("${indent}final Map<String, dynamic> ${user}Data = ${user}Json;");
+              } else {
+                output.add("${indent}Object? ${user}Cursor = ${user}Json;");
+                output.add("${indent}for (final segment in ${quote(userPath)}.split('.')) { if (${user}Cursor is Map) { ${user}Cursor = ${user}Cursor[segment]; } else { ${user}Cursor = null; break; } }");
+                output.add("${indent}final Map<String, dynamic> ${user}Data = Map<String, dynamic>.from(${user}Cursor as Map);");
+              }
               output.add("${indent}final String? ${user}Token = ${user}Json[${quote(tokenField)}]?.toString();");
               output.add("${indent}final ${prefs} = await SharedPreferences.getInstance();");
               output.add("${indent}final ${secure} = const FlutterSecureStorage();");
