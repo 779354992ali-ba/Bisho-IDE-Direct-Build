@@ -2389,12 +2389,15 @@ $branches
     final firebaseSetup=source.contains('package:firebase_core/')
         ?'\nFirebase setup: configure your own Firebase project, add google-services.json and the Google Services Gradle plugin for Android, or GoogleService-Info.plist for iOS. The generated entry point calls Firebase.initializeApp() and reads the native platform configuration.\n'
         :'';
-    final cameraSetup=source.contains('package:image_picker/')
-        ?'\nCamera and media permissions are injected into AndroidManifest.xml when required. image_picker uses Android Photo Picker for gallery access where available.\n'
+    final usesCamera=source.contains('ImageSource.camera');
+    final usesGallery=source.contains('ImageSource.gallery');
+    final cameraSetup=usesCamera
+        ?'\nCamera permission is injected into AndroidManifest.xml when a camera block is used.\n'
         :'';
     final androidPermissions=<String>[
-      if(source.contains('package:image_picker/'))'    <uses-permission android:name="android.permission.CAMERA"/>',
-      if(source.contains('package:image_picker/'))'    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>',
+      if(source.contains('package:http/'))'    <uses-permission android:name="android.permission.INTERNET"/>',
+      if(usesCamera)'    <uses-permission android:name="android.permission.CAMERA"/>',
+      if(usesGallery)'    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>',
       if(source.contains('package:geolocator/'))'    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
       if(source.contains('package:geolocator/'))'    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>',
     ].join('\\n');
