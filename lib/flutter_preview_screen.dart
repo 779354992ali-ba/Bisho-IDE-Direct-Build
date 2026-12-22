@@ -495,10 +495,10 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
         String property(String value) => value.replaceAll('\\', '\\\\').replaceAll('\n', '').replaceAll('\r', '');
         final keyProperties = File('$staged/android/key.properties');
         await keyProperties.writeAsString(
-          'storeFile=app/release-key.jks\\n'
-          'storePassword=${property(storePassword)}\\n'
-          'keyAlias=${property(keyAlias)}\\n'
-          'keyPassword=${property(keyPassword)}\\n',
+          'storeFile=app/release-key.jks\n'
+          'storePassword=${property(storePassword)}\n'
+          'keyAlias=${property(keyAlias)}\n'
+          'keyPassword=${property(keyPassword)}\n',
           flush: true,
         );
       }
