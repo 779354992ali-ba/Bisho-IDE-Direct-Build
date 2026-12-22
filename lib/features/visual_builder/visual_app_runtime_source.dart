@@ -2,7 +2,7 @@
 class VisualAppRuntimeSource {
   const VisualAppRuntimeSource();
 
-  static const String generatedSource = r'''import 'package:flutter/foundation.dart';
+  static const String generatedSource = r'''import 'package:flutter/material.dart';
 
 /// Shared application state used by every generated screen.
 class VisualAppState extends ChangeNotifier {
