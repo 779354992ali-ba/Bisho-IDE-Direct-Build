@@ -796,7 +796,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       Map<String,Object?> data(String key){final raw=input[key];final decoded=raw is Map?raw:jsonDecode(raw?.toString()??'{}');if(decoded is! Map)throw FormatException('Invalid '+key);return Map<String,Object?>.from(decoded);}
       Object? result;
       if(type=='dbInsert')result=await engine.insert(table,data('values'));
-      if(type=='dbQuery')result=await engine.query(table,where:data('where'),orderBy:(input['orderBy']?.toString().isEmpty??true)?null:input['orderBy'].toString());
+      if(type=='dbQuery')result=await engine.query(table,where:data('where'),orderBy:(input['orderBy']?.toString().isEmpty??true)?null:input['orderBy'].toString(),descending:input['descending']==true||input['descending']?.toString()=='true');
       if(type=='dbUpdate')result=await engine.update(table,data('values'),where:data('where'));
       if(type=='dbDelete')result=await engine.delete(table,where:data('where'));
       final variable=input['variable']?.toString().trim()??'';if(variable.isNotEmpty)values[variable]=result;
@@ -4339,7 +4339,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         final where=await _requestText(title:'شرط Where',initialValue:'{}',label:'كائن JSON للتصفية',confirmLabel:'التالي');
         if(!mounted||where==null)return;try{if(jsonDecode(where) is! Map)throw const FormatException();}catch(_){return;}inputs['where']=where;
       }
-      if(type=='dbQuery'){final order=await _requestText(title:'ترتيب النتائج',initialValue:'id',label:'عمود الترتيب (اختياري)',confirmLabel:'التالي');if(!mounted||order==null)return;inputs['orderBy']=order.trim();}
+      if(type=='dbQuery'){final order=await _requestText(title:'ترتيب النتائج',initialValue:'id',label:'عمود الترتيب (اختياري)',confirmLabel:'التالي');if(!mounted||order==null)return;inputs['orderBy']=order.trim();final direction=await _requestText(title:'اتجاه الترتيب',initialValue:'asc',label:'اكتب asc تصاعدي أو desc تنازلي',confirmLabel:'إضافة');if(!mounted||direction==null)return;final normalizedDirection=direction.trim().toLowerCase();if(!const {'asc','desc'}.contains(normalizedDirection))return;inputs['descending']=normalizedDirection=='desc';}
       final variable=await _requestText(title:'متغير نتيجة العملية',initialValue:type=='dbQuery'?'records':'affectedRows',label:'اسم متغير Dart',confirmLabel:'إضافة');
       if(!mounted||variable==null||variable.trim().isEmpty)return;inputs['variable']=variable.trim();block['inputs']=inputs;
     }else if(type=='setVariable'){
