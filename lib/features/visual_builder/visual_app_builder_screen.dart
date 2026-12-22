@@ -241,6 +241,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     _sourceSyncTimer?.cancel();
     _canvasScrollController.dispose();
     _eventEditorScrollController.dispose();
+    _previewAuthEngine?.dispose();
     super.dispose();}
 
   @override
@@ -1667,6 +1668,7 @@ class VisualApp extends StatefulWidget {
 }
 class _VisualAppState extends State<VisualApp> {
   final VisualAppState appState = VisualAppState();
+  @override void initState() { super.initState(); appState.restoreAuthSession(); }
   @override void dispose() { appState.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
