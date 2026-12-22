@@ -260,6 +260,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     super.initState();
     _loadMockEndpoints();
     _loadRealApiEndpoints();
+    _loadAuthConfiguration();
     _loadDatabaseSchema();
     target=widget.initialTarget.clamp(0,5);
     nodes.addAll([_addModel('heading','مرحباً بك 👋',size:24),_addModel('text','سجّل الدخول إلى حسابك للمتابعة',color:0xFF64748B,size:13),_addModel('input','البريد الإلكتروني'),_addModel('input','كلمة المرور'),_addModel('button','ابدأ الآن',color:0xFFFFFFFF),_addModel('text','ليس لديك حساب؟ أنشئ حساباً',color:0xFF2563EB,size:11)]);
