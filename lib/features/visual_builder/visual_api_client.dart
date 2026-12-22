@@ -28,7 +28,7 @@ class VisualApiEndpoint {
     url: json['url']?.toString() ?? '',
     headersJson: json['headersJson']?.toString() ?? '{}',
     bodyJson: json['bodyJson']?.toString() ?? '',
-    timeoutSeconds: ((json['timeoutSeconds'] as num?)?.toInt() ?? 20).clamp(1, 120),
+    timeoutSeconds: ((json['timeoutSeconds'] as num?)?.toInt() ?? 20).clamp(1, 120).toInt(),
   );
 
   void validate() {
