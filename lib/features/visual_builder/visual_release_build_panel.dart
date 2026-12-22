@@ -67,7 +67,10 @@ class _VisualReleaseBuildPanelState extends State<VisualReleaseBuildPanel>{
   Future<void> _restore()async{
     try{
       final p=await SharedPreferences.getInstance();
-      final ip=p.getString('visual_release_icon_path'),kp=p.getString('visual_release_keystore_path');\n      final saved=p.getString('visual_release_config');\n      if(saved!=null){final v=jsonDecode(saved);if(v is Map){name.text=v['appName']?.toString()??name.text;appId.text=v['applicationId']?.toString()??appId.text;version.text=v['versionName']?.toString()??version.text;code.text=v['versionCode']?.toString()??code.text;target=VisualBuildTarget.values.firstWhere((x)=>x.name==v['target'],orElse:()=>target);signing=v['useReleaseSigning']==true;alias.text=v['keyAlias']?.toString()??alias.text;}}\n      iconName=p.getString('visual_release_icon_name')??iconName;keyName=p.getString('visual_release_keystore_name')??keyName;
+      final ip=p.getString('visual_release_icon_path'),kp=p.getString('visual_release_keystore_path');
+      final saved=p.getString('visual_release_config');
+      if(saved!=null){final v=jsonDecode(saved);if(v is Map){name.text=v['appName']?.toString()??name.text;appId.text=v['applicationId']?.toString()??appId.text;version.text=v['versionName']?.toString()??version.text;code.text=v['versionCode']?.toString()??code.text;target=VisualBuildTarget.values.firstWhere((x)=>x.name==v['target'],orElse:()=>target);signing=v['useReleaseSigning']==true;alias.text=v['keyAlias']?.toString()??alias.text;}}
+      iconName=p.getString('visual_release_icon_name')??iconName;keyName=p.getString('visual_release_keystore_name')??keyName;
       if(iconBytes==null&&ip!=null&&await File(ip).exists())iconBytes=await File(ip).readAsBytes();
       if(keyBytes==null&&kp!=null&&await File(kp).exists())keyBytes=await File(kp).readAsBytes();
       storePass.text=await _secure.read(key:'visual_release_store_password')??'';
@@ -87,7 +90,8 @@ class _VisualReleaseBuildPanelState extends State<VisualReleaseBuildPanel>{
       final dest=File('${d.path}/${icon?'visual_app_icon':'visual_release_key'}.${f.extension}');
       await dest.writeAsBytes(b,flush:true);
       final p=await SharedPreferences.getInstance();
-      await p.setString(icon?'visual_release_icon_path':'visual_release_keystore_path',dest.path);\n      await p.setString(icon?'visual_release_icon_name':'visual_release_keystore_name',f.name);
+      await p.setString(icon?'visual_release_icon_path':'visual_release_keystore_path',dest.path);
+      await p.setString(icon?'visual_release_icon_name':'visual_release_keystore_name',f.name);
       if(!mounted)return;setState((){if(icon){iconBytes=b;iconName=f.name;}else{keyBytes=b;keyName=f.name;}});
     }catch(e){_notice('تعذر حفظ الملف: $e');}
   }
