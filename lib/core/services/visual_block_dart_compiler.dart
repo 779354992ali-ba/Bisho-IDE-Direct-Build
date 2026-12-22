@@ -511,6 +511,8 @@ class VisualBlockDartCompiler {
             final variable = identifier(inputs['variable'] ?? 'pickedFile', 'pickedFile');
             output.add('${indent}final $resultName = await FilePicker.platform.pickFiles();');
             output.add('${indent}final $variable = $resultName == null || $resultName.files.isEmpty ? null : $resultName.files.first.path;');
+            final stateKey=inputs['stateKey']?.toString().trim().isNotEmpty==true?inputs['stateKey'].toString().trim():variable;
+            output.add('${indent}widget.appState.write(${quote(stateKey)}, $variable);');
             break;
           case 'pickImage':
             imports.add('package:image_picker/image_picker.dart');
@@ -523,6 +525,8 @@ class VisualBlockDartCompiler {
             output.add('${indent}final $picker = ImagePicker();');
             output.add('${indent}final $image = await $picker.pickImage(source: ImageSource.$source);');
             output.add('${indent}final $variable = $image?.path;');
+            final stateKey=inputs['stateKey']?.toString().trim().isNotEmpty==true?inputs['stateKey'].toString().trim():variable;
+            output.add('${indent}widget.appState.write(${quote(stateKey)}, $variable);');
             break;
           case 'playAudio':
             final url = inputs['url']?.toString() ?? '';
