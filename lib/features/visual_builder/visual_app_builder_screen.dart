@@ -310,7 +310,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(node.authVisibility=='loggedIn'&&!loggedIn)return false;
     if(node.authVisibility=='guests'&&loggedIn)return false;
     final roles=node.allowedRoles.split(',').map((value)=>value.trim()).where((value)=>value.isNotEmpty).toSet();
-    return roles.isEmpty||roles.contains(_previewCurrentRole());
+    return roles.isEmpty||(loggedIn&&roles.contains(_previewCurrentRole()));
   }
   void _openPage(int id){if(_livePreviewMode){unawaited(_openPageAfterAuthRestore(id));return;}_openPageResolved(id);}
   Future<void> _openPageAfterAuthRestore(int id) async {await _getPreviewAuthEngine();if(!mounted)return;_openPageResolved(id);}
@@ -346,37 +346,74 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   Future<void> _editActivePageAccess() async {
     _syncActivePage();
     final page=pages.firstWhere((item)=>item.id==activePageId);
-    final level=await _requestText(title:'حماية الشاشة · ${page.title}',initialValue:page.accessLevel,label:'public أو authenticated أو role',hint:'public = الجميع، authenticated = المسجلون، role = دور محدد',confirmLabel:'التالي');
-    if(!mounted||level==null)return;
-    final normalized=level.trim().toLowerCase();
-    if(!const {'public','authenticated','role'}.contains(normalized)){
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اختر public أو authenticated أو role.')));
-      return;
-    }
-    var role=page.requiredRole;
-    if(normalized=='role'){
-      final value=await _requestText(title:'الدور المطلوب',initialValue:role.isEmpty?'admin':role,label:'Role مثل admin أو moderator',confirmLabel:'التالي');
-      if(!mounted||value==null)return;
-      role=value.trim();
-      if(role.isEmpty)return;
-    }
-    final redirectOptions=pages.map((item)=>'${item.id}: ${item.title}').join(' · ');
-    final redirectRaw=await _requestText(title:'شاشة إعادة التوجيه',initialValue:page.redirectScreenId?.toString()??'0',label:'معرّف الشاشة (0 لتعطيل التوجيه)',hint:redirectOptions,confirmLabel:'حفظ الحماية');
-    if(!mounted||redirectRaw==null)return;
-    final redirectId=int.tryParse(redirectRaw.trim())??-1;
-    if(redirectId==page.id){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يمكن توجيه الشاشة إلى نفسها.')));return;}
-    if(redirectId!=0&&!pages.any((item)=>item.id==redirectId)){
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('معرّف شاشة إعادة التوجيه غير موجود.')));
-      return;
-    }
-    _snapshot();
-    setState((){
-      page.accessLevel=normalized;
-      page.requiredRole=normalized=='role'?role:'';
-      page.redirectScreenId=redirectId==0?null:redirectId;
-    });
-    _syncActivePage();
-    _emitGeneratedCode();
+    var level=page.accessLevel;
+    var redirectId=page.redirectScreenId??0;
+    final roleController=TextEditingController(text:page.requiredRole);
+    try{
+      await showDialog<void>(
+        context:_designerPanelContext??context,
+        builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,refresh)=>AlertDialog(
+          backgroundColor:panel,
+          title:Text('حماية الشاشة · ${page.title}',style:const TextStyle(color:Colors.white)),
+          content:SizedBox(
+            width:440,
+            child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+              DropdownButtonFormField<String>(
+                value:level,
+                dropdownColor:panel,
+                decoration:const InputDecoration(labelText:'مستوى الوصول'),
+                items:const [
+                  DropdownMenuItem(value:'public',child:Text('عام للجميع · Public')),
+                  DropdownMenuItem(value:'authenticated',child:Text('المستخدمون المسجلون · Authenticated')),
+                  DropdownMenuItem(value:'role',child:Text('دور محدد · Role-Specific')),
+                ],
+                onChanged:(value)=>refresh(()=>level=value??'public'),
+              ),
+              if(level=='role')TextField(
+                controller:roleController,
+                style:const TextStyle(color:Colors.white),
+                decoration:const InputDecoration(labelText:'الدور المطلوب',hintText:'admin أو moderator'),
+              ),
+              const SizedBox(height:12),
+              DropdownButtonFormField<int>(
+                value:redirectId,
+                dropdownColor:panel,
+                isExpanded:true,
+                decoration:const InputDecoration(labelText:'شاشة إعادة التوجيه عند رفض الوصول'),
+                items:[
+                  const DropdownMenuItem(value:0,child:Text('بدون إعادة توجيه')),
+                  for(final item in pages)DropdownMenuItem(value:item.id,child:Text('${item.title} · #${item.id}')),
+                ],
+                onChanged:(value)=>refresh(()=>redirectId=value??0),
+              ),
+            ])),
+          ),
+          actions:[
+            TextButton(onPressed:()=>Navigator.of(dialogContext).pop(),child:const Text('إلغاء')),
+            FilledButton(onPressed:(){
+              final role=roleController.text.trim();
+              if(level=='role'&&role.isEmpty){
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل الدور المطلوب مثل admin.')));
+                return;
+              }
+              if(redirectId==page.id){
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يمكن توجيه الشاشة إلى نفسها.')));
+                return;
+              }
+              _snapshot();
+              setState((){
+                page.accessLevel=level;
+                page.requiredRole=level=='role'?role:'';
+                page.redirectScreenId=redirectId==0?null:redirectId;
+              });
+              _syncActivePage();
+              _emitGeneratedCode();
+              Navigator.of(dialogContext).pop();
+            },child:const Text('حفظ الحماية')),
+          ],
+        )),
+      );
+    }finally{roleController.dispose();}
   }
   Future<String?> _requestText({
     required String title,
