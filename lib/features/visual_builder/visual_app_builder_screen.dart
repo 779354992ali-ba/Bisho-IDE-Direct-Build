@@ -2956,13 +2956,13 @@ class MainActivity : ComponentActivity() {
       'android { namespace = "'+c.applicationId+'"; compileSdk = 36; defaultConfig { applicationId = "'+c.applicationId+'"; minSdk = 24; targetSdk = 35; versionCode = '+c.versionCode.toString()+'; versionName = "'+c.versionName+'" }; '+
       'compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" }; '+
       'signingConfigs { release { if (keyPropsFile.exists()) { storeFile = rootProject.file(keyProps["storeFile"]); storePassword = keyProps["storePassword"]; keyAlias = keyProps["keyAlias"]; keyPassword = keyProps["keyPassword"] } } }; '+
-      'buildTypes { debug { }; release { if (!keyPropsFile.exists()) throw new GradleException('Release signing requires android/key.properties'); signingConfig = signingConfigs.release; minifyEnabled false } } }\nflutter { source = "../.." }\n';
+      'buildTypes { debug { }; release { if (!keyPropsFile.exists()) throw new GradleException("Release signing requires android/key.properties"); signingConfig = signingConfigs.release; minifyEnabled false } } }\nflutter { source = "../.." }\n';
     final pkg=c.applicationId.split('.').join('/');
     files['android/app/src/main/kotlin/'+pkg+'/MainActivity.kt']='package '+c.applicationId+'\nimport io.flutter.embedding.android.FlutterActivity\nclass MainActivity : FlutterActivity()\n';
     files['android/key.properties.example']='storeFile=app/release-key.jks\nstorePassword=YOUR_STORE_PASSWORD\nkeyAlias=YOUR_KEY_ALIAS\nkeyPassword=YOUR_KEY_PASSWORD\n';
     if(c.useReleaseSigning){files['android/key.properties']='storeFile=app/release-key.jks\\nstorePassword='+c.storePassword+'\\nkeyAlias='+c.keyAlias+'\\nkeyPassword='+c.keyPassword+'\\n';}
     files['android/.gitignore']='/key.properties\n/app/release-key.jks\n';
-    files['.bisho/release-config.json']=jsonEncode({'schemaVersion':1,'appName':c.appName,'applicationId':c.applicationId,'versionName':c.versionName,'versionCode':c.versionCode,'buildTarget':c.target.name,'releaseSigning':c.useReleaseSigning,'keyAlias':c.keyAlias,'keystoreFile':'android/app/release-key.jks','secretsStoredOutsideProject':true});
+    files['.bisho/release-config.json']=jsonEncode({'schemaVersion':1,'appName':c.appName,'applicationId':c.applicationId,'versionName':c.versionName,'versionCode':c.versionCode,'buildTarget':c.target.name,'releaseSigning':c.useReleaseSigning,'keyAlias':c.keyAlias,'keystoreFile':'android/app/release-key.jks','secretsStoredOutsideProject':false,'secretsStoredInGitIgnoredKeyProperties':c.useReleaseSigning});
     if(c.useReleaseSigning&&c.keystoreBytes!=null)binaries['android/app/release-key.jks']=c.keystoreBytes!;
     files['README.md']=(files['README.md']??'')+'\n\nBuild commands: flutter build apk --debug; flutter build apk --release; flutter build appbundle --release. Release signing reads android/key.properties (copy key.properties.example). Keep key.properties and the keystore private; passwords are not embedded in source files.\n';
   }
