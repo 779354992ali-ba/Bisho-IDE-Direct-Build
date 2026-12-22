@@ -138,6 +138,7 @@ class VisualMockApiAstExecutor {
     required Map<String, VisualMockEndpoint> endpoints,
     Map<String, Object?> initialVariables = const {},
     void Function(String endpointId, VisualMockApiResult result)? onState,
+    Future<Object?> Function(String, Map<String, dynamic>)? onExternalOperation,
   }) async {
     final apiResults = <String, VisualMockApiResult>{};
     final states = <VisualMockApiState>[];
@@ -149,9 +150,10 @@ class VisualMockApiAstExecutor {
     for (final effect in loadingEffects) {
       runtimeVariables.addAll(effect.variables);
     }
-    final result = VisualPreviewRuntime().execute(
+    final result = await VisualPreviewRuntime().executeAsync(
       transformed,
       initialVariables: runtimeVariables,
+      onExternalOperation: onExternalOperation,
     );
     final messages = <String>[
       for (final effect in loadingEffects) ...effect.messages,
