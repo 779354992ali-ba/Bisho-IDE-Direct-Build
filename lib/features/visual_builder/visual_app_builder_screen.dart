@@ -3919,7 +3919,7 @@ class MainActivity : ComponentActivity() {
           final isDataImage=source.startsWith('data:image/');
           final boundRemote=n.text.contains('{{')&&source.startsWith('http');
           final isLocalFile=source.isNotEmpty&&!isDataImage&&!source.startsWith('http://')&&!source.startsWith('https://')&&!boundRemote;
-          final imageHeight=n.height==0?160:n.height;
+          final double imageHeight=n.height==0?160.0:n.height;
           content=ClipRRect(
             borderRadius:BorderRadius.circular(n.radius),
             child:isDataImage
