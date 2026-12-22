@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:bisho_ide/features/visual_builder/visual_release_build_panel.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bisho_ide/core/services/visual_builder_ast.dart';
@@ -28,12 +29,13 @@ import 'package:tesseract_ocr/tesseract_ocr.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class VisualBuilderExport {
-  const VisualBuilderExport({required this.fileName, required this.language, required this.source, this.files=const {}, this.binaryFiles=const {}});
+  const VisualBuilderExport({required this.fileName, required this.language, required this.source, this.files=const {}, this.binaryFiles=const {}, this.releaseConfig});
   final String fileName;
   final String language;
   final String source;
   final Map<String,String> files;
   final Map<String,Uint8List> binaryFiles;
+  final VisualReleaseBuildConfig? releaseConfig;
 }
 
 /// A JSON-tree node: each visual component owns its properties, events and children.
@@ -212,6 +214,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final List<VisualApiEndpoint> _apiEndpoints=<VisualApiEndpoint>[];
   VisualAuthConfig _authConfig=const VisualAuthConfig();
   VisualAuthEngine? _previewAuthEngine;
+  VisualReleaseBuildConfig? _releaseConfig;
   VisualMockApiResult? _lastMockApiResult;
   final Map<int,String> _previewTextOverrides=<int,String>{};
   final Map<int,int> _previewColorOverrides=<int,int>{};
@@ -2901,6 +2904,113 @@ class MainActivity : ComponentActivity() {
     );
   }
 
+
+  List<({String title,bool passed,String detail})> _releasePreflightChecks(){
+    _syncActivePage();
+    final out=<({String title,bool passed,String detail})>[];
+    final ids=pages.map((page)=>page.id).toSet();
+    final startOk=pages.isNotEmpty&&pages.first.nodes.isNotEmpty;
+    out.add((title:'Initial Route',passed:startOk,detail:startOk?'شاشة البداية موجودة وغير فارغة.':'أضف شاشة بداية صالحة.'));
+    final graph=<int,Set<int>>{for(final page in pages)page.id:<int>{}};
+    final broken=<String>[];
+    for(final page in pages){
+      if(page.redirectScreenId!=null){if(ids.contains(page.redirectScreenId))graph[page.id]!.add(page.redirectScreenId!);else broken.add('وجهة إعادة توجيه محذوفة.');}
+      for(final node in _walkNodes(page.nodes)){
+        if(node.actionTargetPageId!=null){if(ids.contains(node.actionTargetPageId))graph[page.id]!.add(node.actionTargetPageId!);else broken.add('رابط تنقل يشير إلى شاشة محذوفة.');}
+      }
+    }
+    final reached=<int>{};
+    if(pages.isNotEmpty){final queue=<int>[pages.first.id];while(queue.isNotEmpty){final id=queue.removeLast();if(reached.add(id))queue.addAll(graph[id]??const <int>{});}}
+    final isolated=ids.difference(reached),routesOk=broken.isEmpty&&isolated.isEmpty;
+    out.add((title:'روابط التنقل والشاشات المعزولة',passed:routesOk,detail:routesOk?'كل الشاشات قابلة للوصول.':broken.join(' ')+(isolated.isEmpty?'':' شاشات معزولة: '+isolated.join(', '))));
+    final db=_databaseSchema.validate();
+    out.add((title:'مخطط SQLite',passed:db.isEmpty,detail:db.isEmpty?'الجداول والأعمدة والمفاتيح الخارجية سليمة.':db.take(3).join(' | ')));
+    final api=<String>[];for(final endpoint in _apiEndpoints){try{endpoint.validate();}catch(error){api.add(endpoint.name+': '+error.toString());}}
+    out.add((title:'طلبات REST API',passed:api.isEmpty,detail:api.isEmpty?'كل نقاط API صالحة.':api.take(3).join(' | ')));
+    var dependencies=false,permissions=false;
+    try{
+      final files=_projectFiles(),pub=files['pubspec.yaml']??'',manifest=files['android/app/src/main/AndroidManifest.xml']??'',code=_flutterCode();
+      final needed=<String>[if(code.contains('package:http/'))'http:',if(code.contains('package:sqflite/'))'sqflite:',if(code.contains('package:path/path.dart'))'path:',if(code.contains('package:url_launcher/'))'url_launcher:',if(code.contains('package:file_picker/'))'file_picker:',if(code.contains('package:image_picker/'))'image_picker:',if(code.contains('package:geolocator/'))'geolocator:',if(code.contains('package:firebase_core/'))'firebase_core:'];
+      dependencies=needed.every(pub.contains);
+      permissions=((_apiEndpoints.isEmpty&&!code.contains('package:http/'))||manifest.contains('android.permission.INTERNET'))&&(!code.contains('ImageSource.camera')||manifest.contains('android.permission.CAMERA'))&&(!code.contains('ImageSource.gallery')||manifest.contains('android.permission.READ_MEDIA_IMAGES'))&&(!code.contains('package:geolocator/')||manifest.contains('android.permission.ACCESS_FINE_LOCATION'));
+    }catch(_){}
+    out.add((title:'الحزم والأذونات',passed:dependencies&&permissions,detail:dependencies&&permissions?'الحزم والأذونات مكتملة.':'هناك حزمة أو إذن مطلوب غير موجود.'));
+    final design=_designIssues();
+    out.add((title:'سلامة التصميم وAST',passed:design.isEmpty,detail:design.isEmpty?'لا توجد مراجع مكسورة.':design.take(3).join(' | ')));
+    return out;
+  }
+
+  Future<void> _showReleaseBuildPanel() async {
+    await showDialog<void>(
+      context:_designerPanelContext??context,
+      useRootNavigator:false,
+      builder:(dialogContext)=>VisualReleaseBuildPanel(
+        initial:_releaseConfig,
+        preflightChecks:_releasePreflightChecks(),
+        onSave:(config){
+          setState(()=>_releaseConfig=config);
+          Navigator.of(dialogContext,rootNavigator:false).pop();
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حُفظت إعدادات الإصدار. لم يبدأ أي بناء تلقائياً.')));
+          if(config.target==VisualBuildTarget.flutterProject){unawaited(_export());}
+          else{unawaited(_export(onComplete:widget.onBuild));}
+        },
+      ),
+    );
+  }
+
+  void _applyReleaseConfiguration(Map<String,String> files,Map<String,Uint8List> binaries,VisualReleaseBuildConfig config){
+    final version=config.versionName+'+'+config.versionCode.toString();
+    final pub=files['pubspec.yaml'];
+    if(pub!=null)files['pubspec.yaml']=pub.replaceFirst(RegExp(r'^version:.*$',multiLine:true),'version: '+version);
+    var manifest=files['android/app/src/main/AndroidManifest.xml']??'';
+    manifest=manifest.replaceFirst(RegExp(r'android:label="[^"]*"'),'android:label="'+config.appName.replaceAll('"','&quot;')+'"');
+    if(config.iconBytes!=null)manifest=manifest.replaceFirst('<application','<application android:icon="@drawable/bisho_app_icon"');
+    files['android/app/src/main/AndroidManifest.xml']=manifest;
+    files['android/app/build.gradle']='''plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+def signingFile = rootProject.file("key.properties")
+def signing = new Properties()
+if (signingFile.exists()) { signing.load(new FileInputStream(signingFile)) }
+android {
+    namespace = "'''+config.applicationId+'''"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+    defaultConfig {
+        applicationId = "'''+config.applicationId+'''"
+        minSdk = flutter.minSdkVersion
+        targetSdk = flutter.targetSdkVersion
+        versionCode = '''+config.versionCode.toString()+'''
+        versionName = "'''+config.versionName+'''"
+    }
+    signingConfigs {
+        release {
+            if (signingFile.exists()) {
+                storeFile = rootProject.file(signing["storeFile"])
+                storePassword = signing["storePassword"]
+                keyAlias = signing["keyAlias"]
+                keyPassword = signing["keyPassword"]
+            }
+        }
+    }
+    buildTypes {
+        debug { signingConfig = signingConfigs.debug }
+        release { signingConfig = signingFile.exists() ? signingConfigs.release : signingConfigs.debug }
+    }
+}
+flutter { source = "../.." }
+''';
+    files['android/.gitignore']='key.properties\\napp/release-key.jks\\n';
+    files['README_RELEASE.md']='App: '+config.appName+'\\nApplication ID: '+config.applicationId+'\\nVersion: '+version+'\\nTarget: '+config.target.name+'\\n\\nRelease signing uses android/key.properties and android/app/release-key.jks. These files are excluded from Git.\\n\\nCommands: flutter build apk --debug; flutter build apk --release; flutter build appbundle --release.';
+    if(config.iconBytes!=null)binaries['android/app/src/main/res/drawable-nodpi/bisho_app_icon.png']=config.iconBytes!;
+    if(config.keystoreBytes!=null)binaries['android/app/release-key.jks']=config.keystoreBytes!;
+    if(config.useReleaseSigning){
+      files['android/key.properties']='storeFile=app/release-key.jks\\nstorePassword='+config.storePassword+'\\nkeyAlias='+config.keyAlias+'\\nkeyPassword='+config.keyPassword+'\\n';
+    }
+  }
+
   String get _exportedFontPath=>switch(target){
     0=>'assets/fonts/Cairo.ttf',
     1=>'fonts/Cairo.ttf',
@@ -2925,12 +3035,14 @@ class MainActivity : ComponentActivity() {
       _exportedFontPath:fontBytes,
       'LICENSES/Cairo-OFL.txt':licenseBytes,
     };
+    if(target==0&&_releaseConfig!=null)_applyReleaseConfiguration(files,binaryFiles,_releaseConfig!);
     final result=VisualBuilderExport(
       fileName:fileName,
       language:language,
       source:target==0?_generate():files[fileName]??_generate(),
       files:files,
       binaryFiles:binaryFiles,
+      releaseConfig:target==0?_releaseConfig:null,
     );
     final callback=onComplete??widget.onExport;
     if(callback!=null){callback(result);return;}
@@ -7095,7 +7207,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       Expanded(child:_mobileAction(Icons.play_arrow_rounded,'تشغيل',()=>_export(onComplete:widget.onRun),
         gradientColors:const [Color(0xFF087F5B),Color(0xFF10B981)])),
       const SizedBox(width:5),
-      Expanded(child:_mobileAction(Icons.build_rounded,'بناء APK',()=>_export(onComplete:widget.onBuild),
+      Expanded(child:_mobileAction(Icons.build_rounded,'بناء / إصدار',_showReleaseBuildPanel,
         gradientColors:const [Color(0xFF5426A8),Color(0xFF8B5CF6)])),
       const SizedBox(width:5),
       if(widget.embedded)Expanded(child:_mobileAction(Icons.ios_share_rounded,'تصدير',_export,
@@ -7645,7 +7757,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           actions:[
             if(!_mobileDesignerPanelOpen)TextButton(
               key:const ValueKey('visual_builder_export_action'),
-              onPressed:_export,
+              onPressed:()=>target==0?_showReleaseBuildPanel():_export(),
               style:TextButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:5),minimumSize:const Size(0,32),visualDensity:VisualDensity.compact),
               child:const Text('تصدير',style:TextStyle(fontSize:11)),
             ),
