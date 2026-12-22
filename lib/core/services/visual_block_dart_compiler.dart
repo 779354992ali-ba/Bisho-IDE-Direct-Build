@@ -168,7 +168,7 @@ class VisualBlockDartCompiler {
               output.add("${indent}final ${prefs} = await SharedPreferences.getInstance();");
               output.add("${indent}final ${secure} = const FlutterSecureStorage();");
               output.add("${indent}await ${prefs}.setString('visual_auth_current_user_v1', jsonEncode({'id': ${user}Data[${quote(idField)}], 'email': ${user}Data[${quote(emailField)}], 'username': ${user}Data[${quote(usernameField)}], 'role': ${user}Data[${quote(roleField)}] ?? 'user', 'isLoggedIn': true}));");
-              output.add("${indent}if (${user}Token != null) { await ${secure}.write(key: 'visual_auth_token_v1', value: ${user}Token); }");
+              output.add("${indent}if (${user}Token != null && ${user}Token.isNotEmpty) { await ${secure}.write(key: 'visual_auth_token_v1', value: ${user}Token); } else { await ${secure}.delete(key: 'visual_auth_token_v1'); }");
               output.add("${indent}widget.appState.write('currentUser.isLoggedIn', true); widget.appState.write('currentUser.id', ${user}Data[${quote(idField)}]); widget.appState.write('currentUser.email', ${user}Data[${quote(emailField)}]); widget.appState.write('currentUser.role', ${user}Data[${quote(roleField)}] ?? 'user'); widget.appState.write('currentUser.token', ${user}Token);");
             } else if (type == 'authSignOut') {
               output.add("${indent}final ${prefs} = await SharedPreferences.getInstance(); await ${prefs}.remove('visual_auth_current_user_v1');");
