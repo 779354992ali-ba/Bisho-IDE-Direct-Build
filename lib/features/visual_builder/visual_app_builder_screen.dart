@@ -1270,9 +1270,15 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final interactive=hasTapEvent&&!const {'button','input'}.contains(n.kind)
       ?"GestureDetector(behavior: HitTestBehavior.opaque, onTap: ${_eventCallback(n,'onPressed')}, child: $sized)"
       :sized;
+    final authConditions=<String>[];
+    if(n.authVisibility=='loggedIn')authConditions.add("widget.appState.read<bool>('currentUser.isLoggedIn', false)");
+    if(n.authVisibility=='guests')authConditions.add("!widget.appState.read<bool>('currentUser.isLoggedIn', false)");
+    final roles=n.allowedRoles.split(',').map((value)=>value.trim()).where((value)=>value.isNotEmpty).toSet().toList();
+    if(roles.isNotEmpty)authConditions.add("widget.appState.read<bool>('currentUser.isLoggedIn', false) && const <String>[${roles.map((role)=>"'"+_dEsc(role)+"'").join(', ')}].contains(widget.appState.read<String>('currentUser.role', ''))");
+    final accessExpression=<String>[${n.visibilityVariable??'true'},...authConditions].join(' && ');
     final visibility=n.sharedVisibilityKey;
-    if(visibility!=null&&visibility.trim().isNotEmpty){final key=_dEsc(visibility);return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$key', fallback: true), builder: (context, value, child) => Visibility(visible: value is bool ? value : true, child: $interactive)),";}
-    return "      Visibility(visible: ${n.visibilityVariable??'true'}, child: $interactive),";
+    if(visibility!=null&&visibility.trim().isNotEmpty){final key=_dEsc(visibility);return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$key', fallback: true), builder: (context, value, child) => Visibility(visible: (value is bool ? value : true) && ($accessExpression), child: $interactive)),";}
+    return "      Visibility(visible: $accessExpression, child: $interactive),";
   }
   String _flutterNodeRaw(_Node n){
     final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
@@ -1695,6 +1701,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         final fromRoute=base=='int'?"(routeArgs['$name'] is num ? (routeArgs['$name'] as num).toInt() : $fallback)":base=='double'?"(routeArgs['$name'] is num ? (routeArgs['$name'] as num).toDouble() : $fallback)":base=='bool'?"(routeArgs['$name'] is bool ? routeArgs['$name'] as bool : $fallback)":base=='String'?"(routeArgs['$name'] is String ? routeArgs['$name'] as String : $fallback)":"(routeArgs['$name'] ?? $fallback)";
         return "$name = $name ?? $fromRoute";
       }).join(', ');
+      final redirectCandidates=all.where((item)=>item.id==page.redirectScreenId&&item.id!=page.id).toList();
+      final redirectPage=redirectCandidates.isNotEmpty?redirectCandidates.first:all.firstWhere((item)=>item.accessLevel=='public',orElse:()=>all.first);
+      final routeAccessExpression=page.accessLevel=='public'
+          ?'true'
+          :page.accessLevel=='authenticated'
+              ?"widget.appState.read<bool>('currentUser.isLoggedIn', false)"
+              :"widget.appState.read<bool>('currentUser.isLoggedIn', false) && widget.appState.read<String>('currentUser.role', '') == '${_dEsc(page.requiredRole)}'";
+      final routeGuardRunner=page.accessLevel=='public'?'':"WidgetsBinding.instance.addPostFrameCallback((_) async { await widget.appState.restoreAuthSession(); if (!mounted) return; final allowed = $routeAccessExpression; if (!allowed) { Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => VisualScreen${redirectPage.id}(appState: widget.appState))); } });";
       final routeParamSuffix=routeParams.isEmpty?'':', $routeParams';
       final initializerSuffix=routeInitializers.isEmpty?'':' : $routeInitializers';
       final constPrefix=routeInitializers.isEmpty?'const ':'';
@@ -1716,6 +1730,7 @@ $variableDeclarations
   @override void initState() {
     super.initState();
     widget.appState.addListener(_onVisualAppStateChanged);\n    $sharedStateSync
+    $routeGuardRunner
     $initCode
     $initVisualRunner
   }
