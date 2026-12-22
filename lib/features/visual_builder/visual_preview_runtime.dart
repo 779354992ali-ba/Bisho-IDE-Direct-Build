@@ -199,7 +199,7 @@ class VisualPreviewRuntime {
         case 'saveLocal':case 'readLocal':case 'callApi':
           if(onExternalOperation==null)throw UnsupportedError('The $type action is unavailable in this preview.');
           final result=await onExternalOperation(type,inputs,_variables);
-          final resultName=inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue');
+          final resultName=type=='callApi'?(inputs['responseVariable']?.toString()??'apiResponse'):(inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue'));
           if(resultName.isNotEmpty&&type!='saveLocal')_variables[resultName]=result;
           break;
         case 'returnValue':return;
