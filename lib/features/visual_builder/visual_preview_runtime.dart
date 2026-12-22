@@ -242,6 +242,7 @@ class VisualPreviewRuntime {
           final id=_number(inputs['screenId']??inputs['targetPageId'])?.toInt();if(id!=null)_navigationTarget=id;break;
         case 'dbInsert':case 'dbQuery':case 'dbUpdate':case 'dbDelete':
         case 'saveLocal':case 'readLocal':case 'callApi':case 'pickFile':case 'pickImage':
+        case 'authSignUp':case 'authSignIn':case 'authSignOut':case 'authResetPassword':
           if(onExternalOperation==null)throw UnsupportedError('The $type action is unavailable in this preview.');
           final result=await onExternalOperation(type,inputs,_variables);
           final resultName=type=='callApi'?(inputs['responseVariable']?.toString()??'apiResponse'):(inputs['variable']?.toString()??(type=='saveLocal'?'':'savedValue'));
