@@ -48,14 +48,16 @@ class _Node {
   String fontFamily;
   String? textVariable, visibilityVariable, assetImage;
   String? sharedTextKey, sharedVisibilityKey, sharedValueKey;
+  String authVisibility='all';
+  String allowedRoles='';
   String iconName='star';
   int? actionTargetPageId;
   final List<_Node> children;
   final Map<String,String> events;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..sharedTextKey=sharedTextKey..sharedVisibilityKey=sharedVisibilityKey..sharedValueKey=sharedValueKey..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..sharedTextKey=sharedTextKey..sharedVisibilityKey=sharedVisibilityKey..sharedValueKey=sharedValueKey..authVisibility=authVisibility..allowedRoles=allowedRoles..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId;
   Map<String,dynamic> toJson()=>{
     'schemaVersion':1,'id':id,'type':kind,
-    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'fontFamily':fontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'sharedTextKey':sharedTextKey,'sharedVisibilityKey':sharedVisibilityKey,'sharedValueKey':sharedValueKey,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
+    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'fontFamily':fontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'sharedTextKey':sharedTextKey,'sharedVisibilityKey':sharedVisibilityKey,'sharedValueKey':sharedValueKey,'authVisibility':authVisibility,'allowedRoles':allowedRoles,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
     'events':events,
     'children':children.map((node)=>node.toJson()).toList(),
   };
@@ -88,6 +90,8 @@ class _Node {
     node.sharedTextKey=properties['sharedTextKey']?.toString();
     node.sharedVisibilityKey=properties['sharedVisibilityKey']?.toString();
     node.sharedValueKey=properties['sharedValueKey']?.toString();
+    node.authVisibility=const {'all','loggedIn','guests'}.contains(properties['authVisibility'])?properties['authVisibility'].toString():'all';
+    node.allowedRoles=properties['allowedRoles']?.toString()??'';
     node.assetImage=properties['assetImage']?.toString();
     node.iconName=properties['iconName']?.toString()??'star';
     node.actionTargetPageId=(properties['actionTargetPageId'] as num?)?.toInt();
@@ -106,13 +110,16 @@ class _VisualVariable {
 }
 
 class _BuilderPage {
-  _BuilderPage(this.id,this.title,this.nodes,{List<Map<String,String>>? routeParameters})
+  _BuilderPage(this.id,this.title,this.nodes,{List<Map<String,String>>? routeParameters,this.accessLevel='public',this.requiredRole='',this.redirectScreenId})
       : routeParameters=routeParameters??<Map<String,String>>[];
   final int id;
   String title;
   List<_Node> nodes;
   List<Map<String,String>> routeParameters;
-  Map<String,dynamic> toJson()=>{'id':id,'title':title,'nodes':nodes.map((n)=>n.toJson()).toList(),'routeParameters':routeParameters};
+  String accessLevel;
+  String requiredRole;
+  int? redirectScreenId;
+  Map<String,dynamic> toJson()=>{'id':id,'title':title,'nodes':nodes.map((n)=>n.toJson()).toList(),'routeParameters':routeParameters,'accessLevel':accessLevel,'requiredRole':requiredRole,'redirectScreenId':redirectScreenId};
 }
 
 class _BuilderSnapshot {
@@ -498,7 +505,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
     return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..sharedTextKey=source.sharedTextKey..sharedVisibilityKey=source.sharedVisibilityKey..sharedValueKey=source.sharedValueKey..assetImage=source.assetImage..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId;
   }
-  List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),routeParameters:page.routeParameters.map((item)=>Map<String,String>.from(item)).toList())).toList();
+  List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),routeParameters:page.routeParameters.map((item)=>Map<String,String>.from(item)).toList(),accessLevel:page.accessLevel,requiredRole:page.requiredRole,redirectScreenId:page.redirectScreenId)).toList();
   _BuilderSnapshot _captureSnapshot(){
     _syncActivePage();
     return _BuilderSnapshot(
