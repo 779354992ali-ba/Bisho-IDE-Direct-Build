@@ -155,38 +155,38 @@ class VisualPreviewRuntime {
       _tick(depth);
       final type=block['type']?.toString()??'',inputs=_inputs(block);
       switch(type){
-        case 'event':await _visitAsync(_list(block['children']),depth+1);break;
+        case 'event':await _visitAsync(_list(block['children']),depth+1,onExternalOperation);break;
         case 'literal':case 'condition':case 'compare':case 'logical':case 'getVariable':break;
         case 'setVariable':
           final name=inputs['name']?.toString()??'';if(name.isEmpty)throw const FormatException('setVariable requires a name.');
           final raw=inputs.containsKey('expression')?inputs['expression']:inputs['value'];_variables[name]=_value(raw);break;
         case 'ifElse':
-          if(_condition(inputs['condition']??inputs['expression']??block['value'])){await _visitAsync(_list(block['children']),depth+1);}
+          if(_condition(inputs['condition']??inputs['expression']??block['value'])){await _visitAsync(_list(block['children']),depth+1,onExternalOperation);}
           else{
             var matched=false;
-            for(final branch in _list(block['elseIfBranches']??block['elseIf'])){if(_condition(branch['condition'])){await _visitAsync(_list(branch['children']),depth+1);matched=true;break;}}
-            if(!matched)await _visitAsync(_list(block['elseChildren']??block['elseBlocks']),depth+1);
+            for(final branch in _list(block['elseIfBranches']??block['elseIf'])){if(_condition(branch['condition'])){await _visitAsync(_list(branch['children']),depth+1,onExternalOperation);matched=true;break;}}
+            if(!matched)await _visitAsync(_list(block['elseChildren']??block['elseBlocks']),depth+1,onExternalOperation);
           }break;
         case 'loop':
           final count=(_number(inputs['count'])??0).toInt().clamp(0,maxLoopIterations);
-          for(var i=0;i<count;i++){_variables[inputs['index']?.toString()??'index']=i;try{await _visitAsync(_list(block['children']),depth+1);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}break;
+          for(var i=0;i<count;i++){_variables[inputs['index']?.toString()??'index']=i;try{await _visitAsync(_list(block['children']),depth+1,onExternalOperation);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}break;
         case 'forLoop':case 'for':
           final init=inputs['initializer']?.toString()??'',condition=inputs['condition']?.toString()??'',update=inputs['update']?.toString()??'';
           if(init.isNotEmpty)_assign(init);
-          for(var i=0;i<maxLoopIterations&&_condition(condition);i++){_tick(depth);try{await _visitAsync(_list(block['children']),depth+1);}on _PreviewContinue{}on _PreviewBreak{break;}if(update.isNotEmpty)_assign(update);}break;
+          for(var i=0;i<maxLoopIterations&&_condition(condition);i++){_tick(depth);try{await _visitAsync(_list(block['children']),depth+1,onExternalOperation);}on _PreviewContinue{}on _PreviewBreak{break;}if(update.isNotEmpty)_assign(update);}break;
         case 'whileLoop':case 'while':
-          for(var i=0;i<maxLoopIterations&&_condition(inputs['condition']);i++){_tick(depth);try{await _visitAsync(_list(block['children']),depth+1);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}break;
+          for(var i=0;i<maxLoopIterations&&_condition(inputs['condition']);i++){_tick(depth);try{await _visitAsync(_list(block['children']),depth+1,onExternalOperation);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}break;
         case 'forEachLoop':case 'forEach':
           final iterable=_resolve(inputs['iterable']?.toString()??'');
-          if(iterable is List){for(final item in iterable.take(maxLoopIterations)){_variables[inputs['item']?.toString()??'item']=item;try{await _visitAsync(_list(block['children']),depth+1);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}}break;
+          if(iterable is List){for(final item in iterable.take(maxLoopIterations)){_variables[inputs['item']?.toString()??'item']=item;try{await _visitAsync(_list(block['children']),depth+1,onExternalOperation);}on _PreviewContinue{continue;}on _PreviewBreak{break;}}}break;
         case 'breakLoop':throw _PreviewBreak();
         case 'continueLoop':throw _PreviewContinue();
         case 'awaitResult':case 'await':
           if(!inputs.containsKey('mockResult'))throw UnsupportedError('Async/network actions are not executed in safe preview; supply mockResult to preview success.');
           final resultName=inputs['resultVariable']?.toString();if(resultName!=null&&resultName.isNotEmpty)_variables[resultName]=inputs['mockResult'];
-          _messages.add('تم استخدام نتيجة تجريبية لطلب غير متصل.');await _visitAsync(_list(block['successChildren']??block['successBlocks']),depth+1);break;
+          _messages.add('تم استخدام نتيجة تجريبية لطلب غير متصل.');await _visitAsync(_list(block['successChildren']??block['successBlocks']),depth+1,onExternalOperation);break;
         case 'tryCatch':
-          try{await _visitAsync(_list(block['children']),depth+1);}catch(error){_variables[inputs['errorVariable']?.toString()??'error']=error.toString();await _visitAsync(_list(block['catchChildren']??block['catchBlocks']),depth+1);}break;
+          try{await _visitAsync(_list(block['children']),depth+1,onExternalOperation);}catch(error){_variables[inputs['errorVariable']?.toString()??'error']=error.toString();await _visitAsync(_list(block['catchChildren']??block['catchBlocks']),depth+1,onExternalOperation);}break;
         case 'showMessage':case 'showDialog':_messages.add(inputs['message']?.toString()??inputs['title']?.toString()??'');break;
         case 'setText':
           final id=_number(inputs['targetNodeId'])?.toInt();if(id!=null)_textUpdates[id]=inputs['text']?.toString()??'';break;
@@ -207,7 +207,7 @@ class VisualPreviewRuntime {
           throw UnsupportedError('The $type action is unavailable in offline safe preview.');
         default:throw UnsupportedError('Unknown visual event block: $type');
       }
-      if(block['next'] is Map)await _visitAsync([Map<String,dynamic>.from(block['next'] as Map)],depth+1);
+      if(block['next'] is Map)await _visitAsync([Map<String,dynamic>.from(block['next'] as Map)],depth+1,onExternalOperation);
     }
   }
 }
