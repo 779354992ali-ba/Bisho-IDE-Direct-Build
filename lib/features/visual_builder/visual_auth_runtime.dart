@@ -87,16 +87,16 @@ class VisualAuthEngine {
   Future<VisualAuthUser> signUp({required String email,required String password,String username='',String role='user'}) async {
     if(email.trim().isEmpty||password.length<6)throw const FormatException('أدخل بريداً صحيحاً وكلمة مرور من 6 أحرف على الأقل.');
     if(config.usesApi){
-      final response=await _request(config.signUpPath,{config.emailField:email.trim(),config.usernameField:username.trim(),config.passwordField:password});
+      final response=await _request(config.signUpPath,{config.emailField:email.trim(),config.usernameField:username.trim(),config.passwordField:password,config.roleField:role});
       return _accept(response);
     }
     final db=_db;if(db==null)throw StateError('يجب تهيئة محرك المصادقة أولاً.');
     final id=DateTime.now().microsecondsSinceEpoch.toString();
     final salt=_salt();
+    final accountName=username.trim().isEmpty?email.trim().split('@').first:username.trim();
     await db.insert('users',{'id':id,'email':email.trim().toLowerCase(),
-      'username':username.trim().isEmpty?email.trim().split('@').first:username.trim(),
-      'password_hash':_hash(password,salt),'password_salt':salt,'role':role});
-    final user=VisualAuthUser(id:id,email:email.trim().toLowerCase(),username:username.trim(),role:role);
+      'username':accountName,'password_hash':_hash(password,salt),'password_salt':salt,'role':role});
+    final user=VisualAuthUser(id:id,email:email.trim().toLowerCase(),username:accountName,role:role);
     await _save(user);return user;
   }
 
