@@ -2400,7 +2400,7 @@ $branches
       if(usesGallery)'    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>',
       if(source.contains('package:geolocator/'))'    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
       if(source.contains('package:geolocator/'))'    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>',
-    ].join('\\n');
+    ].join('\n');
     switch(target){
       case 0:return {
         'pubspec.yaml': '''name: visual_app
