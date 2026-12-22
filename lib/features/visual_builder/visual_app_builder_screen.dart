@@ -1821,6 +1821,9 @@ class MainActivity : ComponentActivity() {
       final hasFlutterOnlyBindings=variables.isNotEmpty||pages.any((page)=>_walkNodes(page.nodes).any((node)=>
         node.textVariable!=null||
         node.visibilityVariable!=null||
+        node.sharedTextKey!=null||
+        node.sharedVisibilityKey!=null||
+        node.sharedValueKey!=null||
         node.events.keys.any((key)=>key.startsWith('__visualBlocks_'))||
         node.events.keys.any((key)=>key=='onPressed'||key=='onChanged'||key=='onInit'||key=='onDispose'),
       ));
