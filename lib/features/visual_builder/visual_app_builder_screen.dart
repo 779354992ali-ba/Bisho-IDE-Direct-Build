@@ -1778,7 +1778,6 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       final redirectPage=redirectCandidates.isNotEmpty?redirectCandidates.first:all.firstWhere((item)=>item.accessLevel=='public',orElse:()=>all.first);
       final publicFallback=all.firstWhere((item)=>item.accessLevel=='public',orElse:()=>all.first);
       String accessExpressionFor(_BuilderPage candidate)=>"widget.appState.canAccess(accessLevel: '${candidate.accessLevel}', requiredRole: '${_dEsc(candidate.requiredRole)}')";
-      final routeAccessExpression=accessExpressionFor(page);
       final redirectAccessExpression=accessExpressionFor(redirectPage);
       final redirectDestination="($redirectAccessExpression ? VisualScreen${redirectPage.id}(appState: widget.appState) : VisualScreen${publicFallback.id}(appState: widget.appState))";
       final routeGuardRunner=page.accessLevel=='public'?'':'_redirectIfUnauthorized();';
