@@ -215,6 +215,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   final Map<int,String> _previewTextOverrides=<int,String>{};
   final Map<int,int> _previewColorOverrides=<int,int>{};
   String? _previewNotice;
+  final List<String> _previewActionLog=<String>[];
   final GlobalKey _canvasSurfaceKey=GlobalKey();
   final Map<int,GlobalKey> _nodeGuideKeys=<int,GlobalKey>{};
   List<double> _smartGuideXs=<double>[];
@@ -1232,13 +1233,47 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       if(mounted)setState(()=>_previewNotice='موقع تجريبي · ${location['latitude']}, ${location['longitude']} · دقة ${location['accuracy']} م');
       return location;
     }
+    if(const {'showLocalNotification','scheduleNotification'}.contains(type)){
+      final title=(resolveValue(input['title'])??'Bisho').toString();
+      final body=(resolveValue(input['body'])??'').toString();
+      final id=int.tryParse(input['id']?.toString()??'')??(_previewActionLog.length+1);
+      final scheduled=type=='scheduleNotification';
+      final delay=num.tryParse(input['delay']?.toString()??'5')??5;
+      final unit=input['unit']?.toString()=='minutes'?'دقيقة':'ثانية';
+      final message=scheduled?'⏰ تمت جدولة الإشعار #$id بعد $delay $unit · $title: $body':'🔔 إشعار محلي #$id · $title: $body';
+      if(mounted)setState((){_previewNotice=message;_previewActionLog.insert(0,message);if(_previewActionLog.length>30)_previewActionLog.removeLast();});
+      return true;
+    }
+    if(type=='shareText'||type=='shareFile'){
+      final value=(resolveValue(type=='shareText'?input['text']:input['path'])??'').toString();
+      if(mounted)setState(()=>_previewNotice=type=='shareText'?'محاكاة مشاركة النص: $value':'محاكاة مشاركة الملف: $value');
+      return true;
+    }
+    if(type=='vibrate'){
+      final duration=int.tryParse(input['durationMs']?.toString()??'0')??0;
+      if(mounted)setState(()=>_previewNotice=duration>0?'محاكاة اهتزاز لمدة $duration ms':'محاكاة Haptic Feedback · Medium Impact');
+      return true;
+    }
+    if(type=='callPhone'||type=='launchAction'){
+      final action=input['action']?.toString()??'';
+      final phone=(resolveValue(input['phone'])??'').toString();
+      final target=type=='callPhone'?'tel:$phone':action=='whatsapp'?'https://wa.me/${phone.replaceAll(RegExp(r'[^0-9]'), '')}':action=='email'?'mailto:${(resolveValue(input['url'])??'').toString()}':(resolveValue(input['url'])??'').toString();
+      final uri=Uri.tryParse(target);
+      if(uri==null||!const {'http','https','tel','mailto'}.contains(uri.scheme.toLowerCase()))throw FormatException('نوع الإجراء أو الرابط غير آمن.');
+      if(mounted)setState(()=>_previewNotice='محاكاة فتح إجراء خارجي: $target');
+      return true;
+    }
+    if(type=='copyToClipboard'){
+      final value=(resolveValue(input['text'])??'').toString();
+      if(mounted)setState(()=>_previewNotice='محاكاة النسخ إلى الحافظة: $value');
+      return true;
+    }
     if(type=='openMapCoordinates'){
       final latitude=double.tryParse(input['latitude']?.toString()??'');
       final longitude=double.tryParse(input['longitude']?.toString()??'');
       if(latitude==null||longitude==null||latitude < -90||latitude > 90||longitude < -180||longitude > 180)throw FormatException('إحداثيات الخرائط غير صالحة.');
       final uri=Uri.https('www.google.com','/maps/search/',{'api':'1','query':'$latitude,$longitude'});
-      if(mounted)setState(()=>_previewNotice='فتح الخرائط للإحداثيات $latitude, $longitude');
-      await launchUrl(uri,mode:LaunchMode.externalApplication);
+      if(mounted)setState(()=>_previewNotice='محاكاة فتح الخرائط للإحداثيات $latitude, $longitude');
       return true;
     }
     if(const {'dbInsert','dbQuery','dbUpdate','dbDelete'}.contains(type)){
@@ -2377,6 +2412,10 @@ $branches
       if(source.contains("package:file_picker/"))'  file_picker: ^10.3.3',
       if(source.contains("package:image_picker/"))'  image_picker: ^1.1.2',
       if(source.contains("package:geolocator/"))'  geolocator: ^13.0.2',
+      if(source.contains("package:flutter_local_notifications/"))'  flutter_local_notifications: ^19.2.1',
+      if(source.contains("package:timezone/"))'  timezone: ^0.10.1',
+      if(source.contains("package:share_plus/"))'  share_plus: ^10.1.4',
+      if(source.contains("package:vibration/"))'  vibration: ^3.1.3',
       if(source.contains("package:audioplayers/"))'  audioplayers: ^6.1.0',
       if(source.contains("package:hive_flutter/"))'  hive_flutter: ^1.1.0',
       if(source.contains("package:firebase_core/"))'  firebase_core: ^3.8.1',
@@ -2400,6 +2439,8 @@ $branches
       if(usesGallery)'    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>',
       if(source.contains('package:geolocator/'))'    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
       if(source.contains('package:geolocator/'))'    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>',
+      if(source.contains('package:flutter_local_notifications/'))'    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
+      if(source.contains('package:flutter_local_notifications/')||source.contains('package:vibration/'))'    <uses-permission android:name="android.permission.VIBRATE"/>',
     ].join('\n');
     switch(target){
       case 0:return {
@@ -4042,7 +4083,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       DropdownButton<int>(key:const ValueKey('visual_builder_target'),value:target,dropdownColor:panel,underline:const SizedBox.shrink(),style:const TextStyle(color:Colors.white,fontSize:10),items:const [DropdownMenuItem(value:0,child:Text('Flutter')),DropdownMenuItem(value:1,child:Text('HTML')),DropdownMenuItem(value:2,child:Text('React')),DropdownMenuItem(value:3,child:Text('Vue')),DropdownMenuItem(value:4,child:Text('SwiftUI')),DropdownMenuItem(value:5,child:Text('Compose'))],onChanged:(value)=>setState(()=>target=value??target)),
     ]))),
     if(!_livePreviewMode)_canvasMicroToolbar(),
-    if(_livePreviewMode)Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_previewNotice??'وضع التشغيل: الأزرار تنفذ أحداث AST وتحدّث الحالة.',style:const TextStyle(color:Color(0xFF10B981),fontSize:9),maxLines:2,overflow:TextOverflow.ellipsis),if(_previewVariables.isNotEmpty)SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final entry in _previewVariables.entries)Padding(padding:const EdgeInsetsDirectional.only(end:8),child:Text('${entry.key} = ${entry.value}',style:const TextStyle(color:Colors.white70,fontSize:9)))]))])),
+    if(_livePreviewMode)Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_previewNotice??'وضع التشغيل: الأزرار تنفذ أحداث AST وتحدّث الحالة.',style:const TextStyle(color:Color(0xFF10B981),fontSize:9),maxLines:2,overflow:TextOverflow.ellipsis),if(_previewActionLog.isNotEmpty)SizedBox(height:22,child:ListView(scrollDirection:Axis.horizontal,children:[for(final item in _previewActionLog.take(8))Padding(padding:const EdgeInsetsDirectional.only(end:8),child:Chip(label:Text(item,style:const TextStyle(fontSize:8)),visualDensity:VisualDensity.compact,backgroundColor:const Color(0xFF26334D)))])),if(_previewVariables.isNotEmpty)SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final entry in _previewVariables.entries)Padding(padding:const EdgeInsetsDirectional.only(end:8),child:Text('\${entry.key} = \${entry.value}',style:const TextStyle(color:Colors.white70,fontSize:9)))]))])),
     Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),child:Row(children:[Expanded(child:Text(screenTitle,style:const TextStyle(color:Colors.white54,fontSize:9))),Text('${devicePreset==0?360:devicePreset==1?412:768}px',style:const TextStyle(color:cyan,fontSize:9))])),
     Expanded(child:LayoutBuilder(builder:(context,box){final tablet=devicePreset==2;final desiredWidth=devicePreset==0?360.0:devicePreset==1?412.0:768.0;final availableWidth=(box.maxWidth-22).clamp(1.0,desiredWidth).toDouble();final w=tablet?(box.maxWidth-16).clamp(1.0,768.0).toDouble():availableWidth;final h=(box.maxHeight-(tablet?8:12)).clamp(1.0,900.0);return Center(child:Transform.scale(scale:_canvasZoom,child:Container(width:w,height:h,padding:EdgeInsets.all(tablet?0:7),decoration:BoxDecoration(color:tablet?Colors.white:const Color(0xFF020617),borderRadius:BorderRadius.circular(tablet?8:30),border:tablet?null:Border.all(color:Colors.blueGrey,width:2)),child:ClipRRect(borderRadius:BorderRadius.circular(tablet?7:23),child:Container(key:_canvasSurfaceKey,color:Colors.white,child:Stack(children:[
       if(showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_GridPainter()))),
@@ -4939,6 +4980,41 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         }
         block['inputs']=inputs;
       }
+    }else if(type=='showLocalNotification'||type=='scheduleNotification'){
+      final title=await _requestText(title:'عنوان الإشعار',initialValue:'تنبيه',label:'العنوان أو اسم متغير',confirmLabel:'التالي');
+      if(!mounted||title==null)return;
+      final body=await _requestText(title:'محتوى الإشعار',initialValue:'لديك تحديث جديد',label:'النص أو اسم متغير',confirmLabel:'التالي');
+      if(!mounted||body==null)return;
+      final inputs=<String,dynamic>{'title':title.trim(),'body':body.trim()};
+      final id=await _requestText(title:'معرّف الإشعار (اختياري)',initialValue:'1',label:'عدد صحيح',confirmLabel:'التالي');
+      if(!mounted||id==null)return;
+      if(id.trim().isNotEmpty){final parsed=int.tryParse(id.trim());if(parsed==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('المعرّف يجب أن يكون رقماً صحيحاً.')));return;}inputs['id']=parsed;}
+      if(type=='scheduleNotification'){
+        final delay=await _requestText(title:'مدة الجدولة',initialValue:'5',label:'عدد موجب',confirmLabel:'التالي');
+        if(!mounted||delay==null||num.tryParse(delay)==null||num.parse(delay)<=0)return;
+        final unit=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('وحدة المدة'),children:[SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('seconds'),child:const Text('ثوانٍ')),SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('minutes'),child:const Text('دقائق'))]));
+        if(!mounted||unit==null)return;inputs['delay']=num.parse(delay);inputs['unit']=unit;
+      }
+      final variable=await _requestText(title:'متغير نتيجة الإشعار',initialValue:'notificationResult',label:'اسم متغير Dart',confirmLabel:'التالي');
+      if(!mounted||variable==null||variable.trim().isEmpty)return;
+      final stateKey=await _requestText(title:'مفتاح VisualAppState',initialValue:variable,label:'مفتاح الحالة المشتركة',confirmLabel:'إضافة');
+      if(!mounted||stateKey==null)return;
+      inputs['variable']=variable.trim();inputs['stateKey']=stateKey.trim().isEmpty?variable.trim():stateKey.trim();block['inputs']=inputs;
+    }else if(type=='shareText'||type=='shareFile'||type=='copyToClipboard'){
+      final key=type=='shareFile'?'path':'text';
+      final value=await _requestText(title:type=='shareText'?'مشاركة نص':type=='shareFile'?'مشاركة ملف':'نسخ إلى الحافظة',initialValue:type=='shareFile'?'filePath':'Hello from Bisho',label:'قيمة ثابتة أو اسم متغير',confirmLabel:'إضافة');
+      if(!mounted||value==null||value.trim().isEmpty)return;block['inputs']={key:value.trim()};
+    }else if(type=='vibrate'){
+      final duration=await _requestText(title:'الاهتزاز',initialValue:'0',label:'المدة بالمللي ثانية؛ 0 = Medium Haptic',confirmLabel:'إضافة');
+      if(!mounted||duration==null||int.tryParse(duration)==null||int.parse(duration)<0||int.parse(duration)>10000)return;block['inputs']={'durationMs':int.parse(duration)};
+    }else if(type=='callPhone'){
+      final phone=await _requestText(title:'اتصال هاتفي',initialValue:'+967',label:'رقم الهاتف',confirmLabel:'إضافة');
+      if(!mounted||phone==null||phone.trim().isEmpty)return;block['inputs']={'phone':phone.trim()};
+    }else if(type=='launchAction'){
+      final action=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,builder:(ctx)=>SimpleDialog(title:const Text('الإجراء الخارجي'),children:[SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('url'),child:const Text('رابط HTTPS')),SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('whatsapp'),child:const Text('WhatsApp')),SimpleDialogOption(onPressed:()=>Navigator.of(ctx).pop('email'),child:const Text('بريد إلكتروني'))]));
+      if(!mounted||action==null)return;
+      if(action=='whatsapp'){final phone=await _requestText(title:'WhatsApp',initialValue:'9677XXXXXXXX',label:'رقم مع رمز الدولة',confirmLabel:'إضافة');if(!mounted||phone==null||phone.trim().isEmpty)return;block['inputs']={'action':action,'phone':phone.trim()};}
+      else{final url=await _requestText(title:action=='email'?'البريد الإلكتروني':'فتح رابط',initialValue:action=='email'?'user@example.com':'https://example.com',label:action=='email'?'عنوان البريد':'رابط HTTPS',confirmLabel:'إضافة');if(!mounted||url==null||url.trim().isEmpty)return;block['inputs']={'action':action,'url':url.trim()};}
     }else if(type=='showDialog'){
       final title=await _requestText(title:'عنوان مربع الحوار',initialValue:'تأكيد العملية',label:'العنوان',confirmLabel:'التالي');
       if(!mounted||title==null)return;
@@ -5607,6 +5683,45 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           inputs['body']=body;
         }
         break;
+      case 'showLocalNotification':
+      case 'scheduleNotification':
+        final title=await ask('عنوان الإشعار','عنوان أو متغير','title',fallback:'تنبيه');
+        if(!mounted||title==null)return;
+        final body=await ask('نص الإشعار','نص أو متغير','body',fallback:'تحديث جديد');
+        if(!mounted||body==null)return;
+        inputs['title']=title;inputs['body']=body;
+        if(type=='scheduleNotification'){
+          final delay=await ask('مدة الجدولة','عدد الثواني أو الدقائق','delay',fallback:'5');
+          if(!mounted||delay==null||num.tryParse(delay)==null||num.parse(delay)<=0)return;
+          inputs['delay']=num.parse(delay);
+        }
+        break;
+      case 'shareText':
+      case 'copyToClipboard':
+        final textValue=await ask('النص','نص أو اسم متغير','text',fallback:'Hello');
+        if(!mounted||textValue==null)return;
+        inputs['text']=textValue;
+        break;
+      case 'shareFile':
+        final path=await ask('مسار الملف','مسار أو اسم متغير','path',fallback:'filePath');
+        if(!mounted||path==null)return;
+        inputs['path']=path;
+        break;
+      case 'callPhone':
+        final phone=await ask('رقم الهاتف','رقم هاتف','phone',fallback:'+967');
+        if(!mounted||phone==null)return;
+        inputs['phone']=phone;
+        break;
+      case 'launchAction':
+        final url=await ask('الرابط الخارجي','https:// أو mailto:','url',fallback:'https://example.com');
+        if(!mounted||url==null)return;
+        inputs['url']=url;
+        break;
+      case 'vibrate':
+        final duration=await ask('مدة الاهتزاز','0 إلى 10000 ms','durationMs',fallback:'0');
+        if(!mounted||duration==null||int.tryParse(duration)==null)return;
+        inputs['durationMs']=int.parse(duration);
+        break;
       case 'pickFile':
       case 'pickImage':
       case 'hiveRead':
@@ -5795,7 +5910,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'setColor':'تغيير لون عنصر','httpRequest':'طلب HTTP / API',
       'mockApiRequest':'محاكاة API محلية','callApi':'استدعاء REST API فعلي','extractJsonField':'استخراج حقل JSON',
       'saveLocal':'حفظ محلي','readLocal':'قراءة محلية',
-      'openUrl':'فتح رابط','pickFile':'اختيار ملف','pickImage':'اختيار صورة من المعرض',
+      'openUrl':'فتح رابط','showLocalNotification':'إرسال إشعار محلي','scheduleNotification':'جدولة إشعار',
+      'shareText':'مشاركة نص','shareFile':'مشاركة ملف','vibrate':'اهتزاز / Haptic','callPhone':'اتصال هاتفي','launchAction':'إجراء خارجي','copyToClipboard':'نسخ إلى الحافظة',
+      'pickFile':'اختيار ملف','pickImage':'اختيار صورة من المعرض',
       'capturePhoto':'التقاط صورة بالكاميرا','getCurrentLocation':'جلب الموقع الحالي',
       'openMapCoordinates':'فتح الإحداثيات في الخرائط','playAudio':'تشغيل صوت','hiveSave':'حفظ Hive','hiveRead':'قراءة Hive',
       'firebaseSignIn':'تسجيل دخول Firebase','firestoreWrite':'كتابة Firestore',
@@ -6355,6 +6472,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       const SizedBox(height:7),
       Wrap(spacing:7,runSpacing:7,children:[
         _draggableBlockTool('openUrl', OutlinedButton.icon(onPressed:()=>addBlock('openUrl'),icon:const Icon(Icons.open_in_new,size:16),label:const Text('رابط'))),
+        _draggableBlockTool('showLocalNotification',OutlinedButton.icon(onPressed:()=>addBlock('showLocalNotification'),icon:const Icon(Icons.notifications_active_outlined,size:16),label:const Text('إشعار'))),
+        _draggableBlockTool('scheduleNotification',OutlinedButton.icon(onPressed:()=>addBlock('scheduleNotification'),icon:const Icon(Icons.schedule,size:16),label:const Text('جدولة'))),
+        _draggableBlockTool('shareText',OutlinedButton.icon(onPressed:()=>addBlock('shareText'),icon:const Icon(Icons.share_outlined,size:16),label:const Text('مشاركة نص'))),
+        _draggableBlockTool('shareFile',OutlinedButton.icon(onPressed:()=>addBlock('shareFile'),icon:const Icon(Icons.ios_share,size:16),label:const Text('مشاركة ملف'))),
+        _draggableBlockTool('vibrate',OutlinedButton.icon(onPressed:()=>addBlock('vibrate'),icon:const Icon(Icons.vibration,size:16),label:const Text('اهتزاز'))),
+        _draggableBlockTool('callPhone',OutlinedButton.icon(onPressed:()=>addBlock('callPhone'),icon:const Icon(Icons.call_outlined,size:16),label:const Text('اتصال'))),
+        _draggableBlockTool('launchAction',OutlinedButton.icon(onPressed:()=>addBlock('launchAction'),icon:const Icon(Icons.open_in_new_rounded,size:16),label:const Text('إجراء'))),
+        _draggableBlockTool('copyToClipboard',OutlinedButton.icon(onPressed:()=>addBlock('copyToClipboard'),icon:const Icon(Icons.content_copy,size:16),label:const Text('نسخ'))),
         _draggableBlockTool('pickFile', OutlinedButton.icon(onPressed:()=>addBlock('pickFile'),icon:const Icon(Icons.attach_file,size:16),label:const Text('ملف'))),
         _draggableBlockTool('pickImage', OutlinedButton.icon(onPressed:()=>addBlock('pickImage'),icon:const Icon(Icons.photo_library_outlined,size:16),label:const Text('المعرض'))),
         _draggableBlockTool('capturePhoto', OutlinedButton.icon(onPressed:()=>addBlock('capturePhoto'),icon:const Icon(Icons.camera_alt_outlined,size:16),label:const Text('التقاط صورة'))),
@@ -6420,6 +6545,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           'setText'=>'تغيير النص للعنصر ${inputs['targetNodeId']??''}',
           'setColor'=>'تغيير اللون للعنصر ${inputs['targetNodeId']??''}',
           'openUrl'=>'فتح: ${inputs['url']??''}',
+          'showLocalNotification'=>'إشعار: ${inputs['title']??''}',
+          'scheduleNotification'=>'جدولة إشعار: ${inputs['delay']??''} ${inputs['unit']??'seconds'}',
+          'shareText'=>'مشاركة نص: ${inputs['text']??''}',
+          'shareFile'=>'مشاركة ملف: ${inputs['path']??''}',
+          'vibrate'=>'اهتزاز: ${inputs['durationMs']??0} ms',
+          'callPhone'=>'اتصال: ${inputs['phone']??''}',
+          'launchAction'=>'إجراء: ${inputs['action']??''}',
+          'copyToClipboard'=>'نسخ: ${inputs['text']??''}',
           'pickFile'=>'اختيار ملف → ${inputs['variable']??''}',
           'pickImage'=>'اختيار صورة من المعرض → ${inputs['variable']??''}',
           'capturePhoto'=>'التقاط صورة بالكاميرا → ${inputs['variable']??''}',
@@ -6468,6 +6601,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                       'setText'=>Icons.text_fields,
                       'setColor'=>Icons.palette_outlined,
                       'openUrl'=>Icons.open_in_new,
+                      'showLocalNotification'=>Icons.notifications_active_outlined,
+                      'scheduleNotification'=>Icons.schedule,
+                      'shareText'=>Icons.share_outlined,
+                      'shareFile'=>Icons.ios_share,
+                      'vibrate'=>Icons.vibration,
+                      'callPhone'=>Icons.call_outlined,
+                      'launchAction'=>Icons.open_in_new_rounded,
+                      'copyToClipboard'=>Icons.content_copy,
                       'pickFile'=>Icons.attach_file,
                       'pickImage'=>Icons.photo_library_outlined,
                       'capturePhoto'=>Icons.camera_alt_outlined,

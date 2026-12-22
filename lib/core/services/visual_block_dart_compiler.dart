@@ -585,11 +585,105 @@ class VisualBlockDartCompiler {
             final mapName = property == 'text' ? '_visualTextColors' : '_visualBackgroundColors';
             output.add('${indent}setState(() { $mapName[$targetId] = const Color($normalized); });');
             break;
+          case 'showLocalNotification':
+          case 'scheduleNotification': {
+            imports.add('package:flutter_local_notifications/flutter_local_notifications.dart');
+            imports.add("package:timezone/data/latest.dart' as tzdata");
+            imports.add("package:timezone/timezone.dart' as tz");
+            isAsync = true;
+            final suffix = identifier(block['id'], 'notification').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+            final plugin = 'localNotifications_$suffix';
+            final rawTitle = inputs['title']?.toString() ?? 'Bisho';
+            final rawBody = inputs['body']?.toString() ?? '';
+            final titleExpr = validVariableNames?.contains(rawTitle) == true ? identifier(rawTitle, 'title') : quote(rawTitle);
+            final bodyExpr = validVariableNames?.contains(rawBody) == true ? identifier(rawBody, 'body') : quote(rawBody);
+            final notificationId = int.tryParse(inputs['id']?.toString() ?? '') ?? (suffix.hashCode & 0x7fffffff);
+            output.add('\${indent}tzdata.initializeTimeZones();');
+            output.add('\${indent}final $plugin = FlutterLocalNotificationsPlugin();');
+            output.add('\${indent}await $plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings("@mipmap/ic_launcher"), iOS: DarwinInitializationSettings()));');
+            output.add('\${indent}const \${plugin}Details = NotificationDetails(android: AndroidNotificationDetails("bisho_local_notifications", "Local notifications", channelDescription: "Notifications from this app", importance: Importance.high, priority: Priority.high), iOS: DarwinNotificationDetails());');
+            if (type == 'showLocalNotification') {
+              output.add('\${indent}await $plugin.show($notificationId, $titleExpr, $bodyExpr, \${plugin}Details);');
+            } else {
+              final delay = num.tryParse(inputs['delay']?.toString() ?? '') ?? 5;
+              final unit = inputs['unit']?.toString() == 'minutes' ? 'minutes' : 'seconds';
+              output.add('\${indent}final scheduledAt_$suffix = tz.TZDateTime.now(tz.local).add(Duration($unit: \${delay.toString()}));');
+              output.add('\${indent}await $plugin.zonedSchedule($notificationId, $titleExpr, $bodyExpr, scheduledAt_$suffix, \${plugin}Details, androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle);');
+            }
+            final variable = identifier(inputs['variable'] ?? 'notificationResult', 'notificationResult');
+            output.add('\${indent}final $variable = true;');
+            final stateKey = inputs['stateKey']?.toString().trim().isNotEmpty == true ? inputs['stateKey'].toString().trim() : variable;
+            output.add('\${indent}widget.appState.write(\${quote(stateKey)}, $variable);');
+            break;
+          }
+          case 'shareText':
+          case 'shareFile': {
+            imports.add('package:share_plus/share_plus.dart');
+            isAsync = true;
+            if (type == 'shareText') {
+              final rawText = inputs['text']?.toString() ?? '';
+              final textExpr = validVariableNames?.contains(rawText) == true ? identifier(rawText, 'shareText') : quote(rawText);
+              output.add('\${indent}await Share.share($textExpr);');
+            } else {
+              final rawPath = inputs['path']?.toString() ?? '';
+              final pathExpr = validVariableNames?.contains(rawPath) == true ? identifier(rawPath, 'shareFilePath') : quote(rawPath);
+              final message = inputs['message']?.toString() ?? '';
+              final suffix = identifier(block['id'], 'share').replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+              final filePath = 'sharedFilePath_$suffix';
+              output.add('\${indent}final $filePath = $pathExpr;');
+              output.add("\${indent}if ($filePath.trim().isNotEmpty) { await Share.shareXFiles([XFile($filePath)], text: \${quote(message)}); }");
+            }
+            break;
+          }
+          case 'vibrate': {
+            isAsync = true;
+            final duration = int.tryParse(inputs['durationMs']?.toString() ?? '') ?? 0;
+            if (duration > 0) {
+              imports.add('package:vibration/vibration.dart');
+              output.add('\${indent}await Vibration.vibrate(duration: \${duration.clamp(1, 10000)});');
+            } else {
+              imports.add('package:flutter/services.dart');
+              output.add('\${indent}await HapticFeedback.mediumImpact();');
+            }
+            break;
+          }
+          case 'callPhone':
+          case 'launchAction': {
+            final action = inputs['action']?.toString() ?? '';
+            final phone = inputs['phone']?.toString() ?? '';
+            final rawUrl = inputs['url']?.toString() ?? '';
+            final target = type == 'callPhone'
+                ? 'tel:\${phone.replaceAll(RegExp(r'[^0-9+*#]'), '')}'
+                : action == 'whatsapp'
+                    ? 'https://wa.me/\${phone.replaceAll(RegExp(r'[^0-9]'), '')}'
+                    : action == 'email'
+                        ? (rawUrl.startsWith('mailto:') ? rawUrl : 'mailto:$rawUrl')
+                        : rawUrl;
+            final uri = Uri.tryParse(target);
+            if (uri == null || !const {'http', 'https', 'tel', 'mailto'}.contains(uri.scheme.toLowerCase())) {
+              diagnostics.add('كتلة الإجراء الخارجي تقبل فقط http/https أو tel أو mailto.');
+              break;
+            }
+            imports.add('package:url_launcher/url_launcher.dart');
+            isAsync = true;
+            final actionUri = 'actionUri_\${identifier(block['id'], 'action')}';
+            output.add('\${indent}final $actionUri = Uri.parse(\${quote(target)});');
+            output.add('\${indent}if (!await launchUrl($actionUri, mode: LaunchMode.externalApplication)) { throw StateError("Unable to launch external action."); }');
+            break;
+          }
+          case 'copyToClipboard': {
+            imports.add('package:flutter/services.dart');
+            isAsync = true;
+            final rawText = inputs['text']?.toString() ?? '';
+            final textExpr = validVariableNames?.contains(rawText) == true ? identifier(rawText, 'clipboardText') : quote(rawText);
+            output.add('\${indent}await Clipboard.setData(ClipboardData(text: $textExpr));');
+            break;
+          }
           case 'openUrl':
             final url = inputs['url']?.toString() ?? '';
             final uri = Uri.tryParse(url);
-            if (uri == null || !uri.hasScheme) {
-              diagnostics.add('كتلة فتح الرابط تحتاج إلى URL صالح.');
+            if (uri == null || !const {'http', 'https', 'tel', 'mailto'}.contains(uri.scheme.toLowerCase())) {
+              diagnostics.add('كتلة فتح الرابط تقبل فقط http/https أو tel أو mailto.');
               break;
             }
             imports.add('package:url_launcher/url_launcher.dart');

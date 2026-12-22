@@ -13,6 +13,8 @@ enum VisualAstBlockType {
   logical, loop, callFunction, setText, setColor, navigate, httpRequest,
   saveLocal, readLocal, showMessage, showDialog, openUrl, pickFile,
   pickImage, playAudio, hiveSave, hiveRead, firebaseSignIn,
+  showLocalNotification, scheduleNotification, shareText, shareFile,
+  vibrate, callPhone, launchAction, copyToClipboard,
   firestoreWrite, firestoreRead, returnValue,
   forLoop, whileLoop, forEachLoop, breakLoop, continueLoop, awaitResult, tryCatch,
 }
