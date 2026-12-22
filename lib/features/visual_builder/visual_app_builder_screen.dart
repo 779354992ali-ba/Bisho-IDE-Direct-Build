@@ -186,6 +186,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   bool _showLayoutBounds=false;
   bool _livePreviewMode=false;
   final Map<String,Object?> _previewVariables=<String,Object?>{};
+  final Map<String,Object?> _previewSharedState=<String,Object?>{};
   final Map<String,Object?> _previewDataContext=<String,Object?>{};
   final List<VisualMockEndpoint> _mockEndpoints=<VisualMockEndpoint>[];
   VisualMockApiResult? _lastMockApiResult;
@@ -2464,6 +2465,9 @@ class MainActivity : ComponentActivity() {
     );
   }
   String _variableValue(String? name,String fallback){if(name!=null&&_previewVariables.containsKey(name))return _previewVariables[name]?.toString()??'';for(final item in variables){if(item.name==name)return item.value;}if(fallback.contains('{{'))return const VisualDataBindingResolver().interpolate(fallback,_previewDataContext);return fallback;}
+  String _previewNodeText(_Node node){final key=node.sharedTextKey;if(key!=null&&key.trim().isNotEmpty&&_previewSharedState.containsKey(key)){return _previewSharedState[key]?.toString()??_variableValue(node.textVariable,node.text);}return _variableValue(node.textVariable,node.text);}
+  bool _previewNodeVisible(_Node node){final key=node.sharedVisibilityKey;if(key!=null&&key.trim().isNotEmpty){final value=_previewSharedState[key];return value is bool?value:true;}return _variableVisible(node.visibilityVariable);}
+  bool _previewNodeValue(_Node node){final key=node.sharedValueKey;if(key==null||key.trim().isEmpty)return false;final value=_previewSharedState[key];return value is bool?value:false;}
   bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
@@ -2966,7 +2970,7 @@ class MainActivity : ComponentActivity() {
         rendered.insert(0,Padding(
           padding:const EdgeInsets.only(bottom:4),
           child:Text(
-            _variableValue(n.textVariable,n.text),
+            _previewNodeText(n),
             style:TextStyle(color:Color(n.color),fontSize:n.size,fontWeight:FontWeight.w700,fontFamily:n.fontFamily),
           ),
         ));
@@ -3007,14 +3011,14 @@ class MainActivity : ComponentActivity() {
       );
     }else{
       switch(n.kind){
-        case 'heading':content=Text(_previewTextOverrides[n.id]??_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
-        case 'text':content=Text(_previewTextOverrides[n.id]??_variableValue(n.textVariable,n.text),style:TextStyle(fontSize:n.size,color:Color(_previewColorOverrides[n.id]??n.color),height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
-        case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+        case 'heading':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+        case 'text':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,color:Color(_previewColorOverrides[n.id]??n.color),height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+        case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_previewNodeText(n),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'image':final source=_variableValue(null,n.text);final isDataImage=source.startsWith('data:image/');final boundRemote=n.text.contains('{{')&&source.startsWith('http');content=ClipRRect(borderRadius:BorderRadius.circular(n.radius),child:isDataImage?Image.memory(base64Decode(source.substring(source.indexOf(',')+1)),height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover):boundRemote?const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35))):Image.network(source,height:n.height==0?160:n.height,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))));break;
         case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_variableValue(n.textVariable,n.text),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
-        case 'checkbox':content=CheckboxListTile(value:false,onChanged:null,title:Text(n.text));break;
-        case 'switch':content=SwitchListTile(value:false,onChanged:null,title:Text(n.text));break;
+        case 'checkbox':{final key=n.sharedValueKey?.trim()??'';content=CheckboxListTile(value:_previewNodeValue(n),onChanged:!_livePreviewMode||key.isEmpty?null:(value){if(value!=null)setState(()=>_previewSharedState[key]=value);},title:Text(n.text));break;}
+        case 'switch':{final key=n.sharedValueKey?.trim()??'';content=SwitchListTile(value:_previewNodeValue(n),onChanged:!_livePreviewMode||key.isEmpty?null:(value)=>setState(()=>_previewSharedState[key]=value),title:Text(n.text));break;}
         case 'input':content=TextField(
            enabled:true,
            onTap:()=>_selectNode(n),
@@ -3028,7 +3032,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     }
     if(n.events['__boundIcon']=='true')content=Row(mainAxisSize:MainAxisSize.min,children:[Icon(_iconData(n.iconName),color:c,size:20),const SizedBox(width:5),Flexible(child:content)]);
     if(n.assetImage!=null){final imageBytes=base64Decode(n.assetImage!.split(',').last);content=Stack(alignment:Alignment.center,children:[Positioned.fill(child:Image.memory(imageBytes,fit:BoxFit.cover)),content]);}
-    return Visibility(visible:_variableVisible(n.visibilityVariable),child:Draggable<int>(
+    return Visibility(visible:_previewNodeVisible(n),child:Draggable<int>(
       data:n.id,
       maxSimultaneousDrags:_livePreviewMode?0:1,
       onDragStarted:()=>setState(()=>_draggingGuideNodeId=n.id),
