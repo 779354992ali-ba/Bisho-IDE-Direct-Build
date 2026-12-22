@@ -141,7 +141,7 @@ class VisualBlockDartCompiler {
             final mode = inputs['navigationMode']?.toString() ?? 'push';
             final navigator = 'Navigator.of(context)';
             if (mode == 'pop') {
-              output.add('${indent}$navigator.maybePop();');
+              output.add('${indent}if ($navigator.canPop()) { $navigator.pop(); }');
               break;
             }
             if (!const {'push', 'replace', 'clearStack'}.contains(mode)) {
@@ -159,8 +159,27 @@ class VisualBlockDartCompiler {
               break;
             }
             final routeArguments = rawArguments is Map
-                ? rawArguments.entries.map((entry) =>
-                    '${jsonEncode(entry.key.toString())}: ${jsonEncode(entry.value)}').join(', ')
+                ? rawArguments.entries.map((entry) {
+                    final key = jsonEncode(entry.key.toString());
+                    final value = entry.value;
+                    if (value is Map && value[r'$state'] is String) {
+                      final stateKey = value[r'$state'].toString().trim();
+                      if (stateKey.isEmpty) {
+                        diagnostics.add('مفتاح الحالة المشتركة في وسيط التنقل لا يمكن أن يكون فارغاً.');
+                        return '$key: null';
+                      }
+                      return '$key: widget.appState[${quote(stateKey)}]';
+                    }
+                    if (value is Map && value[r'$expression'] is String) {
+                      final expression = value[r'$expression'].toString().trim();
+                      if (expression.isEmpty) {
+                        diagnostics.add('تعبير وسيط التنقل لا يمكن أن يكون فارغاً.');
+                        return '$key: null';
+                      }
+                      return '$key: ($expression)';
+                    }
+                    return '$key: ${jsonEncode(value)}';
+                  }).join(', ')
                 : '';
             final route = 'MaterialPageRoute(builder: (_) => VisualScreen$screenId('
                 'appState: widget.appState, routeArgs: <String, Object?>{$routeArguments}))';
