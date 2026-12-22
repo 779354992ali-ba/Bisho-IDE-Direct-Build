@@ -283,6 +283,18 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   void _syncActivePage(){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}}
   void _sanitizePageLinks(){final ids=pages.map((page)=>page.id).toSet();for(final page in pages){for(final node in page.nodes){if(node.actionTargetPageId!=null&&!ids.contains(node.actionTargetPageId))node.actionTargetPageId=null;}}}
   List<_BuilderPage> _exportPages(){_syncActivePage();_sanitizePageLinks();return pages;}
+  Future<void> _restorePreviewPageAccess() async {
+    try{
+      await _getPreviewAuthEngine();
+      if(!mounted)return;
+      final page=pages.where((item)=>item.id==activePageId).firstOrNull;
+      if(page!=null&&!_pageAccessAllowed(page)){
+        final redirect=page.redirectScreenId;
+        if(redirect!=null)_openPage(redirect);
+        else setState(()=>_previewNotice='هذه الشاشة محمية؛ سجّل الدخول أو اضبط شاشة إعادة توجيه.');
+      }
+    }catch(error){if(mounted)setState(()=>_previewNotice='تعذر استعادة جلسة المعاينة: $error');}
+  }
   bool get _previewIsLoggedIn => _previewSharedState['currentUser.isLoggedIn']==true || _previewAuthEngine?.currentUser!=null;
   String _previewCurrentRole()=>(_previewSharedState['currentUser.role']??_previewAuthEngine?.currentUser?.role??'').toString().trim();
   bool _pageAccessAllowed(_BuilderPage page){
@@ -299,7 +311,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     final roles=node.allowedRoles.split(',').map((value)=>value.trim()).where((value)=>value.isNotEmpty).toSet();
     return roles.isEmpty||roles.contains(_previewCurrentRole());
   }
-  void _openPage(int id){
+  void _openPage(int id){if(_livePreviewMode){unawaited(_openPageAfterAuthRestore(id));return;}_openPageResolved(id);}
+  Future<void> _openPageAfterAuthRestore(int id) async {await _getPreviewAuthEngine();if(!mounted)return;_openPageResolved(id);}
+  void _openPageResolved(int id){
     if(id==activePageId)return;
     _sourceSyncPending=true;
     _syncActivePage();
@@ -3846,7 +3860,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
       const Icon(Icons.phone_iphone,color:cyan,size:16),const SizedBox(width:6),
       SizedBox(width:84,child:Text(_livePreviewMode?'وضع التشغيل':'المعاينة الفورية',key:const ValueKey('visual_builder_canvas_title'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_livePreviewMode?const Color(0xFF10B981):Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
-      IconButton(key:const ValueKey('visual_builder_live_preview_toggle'),tooltip:_livePreviewMode?'إيقاف المعاينة':'تشغيل المعاينة الحية',onPressed:()=>setState(()=>_livePreviewMode=!_livePreviewMode),icon:Icon(_livePreviewMode?Icons.edit_outlined:Icons.play_circle_fill,color:_livePreviewMode?const Color(0xFF10B981):cyan,size:18)),
+      IconButton(key:const ValueKey('visual_builder_live_preview_toggle'),tooltip:_livePreviewMode?'إيقاف المعاينة':'تشغيل المعاينة الحية',onPressed:(){if(_livePreviewMode){setState(()=>_livePreviewMode=false);}else{setState(()=>_livePreviewMode=true);unawaited(_restorePreviewPageAccess());}},icon:Icon(_livePreviewMode?Icons.edit_outlined:Icons.play_circle_fill,color:_livePreviewMode?const Color(0xFF10B981):cyan,size:18)),
       PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
       IconButton(key:const ValueKey('visual_builder_screen_access'),tooltip:'حماية الشاشة والصلاحيات',onPressed:_editActivePageAccess,icon:const Icon(Icons.admin_panel_settings_outlined,color:cyan,size:17)),
       if(showSavedComponentActions)IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan,size:17)),
