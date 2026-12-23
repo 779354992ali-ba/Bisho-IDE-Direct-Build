@@ -7809,9 +7809,13 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           foregroundColor:Colors.white,
           title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
           actions:[
-            if(!_mobileDesignerPanelOpen)TextButton(
+            // Keep export reachable on compact phones even while a
+            // mobile tools sheet is open. Export snapshots the canonical page
+            // state itself, so hiding the action behind panel visibility only
+            // makes the primary workflow inaccessible without protecting data.
+            TextButton(
               key:const ValueKey('visual_builder_export_action'),
-              onPressed:_export,
+              onPressed:()=>_export(),
               style:TextButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:5),minimumSize:const Size(0,32),visualDensity:VisualDensity.compact),
               child:const Text('تصدير',style:TextStyle(fontSize:11)),
             ),
