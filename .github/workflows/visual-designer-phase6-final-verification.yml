@@ -16,7 +16,7 @@ permissions:
 
 # Push and PR validations for the same head branch supersede older runs.
 concurrency:
-  group: visual-designer-phases-1-14-${{ github.head_ref || github.ref_name }}
+  group: visual-designer-phase6-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
