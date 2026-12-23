@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - work/visual-designer-phase6-export
-      - ui-redesign
   pull_request:
     branches:
       - work/visual-designer-phase5-ai-generator
@@ -16,7 +15,7 @@ permissions:
 
 # Push and PR validations for the same head branch supersede older runs.
 concurrency:
-  group: visual-designer-phase14-file-matrix-${{ github.head_ref || github.ref_name }}
+  group: visual-designer-phase14-file-matrix-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
