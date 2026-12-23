@@ -6750,6 +6750,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           // loop/condition/async blocks on compact phone viewports.
         },
       );
+      // Capture the event identity for this field. The selected event can
+      // change while the editor subtree is alive, so callbacks never write
+      // through a later dropdown value or a stale node reference.
+      final manualEventName=_activeEventName;
+      final manualNodeId=editorNode.id;
       return SingleChildScrollView(
     key:const ValueKey('visual_builder_event_editor_list'),
     controller:_eventEditorScrollController,
@@ -6853,11 +6858,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
              ),
          ],
        ),
-      // Capture the event identity for this field. The selected event can
-      // change while the editor subtree is alive, so callbacks must never write
-      // through a later dropdown value or a stale node object.
-      final manualEventName=_activeEventName;
-      final manualNodeId=editorNode.id;
       TextFormField(
         key:ValueKey('event_${manualEventName}_${manualNodeId}_$_propertyFieldRevision'),
         initialValue:editorNode.events[manualEventName]??'',
