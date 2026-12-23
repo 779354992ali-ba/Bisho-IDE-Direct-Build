@@ -3,6 +3,7 @@ name: Bisho IDE Package 102 Cloud APK
 on:
   push:
     branches:
+      - ui-redesign
       - work/visual-designer-phase6-export
     paths:
       - '**'
