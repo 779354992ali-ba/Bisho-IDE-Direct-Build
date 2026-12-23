@@ -4542,7 +4542,30 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               child:_previewTreeNode(nodes[index],index:index,root:true),
             ),
           if(nodes.isEmpty)
-            const SizedBox(key:ValueKey('visual_builder_empty'),height:200,child:Center(child:Text('اسحب عنصراً إلى هنا'))),
+            Container(
+              key: const ValueKey('visual_builder_empty'),
+              margin: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFF111F33),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0x334D91FF)),
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.dashboard_customize_outlined, color: cyan, size: 38),
+                const SizedBox(height: 10),
+                const Text('لنبدأ تصميم تطبيقك', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                const Text('١. أضف عنصراً من مكتبة العناصر أو ابدأ بالذكاء الاصطناعي.\n٢. اربط العنصر بحدث مناسب.\n٣. عاين تطبيقك ثم صدّره.',
+                  textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, height: 1.7, fontSize: 12)),
+                const SizedBox(height: 12),
+                Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                  FilledButton.icon(onPressed: _openAiPromptPanel, icon: const Icon(Icons.auto_awesome), label: const Text('ابدأ بالذكاء الاصطناعي')),
+                  OutlinedButton.icon(onPressed: () => setState(() { _splitShowPalette = true; _mobileWorkspaceTab = 1; }),
+                    icon: const Icon(Icons.widgets_outlined), label: const Text('اختر عنصراً')),
+                ]),
+              ]),
+            ),
         ],
       ))) ]),
       Positioned.fill(child:IgnorePointer(child:CustomPaint(key:const ValueKey('visual_builder_smart_guides_layer'),painter:_SmartGuidePainter(_smartGuideXs,_smartGuideYs)))),
@@ -7463,6 +7486,29 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           onSelected:_openPage,
           itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList(),
         ),
+        if (!_mobileDesignerPanelOpen)
+          PopupMenuButton<String>(
+            tooltip: 'أدوات التطبيق',
+            icon: const Icon(Icons.grid_view_rounded, color: cyan),
+            onSelected: (tool) {
+              switch (tool) {
+                case 'database': _openDatabaseDesigner(); break;
+                case 'api': _openVisualApiClient(); break;
+                case 'accounts': _showAuthWorkbench(); break;
+                case 'debug': _showLiveDebugger(); break;
+                case 'release': _showReleaseBuildPanel(); break;
+                case 'data': _showDataApiWorkbench(); break;
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'database', child: ListTile(dense: true, leading: Icon(Icons.storage_outlined), title: Text('قاعدة البيانات'))),
+              PopupMenuItem(value: 'api', child: ListTile(dense: true, leading: Icon(Icons.cloud_outlined), title: Text('اتصالات API'))),
+              PopupMenuItem(value: 'accounts', child: ListTile(dense: true, leading: Icon(Icons.manage_accounts_outlined), title: Text('الحسابات والصلاحيات'))),
+              PopupMenuItem(value: 'debug', child: ListTile(dense: true, leading: Icon(Icons.bug_report_outlined), title: Text('التصحيح المباشر'))),
+              PopupMenuItem(value: 'release', child: ListTile(dense: true, leading: Icon(Icons.rocket_launch_outlined), title: Text('إعدادات الإصدار والبناء'))),
+              PopupMenuItem(value: 'data', child: ListTile(dense: true, leading: Icon(Icons.dataset_outlined), title: Text('مركز البيانات والاتصالات'))),
+            ],
+          ),
         if(!_mobileDesignerPanelOpen)PopupMenuButton<String>(
           tooltip:'أدوات المصمم',
           icon:const Icon(Icons.more_vert,color:Color(0xFFC4A7FF),size:18),
@@ -7500,6 +7546,67 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       ]),
     );
   }
+
+  Widget _primaryActionBar({required bool compact}) {
+    final actions = <Widget>[
+      _workflowAction(Icons.widgets_outlined, 'العناصر', () => setState(() {
+        _splitShowPalette = true;
+        _mobileWorkspaceTab = 1;
+      })),
+      PopupMenuButton<int>(
+        tooltip: 'الشاشات',
+        onSelected: (id) { if (id == -1) { _createPage(); } else { _openPage(id); } },
+        itemBuilder: (_) => [
+          for (final page in pages)
+            PopupMenuItem<int>(value: page.id, child: Text(page.title)),
+          const PopupMenuDivider(),
+          const PopupMenuItem<int>(value: -1, child: Text('＋ إنشاء شاشة جديدة')),
+        ],
+        child: _workflowChip(Icons.layers_outlined, 'الشاشات'),
+      ),
+      _workflowAction(Icons.auto_awesome, 'الذكاء الاصطناعي', _openAiPromptPanel),
+      _workflowAction(Icons.visibility_outlined, _livePreviewMode ? 'إيقاف المعاينة' : 'المعاينة', () {
+        setState(() {
+          _livePreviewMode = !_livePreviewMode;
+          _mobileWorkspaceTab = 0;
+        });
+      }),
+      _workflowAction(Icons.ios_share_outlined, 'التصدير', _export),
+    ];
+    return SizedBox(
+      height: 42,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: actions.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        itemBuilder: (_, index) => actions[index],
+      ),
+    );
+  }
+
+  Widget _workflowChip(IconData icon, String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+    decoration: BoxDecoration(
+      color: const Color(0xFF1A2940),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: const Color(0x334D91FF)),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 16, color: cyan),
+      const SizedBox(width: 6),
+      Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+    ]),
+  );
+
+  Widget _workflowAction(IconData icon, String label, VoidCallback onTap) =>
+    Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: _workflowChip(icon, label),
+      ),
+    );
 
   Widget _splitTabBar({required bool compact}) {
     Widget tab(String label, IconData icon, int value) => Expanded(
@@ -7703,7 +7810,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         child: Column(children: [
           if (widget.embedded) ...[_designerHeader(), const SizedBox(height: 6)],
           _splitTopBar(compact: compact),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
+          _primaryActionBar(compact: compact),
+          const SizedBox(height: 5),
           if (includeModeSwitcher) ...[_ideModeSwitcher(), const SizedBox(height: 5)],
           if (wide && !_splitViewFullScreen) ...[
             Expanded(key: const ValueKey('visual_builder_adaptive_desktop'), child: Row(
