@@ -2976,26 +2976,26 @@ class MainActivity : ComponentActivity() {
     // Resolve all bundled export assets together. Serial rootBundle awaits
     // required several test-frame turns before the export callback could run;
     // exportOnInit intentionally has a one-frame callback contract.
-    final binaryAssetsFuture=Future.wait<ByteData>([
-      rootBundle.load('assets/fonts/Cairo.ttf'),
-      rootBundle.load('assets/fonts/OFL.txt'),
-      rootBundle.load('assets/templates/android/gradle/wrapper/gradle-wrapper.jar'),
-    ]);
-    final scriptAssetsFuture=Future.wait<String>([
-      rootBundle.loadString('assets/templates/android/gradlew'),
-      rootBundle.loadString('assets/templates/android/gradlew.bat'),
-    ]);
+    final fontDataFuture=rootBundle.load('assets/fonts/Cairo.ttf');
+    final licenseDataFuture=rootBundle.load('assets/fonts/OFL.txt');
+    final wrapperJarFuture=rootBundle.load('assets/templates/android/gradle/wrapper/gradle-wrapper.jar');
+    final gradlewFuture=rootBundle.loadString('assets/templates/android/gradlew');
+    final gradlewBatFuture=rootBundle.loadString('assets/templates/android/gradlew.bat');
+    // Keep asset I/O parallel, but retain each result by name instead of
+    // indexing a positional Future.wait result. This prevents an empty or
+    // unexpectedly shortened aggregate from aborting the entire export.
     await Future.wait<void>([
-      binaryAssetsFuture.then<void>((_) {}),
-      scriptAssetsFuture.then<void>((_) {}),
+      fontDataFuture.then<void>((_) {}),
+      licenseDataFuture.then<void>((_) {}),
+      wrapperJarFuture.then<void>((_) {}),
+      gradlewFuture.then<void>((_) {}),
+      gradlewBatFuture.then<void>((_) {}),
     ]);
-    final binaryAssets=await binaryAssetsFuture;
-    final scriptAssets=await scriptAssetsFuture;
-    final fontData=binaryAssets[0];
-    final licenseData=binaryAssets[1];
-    final wrapperJar=binaryAssets[2];
-    final gradlew=scriptAssets[0];
-    final gradlewBat=scriptAssets[1];
+    final fontData=await fontDataFuture;
+    final licenseData=await licenseDataFuture;
+    final wrapperJar=await wrapperJarFuture;
+    final gradlew=await gradlewFuture;
+    final gradlewBat=await gradlewBatFuture;
     final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
     final licenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
     // Generate the selected screen source once. Project layout generation and
