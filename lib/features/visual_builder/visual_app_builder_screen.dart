@@ -3004,11 +3004,11 @@ class MainActivity : ComponentActivity() {
       final binaryFiles=<String,Uint8List>{
         'assets/fonts/Cairo.ttf':Uint8List(0),
       };
-      unawaited(rootBundle.load('assets/fonts/Cairo.ttf').then((data){
+      unawaited(rootBundle.load('assets/fonts/Cairo.ttf').then<void>((data){
         binaryFiles['assets/fonts/Cairo.ttf']=Uint8List.fromList(
           data.buffer.asUint8List(data.offsetInBytes,data.lengthInBytes),
         );
-      }).catchError((Object _){}));
+      },onError:(Object _){}));
       final result=VisualBuilderExport(
         fileName:fileName,
         language:language,
