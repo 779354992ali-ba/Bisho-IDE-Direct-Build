@@ -6921,8 +6921,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                  label:Text(tool.$3,style:const TextStyle(fontSize:10)),
                  style:OutlinedButton.styleFrom(
                    foregroundColor:cyan,
-                   padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),
-                   minimumSize:const Size(0,30),
+                   padding:const EdgeInsets.symmetric(horizontal:6,vertical:2),
+                   // Prevent the icon and label hit regions from overlapping
+                   // when the event palette is compressed into a phone sheet.
+                   minimumSize:const Size(76,34),
                    visualDensity:VisualDensity.compact,
                    tapTargetSize:MaterialTapTargetSize.shrinkWrap,
                  ),
