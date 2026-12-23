@@ -14,11 +14,17 @@ on:
 permissions:
   contents: read
 
+# A push and its matching PR event share the same head-branch group,
+# so the newer run supersedes duplicate validation for the same branch.
+concurrency:
+  group: visual-designer-phase6-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
-  visual-designer-phase6:
-    name: Export Preflight, Generated Flutter Analyze and Full Regression
+  analyze:
+    name: Analyze Visual Designer phases 1–6
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 20
     steps:
       - name: Checkout phase 6 branch
         uses: actions/checkout@v4
@@ -41,6 +47,7 @@ jobs:
           lib/features/visual_builder/visual_flutter_project_layout.dart
           lib/features/visual_builder/visual_export_preflight.dart
           lib/features/visual_builder/visual_builder_variable_cleanup.dart
+          lib/features/visual_builder/visual_release_build_panel.dart
           lib/core/services/visual_builder_ast.dart
           lib/core/services/visual_block_dart_compiler.dart
           test/visual_builder_phase1_event_integrity_test.dart
@@ -55,5 +62,57 @@ jobs:
           test/visual_designer_phase5_ai_generator_test.dart
           test/visual_designer_phase5_ai_generator_widget_test.dart
           test/visual_designer_phase6_export_test.dart
-      - name: Run full repository regression and phase 6 E2E test batch
-        run: flutter test --no-pub --concurrency=1
+
+  regression:
+    name: Regression — ${{ matrix.suite }}
+    needs: analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - ast-events
+          - designer-runtime
+          - export-build
+          - core-integration
+    steps:
+      - name: Checkout phase 6 branch
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - name: Resolve repository dependencies
+        run: flutter pub get
+      - name: Run complete assigned regression suite
+        shell: bash
+        env:
+          TEST_SUITE: ${{ matrix.suite }}
+        run: |
+          set -euo pipefail
+          mapfile -t all_tests < <(find test -type f -name '*_test.dart' | sort)
+          selected_tests=()
+          for test_file in "${all_tests[@]}"; do
+            case "$test_file" in
+              test/visual_builder_ast_test.dart|test/visual_builder_event_codec_test.dart|test/visual_builder_events_test.dart|test/visual_block_dart_compiler_test.dart|test/visual_builder_phase1_event_integrity_test.dart|test/visual_builder_variable_cleanup_test.dart|test/core/services/visual_builder_codegen_test.dart|test/core/services/visual_builder_model_test.dart)
+                assigned_suite=ast-events ;;
+              test/visual_builder_phase1_widget_test.dart|test/visual_builder_pro_tools_test.dart|test/visual_preview_runtime_test.dart|test/visual_designer_phase2_workspace_test.dart|test/visual_designer_phase3_component_library_test.dart|test/visual_designer_phase3_gallery_test.dart|test/visual_designer_phase4_data_api_runtime_test.dart|test/visual_designer_phase4_data_api_widget_test.dart|test/visual_designer_phase5_ai_generator_test.dart|test/visual_designer_phase5_ai_generator_widget_test.dart)
+                assigned_suite=designer-runtime ;;
+              test/visual_builder_multi_screen_test.dart|test/visual_designer_phase6_export_test.dart|test/flutter_android_template_assets_test.dart|test/flutter_pubspec_validator_test.dart|test/local_build_environment_test.dart|test/remote_build_settings_test.dart|test/project_generation_applier_test.dart|test/project_generation_plan_test.dart|test/core/services/release_readiness_model_test.dart)
+                assigned_suite=export-build ;;
+              *) assigned_suite=core-integration ;;
+            esac
+            if [[ "$assigned_suite" == "$TEST_SUITE" ]]; then
+              selected_tests+=("$test_file")
+            fi
+          done
+          if (( ${#selected_tests[@]} == 0 )); then
+            echo "No test files assigned to suite: $TEST_SUITE" >&2
+            exit 1
+          fi
+          echo "Suite $TEST_SUITE: ${#selected_tests[@]} of ${#all_tests[@]} test files"
+          printf '  %s\n' "${selected_tests[@]}"
+          flutter test --no-pub --concurrency=1 "${selected_tests[@]}"
