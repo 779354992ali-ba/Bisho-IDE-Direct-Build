@@ -1,4 +1,4 @@
-name: Visual Designer Phase 6 Final Export Verification
+name: Visual Designer Phases 1-14 Full Verification
 
 on:
   push:
@@ -14,19 +14,18 @@ on:
 permissions:
   contents: read
 
-# A push and its matching PR event share the same head-branch group,
-# so the newer run supersedes duplicate validation for the same branch.
+# Push and PR validations for the same head branch supersede older runs.
 concurrency:
-  group: visual-designer-phase6-${{ github.head_ref || github.ref_name }}
+  group: visual-designer-phases-1-14-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   analyze:
-    name: Analyze Visual Designer phases 1–6
+    name: Analyze all Visual Designer phases 1-14
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - name: Checkout phase 6 branch
+      - name: Checkout ui-redesign
         uses: actions/checkout@v4
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -36,48 +35,45 @@ jobs:
           cache: true
       - name: Resolve repository dependencies
         run: flutter pub get
-      - name: Analyze Visual Designer phases 1–6
-        run: >-
-          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
-          lib/features/visual_builder/visual_app_builder_screen.dart
-          lib/features/visual_builder/visual_builder_component_library.dart
-          lib/features/visual_builder/visual_preview_runtime.dart
-          lib/features/visual_builder/visual_data_binding_runtime.dart
-          lib/features/visual_builder/visual_ai_prompt_generator.dart
-          lib/features/visual_builder/visual_flutter_project_layout.dart
-          lib/features/visual_builder/visual_export_preflight.dart
-          lib/features/visual_builder/visual_builder_variable_cleanup.dart
-          lib/features/visual_builder/visual_release_build_panel.dart
-          lib/core/services/visual_builder_ast.dart
-          lib/core/services/visual_block_dart_compiler.dart
-          test/visual_builder_phase1_event_integrity_test.dart
-          test/visual_builder_variable_cleanup_test.dart
-          test/visual_builder_phase1_widget_test.dart
-          test/visual_preview_runtime_test.dart
-          test/visual_designer_phase2_workspace_test.dart
-          test/visual_designer_phase3_component_library_test.dart
-          test/visual_designer_phase3_gallery_test.dart
-          test/visual_designer_phase4_data_api_runtime_test.dart
-          test/visual_designer_phase4_data_api_widget_test.dart
-          test/visual_designer_phase5_ai_generator_test.dart
-          test/visual_designer_phase5_ai_generator_widget_test.dart
-          test/visual_designer_phase6_export_test.dart
+      - name: Analyze complete Visual Designer implementation
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t designer_sources < <(find lib/features/visual_builder -type f -name '*.dart' | sort)
+          core_sources=(
+            lib/core/services/visual_builder_ast.dart
+            lib/core/services/visual_block_dart_compiler.dart
+            lib/core/services/visual_builder_codegen.dart
+            lib/core/services/visual_builder_model.dart
+            lib/core/services/release_readiness_model.dart
+            lib/core/services/build_studio_model.dart
+            lib/core/services/build_history_store.dart
+            lib/core/services/remote_build_settings.dart
+            lib/core/services/local_build_environment.dart
+            lib/core/services/local_build_runner.dart
+          )
+          for source in "${core_sources[@]}"; do
+            test -f "$source" || { echo "Missing expected phase implementation: $source" >&2; exit 1; }
+          done
+          echo "Analyzing ${#designer_sources[@]} Visual Designer source files plus ${#core_sources[@]} connected core services."
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings "${designer_sources[@]}" "${core_sources[@]}"
 
   regression:
-    name: Regression — ${{ matrix.suite }}
+    name: Full regression — ${{ matrix.suite }}
     needs: analyze
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         suite:
           - ast-events
-          - designer-runtime
-          - export-build
-          - core-integration
+          - designer-navigation-runtime
+          - data-api-security-debug
+          - export-build-integration
+          - remaining-project-integration
     steps:
-      - name: Checkout phase 6 branch
+      - name: Checkout ui-redesign
         uses: actions/checkout@v4
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -87,7 +83,7 @@ jobs:
           cache: true
       - name: Resolve repository dependencies
         run: flutter pub get
-      - name: Run complete assigned regression suite
+      - name: Audit full test coverage and run assigned suite
         shell: bash
         env:
           TEST_SUITE: ${{ matrix.suite }}
@@ -95,24 +91,44 @@ jobs:
           set -euo pipefail
           mapfile -t all_tests < <(find test -type f -name '*_test.dart' | sort)
           selected_tests=()
+          declare -A suite_counts=(
+            [ast-events]=0
+            [designer-navigation-runtime]=0
+            [data-api-security-debug]=0
+            [export-build-integration]=0
+            [remaining-project-integration]=0
+          )
           for test_file in "${all_tests[@]}"; do
             case "$test_file" in
               test/visual_builder_ast_test.dart|test/visual_builder_event_codec_test.dart|test/visual_builder_events_test.dart|test/visual_block_dart_compiler_test.dart|test/visual_builder_phase1_event_integrity_test.dart|test/visual_builder_variable_cleanup_test.dart|test/core/services/visual_builder_codegen_test.dart|test/core/services/visual_builder_model_test.dart)
                 assigned_suite=ast-events ;;
-              test/visual_builder_phase1_widget_test.dart|test/visual_builder_pro_tools_test.dart|test/visual_preview_runtime_test.dart|test/visual_designer_phase2_workspace_test.dart|test/visual_designer_phase3_component_library_test.dart|test/visual_designer_phase3_gallery_test.dart|test/visual_designer_phase4_data_api_runtime_test.dart|test/visual_designer_phase4_data_api_widget_test.dart|test/visual_designer_phase5_ai_generator_test.dart|test/visual_designer_phase5_ai_generator_widget_test.dart)
-                assigned_suite=designer-runtime ;;
-              test/visual_builder_multi_screen_test.dart|test/visual_designer_phase6_export_test.dart|test/flutter_android_template_assets_test.dart|test/flutter_pubspec_validator_test.dart|test/local_build_environment_test.dart|test/remote_build_settings_test.dart|test/project_generation_applier_test.dart|test/project_generation_plan_test.dart|test/core/services/release_readiness_model_test.dart)
-                assigned_suite=export-build ;;
-              *) assigned_suite=core-integration ;;
+              test/visual_builder_phase1_widget_test.dart|test/visual_builder_pro_tools_test.dart|test/visual_preview_runtime_test.dart|test/visual_builder_multi_screen_test.dart|test/visual_designer_phase2_workspace_test.dart|test/visual_designer_phase3_component_library_test.dart|test/visual_designer_phase3_gallery_test.dart)
+                assigned_suite=designer-navigation-runtime ;;
+              test/visual_designer_phase4_data_api_runtime_test.dart|test/visual_designer_phase4_data_api_widget_test.dart|test/core/services/api_request_utils_test.dart|test/core/services/debug_session_model_test.dart)
+                assigned_suite=data-api-security-debug ;;
+              test/visual_designer_phase6_export_test.dart|test/flutter_android_template_assets_test.dart|test/flutter_pubspec_validator_test.dart|test/local_build_environment_test.dart|test/remote_build_settings_test.dart|test/project_generation_applier_test.dart|test/project_generation_plan_test.dart|test/core/services/release_readiness_model_test.dart|test/core/services/build_studio_model_test.dart|test/core/services/build_history_store_test.dart)
+                assigned_suite=export-build-integration ;;
+              *)
+                assigned_suite=remaining-project-integration ;;
             esac
+            suite_counts[$assigned_suite]=$((suite_counts[$assigned_suite]+1))
             if [[ "$assigned_suite" == "$TEST_SUITE" ]]; then
               selected_tests+=("$test_file")
             fi
           done
+          total_assigned=0
+          for suite in "${!suite_counts[@]}"; do
+            total_assigned=$((total_assigned+suite_counts[$suite]))
+            echo "Coverage: $suite = ${suite_counts[$suite]} test files"
+          done
+          if (( total_assigned != ${#all_tests[@]} )); then
+            echo "Coverage audit failed: assigned $total_assigned of ${#all_tests[@]} test files." >&2
+            exit 1
+          fi
           if (( ${#selected_tests[@]} == 0 )); then
             echo "No test files assigned to suite: $TEST_SUITE" >&2
             exit 1
           fi
-          echo "Suite $TEST_SUITE: ${#selected_tests[@]} of ${#all_tests[@]} test files"
+          echo "Running $TEST_SUITE: ${#selected_tests[@]} / ${#all_tests[@]} test files."
           printf '  %s\n' "${selected_tests[@]}"
           flutter test --no-pub --concurrency=1 "${selected_tests[@]}"
