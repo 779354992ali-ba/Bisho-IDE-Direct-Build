@@ -6915,18 +6915,28 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
            ])
              _draggableBlockTool(
                tool.$1,
-               OutlinedButton.icon(
-                 onPressed:()=>addBlock(tool.$1),
-                 icon:Icon(tool.$2,size:13),
-                 label:Text(tool.$3,style:const TextStyle(fontSize:10)),
-                 style:OutlinedButton.styleFrom(
-                   foregroundColor:cyan,
-                   padding:const EdgeInsets.symmetric(horizontal:6,vertical:2),
-                   // Prevent the icon and label hit regions from overlapping
-                   // when the event palette is compressed into a phone sheet.
-                   minimumSize:const Size(76,34),
-                   visualDensity:VisualDensity.compact,
-                   tapTargetSize:MaterialTapTargetSize.shrinkWrap,
+               ConstrainedBox(
+                 constraints:const BoxConstraints(minWidth:104,minHeight:40),
+                 child:OutlinedButton(
+                   onPressed:()=>addBlock(tool.$1),
+                   // Use an explicit row and the normal padded tap target.
+                   // The compact icon-button layout could place the label's
+                   // center over the icon when the phone sheet narrowed.
+                   style:OutlinedButton.styleFrom(
+                     foregroundColor:cyan,
+                     padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),
+                     minimumSize:const Size(104,40),
+                     tapTargetSize:MaterialTapTargetSize.padded,
+                   ),
+                   child:Row(
+                     mainAxisSize:MainAxisSize.min,
+                     mainAxisAlignment:MainAxisAlignment.center,
+                     children:[
+                       Icon(tool.$2,size:13),
+                       const SizedBox(width:6),
+                       Text(tool.$3,style:const TextStyle(fontSize:10)),
+                     ],
+                   ),
                  ),
                ),
              ),
