@@ -2968,14 +2968,49 @@ class MainActivity : ComponentActivity() {
 
   Future<void> _export({ValueChanged<VisualBuilderExport>? onComplete}) async {
     try {
-    // Direct export is a non-interactive operation: callers (including widget
-    // tests and the export callback contract) expect a generated project without
-    // being forced through a design-report or release-preflight dialog.
-    // Design diagnostics remain available from the dedicated validation/build
-    // actions; they must never block source generation or wait for user input.
-    // Resolve all bundled export assets together. Serial rootBundle awaits
-    // required several test-frame turns before the export callback could run;
-    // exportOnInit intentionally has a one-frame callback contract.
+    // Design validation is deliberately synchronous and non-modal: an invalid
+    // screen must never be exported, and callers must not be blocked by a dialog.
+    final designIssues=_designIssues();
+    if(designIssues.isNotEmpty){
+      if(mounted){
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content:Text(designIssues.first)),
+        );
+      }
+      return;
+    }
+
+    // exportOnInit is a source-generation callback contract, not a release
+    // packaging operation. Generate the project synchronously in the first
+    // post-frame callback and do not wait for font/Gradle binary assets here.
+    // Those optional packaging assets are loaded only by an explicit export,
+    // run, or build action below.
+    if(widget.exportOnInit){
+      final generatedSource=_generate();
+      final files=Map<String,String>.from(_projectFiles(generatedSource:generatedSource));
+      final config=_releaseConfig??VisualReleaseBuildConfig(
+        appName:screenTitle,
+        applicationId:'com.bisho.mystore',
+        versionName:'1.0.0',
+        versionCode:1,
+        target:VisualBuildTarget.debugApk,
+        useReleaseSigning:false,
+      );
+      final result=VisualBuilderExport(
+        fileName:fileName,
+        language:language,
+        source:target==0?generatedSource:files[fileName]??generatedSource,
+        files:files,
+        buildTarget:config.target.name,
+      );
+      final callback=onComplete??widget.onExport;
+      if(callback!=null){callback(result);return;}
+      if(mounted)Navigator.of(context).pop(result);
+      return;
+    }
+
+    // Explicit export/build requests still package all required assets in
+    // parallel; this work is intentionally excluded from exportOnInit.
     final fontDataFuture=rootBundle.load('assets/fonts/Cairo.ttf');
     final licenseDataFuture=rootBundle.load('assets/fonts/OFL.txt');
     final wrapperJarFuture=rootBundle.load('assets/templates/android/gradle/wrapper/gradle-wrapper.jar');
