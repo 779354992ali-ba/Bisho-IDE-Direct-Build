@@ -3005,26 +3005,22 @@ class MainActivity : ComponentActivity() {
         target:VisualBuildTarget.debugApk,
         useReleaseSigning:false,
       );
-      // Keep the callback single-frame while allowing the bundled font to
-      // populate the result asynchronously. The mutable map is intentionally
-      // shared with the returned export object; consumers that need the font
-      // can observe it after the asset future completes without blocking code
-      // generation or the callback itself.
-      final binaryFiles=<String,Uint8List>{
-        'assets/fonts/Cairo.ttf':Uint8List(0),
-        'LICENSES/Cairo-OFL.txt':Uint8List.fromList(utf8.encode(cairoOflLicense)),
-      };
-      unawaited(loadAssetSafely<ByteData>(
+      // exportOnInit must return a complete target-specific package: callers
+      // receive this snapshot immediately and cannot wait for a later mutation
+      // of its binary asset map. Load the font with the same bounded fallback
+      // used by explicit exports, and use the path required by the selected
+      // platform rather than always labelling it as a Flutter asset.
+      final fontData=await loadAssetSafely<ByteData>(
         rootBundle.load('assets/fonts/Cairo.ttf'),
         ByteData(0),
         'assets/fonts/Cairo.ttf',
-      ).then<void>((data){
-        if(data.lengthInBytes>0){
-          binaryFiles['assets/fonts/Cairo.ttf']=Uint8List.fromList(
-            data.buffer.asUint8List(data.offsetInBytes,data.lengthInBytes),
-          );
-        }
-      }));
+      );
+      final binaryFiles=<String,Uint8List>{
+        _exportedFontPath:Uint8List.fromList(
+          fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes),
+        ),
+        'LICENSES/Cairo-OFL.txt':Uint8List.fromList(utf8.encode(cairoOflLicense)),
+      };
       final result=VisualBuilderExport(
         fileName:fileName,
         language:language,
