@@ -6853,22 +6853,40 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
              ),
          ],
        ),
+      // Capture the event identity for this field. The selected event can
+      // change while the editor subtree is alive, so callbacks must never write
+      // through a later dropdown value or a stale node object.
+      final manualEventName=_activeEventName;
+      final manualNodeId=editorNode.id;
       TextFormField(
-        key:ValueKey('event_${_activeEventName}_${editorNode.id}_$_propertyFieldRevision'),
-        initialValue:editorNode.events[_activeEventName]??'',
+        key:ValueKey('event_${manualEventName}_${manualNodeId}_$_propertyFieldRevision'),
+        initialValue:editorNode.events[manualEventName]??'',
         minLines:3,maxLines:7,
         style:const TextStyle(color:Colors.white,fontFamily:'monospace',fontSize:12),
         decoration:const InputDecoration(hintText:'// اكتب أوامر Dart التي تنفذ عند الضغط',border:OutlineInputBorder()),
         onChanged:(value){
-          final eventKey='${editorNode.id}:$_activeEventName';
+          final eventKey='${manualNodeId}:${manualEventName}';
           if(_editingEventKey!=eventKey){
             _snapshot();
             _editingEventKey=eventKey;
           }
-          setState(()=>editorNode.events[_activeEventName]=value);
+          final currentNode=_findNodeById(manualNodeId);
+          if(currentNode==null)return;
+          currentNode.events[manualEventName]=value;
+          // Keep the active page's persisted snapshot in lockstep with the
+          // phone event editor. Export may happen immediately after a tab
+          // switch, before another widget rebuild has a chance to sync it.
+          _syncActivePage();
+          setState((){});
         },
-        onEditingComplete:()=>_editingEventKey=null,
-        onFieldSubmitted:(_)=>_editingEventKey=null,
+        onEditingComplete:(){
+          _editingEventKey=null;
+          _syncActivePage();
+        },
+        onFieldSubmitted:(_){
+          _editingEventKey=null;
+          _syncActivePage();
+        },
       ),
       if(_activeEventName=='onPressed'||_activeEventName=='onChanged'||_activeEventName=='onInit'||_activeEventName=='onDispose') ...[
       const SizedBox(height:12),
