@@ -68,7 +68,13 @@ jobs:
       matrix:
         suite:
           - ast-events
-          - designer-navigation-runtime
+          - designer-widget-smoke
+          - designer-pro-tools
+          - designer-preview-runtime
+          - designer-multi-screen
+          - designer-phase2-workspace
+          - designer-component-library
+          - designer-gallery
           - data-api-security-debug
           - export-build-integration
           - remaining-project-integration
@@ -93,7 +99,13 @@ jobs:
           selected_tests=()
           declare -A suite_counts=(
             [ast-events]=0
-            [designer-navigation-runtime]=0
+            [designer-widget-smoke]=0
+            [designer-pro-tools]=0
+            [designer-preview-runtime]=0
+            [designer-multi-screen]=0
+            [designer-phase2-workspace]=0
+            [designer-component-library]=0
+            [designer-gallery]=0
             [data-api-security-debug]=0
             [export-build-integration]=0
             [remaining-project-integration]=0
@@ -102,8 +114,20 @@ jobs:
             case "$test_file" in
               test/visual_builder_ast_test.dart|test/visual_builder_event_codec_test.dart|test/visual_builder_events_test.dart|test/visual_block_dart_compiler_test.dart|test/visual_builder_phase1_event_integrity_test.dart|test/visual_builder_variable_cleanup_test.dart|test/core/services/visual_builder_codegen_test.dart|test/core/services/visual_builder_model_test.dart)
                 assigned_suite=ast-events ;;
-              test/visual_builder_phase1_widget_test.dart|test/visual_builder_pro_tools_test.dart|test/visual_preview_runtime_test.dart|test/visual_builder_multi_screen_test.dart|test/visual_designer_phase2_workspace_test.dart|test/visual_designer_phase3_component_library_test.dart|test/visual_designer_phase3_gallery_test.dart)
-                assigned_suite=designer-navigation-runtime ;;
+              test/visual_builder_phase1_widget_test.dart)
+                assigned_suite=designer-widget-smoke ;;
+              test/visual_builder_pro_tools_test.dart)
+                assigned_suite=designer-pro-tools ;;
+              test/visual_preview_runtime_test.dart)
+                assigned_suite=designer-preview-runtime ;;
+              test/visual_builder_multi_screen_test.dart)
+                assigned_suite=designer-multi-screen ;;
+              test/visual_designer_phase2_workspace_test.dart)
+                assigned_suite=designer-phase2-workspace ;;
+              test/visual_designer_phase3_component_library_test.dart)
+                assigned_suite=designer-component-library ;;
+              test/visual_designer_phase3_gallery_test.dart)
+                assigned_suite=designer-gallery ;;
               test/visual_designer_phase4_data_api_runtime_test.dart|test/visual_designer_phase4_data_api_widget_test.dart|test/core/services/api_request_utils_test.dart|test/core/services/debug_session_model_test.dart)
                 assigned_suite=data-api-security-debug ;;
               test/visual_designer_phase6_export_test.dart|test/flutter_android_template_assets_test.dart|test/flutter_pubspec_validator_test.dart|test/local_build_environment_test.dart|test/remote_build_settings_test.dart|test/project_generation_applier_test.dart|test/project_generation_plan_test.dart|test/core/services/release_readiness_model_test.dart|test/core/services/build_studio_model_test.dart|test/core/services/build_history_store_test.dart)
