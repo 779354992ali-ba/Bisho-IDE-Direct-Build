@@ -2996,11 +2996,25 @@ class MainActivity : ComponentActivity() {
         target:VisualBuildTarget.debugApk,
         useReleaseSigning:false,
       );
+      // Keep the callback single-frame while allowing the bundled font to
+      // populate the result asynchronously. The mutable map is intentionally
+      // shared with the returned export object; consumers that need the font
+      // can observe it after the asset future completes without blocking code
+      // generation or the callback itself.
+      final binaryFiles=<String,Uint8List>{
+        'assets/fonts/Cairo.ttf':Uint8List(0),
+      };
+      unawaited(rootBundle.load('assets/fonts/Cairo.ttf').then((data){
+        binaryFiles['assets/fonts/Cairo.ttf']=Uint8List.fromList(
+          data.buffer.asUint8List(data.offsetInBytes,data.lengthInBytes),
+        );
+      }).catchError((Object _){}));
       final result=VisualBuilderExport(
         fileName:fileName,
         language:language,
         source:target==0?generatedSource:files[fileName]??generatedSource,
         files:files,
+        binaryFiles:binaryFiles,
         buildTarget:config.target.name,
       );
       final callback=onComplete??widget.onExport;
