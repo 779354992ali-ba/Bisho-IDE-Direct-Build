@@ -4598,7 +4598,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     if(n==null)const Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11)))
     else ListView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),children:[
       _groupTools(),
-      ExpansionTile(
+      Material(color: Colors.transparent, child: ExpansionTile(
         key: ValueKey('visual_builder_inspector_appearance_${n.id}'),
         initiallyExpanded: true,
         leading: const Icon(Icons.palette_outlined, color: cyan, size: 18),
@@ -4608,8 +4608,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
        
           _slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),_slider('الهامش الأفقي',n.marginHorizontal,0,32,(v)=>setState(()=>n.marginHorizontal=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(const {'button','card','container'}.contains(n.kind))... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v){_snapshot();setState(()=>n.background=v);},n.background)]
         ],
-      ),
-      ExpansionTile(
+      )),
+      Material(color: Colors.transparent, child: ExpansionTile(
         key: ValueKey('visual_builder_inspector_events_${n.id}'),
         initiallyExpanded: false,
         leading: const Icon(Icons.bolt_outlined, color: cyan, size: 18),
@@ -4623,8 +4623,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             onTap: () => _showMobileDesignerPanel('أحداث العنصر', () => _eventEditor(n)),
           ),
         ],
-      ),
-      ExpansionTile(
+      )),
+      Material(color: Colors.transparent, child: ExpansionTile(
         key: ValueKey('visual_builder_inspector_data_${n.id}'),
         initiallyExpanded: false,
         leading: const Icon(Icons.hub_outlined, color: cyan, size: 18),
@@ -4663,7 +4663,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
        if(const {'checkbox','switch','input'}.contains(n.kind))TextFormField(key:ValueKey('node_'+n.id.toString()+'_shared_value_key'),initialValue:n.sharedValueKey??'',style:const TextStyle(color:Colors.white,fontSize:11),decoration:const InputDecoration(labelText:'مفتاح القيمة المشتركة',hintText:'مثلاً isLoggedIn',isDense:true),onTap:()=>_snapshot(),onChanged:(value){n.sharedValueKey=value.trim().isEmpty?null:value.trim();_syncActivePage();}),
        
         ],
-      ),
+      )),
     ])
   ]);return _panel(scrollable?ListView(shrinkWrap:true,children:[content]):content);}
   Future<void> _pickImage() async {
