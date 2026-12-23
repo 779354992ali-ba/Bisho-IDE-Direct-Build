@@ -6879,7 +6879,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
          runSpacing:4,
          children:[
            for(final tool in const <(String,IconData,String)>[
-             ('showMessage',Icons.message_outlined,'عرض رسالة'),
+             ('showMessage',Icons.message_outlined,'رسالة'),
              ('showDialog',Icons.chat_bubble_outline,'فتح نافذة حوار'),
              ('callFunction',Icons.functions,'دالة'),
              ('navigate',Icons.navigation_outlined,'الانتقال إلى شاشة'),
