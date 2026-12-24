@@ -4961,73 +4961,97 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
 
   Future<void> _createProject() async {
-    final name=TextEditingController(text:'Bisho Shop');
-    final id=TextEditingController(text:'com.bisho.shop');
-    var theme='dark';
-    var direction='rtl';
+    final name = TextEditingController(text: 'Bisho Shop');
+    final id = TextEditingController(text: 'com.bisho.shop');
+    var theme = 'dark';
+    var direction = 'rtl';
     try {
-      final accepted=await showDialog<bool>(context:_designerPanelContext??context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
-        backgroundColor:panel,
-        title:const Text('إنشاء مشروع جديد',style:TextStyle(color:Colors.white)),
-        content:SizedBox(width:460,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-          TextField(controller:name,style:const TextStyle(color:Colors.white),decoration:const InputDecoration(labelText:'اسم المشروع')),
-          TextField(controller:id,style:const TextStyle(color:Colors.white),decoration:const InputDecoration(labelText:'معرّف التطبيق',hintText:'com.example.app')),
-          DropdownButtonFormField<String>(value:theme,dropdownColor:panel,decoration:const InputDecoration(labelText:'المظهر'),items:const [DropdownMenuItem(value:'dark',child:Text('داكن')),DropdownMenuItem(value:'light',child:Text('فاتح'))],onChanged:(v)=>refresh(()=>theme=v??'dark')),
-          DropdownButtonFormField<String>(value:direction,dropdownColor:panel,decoration:const InputDecoration(labelText:'اتجاه الواجهة'),items:const [DropdownMenuItem(value:'rtl',child:Text('من اليمين إلى اليسار RTL')),DropdownMenuItem(value:'ltr',child:Text('من اليسار إلى اليمين LTR'))],onChanged:(v)=>refresh(()=>direction=v??'rtl')),
-        ]))),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('إنشاء المشروع'))],
-      )));
-      if(accepted!=true||!mounted)return;
-      final cleanName=name.text.trim();
-      final cleanId=id.text.trim();
-      if(cleanName.isEmpty||!RegExp(r'^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+
-    final prefs=await SharedPreferences.getInstance();
-    if(!mounted)return;
-    _syncActivePage();
-    late final VisualBuilderAst ast;
-    try {
-      ast = _buildAstDocument();
-    } on FormatException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر حفظ الأحداث دون فقدان بيانات: ${error.message}')),
-        );
+      final accepted = await showDialog<bool>(
+        context: _designerPanelContext ?? context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, refresh) => AlertDialog(
+            backgroundColor: panel,
+            title: const Text('إنشاء مشروع جديد', style: TextStyle(color: Colors.white)),
+            content: SizedBox(
+              width: 460,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(controller: name, style: const TextStyle(color: Colors.white),
+                      decoration: const InputDecoration(labelText: 'اسم المشروع')),
+                    TextField(controller: id, style: const TextStyle(color: Colors.white),
+                      decoration: const InputDecoration(labelText: 'معرّف التطبيق', hintText: 'com.example.app')),
+                    DropdownButtonFormField<String>(
+                      value: theme, dropdownColor: panel,
+                      decoration: const InputDecoration(labelText: 'المظهر'),
+                      items: const [
+                        DropdownMenuItem(value: 'dark', child: Text('داكن')),
+                        DropdownMenuItem(value: 'light', child: Text('فاتح')),
+                      ],
+                      onChanged: (value) => refresh(() => theme = value ?? 'dark'),
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: direction, dropdownColor: panel,
+                      decoration: const InputDecoration(labelText: 'اتجاه الواجهة'),
+                      items: const [
+                        DropdownMenuItem(value: 'rtl', child: Text('من اليمين إلى اليسار RTL')),
+                        DropdownMenuItem(value: 'ltr', child: Text('من اليسار إلى اليمين LTR')),
+                      ],
+                      onChanged: (value) => refresh(() => direction = value ?? 'rtl'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إنشاء المشروع')),
+            ],
+          ),
+        ),
+      );
+      if (accepted != true || !mounted) return;
+
+      final cleanName = name.text.trim();
+      final cleanId = id.text.trim();
+      final validApplicationId = RegExp(
+        r'^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$',
+      ).hasMatch(cleanId);
+      if (cleanName.isEmpty || !validApplicationId) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('أدخل اسم مشروع ومعرّف تطبيق صالحاً مثل com.example.app.')),
+          );
+        }
+        return;
       }
-      return;
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر تجهيز التصميم للحفظ: $error')),
-        );
-      }
-      return;
+
+      _snapshot();
+      setState(() {
+        projectName = cleanName;
+        applicationId = cleanId;
+        projectTheme = theme;
+        projectDirection = direction;
+        screenTitle = 'الرئيسية';
+        pages
+          ..clear()
+          ..add(_BuilderPage(nextPageId, 'الرئيسية', <_Node>[]));
+        activePageId = nextPageId;
+        nextPageId++;
+        nodes.clear();
+        selectedId = null;
+        selectedIds.clear();
+        nextId = 1;
+        variables.clear();
+      });
+      await _saveDesign();
+      if (!mounted) return;
+      await _saveCurrentProject();
+    } finally {
+      name.dispose();
+      id.dispose();
     }
-    final astIssues = ast.validate();
-    if (astIssues.isNotEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر حفظ بنية التصميم: ${astIssues.first}')),
-        );
-      }
-      return;
-    }
-    await prefs.setString('bisho_visual_builder_draft',jsonEncode({
-      'format':'bisho-visual-builder-draft',
-      'schemaVersion':VisualBuilderAst.currentSchemaVersion,
-      'ast':ast.toJson(),
-      // Keep legacy fields for older installed app versions.
-      'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
-      'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList(),'routeParameters':p.routeParameters}).toList(),
-      'nodes':nodes.map((n)=>n.toJson()).toList(),
-      'variables':variables.map((item)=>item.toJson()).toList(),
-      'databaseSchema':_databaseSchema.toJson(),
-    }));
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content:Text('تم حفظ التصميم محلياً على الجهاز.'),
-      behavior:SnackBarBehavior.floating,
-      margin:EdgeInsets.fromLTRB(12,0,12,64),
-      duration:Duration(seconds:2),
-    ));
   }
 
   Future<void> _loadDesign() async {
