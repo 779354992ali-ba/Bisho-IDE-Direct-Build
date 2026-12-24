@@ -195,6 +195,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   VoidCallback? _eventEditorRefresh;
   ValueNotifier<int>? _mobilePanelRevision;
   BuildContext? _designerPanelContext;
+  NavigatorState? _designerPanelNavigator;
   String? _inlineRequestTitle;
   String? _inlineRequestLabel;
   String? _inlineRequestHint;
@@ -5269,7 +5270,12 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   Future<void> _showMobileDesignerPanel(String title, Widget Function() buildChild) async {
     final screenHeight=MediaQuery.sizeOf(context).height;
     final previousPanelContext=_designerPanelContext;
+    final previousPanelNavigator=_designerPanelNavigator;
     final previousPanelRevision=_mobilePanelRevision;
+    // Capture the Navigator from the screen that opened the sheet. A context
+    // created inside the sheet's overlay can become stale during route exit.
+    final panelNavigator=Navigator.of(context);
+    _designerPanelNavigator=panelNavigator;
     final wasPanelOpen=_mobileDesignerPanelOpen;
     final panelRevision=ValueNotifier<int>(0);
     _mobilePanelRevision=panelRevision;
@@ -5344,6 +5350,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if(_inlineRequestCompleter!=null)_finishInlineTextRequest(null);
       _eventEditorRefresh=null;
       _designerPanelContext=previousPanelContext;
+      _designerPanelNavigator=previousPanelNavigator;
       _mobilePanelRevision=previousPanelRevision;
       panelRevision.dispose();
       if(mounted)setState(()=>_mobileDesignerPanelOpen=wasPanelOpen);
@@ -7295,13 +7302,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 title:Text(node.text.isEmpty?node.kind:node.text,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:active?Colors.white:Colors.white70,fontSize:11,fontWeight:active?FontWeight.w800:FontWeight.w500)),
                 subtitle:Text([node.kind,if(node.sharedTextKey!=null)'نص ↔ '+node.sharedTextKey!,if(node.sharedVisibilityKey!=null)'ظهور ↔ '+node.sharedVisibilityKey!,if(node.sharedValueKey!=null)'قيمة ↔ '+node.sharedValueKey!].join(' · '),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.cyanAccent,fontSize:9)),
                 onTap:(){
-                  // Dismiss the exact mobile sheet route that presented the
-                  // layer tree. Its captured context is more reliable than
-                  // resolving a Navigator from inside the nested ListTile.
-                  final panelContext=_designerPanelContext;
-                  if(_mobileDesignerPanelOpen&&panelContext!=null&&panelContext.mounted){
-                    final panelNavigator=Navigator.of(panelContext);
-                    if(panelNavigator.canPop())panelNavigator.pop();
+                  // Close the mobile sheet through the Navigator captured
+                  // before the overlay was created. Do not resolve navigation
+                  // from an overlay context while its route is transitioning.
+                  final panelNavigator=_designerPanelNavigator;
+                  if(_mobileDesignerPanelOpen&&panelNavigator!=null&&
+                      panelNavigator.mounted&&panelNavigator.canPop()){
+                    if(mounted)setState(()=>_mobileDesignerPanelOpen=false);
+                    panelNavigator.pop();
                   }
                   _selectNode(node);
                 },
