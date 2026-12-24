@@ -7950,41 +7950,17 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
 
   Widget _primaryActionBar({required bool compact}) {
-    final actions = <Widget>[
-      _workflowAction(Icons.widgets_outlined, 'العناصر', () => setState(() {
-        _splitShowPalette = true;
-        _mobileWorkspaceTab = 1;
-      })),
-      KeyedSubtree(
-        key: const ValueKey('visual_builder_export_action'),
-        child: _workflowAction(Icons.ios_share_outlined, 'تصدير', _export),
-      ),
-    ];
-    // Keep the export action outside the horizontal viewport. In RTL the
-    // final item in a long Row can otherwise be laid out beyond the left edge;
-    // it remains discoverable by text but cannot receive taps on a phone.
+    // Component selection already has a dedicated workspace tab. Keep this
+    // action strip focused on the distinct export operation.
+    final exportAction = KeyedSubtree(
+      key: const ValueKey('visual_builder_export_action'),
+      child: _workflowAction(Icons.ios_share_outlined, 'تصدير', _export),
+    );
     return SizedBox(
       height: 42,
-      child: Row(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const ClampingScrollPhysics(),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var index = 0; index < actions.length - 1; index++) ...[
-                    if (index > 0) const SizedBox(width: 6),
-                    actions[index],
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          actions.last,
-        ],
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: exportAction,
       ),
     );
   }
