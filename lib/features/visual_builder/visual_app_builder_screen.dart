@@ -7873,7 +7873,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         ),
         if (!_mobileDesignerPanelOpen)
           PopupMenuButton<String>(
-            tooltip: 'كل الأدوات',
+            tooltip: 'أدوات المصمم',
             icon: const Icon(Icons.grid_view_rounded, color: cyan),
             onSelected: (tool) {
               switch (tool) {
@@ -7960,7 +7960,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         }),
       KeyedSubtree(
         key: const ValueKey('visual_builder_export_action'),
-        child: _workflowAction(Icons.ios_share_outlined, 'التصدير', _export),
+        child: _workflowAction(Icons.ios_share_outlined, 'تصدير', _export),
       ),
     ];
     return SizedBox(
