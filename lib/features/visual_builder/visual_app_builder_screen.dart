@@ -8142,7 +8142,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
       Widget compactToolsPanel() => _splitPanel(
         title: _mobileWorkspaceTab == 1 ? 'المكونات' : _mobileWorkspaceTab == 2 ? 'الأحداث' : 'الخصائص',
-        closeTooltip: 'إغلاق اللوحة',
+        closeTooltip: _mobileWorkspaceTab == 2 ? 'إغلاق اللوحة' : 'طي لوحة الأدوات',
         onClose: _closeCompactToolsPanel,
         child:Column(children:[
           if (_mobileWorkspaceTab != 0)
