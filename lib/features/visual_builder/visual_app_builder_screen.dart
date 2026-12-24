@@ -6953,8 +6953,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                SizedBox(
                  height:48,
                  child:OutlinedButton(
-                   // Pointer-up handling below owns palette activation. Keep
-                   // the Material button enabled for its normal visual state.
+                   // Use the button's single tap callback for insertion; the separate
+                   // drag handle remains dedicated to long-press dragging.
                    onPressed:()=>addBlock(tool.$1),
                    style:OutlinedButton.styleFrom(
                      foregroundColor:cyan,
