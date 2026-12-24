@@ -30,7 +30,7 @@ jobs:
       - name: Download PRoot from reusable native build
         uses: actions/download-artifact@v4
         with:
-          name: bisho-proot-android-arm64-v5.5.0
+          name: bisho-proot-android-arm64-termux-v5.1.107.80
           path: build-proot-artifact
 
       - name: Package PRoot into Android ARM64 native libraries
