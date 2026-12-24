@@ -4960,6 +4960,174 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     await _loadDesign();
   }
 
+  Future<void> _showProjectManager() async {
+    var projects = await _readProjects();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: _designerPanelContext ?? context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (ctx, refresh) => AlertDialog(
+          backgroundColor: panel,
+          title: const Text('قائمة المشاريع', style: TextStyle(color: Colors.white)),
+          content: SizedBox(
+            width: 480,
+            height: 360,
+            child: Column(
+              children: [
+                Expanded(
+                  child: projects.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'لا توجد مشاريع محفوظة بعد. أنشئ مشروعاً جديداً للبدء.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: projects.length,
+                        separatorBuilder: (_, __) => const Divider(color: Colors.white12),
+                        itemBuilder: (_, index) {
+                          final project = projects[index];
+                          return ListTile(
+                            leading: const Icon(Icons.folder_outlined, color: cyan),
+                            title: Text(project['name']?.toString() ?? 'مشروع',
+                              style: const TextStyle(color: Colors.white)),
+                            subtitle: Text(project['id']?.toString() ?? '',
+                              style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                            onTap: () async {
+                              Navigator.pop(ctx);
+                              await _openSavedProject(project);
+                            },
+                            trailing: IconButton(
+                              tooltip: 'حذف المشروع',
+                              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                              onPressed: () async {
+                                final id = project['id'];
+                                projects.removeWhere((item) => item['id'] == id);
+                                await _writeProjects(projects);
+                                refresh(() {});
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await _createProject();
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('إنشاء مشروع جديد'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+            TextButton.icon(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _editProjectSettings();
+              },
+              icon: const Icon(Icons.settings_outlined),
+              label: const Text('إعدادات المشروع'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _saveCurrentProject();
+              },
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('حفظ المشروع الحالي'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editProjectSettings() async {
+    final name = TextEditingController(text: projectName);
+    final id = TextEditingController(text: applicationId);
+    var theme = projectTheme;
+    var direction = projectDirection;
+    try {
+      final accepted = await showDialog<bool>(
+        context: _designerPanelContext ?? context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, refresh) => AlertDialog(
+            backgroundColor: panel,
+            title: const Text('الإعدادات الأساسية للمشروع', style: TextStyle(color: Colors.white)),
+            content: SizedBox(
+              width: 460,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(controller: name, style: const TextStyle(color: Colors.white),
+                      decoration: const InputDecoration(labelText: 'اسم المشروع')),
+                    TextField(controller: id, style: const TextStyle(color: Colors.white),
+                      decoration: const InputDecoration(labelText: 'معرّف التطبيق')),
+                    DropdownButtonFormField<String>(
+                      value: theme, dropdownColor: panel,
+                      decoration: const InputDecoration(labelText: 'المظهر'),
+                      items: const [
+                        DropdownMenuItem(value: 'dark', child: Text('داكن')),
+                        DropdownMenuItem(value: 'light', child: Text('فاتح')),
+                      ],
+                      onChanged: (value) => refresh(() => theme = value ?? 'dark'),
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: direction, dropdownColor: panel,
+                      decoration: const InputDecoration(labelText: 'اتجاه الواجهة'),
+                      items: const [
+                        DropdownMenuItem(value: 'rtl', child: Text('من اليمين إلى اليسار RTL')),
+                        DropdownMenuItem(value: 'ltr', child: Text('من اليسار إلى اليمين LTR')),
+                      ],
+                      onChanged: (value) => refresh(() => direction = value ?? 'rtl'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ الإعدادات')),
+            ],
+          ),
+        ),
+      );
+      if (accepted != true || !mounted) return;
+      final cleanName = name.text.trim();
+      final cleanId = id.text.trim();
+      final validId = RegExp(r'^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$').hasMatch(cleanId);
+      if (cleanName.isEmpty || !validId) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تحقق من اسم المشروع ومعرّف التطبيق مثل com.example.app.')),
+        );
+        return;
+      }
+      final previousId = applicationId;
+      setState(() {
+        projectName = cleanName;
+        applicationId = cleanId;
+        projectTheme = theme;
+        projectDirection = direction;
+      });
+      final projects = await _readProjects();
+      projects.removeWhere((item) => item['id'] == previousId);
+      await _writeProjects(projects);
+      await _saveCurrentProject();
+    } finally {
+      name.dispose();
+      id.dispose();
+    }
+  }
+
   Future<void> _createProject() async {
     final name = TextEditingController(text: 'Bisho Shop');
     final id = TextEditingController(text: 'com.bisho.shop');
