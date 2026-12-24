@@ -5282,6 +5282,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     // intercepted event-palette taps and drags after switching tabs.
     if (!mounted) return;
     setState(() {
+      // Inspector actions can be invoked while the compact tools rail is
+      // collapsed. Expanding it here is essential: otherwise the panel state
+      // changes but its widget subtree remains unmounted, so layer/event
+      // finders, taps and drags target controls that are not in the tree.
+      _compactToolsExpanded = true;
       _mobileDesignerPanelOpen = true;
       _mobileInlinePanelTitle = title;
       _mobileInlinePanelBuilder = buildChild;
@@ -7795,7 +7800,21 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                     ? const Center(child: Text('اختر عنصراً لربط الأحداث به.', style: TextStyle(color: Colors.white70)))
                     : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected!)))
                 : _mobileDesignerPanelOpen
-                  ? (_mobileInlinePanelBuilder?.call() ?? const SizedBox.shrink())
+                  ? (_mobileInlinePanelTitle == 'خصائص العنصر'
+                      ? DraggableScrollableSheet(
+                          key: const ValueKey('visual_builder_mobile_properties_sheet'),
+                          initialChildSize: .72,
+                          minChildSize: .35,
+                          maxChildSize: 1,
+                          builder: (context, scrollController) =>
+                              SingleChildScrollView(
+                            controller: scrollController,
+                            child: _mobileInlinePanelBuilder?.call() ??
+                                const SizedBox.shrink(),
+                          ),
+                        )
+                      : (_mobileInlinePanelBuilder?.call() ??
+                          const SizedBox.shrink()))
                   : const Center(child:Text('حدد عنصراً من المعاينة، ثم افتح الخصائص لإجراء التعديلات.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:10)))),
         ]),
       );
