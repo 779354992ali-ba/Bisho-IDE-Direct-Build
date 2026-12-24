@@ -6953,17 +6953,22 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                SizedBox(
                  height:48,
                  child:OutlinedButton(
-                   onPressed:()=>addBlock(tool.$1),
+                   // Pointer-up handling below owns palette activation. Keep
+                   // the Material button enabled for its normal visual state.
+                   onPressed:(){},
                    style:OutlinedButton.styleFrom(
                      foregroundColor:cyan,
                      padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),
                      minimumSize:const Size(0,48),
                      tapTargetSize:MaterialTapTargetSize.padded,
                    ),
-                   child:Row(
-                     mainAxisSize:MainAxisSize.max,
-                     mainAxisAlignment:MainAxisAlignment.center,
-                     children:[
+                   child:Listener(
+                     behavior:HitTestBehavior.opaque,
+                     onPointerUp:(_)=>addBlock(tool.$1),
+                     child:Row(
+                       mainAxisSize:MainAxisSize.max,
+                       mainAxisAlignment:MainAxisAlignment.center,
+                       children:[
                        Icon(tool.$2,size:13),
                        const SizedBox(width:4),
                        Expanded(
@@ -6980,7 +6985,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                            ),
                          ),
                        ),
-                     ],
+                       ],
+                     ),
                    ),
                  ),
                ),
