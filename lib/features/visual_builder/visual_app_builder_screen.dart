@@ -7866,10 +7866,16 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           icon: const Icon(Icons.redo_rounded, color: Colors.white70, size: 18),
         ),
         IconButton(
-          tooltip: 'حفظ', onPressed: _saveDesign,
+          tooltip: 'حفظ التصميم', onPressed: _saveDesign,
           constraints: BoxConstraints.tightFor(width: compact ? 30 : 40, height: compact ? 30 : 40),
           padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.save_outlined, color: cyan, size: 18),
+        ),
+        IconButton(
+          tooltip: 'استعادة التصميم المحفوظ', onPressed: _loadDesign,
+          constraints: BoxConstraints.tightFor(width: compact ? 30 : 40, height: compact ? 30 : 40),
+          padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.restore_rounded, color: Color(0xFFC4A7FF), size: 18),
         ),
         if (!_mobileDesignerPanelOpen)
           PopupMenuButton<String>(
@@ -7969,11 +7975,16 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     ];
     return SizedBox(
       height: 42,
-      child: ListView.separated(
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        itemCount: actions.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
-        itemBuilder: (_, index) => actions[index],
+        child: Row(
+          children: [
+            for (var index = 0; index < actions.length; index++) ...[
+              if (index > 0) const SizedBox(width: 6),
+              actions[index],
+            ],
+          ],
+        ),
       ),
     );
   }
