@@ -196,6 +196,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   ValueNotifier<int>? _mobilePanelRevision;
   BuildContext? _designerPanelContext;
   NavigatorState? _designerPanelNavigator;
+  Route<dynamic>? _designerPanelRoute;
   String? _inlineRequestTitle;
   String? _inlineRequestLabel;
   String? _inlineRequestHint;
@@ -5271,6 +5272,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     final screenHeight=MediaQuery.sizeOf(context).height;
     final previousPanelContext=_designerPanelContext;
     final previousPanelNavigator=_designerPanelNavigator;
+    final previousPanelRoute=_designerPanelRoute;
     final previousPanelRevision=_mobilePanelRevision;
     // Capture the Navigator from the screen that opened the sheet. A context
     // created inside the sheet's overlay can become stale during route exit.
@@ -5290,6 +5292,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         barrierColor:Colors.black54,
         builder:(sheetContext){
           _designerPanelContext=sheetContext;
+          // Keep the exact modal route that owns this sheet. Removing this
+          // route directly on layer selection prevents a reversing/offstage
+          // bottom-sheet route from remaining above the mobile event tools.
+          _designerPanelRoute=ModalRoute.of(sheetContext);
           return ValueListenableBuilder<int>(
           valueListenable:panelRevision,
           builder:(context,revision,_)=>SizedBox(
@@ -5351,6 +5357,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       _eventEditorRefresh=null;
       _designerPanelContext=previousPanelContext;
       _designerPanelNavigator=previousPanelNavigator;
+      _designerPanelRoute=previousPanelRoute;
       _mobilePanelRevision=previousPanelRevision;
       panelRevision.dispose();
       if(mounted)setState(()=>_mobileDesignerPanelOpen=wasPanelOpen);
@@ -7306,10 +7313,15 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                   // before the overlay was created. Do not resolve navigation
                   // from an overlay context while its route is transitioning.
                   final panelNavigator=_designerPanelNavigator;
+                  final panelRoute=_designerPanelRoute;
                   if(_mobileDesignerPanelOpen&&panelNavigator!=null&&
-                      panelNavigator.mounted&&panelNavigator.canPop()){
+                      panelNavigator.mounted&&panelRoute!=null&&
+                      panelRoute.isActive){
                     if(mounted)setState(()=>_mobileDesignerPanelOpen=false);
-                    panelNavigator.pop();
+                    // removeRoute disposes this specific sheet immediately;
+                    // Navigator.pop() leaves it mounted during reverse
+                    // animation and can let its overlay intercept phone taps.
+                    panelNavigator.removeRoute(panelRoute);
                   }
                   _selectNode(node);
                 },
