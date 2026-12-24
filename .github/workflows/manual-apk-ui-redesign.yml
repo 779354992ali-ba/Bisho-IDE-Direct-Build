@@ -1,6 +1,11 @@
 name: Bisho IDE Debug APK Build (ui-redesign)
 
 on:
+  push:
+    branches:
+      - ui-redesign
+    paths:
+      - '.github/workflows/manual-apk-ui-redesign.yml'
   workflow_dispatch:
 
 permissions:
