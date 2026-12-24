@@ -6790,20 +6790,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');
 
   Widget _draggableBlockTool(String type, Widget child) {
-    // Keep the drag target on a dedicated, visible handle. An immediate
-    // Draggable avoids competing long-press and nested tap recognizers on
-    // compact phone sheets while leaving the adjacent tool button clickable.
-    final dragHandle = Container(
-      width: 32,
-      height: 48,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: const Color(0xFF172536),
-        border: Border.all(color: Colors.white24),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Icon(Icons.drag_indicator, color: Colors.white70, size: 18),
-    );
+    // The same complete palette tile must support both interactions. Keeping
+    // Draggable on a separate handle meant taps on that handle never invoked
+    // the tile's InkWell, while drags started from the text/card missed the
+    // draggable entirely. Wrapping the tile lets a stationary pointer resolve
+    // to InkWell.onTap and a moving pointer resolve to Draggable.
     return LayoutBuilder(builder: (context, constraints) {
       final availableWidth = constraints.maxWidth.isFinite
           ? constraints.maxWidth
@@ -6811,22 +6802,20 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       final tileWidth = availableWidth.clamp(35.0, 156.0).toDouble();
       return SizedBox(
         width: tileWidth,
-        child: Row(
-          children: [
-            Expanded(child: child),
-            const SizedBox(width: 3),
-            Draggable<String>(
-              key: ValueKey('visual_builder_logic_tool_$type'),
-              data: type,
-              feedback: Material(
-                color: Colors.transparent,
-                elevation: 8,
-                child: Opacity(opacity: .88, child: dragHandle),
-              ),
-              childWhenDragging: Opacity(opacity: .35, child: dragHandle),
-              child: dragHandle,
+        child: Draggable<String>(
+          key: ValueKey('visual_builder_logic_tool_$type'),
+          data: type,
+          maxSimultaneousDrags: 1,
+          feedback: Material(
+            color: Colors.transparent,
+            elevation: 8,
+            child: SizedBox(
+              width: tileWidth,
+              child: Opacity(opacity: .88, child: child),
             ),
-          ],
+          ),
+          childWhenDragging: Opacity(opacity: .35, child: child),
+          child: child,
         ),
       );
     });
