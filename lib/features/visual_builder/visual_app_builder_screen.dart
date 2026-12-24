@@ -7912,7 +7912,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               const PopupMenuDivider(),
               PopupMenuItem(value: 'saveWidget', child: Text('حفظ كمكوّن مخصص')),
               if (widget.embedded) PopupMenuItem(value: 'loadWidget', child: Text('إدراج مكوّن محفوظ')),
-              PopupMenuItem(value: 'restoreDesign', child: Text('استعادة التصميم')),
+              PopupMenuItem(value: 'saveDesign', child: Text('حفظ التصميم')),
+              PopupMenuItem(value: 'restoreDesign', child: Tooltip(
+                message: 'استعادة التصميم المحفوظ',
+                child: Text('استعادة التصميم'),
+              )),
               PopupMenuItem(value: 'designReport', child: Text('فحص التصميم')),
             ],
           ),
