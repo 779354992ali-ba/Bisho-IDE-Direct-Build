@@ -7917,7 +7917,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 leading: Icon(Icons.manage_accounts_outlined), title: Text('الحسابات والصلاحيات'))),
               const PopupMenuItem(value: 'debug', child: ListTile(dense: true,
                 leading: Icon(Icons.bug_report_outlined), title: Text('لوحة التصحيح'))),
-              if (!widget.embedded) const PopupMenuItem(value: 'release', child: ListTile(dense: true,
+              const PopupMenuItem(value: 'release', child: ListTile(dense: true,
                 leading: Icon(Icons.rocket_launch_outlined), title: Text('إعدادات الإصدار والبناء'))),
               const PopupMenuDivider(),
               PopupMenuItem(value: 'rename', child: Text('إعادة تسمية الشاشة')),
