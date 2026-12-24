@@ -7762,10 +7762,16 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         onClose: () => setState(() => _compactToolsExpanded = false),
         child:Column(children:[
           if (_mobileWorkspaceTab != 0)
-            SizedBox(height:38,child:Row(children:[
-              Expanded(child:Text(_mobileWorkspaceTab == 1 ? 'اختيار المكونات' : 'محرر الأحداث',style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
-              IconButton(tooltip:_mobileWorkspaceTab == 2 ? 'إغلاق اللوحة' : 'طي لوحة الأدوات',visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>_compactToolsExpanded=false),icon:const Icon(Icons.keyboard_double_arrow_right,color:cyan,size:18)),
-            ]))
+            SizedBox(
+              height: 38,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  _mobileWorkspaceTab == 1 ? 'اختيار المكونات' : 'محرر الأحداث',
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+              ),
+            )
           else if (_mobileDesignerPanelOpen)
             SizedBox(
               height: 38,
