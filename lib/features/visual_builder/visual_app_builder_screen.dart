@@ -7949,7 +7949,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     );
   }
 
-  Widget _primaryActionBar({required bool compact}) {
+  Widget _primaryActionBar() {
     // Component selection already has a dedicated workspace tab. Keep this
     // action strip focused on the distinct export operation.
     final exportAction = KeyedSubtree(
@@ -8235,7 +8235,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           if (widget.embedded) ...[_designerHeader(), const SizedBox(height: 6)],
           _splitTopBar(compact: compact),
           const SizedBox(height: 5),
-          _primaryActionBar(compact: compact),
+          _primaryActionBar(),
           const SizedBox(height: 5),
           if (includeModeSwitcher) ...[_ideModeSwitcher(), const SizedBox(height: 5)],
           if (wide && !_splitViewFullScreen) ...[
