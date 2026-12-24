@@ -6789,14 +6789,12 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
   String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');
 
-  Widget _draggableBlockTool(
-    String type,
-    Widget child, {
-    VoidCallback? onTap,
-  }) {
-    final draggable=LongPressDraggable<String>(
+  Widget _draggableBlockTool(String type, Widget child) {
+    // The button handles ordinary taps; LongPressDraggable's recognizer
+    // takes over only after the configured long-press delay.
+    return LongPressDraggable<String>(
       key: ValueKey('visual_builder_logic_tool_$type'),
-      delay:const Duration(milliseconds:200),
+      delay: const Duration(milliseconds: 200),
       data: type,
       feedback: Material(
         color: Colors.transparent,
@@ -6806,15 +6804,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       childWhenDragging: Opacity(opacity: .35, child: child),
       child: child,
     );
-    // Keep tap recognition above the draggable pointer listener while
-    // preserving the independent long-press drag recognizer.
-    return onTap == null
-        ? draggable
-        : GestureDetector(
-            behavior:HitTestBehavior.opaque,
-            onTap:onTap,
-            child:draggable,
-          );
   }
 
   Widget _eventEditor(_Node node)=>StatefulBuilder(builder:(context,refresh){
@@ -6930,41 +6919,37 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
            ])
              _draggableBlockTool(
                tool.$1,
-               IgnorePointer(
-                 child:SizedBox(
-                   width:120,
-                   height:48,
-                   child:OutlinedButton(
-                     onPressed:null,
-                     style:OutlinedButton.styleFrom(
-                       foregroundColor:cyan,
-                       disabledForegroundColor:cyan,
-                       padding:const EdgeInsets.symmetric(horizontal:6,vertical:5),
-                       minimumSize:const Size(120,48),
-                       tapTargetSize:MaterialTapTargetSize.padded,
-                     ),
-                     child:Row(
-                       mainAxisSize:MainAxisSize.max,
-                       mainAxisAlignment:MainAxisAlignment.center,
-                       children:[
-                         Icon(tool.$2,size:13),
-                         const SizedBox(width:5),
-                         Flexible(
-                           child:Text(
-                             tool.$3,
-                             textAlign:TextAlign.center,
-                             softWrap:true,
-                             maxLines:2,
-                             overflow:TextOverflow.ellipsis,
-                             style:const TextStyle(fontSize:10),
-                           ),
+               SizedBox(
+                 width:120,
+                 height:48,
+                 child:OutlinedButton(
+                   onPressed:()=>addBlock(tool.$1),
+                   style:OutlinedButton.styleFrom(
+                     foregroundColor:cyan,
+                     padding:const EdgeInsets.symmetric(horizontal:6,vertical:5),
+                     minimumSize:const Size(120,48),
+                     tapTargetSize:MaterialTapTargetSize.padded,
+                   ),
+                   child:Row(
+                     mainAxisSize:MainAxisSize.max,
+                     mainAxisAlignment:MainAxisAlignment.center,
+                     children:[
+                       Icon(tool.$2,size:13),
+                       const SizedBox(width:5),
+                       Flexible(
+                         child:Text(
+                           tool.$3,
+                           textAlign:TextAlign.center,
+                           softWrap:true,
+                           maxLines:2,
+                           overflow:TextOverflow.ellipsis,
+                           style:const TextStyle(fontSize:10),
                          ),
-                       ],
-                     ),
+                       ),
+                     ],
                    ),
                  ),
                ),
-               onTap:()=>addBlock(tool.$1),
              ),
          ],
        ),
