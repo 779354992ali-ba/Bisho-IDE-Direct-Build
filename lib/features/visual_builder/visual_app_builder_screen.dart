@@ -6789,10 +6789,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
   String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');
 
-  Widget _draggableBlockTool(String type, Widget child, {VoidCallback? onTap}) {
-    // Keep click and drag as separate hit targets while bounding the whole
-    // tile. Wrap gives each child a finite width on phones, so the button can
-    // shrink instead of forcing its drag handle outside the available row.
+  Widget _draggableBlockTool(String type, Widget child) {
+    // Keep the drag target on a dedicated, visible handle. An immediate
+    // Draggable avoids competing long-press and nested tap recognizers on
+    // compact phone sheets while leaving the adjacent tool button clickable.
     final dragHandle = Container(
       width: 32,
       height: 48,
@@ -6815,9 +6815,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           children: [
             Expanded(child: child),
             const SizedBox(width: 3),
-            LongPressDraggable<String>(
+            Draggable<String>(
               key: ValueKey('visual_builder_logic_tool_$type'),
-              delay: const Duration(milliseconds: 200),
               data: type,
               feedback: Material(
                 color: Colors.transparent,
@@ -6825,11 +6824,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 child: Opacity(opacity: .88, child: dragHandle),
               ),
               childWhenDragging: Opacity(opacity: .35, child: dragHandle),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onTap,
-                child: dragHandle,
-              ),
+              child: dragHandle,
             ),
           ],
         ),
@@ -6950,39 +6945,39 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
            ])
              _draggableBlockTool(
                tool.$1,
-               SizedBox(
-                 height:48,
-                 child:OutlinedButton(
-                   // Use the button's single tap callback for insertion; the separate
-                   // drag handle remains dedicated to long-press dragging.
-                   onPressed:()=>addBlock(tool.$1),
-                   style:OutlinedButton.styleFrom(
-                     foregroundColor:cyan,
+               Material(
+                 color:Colors.transparent,
+                 child:InkWell(
+                   onTap:()=>addBlock(tool.$1),
+                   borderRadius:BorderRadius.circular(9),
+                   child:Container(
+                     height:48,
                      padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),
-                     minimumSize:const Size(0,48),
-                     tapTargetSize:MaterialTapTargetSize.padded,
-                   ),
-                   child:Row(
-                     mainAxisSize:MainAxisSize.max,
-                     mainAxisAlignment:MainAxisAlignment.center,
-                     children:[
-                       Icon(tool.$2,size:13),
-                       const SizedBox(width:4),
-                       Expanded(
-                         child:Text(
-                           tool.$3,
-                           textAlign:TextAlign.center,
-                           softWrap:true,
-                           maxLines:2,
-                           overflow:TextOverflow.ellipsis,
-                           style:const TextStyle(fontSize:10),
+                     decoration:BoxDecoration(
+                       border:Border.all(color:cyan.withOpacity(.7)),
+                       borderRadius:BorderRadius.circular(9),
+                     ),
+                     child:Row(
+                       mainAxisSize:MainAxisSize.max,
+                       mainAxisAlignment:MainAxisAlignment.center,
+                       children:[
+                         Icon(tool.$2,size:13,color:cyan),
+                         const SizedBox(width:4),
+                         Expanded(
+                           child:Text(
+                             tool.$3,
+                             textAlign:TextAlign.center,
+                             softWrap:true,
+                             maxLines:2,
+                             overflow:TextOverflow.ellipsis,
+                             style:const TextStyle(fontSize:10,color:cyan),
+                           ),
                          ),
-                       ),
-                     ],
+                       ],
+                     ),
                    ),
                  ),
                ),
-               onTap:()=>addBlock(tool.$1),
              ),
          ],
        ),
