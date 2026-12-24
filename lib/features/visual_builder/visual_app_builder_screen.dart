@@ -7803,10 +7803,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
       decoration: BoxDecoration(
-        color: const Color(0xFF10162B),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0x6648DDF5), width: 1),
-        boxShadow: const [BoxShadow(color: Color(0x1838BDF8), blurRadius: 14, spreadRadius: 1)],
+        color: const Color(0xFF151F32),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0x332F4563), width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
@@ -7832,10 +7831,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 10, vertical: 4),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF10172D), Color(0xFF21143C)]),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0x665C4CCB)),
-        boxShadow: const [BoxShadow(color: Color(0x1838DDF5), blurRadius: 12)],
+        color: const Color(0xFF151F32),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0x332F4563)),
       ),
       child: Row(children: [
         IconButton(
@@ -8019,11 +8017,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
 
   Widget _workflowChip(IconData icon, String label) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
     decoration: BoxDecoration(
-      color: const Color(0xFF1A2940),
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: const Color(0x334D91FF)),
+      color: const Color(0xFF1B293D),
+      borderRadius: BorderRadius.circular(9),
+      border: Border.all(color: const Color(0x223F5878)),
     ),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(icon, size: 16, color: cyan),
@@ -8086,11 +8084,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       Expanded(
         child: Container(
           decoration: BoxDecoration(
-            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF10172B), Color(0xFF1A103C)]),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0x8847D9F4)),
-            boxShadow: const [BoxShadow(color: Color(0x2238DDF5), blurRadius: 18)],
+            color: const Color(0xFF111B2D),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0x33445A78)),
           ),
           padding: EdgeInsets.all(compact ? 3 : 8),
           child: KeyedSubtree(key: const ValueKey('visual_builder_phone_canvas'), child: _canvas(showSavedComponentActions: compact)),
