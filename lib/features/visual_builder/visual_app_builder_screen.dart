@@ -7989,18 +7989,31 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         child: _workflowAction(Icons.ios_share_outlined, 'تصدير', _export),
       ),
     ];
+    // Keep the export action outside the horizontal viewport. In RTL the
+    // final item in a long Row can otherwise be laid out beyond the left edge;
+    // it remains discoverable by text but cannot receive taps on a phone.
     return SizedBox(
       height: 42,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var index = 0; index < actions.length; index++) ...[
-              if (index > 0) const SizedBox(width: 6),
-              actions[index],
-            ],
-          ],
-        ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const ClampingScrollPhysics(),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var index = 0; index < actions.length - 1; index++) ...[
+                    if (index > 0) const SizedBox(width: 6),
+                    actions[index],
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          actions.last,
+        ],
       ),
     );
   }
