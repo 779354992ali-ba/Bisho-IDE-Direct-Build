@@ -7926,6 +7926,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               PopupMenuItem(value: 'importImage', child: Text('استيراد صورة')),
               PopupMenuItem(value: 'sketch', child: Text('تحويل الرسم إلى عناصر')),
               const PopupMenuDivider(),
+              PopupMenuItem(value: 'saveDesign', child: Text('حفظ التصميم')),
               if (!compact) PopupMenuItem(value: 'saveWidget', child: Text('حفظ كمكوّن مخصص')),
               if (widget.embedded) PopupMenuItem(value: 'loadWidget', child: Text('إدراج مكوّن محفوظ')),
             ],
