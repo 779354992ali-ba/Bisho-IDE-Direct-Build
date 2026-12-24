@@ -5272,7 +5272,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         panelNavigator.mounted &&
         panelRoute != null &&
         panelRoute.isActive) {
-      panelNavigator.removeRoute(panelRoute);
+      // Prefer the Navigator's normal pop path when this sheet is on top.
+      // It completes showModalBottomSheet and lets its route dispose its
+      // barrier/Offstage overlay together with the future's cleanup.
+      if (panelRoute.isCurrent) {
+        panelNavigator.pop();
+      } else {
+        panelNavigator.removeRoute(panelRoute);
+      }
     }
     if (mounted && _mobileDesignerPanelOpen) {
       setState(() => _mobileDesignerPanelOpen = false);
@@ -5285,10 +5292,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     final previousPanelNavigator=_designerPanelNavigator;
     final previousPanelRoute=_designerPanelRoute;
     final previousPanelRevision=_mobilePanelRevision;
-    // Capture the Navigator from the screen that opened the sheet. A context
-    // created inside the sheet's overlay can become stale during route exit.
-    final panelNavigator=Navigator.of(context);
-    _designerPanelNavigator=panelNavigator;
+    // The sheet may be presented by a nested Navigator. Resolve and retain
+    // its actual Navigator from the route builder, not from the page context.
     final wasPanelOpen=_mobileDesignerPanelOpen;
     final panelRevision=ValueNotifier<int>(0);
     _mobilePanelRevision=panelRevision;
@@ -5303,9 +5308,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         barrierColor:Colors.black54,
         builder:(sheetContext){
           _designerPanelContext=sheetContext;
-          // Keep the exact modal route that owns this sheet. Removing this
-          // route directly on layer selection prevents a reversing/offstage
-          // bottom-sheet route from remaining above the mobile event tools.
+          // Capture the exact Navigator/route pair that owns this sheet.
+          // Using the builder context prevents dismissing through a parent
+          // Navigator while the modal barrier remains mounted in a nested one.
+          _designerPanelNavigator=Navigator.of(sheetContext);
           _designerPanelRoute=ModalRoute.of(sheetContext);
           return ValueListenableBuilder<int>(
           valueListenable:panelRevision,
