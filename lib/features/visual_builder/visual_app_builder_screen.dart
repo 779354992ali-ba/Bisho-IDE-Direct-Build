@@ -6790,9 +6790,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');
 
   Widget _draggableBlockTool(String type, Widget child) {
-    // Keep click and drag as separate hit targets. A long-press recognizer
-    // wrapped around an interactive button can win the gesture arena before
-    // the button commits its tap on compact phone layouts.
+    // Keep click and drag as separate hit targets while bounding the whole
+    // tile. Wrap gives each child a finite width on phones, so the button can
+    // shrink instead of forcing its drag handle outside the available row.
     final dragHandle = Container(
       width: 32,
       height: 48,
@@ -6804,25 +6804,33 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       ),
       child: const Icon(Icons.drag_indicator, color: Colors.white70, size: 18),
     );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        child,
-        const SizedBox(width: 3),
-        LongPressDraggable<String>(
-          key: ValueKey('visual_builder_logic_tool_$type'),
-          delay: const Duration(milliseconds: 200),
-          data: type,
-          feedback: Material(
-            color: Colors.transparent,
-            elevation: 8,
-            child: Opacity(opacity: .88, child: dragHandle),
-          ),
-          childWhenDragging: Opacity(opacity: .35, child: dragHandle),
-          child: dragHandle,
+    return LayoutBuilder(builder: (context, constraints) {
+      final availableWidth = constraints.maxWidth.isFinite
+          ? constraints.maxWidth
+          : 156.0;
+      final tileWidth = availableWidth.clamp(35.0, 156.0).toDouble();
+      return SizedBox(
+        width: tileWidth,
+        child: Row(
+          children: [
+            Expanded(child: child),
+            const SizedBox(width: 3),
+            LongPressDraggable<String>(
+              key: ValueKey('visual_builder_logic_tool_$type'),
+              delay: const Duration(milliseconds: 200),
+              data: type,
+              feedback: Material(
+                color: Colors.transparent,
+                elevation: 8,
+                child: Opacity(opacity: .88, child: dragHandle),
+              ),
+              childWhenDragging: Opacity(opacity: .35, child: dragHandle),
+              child: dragHandle,
+            ),
+          ],
         ),
-      ],
-    );
+      );
+    });
   }
 
   Widget _eventEditor(_Node node)=>StatefulBuilder(builder:(context,refresh){
@@ -6939,14 +6947,13 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
              _draggableBlockTool(
                tool.$1,
                SizedBox(
-                 width:120,
                  height:48,
                  child:OutlinedButton(
                    onPressed:()=>addBlock(tool.$1),
                    style:OutlinedButton.styleFrom(
                      foregroundColor:cyan,
-                     padding:const EdgeInsets.symmetric(horizontal:6,vertical:5),
-                     minimumSize:const Size(120,48),
+                     padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),
+                     minimumSize:const Size(0,48),
                      tapTargetSize:MaterialTapTargetSize.padded,
                    ),
                    child:Row(
@@ -6954,8 +6961,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                      mainAxisAlignment:MainAxisAlignment.center,
                      children:[
                        Icon(tool.$2,size:13),
-                       const SizedBox(width:5),
-                       Flexible(
+                       const SizedBox(width:4),
+                       Expanded(
                          child:Text(
                            tool.$3,
                            textAlign:TextAlign.center,
@@ -7829,7 +7836,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           ])),
           Expanded(child:_mobileWorkspaceTab == 1
             ? KeyedSubtree(key: const ValueKey('visual_builder_widget_palette'), child: _palette())
-            : _mobileWorkspaceTab == 2
+            : _mobileWorkspaceTab == 2 && !_mobileDesignerPanelOpen
               ? (selected == null
                   ? const Center(child: Text('اختر عنصراً لربط الأحداث به.', style: TextStyle(color: Colors.white70)))
                   : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected!)))
