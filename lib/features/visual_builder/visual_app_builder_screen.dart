@@ -7866,12 +7866,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           icon: const Icon(Icons.redo_rounded, color: Colors.white70, size: 18),
         ),
         IconButton(
-          tooltip: 'حفظ التصميم', onPressed: _saveDesign,
-          constraints: BoxConstraints.tightFor(width: compact ? 30 : 40, height: compact ? 30 : 40),
-          padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.save_outlined, color: cyan, size: 18),
-        ),
-        IconButton(
           tooltip: 'استعادة التصميم المحفوظ', onPressed: _loadDesign,
           constraints: BoxConstraints.tightFor(width: compact ? 30 : 40, height: compact ? 30 : 40),
           padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
@@ -7926,6 +7920,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               PopupMenuItem(value: 'importImage', child: Text('استيراد صورة')),
               PopupMenuItem(value: 'sketch', child: Text('تحويل الرسم إلى عناصر')),
               const PopupMenuDivider(),
+              PopupMenuItem(value: 'saveDesign', child: Text('حفظ التصميم')),
               if (!compact) PopupMenuItem(value: 'saveWidget', child: Text('حفظ كمكوّن مخصص')),
               if (widget.embedded) PopupMenuItem(value: 'loadWidget', child: Text('إدراج مكوّن محفوظ')),
             ],
