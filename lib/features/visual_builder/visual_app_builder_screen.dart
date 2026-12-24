@@ -6789,7 +6789,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
   String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');
 
-  Widget _draggableBlockTool(String type, Widget child) {
+  Widget _draggableBlockTool(String type, Widget child, {VoidCallback? onTap}) {
     // Keep click and drag as separate hit targets while bounding the whole
     // tile. Wrap gives each child a finite width on phones, so the button can
     // shrink instead of forcing its drag handle outside the available row.
@@ -6825,7 +6825,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 child: Opacity(opacity: .88, child: dragHandle),
               ),
               childWhenDragging: Opacity(opacity: .35, child: dragHandle),
-              child: dragHandle,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onTap,
+                child: dragHandle,
+              ),
             ),
           ],
         ),
@@ -6963,19 +6967,24 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                        Icon(tool.$2,size:13),
                        const SizedBox(width:4),
                        Expanded(
-                         child:Text(
-                           tool.$3,
-                           textAlign:TextAlign.center,
-                           softWrap:true,
-                           maxLines:2,
-                           overflow:TextOverflow.ellipsis,
-                           style:const TextStyle(fontSize:10),
+                         child:GestureDetector(
+                           behavior:HitTestBehavior.opaque,
+                           onTap:()=>addBlock(tool.$1),
+                           child:Text(
+                             tool.$3,
+                             textAlign:TextAlign.center,
+                             softWrap:true,
+                             maxLines:2,
+                             overflow:TextOverflow.ellipsis,
+                             style:const TextStyle(fontSize:10),
+                           ),
                          ),
                        ),
                      ],
                    ),
                  ),
                ),
+               onTap:()=>addBlock(tool.$1),
              ),
          ],
        ),
