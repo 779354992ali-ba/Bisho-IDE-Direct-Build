@@ -6915,26 +6915,35 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
            ])
              _draggableBlockTool(
                tool.$1,
-               ConstrainedBox(
-                 constraints:const BoxConstraints(minWidth:104,minHeight:40),
+               SizedBox(
+                 width:120,
+                 height:48,
                  child:OutlinedButton(
                    onPressed:()=>addBlock(tool.$1),
-                   // Use an explicit row and the normal padded tap target.
-                   // The compact icon-button layout could place the label's
-                   // center over the icon when the phone sheet narrowed.
+                   // Keep every palette target inside the phone sheet width.
+                   // Long Arabic labels wrap instead of overflowing the Row.
                    style:OutlinedButton.styleFrom(
                      foregroundColor:cyan,
-                     padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),
-                     minimumSize:const Size(104,40),
+                     padding:const EdgeInsets.symmetric(horizontal:6,vertical:5),
+                     minimumSize:const Size(120,48),
                      tapTargetSize:MaterialTapTargetSize.padded,
                    ),
                    child:Row(
-                     mainAxisSize:MainAxisSize.min,
+                     mainAxisSize:MainAxisSize.max,
                      mainAxisAlignment:MainAxisAlignment.center,
                      children:[
                        Icon(tool.$2,size:13),
-                       const SizedBox(width:6),
-                       Text(tool.$3,style:const TextStyle(fontSize:10)),
+                       const SizedBox(width:5),
+                       Flexible(
+                         child:Text(
+                           tool.$3,
+                           textAlign:TextAlign.center,
+                           softWrap:true,
+                           maxLines:2,
+                           overflow:TextOverflow.ellipsis,
+                           style:const TextStyle(fontSize:10),
+                         ),
+                       ),
                      ],
                    ),
                  ),
