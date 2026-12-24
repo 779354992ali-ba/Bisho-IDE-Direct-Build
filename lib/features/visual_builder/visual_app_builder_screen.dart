@@ -6955,38 +6955,30 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                  child:OutlinedButton(
                    // Pointer-up handling below owns palette activation. Keep
                    // the Material button enabled for its normal visual state.
-                   onPressed:(){},
+                   onPressed:()=>addBlock(tool.$1),
                    style:OutlinedButton.styleFrom(
                      foregroundColor:cyan,
                      padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),
                      minimumSize:const Size(0,48),
                      tapTargetSize:MaterialTapTargetSize.padded,
                    ),
-                   child:Listener(
-                     behavior:HitTestBehavior.opaque,
-                     onPointerUp:(_)=>addBlock(tool.$1),
-                     child:Row(
-                       mainAxisSize:MainAxisSize.max,
-                       mainAxisAlignment:MainAxisAlignment.center,
-                       children:[
+                   child:Row(
+                     mainAxisSize:MainAxisSize.max,
+                     mainAxisAlignment:MainAxisAlignment.center,
+                     children:[
                        Icon(tool.$2,size:13),
                        const SizedBox(width:4),
                        Expanded(
-                         child:GestureDetector(
-                           behavior:HitTestBehavior.opaque,
-                           onTap:()=>addBlock(tool.$1),
-                           child:Text(
-                             tool.$3,
-                             textAlign:TextAlign.center,
-                             softWrap:true,
-                             maxLines:2,
-                             overflow:TextOverflow.ellipsis,
-                             style:const TextStyle(fontSize:10),
-                           ),
+                         child:Text(
+                           tool.$3,
+                           textAlign:TextAlign.center,
+                           softWrap:true,
+                           maxLines:2,
+                           overflow:TextOverflow.ellipsis,
+                           style:const TextStyle(fontSize:10),
                          ),
                        ),
-                       ],
-                     ),
+                     ],
                    ),
                  ),
                ),
