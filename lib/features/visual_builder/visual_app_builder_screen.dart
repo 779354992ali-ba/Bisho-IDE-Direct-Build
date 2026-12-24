@@ -7294,7 +7294,17 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 leading:Icon(_nodeIcon(node.kind),size:17,color:active?cyan:Colors.white54),
                 title:Text(node.text.isEmpty?node.kind:node.text,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:active?Colors.white:Colors.white70,fontSize:11,fontWeight:active?FontWeight.w800:FontWeight.w500)),
                 subtitle:Text([node.kind,if(node.sharedTextKey!=null)'نص ↔ '+node.sharedTextKey!,if(node.sharedVisibilityKey!=null)'ظهور ↔ '+node.sharedVisibilityKey!,if(node.sharedValueKey!=null)'قيمة ↔ '+node.sharedValueKey!].join(' · '),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.cyanAccent,fontSize:9)),
-                onTap:(){_selectNode(node);if(_mobileDesignerPanelOpen&&Navigator.of(context).canPop())Navigator.pop(context);},
+                onTap:(){
+                  // Dismiss the exact mobile sheet route that presented the
+                  // layer tree. Its captured context is more reliable than
+                  // resolving a Navigator from inside the nested ListTile.
+                  final panelContext=_designerPanelContext;
+                  if(_mobileDesignerPanelOpen&&panelContext!=null&&panelContext.mounted){
+                    final panelNavigator=Navigator.of(panelContext);
+                    if(panelNavigator.canPop())panelNavigator.pop();
+                  }
+                  _selectNode(node);
+                },
               ),
             ),          );
         },      )),
