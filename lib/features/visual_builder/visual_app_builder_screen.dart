@@ -5268,6 +5268,24 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
 
   Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
+  void _dismissMobileDesignerPanel() {
+    final panelNavigator = _designerPanelNavigator;
+    final panelRoute = _designerPanelRoute;
+    // A modal sheet can finish its reverse transition after the workspace
+    // tab has changed. Remove the exact route before exposing the compact
+    // workspace again so its Offstage/AbsorbPointer overlay cannot intercept
+    // taps or drag gestures on the event palette.
+    if (panelNavigator != null &&
+        panelNavigator.mounted &&
+        panelRoute != null &&
+        panelRoute.isActive) {
+      panelNavigator.removeRoute(panelRoute);
+    }
+    if (mounted && _mobileDesignerPanelOpen) {
+      setState(() => _mobileDesignerPanelOpen = false);
+    }
+  }
+
   Future<void> _showMobileDesignerPanel(String title, Widget Function() buildChild) async {
     final screenHeight=MediaQuery.sizeOf(context).height;
     final previousPanelContext=_designerPanelContext;
@@ -7312,17 +7330,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                   // Close the mobile sheet through the Navigator captured
                   // before the overlay was created. Do not resolve navigation
                   // from an overlay context while its route is transitioning.
-                  final panelNavigator=_designerPanelNavigator;
-                  final panelRoute=_designerPanelRoute;
-                  if(_mobileDesignerPanelOpen&&panelNavigator!=null&&
-                      panelNavigator.mounted&&panelRoute!=null&&
-                      panelRoute.isActive){
-                    if(mounted)setState(()=>_mobileDesignerPanelOpen=false);
-                    // removeRoute disposes this specific sheet immediately;
-                    // Navigator.pop() leaves it mounted during reverse
-                    // animation and can let its overlay intercept phone taps.
-                    panelNavigator.removeRoute(panelRoute);
-                  }
+                  _dismissMobileDesignerPanel();
                   _selectNode(node);
                 },
               ),
@@ -7721,6 +7729,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         child: TextButton.icon(
           key: ValueKey('visual_builder_mobile_tab_$value'),
           onPressed: () {
+            // Always tear down a previously opened mobile inspector route
+            // before switching to the in-workspace tools. This is deliberately
+            // done even if its reverse animation has already visually ended.
+            _dismissMobileDesignerPanel();
             if (value == 2 && _eventEditorScrollController.hasClients) {
               _eventEditorScrollController.jumpTo(0);
             }
