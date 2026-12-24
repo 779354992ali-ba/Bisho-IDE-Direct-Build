@@ -7871,6 +7871,12 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.restore_rounded, color: Color(0xFFC4A7FF), size: 18),
         ),
+        IconButton(
+          tooltip: 'حفظ التصميم', onPressed: _saveDesign,
+          constraints: BoxConstraints.tightFor(width: compact ? 30 : 40, height: compact ? 30 : 40),
+          padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.save_outlined, color: Color(0xFF10B981), size: 18),
+        ),
         if (!_mobileDesignerPanelOpen)
           PopupMenuButton<String>(
             tooltip: 'أدوات المصمم',
@@ -8136,7 +8142,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
       Widget compactToolsPanel() => _splitPanel(
         title: _mobileWorkspaceTab == 1 ? 'المكونات' : _mobileWorkspaceTab == 2 ? 'الأحداث' : 'الخصائص',
-        closeTooltip: _mobileWorkspaceTab == 2 ? 'إغلاق اللوحة' : 'طي لوحة الأدوات',
+        closeTooltip: 'إغلاق اللوحة',
         onClose: _closeCompactToolsPanel,
         child:Column(children:[
           if (_mobileWorkspaceTab != 0)
