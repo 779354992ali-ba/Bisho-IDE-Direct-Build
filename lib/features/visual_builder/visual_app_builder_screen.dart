@@ -186,6 +186,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   int _mobileInspectorTab=0;
   bool _mobileInspectorExpanded=true;
   bool _mobileDesignerPanelOpen=false;
+  String? _mobileInlinePanelTitle;
+  Widget Function()? _mobileInlinePanelBuilder;
   bool _splitViewFullScreen=false;
   bool _splitShowPalette=true;
   bool _splitShowInspector=true;
@@ -5262,128 +5264,29 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
   Future<void> _rename()async{final v=await _requestText(title:'اسم الشاشة',initialValue:screenTitle,label:'اسم الشاشة',confirmLabel:'حفظ');if(!mounted||v==null||v.isEmpty)return;_snapshot();setState(()=>screenTitle=v);_syncActivePage();}
   void _dismissMobileDesignerPanel() {
-    final panelNavigator = _designerPanelNavigator;
-    final panelRoute = _designerPanelRoute;
-    // A modal sheet can finish its reverse transition after the workspace
-    // tab has changed. Remove the exact route before exposing the compact
-    // workspace again so its Offstage/AbsorbPointer overlay cannot intercept
-    // taps or drag gestures on the event palette.
-    if (panelNavigator != null &&
-        panelNavigator.mounted &&
-        panelRoute != null &&
-        panelRoute.isActive) {
-      // Prefer the Navigator's normal pop path when this sheet is on top.
-      // It completes showModalBottomSheet and lets its route dispose its
-      // barrier/Offstage overlay together with the future's cleanup.
-      if (panelRoute.isCurrent) {
-        panelNavigator.pop();
-      } else {
-        panelNavigator.removeRoute(panelRoute);
-      }
-    }
-    if (mounted && _mobileDesignerPanelOpen) {
-      setState(() => _mobileDesignerPanelOpen = false);
-    }
+    if (!mounted) return;
+    setState(() {
+      _mobileDesignerPanelOpen = false;
+      _mobileInlinePanelTitle = null;
+      _mobileInlinePanelBuilder = null;
+    });
   }
 
-  Future<void> _showMobileDesignerPanel(String title, Widget Function() buildChild) async {
-    final screenHeight=MediaQuery.sizeOf(context).height;
-    final previousPanelContext=_designerPanelContext;
-    final previousPanelNavigator=_designerPanelNavigator;
-    final previousPanelRoute=_designerPanelRoute;
-    final previousPanelRevision=_mobilePanelRevision;
-    // The sheet may be presented by a nested Navigator. Resolve and retain
-    // its actual Navigator from the route builder, not from the page context.
-    final wasPanelOpen=_mobileDesignerPanelOpen;
-    final panelRevision=ValueNotifier<int>(0);
-    _mobilePanelRevision=panelRevision;
-    if(mounted)setState(()=>_mobileDesignerPanelOpen=true);
-    try{
-      await showModalBottomSheet<void>(
-        context:_designerPanelContext??context,
-        isScrollControlled:true,
-        useRootNavigator:false,
-        backgroundColor:bg,
-        useSafeArea:true,
-        barrierColor:Colors.black54,
-        builder:(sheetContext){
-          _designerPanelContext=sheetContext;
-          // Capture the exact Navigator/route pair that owns this sheet.
-          // Using the builder context prevents dismissing through a parent
-          // Navigator while the modal barrier remains mounted in a nested one.
-          _designerPanelNavigator=Navigator.of(sheetContext);
-          _designerPanelRoute=ModalRoute.of(sheetContext);
-          return ValueListenableBuilder<int>(
-          valueListenable:panelRevision,
-          builder:(context,revision,_)=>SizedBox(
-            height:(screenHeight-8).clamp(300.0,screenHeight),
-            child:DraggableScrollableSheet(
-              expand:false,
-              initialChildSize:.97,
-              minChildSize:.55,
-              maxChildSize:.99,
-              builder:(sheetContext,scrollController)=>Padding(
-                padding:const EdgeInsets.fromLTRB(10,8,10,10),
-                child:Column(children:[
-                  Row(children:[
-                    Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800))),
-                    PopupMenuButton<String>(
-                      tooltip:'أدوات المصمم',
-                      icon:const Icon(Icons.more_horiz,color:cyan),
-                      onSelected:_handleCanvasMenuAction,
-                      itemBuilder:(_)=>const [
-                        PopupMenuItem(value:'rename',child:Text('إعادة تسمية الشاشة')),
-                        PopupMenuItem(value:'deletePage',child:Text('حذف الشاشة الحالية')),
-                        PopupMenuDivider(),
-                        PopupMenuItem(value:'saveWidget',child:Text('حفظ كمكوّن قابل لإعادة الاستخدام')),
-                        PopupMenuItem(value:'loadWidget',child:Text('إدراج مكوّن محفوظ')),
-                        PopupMenuItem(value:'saveDesign',child:Text('حفظ التصميم')),
-                        PopupMenuItem(value:'restoreDesign',child:Text('استعادة التصميم')),
-                        PopupMenuItem(value:'export',child:Text('معاينة الكود')),
-                      ],
-                    ),
-                    IconButton(tooltip:'حفظ التصميم',onPressed:_saveDesign,icon:const Icon(Icons.save_outlined,color:cyan)),
-                    IconButton(
-                      tooltip:'إغلاق اللوحة',
-                      onPressed:()=>Navigator.of(sheetContext).pop(),
-                      icon:const Icon(Icons.close,color:Colors.white70),
-                    ),
-                  ]),
-                  const Divider(color:Colors.white12,height:1),
-                  SizedBox(                    height:42,
-                    child:ListView(scrollDirection:Axis.horizontal,children:[
-                      IconButton(tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan)),
-                      IconButton(tooltip:'حذف الشاشة الحالية',onPressed:_deletePage,icon:const Icon(Icons.delete_sweep_outlined,color:Colors.redAccent)),
-                      IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan)),
-                      IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan)),
-                      IconButton(tooltip:'تراجع',onPressed:undoStack.isEmpty?null:_undo,icon:const Icon(Icons.undo,color:Colors.white70)),
-                      IconButton(tooltip:'إعادة',onPressed:redoStack.isEmpty?null:_redo,icon:const Icon(Icons.redo,color:Colors.white70)),
-                    ]),
-                  ),
-                  const SizedBox(height:5),
-                  Expanded(child:PrimaryScrollController(controller:scrollController,child:buildChild())),
-                ]),
-              ),
-            ),
-          ),
-          );
-        },
-      );
-    }finally{
-      if(_inlineRequestCompleter!=null)_finishInlineTextRequest(null);
-      _eventEditorRefresh=null;
-      _designerPanelContext=previousPanelContext;
-      _designerPanelNavigator=previousPanelNavigator;
-      _designerPanelRoute=previousPanelRoute;
-      _mobilePanelRevision=previousPanelRevision;
-      panelRevision.dispose();
-      if(mounted)setState(()=>_mobileDesignerPanelOpen=wasPanelOpen);
-    }
+  Future<void> _showMobileDesignerPanel(
+    String title,
+    Widget Function() buildChild,
+  ) async {
+    // Keep phone inspector content inside the existing workspace instead of
+    // pushing a modal route. A modal bottom sheet leaves an Offstage /
+    // AbsorbPointer layer in the Navigator during transitions; that layer
+    // intercepted event-palette taps and drags after switching tabs.
+    if (!mounted) return;
+    setState(() {
+      _mobileDesignerPanelOpen = true;
+      _mobileInlinePanelTitle = title;
+      _mobileInlinePanelBuilder = buildChild;
+    });
   }
-
-
-
-
 
   String _visualBlocksKey(String eventName)=>'__visualBlocks_$eventName';
   _Node _currentVisualNode(_Node fallback)=>_findNodeById(fallback.id)??fallback;
@@ -7507,7 +7410,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               const SizedBox(width:4),
               action('الارتفاع',Icons.height,()=>_editCompactNumber('الارتفاع',node!.height,(v)=>node.height=v)),
               const SizedBox(width:4),
-              action('المحاذاة',Icons.align_horizontal_center,()=>_showMobileDesignerPanel('محاذاة العنصر',()=>Wrap(spacing:5,children:[for(final item in const [('بداية','start'),('توسيط','center'),('نهاية','end'),('تمدد بعرض المساحة','stretch')])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.alignment=item.$2);Navigator.pop(context);},child:Text(item.$1,style:const TextStyle(fontSize:10)))]))),
+              action('المحاذاة',Icons.align_horizontal_center,()=>_showMobileDesignerPanel('محاذاة العنصر',()=>Wrap(spacing:5,children:[for(final item in const [('بداية','start'),('توسيط','center'),('نهاية','end'),('تمدد بعرض المساحة','stretch')])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.alignment=item.$2);_dismissMobileDesignerPanel();},child:Text(item.$1,style:const TextStyle(fontSize:10)))]))),
               const SizedBox(width:4),
               action('الحشو',Icons.padding,()=>_editCompactNumber('الحشو',node!.padding,(v)=>node.padding=v)),
               const SizedBox(width:4),
@@ -7515,7 +7418,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               const SizedBox(width:4),
               action('اللون',Icons.palette_outlined,()=>_showMobileDesignerPanel('لون العنصر',()=>_colors((v)=>setState(()=>node.color=v),node!.color))),
               const SizedBox(width:4),
-              action('الخط',Icons.text_fields,()=>_showMobileDesignerPanel('الخط العربي',()=>Wrap(spacing:5,children:[for(final font in const ['Cairo','Tajawal','Almarai','Noto Naskh Arabic','Arial'])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.fontFamily=font);Navigator.pop(context);},child:Text(font,style:const TextStyle(fontSize:9)))]))),
+              action('الخط',Icons.text_fields,()=>_showMobileDesignerPanel('الخط العربي',()=>Wrap(spacing:5,children:[for(final font in const ['Cairo','Tajawal','Almarai','Noto Naskh Arabic','Arial'])OutlinedButton(onPressed:(){_snapshot();setState(()=>node!.fontFamily=font);_dismissMobileDesignerPanel();},child:Text(font,style:const TextStyle(fontSize:9)))]))),
             ]),
           ),
         ),
@@ -7860,19 +7763,40 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               Expanded(child:Text(_mobileWorkspaceTab == 1 ? 'اختيار المكونات' : 'محرر الأحداث',style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
               IconButton(tooltip:'طي لوحة الأدوات',visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>_compactToolsExpanded=false),icon:const Icon(Icons.keyboard_double_arrow_right,color:cyan,size:18)),
             ]))
+          else if (_mobileDesignerPanelOpen)
+            SizedBox(
+              height: 38,
+              child: Row(children: [
+                Expanded(child: Text(
+                  _mobileInlinePanelTitle ?? 'أدوات العنصر',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                )),
+                IconButton(
+                  tooltip: 'إغلاق اللوحة',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _dismissMobileDesignerPanel,
+                  icon: const Icon(Icons.close, color: cyan, size: 17),
+                ),
+              ]),
+            )
           else
             _compactInspector(),
           SizedBox(height:34,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
             IconButton(key:const ValueKey('visual_builder_template_gallery'),tooltip:'معرض القوالب الجاهزة',visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:42,height:32),onPressed:_showTemplateGallery,icon:const Icon(Icons.grid_view_rounded,color:cyan,size:18)),
             IconButton(key:const ValueKey('visual_builder_data_api'),tooltip:'ربط البيانات ومحاكي API',visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:42,height:32),onPressed:_showDataApiWorkbench,icon:const Icon(Icons.api_rounded,color:cyan,size:18)),
           ])),
-          Expanded(child:_mobileWorkspaceTab == 1
-            ? KeyedSubtree(key: const ValueKey('visual_builder_widget_palette'), child: _palette())
-            : _mobileWorkspaceTab == 2 && !_mobileDesignerPanelOpen
-              ? (selected == null
-                  ? const Center(child: Text('اختر عنصراً لربط الأحداث به.', style: TextStyle(color: Colors.white70)))
-                  : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected!)))
-              : const Center(child:Text('حدد عنصراً من المعاينة، ثم افتح الخصائص لإجراء التعديلات.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:10)))),
+          Expanded(child:
+            _mobileWorkspaceTab == 1
+              ? KeyedSubtree(key: const ValueKey('visual_builder_widget_palette'), child: _palette())
+              : _mobileWorkspaceTab == 2
+                ? (selected == null
+                    ? const Center(child: Text('اختر عنصراً لربط الأحداث به.', style: TextStyle(color: Colors.white70)))
+                    : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected!)))
+                : _mobileDesignerPanelOpen
+                  ? (_mobileInlinePanelBuilder?.call() ?? const SizedBox.shrink())
+                  : const Center(child:Text('حدد عنصراً من المعاينة، ثم افتح الخصائص لإجراء التعديلات.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:10)))),
         ]),
       );
 
