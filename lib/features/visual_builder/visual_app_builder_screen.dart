@@ -7620,105 +7620,97 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         boxShadow: const [BoxShadow(color: Color(0x1838DDF5), blurRadius: 12)],
       ),
       child: Row(children: [
-
         IconButton(
-          key:const ValueKey('visual_builder_project_manager'),
-          tooltip:'قائمة المشاريع',
-          onPressed:_showProjectManager,
-          icon:const Icon(Icons.folder_open_outlined,color:cyan,size:19),
+          key: const ValueKey('visual_builder_project_manager'),
+          tooltip: 'قائمة المشاريع',
+          onPressed: _showProjectManager,
+          icon: const Icon(Icons.folder_open_outlined, color: cyan, size: 19),
         ),
         const Icon(Icons.auto_awesome_mosaic, color: Color(0xFF43DDF5), size: 20),
         const SizedBox(width: 6),
         Expanded(child: Text('$projectName · مصمم التطبيقات',
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: compact ? 11 : 14))),
-        if(!compact)Text('${pages.length} شاشة', style: const TextStyle(color: Colors.white60, fontSize: 10)),
+        if (!compact) Text('${pages.length} شاشة',
+          style: const TextStyle(color: Colors.white60, fontSize: 10)),
         IconButton(
-          tooltip:'تراجع',
-          onPressed:undoStack.isEmpty?null:_undo,
-          constraints:BoxConstraints.tightFor(width:compact?30:40,height:compact?30:40),
-          padding:EdgeInsets.zero,
-          visualDensity:VisualDensity.compact,
-          icon:const Icon(Icons.undo_rounded,color:Colors.white70,size:18),
+          tooltip: 'تراجع',
+          onPressed: undoStack.isEmpty ? null : _undo,
+          constraints: BoxConstraints.tightFor(width: compact ? 30 : 40, height: compact ? 30 : 40),
+          padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.undo_rounded, color: Colors.white70, size: 18),
         ),
         IconButton(
-          tooltip:'إعادة',
-          onPressed:redoStack.isEmpty?null:_redo,
-          constraints:BoxConstraints.tightFor(width:compact?30:40,height:compact?30:40),
-          padding:EdgeInsets.zero,
-          visualDensity:VisualDensity.compact,
-          icon:const Icon(Icons.redo_rounded,color:Colors.white70,size:18),
+          tooltip: 'إعادة',
+          onPressed: redoStack.isEmpty ? null : _redo,
+          constraints: BoxConstraints.tightFor(width: compact ? 30 : 40, height: compact ? 30 : 40),
+          padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.redo_rounded, color: Colors.white70, size: 18),
         ),
         IconButton(
-          tooltip:'حفظ',
-          onPressed:_saveDesign,
-          constraints:BoxConstraints.tightFor(width:compact?30:40,height:compact?30:40),
-          padding:EdgeInsets.zero,
-          visualDensity:VisualDensity.compact,
-          icon:const Icon(Icons.save_outlined,color:cyan,size:18),
-        ),
-        if(!compact)PopupMenuButton<int>(
-          tooltip:'الشاشات',
-          icon:const Icon(Icons.layers_outlined,color:Colors.white70),
-          onSelected:_openPage,
-          itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList(),
+          tooltip: 'حفظ', onPressed: _saveDesign,
+          constraints: BoxConstraints.tightFor(width: compact ? 30 : 40, height: compact ? 30 : 40),
+          padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.save_outlined, color: cyan, size: 18),
         ),
         if (!_mobileDesignerPanelOpen)
           PopupMenuButton<String>(
-            tooltip: 'أدوات التطبيق',
+            tooltip: 'كل الأدوات',
             icon: const Icon(Icons.grid_view_rounded, color: cyan),
             onSelected: (tool) {
               switch (tool) {
+                case 'ai': _openAiPromptPanel(); break;
                 case 'database': _openDatabaseDesigner(); break;
                 case 'api': _openVisualApiClient(); break;
                 case 'accounts': _showAuthWorkbench(); break;
                 case 'debug': _showLiveDebugger(); break;
                 case 'release': _showReleaseBuildPanel(); break;
                 case 'data': _showDataApiWorkbench(); break;
+                default: _handleCanvasMenuAction(tool);
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'database', child: ListTile(dense: true, leading: Icon(Icons.storage_outlined), title: Text('قاعدة البيانات'))),
-              PopupMenuItem(value: 'api', child: ListTile(dense: true, leading: Icon(Icons.cloud_outlined), title: Text('اتصالات API'))),
-              PopupMenuItem(value: 'accounts', child: ListTile(dense: true, leading: Icon(Icons.manage_accounts_outlined), title: Text('الحسابات والصلاحيات'))),
-              PopupMenuItem(value: 'debug', child: ListTile(dense: true, leading: Icon(Icons.bug_report_outlined), title: Text('التصحيح المباشر'))),
-              PopupMenuItem(value: 'release', child: ListTile(dense: true, leading: Icon(Icons.rocket_launch_outlined), title: Text('إعدادات الإصدار والبناء'))),
-              PopupMenuItem(value: 'data', child: ListTile(dense: true, leading: Icon(Icons.dataset_outlined), title: Text('مركز البيانات والاتصالات'))),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'ai', child: ListTile(dense: true,
+                leading: Icon(Icons.auto_awesome), title: Text('الذكاء الاصطناعي'))),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value: 'database', child: ListTile(dense: true,
+                leading: Icon(Icons.storage_outlined), title: Text('قاعدة البيانات'))),
+              const PopupMenuItem(value: 'api', child: ListTile(dense: true,
+                leading: Icon(Icons.cloud_outlined), title: Text('اتصالات API'))),
+              const PopupMenuItem(value: 'data', child: ListTile(dense: true,
+                leading: Icon(Icons.dataset_outlined), title: Text('البيانات التجريبية والربط'))),
+              const PopupMenuItem(value: 'accounts', child: ListTile(dense: true,
+                leading: Icon(Icons.manage_accounts_outlined), title: Text('الحسابات والصلاحيات'))),
+              const PopupMenuItem(value: 'debug', child: ListTile(dense: true,
+                leading: Icon(Icons.bug_report_outlined), title: Text('لوحة التصحيح'))),
+              const PopupMenuItem(value: 'release', child: ListTile(dense: true,
+                leading: Icon(Icons.rocket_launch_outlined), title: Text('إعدادات الإصدار والبناء'))),
+              const PopupMenuDivider(),
+              PopupMenuItem(value: 'rename', child: Text('إعادة تسمية الشاشة')),
+              PopupMenuItem(value: 'deletePage', child: Text('حذف الشاشة الحالية')),
+              PopupMenuItem(value: 'duplicate', child: Text('تكرار العنصر المحدد')),
+              PopupMenuItem(value: 'importImage', child: Text('استيراد صورة')),
+              PopupMenuItem(value: 'sketch', child: Text('تحويل الرسم إلى عناصر')),
+              const PopupMenuDivider(),
+              PopupMenuItem(value: 'saveWidget', child: Text('حفظ كمكوّن مخصص')),
+              if (widget.embedded) PopupMenuItem(value: 'loadWidget', child: Text('إدراج مكوّن محفوظ')),
+              PopupMenuItem(value: 'restoreDesign', child: Text('استعادة التصميم')),
+              PopupMenuItem(value: 'designReport', child: Text('فحص التصميم')),
             ],
           ),
-        if(!_mobileDesignerPanelOpen)PopupMenuButton<String>(
-          tooltip:'أدوات المصمم',
-          icon:const Icon(Icons.more_vert,color:Color(0xFFC4A7FF),size:18),
-          onSelected: _handleCanvasMenuAction,
-          itemBuilder: (_) => [
-            PopupMenuItem(value: 'rename', child: Text('إعادة تسمية الشاشة')),
-            PopupMenuItem(value: 'deletePage', child: Text('حذف الشاشة الحالية')),
-            PopupMenuItem(value: 'duplicate', child: Text('تكرار العنصر المحدد')),
-            PopupMenuItem(value: 'importImage', child: Text('استيراد صورة')),
-            PopupMenuItem(value: 'sketch', child: Text('تحويل الرسم إلى عناصر')),
-            PopupMenuDivider(),
-            PopupMenuItem(value: 'saveWidget', child: Text('حفظ كمكوّن مخصص')),
-            if (widget.embedded) PopupMenuItem(value: 'loadWidget', child: Text('إدراج مكوّن محفوظ')),
-            PopupMenuItem(value: 'saveDesign', child: Text('حفظ التصميم')),
-            PopupMenuItem(value: 'restoreDesign', child: Text('استعادة التصميم')),
-            PopupMenuItem(value: 'designReport', child: Text('فحص التصميم')),
-            PopupMenuItem(value: 'database', child: Text('قاعدة البيانات المحلية')),
-            PopupMenuItem(value: 'export', child: Text('معاينة الكود')),
-          ],
-        ),
         IconButton(
-          tooltip:_splitViewFullScreen?'استعادة اللوحات':'ملء الشاشة للمعاينة',
-          onPressed:()=>setState((){
-            _splitViewFullScreen=!_splitViewFullScreen;
-            _mobileWorkspaceTab=0;
-            _splitShowPalette=!_splitViewFullScreen;
-            _splitShowInspector=!_splitViewFullScreen;
-            _splitShowEvents=!_splitViewFullScreen;
+          tooltip: _splitViewFullScreen ? 'استعادة اللوحات' : 'ملء الشاشة للمعاينة',
+          onPressed: () => setState(() {
+            _splitViewFullScreen = !_splitViewFullScreen;
+            _mobileWorkspaceTab = 0;
+            _splitShowPalette = !_splitViewFullScreen;
+            _splitShowInspector = !_splitViewFullScreen;
+            _splitShowEvents = !_splitViewFullScreen;
           }),
-          constraints:BoxConstraints.tightFor(width:compact?30:40,height:compact?30:40),
-          padding:EdgeInsets.zero,
-          visualDensity:VisualDensity.compact,
-          icon:Icon(_splitViewFullScreen?Icons.fullscreen_exit:Icons.fullscreen,color:const Color(0xFFC4A7FF),size:18),
+          constraints: BoxConstraints.tightFor(width: compact ? 30 : 40, height: compact ? 30 : 40),
+          padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
+          icon: Icon(_splitViewFullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
+            color: const Color(0xFFC4A7FF), size: 18),
         ),
       ]),
     );
@@ -7741,14 +7733,17 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         ],
         child: _workflowChip(Icons.layers_outlined, 'الشاشات'),
       ),
-      _workflowAction(Icons.auto_awesome, 'الذكاء الاصطناعي', _openAiPromptPanel),
-      _workflowAction(Icons.visibility_outlined, _livePreviewMode ? 'إيقاف المعاينة' : 'المعاينة', () {
-        setState(() {
-          _livePreviewMode = !_livePreviewMode;
-          _mobileWorkspaceTab = 0;
-        });
-      }),
-      _workflowAction(Icons.ios_share_outlined, 'التصدير', _export),
+      _workflowAction(Icons.visibility_outlined,
+        _livePreviewMode ? 'إيقاف المعاينة' : 'المعاينة', () {
+          setState(() {
+            _livePreviewMode = !_livePreviewMode;
+            _mobileWorkspaceTab = 0;
+          });
+        }),
+      KeyedSubtree(
+        key: const ValueKey('visual_builder_export_action'),
+        child: _workflowAction(Icons.ios_share_outlined, 'التصدير', _export),
+      ),
     ];
     return SizedBox(
       height: 42,
@@ -8163,20 +8158,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           backgroundColor:const Color(0xFF111827),
           foregroundColor:Colors.white,
           title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
-          actions:[
-            // Keep export reachable on compact phones even while a
-            // mobile tools sheet is open. Export snapshots the canonical page
-            // state itself, so hiding the action behind panel visibility only
-            // makes the primary workflow inaccessible without protecting data.
-            TextButton(
-              key:const ValueKey('visual_builder_export_action'),
-              onPressed:()=>_export(),
-              style:TextButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:5),minimumSize:const Size(0,32),visualDensity:VisualDensity.compact),
-              child:const Text('تصدير',style:TextStyle(fontSize:11)),
-            ),
-            IconButton(tooltip:'إعدادات البناء والإصدار',onPressed:_showReleaseBuildPanel,visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36),icon:const Icon(Icons.rocket_launch_rounded,color:Color(0xFF10B981))),
-            IconButton(tooltip:'اسم الشاشة',onPressed:_rename,visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36),icon:const Icon(Icons.edit)),
-          ],
+,
         ),
         body:_workspaceLayout(context,includeModeSwitcher:true),
       ),
