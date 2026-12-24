@@ -7842,6 +7842,12 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           key: const ValueKey('visual_builder_project_manager'),
           tooltip: 'قائمة المشاريع',
           onPressed: _showProjectManager,
+          constraints: BoxConstraints.tightFor(
+            width: compact ? 30 : 48,
+            height: compact ? 30 : 48,
+          ),
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.folder_open_outlined, color: cyan, size: 19),
         ),
         const Icon(Icons.auto_awesome_mosaic, color: Color(0xFF43DDF5), size: 20),
@@ -7880,7 +7886,17 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         if (!_mobileDesignerPanelOpen)
           PopupMenuButton<String>(
             tooltip: 'أدوات المصمم',
-            icon: const Icon(Icons.grid_view_rounded, color: cyan),
+            padding: EdgeInsets.zero,
+            icon: compact ? null : const Icon(Icons.grid_view_rounded, color: cyan),
+            child: compact
+                ? const SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: Center(
+                      child: Icon(Icons.grid_view_rounded, color: cyan, size: 19),
+                    ),
+                  )
+                : null,
             onSelected: (tool) {
               switch (tool) {
                 case 'ai': _openAiPromptPanel(); break;
