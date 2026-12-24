@@ -785,12 +785,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     );
     if(!mounted||kind==null)return;
     _addChild(parentId,kind);
-    // The chooser is opened from the properties sheet. Close that parent
-    // sheet as well, otherwise it remains above the workspace and blocks the
-    // Run/Build/Export footer after the nested item has been inserted.
-    if(mounted&&Navigator.of(context).canPop()){
-      Navigator.of(context).pop();
-    }
+    // The chooser is the only modal route in this flow. Its own Navigator.pop
+    // above already closes it; the properties inspector is rendered inline,
+    // so popping again would dismiss the workspace route and leave an
+    // Offstage/AbsorbPointer overlay intercepting subsequent interactions.
   }
   void _delete(){if(selected==null)return;_snapshot();setState((){final ids=selectedIds.isNotEmpty?Set<int>.from(selectedIds):<int>{selectedId!};_removeNodeIds(nodes,ids);selectedIds.clear();final remaining=_walkNodes(nodes).toList();selectedId=remaining.isEmpty?null:remaining.last.id;});}
   void _wrapSelected(String wrapper){
@@ -4590,7 +4588,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
 
   Widget _properties({bool showInspectorNavigation=true,bool scrollable=false,bool showNodeActions=true}){final n=selected;final content=Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[const Expanded(child:Text('خصائص العنصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),if(showNodeActions&&n!=null&&const {'column','row','container','card','listView','drawer'}.contains(n.kind))IconButton(tooltip:'إضافة عنصر داخل الحاوية',onPressed:()=>_chooseNestedChild(n.id),icon:const Icon(Icons.add_box_outlined,color:cyan,size:18)),if(showNodeActions)IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:17)),if(showNodeActions)IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:17)),if(showNodeActions)IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:18))]),if(showInspectorNavigation&&_mobileInspectorTab==0)Padding(padding:const EdgeInsets.only(top:4,bottom:6),child:Row(children:[Expanded(child:TextButton(key:const ValueKey('visual_builder_properties_navigation_tab_0'),onPressed:()=>setState(()=>_mobileInspectorTab=0),child:const Text('الخصائص',style:TextStyle(fontSize:9)))),Expanded(child:TextButton(key:const ValueKey('visual_builder_inspector_tab_1'),onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),child:const Text('الطبقات',style:TextStyle(fontSize:9)))),Expanded(child:TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(_findNodeById(selectedId??n!.id)??n!)),child:const Text('الأحداث',style:TextStyle(fontSize:9))))])),
+    Row(children:[Expanded(child:Text('خصائص العنصر',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:11))),if(showNodeActions&&n!=null&&const {'column','row','container','card','listView','drawer'}.contains(n.kind))IconButton(tooltip:'إضافة عنصر داخل الحاوية',onPressed:()=>_chooseNestedChild(n.id),constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),if(showNodeActions)IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:16)),if(showNodeActions)IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:16)),if(showNodeActions)IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:17))]),if(showInspectorNavigation&&_mobileInspectorTab==0)Padding(padding:const EdgeInsets.only(top:4,bottom:6),child:Row(children:[Expanded(child:TextButton(key:const ValueKey('visual_builder_properties_navigation_tab_0'),onPressed:()=>setState(()=>_mobileInspectorTab=0),child:const Text('الخصائص',style:TextStyle(fontSize:9)))),Expanded(child:TextButton(key:const ValueKey('visual_builder_inspector_tab_1'),onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),child:const Text('الطبقات',style:TextStyle(fontSize:9)))),Expanded(child:TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(_findNodeById(selectedId??n!.id)??n!)),child:const Text('الأحداث',style:TextStyle(fontSize:9))))])),
     if(selectedIds.length>1)Padding(padding:const EdgeInsets.only(bottom:6),child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',key:const ValueKey('visual_builder_group_selection_status'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9))),
     if(n==null)const Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11)))
     else ListView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),children:[
@@ -6838,6 +6836,13 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
          children:[
            for(final tool in const <(String,IconData,String)>[
              ('showMessage',Icons.message_outlined,'رسالة'),
+             ('ifElse',Icons.call_split,'شرط'),
+             ('await',Icons.hourglass_bottom,'Await'),
+             ('loop',Icons.repeat,'تكرار الإجراءات'),
+             ('for',Icons.loop,'For'),
+             ('while',Icons.sync,'While'),
+             ('forEach',Icons.list_alt,'ForEach'),
+             ('tryCatch',Icons.bug_report_outlined,'Try/Catch'),
              ('showDialog',Icons.chat_bubble_outline,'فتح نافذة حوار'),
              ('callFunction',Icons.functions,'دالة'),
              ('navigate',Icons.navigation_outlined,'الانتقال إلى شاشة'),
@@ -6849,13 +6854,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
              ('dbQuery',Icons.table_view_outlined,'قراءة من قاعدة البيانات'),
              ('dbUpdate',Icons.edit_note_outlined,'تحديث سجل في قاعدة البيانات'),
              ('dbDelete',Icons.delete_sweep_outlined,'حذف سجل من قاعدة البيانات'),
-             ('ifElse',Icons.call_split,'شرط'),
-             ('loop',Icons.repeat,'تكرار الإجراءات'),
-             ('for',Icons.loop,'For'),
-             ('while',Icons.sync,'While'),
-             ('forEach',Icons.list_alt,'ForEach'),
-             ('tryCatch',Icons.bug_report_outlined,'Try/Catch'),
-             ('await',Icons.hourglass_bottom,'Await'),
              ('mockApiRequest',Icons.api_outlined,'Mock API'),
              ('callApi',Icons.cloud_outlined,'إرسال طلب إلى API'),
              ('extractJsonField',Icons.data_object,'Extract JSON Field'),
@@ -7398,7 +7396,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         Row(children:[
           Expanded(child:GestureDetector(key:const ValueKey('visual_builder_inspector_tab_0'),onTap:()=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true)),child:const Text('خصائص العنصر',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)))),
           if(_mobileInspectorExpanded)IconButton(key:const ValueKey('visual_builder_inspector_tab_1'),tooltip:'الطبقات',onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.account_tree_outlined,color:cyan,size:15)),
-          if(_mobileInspectorExpanded)IconButton(key:const ValueKey('visual_builder_inspector_tab_2'),tooltip:'الأحداث',onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(node??nodes.first)),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.bolt_outlined,color:cyan,size:15)),
+          if(_mobileInspectorExpanded)IconButton(key:const ValueKey('visual_builder_inspector_tab_2'),tooltip:'الأحداث',onPressed:(){_dismissMobileDesignerPanel();setState((){_mobileWorkspaceTab=2;_compactToolsExpanded=true;});},padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.bolt_outlined,color:cyan,size:15)),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
         if(_mobileInspectorExpanded&&selectedIds.length>1&&!_mobileDesignerPanelOpen)SizedBox(height:34,child:Center(child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9)))),
@@ -7760,13 +7758,13 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
       Widget compactToolsPanel() => _splitPanel(
         title: _mobileWorkspaceTab == 1 ? 'المكونات' : _mobileWorkspaceTab == 2 ? 'الأحداث' : 'الخصائص',
-        closeTooltip: 'طي لوحة الأدوات',
+        closeTooltip: _mobileWorkspaceTab == 2 ? 'إغلاق اللوحة' : 'طي لوحة الأدوات',
         onClose: () => setState(() => _compactToolsExpanded = false),
         child:Column(children:[
           if (_mobileWorkspaceTab != 0)
             SizedBox(height:38,child:Row(children:[
               Expanded(child:Text(_mobileWorkspaceTab == 1 ? 'اختيار المكونات' : 'محرر الأحداث',style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
-              IconButton(tooltip:'طي لوحة الأدوات',visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>_compactToolsExpanded=false),icon:const Icon(Icons.keyboard_double_arrow_right,color:cyan,size:18)),
+              IconButton(tooltip:_mobileWorkspaceTab == 2 ? 'إغلاق اللوحة' : 'طي لوحة الأدوات',visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>_compactToolsExpanded=false),icon:const Icon(Icons.keyboard_double_arrow_right,color:cyan,size:18)),
             ]))
           else if (_mobileDesignerPanelOpen)
             SizedBox(
