@@ -6915,36 +6915,45 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
            ])
              _draggableBlockTool(
                tool.$1,
-               SizedBox(
-                 width:120,
-                 height:48,
-                 child:OutlinedButton(
-                   onPressed:()=>addBlock(tool.$1),
-                   // Keep every palette target inside the phone sheet width.
-                   // Long Arabic labels wrap instead of overflowing the Row.
-                   style:OutlinedButton.styleFrom(
-                     foregroundColor:cyan,
-                     padding:const EdgeInsets.symmetric(horizontal:6,vertical:5),
-                     minimumSize:const Size(120,48),
-                     tapTargetSize:MaterialTapTargetSize.padded,
-                   ),
-                   child:Row(
-                     mainAxisSize:MainAxisSize.max,
-                     mainAxisAlignment:MainAxisAlignment.center,
-                     children:[
-                       Icon(tool.$2,size:13),
-                       const SizedBox(width:5),
-                       Flexible(
-                         child:Text(
-                           tool.$3,
-                           textAlign:TextAlign.center,
-                           softWrap:true,
-                           maxLines:2,
-                           overflow:TextOverflow.ellipsis,
-                           style:const TextStyle(fontSize:10),
-                         ),
+               GestureDetector(
+                 behavior:HitTestBehavior.opaque,
+                 onTap:()=>addBlock(tool.$1),
+                 child:IgnorePointer(
+                   child:SizedBox(
+                     width:120,
+                     height:48,
+                     child:OutlinedButton(
+                       // Tap handling belongs to the opaque parent surface;
+                       // the draggable keeps its independent long-press gesture.
+                       onPressed:null,
+                       // Keep every palette target inside the phone sheet width.
+                       // Long Arabic labels wrap instead of overflowing the Row.
+                       style:OutlinedButton.styleFrom(
+                         foregroundColor:cyan,
+                         disabledForegroundColor:cyan,
+                         padding:const EdgeInsets.symmetric(horizontal:6,vertical:5),
+                         minimumSize:const Size(120,48),
+                         tapTargetSize:MaterialTapTargetSize.padded,
                        ),
-                     ],
+                       child:Row(
+                         mainAxisSize:MainAxisSize.max,
+                         mainAxisAlignment:MainAxisAlignment.center,
+                         children:[
+                           Icon(tool.$2,size:13),
+                           const SizedBox(width:5),
+                           Flexible(
+                             child:Text(
+                               tool.$3,
+                               textAlign:TextAlign.center,
+                               softWrap:true,
+                               maxLines:2,
+                               overflow:TextOverflow.ellipsis,
+                               style:const TextStyle(fontSize:10),
+                             ),
+                           ),
+                         ],
+                       ),
+                     ),
                    ),
                  ),
                ),
