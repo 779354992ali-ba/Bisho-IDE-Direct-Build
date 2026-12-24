@@ -6790,19 +6790,38 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   String _buttonOnPressed(_Node node)=>_eventCallback(node,'onPressed');
 
   Widget _draggableBlockTool(String type, Widget child) {
-    // The button handles ordinary taps; LongPressDraggable's recognizer
-    // takes over only after the configured long-press delay.
-    return LongPressDraggable<String>(
-      key: ValueKey('visual_builder_logic_tool_$type'),
-      delay: const Duration(milliseconds: 200),
-      data: type,
-      feedback: Material(
-        color: Colors.transparent,
-        elevation: 8,
-        child: Opacity(opacity: .88, child: child),
+    // Keep click and drag as separate hit targets. A long-press recognizer
+    // wrapped around an interactive button can win the gesture arena before
+    // the button commits its tap on compact phone layouts.
+    final dragHandle = Container(
+      width: 32,
+      height: 48,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFF172536),
+        border: Border.all(color: Colors.white24),
+        borderRadius: BorderRadius.circular(10),
       ),
-      childWhenDragging: Opacity(opacity: .35, child: child),
-      child: child,
+      child: const Icon(Icons.drag_indicator, color: Colors.white70, size: 18),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        child,
+        const SizedBox(width: 3),
+        LongPressDraggable<String>(
+          key: ValueKey('visual_builder_logic_tool_$type'),
+          delay: const Duration(milliseconds: 200),
+          data: type,
+          feedback: Material(
+            color: Colors.transparent,
+            elevation: 8,
+            child: Opacity(opacity: .88, child: dragHandle),
+          ),
+          childWhenDragging: Opacity(opacity: .35, child: dragHandle),
+          child: dragHandle,
+        ),
+      ],
     );
   }
 
