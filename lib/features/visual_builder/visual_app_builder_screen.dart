@@ -7633,6 +7633,12 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           visualDensity:VisualDensity.compact,
           icon:const Icon(Icons.save_outlined,color:cyan,size:18),
         ),
+        if(!compact)PopupMenuButton<int>(
+          tooltip:'الشاشات',
+          icon:const Icon(Icons.layers_outlined,color:Colors.white70),
+          onSelected:_openPage,
+          itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList(),
+        ),
         if (!_mobileDesignerPanelOpen)
           PopupMenuButton<String>(
             tooltip: 'أدوات التطبيق',
@@ -7669,8 +7675,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             PopupMenuDivider(),
             PopupMenuItem(value: 'saveWidget', child: Text('حفظ كمكوّن مخصص')),
             if (widget.embedded) PopupMenuItem(value: 'loadWidget', child: Text('إدراج مكوّن محفوظ')),
+            PopupMenuItem(value: 'saveDesign', child: Text('حفظ التصميم')),
             PopupMenuItem(value: 'restoreDesign', child: Text('استعادة التصميم')),
             PopupMenuItem(value: 'designReport', child: Text('فحص التصميم')),
+            PopupMenuItem(value: 'database', child: Text('قاعدة البيانات المحلية')),
             PopupMenuItem(value: 'export', child: Text('معاينة الكود')),
           ],
         ),
@@ -8115,20 +8123,38 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
 
   @override
-  Widget build(BuildContext context) {
-    final workspace = _workspaceLayout(context, includeModeSwitcher: false);
-    if (widget.embedded) {
+  Widget build(BuildContext context){
+    if(widget.embedded){
       return Directionality(
-        textDirection: TextDirection.rtl,
-        child: Container(color: bg, child: workspace),
+        textDirection:TextDirection.rtl,
+        child:Container(color:bg,child:_workspaceLayout(context,includeModeSwitcher:false)),
       );
     }
     return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        backgroundColor: bg,
-        body: workspace,
+      textDirection:TextDirection.rtl,
+      child:Scaffold(
+        resizeToAvoidBottomInset:false,
+        backgroundColor:bg,
+        appBar:AppBar(
+          backgroundColor:const Color(0xFF111827),
+          foregroundColor:Colors.white,
+          title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
+          actions:[
+            // Keep export reachable on compact phones even while a
+            // mobile tools sheet is open. Export snapshots the canonical page
+            // state itself, so hiding the action behind panel visibility only
+            // makes the primary workflow inaccessible without protecting data.
+            TextButton(
+              key:const ValueKey('visual_builder_export_action'),
+              onPressed:()=>_export(),
+              style:TextButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:5),minimumSize:const Size(0,32),visualDensity:VisualDensity.compact),
+              child:const Text('تصدير',style:TextStyle(fontSize:11)),
+            ),
+            IconButton(tooltip:'إعدادات البناء والإصدار',onPressed:_showReleaseBuildPanel,visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36),icon:const Icon(Icons.rocket_launch_rounded,color:Color(0xFF10B981))),
+            IconButton(tooltip:'اسم الشاشة',onPressed:_rename,visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36),icon:const Icon(Icons.edit)),
+          ],
+        ),
+        body:_workspaceLayout(context,includeModeSwitcher:true),
       ),
     );
   }
