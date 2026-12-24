@@ -8158,7 +8158,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           backgroundColor:const Color(0xFF111827),
           foregroundColor:Colors.white,
           title:Text('مصمم التطبيقات · ${pages.length} شاشات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
-,
         ),
         body:_workspaceLayout(context,includeModeSwitcher:true),
       ),
