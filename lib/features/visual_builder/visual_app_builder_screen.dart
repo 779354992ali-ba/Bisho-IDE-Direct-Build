@@ -3707,18 +3707,11 @@ class MainActivity : ComponentActivity() {
     ));
   }
   void _selectNode(_Node n){
+    // Selection is reflected by the compact inspector already present in the
+    // phone workspace. Do not push an extra modal sheet on short viewports:
+    // that untracked route can remain above the workspace after a tab switch
+    // and its Navigator AbsorbPointer blocks event-palette taps and drags.
     setState((){selectedId=n.id;selectedIds.clear();});
-    if(MediaQuery.sizeOf(context).height<430){
-      showModalBottomSheet<void>(
-        context:_designerPanelContext??context,
-        isScrollControlled:true,
-        backgroundColor:bg,
-        builder:(_)=>SizedBox(
-          height:280,
-          child:Padding(padding:const EdgeInsets.all(10),child:_properties()),
-        ),
-      );
-    }
   }
 
   List<_Node> get _selectedGroup=>_walkNodes(nodes).where((node)=>selectedIds.contains(node.id)).toList();
