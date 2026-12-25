@@ -3266,12 +3266,7 @@ class MainActivity : ComponentActivity() {
               height:MediaQuery.sizeOf(dialogContext).height*.55,
               child:_variablesManagerPanel(onChanged:()=>refresh((){})),
             ),
-            actions:[
-              TextButton(
-                onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(),
-                child:const Text('إغلاق'),
-              ),
-            ],
+            actions:const [],
           ),
         ),
       );
