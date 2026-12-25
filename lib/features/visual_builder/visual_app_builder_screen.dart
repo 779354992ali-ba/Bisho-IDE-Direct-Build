@@ -7664,7 +7664,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         icon:const Icon(Icons.arrow_back_rounded,color:Colors.white70,size:18),
       ),
       const SizedBox(width:4),
-      const Expanded(child:Text('مصمم التطبيقات',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),
+      const Spacer(),
       Text('${pages.length} شاشة',style:const TextStyle(color:Colors.white54,fontSize:9)),
       const SizedBox(width:4),
     ]),
