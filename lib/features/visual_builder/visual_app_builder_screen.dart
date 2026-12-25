@@ -8344,7 +8344,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               if (!_splitShowInspector) TextButton.icon(onPressed: () => setState(() => _splitShowInspector = true), icon: const Icon(Icons.tune, size: 15), label: const Text('الخصائص')),
             ]),
           ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           _mobilePrototypeFooter(),
         ]),
       );
