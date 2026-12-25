@@ -7849,7 +7849,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         Expanded(child: Text('$projectName · مصمم التطبيقات',
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: compact ? 11 : 14))),
-        if (!compact) Text('${pages.length} شاشة',
+        if (!compact && !widget.embedded) Text('${pages.length} شاشة',
           style: const TextStyle(color: Colors.white60, fontSize: 10)),
         IconButton(
           tooltip: 'تراجع',
