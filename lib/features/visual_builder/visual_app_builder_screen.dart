@@ -7647,7 +7647,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
 
   Widget _designerHeader()=>Container(
-    height:38,
+    height:34,
     padding:const EdgeInsetsDirectional.only(start:4,end:7),
     decoration:BoxDecoration(
       color:const Color(0xFF111827),
@@ -8235,7 +8235,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       return Padding(
         padding: EdgeInsets.all(padding),
         child: Column(children: [
-          if (widget.embedded) ...[_designerHeader(), const SizedBox(height: 6)],
+          if (widget.embedded) ...[_designerHeader(), const SizedBox(height: 4)],
           _splitTopBar(compact: compact),
           if (!widget.embedded) ...[
             const SizedBox(height: 5),
