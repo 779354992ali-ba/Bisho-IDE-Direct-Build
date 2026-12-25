@@ -7950,6 +7950,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
 
   Widget _primaryActionBar() {
+    // Embedded workspaces already expose export beside Run and Build in the
+    // persistent prototype footer. Avoid rendering a second export action.
+    if (widget.embedded) return const SizedBox.shrink();
     // Component selection already has a dedicated workspace tab. Keep this
     // action strip focused on the distinct export operation.
     final exportAction = KeyedSubtree(
