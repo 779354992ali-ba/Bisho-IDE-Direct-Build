@@ -7844,8 +7844,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.folder_open_outlined, color: cyan, size: 19),
         ),
-        const Icon(Icons.auto_awesome_mosaic, color: Color(0xFF43DDF5), size: 20),
-        const SizedBox(width: 6),
         Expanded(child: Text('$projectName · مصمم التطبيقات',
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: compact ? 11 : 14))),
