@@ -8339,7 +8339,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           ] else ...[
             Expanded(child: _splitCanvasArea(compact: false, showEvents: true)),
           ],
-          if ((wide || medium) && !_splitViewFullScreen) ...[
+          if (medium && !_splitViewFullScreen) ...[
             const SizedBox(height: 5),
             Row(children: [
               if (!_splitShowPalette) TextButton.icon(onPressed: () => setState(() => _splitShowPalette = true), icon: const Icon(Icons.widgets, size: 15), label: const Text('المكونات')),
