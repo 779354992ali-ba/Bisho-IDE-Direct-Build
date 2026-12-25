@@ -8237,9 +8237,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         child: Column(children: [
           if (widget.embedded) ...[_designerHeader(), const SizedBox(height: 6)],
           _splitTopBar(compact: compact),
-          const SizedBox(height: 5),
-          _primaryActionBar(),
-          const SizedBox(height: 5),
+          if (!widget.embedded) ...[
+            const SizedBox(height: 5),
+            _primaryActionBar(),
+            const SizedBox(height: 5),
+          ],
           if (includeModeSwitcher) ...[_ideModeSwitcher(), const SizedBox(height: 5)],
           if (wide && !_splitViewFullScreen) ...[
             Expanded(key: const ValueKey('visual_builder_adaptive_desktop'), child: Row(
