@@ -3632,13 +3632,7 @@ class MainActivity : ComponentActivity() {
     return _panel(SingleChildScrollView(
       padding:const EdgeInsets.only(bottom:72),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-       const Text('عناصر التخطيط السريعة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
-       Wrap(spacing:4,runSpacing:4,children:[
-         _paletteItem('container',Icons.crop_square,'حاوية'),
-         _paletteItem('column',Icons.view_agenda,'عمود'),
-         _paletteItem('row',Icons.view_week,'صف'),
-       ]),
-       const SizedBox(height:6),
+
        Row(children:[
          Expanded(child:OutlinedButton.icon(onPressed:_showIconPicker,icon:const Icon(Icons.apps,size:13),label:const Text('الأيقونات',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2),minimumSize:const Size(0,30),visualDensity:VisualDensity.compact))),
          const SizedBox(width:4),
