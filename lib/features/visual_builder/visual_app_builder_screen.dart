@@ -723,6 +723,15 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
     _snapshot();
     setState((){node.isHiddenInDesigner=!node.isHiddenInDesigner;_syncActivePage();});
   }
+  void _restoreAllLayerVisibility(){
+    final hidden=_walkNodes(nodes).where((node)=>node.isHiddenInDesigner).toList(growable:false);
+    if(hidden.isEmpty)return;
+    _snapshot();
+    setState((){
+      for(final node in hidden){node.isHiddenInDesigner=false;}
+      _syncActivePage();
+    });
+  }
   void _toggleLayerExpanded(_Node node){
     setState((){if(!_collapsedLayerIds.add(node.id))_collapsedLayerIds.remove(node.id);});
   }
@@ -8028,6 +8037,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
   Widget _layerTree(){
     if(nodes.isEmpty)return _panel(const Center(child:Text('لا توجد عناصر في هذه الشاشة',style:TextStyle(color:Colors.white54))));
+    final hiddenLayerCount=_walkNodes(nodes).where((node)=>node.isHiddenInDesigner).length;
     return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[
         Expanded(child:SizedBox(
@@ -8083,6 +8093,16 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             constraints:const BoxConstraints.tightFor(width:25,height:27),
             visualDensity:VisualDensity.compact,
             icon:const Icon(Icons.deselect_rounded,size:16,color:Colors.white70),
+          ),
+        if(hiddenLayerCount>0)
+          IconButton(
+            key:const ValueKey('visual_builder_layer_show_all_hidden'),
+            tooltip:'إظهار جميع العناصر المخفية ($hiddenLayerCount)',
+            onPressed:_restoreAllLayerVisibility,
+            padding:EdgeInsets.zero,
+            constraints:const BoxConstraints.tightFor(width:25,height:27),
+            visualDensity:VisualDensity.compact,
+            icon:const Icon(Icons.visibility_rounded,size:16,color:Colors.orangeAccent),
           ),
         Text('${_walkNodes(nodes).length} عنصر',style:const TextStyle(color:Colors.white54,fontSize:10)),
       ]),
