@@ -5879,6 +5879,15 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if(!mounted||action==null)return;
       if(action=='whatsapp'){final phone=await _requestText(title:'WhatsApp',initialValue:'9677XXXXXXXX',label:'رقم مع رمز الدولة',confirmLabel:'إضافة');if(!mounted||phone==null||phone.trim().isEmpty)return;block['inputs']={'action':action,'phone':phone.trim()};}
       else{final url=await _requestText(title:action=='email'?'البريد الإلكتروني':'فتح رابط',initialValue:action=='email'?'user@example.com':'https://example.com',label:action=='email'?'عنوان البريد':'رابط HTTPS',confirmLabel:'إضافة');if(!mounted||url==null||url.trim().isEmpty)return;block['inputs']={'action':action,'url':url.trim()};}
+    }else if(type=='openUrl'){
+      final url=await _requestText(title:'فتح رابط',initialValue:'https://example.com',label:'رابط HTTPS',confirmLabel:'إضافة');
+      if(!mounted||url==null||url.trim().isEmpty)return;
+      final parsed=Uri.tryParse(url.trim());
+      if(parsed==null||!parsed.hasScheme||!{'http','https'}.contains(parsed.scheme.toLowerCase())){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل رابطاً صالحاً يبدأ بـ https:// أو http://.')));
+        return;
+      }
+      block['inputs']={'url':url.trim()};
     }else if(type=='showDialog'){
       final title=await _requestText(title:'عنوان مربع الحوار',initialValue:'تأكيد العملية',label:'العنوان',confirmLabel:'التالي');
       if(!mounted||title==null)return;
