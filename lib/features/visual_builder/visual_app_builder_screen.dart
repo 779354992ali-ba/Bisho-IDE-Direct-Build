@@ -7978,53 +7978,57 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     return Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,
       children:[
-        // Keep sibling reordering in its own narrow touch target above the row.
-        // The full row below is reserved for dropping into a container, so the
-        // nested DragTarget cannot swallow a drop-before gesture.
-        DragTarget<int>(
-          onWillAcceptWithDetails:(details)=>
-            details.data!=node.id&&identical(_siblingsForNode(details.data),siblings),
-          onAcceptWithDetails:(details)=>_moveExistingNodeBefore(details.data,node.id),
-          builder:(context,candidates,rejected)=>AnimatedContainer(
-            duration:const Duration(milliseconds:100),
-            height:candidates.isNotEmpty?10:5,
-            decoration:BoxDecoration(
-              border:Border(
-                top:BorderSide(
-                  color:candidates.isNotEmpty?cyan.withValues(alpha:.9):Colors.transparent,
-                  width:candidates.isNotEmpty?2.5:0,
+        // Both drop zones share the existing row geometry: the top strip
+        // handles sibling reordering while the remaining row accepts children.
+        // Overlaying the strip avoids adding list height and pushing touch rows
+        // beyond the compact phone inspector's clipped viewport.
+        Stack(
+          clipBehavior:Clip.none,
+          children:[
+            DragTarget<int>(
+              onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,node),
+              onAcceptWithDetails:(details)=>_moveExistingNodeInto(details.data,node),
+              builder:(context,candidates,rejected)=>Container(
+                decoration:BoxDecoration(
+                  color:candidates.isNotEmpty?cyan.withValues(alpha:.18):(active?const Color(0x332D7DFF):Colors.transparent),
+                  border:Border(
+                    left:BorderSide(color:active?cyan:Colors.transparent,width:2),
+                    bottom:BorderSide(color:candidates.isNotEmpty?cyan:const Color(0x182F4563)),
+                  ),
+                ),
+                child:Draggable<int>(
+                  data:node.id,
+                  maxSimultaneousDrags:1,
+                  feedback:Material(
+                    color:Colors.transparent,
+                    child:Container(
+                      constraints:const BoxConstraints(maxWidth:240),
+                      padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
+                      decoration:BoxDecoration(color:panel,border:Border.all(color:cyan),borderRadius:BorderRadius.circular(8)),
+                      child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11)),
+                    ),
+                  ),
+                  childWhenDragging:Opacity(opacity:.25,child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label)),
+                  child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label),
                 ),
               ),
             ),
-          ),
-        ),
-        DragTarget<int>(
-          onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,node),
-          onAcceptWithDetails:(details)=>_moveExistingNodeInto(details.data,node),
-          builder:(context,candidates,rejected)=>Container(
-            decoration:BoxDecoration(
-              color:candidates.isNotEmpty?cyan.withValues(alpha:.18):(active?const Color(0x332D7DFF):Colors.transparent),
-              border:Border(
-                left:BorderSide(color:active?cyan:Colors.transparent,width:2),
-                bottom:BorderSide(color:candidates.isNotEmpty?cyan:const Color(0x182F4563)),
-              ),
-            ),
-            child:Draggable<int>(
-              data:node.id,
-              maxSimultaneousDrags:1,
-              feedback:Material(
-                color:Colors.transparent,
-                child:Container(
-                  constraints:const BoxConstraints(maxWidth:240),
-                  padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
-                  decoration:BoxDecoration(color:panel,border:Border.all(color:cyan),borderRadius:BorderRadius.circular(8)),
-                  child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11)),
+            Positioned(
+              top:0,left:0,right:0,height:12,
+              child:DragTarget<int>(
+                onWillAcceptWithDetails:(details)=>
+                  details.data!=node.id&&identical(_siblingsForNode(details.data),siblings),
+                onAcceptWithDetails:(details)=>_moveExistingNodeBefore(details.data,node.id),
+                builder:(context,candidates,rejected)=>Container(
+                  color:Colors.transparent,
+                  alignment:Alignment.topCenter,
+                  child:candidates.isEmpty
+                    ? const SizedBox.expand()
+                    : Container(height:2.5,color:cyan.withValues(alpha:.95)),
                 ),
               ),
-              childWhenDragging:Opacity(opacity:.25,child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label)),
-              child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label),
             ),
-          ),
+          ],
         ),
         if(expanded)
           Padding(
