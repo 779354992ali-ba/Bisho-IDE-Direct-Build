@@ -8170,7 +8170,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           constraints: const BoxConstraints.tightFor(width: 30, height: 34),
           icon: const Icon(Icons.redo_rounded, color: Colors.white70, size: 18)),
         PopupMenuButton<String>(
-          tooltip: 'الأدوات والخدمات',
+          tooltip: 'أدوات المصمم',
           padding: EdgeInsets.zero,
           icon: const Icon(Icons.grid_view_rounded, color: cyan, size: 19),
           onSelected: (tool) {
