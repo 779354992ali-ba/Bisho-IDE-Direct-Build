@@ -41,13 +41,14 @@ class VisualBuilderExport {
 /// A JSON-tree node: each visual component owns its properties, events and children.
 /// The reader accepts the previous flat format so existing saved projects remain compatible.
 class _Node {
-  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.marginHorizontal=0,this.alignment='stretch',this.fontFamily='Cairo',List<_Node>? children,Map<String,String>? events})
+  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.marginHorizontal=0,this.alignment='stretch',this.gridColumns=2,this.fontFamily='Cairo',List<_Node>? children,Map<String,String>? events})
       : children=children??< _Node >[], events=events??<String,String>{};
   final int id;
   String kind;
   String text;
   int color, background;
   double size, padding, radius, height, width, spacing, marginHorizontal;
+  int gridColumns;
   String alignment;
   String fontFamily;
   String? textVariable, visibilityVariable, assetImage;
@@ -58,10 +59,10 @@ class _Node {
   int? actionTargetPageId;
   final List<_Node> children;
   final Map<String,String> events;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..sharedTextKey=sharedTextKey..sharedVisibilityKey=sharedVisibilityKey..sharedValueKey=sharedValueKey..authVisibility=authVisibility..allowedRoles=allowedRoles..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,gridColumns:gridColumns,fontFamily:fontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..sharedTextKey=sharedTextKey..sharedVisibilityKey=sharedVisibilityKey..sharedValueKey=sharedValueKey..authVisibility=authVisibility..allowedRoles=allowedRoles..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId;
   Map<String,dynamic> toJson()=>{
     'schemaVersion':1,'id':id,'type':kind,
-    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'fontFamily':fontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'sharedTextKey':sharedTextKey,'sharedVisibilityKey':sharedVisibilityKey,'sharedValueKey':sharedValueKey,'authVisibility':authVisibility,'allowedRoles':allowedRoles,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
+    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'gridColumns':gridColumns,'fontFamily':fontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'sharedTextKey':sharedTextKey,'sharedVisibilityKey':sharedVisibilityKey,'sharedValueKey':sharedValueKey,'authVisibility':authVisibility,'allowedRoles':allowedRoles,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
     'events':events,
     'children':children.map((node)=>node.toJson()).toList(),
   };
@@ -85,6 +86,7 @@ class _Node {
       spacing:(properties['spacing'] as num?)?.toDouble()??6,
       marginHorizontal:(properties['marginHorizontal'] as num?)?.toDouble()??0,
       alignment:properties['alignment']?.toString()??'stretch',
+      gridColumns:((properties['gridColumns'] as num?)?.toInt()??2).clamp(1,6).toInt(),
       fontFamily:properties['fontFamily']?.toString()??'Cairo',
       children:childValues.whereType<Map>().map((child)=>_Node.fromJson(Map<String,dynamic>.from(child))).toList(),
       events:eventValues.map((key,value)=>MapEntry(key,value.toString())),
@@ -160,7 +162,7 @@ class VisualAppBuilderScreen extends StatefulWidget {
   @override State<VisualAppBuilderScreen> createState()=>_VisualAppBuilderScreenState();
 }
 
-class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
+class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with WidgetsBindingObserver {
   static const bg=Color(0xFF0B1120), panel=Color(0xFF151F32), cyan=Color(0xFF0066FF), violet=Color(0xFF0066FF);
   final nodes=< _Node >[];
   final ScrollController _canvasScrollController=ScrollController();
@@ -242,6 +244,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   String projectTheme='dark';
   String projectDirection='rtl';
   static const String _projectsStorageKey='bisho_visual_projects_v1';
+  Timer? _projectAutosaveTimer;
+  bool _hasSavedProject=false;
+  bool _projectSaveRunning=false;
+  bool _projectSavePending=false;
+  Completer<void>? _projectSaveCompleter;
 
   _Node? get selected { for (final n in _walkNodes(nodes)) { if (n.id == selectedId) return n; } return null; }
 
@@ -265,6 +272,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     }
   }
   @override void dispose(){
+    if(_hasSavedProject)unawaited(_flushProjectAutosave());
+    _projectAutosaveTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _sourceSyncTimer?.cancel();
     _canvasScrollController.dispose();
     _eventEditorScrollController.dispose();
@@ -285,6 +295,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
 
   @override void initState(){
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadMockEndpoints();
     _loadRealApiEndpoints();
     _loadAuthConfiguration();
@@ -300,7 +311,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     if(template!=null){_applyTemplate(template);undoStack.clear();redoStack.clear();}
     if(widget.exportOnInit){WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_export();});}
   }
-  void _syncActivePage(){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}}
+  void _syncActivePage({bool scheduleAutosave=true}){final i=pages.indexWhere((p)=>p.id==activePageId);if(i>=0){pages[i].title=screenTitle;pages[i].nodes=nodes.map((n)=>n.copy()).toList();}if(scheduleAutosave)_scheduleProjectAutosave();}
+  void _scheduleProjectAutosave(){if(!_hasSavedProject||!mounted)return;_projectSavePending=true;if(_projectSaveRunning)return;_projectAutosaveTimer?.cancel();_projectAutosaveTimer=Timer(const Duration(milliseconds:700),(){_projectAutosaveTimer=null;unawaited(_saveCurrentProject(showFeedback:false));});}
+  Future<void> _flushProjectAutosave() async {if(!_hasSavedProject)return;_projectAutosaveTimer?.cancel();_projectAutosaveTimer=null;await _saveCurrentProject(showFeedback:false);}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused||state==AppLifecycleState.detached)unawaited(_flushProjectAutosave());}
   void _sanitizePageLinks(){final ids=pages.map((page)=>page.id).toSet();for(final page in pages){if(page.redirectScreenId!=null&&!ids.contains(page.redirectScreenId))page.redirectScreenId=null;for(final node in page.nodes){if(node.actionTargetPageId!=null&&!ids.contains(node.actionTargetPageId))node.actionTargetPageId=null;}}}
   List<_BuilderPage> _exportPages(){_syncActivePage();_sanitizePageLinks();return pages;}
   Future<void> _restorePreviewPageAccess() async {
@@ -691,6 +705,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   }
   void _snapshot(){
     _sourceSyncPending=true;
+    _scheduleProjectAutosave();
     undoStack.add(_captureSnapshot());
     if(undoStack.length>50)undoStack.removeAt(0);
     redoStack.clear();
@@ -740,11 +755,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
   void _addFromPalette(String kind,bool compact,{bool nestInSelection=false}){
     final parent=selected;
     final canNest=nestInSelection&&parent!=null&&
-        const {'column','row','container','card','listView','drawer'}.contains(parent.kind);
+        const {'column','row','container','card','listView','gridView','drawer'}.contains(parent.kind);
     _snapshot();
-    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','checkbox':'اختيار','switch':'تفعيل','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','checkbox':'اختيار','switch':'تفعيل','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'قائمة العناصر','gridView':'شبكة العناصر','drawer':'القائمة الجانبية'};
     final n=_addModel(kind,labels[kind]??'عنصر جديد');
-    if(const {'column','row','container','listView','drawer'}.contains(kind)){n.height=kind=='container'?120:kind=='drawer'?180:72;}
+    if(const {'column','row','container','listView','gridView','drawer'}.contains(kind)){n.height=kind=='container'?120:kind=='drawer'?180:72;}
     setState(() {
       if(canNest){parent.children.add(n);}else{nodes.add(n);}
       selectedId=n.id;
@@ -761,10 +776,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
     // The active editor tree is the write model. Resolve by stable id after
     // snapshot synchronization, then persist the same tree into its page.
     final parent=_findNodeById(parentId);
-    if(parent==null||!const {'column','row','container','card','listView','drawer'}.contains(parent.kind))return;
-    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'','drawer':'القائمة الجانبية'};
+    if(parent==null||!const {'column','row','container','card','listView','gridView','drawer'}.contains(parent.kind))return;
+    const labels={'heading':'عنوان رئيسي','text':'اكتب النص هنا','button':'زر جديد','image':'https://picsum.photos/640/360','card':'بطاقة محتوى','input':'أدخل النص هنا','icon':'star','nav':'الرئيسية|بحث|حسابي','divider':'','spacer':'','column':'','row':'','container':'','listView':'قائمة العناصر','gridView':'شبكة العناصر','drawer':'القائمة الجانبية'};
     final child=_addModel(kind,labels[kind]??'عنصر جديد');
-    if(const {'column','row','container','listView','drawer'}.contains(kind)){child.height=kind=='container'?112:kind=='drawer'?160:64;}
+    if(const {'column','row','container','listView','gridView','drawer'}.contains(kind)){child.height=kind=='container'?112:kind=='drawer'?160:64;}
     setState((){
       parent.children.add(child);
       selectedId=child.id;
@@ -779,7 +794,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
       builder:(sheetContext)=>SafeArea(
         child:Wrap(children:[
           const ListTile(title:Text('إضافة عنصر داخل الحاوية',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),
-          for(final item in const [('heading','عنوان'),('text','نص'),('button','زر'),('image','صورة'),('card','بطاقة'),('input','حقل إدخال'),('icon','أيقونة'),('divider','فاصل')])
+          for(final item in const [('heading','عنوان'),('text','نص'),('button','زر'),('image','صورة'),('card','بطاقة'),('input','حقل إدخال'),('listView','قائمة عناصر'),('gridView','شبكة عناصر'),('icon','أيقونة'),('divider','فاصل')])
             ListTile(
               key:ValueKey('visual_builder_nested_choice_${item.$1}'),
               leading:Icon(_nodeIcon(item.$1),color:cyan),
@@ -1581,7 +1596,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         if(source.isEmpty){
           final children=n.children.map(_flutterNode).join('\\n');
           return n.kind=='gridView'
-            ? "      Padding(padding: EdgeInsets.all($p), child: GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2, children: [$children ])),"
+            ? "      Padding(padding: EdgeInsets.all($p), child: GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: ${n.gridColumns}, children: [$children ])),"
             : "      Padding(padding: EdgeInsets.all($p), child: ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [$children ])),";
         }
         final safeId=n.id.abs();
@@ -1589,7 +1604,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> {
         final item='_visualItem$safeId';
         final children=n.children.map((child)=>_flutterNode(_listBoundNode(child,item))).join('\\n');
         final builder=n.kind=='gridView'
-          ? "GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 6, crossAxisSpacing: 6), itemCount: $items.length, itemBuilder: (context, index) { final $item = $items[index] is Map ? Map<String, Object?>.from($items[index] as Map) : <String, Object?>{'value': $items[index]}; return Column(mainAxisSize: MainAxisSize.min, children: [$children ]); })"
+          ? "GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: ${n.gridColumns}, mainAxisSpacing: 6, crossAxisSpacing: 6), itemCount: $items.length, itemBuilder: (context, index) { final $item = $items[index] is Map ? Map<String, Object?>.from($items[index] as Map) : <String, Object?>{'value': $items[index]}; return Column(mainAxisSize: MainAxisSize.min, children: [$children ]); })"
           : "ListView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: $items.length, itemBuilder: (context, index) { final $item = $items[index] is Map ? Map<String, Object?>.from($items[index] as Map) : <String, Object?>{'value': $items[index]}; return Column(mainAxisSize: MainAxisSize.min, children: [$children ]); })";
         return "      Padding(padding: EdgeInsets.all($p), child: ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(source)}', fallback: const <Object?>[]), builder: (context, value, child) { final $items = value is List ? value : const <Object?>[]; return $builder; })),";
       }
@@ -2139,7 +2154,7 @@ $screenCode
     final wrapper='display:"flex",justifyContent:"$justify",width:"100%",height:${n.height>0?'${n.height}':'"auto"'},margin:"${n.spacing}px ${n.marginHorizontal==0?'0':'${n.marginHorizontal}px'}"';
     final common='boxSizing:"border-box",maxWidth:"100%",width:"$width",padding:${n.padding},borderRadius:${n.radius},fontFamily:${jsonEncode('${n.fontFamily}, Noto Sans Arabic, Noto Naskh Arabic, Tahoma, Arial, sans-serif')}';
     String child;
-    if(const {'column','row','container','card','listView','drawer'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','gridView','drawer'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? '<div style={{minHeight:56,border:"1px dashed #94A3B8",borderRadius:8,display:"grid",placeItems:"center",color:"#64748B"}}>اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_reactNode(node,exportPages:exportPages)).join('');
@@ -2206,7 +2221,7 @@ export default function App() {
     final gap=n.spacing.toString(), padding=n.padding.toString(), radius=n.radius.toString();
     final wrapper='display:flex;justify-content:$justify;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap 0';
     final common='box-sizing:border-box;max-width:100%;width:$width';
-    if(const {'column','row','container','card','listView','drawer'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','gridView','drawer'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_vueNode(node,exportPages:exportPages)).join('');
@@ -3578,7 +3593,7 @@ class MainActivity : ComponentActivity() {
   bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
-      ('listView',Icons.list_alt,'قائمة'),('gridView',Icons.grid_view,'شبكة'),('drawer',Icons.menu_open,'قائمة جانبية'),
+      ('listView',Icons.list_alt,'قائمة عناصر'),('gridView',Icons.grid_view,'شبكة عناصر'),('drawer',Icons.menu_open,'قائمة جانبية'),
       ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
       ('checkbox',Icons.check_box_outlined,'مربع اختيار'),('switch',Icons.toggle_on_outlined,'مفتاح تبديل'),
@@ -4360,8 +4375,10 @@ class MainActivity : ComponentActivity() {
             final child=n.kind=='row'
               ? SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:rendered))
               : n.kind=='gridView'
-                ? GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,children:rendered)
-                : n.height>0&&const {'container','card','drawer'}.contains(n.kind)
+                ? GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:n.gridColumns,children:rendered)
+                : n.kind=='listView'
+                  ? ListView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),children:rendered)
+                  : n.height>0&&const {'container','card','drawer'}.contains(n.kind)
                 ? SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered))
                 : Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered);
             return SizedBox(
@@ -4596,7 +4613,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
 
   Widget _properties({bool showInspectorNavigation=true,bool scrollable=false,bool showNodeActions=true}){final n=selected;final content=Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[Expanded(child:Text('خصائص العنصر',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:11))),if(showNodeActions&&n!=null&&const {'column','row','container','card','listView','drawer'}.contains(n.kind))IconButton(tooltip:'إضافة عنصر داخل الحاوية',onPressed:()=>_chooseNestedChild(n.id),constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),if(showNodeActions)IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:16)),if(showNodeActions)IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:16)),if(showNodeActions)IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:17))]),if(showInspectorNavigation&&_mobileInspectorTab==0)Padding(padding:const EdgeInsets.only(top:4,bottom:6),child:Row(children:[Expanded(child:TextButton(key:const ValueKey('visual_builder_properties_navigation_tab_0'),onPressed:()=>setState(()=>_mobileInspectorTab=0),child:const Text('الخصائص',style:TextStyle(fontSize:9)))),Expanded(child:TextButton(key:const ValueKey('visual_builder_inspector_tab_1'),onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),child:const Text('الطبقات',style:TextStyle(fontSize:9)))),Expanded(child:TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:_openMobileEvents,child:const Text('الأحداث',style:TextStyle(fontSize:9))))])),
+    Row(children:[Expanded(child:Text('خصائص العنصر',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:11))),if(showNodeActions&&n!=null&&const {'column','row','container','card','listView','gridView','drawer'}.contains(n.kind))IconButton(tooltip:'إضافة عنصر داخل الحاوية',onPressed:()=>_chooseNestedChild(n.id),constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),if(showNodeActions)IconButton(tooltip:'للأعلى',onPressed:n==null?null:()=>_move(-1),constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.arrow_upward,color:Colors.white70,size:16)),if(showNodeActions)IconButton(tooltip:'للأسفل',onPressed:n==null?null:()=>_move(1),constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.arrow_downward,color:Colors.white70,size:16)),if(showNodeActions)IconButton(tooltip:'حذف',onPressed:n==null?null:_delete,constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171),size:17))]),if(showInspectorNavigation&&_mobileInspectorTab==0)Padding(padding:const EdgeInsets.only(top:4,bottom:6),child:Row(children:[Expanded(child:TextButton(key:const ValueKey('visual_builder_properties_navigation_tab_0'),onPressed:()=>setState(()=>_mobileInspectorTab=0),child:const Text('الخصائص',style:TextStyle(fontSize:9)))),Expanded(child:TextButton(key:const ValueKey('visual_builder_inspector_tab_1'),onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),child:const Text('الطبقات',style:TextStyle(fontSize:9)))),Expanded(child:TextButton(key:const ValueKey('visual_builder_inspector_tab_2'),onPressed:_openMobileEvents,child:const Text('الأحداث',style:TextStyle(fontSize:9))))])),
     if(selectedIds.length>1)Padding(padding:const EdgeInsets.only(bottom:6),child:Text('تم تحديد ${selectedIds.length} عناصر · اضغط خصائص العنصر لإدارة المجموعة',key:const ValueKey('visual_builder_group_selection_status'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:9))),
     if(n==null)const Center(child:Text('حدد عنصراً لتعديل خصائصه',style:TextStyle(color:Colors.white54,fontSize:11)))
     else ListView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),children:[
@@ -4607,7 +4624,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         leading: const Icon(Icons.palette_outlined, color: cyan, size: 18),
         title: const Text('المظهر والنص', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
         children: [
-          Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);_syncActivePage();},onEditingComplete:(){_editingNodeId=null;_syncActivePage();},onFieldSubmitted:(_){_editingNodeId=null;_syncActivePage();}),Row(children:[Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.textVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('ربط النص بمتغير'),items:[const DropdownMenuItem<String?>(value:null,child:Text('نص ثابت')),for(final variable in variables.where((item)=>item.type=='String'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.textVariable=value);})),const SizedBox(width:8),Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.visibilityVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('الظهور'),items:[const DropdownMenuItem<String?>(value:null,child:Text('ظاهر دائماً')),for(final variable in variables.where((item)=>item.type=='bool'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.visibilityVariable=value);} ))]),const SizedBox(height:8),
+          Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),if(n.kind=='gridView')Padding(padding:const EdgeInsets.only(top:8,bottom:4),child:DropdownButtonFormField<int>(key:ValueKey('visual_builder_grid_columns_${n.id}'),value:n.gridColumns,dropdownColor:panel,decoration:const InputDecoration(labelText:'عدد أعمدة الشبكة',isDense:true),items:List.generate(6,(index)=>DropdownMenuItem(value:index+1,child:Text('${index+1} أعمدة'))),onChanged:(value){if(value!=null){_snapshot();setState(()=>n.gridColumns=value);_syncActivePage();}})),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);_syncActivePage();},onEditingComplete:(){_editingNodeId=null;_syncActivePage();},onFieldSubmitted:(_){_editingNodeId=null;_syncActivePage();}),Row(children:[Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.textVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('ربط النص بمتغير'),items:[const DropdownMenuItem<String?>(value:null,child:Text('نص ثابت')),for(final variable in variables.where((item)=>item.type=='String'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.textVariable=value);})),const SizedBox(width:8),Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.visibilityVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('الظهور'),items:[const DropdownMenuItem<String?>(value:null,child:Text('ظاهر دائماً')),for(final variable in variables.where((item)=>item.type=='bool'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.visibilityVariable=value);} ))]),const SizedBox(height:8),
        
           _slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),_slider('الهامش الأفقي',n.marginHorizontal,0,32,(v)=>setState(()=>n.marginHorizontal=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v)=>setState(()=>n.color=v),n.color),if(const {'button','card','container'}.contains(n.kind))... [const SizedBox(height:9),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v){_snapshot();setState(()=>n.background=v);},n.background)]
         ],
@@ -4782,6 +4799,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'spacing': node.spacing,
       'marginHorizontal': node.marginHorizontal,
       'alignment': node.alignment,
+      'gridColumns': node.gridColumns,
       'fontFamily': node.fontFamily,
       'textVariable':node.textVariable,
       'visibilityVariable':node.visibilityVariable,
@@ -4872,7 +4890,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   }
 
   VisualBuilderAst _buildAstDocument() {
-    _syncActivePage();
+    _syncActivePage(scheduleAutosave:false);
     return VisualBuilderAst(
       id: 'bisho-visual-${pages.first.id}',
       name: screenTitle,
@@ -4888,7 +4906,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
 
   Map<String,dynamic> _projectDocument() {
-    _syncActivePage();
+    _syncActivePage(scheduleAutosave:false);
     final ast=_buildAstDocument();
     final issues=ast.validate();
     if(issues.isNotEmpty) throw FormatException(issues.first);
@@ -4919,25 +4937,42 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     await prefs.setString(_projectsStorageKey,jsonEncode(projects));
   }
 
-  Future<void> _saveCurrentProject() async {
+  Future<void> _saveCurrentProject({bool showFeedback=true}) async {
+    _projectAutosaveTimer?.cancel();
+    _projectAutosaveTimer=null;
+    if(_projectSaveRunning){_projectSavePending=true;await _projectSaveCompleter?.future;return;}
+    _projectSaveRunning=true;
+    _projectSaveCompleter=Completer<void>();
+    var saved=false;
     try {
-      final projects=await _readProjects();
-      final document=_projectDocument();
-      final record=<String,dynamic>{
-        'id':applicationId,'name':projectName,'theme':projectTheme,
-        'direction':projectDirection,'document':document,
-        'updatedAt':DateTime.now().toIso8601String(),
-      };
-      final index=projects.indexWhere((item)=>item['id']==applicationId);
-      if(index<0)projects.add(record);else projects[index]=record;
-      await _writeProjects(projects);
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ المشروع في قائمة المشاريع.')));
+      do {
+        _projectSavePending=false;
+        final projects=await _readProjects();
+        final document=_projectDocument();
+        final record=<String,dynamic>{
+          'id':applicationId,'name':projectName,'theme':projectTheme,
+          'direction':projectDirection,'document':document,
+          'updatedAt':DateTime.now().toIso8601String(),
+        };
+        final index=projects.indexWhere((item)=>item['id']==applicationId);
+        if(index<0)projects.add(record);else projects[index]=record;
+        await _writeProjects(projects);
+        saved=true;
+      } while(_projectSavePending);
+      if(saved){_hasSavedProject=true;if(showFeedback&&mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ المشروع في قائمة المشاريع.')));}
     } catch(error) {
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر حفظ المشروع: $error')));
+      if(showFeedback&&mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر حفظ المشروع: $error')));
+    } finally {
+      _projectSaveRunning=false;
+      _projectSaveCompleter?.complete();
+      _projectSaveCompleter=null;
+      if(_projectSavePending&&_hasSavedProject)_scheduleProjectAutosave();
     }
   }
 
   Future<void> _openSavedProject(Map<String,dynamic> project) async {
+    await _flushProjectAutosave();
+    _projectAutosaveTimer?.cancel();
     final document=project['document'];
     if(document is! Map) {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ملف المشروع غير صالح.')));
@@ -4946,6 +4981,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     final prefs=await SharedPreferences.getInstance();
     await prefs.setString('bisho_visual_builder_draft',jsonEncode(Map<String,dynamic>.from(document)));
     if(!mounted)return;
+    _hasSavedProject=true;
     setState((){
       projectName=project['name']?.toString()??'مشروعي';
       applicationId=project['id']?.toString()??'com.bisho.myapp';
@@ -5190,8 +5226,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         return;
       }
 
+      await _flushProjectAutosave();
+      _projectAutosaveTimer?.cancel();
       _snapshot();
       setState(() {
+        _hasSavedProject=true;
         projectName = cleanName;
         applicationId = cleanId;
         projectTheme = theme;
