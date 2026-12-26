@@ -8021,6 +8021,16 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           visualDensity:VisualDensity.compact,
           icon:const Icon(Icons.unfold_less_rounded,size:17,color:Colors.white70),
         ),
+        if(selectedIds.isNotEmpty)
+          IconButton(
+            key:const ValueKey('visual_builder_layer_clear_multi_selection'),
+            tooltip:'إلغاء تحديد المجموعة',
+            onPressed:()=>setState(()=>selectedIds.clear()),
+            padding:EdgeInsets.zero,
+            constraints:const BoxConstraints.tightFor(width:25,height:27),
+            visualDensity:VisualDensity.compact,
+            icon:const Icon(Icons.deselect_rounded,size:16,color:Colors.white70),
+          ),
         Text('${_walkNodes(nodes).length} عنصر',style:const TextStyle(color:Colors.white54,fontSize:10)),
       ]),
       const SizedBox(height:4),
