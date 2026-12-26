@@ -8409,8 +8409,12 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       Widget control = TextButton.icon(
         key: ValueKey('visual_builder_mobile_tab_$value'),
         onPressed: () => setState(() {
-          _mobileBottomTab = _mobileBottomTab == value ? -1 : value;
-          _mobileWorkspaceTab = switch (value) { 0 => 1, 2 => 2, _ => 0 };
+          // Keep the historical widget keys stable while mapping their
+          // labels to the actual compact-sheet panels: key 1 = components,
+          // key 0 = properties. The canvas remains visible behind either.
+          final panelValue = value == 1 ? 0 : value == 0 ? 1 : value;
+          _mobileBottomTab = _mobileBottomTab == panelValue ? -1 : panelValue;
+          _mobileWorkspaceTab = switch (panelValue) { 0 => 1, 2 => 2, _ => 0 };
           _compactToolsExpanded = _mobileBottomTab >= 0;
           if (value == 2 && _eventEditorScrollController.hasClients) {
             _eventEditorScrollController.jumpTo(0);
