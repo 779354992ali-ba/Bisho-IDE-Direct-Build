@@ -3661,7 +3661,7 @@ class MainActivity : ComponentActivity() {
             color:Colors.transparent,
             borderRadius:BorderRadius.circular(10),
             child:InkWell(
-              key:kind=='container'?null:ValueKey('visual_builder_add_$kind'),
+              key:compact&&kind=='container'?null:ValueKey('visual_builder_add_$kind'),
               borderRadius:BorderRadius.circular(10),
               onTap:()=>_addFromPalette(kind,compact,nestInSelection:true),
               child:Padding(
@@ -5644,7 +5644,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم إدراج المكوّن بمعرفات جديدة وفريدة.')),
+          const SnackBar(
+            content: Text('تم إدراج المكوّن بمعرفات جديدة وفريدة.'),
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.fromLTRB(12, 0, 12, 80),
+          ),
         );
       }
     } catch (error) {
@@ -8031,7 +8035,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             onTap:()=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true,showNodeActions:true)),
             child:const Text('خصائص العنصر',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)),
           )),
-          if(_mobileInspectorExpanded)IconButton(key:const ValueKey('visual_builder_inspector_tab_1'),tooltip:'الطبقات',onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.account_tree_outlined,color:cyan,size:15)),
+          if(_mobileInspectorExpanded)IconButton(tooltip:'الطبقات',onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.account_tree_outlined,color:cyan,size:15)),
           if(_mobileInspectorExpanded)IconButton(tooltip:'الأحداث',onPressed:_openMobileEvents,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.bolt_outlined,color:cyan,size:15)),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
@@ -8173,6 +8177,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints.tightFor(width: 30, height: 34),
           icon: const Icon(Icons.redo_rounded, color: Colors.white70, size: 18)),
+        IconButton(
+          tooltip: 'استعادة التصميم المحفوظ',
+          onPressed: _loadDesign,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints.tightFor(width: 30, height: 34),
+          icon: const Icon(Icons.restore_rounded, color: Color(0xFFC4A7FF), size: 18),
+        ),
         PopupMenuButton<String>(
           tooltip: 'أدوات المصمم',
           padding: EdgeInsets.zero,
@@ -8457,6 +8469,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       } else if (value == 2) {
         control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_events'),
           child: KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_2'), child: control));
+      } else if (value == 3 && _mobileInspectorExpanded) {
+        control = KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_1'), child: control);
       }
       return Expanded(child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
