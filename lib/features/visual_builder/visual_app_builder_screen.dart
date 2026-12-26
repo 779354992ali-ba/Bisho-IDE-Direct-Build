@@ -643,25 +643,34 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
     if(root.id==id)return true;
     return root.children.any((child)=>_treeContainsId(child,id));
   }
+  Set<int> _layerDragIdsFor(int movingId)=>_activeLayerDragIds.contains(movingId)&&_activeLayerDragIds.length>1
+      ? Set<int>.from(_activeLayerDragIds)
+      : <int>{movingId};
   bool _canAcceptExistingNode(int movingId,_Node target){
-    if(movingId==target.id)return false;
-    final moving=_findNodeById(movingId);
-    if(moving==null||!const {'column','row','container','card','listView','gridView','drawer','padding','center','expanded'}.contains(target.kind))return false;
-    return !_treeContainsId(moving,target.id);
+    if(movingId==target.id||!const {'column','row','container','card','listView','gridView','drawer','padding','center','expanded'}.contains(target.kind))return false;
+    final source=_siblingsForNode(movingId);
+    final dragIds=_layerDragIdsFor(movingId);
+    if(source==null)return false;
+    for(final id in dragIds){
+      final moving=_findNodeById(id);
+      if(moving==null||id==target.id||!identical(_siblingsForNode(id),source)||_treeContainsId(moving,target.id))return false;
+    }
+    return true;
+  }
+  bool _canMoveExistingNodeBefore(int movingId,int targetId){
+    if(movingId==targetId)return false;
+    final source=_siblingsForNode(movingId);
+    if(source==null||!identical(source,_siblingsForNode(targetId)))return false;
+    final dragIds=_layerDragIdsFor(movingId);
+    return dragIds.every((id)=>identical(_siblingsForNode(id),source)&&!dragIds.contains(targetId));
   }
   void _moveExistingNodeInto(int movingId,_Node target){
     if(!_canAcceptExistingNode(movingId,target))return;
     final source=_siblingsForNode(movingId);
     if(source==null)return;
-    final dragIds=_activeLayerDragIds.contains(movingId)&&_activeLayerDragIds.length>1
-        ? Set<int>.from(_activeLayerDragIds)
-        : <int>{movingId};
-    final groupIsMovable=dragIds.length>1&&
-        dragIds.every((id)=>identical(_siblingsForNode(id),source))&&
-        dragIds.every((id){
-          final item=_findNodeById(id);
-          return item!=null&&id!=target.id&&!_treeContainsId(item,target.id);
-        });
+    final dragIds=_layerDragIdsFor(movingId);
+    final groupIsMovable=dragIds.length>1;
+    if(groupIsMovable&&!_canAcceptExistingNode(movingId,target))return;
     final movingNodes=source.where((node)=>groupIsMovable
         ? dragIds.contains(node.id)
         : node.id==movingId).toList(growable:false);
@@ -4099,12 +4108,9 @@ class MainActivity : ComponentActivity() {
     final source=_siblingsForNode(movingId);
     final targetSource=_siblingsForNode(targetId);
     if(source==null||!identical(source,targetSource)||movingId==targetId)return;
-    final dragIds=_activeLayerDragIds.contains(movingId)&&_activeLayerDragIds.length>1
-        ? Set<int>.from(_activeLayerDragIds)
-        : <int>{movingId};
-    final groupIsMovable=dragIds.length>1&&
-        dragIds.every((id)=>identical(_siblingsForNode(id),source))&&
-        !dragIds.contains(targetId);
+    final dragIds=_layerDragIdsFor(movingId);
+    final groupIsMovable=dragIds.length>1;
+    if(groupIsMovable&&!_canMoveExistingNodeBefore(movingId,targetId))return;
     final movingNodes=source.where((node)=>groupIsMovable
         ? dragIds.contains(node.id)
         : node.id==movingId).toList(growable:false);
@@ -4124,7 +4130,7 @@ class MainActivity : ComponentActivity() {
   }
   Widget _previewNestedDropTarget(_Node child,List<_Node> siblings){
     return DragTarget<int>(
-      onWillAcceptWithDetails:(details)=>details.data!=child.id&&identical(_siblingsForNode(details.data),siblings),
+      onWillAcceptWithDetails:(details)=>_canMoveExistingNodeBefore(details.data,child.id),
       onAcceptWithDetails:(details)=>_moveExistingNodeBefore(details.data,child.id),
       builder:(context,candidates,rejected)=>AnimatedContainer(
         duration:const Duration(milliseconds:100),
@@ -8171,8 +8177,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             Positioned(
               top:0,left:0,right:0,height:12,
               child:DragTarget<int>(
-                onWillAcceptWithDetails:(details)=>
-                  details.data!=node.id&&identical(_siblingsForNode(details.data),siblings),
+                onWillAcceptWithDetails:(details)=>_canMoveExistingNodeBefore(details.data,node.id),
                 onAcceptWithDetails:(details)=>_moveExistingNodeBefore(details.data,node.id),
                 builder:(context,candidates,rejected)=>Container(
                   color:Colors.transparent,
