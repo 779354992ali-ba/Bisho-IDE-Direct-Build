@@ -194,7 +194,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   bool _splitShowPalette=true;
   bool _splitShowInspector=true;
   bool _splitShowEvents=true;
-  bool _compactToolsExpanded=true;
+  bool _compactToolsExpanded=false;
   bool _variablesDialogOpen=false;
   VoidCallback? _eventEditorRefresh;
   ValueNotifier<int>? _mobilePanelRevision;
@@ -8005,6 +8005,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           tooltip: _splitViewFullScreen ? 'استعادة اللوحات' : 'ملء الشاشة للمعاينة',
           onPressed: () => setState(() {
             _splitViewFullScreen = !_splitViewFullScreen;
+            _compactToolsExpanded = false;
             _mobileWorkspaceTab = 0;
             _splitShowPalette = !_splitViewFullScreen;
             _splitShowInspector = !_splitViewFullScreen;
@@ -8318,11 +8319,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               textDirection: TextDirection.rtl,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_splitShowInspector) Expanded(flex: 25, child: inspectorPanel()),
+                if (_splitShowInspector) Expanded(flex: 22, child: inspectorPanel()),
                 if (_splitShowInspector) const SizedBox(width: 7),
-                Expanded(flex: 52, child: _splitCanvasArea(compact: false, showEvents: true)),
+                Expanded(flex: 60, child: _splitCanvasArea(compact: false, showEvents: true)),
                 if (_splitShowPalette) const SizedBox(width: 7),
-                if (_splitShowPalette) Expanded(flex: 23, child: palettePanel()),
+                if (_splitShowPalette) Expanded(flex: 18, child: palettePanel()),
                 if (!_splitShowPalette || !_splitShowInspector) ...[
                   const SizedBox(width: 4),
                   SizedBox(width: 42, child: Column(children: [
@@ -8334,9 +8335,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             )),
           ] else if (medium && !_splitViewFullScreen) ...[
             Expanded(key: const ValueKey('visual_builder_adaptive_tablet'), child: Row(textDirection: TextDirection.rtl, children: [
-              Expanded(flex: 58, child: _splitCanvasArea(compact: shortViewport, showEvents: !shortViewport)),
+              Expanded(flex: 72, child: _splitCanvasArea(compact: shortViewport, showEvents: !shortViewport)),
               const SizedBox(width: 7),
-              Expanded(flex: 42, child: _mobileWorkspaceTab == 1 ? palettePanel() : inspectorPanel()),
+              Expanded(flex: 28, child: _mobileWorkspaceTab == 1 ? palettePanel() : inspectorPanel()),
             ])),
             const SizedBox(height: 5),
             _splitTabBar(compact: false),
@@ -8344,7 +8345,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             Expanded(
               key: const ValueKey('visual_builder_adaptive_mobile'),
               child: LayoutBuilder(builder: (context, mobileConstraints) {
-                final toolsWidth = (mobileConstraints.maxWidth * .44).clamp(150.0, 190.0);
+                final toolsWidth = (mobileConstraints.maxWidth * .38).clamp(138.0, 166.0);
                 if (_mobileWorkspaceTab == 2) {
                   return _splitPanel(
                     title: 'محرر الأحداث',
@@ -8372,10 +8373,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                       child: _splitCanvasArea(compact: true, showEvents: false),
                     ),
                     const SizedBox(width: 6),
-                    if (_compactToolsExpanded)
-                      SizedBox(width: toolsWidth, child: compactToolsPanel())
-                    else
-                      SizedBox(width: 46, child: compactToolRail()),
+                    if (!_splitViewFullScreen)
+                      if (_compactToolsExpanded)
+                        SizedBox(width: toolsWidth, child: compactToolsPanel())
+                      else
+                        SizedBox(width: 46, child: compactToolRail()),
                   ],
                 );
               }),
