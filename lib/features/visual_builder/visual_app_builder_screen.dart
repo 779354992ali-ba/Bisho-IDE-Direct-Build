@@ -7968,7 +7968,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           onTap:onPressed,
           borderRadius:BorderRadius.circular(11),
           child:Padding(
-            padding:const EdgeInsets.symmetric(vertical:8,horizontal:5),
+            padding:const EdgeInsets.symmetric(vertical:5,horizontal:5),
             child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
               Icon(icon,size:17,color:Colors.white),
               const SizedBox(width:4),
