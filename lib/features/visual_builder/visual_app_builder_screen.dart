@@ -4557,6 +4557,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     }
     if(n.events['__boundIcon']=='true')content=Row(mainAxisSize:MainAxisSize.min,children:[Icon(_iconData(n.iconName),color:c,size:20),const SizedBox(width:5),Flexible(child:content)]);
     if(n.assetImage!=null){final imageBytes=base64Decode(n.assetImage!.split(',').last);content=Stack(alignment:Alignment.center,children:[Positioned.fill(child:Image.memory(imageBytes,fit:BoxFit.cover)),content]);}
+    // Evaluate the post-frame placement once per build. Calling this twice
+    // could observe different cached positions and render both toolbar slots.
+    final showToolbarBelow=isPrimarySelection&&!_livePreviewMode&&_placeContextToolbarBelow(n);
     return Visibility(visible:_previewNodeVisible(n),child:Draggable<int>(
       data:n.id,
       maxSimultaneousDrags:_livePreviewMode?0:1,
@@ -4582,7 +4585,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         onDoubleTap:_livePreviewMode?null:()=>_editInlineText(n),
         onTap:_livePreviewMode?null:()=>_selectNode(n),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          if(isPrimarySelection&&!_livePreviewMode&&!_placeContextToolbarBelow(n))_canvasContextPill(n),
+          if(isPrimarySelection&&!_livePreviewMode&&!showToolbarBelow)_canvasContextPill(n),
           Container(
             key:_nodeGuideKeys.putIfAbsent(n.id,()=>GlobalKey()),
             margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
@@ -4601,7 +4604,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 : Padding(padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container','padding','center','expanded'}.contains(n.kind)?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:null,height:n.height>0?n.height:null,child:content))),
             ),
           ),
-          if(isPrimarySelection&&!_livePreviewMode&&_placeContextToolbarBelow(n))_canvasContextPill(n),
+          if(showToolbarBelow)_canvasContextPill(n),
         ]),
       ),
     ));
