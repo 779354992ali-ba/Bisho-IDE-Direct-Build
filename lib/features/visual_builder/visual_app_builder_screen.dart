@@ -1758,7 +1758,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
       case 'button': {
         final fallback=n.textVariable??"'$t'";
         final key=n.sharedTextKey;
-        final label=key==null||key.trim().isEmpty ? "Text(_visualText[${n.id}] ?? $fallback, style: TextStyle(fontFamily: $fontFamilyExpression, fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))" : "ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))";
+        final label=key==null||key.trim().isEmpty ? "Text(_visualText[${n.id}] ?? $fallback, style: TextStyle(fontFamily: $fontFamilyExpression, fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))" : "ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: TextStyle(fontFamily: $fontFamilyExpression, fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))";
         return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${_buttonOnPressed(n)}, style: FilledButton.styleFrom(backgroundColor: _visualBackgroundColors[${n.id}] ?? $backgroundColorExpression, foregroundColor: _visualTextColors[${n.id}] ?? $textColorExpression, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: $label)),";
       }
       case 'checkbox':
@@ -1787,8 +1787,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
         if(n.text.trim().isNotEmpty){
           final fallback=n.textVariable??"'$t'";
           final key=n.sharedTextKey;
-          if(key==null||key.trim().isEmpty){cardChildren.add("Text(_visualText[${n.id}] ?? $fallback, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])),");}
-          else{cardChildren.add("ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),");}
+          if(key==null||key.trim().isEmpty){cardChildren.add("Text(_visualText[${n.id}] ?? $fallback, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? $textColorExpression, fontFamily: $fontFamilyExpression, fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])),");}
+          else{cardChildren.add("ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? $textColorExpression, fontFamily: $fontFamilyExpression, fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),");}
         }
         cardChildren.addAll(n.children.map(_flutterNode));
         final cardBody=cardChildren.isEmpty?'const SizedBox.shrink()':'Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [${cardChildren.join('\n')}])';
@@ -4518,7 +4518,7 @@ class MainActivity : ComponentActivity() {
           padding:const EdgeInsets.only(bottom:4),
           child:Text(
             _previewNodeText(n),
-            style:TextStyle(color:n.useThemeTextColor?_themeOnSurface:Color(n.color),fontSize:n.size,fontWeight:FontWeight.w700,fontFamily:n.fontFamily),
+            style:TextStyle(color:n.useThemeTextColor?_themeOnSurface:Color(n.color),fontSize:n.size,fontWeight:FontWeight.w700,fontFamily:n.useThemeFontFamily?_themeFontFamily:n.fontFamily),
           ),
         ));
       }
@@ -4564,7 +4564,7 @@ class MainActivity : ComponentActivity() {
       switch(n.kind){
         case 'heading':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:n.useThemeTextColor?_themeOnSurface:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.useThemeFontFamily?_themeFontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'text':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,color:n.useThemeTextColor?_themeOnSurface:Color(_previewColorOverrides[n.id]??n.color),height:1.6,fontFamily:n.useThemeFontFamily?_themeFontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
-        case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:n.useThemeBackground?Color(_themePrimary):Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_previewNodeText(n),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+        case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:n.useThemeBackground?Color(_themePrimary):Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_previewNodeText(n),style:TextStyle(fontFamily:n.useThemeFontFamily?_themeFontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'image':{
           final source=_previewNodeText(n);
           final isDataImage=source.startsWith('data:image/');
@@ -4583,7 +4583,7 @@ class MainActivity : ComponentActivity() {
           );
           break;
         }
-        case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:n.useThemeBackground?_themeSurfaceColor:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_previewNodeText(n),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+        case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:n.useThemeBackground?_themeSurfaceColor:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_previewNodeText(n),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.useThemeFontFamily?_themeFontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
         case 'checkbox':{final key=n.sharedValueKey?.trim()??'';content=CheckboxListTile(value:_previewNodeValue(n),onChanged:!_livePreviewMode||key.isEmpty?null:(value){if(value!=null)setState(()=>_previewSharedState[key]=value);},title:Text(n.text));break;}
         case 'switch':{final key=n.sharedValueKey?.trim()??'';content=n.text.trim()=='تبديل الوضع الليلي'?SwitchListTile(value:_themePreviewDark,onChanged:!_livePreviewMode?null:(value)=>setState((){_themePreviewDark=value;projectTheme=value?'dark':'light';}),title:Text(n.text)):SwitchListTile(value:_previewNodeValue(n),onChanged:!_livePreviewMode||key.isEmpty?null:(value)=>setState(()=>_previewSharedState[key]=value),title:Text(n.text));break;}
