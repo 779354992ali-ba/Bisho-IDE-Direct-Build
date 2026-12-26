@@ -8184,9 +8184,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             const PopupMenuDivider(),
             const PopupMenuItem(key: ValueKey('visual_builder_screen_access'), value: 'access', child: ListTile(dense: true, leading: Icon(Icons.admin_panel_settings_outlined), title: Text('حماية الشاشة والصلاحيات'))),
             const PopupMenuItem(value: 'routes', child: ListTile(dense: true, leading: Icon(Icons.route_outlined), title: Text('معاملات التنقل'))),
-            const PopupMenuItem(value: 'data', child: ListTile(dense: true, leading: Icon(Icons.dataset_outlined), title: Text('البيانات التجريبية والربط'))),
+            const PopupMenuItem(key: ValueKey('visual_builder_data_api'), value: 'data', child: ListTile(dense: true, leading: Icon(Icons.api_rounded), title: Text('البيانات التجريبية وربط API'))),
             const PopupMenuItem(key: ValueKey('visual_builder_template_gallery'), value: 'templates', child: ListTile(dense: true, leading: Icon(Icons.grid_view_rounded), title: Text('معرض القوالب الجاهزة'))),
-            const PopupMenuItem(key: ValueKey('visual_builder_data_api'), value: 'data', child: ListTile(dense: true, leading: Icon(Icons.api_rounded), title: Text('ربط البيانات ومحاكي API'))),
             const PopupMenuItem(value: 'release', child: ListTile(dense: true, leading: Icon(Icons.rocket_launch_outlined), title: Text('إعدادات الإصدار'))),
             const PopupMenuDivider(),
             const PopupMenuItem(value: 'save', child: ListTile(dense: true, leading: Icon(Icons.save_outlined), title: Text('حفظ التصميم'))),
@@ -8696,7 +8695,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             Expanded(
               key: const ValueKey('visual_builder_adaptive_mobile'),
               child: LayoutBuilder(builder: (context, mobileConstraints) {
-                final panelHeight = (mobileConstraints.maxHeight * .34).clamp(126.0, 220.0);
+                final panelHeight = (mobileConstraints.maxHeight * .34).clamp(126.0, 220.0).toDouble();
                 Widget? panelContent;
                 String panelTitle = '';
                 switch (_mobileBottomTab) {
