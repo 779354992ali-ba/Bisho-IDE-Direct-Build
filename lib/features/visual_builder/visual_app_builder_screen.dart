@@ -7979,7 +7979,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 left:BorderSide(color:active?cyan:Colors.transparent,width:2),
                 bottom:BorderSide(color:candidates.isNotEmpty?cyan:const Color(0x182F4563)),
               ),
-              borderRadius:BorderRadius.circular(7),
             ),
             child:Draggable<int>(
               data:node.id,
