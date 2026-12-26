@@ -741,6 +741,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
       }
     }
     });
+    _syncActivePage();
   }
   void _undo(){
     if(undoStack.isEmpty)return;
@@ -3593,6 +3594,7 @@ class MainActivity : ComponentActivity() {
   bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
   Widget _palette({bool horizontal=false}){
     const items=<(String,IconData,String)>[
+      ('column',Icons.view_agenda,'عمود'),('row',Icons.view_week,'صف'),('container',Icons.crop_square,'حاوية'),
       ('listView',Icons.list_alt,'قائمة عناصر'),('gridView',Icons.grid_view,'شبكة عناصر'),('drawer',Icons.menu_open,'قائمة جانبية'),
       ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
       ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
