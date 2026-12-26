@@ -236,6 +236,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   int? _contextToolbarMeasuredNodeId;
   bool _contextToolbarMeasurePending=false;
   final Set<int> _contextToolbarRenderedNodeIds=<int>{};
+  bool _contextToolbarFrameResetScheduled=false;
   List<double> _smartGuideXs=<double>[];
   List<double> _smartGuideYs=<double>[];
   int? _draggingGuideNodeId;
@@ -4455,9 +4456,17 @@ class MainActivity : ComponentActivity() {
   void _clearSmartGuides(){if(mounted)setState((){_smartGuideXs=<double>[];_smartGuideYs=<double>[];_draggingGuideNodeId=null;});}
 
   Widget _previewTreeNode(_Node n,{int? index,bool root=false}){
-    // Reset once at the first root. Only the first occurrence of a selected
-    // node may own the toolbar when responsive canvas subtrees overlap.
-    if(root&&index==0)_contextToolbarRenderedNodeIds.clear();
+    // All responsive canvas instances can build in the same frame. Reset
+    // the owner set once per frame, not once per canvas subtree, so only one
+    // instance can expose the selected node's contextual toolbar.
+    if(root&&index==0&&!_contextToolbarFrameResetScheduled){
+      _contextToolbarFrameResetScheduled=true;
+      _contextToolbarRenderedNodeIds.clear();
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        _contextToolbarFrameResetScheduled=false;
+        _contextToolbarRenderedNodeIds.clear();
+      });
+    }
     final active=n.id==selectedId||selectedIds.contains(n.id);
     final isPrimarySelection=n.id==selectedId;
     final c=Color(n.color);
