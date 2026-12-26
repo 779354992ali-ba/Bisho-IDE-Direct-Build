@@ -5810,13 +5810,13 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     // branch controls appear immediately instead of waiting for a reopen.
     return true;
   }
-  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed',VoidCallback? onCommitted,int? nestedParentIndex,String nestedBranch='children',int nestedBranchIndex=0}) async {
+  Future<void> _addVisualBlock(_Node node,String type,{String eventName='onPressed',VoidCallback? onCommitted,int? nestedParentIndex,String nestedBranch='children',int nestedBranchIndex=0,Map<String,dynamic>? initialInputs}) async {
     // Keep stable identifiers, not a mutable node reference, across dialogs.
     // The active page/tree can be rebuilt while the user configures a block.
     final nodeId=node.id;
     final pageId=activePageId;
     final targetEvent=eventName;
-    final block=<String,dynamic>{'id':'block-$nodeId-${DateTime.now().microsecondsSinceEpoch}','type':type,'inputs':<String,dynamic>{}};
+    final block=<String,dynamic>{'id':'block-$nodeId-${DateTime.now().microsecondsSinceEpoch}','type':type,'inputs':initialInputs==null?<String,dynamic>{}:Map<String,dynamic>.from(initialInputs)};
     if(type=='showMessage'){
       final message=await _requestText(title:'كتلة عرض رسالة',initialValue:'تم بنجاح',label:'نص الرسالة',confirmLabel:'إضافة');
       if(!mounted||message==null)return;
@@ -5879,7 +5879,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if(!mounted||action==null)return;
       if(action=='whatsapp'){final phone=await _requestText(title:'WhatsApp',initialValue:'9677XXXXXXXX',label:'رقم مع رمز الدولة',confirmLabel:'إضافة');if(!mounted||phone==null||phone.trim().isEmpty)return;block['inputs']={'action':action,'phone':phone.trim()};}
       else{final url=await _requestText(title:action=='email'?'البريد الإلكتروني':'فتح رابط',initialValue:action=='email'?'user@example.com':'https://example.com',label:action=='email'?'عنوان البريد':'رابط HTTPS',confirmLabel:'إضافة');if(!mounted||url==null||url.trim().isEmpty)return;block['inputs']={'action':action,'url':url.trim()};}
-    }else if(type=='openUrl'){
+    }else if(type=='openUrl' && initialInputs==null){
       final url=await _requestText(title:'فتح رابط',initialValue:'https://example.com',label:'رابط HTTPS',confirmLabel:'إضافة');
       if(!mounted||url==null||url.trim().isEmpty)return;
       final parsed=Uri.tryParse(url.trim());
@@ -6838,10 +6838,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                     initialValue:message,
                     autofocus:false,
                     onChanged:(value)=>message=value,
-                    decoration:const InputDecoration(
-                      labelText:'نص الرسالة',
-                      hintText:'اكتب النص الذي سيظهر عند تنفيذ الفرع',
-                      border:OutlineInputBorder(),
+                    decoration:InputDecoration(
+                      labelText:selectedAction=='openUrl'?'رابط HTTPS':'نص الرسالة',
+                      hintText:selectedAction=='openUrl'?'https://example.com':'اكتب النص الذي سيظهر عند تنفيذ الفرع',
+                      border:const OutlineInputBorder(),
                     ),
                   ),
                 ],
@@ -6867,9 +6867,22 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if(!mounted||result==null)return;
       final selected=result['type']??'showMessage';
       if(selected!='showMessage'){
+        Map<String,dynamic>? configuredInputs;
+        if(selected=='openUrl'){
+          final url=(result['message']??'').trim();
+          final parsed=Uri.tryParse(url);
+          if(parsed==null||!parsed.hasScheme||!{'http','https'}.contains(parsed.scheme.toLowerCase())||parsed.host.isEmpty){
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content:Text('أدخل رابطاً صالحاً يبدأ بـ https:// أو http://.')),
+            );
+            return;
+          }
+          configuredInputs={'url':url};
+        }
         await _addVisualBlock(
           node,selected,eventName:eventName,nestedParentIndex:blockIndex,
           nestedBranch:branch,nestedBranchIndex:branchIndex,
+          initialInputs:configuredInputs,
         );
         return;
       }
