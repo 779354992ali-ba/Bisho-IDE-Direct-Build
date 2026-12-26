@@ -4650,7 +4650,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       // Screen access controls are grouped in the unified tools menu.
       if(showSavedComponentActions)IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan,size:17)),
       if(!widget.embedded&&showSavedComponentActions)IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan,size:17)),
-      IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan,size:17)),
       // Screen creation is available from the screen-name dropdown.
       IconButton(key:const ValueKey('visual_builder_route_parameters'),tooltip:'تعريف معاملات الشاشة المستقبِلة',onPressed:_editActivePageRouteParameters,icon:const Icon(Icons.input_rounded,color:cyan,size:17)),
       PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
@@ -8015,15 +8014,15 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         GestureDetector(
           key:const ValueKey('visual_builder_mobile_sheet_handle'),
           behavior:HitTestBehavior.opaque,
-          onTap:()=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true)),
-          onVerticalDragEnd:(_)=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true)),
+          onTap:()=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true,showNodeActions:false)),
+          onVerticalDragEnd:(_)=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true,showNodeActions:false)),
           child:Center(child:Container(
             width:34,height:4,margin:const EdgeInsets.only(bottom:3),
             decoration:BoxDecoration(color:Colors.white38,borderRadius:BorderRadius.circular(4)),
           )),
         ),
         Row(children:[
-          Expanded(child:GestureDetector(key:const ValueKey('visual_builder_inspector_tab_0'),onTap:()=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true)),child:const Text('خصائص العنصر',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)))),
+          Expanded(child:GestureDetector(key:const ValueKey('visual_builder_inspector_tab_0'),onTap:()=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true,showNodeActions:false)),child:const Text('خصائص العنصر',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)))),
           if(_mobileInspectorExpanded)IconButton(key:const ValueKey('visual_builder_inspector_tab_1'),tooltip:'الطبقات',onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.account_tree_outlined,color:cyan,size:15)),
           if(_mobileInspectorExpanded)IconButton(key:const ValueKey('visual_builder_inspector_tab_2'),tooltip:'الأحداث',onPressed:_openMobileEvents,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.bolt_outlined,color:cyan,size:15)),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
@@ -8507,7 +8506,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             border: Border.all(color: const Color(0x33445A78)),
           ),
           padding: EdgeInsets.all(compact ? 3 : 8),
-          child: KeyedSubtree(key: const ValueKey('visual_builder_phone_canvas'), child: _canvas(showSavedComponentActions: compact)),
+          child: KeyedSubtree(key: const ValueKey('visual_builder_phone_canvas'), child: _canvas(showSavedComponentActions: false)),
         ),
       ),
       if (showEvents && !_splitViewFullScreen) ...[
@@ -8763,6 +8762,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                   case 1:
                     panelTitle = 'الخصائص';
                     panelContent = Column(children: [
+                      _compactInspector(),
                       SizedBox(height: 30, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         IconButton(key: const ValueKey('visual_builder_template_gallery'),
                           tooltip: 'معرض القوالب الجاهزة', visualDensity: VisualDensity.compact,
@@ -8771,26 +8771,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                           tooltip: 'ربط البيانات ومحاكي API', visualDensity: VisualDensity.compact,
                           onPressed: _showDataApiWorkbench, icon: const Icon(Icons.api_rounded, color: cyan, size: 18)),
                       ])),
-                      GestureDetector(
-                        key: const ValueKey('visual_builder_mobile_sheet_handle'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _showMobileDesignerPanel('خصائص العنصر', () => _properties(showInspectorNavigation: false, scrollable: true)),
-                        child: const SizedBox(height: 12, child: Center(child: SizedBox(width: 34, height: 4,
-                          child: DecoratedBox(decoration: BoxDecoration(color: Color(0xFF64748B), borderRadius: BorderRadius.all(Radius.circular(8))))))),
-                      ),
-                      Expanded(child: selected == null
-                        ? const Center(child: Text('حدد عنصراً لعرض خصائصه.', style: TextStyle(color: Colors.white70)))
-                        : _mobileDesignerPanelOpen
-                          ? DraggableScrollableSheet(
-                              key: const ValueKey('visual_builder_mobile_properties_sheet'),
-                              initialChildSize: .72, minChildSize: .35, maxChildSize: 1,
-                              builder: (context, scrollController) => SingleChildScrollView(
-                                controller: scrollController,
-                                child: _mobileInlinePanelBuilder?.call() ?? _properties(showInspectorNavigation: false, scrollable: true),
-                              ),
-                            )
-                          : KeyedSubtree(key: const ValueKey('visual_builder_mobile_properties_sheet'),
-                              child: _properties(showInspectorNavigation: false, scrollable: true))),
                     ]);
                     break;
                   case 2:
