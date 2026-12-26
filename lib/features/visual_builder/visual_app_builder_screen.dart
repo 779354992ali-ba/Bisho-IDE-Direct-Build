@@ -235,6 +235,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   bool _contextToolbarBelow=false;
   int? _contextToolbarMeasuredNodeId;
   bool _contextToolbarMeasurePending=false;
+  final Set<int> _contextToolbarRenderedNodeIds=<int>{};
   List<double> _smartGuideXs=<double>[];
   List<double> _smartGuideYs=<double>[];
   int? _draggingGuideNodeId;
@@ -4454,7 +4455,9 @@ class MainActivity : ComponentActivity() {
   void _clearSmartGuides(){if(mounted)setState((){_smartGuideXs=<double>[];_smartGuideYs=<double>[];_draggingGuideNodeId=null;});}
 
   Widget _previewTreeNode(_Node n,{int? index,bool root=false}){
-
+    // Reset once at the first root. Only the first occurrence of a selected
+    // node may own the toolbar when responsive canvas subtrees overlap.
+    if(root&&index==0)_contextToolbarRenderedNodeIds.clear();
     final active=n.id==selectedId||selectedIds.contains(n.id);
     final isPrimarySelection=n.id==selectedId;
     final c=Color(n.color);
@@ -4557,9 +4560,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     }
     if(n.events['__boundIcon']=='true')content=Row(mainAxisSize:MainAxisSize.min,children:[Icon(_iconData(n.iconName),color:c,size:20),const SizedBox(width:5),Flexible(child:content)]);
     if(n.assetImage!=null){final imageBytes=base64Decode(n.assetImage!.split(',').last);content=Stack(alignment:Alignment.center,children:[Positioned.fill(child:Image.memory(imageBytes,fit:BoxFit.cover)),content]);}
-    // Evaluate the post-frame placement once per build. Calling this twice
-    // could observe different cached positions and render both toolbar slots.
-    final showToolbarBelow=isPrimarySelection&&!_livePreviewMode&&_placeContextToolbarBelow(n);
+    final ownsContextToolbar=isPrimarySelection&&!_livePreviewMode&&_contextToolbarRenderedNodeIds.add(n.id);
+    // Measure placement only for the single node instance that owns the toolbar.
+    final showToolbarBelow=ownsContextToolbar&&_placeContextToolbarBelow(n);
     return Visibility(visible:_previewNodeVisible(n),child:Draggable<int>(
       data:n.id,
       maxSimultaneousDrags:_livePreviewMode?0:1,
@@ -4585,7 +4588,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         onDoubleTap:_livePreviewMode?null:()=>_editInlineText(n),
         onTap:_livePreviewMode?null:()=>_selectNode(n),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          if(isPrimarySelection&&!_livePreviewMode&&!showToolbarBelow)_canvasContextPill(n),
+          if(ownsContextToolbar&&!showToolbarBelow)_canvasContextPill(n),
           Container(
             key:_nodeGuideKeys.putIfAbsent(n.id,()=>GlobalKey()),
             margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
