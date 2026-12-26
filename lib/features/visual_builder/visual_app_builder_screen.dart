@@ -3617,6 +3617,9 @@ class MainActivity : ComponentActivity() {
     final normalizedQuery=_paletteSearchQuery.trim().toLowerCase();
     final visibleItems=categoryItems.where((item)=>normalizedQuery.isEmpty||
       item.$1.toLowerCase().contains(normalizedQuery)||item.$3.toLowerCase().contains(normalizedQuery)).toList();
+    final compact=MediaQuery.sizeOf(context).width<760;
+    final quickLayoutItems=compact?visibleItems.where((item)=>const {'column','row','container'}.contains(item.$1)).toList():const <(String,IconData,String)>[];
+    final remainingItems=visibleItems.where((item)=>!quickLayoutItems.any((quick)=>quick.$1==item.$1)).toList();
     if(horizontal){
       return _panel(
         SingleChildScrollView(
@@ -3632,7 +3635,13 @@ class MainActivity : ComponentActivity() {
     return _panel(SingleChildScrollView(
       padding:const EdgeInsets.only(bottom:72),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-
+        if(quickLayoutItems.isNotEmpty) ...[
+          const Text('تخطيط سريع',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+          const SizedBox(height:5),
+          for(final item in quickLayoutItems)
+            Padding(padding:const EdgeInsets.only(bottom:5),child:_paletteItem(item.$1,item.$2,item.$3)),
+          const Divider(color:Colors.white12,height:12),
+        ],
        Row(children:[
          Expanded(child:OutlinedButton.icon(onPressed:_showIconPicker,icon:const Icon(Icons.apps,size:13),label:const Text('الأيقونات',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2),minimumSize:const Size(0,30),visualDensity:VisualDensity.compact))),
          const SizedBox(width:4),
@@ -3694,14 +3703,14 @@ class MainActivity : ComponentActivity() {
         ]),
       ),
       const SizedBox(height:8),
-      if(visibleItems.isEmpty)
+      if(remainingItems.isEmpty&&quickLayoutItems.isEmpty)
         const Padding(
           padding:EdgeInsets.symmetric(vertical:18,horizontal:8),
           child:Text('لا توجد عناصر مطابقة. جرّب كلمة بحث أخرى أو غيّر التصنيف.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:11)),
         )
       else
         Column(children:[
-          for(final item in visibleItems)
+          for(final item in remainingItems)
             Padding(
               padding:const EdgeInsets.only(bottom:7),
               child:_paletteItem(item.$1,item.$2,item.$3),
