@@ -5958,6 +5958,12 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       // changes but its widget subtree remains unmounted, so layer/event
       // finders, taps and drags target controls that are not in the tree.
       _compactToolsExpanded = true;
+      // Route every secondary inspector panel through the same compact
+      // inspector workspace. Without normalizing the active bottom tab,
+      // a previously selected palette/events tab can keep the layer panel's
+      // content/header out of the mounted phone workspace.
+      _mobileBottomTab = 1;
+      _mobileWorkspaceTab = 0;
       _mobileDesignerPanelOpen = true;
       _mobileInlinePanelTitle = title;
       _mobileInlinePanelBuilder = buildChild;
