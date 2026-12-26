@@ -867,7 +867,10 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
       borderRadius:BorderRadius.circular(18),
       child:Padding(
         padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),
-        child:Row(mainAxisSize:MainAxisSize.min,children:[
+        child:SingleChildScrollView(
+          scrollDirection:Axis.horizontal,
+          physics:const ClampingScrollPhysics(),
+          child:Row(mainAxisSize:MainAxisSize.min,children:[
           IconButton(
             tooltip:'تكرار العنصر',
             onPressed:_duplicateSelected,
@@ -908,7 +911,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
             visualDensity:VisualDensity.compact,
             icon:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:16),
           ),
-        ]),
+          ]),
+        ),
       ),
     );
   }
