@@ -9022,7 +9022,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                       : KeyedSubtree(key: const ValueKey('visual_builder_compact_events'), child: _eventEditor(selected!));
                     break;
                   case 3:
-                    panelTitle = 'الطبقات';
+                    panelTitle = 'طبقات الشاشة';
                     panelContent = KeyedSubtree(key: const ValueKey('visual_builder_mobile_layers'), child: _layerTree());
                     break;
                 }
