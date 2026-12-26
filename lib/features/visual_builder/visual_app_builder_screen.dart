@@ -8149,7 +8149,18 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                       constraints:const BoxConstraints(maxWidth:240),
                       padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
                       decoration:BoxDecoration(color:panel,border:Border.all(color:cyan),borderRadius:BorderRadius.circular(8)),
-                      child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11)),
+                      child:Column(
+                        mainAxisSize:MainAxisSize.min,
+                        crossAxisAlignment:CrossAxisAlignment.start,
+                        children:[
+                          Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11)),
+                          if(selectedIds.contains(node.id)&&selectedIds.length>1)
+                            Padding(
+                              padding:const EdgeInsets.only(top:3),
+                              child:Text('سيتم نقل ${selectedIds.length} عناصر معًا',style:const TextStyle(color:cyan,fontSize:9,fontWeight:FontWeight.w700)),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   childWhenDragging:Opacity(opacity:.25,child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label)),
