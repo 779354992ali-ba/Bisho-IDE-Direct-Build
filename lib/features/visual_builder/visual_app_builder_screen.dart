@@ -3740,13 +3740,6 @@ class MainActivity : ComponentActivity() {
     return _panel(SingleChildScrollView(
       padding:const EdgeInsets.only(bottom:72),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-        if(quickLayoutItems.isNotEmpty) ...[
-          const Text('تخطيط سريع',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
-          const SizedBox(height:5),
-          for(final item in quickLayoutItems)
-            Padding(padding:const EdgeInsets.only(bottom:5),child:_paletteItem(item.$1,item.$2,item.$3)),
-          const Divider(color:Colors.white12,height:12),
-        ],
        Row(children:[
          Expanded(child:OutlinedButton.icon(onPressed:_showIconPicker,icon:const Icon(Icons.apps,size:13),label:const Text('الأيقونات',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2),minimumSize:const Size(0,30),visualDensity:VisualDensity.compact))),
          const SizedBox(width:4),
@@ -3756,7 +3749,13 @@ class MainActivity : ComponentActivity() {
        const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
        Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('checkout','إتمام الطلب'),('search','نموذج بحث'),('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
        const SizedBox(height:6),
-
+        if(quickLayoutItems.isNotEmpty) ...[
+          const Text('تخطيط سريع',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+          const SizedBox(height:5),
+          for(final item in quickLayoutItems)
+            Padding(padding:const EdgeInsets.only(bottom:5),child:_paletteItem(item.$1,item.$2,item.$3)),
+          const Divider(color:Colors.white12,height:12),
+        ],
 
       const Divider(color:Colors.white12,height:10),
       Wrap(spacing:3,runSpacing:3,children:[
@@ -8438,13 +8437,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if (value == 0) {
         control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_add'),
           child: KeyedSubtree(key: const ValueKey('visual_builder_compact_palette_rail'), child: control));
-      } else if (value == 1) {
-        control = KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_0'), child: control);
       } else if (value == 2) {
-        control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_events'),
-          child: KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_2'), child: control));
-      } else {
-        control = KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_1'), child: control);
+        control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_events'), child: control);
       }
       return Expanded(child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -8772,26 +8766,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                           tooltip: 'ربط البيانات ومحاكي API', visualDensity: VisualDensity.compact,
                           onPressed: _showDataApiWorkbench, icon: const Icon(Icons.api_rounded, color: cyan, size: 18)),
                       ])),
-                      GestureDetector(
-                        key: const ValueKey('visual_builder_mobile_sheet_handle'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _showMobileDesignerPanel('خصائص العنصر', () => _properties(showInspectorNavigation: false, scrollable: true)),
-                        child: const SizedBox(height: 12, child: Center(child: SizedBox(width: 34, height: 4,
-                          child: DecoratedBox(decoration: BoxDecoration(color: Color(0xFF64748B), borderRadius: BorderRadius.all(Radius.circular(8))))))),
-                      ),
-                      Expanded(child: selected == null
-                        ? const Center(child: Text('حدد عنصراً لعرض خصائصه.', style: TextStyle(color: Colors.white70)))
-                        : _mobileDesignerPanelOpen
-                          ? DraggableScrollableSheet(
-                              key: const ValueKey('visual_builder_mobile_properties_sheet'),
-                              initialChildSize: .72, minChildSize: .35, maxChildSize: 1,
-                              builder: (context, scrollController) => SingleChildScrollView(
-                                controller: scrollController,
-                                child: _mobileInlinePanelBuilder?.call() ?? _properties(showInspectorNavigation: false, scrollable: true),
-                              ),
-                            )
-                          : KeyedSubtree(key: const ValueKey('visual_builder_mobile_properties_sheet'),
-                              child: _properties(showInspectorNavigation: false, scrollable: true))),
+                      Expanded(child: _compactInspector()),
                     ]);
                     break;
                   case 2:
