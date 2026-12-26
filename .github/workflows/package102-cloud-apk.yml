@@ -1,15 +1,8 @@
 name: Bisho IDE Package 102 Cloud APK
 
 on:
-  # Manual dispatch is available when GitHub exposes this workflow.
+  # APK packaging is intentionally manual; routine designer fixes run tests only.
   workflow_dispatch:
-  # Run this APK build from ui-redesign when this workflow is updated.
-  push:
-    branches:
-      - ui-redesign
-    paths:
-      - .github/workflows/package102-cloud-apk.yml
-      - lib/features/visual_builder/visual_app_builder_screen.dart
 
 permissions:
   contents: read
