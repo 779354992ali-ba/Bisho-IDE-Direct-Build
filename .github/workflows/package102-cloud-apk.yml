@@ -1,12 +1,8 @@
 name: Bisho IDE Package 102 Cloud APK
 
 on:
+  # APK packaging remains deferred until explicitly requested.
   workflow_dispatch:
-  push:
-    branches:
-      - ui-redesign
-    paths:
-      - .github/workflows/package102-cloud-apk.yml
 
 permissions:
   contents: read
@@ -17,12 +13,10 @@ concurrency:
 
 jobs:
   build-proot:
-    if: false
     name: Build verified Android ARM64 PRoot
     uses: ./.github/workflows/build-proot-android-arm64.yml
 
   analyze-test-build:
-    if: false
     needs: build-proot
     name: Analyze, test, and build installable debug APK
     runs-on: ubuntu-24.04
