@@ -4981,7 +4981,18 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   Future<void> _openSavedProject(Map<String,dynamic> project) async {
     await _flushProjectAutosave();
     _projectAutosaveTimer?.cancel();
-    final document=project['document'];
+    // Re-read after flushing: the project list may contain a stale snapshot
+    // from before the last autosave, especially when reopening the active project.
+    final requestedId=project['id']?.toString()??'';
+    final latestProjects=await _readProjects();
+    var latestProject=Map<String,dynamic>.from(project);
+    for(final candidate in latestProjects){
+      if(candidate['id']?.toString()==requestedId){
+        latestProject=candidate;
+        break;
+      }
+    }
+    final document=latestProject['document'];
     if(document is! Map) {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ملف المشروع غير صالح.')));
       return;
@@ -4991,10 +5002,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     if(!mounted)return;
     _hasSavedProject=true;
     setState((){
-      projectName=project['name']?.toString()??'مشروعي';
-      applicationId=project['id']?.toString()??'com.bisho.myapp';
-      projectTheme=project['theme']?.toString()??'dark';
-      projectDirection=project['direction']?.toString()??'rtl';
+      projectName=latestProject['name']?.toString()??'مشروعي';
+      applicationId=latestProject['id']?.toString()??'com.bisho.myapp';
+      projectTheme=latestProject['theme']?.toString()??'dark';
+      projectDirection=latestProject['direction']?.toString()??'rtl';
     });
     await _loadDesign();
   }
@@ -5301,7 +5312,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'ast':ast.toJson(),
       // Keep legacy fields for older installed app versions.
       'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
-      'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList(),'routeParameters':p.routeParameters}).toList(),
+      'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList(),'routeParameters':p.routeParameters,'accessLevel':p.accessLevel,'requiredRole':p.requiredRole,'redirectScreenId':p.redirectScreenId}).toList(),
       'nodes':nodes.map((n)=>n.toJson()).toList(),
       'variables':variables.map((item)=>item.toJson()).toList(),
       'databaseSchema':_databaseSchema.toJson(),
@@ -5337,13 +5348,34 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           final pageId=int.tryParse(page.id)??0;
           final legacy=savedParameterPages.firstWhere((item)=>(item['id'] as num?)?.toInt()==pageId,orElse:()=> <String,dynamic>{});
           final parameters=(legacy['routeParameters'] as List?)?.whereType<Map>().map((item)=>Map<String,String>.from(item.map((key,value)=>MapEntry(key.toString(),value.toString())))).toList()??<Map<String,String>>[];
-          return _BuilderPage(pageId,page.name,page.nodes.map((node)=>_Node.fromJson(_fromAstNode(node))).toList(),routeParameters:parameters);
+          final accessLevel=legacy['accessLevel']?.toString()??'public';
+          return _BuilderPage(
+            pageId,
+            page.name,
+            page.nodes.map((node)=>_Node.fromJson(_fromAstNode(node))).toList(),
+            routeParameters:parameters,
+            accessLevel:const {'public','authenticated','role'}.contains(accessLevel)?accessLevel:'public',
+            requiredRole:legacy['requiredRole']?.toString()??'',
+            redirectScreenId:(legacy['redirectScreenId'] as num?)?.toInt(),
+          );
         }).toList();
         saved = savedPages.first.nodes.map((node) => node.copy()).toList();
       } else {
         // Backward compatibility with drafts saved before the AST format.
         saved=(data['nodes'] as List<dynamic>).map((e)=>_Node.fromJson(Map<String,dynamic>.from(e as Map))).toList();
-        savedPages=(data['pages'] as List<dynamic>?)?.map((e){final p=Map<String,dynamic>.from(e as Map);return _BuilderPage((p['id'] as num?)?.toInt()??0,p['title']?.toString()??'شاشة',((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList(),routeParameters:((p['routeParameters'] as List?)??const []).whereType<Map>().map((item)=>Map<String,String>.from(item.map((key,value)=>MapEntry(key.toString(),value.toString())))).toList());}).toList()??<_BuilderPage>[];
+        savedPages=(data['pages'] as List<dynamic>?)?.map((e){
+          final p=Map<String,dynamic>.from(e as Map);
+          final accessLevel=p['accessLevel']?.toString()??'public';
+          return _BuilderPage(
+            (p['id'] as num?)?.toInt()??0,
+            p['title']?.toString()??'شاشة',
+            ((p['nodes'] as List<dynamic>?)??[]).map((n)=>_Node.fromJson(Map<String,dynamic>.from(n as Map))).toList(),
+            routeParameters:((p['routeParameters'] as List?)??const []).whereType<Map>().map((item)=>Map<String,String>.from(item.map((key,value)=>MapEntry(key.toString(),value.toString())))).toList(),
+            accessLevel:const {'public','authenticated','role'}.contains(accessLevel)?accessLevel:'public',
+            requiredRole:p['requiredRole']?.toString()??'',
+            redirectScreenId:(p['redirectScreenId'] as num?)?.toInt(),
+          );
+        }).toList()??<_BuilderPage>[];
       }
       _snapshot();
       setState((){
