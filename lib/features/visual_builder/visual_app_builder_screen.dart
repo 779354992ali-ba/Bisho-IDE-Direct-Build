@@ -264,7 +264,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   String _themeFontFamily='Cairo';
   bool _themePreviewDark=true;
   Color get _themeOnSurface=>_themePreviewDark?const Color(0xFFF8FAFC):const Color(0xFF172033);
-  Color get _themeSurfaceColor=>Color(_themeSurface);
+  Color get _themeSurfaceColor=>_themePreviewDark?Color(_themeSurface):(_themeSurface==0xFF1B293D?const Color(0xFFFFFFFF):Color(_themeSurface));
   static const String _projectsStorageKey='bisho_visual_projects_v1';
   Timer? _projectAutosaveTimer;
   bool _hasSavedProject=false;
@@ -2218,7 +2218,7 @@ class _VisualAppState extends State<VisualApp> {
   @override void dispose() { appState.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(valueListenable: visualThemeMode, builder: (context, mode, child) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData.light().copyWith(useMaterial3: true, colorScheme: ColorScheme.light(primary: Color(0x${_themePrimary.toRadixString(16).padLeft(8,'0')}), secondary: Color(0x${_themeSecondary.toRadixString(16).padLeft(8,'0')}), surface: Color(0x${_themeSurface.toRadixString(16).padLeft(8,'0')}), onSurface: const Color(0xFF172033)), scaffoldBackgroundColor: Color(0x${_themeBackground.toRadixString(16).padLeft(8,'0')}), textTheme: ThemeData.light().textTheme.apply(fontFamily: '${_themeFontFamily}')),
+    theme: ThemeData.light().copyWith(useMaterial3: true, colorScheme: ColorScheme.light(primary: Color(0x${_themePrimary.toRadixString(16).padLeft(8,'0')}), secondary: Color(0x${_themeSecondary.toRadixString(16).padLeft(8,'0')}), surface: _themeSurface==0xFF1B293D?ThemeData.light().colorScheme.surface:Color(0x${_themeSurface.toRadixString(16).padLeft(8,'0')}), onSurface: const Color(0xFF172033)), scaffoldBackgroundColor: _themeBackground==0xFF101827?ThemeData.light().scaffoldBackgroundColor:Color(0x${_themeBackground.toRadixString(16).padLeft(8,'0')}), textTheme: ThemeData.light().textTheme.apply(fontFamily: '${_themeFontFamily}')),
     darkTheme: ThemeData.dark().copyWith(useMaterial3: true, colorScheme: ColorScheme.dark(primary: Color(0x${_themePrimary.toRadixString(16).padLeft(8,'0')}), secondary: Color(0x${_themeSecondary.toRadixString(16).padLeft(8,'0')}), surface: Color(0x${_themeSurface.toRadixString(16).padLeft(8,'0')}), onSurface: const Color(0xFFF8FAFC)), scaffoldBackgroundColor: Color(0x${_themeBackground.toRadixString(16).padLeft(8,'0')}), textTheme: ThemeData.dark().textTheme.apply(fontFamily: '${_themeFontFamily}')),
     themeMode: mode,
     home: VisualScreen${all.first.id}(appState: appState),
@@ -4668,7 +4668,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       case 'export':_showGeneratedCode();break;
     }
   }
-  Widget _canvas({bool showSavedComponentActions=true})=>DragTarget<String>(key:const ValueKey('visual_builder_canvas_surface'),onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:_themePreviewDark?bg:Color(_themeBackground),borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(mainAxisSize:MainAxisSize.max,children:[
+  Widget _canvas({bool showSavedComponentActions=true})=>DragTarget<String>(key:const ValueKey('visual_builder_canvas_surface'),onAcceptWithDetails:(d)=>_add(d.data),builder:(context,candidates,rejected)=>Container(decoration:BoxDecoration(color:_themePreviewDark?bg:(_themeBackground==0xFF101827?const Color(0xFFF8FAFC):Color(_themeBackground)),borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0x2638BDF8),width:candidates.isNotEmpty?2:1)),child:Column(mainAxisSize:MainAxisSize.max,children:[
     Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
       const Icon(Icons.phone_iphone,color:cyan,size:16),const SizedBox(width:6),
       SizedBox(width:84,child:Text(_livePreviewMode?'وضع التشغيل':'المعاينة الفورية',key:const ValueKey('visual_builder_canvas_title'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_livePreviewMode?const Color(0xFF10B981):Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
