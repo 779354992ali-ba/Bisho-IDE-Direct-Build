@@ -189,6 +189,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   int nextId=1, target=0, devicePreset=1;
   int? selectedId;
   final Set<int> selectedIds=<int>{};
+  Set<int> _activeLayerDragIds=<int>{};
   final Set<int> _collapsedLayerIds=<int>{};
   String _layerSearchQuery='';
   int? _editingNodeId;
@@ -652,15 +653,27 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
     if(!_canAcceptExistingNode(movingId,target))return;
     final source=_siblingsForNode(movingId);
     if(source==null)return;
-    final index=source.indexWhere((node)=>node.id==movingId);
-    if(index<0)return;
-    final moving=source[index];
+    final dragIds=_activeLayerDragIds.contains(movingId)&&_activeLayerDragIds.length>1
+        ? Set<int>.from(_activeLayerDragIds)
+        : <int>{movingId};
+    final groupIsMovable=dragIds.length>1&&
+        dragIds.every((id)=>identical(_siblingsForNode(id),source))&&
+        dragIds.every((id){
+          final item=_findNodeById(id);
+          return item!=null&&id!=target.id&&!_treeContainsId(item,target.id);
+        });
+    final movingNodes=source.where((node)=>groupIsMovable
+        ? dragIds.contains(node.id)
+        : node.id==movingId).toList(growable:false);
+    if(movingNodes.isEmpty)return;
     _snapshot();
     setState((){
-      source.removeAt(index);
-      target.children.add(moving);
-      selectedId=moving.id;
-      selectedIds.clear();
+      source.removeWhere((node)=>movingNodes.any((moving)=>moving.id==node.id));
+      target.children.addAll(movingNodes);
+      selectedIds
+        ..clear()
+        ..addAll(groupIsMovable?movingNodes.map((node)=>node.id):const <int>[]);
+      selectedId=movingNodes.last.id;
       _collapsedLayerIds.remove(target.id);
       _syncActivePage();
     });
@@ -4086,16 +4099,26 @@ class MainActivity : ComponentActivity() {
     final source=_siblingsForNode(movingId);
     final targetSource=_siblingsForNode(targetId);
     if(source==null||!identical(source,targetSource)||movingId==targetId)return;
-    final from=source.indexWhere((node)=>node.id==movingId);
-    if(from<0)return;
+    final dragIds=_activeLayerDragIds.contains(movingId)&&_activeLayerDragIds.length>1
+        ? Set<int>.from(_activeLayerDragIds)
+        : <int>{movingId};
+    final groupIsMovable=dragIds.length>1&&
+        dragIds.every((id)=>identical(_siblingsForNode(id),source))&&
+        !dragIds.contains(targetId);
+    final movingNodes=source.where((node)=>groupIsMovable
+        ? dragIds.contains(node.id)
+        : node.id==movingId).toList(growable:false);
+    if(movingNodes.isEmpty)return;
     _snapshot();
     setState((){
-      final moving=source.removeAt(from);
+      source.removeWhere((node)=>movingNodes.any((moving)=>moving.id==node.id));
       final targetIndex=source.indexWhere((node)=>node.id==targetId);
-      if(targetIndex>=0)source.insert(targetIndex,moving);
-      else source.add(moving);
-      selectedId=moving.id;
-      selectedIds.clear();
+      if(targetIndex>=0)source.insertAll(targetIndex,movingNodes);
+      else source.addAll(movingNodes);
+      selectedIds
+        ..clear()
+        ..addAll(groupIsMovable?movingNodes.map((node)=>node.id):const <int>[]);
+      selectedId=movingNodes.last.id;
       _syncActivePage();
     });
   }
@@ -8114,6 +8137,12 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 child:Draggable<int>(
                   data:node.id,
                   maxSimultaneousDrags:1,
+                  onDragStarted:(){
+                    _activeLayerDragIds=selectedIds.contains(node.id)&&selectedIds.length>1
+                        ? Set<int>.from(selectedIds)
+                        : <int>{node.id};
+                  },
+                  onDragEnd:(_){_activeLayerDragIds.clear();},
                   feedback:Material(
                     color:Colors.transparent,
                     child:Container(
