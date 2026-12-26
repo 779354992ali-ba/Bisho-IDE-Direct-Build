@@ -4644,14 +4644,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
       const Icon(Icons.phone_iphone,color:cyan,size:16),const SizedBox(width:6),
       SizedBox(width:84,child:Text(_livePreviewMode?'وضع التشغيل':'المعاينة الفورية',key:const ValueKey('visual_builder_canvas_title'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_livePreviewMode?const Color(0xFF10B981):Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
-      IconButton(key:const ValueKey('visual_builder_live_preview_toggle'),tooltip:_livePreviewMode?'إيقاف المعاينة':'تشغيل المعاينة الحية',onPressed:(){if(_livePreviewMode){setState(()=>_livePreviewMode=false);}else{setState(()=>_livePreviewMode=true);unawaited(_restorePreviewPageAccess());}},icon:Icon(_livePreviewMode?Icons.edit_outlined:Icons.play_circle_fill,color:_livePreviewMode?const Color(0xFF10B981):cyan,size:18)),
+      // Live preview is now entered through the single green Run action in the footer.
       if(_livePreviewMode)IconButton(key:const ValueKey('visual_builder_live_debugger'),tooltip:'مصحح التشغيل المباشر',onPressed:_showLiveDebugger,icon:const Icon(Icons.bug_report_outlined,color:Color(0xFF10B981),size:18)),
-      PopupMenuButton<int>(tooltip:'الشاشات والتنقل',icon:const Icon(Icons.layers_outlined,color:cyan,size:17),onSelected:_openPage,itemBuilder:(_)=>pages.map((page)=>PopupMenuItem(value:page.id,child:Text(page.title))).toList()),
-      IconButton(key:const ValueKey('visual_builder_screen_access'),tooltip:'حماية الشاشة والصلاحيات',onPressed:_editActivePageAccess,icon:const Icon(Icons.admin_panel_settings_outlined,color:cyan,size:17)),
+      // Screen switching lives in the compact top bar.
+      // Screen access controls are grouped in the unified tools menu.
       if(showSavedComponentActions)IconButton(tooltip:'حفظ كمكوّن قابل لإعادة الاستخدام',onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,color:cyan,size:17)),
       if(!widget.embedded&&showSavedComponentActions)IconButton(tooltip:'إدراج مكوّن محفوظ',onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,color:cyan,size:17)),
       IconButton(tooltip:'فحص التصميم قبل التصدير',onPressed:_showDesignReport,icon:const Icon(Icons.fact_check_outlined,color:cyan,size:17)),
-      IconButton(key:const ValueKey('visual_builder_create_page'),tooltip:'إضافة شاشة',onPressed:_createPage,icon:const Icon(Icons.add_box_outlined,color:cyan,size:17)),
+      // Screen creation is available from the screen-name dropdown.
       IconButton(key:const ValueKey('visual_builder_route_parameters'),tooltip:'تعريف معاملات الشاشة المستقبِلة',onPressed:_editActivePageRouteParameters,icon:const Icon(Icons.input_rounded,color:cyan,size:17)),
       PopupMenuButton<String>(key:const ValueKey('visual_builder_templates'),tooltip:'قوالب جاهزة',icon:const Icon(Icons.auto_awesome,color:cyan,size:17),onSelected:_applyTemplate,itemBuilder:(_)=>const [
         PopupMenuItem(value:'landing',child:Text('صفحة تعريفية')),
