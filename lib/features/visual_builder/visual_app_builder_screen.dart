@@ -8437,8 +8437,13 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if (value == 0) {
         control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_add'),
           child: KeyedSubtree(key: const ValueKey('visual_builder_compact_palette_rail'), child: control));
+      } else if (value == 1) {
+        control = KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_0'), child: control);
       } else if (value == 2) {
-        control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_events'), child: control);
+        control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_events'),
+          child: KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_2'), child: control));
+      } else {
+        control = KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_1'), child: control);
       }
       return Expanded(child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -8766,7 +8771,26 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                           tooltip: 'ربط البيانات ومحاكي API', visualDensity: VisualDensity.compact,
                           onPressed: _showDataApiWorkbench, icon: const Icon(Icons.api_rounded, color: cyan, size: 18)),
                       ])),
-                      Expanded(child: _compactInspector()),
+                      GestureDetector(
+                        key: const ValueKey('visual_builder_mobile_sheet_handle'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _showMobileDesignerPanel('خصائص العنصر', () => _properties(showInspectorNavigation: false, scrollable: true)),
+                        child: const SizedBox(height: 12, child: Center(child: SizedBox(width: 34, height: 4,
+                          child: DecoratedBox(decoration: BoxDecoration(color: Color(0xFF64748B), borderRadius: BorderRadius.all(Radius.circular(8))))))),
+                      ),
+                      Expanded(child: selected == null
+                        ? const Center(child: Text('حدد عنصراً لعرض خصائصه.', style: TextStyle(color: Colors.white70)))
+                        : _mobileDesignerPanelOpen
+                          ? DraggableScrollableSheet(
+                              key: const ValueKey('visual_builder_mobile_properties_sheet'),
+                              initialChildSize: .72, minChildSize: .35, maxChildSize: 1,
+                              builder: (context, scrollController) => SingleChildScrollView(
+                                controller: scrollController,
+                                child: _mobileInlinePanelBuilder?.call() ?? _properties(showInspectorNavigation: false, scrollable: true),
+                              ),
+                            )
+                          : KeyedSubtree(key: const ValueKey('visual_builder_mobile_properties_sheet'),
+                              child: _properties(showInspectorNavigation: false, scrollable: true))),
                     ]);
                     break;
                   case 2:
