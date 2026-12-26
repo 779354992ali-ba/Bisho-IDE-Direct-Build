@@ -2216,12 +2216,13 @@ class _VisualAppState extends State<VisualApp> {
   final VisualAppState appState = VisualAppState();
   @override void initState() { super.initState(); appState.restoreAuthSession(); }
   @override void dispose() { appState.dispose(); super.dispose(); }
-  @override Widget build(BuildContext context) => MaterialApp(    debugShowCheckedModeBanner: false,
+  @override Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(valueListenable: visualThemeMode, builder: (context, mode, child) => MaterialApp(
+    debugShowCheckedModeBanner: false,
     theme: ThemeData.light().copyWith(useMaterial3: true, colorScheme: ColorScheme.light(primary: Color(0x${_themePrimary.toRadixString(16).padLeft(8,'0')}), secondary: Color(0x${_themeSecondary.toRadixString(16).padLeft(8,'0')}), surface: Color(0x${_themeSurface.toRadixString(16).padLeft(8,'0')}), onSurface: const Color(0xFF172033)), scaffoldBackgroundColor: Color(0x${_themeBackground.toRadixString(16).padLeft(8,'0')}), textTheme: ThemeData.light().textTheme.apply(fontFamily: '${_themeFontFamily}')),
     darkTheme: ThemeData.dark().copyWith(useMaterial3: true, colorScheme: ColorScheme.dark(primary: Color(0x${_themePrimary.toRadixString(16).padLeft(8,'0')}), secondary: Color(0x${_themeSecondary.toRadixString(16).padLeft(8,'0')}), surface: Color(0x${_themeSurface.toRadixString(16).padLeft(8,'0')}), onSurface: const Color(0xFFF8FAFC)), scaffoldBackgroundColor: Color(0x${_themeBackground.toRadixString(16).padLeft(8,'0')}), textTheme: ThemeData.dark().textTheme.apply(fontFamily: '${_themeFontFamily}')),
-    themeMode: ThemeMode.${projectTheme},
+    themeMode: mode,
     home: VisualScreen${all.first.id}(appState: appState),
-  );
+  ));
 }
 $screenCode
 ''';
