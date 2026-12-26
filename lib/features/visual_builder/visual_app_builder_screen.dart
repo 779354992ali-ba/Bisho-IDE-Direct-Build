@@ -194,7 +194,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   bool _splitShowPalette=true;
   bool _splitShowInspector=true;
   bool _splitShowEvents=true;
-  bool _compactToolsExpanded=false;
+  bool _compactToolsExpanded=true;
   bool _variablesDialogOpen=false;
   VoidCallback? _eventEditorRefresh;
   ValueNotifier<int>? _mobilePanelRevision;
@@ -6762,13 +6762,13 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     int branchIndex=0,
   }) async {
     const actions=<String,String>{
-      'showMessage':'عرض رسالة','showDialog':'مربع حوار',
+      'showMessage':'عرض رسالة','showDialog':'مربع حوار','openUrl':'فتح رابط',
       'setVariable':'تعيين متغير','readRouteArgument':'قراءة وسيط شاشة','readAppState':'قراءة حالة مشتركة','writeAppState':'كتابة حالة مشتركة','callFunction':'استدعاء دالة',
       'navigate':'الانتقال إلى شاشة','setText':'تغيير نص عنصر',
       'setColor':'تغيير لون عنصر','httpRequest':'طلب HTTP / API',
       'mockApiRequest':'محاكاة API محلية','callApi':'استدعاء REST API فعلي','extractJsonField':'استخراج حقل JSON',
       'saveLocal':'حفظ محلي','readLocal':'قراءة محلية',
-      'openUrl':'فتح رابط','showLocalNotification':'إرسال إشعار محلي','scheduleNotification':'جدولة إشعار',
+      'showLocalNotification':'إرسال إشعار محلي','scheduleNotification':'جدولة إشعار',
       'shareText':'مشاركة نص','shareFile':'مشاركة ملف','vibrate':'اهتزاز / Haptic','callPhone':'اتصال هاتفي','launchAction':'إجراء خارجي','copyToClipboard':'نسخ إلى الحافظة',
       'pickFile':'اختيار ملف','pickImage':'اختيار صورة من المعرض',
       'capturePhoto':'التقاط صورة بالكاميرا','getCurrentLocation':'جلب الموقع الحالي',
@@ -8345,7 +8345,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             Expanded(
               key: const ValueKey('visual_builder_adaptive_mobile'),
               child: LayoutBuilder(builder: (context, mobileConstraints) {
-                final toolsWidth = (mobileConstraints.maxWidth * .38).clamp(138.0, 166.0);
+                final toolsWidth = (mobileConstraints.maxWidth * .34).clamp(126.0, 148.0);
                 if (_mobileWorkspaceTab == 2) {
                   return _splitPanel(
                     title: 'محرر الأحداث',
