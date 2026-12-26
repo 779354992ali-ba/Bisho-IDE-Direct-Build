@@ -7925,6 +7925,12 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     ]),
   );
 
+  void _runMobileWorkspace() {
+    setState(() => _livePreviewMode = true);
+    unawaited(_restorePreviewPageAccess());
+    _export(onComplete: widget.onRun);
+  }
+
   Widget _mobilePrototypeFooter()=>Container(
     height:48,
     padding:const EdgeInsets.symmetric(horizontal:5,vertical:4),
@@ -7933,7 +7939,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       borderRadius:BorderRadius.circular(12),
       border:Border.all(color:const Color(0x2638BDF8)),    ),
     child:Row(children:[
-      Expanded(child:_mobileAction(Icons.play_arrow_rounded,'تشغيل',()=>_export(onComplete:widget.onRun),
+      Expanded(child:_mobileAction(Icons.play_arrow_rounded,'تشغيل',_runMobileWorkspace,
         key:const ValueKey('visual_builder_live_preview_toggle'),
         gradientColors:const [Color(0xFF087F5B),Color(0xFF10B981)])),
       const SizedBox(width:5),
@@ -8148,7 +8154,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           constraints: const BoxConstraints.tightFor(width: 30, height: 34),
           icon: const Icon(Icons.redo_rounded, color: Colors.white70, size: 18)),
         PopupMenuButton<String>(
-          key: const ValueKey('visual_builder_project_manager'),
           tooltip: 'الأدوات والخدمات',
           padding: EdgeInsets.zero,
           icon: const Icon(Icons.grid_view_rounded, color: cyan, size: 19),
@@ -8162,6 +8167,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               case 'project': _showProjectManager(); break;
               case 'release': _showReleaseBuildPanel(); break;
               case 'data': _showDataApiWorkbench(); break;
+              case 'templates': _showTemplateGallery(); break;
               case 'access': _editActivePageAccess(); break;
               case 'routes': _editActivePageRouteParameters(); break;
               case 'save': _saveDesign(); break;
@@ -8174,11 +8180,13 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             const PopupMenuItem(value: 'api', child: ListTile(dense: true, leading: Icon(Icons.cloud_outlined), title: Text('الشبكة وواجهات API'))),
             const PopupMenuItem(value: 'accounts', child: ListTile(dense: true, leading: Icon(Icons.manage_accounts_outlined), title: Text('الحسابات والصلاحيات'))),
             const PopupMenuItem(value: 'debug', child: ListTile(dense: true, leading: Icon(Icons.bug_report_outlined), title: Text('لوحة التصحيح المباشر'))),
-            const PopupMenuItem(value: 'project', child: ListTile(dense: true, leading: Icon(Icons.settings_outlined), title: Text('إعدادات المشروع'))),
+            const PopupMenuItem(key: ValueKey('visual_builder_project_manager'), value: 'project', child: ListTile(dense: true, leading: Icon(Icons.settings_outlined), title: Text('إعدادات المشروع'))),
             const PopupMenuDivider(),
-            const PopupMenuItem(value: 'access', child: ListTile(dense: true, leading: Icon(Icons.admin_panel_settings_outlined), title: Text('حماية الشاشة والصلاحيات'))),
+            const PopupMenuItem(key: ValueKey('visual_builder_screen_access'), value: 'access', child: ListTile(dense: true, leading: Icon(Icons.admin_panel_settings_outlined), title: Text('حماية الشاشة والصلاحيات'))),
             const PopupMenuItem(value: 'routes', child: ListTile(dense: true, leading: Icon(Icons.route_outlined), title: Text('معاملات التنقل'))),
             const PopupMenuItem(value: 'data', child: ListTile(dense: true, leading: Icon(Icons.dataset_outlined), title: Text('البيانات التجريبية والربط'))),
+            const PopupMenuItem(key: ValueKey('visual_builder_template_gallery'), value: 'templates', child: ListTile(dense: true, leading: Icon(Icons.grid_view_rounded), title: Text('معرض القوالب الجاهزة'))),
+            const PopupMenuItem(key: ValueKey('visual_builder_data_api'), value: 'data', child: ListTile(dense: true, leading: Icon(Icons.api_rounded), title: Text('ربط البيانات ومحاكي API'))),
             const PopupMenuItem(value: 'release', child: ListTile(dense: true, leading: Icon(Icons.rocket_launch_outlined), title: Text('إعدادات الإصدار'))),
             const PopupMenuDivider(),
             const PopupMenuItem(value: 'save', child: ListTile(dense: true, leading: Icon(Icons.save_outlined), title: Text('حفظ التصميم'))),
@@ -8356,36 +8364,48 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     );
 
   Widget _unifiedMobileTabBar() {
-    Widget tab(String label, IconData icon, int value) => Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: TextButton.icon(
-          key: ValueKey('visual_builder_mobile_tab_$value'),
-          onPressed: () => setState(() {
-            _mobileBottomTab = _mobileBottomTab == value ? -1 : value;
-            _mobileWorkspaceTab = switch (value) { 0 => 1, 2 => 2, _ => 0 };
-            _compactToolsExpanded = _mobileBottomTab >= 0;
-            if (value == 2 && _eventEditorScrollController.hasClients) {
-              _eventEditorScrollController.jumpTo(0);
-            }
-          }),
-          icon: Icon(icon, size: 14),
-          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-          style: TextButton.styleFrom(
-            foregroundColor: _mobileBottomTab == value ? Colors.white : Colors.white60,
-            backgroundColor: _mobileBottomTab == value ? const Color(0xFF244C9B) : const Color(0xFF151D32),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-              side: BorderSide(color: _mobileBottomTab == value ? cyan : const Color(0x334A5A78)),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
-            minimumSize: const Size(0, 34),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    Widget tab(String label, IconData icon, int value) {
+      Widget control = TextButton.icon(
+        key: ValueKey('visual_builder_mobile_tab_$value'),
+        onPressed: () => setState(() {
+          _mobileBottomTab = _mobileBottomTab == value ? -1 : value;
+          _mobileWorkspaceTab = switch (value) { 0 => 1, 2 => 2, _ => 0 };
+          _compactToolsExpanded = _mobileBottomTab >= 0;
+          if (value == 2 && _eventEditorScrollController.hasClients) {
+            _eventEditorScrollController.jumpTo(0);
+          }
+        }),
+        icon: Icon(icon, size: 14),
+        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+        style: TextButton.styleFrom(
+          foregroundColor: _mobileBottomTab == value ? Colors.white : Colors.white60,
+          backgroundColor: _mobileBottomTab == value ? const Color(0xFF244C9B) : const Color(0xFF151D32),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: _mobileBottomTab == value ? cyan : const Color(0x334A5A78)),
           ),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
+          minimumSize: const Size(0, 34),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-      ),
-    );
+      );
+      if (value == 0) {
+        control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_add'),
+          child: KeyedSubtree(key: const ValueKey('visual_builder_compact_palette_rail'), child: control));
+      } else if (value == 1) {
+        control = KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_0'), child: control);
+      } else if (value == 2) {
+        control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_events'),
+          child: KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_2'), child: control));
+      } else {
+        control = KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_1'), child: control);
+      }
+      return Expanded(child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: control,
+      ));
+    }
     return Row(children: [
       tab('العناصر', Icons.widgets_outlined, 0),
       tab('الخصائص', Icons.tune_rounded, 1),
