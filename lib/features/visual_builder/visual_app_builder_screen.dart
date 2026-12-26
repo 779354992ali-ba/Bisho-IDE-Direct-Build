@@ -232,6 +232,9 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   int _previewDebugTab=0;
   final GlobalKey _canvasSurfaceKey=GlobalKey();
   final Map<int,GlobalKey> _nodeGuideKeys=<int,GlobalKey>{};
+  bool _contextToolbarBelow=false;
+  int? _contextToolbarMeasuredNodeId;
+  bool _contextToolbarMeasurePending=false;
   List<double> _smartGuideXs=<double>[];
   List<double> _smartGuideYs=<double>[];
   int? _draggingGuideNodeId;
@@ -846,16 +849,37 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
     if(!mounted||value==null||value==node.text)return;
     _snapshot();setState(()=>node.text=value);_syncActivePage();
   }
+  void _scheduleContextToolbarPlacement(_Node node){
+    if(_contextToolbarMeasurePending||_contextToolbarMeasuredNodeId==node.id)return;
+    _contextToolbarMeasurePending=true;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      _contextToolbarMeasurePending=false;
+      if(!mounted||selectedId!=node.id||_livePreviewMode)return;
+      final nodeContext=_nodeGuideKeys[node.id]?.currentContext;
+      final canvasContext=_canvasSurfaceKey.currentContext;
+      final nodeObject=nodeContext?.findRenderObject();
+      final canvasObject=canvasContext?.findRenderObject();
+      var placeBelow=false;
+      if(nodeObject is RenderBox&&canvasObject is RenderBox&&nodeObject.hasSize&&canvasObject.hasSize){
+        final nodeTop=nodeObject.localToGlobal(Offset.zero).dy;
+        final canvasTop=canvasObject.localToGlobal(Offset.zero).dy;
+        placeBelow=nodeTop-canvasTop<48;
+      }
+      if(!mounted||selectedId!=node.id)return;
+      if(_contextToolbarMeasuredNodeId!=node.id||_contextToolbarBelow!=placeBelow){
+        setState((){
+          _contextToolbarMeasuredNodeId=node.id;
+          _contextToolbarBelow=placeBelow;
+        });
+      }else{
+        _contextToolbarMeasuredNodeId=node.id;
+      }
+    });
+  }
+
   bool _placeContextToolbarBelow(_Node node){
-    final nodeContext=_nodeGuideKeys[node.id]?.currentContext;
-    final canvasContext=_canvasSurfaceKey.currentContext;
-    if(nodeContext==null||canvasContext==null)return false;
-    final nodeObject=nodeContext.findRenderObject();
-    final canvasObject=canvasContext.findRenderObject();
-    if(nodeObject is! RenderBox||canvasObject is! RenderBox||!nodeObject.hasSize||!canvasObject.hasSize)return false;
-    final nodeTop=nodeObject.localToGlobal(Offset.zero).dy;
-    final canvasTop=canvasObject.localToGlobal(Offset.zero).dy;
-    return nodeTop-canvasTop<48;
+    _scheduleContextToolbarPlacement(node);
+    return _contextToolbarMeasuredNodeId==node.id&&_contextToolbarBelow;
   }
 
   Widget _canvasContextPill(_Node node){
@@ -3817,7 +3841,13 @@ class MainActivity : ComponentActivity() {
     // phone workspace. Do not push an extra modal sheet on short viewports:
     // that untracked route can remain above the workspace after a tab switch
     // and its Navigator AbsorbPointer blocks event-palette taps and drags.
-    setState((){selectedId=n.id;selectedIds.clear();});
+    setState((){
+      selectedId=n.id;
+      selectedIds.clear();
+      _contextToolbarMeasuredNodeId=null;
+      _contextToolbarBelow=false;
+    });
+    _scheduleContextToolbarPlacement(n);
   }
 
   List<_Node> get _selectedGroup=>_walkNodes(nodes).where((node)=>selectedIds.contains(node.id)).toList();
