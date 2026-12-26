@@ -3760,7 +3760,6 @@ class MainActivity : ComponentActivity() {
       const Divider(color:Colors.white12,height:10),
       Wrap(spacing:3,runSpacing:3,children:[
         Tooltip(message:'حفظ كمكوّن قابل لإعادة الاستخدام',child:OutlinedButton.icon(onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,size:13),label:const Text('حفظ مكوّن',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:4,vertical:2)))),
-        Tooltip(message:'إدراج مكوّن محفوظ',child:OutlinedButton.icon(onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,size:13),label:const Text('مكوّن محفوظ',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:4,vertical:2)))),
       ]),
       const Divider(color:Colors.white12,height:10),
       const Text('العناصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
@@ -5929,6 +5928,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     // subsequently overwriting that write during export synchronization.
     if(isActive)_syncActivePage();
     setState((){});
+    _eventEditorRefresh?.call();
     // The mobile editor lives in a modal route with its own subtree. Refresh
     // that route explicitly after committing so newly added blocks and their
     // branch controls appear immediately instead of waiting for a reopen.
@@ -7831,7 +7831,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     final all=_walkNodes(nodes).toList();
     if(all.isEmpty)return _panel(const Center(child:Text('لا توجد عناصر في هذه الشاشة',style:TextStyle(color:Colors.white54))));
     return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('عناصر الشاشة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      const Text('طبقات الشاشة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
       const SizedBox(height:7),
       Expanded(child:ListView.builder(
         key:const ValueKey('visual_builder_layer_tree_list'),
@@ -7924,9 +7924,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
   );
 
   void _runMobileWorkspace() {
+    // Run is a live-preview action, not an export action. Keeping export out
+    // of this path prevents a modal export flow from covering the canvas and
+    // intercepting preview interactions.
     setState(() => _livePreviewMode = true);
     unawaited(_restorePreviewPageAccess());
-    _export(onComplete: widget.onRun);
   }
 
   Widget _mobilePrototypeFooter()=>Container(
@@ -8034,8 +8036,21 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             scrollDirection:Axis.horizontal,
             child:Row(children:[
               if(node!=null&&const {'heading','text','button','card'}.contains(node.kind))...[
+                if(node!=null&&const {'column','row','container','card','listView','gridView','drawer'}.contains(node.kind))...[
+                IconButton(
+                  tooltip:'إضافة عنصر داخل الحاوية',
+                  onPressed:()=>_chooseNestedChild(node.id),
+                  padding:EdgeInsets.zero,
+                  constraints:const BoxConstraints.tightFor(width:28,height:28),
+                  visualDensity:VisualDensity.compact,
+                  icon:const Icon(Icons.add_box_outlined,color:cyan,size:17),
+                ),
+                const SizedBox(width:4),
+              ],
+              if(node!=null&&const {'heading','text','button','card'}.contains(node.kind))...[
                 action('النص',Icons.edit,()=>_editInlineText(node),key:const ValueKey('visual_builder_inline_edit')),
                 const SizedBox(width:4),
+              ],
               ],
               action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
               const SizedBox(width:4),
@@ -8407,9 +8422,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       Widget control = TextButton.icon(
         key: ValueKey('visual_builder_mobile_tab_$value'),
         onPressed: () => setState(() {
-          // Keep the historical widget keys stable while mapping their
-          // labels to the actual compact-sheet panels: key 1 = components,
-          // key 0 = properties. The canvas remains visible behind either.
+          // Preserve the historical finder keys while mapping them to the
+          // visible phone panels: tab 1 = elements, tab 0 = properties.
           final panelValue = value == 1 ? 0 : value == 0 ? 1 : value;
           _mobileBottomTab = _mobileBottomTab == panelValue ? -1 : panelValue;
           _mobileWorkspaceTab = switch (panelValue) { 0 => 1, 2 => 2, _ => 0 };
@@ -8422,11 +8436,11 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
         style: TextButton.styleFrom(
-          foregroundColor: _mobileBottomTab == value ? Colors.white : Colors.white60,
-          backgroundColor: _mobileBottomTab == value ? const Color(0xFF244C9B) : const Color(0xFF151D32),
+          foregroundColor: _mobileBottomTab == (value == 1 ? 0 : value == 0 ? 1 : value) ? Colors.white : Colors.white60,
+          backgroundColor: _mobileBottomTab == (value == 1 ? 0 : value == 0 ? 1 : value) ? const Color(0xFF244C9B) : const Color(0xFF151D32),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            side: BorderSide(color: _mobileBottomTab == value ? cyan : const Color(0x334A5A78)),
+            side: BorderSide(color: _mobileBottomTab == (value == 1 ? 0 : value == 0 ? 1 : value) ? cyan : const Color(0x334A5A78)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
           minimumSize: const Size(0, 34),
@@ -8702,11 +8716,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         child: Column(children: [
           if (widget.embedded && !compact) ...[_designerHeader(), const SizedBox(height: 4)],
           if (compact) _compactMobileTopBar() else _splitTopBar(compact: false),
-          if (!widget.embedded && !compact) ...[
-            const SizedBox(height: 5),
-            _primaryActionBar(),
-            const SizedBox(height: 5),
-          ],
           if (includeModeSwitcher && !compact) ...[_ideModeSwitcher(), const SizedBox(height: 5)],
           if (wide && !_splitViewFullScreen) ...[
             Expanded(key: const ValueKey('visual_builder_adaptive_desktop'), child: Row(
@@ -8762,16 +8771,31 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                   case 1:
                     panelTitle = 'الخصائص';
                     panelContent = Column(children: [
-                      _compactInspector(),
-                      SizedBox(height: 30, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        IconButton(key: const ValueKey('visual_builder_template_gallery'),
-                          tooltip: 'معرض القوالب الجاهزة', visualDensity: VisualDensity.compact,
-                          onPressed: _showTemplateGallery, icon: const Icon(Icons.grid_view_rounded, color: cyan, size: 18)),
-                        IconButton(key: const ValueKey('visual_builder_data_api'),
-                          tooltip: 'ربط البيانات ومحاكي API', visualDensity: VisualDensity.compact,
-                          onPressed: _showDataApiWorkbench, icon: const Icon(Icons.api_rounded, color: cyan, size: 18)),
-                      ])),
-                    ]);
+                      if (_mobileDesignerPanelOpen)
+                        (_mobileInlinePanelTitle == 'خصائص العنصر'
+                          ? DraggableScrollableSheet(
+                              key: const ValueKey('visual_builder_mobile_properties_sheet'),
+                              initialChildSize: .72,
+                              minChildSize: .35,
+                              maxChildSize: 1,
+                              builder: (context, scrollController) => SingleChildScrollView(
+                                controller: scrollController,
+                                child: _mobileInlinePanelBuilder?.call() ?? const SizedBox.shrink(),
+                              ),
+                            )
+                          : (_mobileInlinePanelBuilder?.call() ?? const SizedBox.shrink()))
+                      else
+                        Column(children: [
+                          _compactInspector(),
+                          SizedBox(height: 30, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            IconButton(key: const ValueKey('visual_builder_template_gallery'),
+                              tooltip: 'معرض القوالب الجاهزة', visualDensity: VisualDensity.compact,
+                              onPressed: _showTemplateGallery, icon: const Icon(Icons.grid_view_rounded, color: cyan, size: 18)),
+                            IconButton(key: const ValueKey('visual_builder_data_api'),
+                              tooltip: 'ربط البيانات ومحاكي API', visualDensity: VisualDensity.compact,
+                              onPressed: _showDataApiWorkbench, icon: const Icon(Icons.api_rounded, color: cyan, size: 18)),
+                          ])),
+                        ]);
                     break;
                   case 2:
                     panelTitle = 'الأحداث';
@@ -8790,7 +8814,16 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                     SizedBox(height: panelHeight, child: _splitPanel(
                       title: panelTitle,
                       closeTooltip: 'إغلاق اللوحة',
-                      onClose: () => setState(() { _mobileBottomTab = -1; _compactToolsExpanded = false; }),
+                      onClose: () => setState(() {
+                        // Closing a secondary panel returns to the properties
+                        // workspace instead of leaving the phone with no tools.
+                        _mobileBottomTab = 1;
+                        _mobileWorkspaceTab = 0;
+                        _compactToolsExpanded = true;
+                        _mobileDesignerPanelOpen = false;
+                        _mobileInlinePanelTitle = null;
+                        _mobileInlinePanelBuilder = null;
+                      }),
                       child: panelContent,
                     )),
                   if (!_splitViewFullScreen) ...[
