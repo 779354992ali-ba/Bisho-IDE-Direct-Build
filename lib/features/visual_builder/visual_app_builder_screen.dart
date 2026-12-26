@@ -678,6 +678,25 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
       _syncActivePage();
     });
   }
+  Future<void> _renameLayerNode(_Node node) async {
+    final value=await _requestText(
+      title:'إعادة تسمية العنصر',
+      initialValue:node.text,
+      label:'اسم العنصر',
+      confirmLabel:'حفظ',
+      hint:'اكتب اسمًا واضحًا للعنصر',
+    );
+    if(!mounted||value==null||value.trim().isEmpty)return;
+    final nextName=value.trim();
+    if(nextName==node.text)return;
+    _snapshot();
+    setState((){
+      node.text=nextName;
+      selectedId=node.id;
+      selectedIds.clear();
+      _syncActivePage();
+    });
+  }
   void _toggleLayerVisibility(_Node node){
     _snapshot();
     setState((){node.isHiddenInDesigner=!node.isHiddenInDesigner;_syncActivePage();});
@@ -8145,6 +8164,15 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               constraints:const BoxConstraints.tightFor(width:25,height:27),
               visualDensity:VisualDensity.compact,
               icon:Icon(node.isHiddenInDesigner?Icons.visibility_off_outlined:Icons.visibility_outlined,size:15,color:node.isHiddenInDesigner?Colors.orangeAccent:Colors.white54),
+            ),
+            IconButton(
+              key:ValueKey('visual_builder_layer_rename_${node.id}'),
+              tooltip:'إعادة تسمية العنصر',
+              onPressed:()=>_renameLayerNode(node),
+              padding:EdgeInsets.zero,
+              constraints:const BoxConstraints.tightFor(width:23,height:27),
+              visualDensity:VisualDensity.compact,
+              icon:const Icon(Icons.edit_outlined,size:14,color:Colors.white60),
             ),
             IconButton(
               tooltip:'تحريك لأعلى',
