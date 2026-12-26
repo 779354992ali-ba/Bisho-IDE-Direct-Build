@@ -185,7 +185,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   int _paletteCategory=-1;
   String _paletteSearchQuery='';
   int _mobileWorkspaceTab=0;
-  int _mobileBottomTab=0;
+  int _mobileBottomTab=1;
   int _mobileInspectorTab=0;
   bool _mobileInspectorExpanded=true;
   bool _mobileDesignerPanelOpen=false;
@@ -7941,6 +7941,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     child:Row(children:[
       Expanded(child:_mobileAction(Icons.play_arrow_rounded,'تشغيل',_runMobileWorkspace,
         key:const ValueKey('visual_builder_live_preview_toggle'),
+        subtitle:'المعاينة الفورية',
         gradientColors:const [Color(0xFF087F5B),Color(0xFF10B981)])),
       const SizedBox(width:5),
       Expanded(child:_mobileAction(Icons.build_rounded,'بناء APK',()=>_export(onComplete:widget.onBuild),
@@ -7952,7 +7953,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     ]),
   );
 
-  Widget _mobileAction(IconData icon, String label, VoidCallback onPressed,{Key? key,List<Color> gradientColors=const [Color(0xFF25304B),Color(0xFF35265C)]}) =>
+  Widget _mobileAction(IconData icon, String label, VoidCallback onPressed,{Key? key,List<Color> gradientColors=const [Color(0xFF25304B),Color(0xFF35265C)],String? subtitle}) =>
     Container(
       decoration:BoxDecoration(
         gradient:LinearGradient(colors:gradientColors),
@@ -7971,8 +7972,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
               Icon(icon,size:17,color:Colors.white),
               const SizedBox(width:4),
-              Flexible(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,
-                style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
+              Flexible(child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800)),
+                if(subtitle!=null) Text(subtitle,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:7,fontWeight:FontWeight.w500)),
+              ])),
             ]),
           ),
         ),
@@ -8217,9 +8220,48 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.folder_open_outlined, color: cyan, size: 19),
         ),
+        PopupMenuButton<int>(
+          tooltip: 'الشاشات والتنقل',
+          padding: EdgeInsets.zero,
+          icon: const Icon(Icons.layers_outlined, color: cyan, size: 19),
+          onSelected: _openPage,
+          itemBuilder: (_) => [for (final page in pages) PopupMenuItem<int>(value: page.id, child: Text(page.title))],
+        ),
+        IconButton(tooltip: 'إضافة شاشة', onPressed: _createPage, padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact, icon: const Icon(Icons.add_box_outlined, color: cyan, size: 19)),
         Expanded(child: Text('$projectName · مصمم التطبيقات',
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: compact ? 11 : 14))),
+        IconButton(
+          key: const ValueKey('visual_builder_template_gallery'),
+          tooltip: 'معرض القوالب الجاهزة',
+          onPressed: _showTemplateGallery,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.grid_view_rounded, color: cyan, size: 18),
+        ),
+        IconButton(
+          key: const ValueKey('visual_builder_data_api'),
+          tooltip: 'ربط البيانات ومحاكي API',
+          onPressed: _showDataApiWorkbench,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.api_rounded, color: cyan, size: 18),
+        ),
+        IconButton(
+          tooltip: 'فحص التصميم قبل التصدير',
+          onPressed: _validateDesign,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.fact_check_outlined, color: cyan, size: 18),
+        ),
+        IconButton(
+          tooltip: 'إدراج مكوّن محفوظ',
+          onPressed: _loadCustomWidget,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.widgets_outlined, color: cyan, size: 18),
+        ),
         IconButton(
           tooltip: 'تراجع',
           onPressed: undoStack.isEmpty ? null : _undo,
@@ -8406,8 +8448,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       ));
     }
     return Row(children: [
-      tab('العناصر', Icons.widgets_outlined, 0),
-      tab('الخصائص', Icons.tune_rounded, 1),
+      tab('العناصر', Icons.widgets_outlined, 1),
+      tab('الخصائص', Icons.tune_rounded, 0),
       tab('الأحداث', Icons.account_tree_outlined, 2),
       tab('الطبقات', Icons.layers_outlined, 3),
     ]);
@@ -8695,7 +8737,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             Expanded(
               key: const ValueKey('visual_builder_adaptive_mobile'),
               child: LayoutBuilder(builder: (context, mobileConstraints) {
-                final panelHeight = (mobileConstraints.maxHeight * .34).clamp(126.0, 220.0).toDouble();
+                final panelHeight = (_mobileBottomTab == 2 || _mobileBottomTab == 3
+                  ? mobileConstraints.maxHeight * .43 : mobileConstraints.maxHeight * .30)
+                  .clamp(190.0, _mobileBottomTab == 2 || _mobileBottomTab == 3 ? 340.0 : 220.0).toDouble();
                 Widget? panelContent;
                 String panelTitle = '';
                 switch (_mobileBottomTab) {
