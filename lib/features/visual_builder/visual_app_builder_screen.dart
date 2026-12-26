@@ -41,7 +41,7 @@ class VisualBuilderExport {
 /// A JSON-tree node: each visual component owns its properties, events and children.
 /// The reader accepts the previous flat format so existing saved projects remain compatible.
 class _Node {
-  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.marginHorizontal=0,this.alignment='stretch',this.gridColumns=2,this.fontFamily='Cairo',this.useThemeTextColor=false,this.useThemeBackground=false,List<_Node>? children,Map<String,String>? events})
+  _Node(this.id, this.kind, this.text, {this.color=0xFF1F2937,this.background=0xFF2563EB,this.size=16,this.padding=12,this.radius=12,this.height=0,this.width=0,this.spacing=6,this.marginHorizontal=0,this.alignment='stretch',this.gridColumns=2,this.fontFamily='Cairo',this.useThemeTextColor=false,this.useThemeBackground=false,this.useThemeFontFamily=false,List<_Node>? children,Map<String,String>? events})
       : children=children??< _Node >[], events=events??<String,String>{};
   final int id;
   String kind;
@@ -51,7 +51,7 @@ class _Node {
   int gridColumns;
   String alignment;
   String fontFamily;
-  bool useThemeTextColor,useThemeBackground;
+  bool useThemeTextColor,useThemeBackground,useThemeFontFamily;
   String? textVariable, visibilityVariable, assetImage;
   String? sharedTextKey, sharedVisibilityKey, sharedValueKey;
   String authVisibility='all';
@@ -60,10 +60,10 @@ class _Node {
   int? actionTargetPageId;
   final List<_Node> children;
   final Map<String,String> events;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,gridColumns:gridColumns,fontFamily:fontFamily,useThemeTextColor:useThemeTextColor,useThemeBackground:useThemeBackground,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..sharedTextKey=sharedTextKey..sharedVisibilityKey=sharedVisibilityKey..sharedValueKey=sharedValueKey..authVisibility=authVisibility..allowedRoles=allowedRoles..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,gridColumns:gridColumns,fontFamily:fontFamily,useThemeTextColor:useThemeTextColor,useThemeBackground:useThemeBackground,useThemeFontFamily:useThemeFontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..sharedTextKey=sharedTextKey..sharedVisibilityKey=sharedVisibilityKey..sharedValueKey=sharedValueKey..authVisibility=authVisibility..allowedRoles=allowedRoles..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId;
   Map<String,dynamic> toJson()=>{
     'schemaVersion':1,'id':id,'type':kind,
-    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'gridColumns':gridColumns,'fontFamily':fontFamily,'useThemeTextColor':useThemeTextColor,'useThemeBackground':useThemeBackground,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'sharedTextKey':sharedTextKey,'sharedVisibilityKey':sharedVisibilityKey,'sharedValueKey':sharedValueKey,'authVisibility':authVisibility,'allowedRoles':allowedRoles,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
+    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'gridColumns':gridColumns,'fontFamily':fontFamily,'useThemeTextColor':useThemeTextColor,'useThemeBackground':useThemeBackground,'useThemeFontFamily':useThemeFontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'sharedTextKey':sharedTextKey,'sharedVisibilityKey':sharedVisibilityKey,'sharedValueKey':sharedValueKey,'authVisibility':authVisibility,'allowedRoles':allowedRoles,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
     'events':events,
     'children':children.map((node)=>node.toJson()).toList(),
   };
@@ -91,6 +91,7 @@ class _Node {
       fontFamily:properties['fontFamily']?.toString()??'Cairo',
       useThemeTextColor:properties['useThemeTextColor']==true,
       useThemeBackground:properties['useThemeBackground']==true,
+      useThemeFontFamily:properties['useThemeFontFamily']==true,
       children:childValues.whereType<Map>().map((child)=>_Node.fromJson(Map<String,dynamic>.from(child))).toList(),
       events:eventValues.map((key,value)=>MapEntry(key,value.toString())),
     );
@@ -106,6 +107,7 @@ class _Node {
     node.actionTargetPageId=(properties['actionTargetPageId'] as num?)?.toInt();
     node.useThemeTextColor=properties['useThemeTextColor']==true;
     node.useThemeBackground=properties['useThemeBackground']==true;
+    node.useThemeFontFamily=properties['useThemeFontFamily']==true;
     return node;
   }
 }
@@ -139,6 +141,8 @@ class _BuilderSnapshot {
     required this.nextId, required this.selectedId, required this.selectedIds,
     required this.variables, required this.databaseSchema, required this.databaseRows,
     required this.authConfig,
+    required this.themePrimary, required this.themeSecondary, required this.themeBackground, required this.themeSurface,
+    required this.themeFontFamily, required this.themeMode,
   });
   final List<_BuilderPage> pages;
   final int activePageId, nextPageId, nextId;
@@ -148,6 +152,8 @@ class _BuilderSnapshot {
   final VisualDatabaseSchema databaseSchema;
   final Map<String,List<Map<String,Object?>>> databaseRows;
   final VisualAuthConfig authConfig;
+  final int themePrimary,themeSecondary,themeBackground,themeSurface;
+  final String themeFontFamily,themeMode;
 }
 
 class VisualAppBuilderScreen extends StatefulWidget {
@@ -605,7 +611,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
     }catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر حفظ معاملات الشاشة: $error')));}
   }
   void _deletePage(){if(pages.length<=1){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('يجب الإبقاء على شاشة واحدة على الأقل.')));return;}_snapshot();_syncActivePage();final removedId=activePageId;final i=pages.indexWhere((p)=>p.id==removedId);for(final page in pages){if(page.redirectScreenId==removedId)page.redirectScreenId=null;for(final node in page.nodes){if(node.actionTargetPageId==removedId)node.actionTargetPageId=null;}}setState((){pages.removeAt(i);final p=pages[i.clamp(0,pages.length-1).toInt()];activePageId=p.id;screenTitle=p.title;nodes..clear()..addAll(p.nodes.map((n)=>n.copy()));selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();});}
-  _Node _addModel(String kind,String text,{int? color,double size=16})=>_Node(nextId++,kind,text,color:color??_themePrimary,size:size,fontFamily:_themeFontFamily,useThemeTextColor:true,useThemeBackground:const {'button','card','container','drawer'}.contains(kind));
+  _Node _addModel(String kind,String text,{int? color,double size=16})=>_Node(nextId++,kind,text,color:color??_themePrimary,size:size,fontFamily:_themeFontFamily,useThemeTextColor:true,useThemeBackground:const {'button','card','container','drawer'}.contains(kind),useThemeFontFamily:true);
   Iterable<_Node> _walkNodes(Iterable<_Node> source) sync* {
     for(final node in source){yield node;yield* _walkNodes(node.children);}
   }
@@ -704,7 +710,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
         }catch(_){events[entry.key]=entry.value;}
       }else{events[entry.key]=entry.value;}
     }
-    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,useThemeTextColor:source.useThemeTextColor,useThemeBackground:source.useThemeBackground,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..sharedTextKey=source.sharedTextKey..sharedVisibilityKey=source.sharedVisibilityKey..sharedValueKey=source.sharedValueKey..assetImage=source.assetImage..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId;
+    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,useThemeTextColor:source.useThemeTextColor,useThemeBackground:source.useThemeBackground,useThemeFontFamily:source.useThemeFontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..sharedTextKey=source.sharedTextKey..sharedVisibilityKey=source.sharedVisibilityKey..sharedValueKey=source.sharedValueKey..assetImage=source.assetImage..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId;
   }
   List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),routeParameters:page.routeParameters.map((item)=>Map<String,String>.from(item)).toList(),accessLevel:page.accessLevel,requiredRole:page.requiredRole,redirectScreenId:page.redirectScreenId)).toList();
   _BuilderSnapshot _captureSnapshot(){
@@ -720,6 +726,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
       databaseSchema:VisualDatabaseSchema.fromJson(_databaseSchema.toJson()),
       databaseRows:_previewDatabase?.snapshot()??<String,List<Map<String,Object?>>>{},
       authConfig:_authConfig,
+      themePrimary:_themePrimary,themeSecondary:_themeSecondary,themeBackground:_themeBackground,themeSurface:_themeSurface,
+      themeFontFamily:_themeFontFamily,themeMode:projectTheme,
     );
   }
   void _snapshot(){
@@ -752,6 +760,8 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
     _previewDataContext.removeWhere((key,value)=>key.startsWith('database.')||key.startsWith('currentUser.'));
     _previewSharedState.removeWhere((key,value)=>key.startsWith('database.')||key.startsWith('currentUser.'));
     _authConfig=snapshot.authConfig;
+    _themePrimary=snapshot.themePrimary;_themeSecondary=snapshot.themeSecondary;_themeBackground=snapshot.themeBackground;_themeSurface=snapshot.themeSurface;
+    _themeFontFamily=snapshot.themeFontFamily;projectTheme=snapshot.themeMode;_themePreviewDark=projectTheme=='dark';
     for(final entry in snapshot.databaseRows.entries){
       if(_databaseSchema.tables.any((table)=>table.name==entry.key)){
         for(final row in entry.value){unawaited(_previewDatabase!.insert(entry.key,row));}
@@ -1702,10 +1712,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
     final textColorExpression=n.useThemeTextColor?'Theme.of(context).colorScheme.onSurface':'Color($c)';
     final backgroundColorExpression=n.useThemeBackground?'Theme.of(context).colorScheme.surface':'Color($b)';
     final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
+    final fontFamilyExpression=n.useThemeFontFamily?"Theme.of(context).textTheme.bodyMedium?.fontFamily ?? '${_dEsc(_themeFontFamily)}'":"'${font}'";
     final navItems=n.text.split('|').asMap().entries.map((entry){
       final page=entry.key<pages.length?pages[entry.key]:null;
       final action=page==null?'null':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${page.id}(appState: widget.appState)))';
-      return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
+      return "TextButton(onPressed: $action, style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary), child: Text('${_dEsc(entry.value)}'))";
     }).join(', ');
     switch(n.kind){
       case 'expanded': return "      Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
@@ -1734,12 +1745,12 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
 
       case 'row': return "      Padding(padding: EdgeInsets.all($p), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\n')} ]))),";
 
-      case 'container': return "      Container(width: ${n.width>0?n.width:'double.infinity'}, constraints: const BoxConstraints(minHeight: 64), padding: EdgeInsets.all($p), decoration: BoxDecoration(color: _visualBackgroundColors[${n.id}] ?? $backgroundColorExpression, border: Border.all(color: (_visualBackgroundColors[${n.id}] ?? Color($b)).withValues(alpha: .75)), borderRadius: BorderRadius.circular($r)), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.isEmpty?"const Text('أفلت عنصراً هنا')":n.children.map(_flutterNode).join('\n')} ])),";
+      case 'container': return "      Container(width: ${n.width>0?n.width:'double.infinity'}, constraints: const BoxConstraints(minHeight: 64), padding: EdgeInsets.all($p), decoration: BoxDecoration(color: _visualBackgroundColors[${n.id}] ?? $backgroundColorExpression, border: Border.all(color: (_visualBackgroundColors[${n.id}] ?? $backgroundColorExpression).withValues(alpha: .75)), borderRadius: BorderRadius.circular($r)), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.isEmpty?"const Text('أفلت عنصراً هنا')":n.children.map(_flutterNode).join('\n')} ])),";
 
       case 'heading':
       case 'text': {
         final fallback=n.textVariable??"'$t'";
-        final style="TextStyle(fontSize: $sz, fontWeight: ${n.kind=='heading'?'FontWeight.w800':'FontWeight.normal'}, color: _visualTextColors[${n.id}] ?? $textColorExpression, ${n.kind=='text'?'height: 1.6,':''}fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])";
+        final style="TextStyle(fontSize: $sz, fontWeight: ${n.kind=='heading'?'FontWeight.w800':'FontWeight.normal'}, color: _visualTextColors[${n.id}] ?? $textColorExpression, ${n.kind=='text'?'height: 1.6,':''}fontFamily: $fontFamilyExpression, fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])";
         final key=n.sharedTextKey;
         final label=key==null||key.trim().isEmpty ? "Text(_visualText[${n.id}] ?? $fallback, style: $style)" : "ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: $style))";
         return "      Padding(padding: EdgeInsets.all($p), child: $label),";
@@ -1752,6 +1763,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
       }
       case 'checkbox':
       case 'switch': {
+        if(n.text.trim()=='تبديل الوضع الليلي')return "      SwitchListTile(value: visualThemeMode.value == ThemeMode.dark, onChanged: (value) => visualThemeMode.value = value ? ThemeMode.dark : ThemeMode.light, title: Text('$t')),";
         final key=n.sharedValueKey;
         if(key==null||key.trim().isEmpty)return "      ListTile(title: Text('$t'), trailing: const Icon(Icons.link_off, color: Colors.orange)),";
         final escaped=_dEsc(key);
@@ -4550,7 +4562,7 @@ class MainActivity : ComponentActivity() {
       );
     }else{
       switch(n.kind){
-        case 'heading':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:n.useThemeTextColor?_themeOnSurface:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+        case 'heading':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:n.useThemeTextColor?_themeOnSurface:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.useThemeFontFamily?_themeFontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'text':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,color:n.useThemeTextColor?_themeOnSurface:Color(_previewColorOverrides[n.id]??n.color),height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
         case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:n.useThemeBackground?Color(_themePrimary):Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_previewNodeText(n),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'image':{
@@ -4571,10 +4583,10 @@ class MainActivity : ComponentActivity() {
           );
           break;
         }
-        case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_previewNodeText(n),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+        case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:n.useThemeBackground?_themeSurfaceColor:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_previewNodeText(n),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
         case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
         case 'checkbox':{final key=n.sharedValueKey?.trim()??'';content=CheckboxListTile(value:_previewNodeValue(n),onChanged:!_livePreviewMode||key.isEmpty?null:(value){if(value!=null)setState(()=>_previewSharedState[key]=value);},title:Text(n.text));break;}
-        case 'switch':{final key=n.sharedValueKey?.trim()??'';content=SwitchListTile(value:_previewNodeValue(n),onChanged:!_livePreviewMode||key.isEmpty?null:(value)=>setState(()=>_previewSharedState[key]=value),title:Text(n.text));break;}
+        case 'switch':{final key=n.sharedValueKey?.trim()??'';content=n.text.trim()=='تبديل الوضع الليلي'?SwitchListTile(value:_themePreviewDark,onChanged:!_livePreviewMode?null:(value)=>setState(()=>{_themePreviewDark=value;projectTheme=value?'dark':'light';}),title:Text(n.text)):SwitchListTile(value:_previewNodeValue(n),onChanged:!_livePreviewMode||key.isEmpty?null:(value)=>setState(()=>_previewSharedState[key]=value),title:Text(n.text));break;}
         case 'input':{final key=n.sharedValueKey?.trim()??'';content=TextField(
            enabled:true,
            onTap:()=>_selectNode(n),
@@ -4778,7 +4790,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         children: [
           Text(n.kind.toUpperCase(),style:const TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),if(n.kind=='gridView')Padding(padding:const EdgeInsets.only(top:8,bottom:4),child:DropdownButtonFormField<int>(key:ValueKey('visual_builder_grid_columns_${n.id}'),value:n.gridColumns,dropdownColor:panel,decoration:const InputDecoration(labelText:'عدد أعمدة الشبكة',isDense:true),items:List.generate(6,(index)=>DropdownMenuItem(value:index+1,child:Text('${index+1} أعمدة'))),onChanged:(value){if(value!=null){_snapshot();setState(()=>n.gridColumns=value);_syncActivePage();}})),const SizedBox(height:7),TextFormField(key:ValueKey('node_'+n.id.toString()+'_$_propertyFieldRevision'),initialValue:n.text,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:12),decoration:const InputDecoration(labelText:'النص أو رابط الصورة',isDense:true),onTap:()=>_editingNodeId=null,onChanged:(v){if(_editingNodeId!=n.id){_snapshot();_editingNodeId=n.id;}setState(()=>n.text=v);_syncActivePage();},onEditingComplete:(){_editingNodeId=null;_syncActivePage();},onFieldSubmitted:(_){_editingNodeId=null;_syncActivePage();}),Row(children:[Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.textVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('ربط النص بمتغير'),items:[const DropdownMenuItem<String?>(value:null,child:Text('نص ثابت')),for(final variable in variables.where((item)=>item.type=='String'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.textVariable=value);})),const SizedBox(width:8),Expanded(child:DropdownButton<String?>(isExpanded:true,value:n.visibilityVariable,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:10),hint:const Text('الظهور'),items:[const DropdownMenuItem<String?>(value:null,child:Text('ظاهر دائماً')),for(final variable in variables.where((item)=>item.type=='bool'))DropdownMenuItem<String?>(value:variable.name,child:Text(variable.name))],onChanged:(value){_snapshot();setState(()=>n.visibilityVariable=value);} ))]),const SizedBox(height:8),
        
-          _slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),_slider('الهامش الأفقي',n.marginHorizontal,0,32,(v)=>setState(()=>n.marginHorizontal=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Roboto',child:Text('Roboto')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('مصدر لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<bool>(isExpanded:true,value:n.useThemeTextColor,dropdownColor:panel,items:const [DropdownMenuItem(value:true,child:Text('من ألوان الثيم الموحدة')),DropdownMenuItem(value:false,child:Text('لون مخصص'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.useThemeTextColor=v);_syncActivePage();}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v){_snapshot();setState(()=>n.color=v);_syncActivePage();},n.color),if(const {'button','card','container'}.contains(n.kind))... [const SizedBox(height:9),const Text('مصدر لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<bool>(isExpanded:true,value:n.useThemeBackground,dropdownColor:panel,items:const [DropdownMenuItem(value:true,child:Text('من ألوان الثيم الموحدة')),DropdownMenuItem(value:false,child:Text('لون مخصص'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.useThemeBackground=v);_syncActivePage();}}),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v){_snapshot();setState(()=>n.background=v);_syncActivePage();},n.background)]
+          _slider('حجم الخط',n.size,10,36,(v)=>setState(()=>n.size=v)),_slider('المسافة الداخلية',n.padding,0,32,(v)=>setState(()=>n.padding=v)),_slider('المسافة الخارجية',n.spacing,0,32,(v)=>setState(()=>n.spacing=v)),_slider('استدارة الحواف',n.radius,0,30,(v)=>setState(()=>n.radius=v)),_slider('عرض العنصر · 0 تلقائي',n.width==0?300:n.width,80,340,(v)=>setState(()=>n.width=v)),const SizedBox(height:5),const Text('محاذاة العنصر',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.alignment,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'stretch',child:Text('تمدد بعرض المساحة')),DropdownMenuItem(value:'start',child:Text('بداية')),DropdownMenuItem(value:'center',child:Text('توسيط')),DropdownMenuItem(value:'end',child:Text('نهاية'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.alignment=v);}}),_slider('ارتفاع العنصر · 0 تلقائي',n.height==0?(n.kind=='image'?160:64):n.height,40,320,(v)=>setState(()=>n.height=v)),_slider('الهامش الأفقي',n.marginHorizontal,0,32,(v)=>setState(()=>n.marginHorizontal=v)),if(n.kind=='button')... [const SizedBox(height:9),const Text('الانتقال عند الضغط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<int>(isExpanded:true,value:n.actionTargetPageId??-1,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:[const DropdownMenuItem(value:-1,child:Text('بدون انتقال')),for(final page in pages)if(page.id!=activePageId)DropdownMenuItem(value:page.id,child:Text(page.title))],onChanged:(v){_snapshot();setState(()=>n.actionTargetPageId=v==null||v==-1?null:v);})],const Text('مصدر الخط',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<bool>(isExpanded:true,value:n.useThemeFontFamily,dropdownColor:panel,items:const [DropdownMenuItem(value:true,child:Text('الخط الافتراضي للمشروع')),DropdownMenuItem(value:false,child:Text('خط مخصص للعنصر'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.useThemeFontFamily=v);_syncActivePage();}}),const Text('الخط العربي',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<String>(isExpanded:true,value:n.fontFamily,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),items:const [DropdownMenuItem(value:'Cairo',child:Text('Cairo')),DropdownMenuItem(value:'Tajawal',child:Text('Tajawal')),DropdownMenuItem(value:'Almarai',child:Text('Almarai')),DropdownMenuItem(value:'Roboto',child:Text('Roboto')),DropdownMenuItem(value:'Noto Naskh Arabic',child:Text('Noto Naskh Arabic')),DropdownMenuItem(value:'Arial',child:Text('Arial'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.fontFamily=v);}}),const Text('مصدر لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<bool>(isExpanded:true,value:n.useThemeTextColor,dropdownColor:panel,items:const [DropdownMenuItem(value:true,child:Text('من ألوان الثيم الموحدة')),DropdownMenuItem(value:false,child:Text('لون مخصص'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.useThemeTextColor=v);_syncActivePage();}}),const Text('لون النص',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v){_snapshot();setState(()=>n.color=v);_syncActivePage();},n.color),if(const {'button','card','container'}.contains(n.kind))... [const SizedBox(height:9),const Text('مصدر لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),DropdownButton<bool>(isExpanded:true,value:n.useThemeBackground,dropdownColor:panel,items:const [DropdownMenuItem(value:true,child:Text('من ألوان الثيم الموحدة')),DropdownMenuItem(value:false,child:Text('لون مخصص'))],onChanged:(v){if(v!=null){_snapshot();setState(()=>n.useThemeBackground=v);_syncActivePage();}}),const Text('لون الخلفية',style:TextStyle(color:Colors.white70,fontSize:10)),const SizedBox(height:6),_colors((v){_snapshot();setState(()=>n.background=v);_syncActivePage();},n.background)]
         ],
       )),
       Material(color: Colors.transparent, child: ExpansionTile(
@@ -4955,7 +4967,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'fontFamily': node.fontFamily,
       'useThemeTextColor':node.useThemeTextColor,
       'useThemeBackground':node.useThemeBackground,
-      'textVariable':node.textVariable
+      'useThemeFontFamily':node.useThemeFontFamily,
+      'textVariable':node.textVariable,
       'visibilityVariable':node.visibilityVariable,
       'assetImage':node.assetImage,
       'iconName':node.iconName,
@@ -5075,7 +5088,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'themeTokens':{'primary':_themePrimary,'secondary':_themeSecondary,'background':_themeBackground,'surface':_themeSurface,'fontFamily':_themeFontFamily,'mode':projectTheme},
       'variables':variables.map((item)=>item.toJson()).toList(),
       'databaseSchema':_databaseSchema.toJson(),
-      'themeTokens':{'primary':_themePrimary,'secondary':_themeSecondary,'background':_themeBackground,'surface':_themeSurface,'fontFamily':_themeFontFamily,'mode':projectTheme},
     };
   }
 
@@ -5464,6 +5476,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       'format':'bisho-visual-builder-draft',
       'schemaVersion':VisualBuilderAst.currentSchemaVersion,
       'ast':ast.toJson(),
+      'themeTokens':{'primary':_themePrimary,'secondary':_themeSecondary,'background':_themeBackground,'surface':_themeSurface,'fontFamily':_themeFontFamily,'mode':projectTheme},
       // Keep legacy fields for older installed app versions.
       'title':screenTitle,'target':target,'devicePreset':devicePreset,'activePageId':activePageId,'nextPageId':nextPageId,
       'pages':pages.map((p)=>{'id':p.id,'title':p.title,'nodes':p.nodes.map((n)=>n.toJson()).toList(),'routeParameters':p.routeParameters,'accessLevel':p.accessLevel,'requiredRole':p.requiredRole,'redirectScreenId':p.redirectScreenId}).toList(),
