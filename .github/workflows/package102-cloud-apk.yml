@@ -9,6 +9,7 @@ on:
       - ui-redesign
     paths:
       - .github/workflows/package102-cloud-apk.yml
+      - lib/features/visual_builder/visual_app_builder_screen.dart
 
 permissions:
   contents: read
