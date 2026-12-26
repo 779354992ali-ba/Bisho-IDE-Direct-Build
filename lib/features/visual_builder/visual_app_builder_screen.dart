@@ -2100,13 +2100,14 @@ $screenCode
     final align=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
     final wrapper='display:flex;justify-content:$align;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap ${n.marginHorizontal==0?'0':'${marginX}px'}';
     final common='box-sizing:border-box;max-width:100%;width:$width';
-    if(const {'column','row','container','card','listView','drawer','expanded'}.contains(n.kind)){
+    if(const {'column','row','container','card','listView','gridView','drawer','expanded'}.contains(n.kind)){
       final children=n.children.isEmpty
         ? n.kind=='card' ? '<div style="color:$c;font-size:${sz}px">$t</div>' : '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : '${n.kind=='card'&&n.text.trim().isNotEmpty?'<div style="color:$c;font-size:${sz}px">$t</div>':''}${n.children.map((child)=>_webNode(child,exportPages:exportPages)).join('')}';
       final direction=n.kind=='row'?'row':'column';
+      final layout=n.kind=='gridView'?'display:grid;grid-template-columns:repeat(${n.gridColumns},minmax(0,1fr));':'display:flex;flex-direction:$direction;';
       final surface=n.kind=='container'||n.kind=='card'||n.kind=='drawer'?'background:${_hex(n.background)};border:1px solid #CBD5E1;border-radius:${r}px;min-height:64px;':'';
-      return '<div style="$wrapper"><div style="$common;display:flex;flex-direction:$direction;gap:${n.spacing}px;align-items:stretch;padding:${p}px;$surface">$children</div></div>';
+      return '<div style="$wrapper"><div style="$common;$layout gap:${n.spacing}px;align-items:stretch;padding:${p}px;$surface">$children</div></div>';
     }
     if(n.kind=='nav'){
       final labels=n.text.split('|');
@@ -2160,8 +2161,9 @@ $screenCode
         ? '<div style={{minHeight:56,border:"1px dashed #94A3B8",borderRadius:8,display:"grid",placeItems:"center",color:"#64748B"}}>اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_reactNode(node,exportPages:exportPages)).join('');
       final direction=n.kind=='row'?'row':'column';
+      final layout=n.kind=='gridView'?'display:"grid",gridTemplateColumns:"repeat(${n.gridColumns}, minmax(0, 1fr))",':'display:"flex",flexDirection:"$direction",';
       final surface=n.kind=='container'||n.kind=='drawer'?'background:"$background",border:"1px dashed #93C5FD",borderRadius:${n.radius},minHeight:64,':'';
-      child='<div style={{${common},display:"flex",flexDirection:"$direction",gap:${n.spacing},alignItems:"stretch",padding:${n.padding},${surface}}}>$children</div>';
+      child='<div style={{${common},${layout}gap:${n.spacing},alignItems:"stretch",padding:${n.padding},${surface}}}>$children</div>';
       return '<div style={{${wrapper}}}>$child</div>';
     }
     switch(n.kind){
@@ -2227,8 +2229,9 @@ export default function App() {
         ? '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
         : n.children.map((node)=>_vueNode(node,exportPages:exportPages)).join('');
       final direction=n.kind=='row'?'row':'column';
+      final layout=n.kind=='gridView'?'display:grid;grid-template-columns:repeat(${n.gridColumns},minmax(0,1fr));':'display:flex;flex-direction:$direction;';
       final surface=n.kind=='container'||n.kind=='drawer'?'background:$background;border:1px dashed #93C5FD;border-radius:${radius}px;min-height:64px;':'';
-      return '<div style="$wrapper"><div style="$common;display:flex;flex-direction:$direction;gap:${gap}px;align-items:stretch;padding:${padding}px;$surface">$children</div></div>';
+      return '<div style="$wrapper"><div style="$common;$layout gap:${gap}px;align-items:stretch;padding:${padding}px;$surface">$children</div></div>';
     }
     if(n.kind=='nav'){
       final labels=n.text.split('|');
