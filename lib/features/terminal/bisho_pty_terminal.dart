@@ -352,7 +352,7 @@ class _BishoPtyTerminalState extends State<BishoPtyTerminal> with WidgetsBinding
         ).catchError((Object _) => false));
       }
       _outputSubscription = pty.output.listen((data) {
-        final bytes = data is Uint8List ? data : Uint8List.fromList((data as List).cast<int>());
+        final bytes = data;
         _terminal.write(utf8.decode(bytes, allowMalformed: true));
       }, onError: (Object error) {
         if (mounted) setState(() => _failure = 'انقطع تدفق الطرفية: $error');

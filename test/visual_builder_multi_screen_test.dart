@@ -762,7 +762,6 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('visual_builder_inspector_tab_0')));
       await tester.pumpAndSettle();
       final headingSliderFinder=find.byKey(const ValueKey('visual_builder_slider_ارتفاع العنصر · 0 تلقائي'));
-      final headingHeightSlider=tester.getRect(headingSliderFinder);
       final headingSlider=tester.widget<Slider>(headingSliderFinder);
       // Exercise the complete Slider callback lifecycle in RTL. The widget's
       // visual track is mirrored, so this avoids coordinate assumptions.

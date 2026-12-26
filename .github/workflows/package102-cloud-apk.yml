@@ -1,12 +1,7 @@
 name: Bisho IDE Package 102 Cloud APK
 
 on:
-  push:
-    branches:
-      - work/visual-designer-phase6-export
-    paths:
-      - '**'
-      - '.github/workflows/package102-cloud-apk.yml'
+  # APK packaging remains deferred until explicitly requested.
   workflow_dispatch:
 
 permissions:

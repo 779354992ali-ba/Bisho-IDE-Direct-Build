@@ -1,10 +1,11 @@
 import 'dart:convert';
 
 import 'dart:async';
-import 'dart:io' show Directory;
+import 'dart:io' show Directory, File;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'core/ui/bisho_3d_components.dart';
 import 'package:flutter/services.dart';
@@ -58,8 +59,6 @@ class FlutterPreviewScreen extends StatefulWidget {
 
 class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     with TickerProviderStateMixin {
-  static const _background = Color(0xFF070812);
-  static const _panelColor = Color(0xFF131629);
   static const _cyan = Color(0xFF38BDF8);
   static const _muted = Color(0xFF94A3B8);
 
@@ -175,7 +174,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
   bool _repairAndroidFiles = true;
   bool _repairEntryPoint = true;
   bool _isFlutterSource = false;
-  bool _hasAndroidPlatform = false;
   bool _isFlutterProject = false;
   List<ProjectHealthIssue> _projectIssues = const [];
   String _projectMessage = 'اختر مجلد مشروع Flutter لفحصه';
@@ -474,7 +472,36 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
       _fullBuildLog.writeln('اكتمل تجهيز المشروع. جارٍ تشغيل Flutter محليًا...');
       _localBuildLogNotifier.value = _fullBuildLog.toString();
       setState(() => _localBuildLog = 'اكتمل تجهيز المشروع. جارٍ تشغيل Flutter محليًا...');
-      final buildMode = _localBuildMode;
+      final releaseConfigFile = File('$staged/.bisho/release-config.json');
+      Map<String, dynamic> releaseConfig = <String, dynamic>{};
+      if (await releaseConfigFile.exists()) {
+        final decoded = jsonDecode(await releaseConfigFile.readAsString());
+        if (decoded is Map) releaseConfig = Map<String, dynamic>.from(decoded);
+      }
+      final target = releaseConfig['buildTarget']?.toString() ?? 'debugApk';
+      if (target == 'appBundle') {
+        throw StateError('تم تصدير إعداد AAB، لكن محرك البناء المحلي الحالي ينتج APK فقط. استخدم flutter build appbundle --release من بيئة Flutter خارجية إلى أن يكتمل دعم AAB في المحرك.');
+      }
+      final buildMode = target == 'releaseApk' ? 'release' : target == 'debugApk' ? 'debug' : _localBuildMode;
+      if (buildMode == 'release' && releaseConfig['releaseSigning'] == true) {
+        final secure = const FlutterSecureStorage();
+        final storePassword = await secure.read(key: 'visual_release_store_password') ?? '';
+        final keyPassword = await secure.read(key: 'visual_release_key_password') ?? '';
+        final keyAlias = releaseConfig['keyAlias']?.toString() ?? '';
+        final keystore = File('$staged/android/app/release-key.jks');
+        if (!await keystore.exists() || storePassword.isEmpty || keyPassword.isEmpty || keyAlias.isEmpty) {
+          throw StateError('بيانات توقيع الإصدار غير مكتملة في التخزين الآمن أو ملف Keystore غير موجود.');
+        }
+        String property(String value) => value.replaceAll('\\', '\\\\').replaceAll('\n', '').replaceAll('\r', '');
+        final keyProperties = File('$staged/android/key.properties');
+        await keyProperties.writeAsString(
+          'storeFile=app/release-key.jks\n'
+          'storePassword=${property(storePassword)}\n'
+          'keyAlias=${property(keyAlias)}\n'
+          'keyPassword=${property(keyPassword)}\n',
+          flush: true,
+        );
+      }
       final apkPath = await _localBuildRunner.build(staged, mode: buildMode);
       final apkName = 'app-$buildMode.apk';
       final savedApkUri = await _localBuildRunner.saveArtifactToSaf(
@@ -1225,10 +1252,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     }
   }
 
-  Future<void> _cancelAlpineInstall() async {
-    await _alpineInstaller.cancel();
-    if (mounted) setState(() => _localBuildLog = 'تم طلب إلغاء تنزيل Alpine.');
-  }
+
 
   Future<void> _probeLocalBuildEngine() async {
     if (_probingLocalEngine || _engineInstalling || _localBuildRunning) return;
@@ -1299,7 +1323,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
         _isFlutterProject = false;
         _projectIssues = const [];
         _isFlutterSource = false;
-        _hasAndroidPlatform = false;
         _projectMessage = 'لا يوجد مجلد مشروع مفتوح';
       });
       return;
@@ -1331,7 +1354,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
         setState(() {
           _isFlutterProject = false;
           _isFlutterSource = false;
-          _hasAndroidPlatform = false;
           _projectIssues = const [];
           _projectMessage = 'المجلد لا يحتوي على pubspec.yaml؛ ليس جذر مشروع Flutter.';
         });
@@ -1352,7 +1374,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
       setState(() {
         _projectIssues = issues;
         _isFlutterSource = hasFlutterSdk;
-        _hasAndroidPlatform = hasAndroidDirectory;
         _isFlutterProject = hasFlutterSdk && hasAndroidDirectory;
         _projectMessage = !hasFlutterSdk
             ? 'تم العثور على pubspec.yaml، لكن لم يتم تأكيد اعتماد Flutter SDK.'
@@ -1365,7 +1386,6 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
       setState(() {
         _isFlutterProject = false;
         _isFlutterSource = false;
-        _hasAndroidPlatform = false;
         _projectIssues = const [];
         _projectMessage = 'تعذر فحص المشروع: $error';
       });
@@ -1374,71 +1394,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     }
   }
 
-  Future<void> _repairProjectFiles() async {
-    final uri = _projectUri;
-    if (uri == null || uri.isEmpty || !_isFlutterSource || _repairingProject) return;
-    setState(() => _repairingProject = true);
-    try {
-      final report = await ProjectScaffoldRepairService(widget.safFiles)
-          .repairFlutterAndroid(
-            projectRootUri: uri,
-            projectName: _projectName,
-            includeAndroid: _repairAndroidFiles,
-            includeEntryPoint: _repairEntryPoint,
-          );
-      await _checkProject();
-      if (!mounted) return;
-      final message = StringBuffer()
-        ..writeln('اكتملت عملية الفحص والإصلاح.')
-        ..writeln('ملفات ومجلدات أُضيفت: ${report.created.length}')
-        ..writeln('عناصر كانت موجودة: ${report.alreadyPresent.length}')
-        ..writeln('الملاحظات قبل الإصلاح: ${report.beforeIssues.length}')
-        ..writeln('الملاحظات بعد الإصلاح: ${report.afterIssues.length}');
-      if (report.beforeIssues.isNotEmpty) {
-        message.writeln('\nقبل الإصلاح:');
-        for (final issue in report.beforeIssues) {
-          message.writeln('- ${issue.path}: ${issue.message}');
-        }
-      }
-      if (report.afterIssues.isNotEmpty) {
-        message.writeln('\nما بقي بعد الإصلاح:');
-        for (final issue in report.afterIssues) {
-          message.writeln('- ${issue.path}: ${issue.message}');
-        }
-      }
-      if (report.conflicts.isNotEmpty) {
-        message.writeln('تعارضات تحتاج مراجعة: ${report.conflicts.length}');
-        message.writeln(report.conflicts.join('\n'));
-      }
-      if (report.created.isNotEmpty) {
-        message.writeln('\nالعناصر المضافة:\n${report.created.join('\n')}');
-      }
-      if (report.conflicts.isNotEmpty) {
-        message.writeln('\nلم يتم استبدال أي عنصر متعارض أو موجود مسبقًا.');
-      }
-      if (mounted) {
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('تقرير إصلاح المشروع'),
-            content: SingleChildScrollView(child: SelectableText(message.toString())),
-            actions: [TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('حسنًا'),
-            )],
-          ),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر إكمال المشروع: $error')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _repairingProject = false);
-    }
-  }
+
 
   Future<bool> _containsMainActivity(String directoryUri, {int depth = 0}) async {
     if (depth > 12) return false;
@@ -2040,41 +1996,7 @@ class _FlutterPreviewScreenState extends State<FlutterPreviewScreen>
     ]),
   );
 
-  Widget _localBuildInfoRow(String label, String value) => Container(
-    margin: const EdgeInsets.symmetric(vertical: 3),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-      color: const Color(0xFF181C32),
-      borderRadius: BorderRadius.circular(11),
-      border: Border.all(color: const Color(0x12FFFFFF)),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Flexible(
-          flex: 4,
-          child: Text(
-            label,
-            style: const TextStyle(color: _muted, fontSize: 10, height: 1.4),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          flex: 6,
-          child: Text(
-            value,
-            textAlign: TextAlign.start,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              height: 1.4,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+
 
   Widget _panel({required Widget child}) => Container(
     width: double.infinity,
