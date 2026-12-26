@@ -911,6 +911,3668 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
       ),
     );
   }
+  Future<void> _openAiPromptPanel() async {
+    final controller=TextEditingController();
+    const examples=<String>[
+      'أنشئ شاشة متجر إلكتروني تعرض قائمة منتجات مع زر إضافة للسلة',
+      'أنشئ شاشة تسجيل دخول بالبريد الإلكتروني وكلمة المرور',
+      'أنشئ صفحة ملف شخصي للمستخدم',
+      'أنشئ لوحة إحصائيات تعرض المستخدمين والطلبات',
+      'أنشئ قائمة مهام يومية مع أزرار إنجاز',
+      'Create a product shop with a cart button',
+      'متجر إلكتروني مع تسجيل دخول ومنتجات وسلة مشتريات ولوحة إدارة',
+      'تطبيق إدارة مهام مع إضافة المهام وحذفها وتحديد المنجز',
+    ];
+    final description=await showModalBottomSheet<String>(
+      context:_designerPanelContext??context,isScrollControlled:true,backgroundColor:panel,
+      shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
+      builder:(sheet)=>SafeArea(child:Padding(
+        padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.viewInsetsOf(sheet).bottom+16),
+        child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Row(children:[const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6)),const SizedBox(width:8),const Expanded(child:Text('مولّد الواجهات بالذكاء الاصطناعي',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>Navigator.pop(sheet),icon:const Icon(Icons.close,color:Colors.white70))]),
+          const Text('مهندس التطبيقات الذكي يحوّل وصفك إلى شاشات وبيانات وحسابات وأحداث AST، مع دعم توليد شاشة منفردة أيضاً.',style:TextStyle(color:Colors.white70,fontSize:12)),
+          const SizedBox(height:12),
+          TextField(controller:controller,maxLines:4,minLines:2,decoration:const InputDecoration(hintText:'مثال: متجر إلكتروني مع تسجيل دخول وسلة ولوحة إدارة...',filled:true,fillColor:Color(0xFF0B1120),border:OutlineInputBorder()),style:const TextStyle(color:Colors.white)),
+          const SizedBox(height:10),const Text('أفكار جاهزة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+          LayoutBuilder(builder:(context,c)=>Wrap(spacing:6,runSpacing:6,children:[for(final example in examples)ActionChip(
+            materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
+            label:ConstrainedBox(constraints:BoxConstraints(maxWidth:(c.maxWidth-24).clamp(120.0,280.0)),child:Text(example,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11))),
+            onPressed:(){controller.text=example;},
+          )])),
+          const SizedBox(height:12),
+          const Text('يستخدم المحرك المحلي مخطط Project Blueprint JSON موحداً. يمكن تمرير مزود Cloud متوافق عند ربطه بإعدادات IDE.',style:TextStyle(color:Colors.white54,fontSize:11)),
+          const SizedBox(height:8),
+          FilledButton.icon(key:const ValueKey('visual_ai_generate'),onPressed:()=>Navigator.pop(sheet,controller.text.trim()),icon:const Icon(Icons.auto_awesome),label:const Text('تحليل وبناء مخطط التطبيق')),
+        ])),
+      )),
+    );
+    if(!mounted||description==null||description.trim().isEmpty)return;
+    final singleScreen=description.trim().startsWith('أنشئ شاشة')||description.trim().toLowerCase().startsWith('create a screen');
+    if(singleScreen){
+      try{
+        final generated=const VisualAiPromptToAstEngine().generate(description,firstId:nextId);
+        _snapshot();
+        final generatedNodes=generated.nodes.map((item)=>_Node.fromJson(item)).toList();
+        final maxId=_walkNodes(generatedNodes).fold<int>(nextId-1,(max,node)=>max>node.id?max:node.id);
+        setState((){
+          _syncActivePage();
+          final page=_BuilderPage(nextPageId++,generated.title,generatedNodes);
+          pages.add(page);activePageId=page.id;screenTitle=page.title;
+          nodes..clear()..addAll(page.nodes.map((node)=>node.copy()));
+          nextId=maxId+1;
+          for(final item in generated.variables){
+            final name=item['name']?.toString()??'';
+            if(name.isNotEmpty&&!variables.any((variable)=>variable.name==name)){
+              variables.add(_VisualVariable(name,item['type']?.toString()??'String',item['value']?.toString()??''));
+            }
+          }
+          selectedId=generatedNodes.isEmpty?null:generatedNodes.first.id;
+          selectedIds.clear();_syncActivePage();_sourceSyncPending=true;
+        });
+        for(final raw in generated.mockEndpoints){await _persistMockEndpoint(VisualMockEndpoint.fromJson(raw));}
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم توليد الشاشة '+generated.title+'.')));
+      }on FormatException catch(error){
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error.message)));
+      }
+      return;
+    }
+    try{
+      final blueprint=await const VisualFullAppBlueprintSynthesizer().generate(description,firstNodeId:nextId);
+      if(!mounted)return;
+      final replace=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
+        backgroundColor:panel,title:Text('مخطط '+blueprint.title,style:const TextStyle(color:Colors.white)),
+        content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('الشاشات',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
+          for(var i=0;i<blueprint.pages.length;i++)Padding(padding:const EdgeInsets.only(top:4),child:Text((i+1).toString()+'. '+blueprint.pages[i].title+' · '+(blueprint.pages[i].accessLevel=='role'?'صلاحية '+blueprint.pages[i].requiredRole:blueprint.pages[i].accessLevel=='authenticated'?'يتطلب تسجيل الدخول':'عامة'),style:const TextStyle(color:Colors.white70,fontSize:12))),
+          const SizedBox(height:10),const Text('جداول قاعدة البيانات',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
+          for(final table in blueprint.databaseSchema.tables)Padding(padding:const EdgeInsets.only(top:4),child:Text(table.name+': '+table.columns.map((column)=>column.name).join('، '),style:const TextStyle(color:Colors.white70,fontSize:12))),
+          const SizedBox(height:10),
+          Text('المصادقة: '+(blueprint.auth['enabled']==true?'مفعّلة · user/admin':'غير مطلوبة'),style:const TextStyle(color:Colors.white70,fontSize:12)),
+          Text('متغيرات AST: '+blueprint.variables.length.toString()+' · السجلات الأولية: '+blueprint.seedData.values.fold<int>(0,(sum,rows)=>sum+rows.length).toString(),style:const TextStyle(color:Colors.white70,fontSize:12)),
+          const SizedBox(height:8),const Text('الدمج يحتفظ بعملك الحالي ويمكن التراجع عنه.',style:TextStyle(color:Colors.white54,fontSize:11)),
+        ])),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialog,null),child:const Text('إلغاء')),
+          OutlinedButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('دمج مع الحالي')),
+          FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('إنشاء تطبيق جديد')),
+        ],
+      ));
+      if(!mounted||replace==null)return;
+      await _applyFullAppBlueprint(blueprint,replaceCurrent:replace);
+    }on FormatException catch(error){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error.message)));
+    }catch(error){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر إنشاء التطبيق: '+error.toString())));
+    }
+  }
+
+  Future<void> _applyFullAppBlueprint(VisualFullAppBlueprint blueprint,{required bool replaceCurrent}) async {
+    final validation=blueprint.databaseSchema.validate();
+    if(validation.isNotEmpty)throw FormatException(validation.first);
+    _snapshot();
+    await _previewAuthEngine?.dispose();
+    _previewAuthEngine=null;
+    final previousRows=replaceCurrent?<String,List<Map<String,Object?>>>{}:(_previewDatabase?.snapshot()??<String,List<Map<String,Object?>>>{});
+    final existing=replaceCurrent?<VisualDatabaseTable>[]:_databaseSchema.tables.map((t)=>VisualDatabaseTable(name:t.name,columns:t.columns)).toList();
+    final names=existing.map((t)=>t.name).toSet();
+    final renames=<String,String>{};
+    for(final table in blueprint.databaseSchema.tables){
+      var name=table.name;var suffix=2;
+      while(names.contains(name)){name=table.name+'_ai_'+suffix.toString();suffix++;}
+      renames[table.name]=name;names.add(name);
+    }
+    final tables=<VisualDatabaseTable>[...existing];
+    for(final table in blueprint.databaseSchema.tables){
+      tables.add(VisualDatabaseTable(name:renames[table.name]!,columns:table.columns.map((c)=>VisualDatabaseColumn(
+        name:c.name,type:c.type,primaryKey:c.primaryKey,autoIncrement:c.autoIncrement,notNull:c.notNull,defaultValue:c.defaultValue,
+        referencesTable:c.referencesTable==null?null:(renames[c.referencesTable]??c.referencesTable),referencesColumn:c.referencesColumn,
+      )).toList()));
+    }
+    final schema=VisualDatabaseSchema(tables:tables);
+    final schemaErrors=schema.validate();if(schemaErrors.isNotEmpty)throw FormatException(schemaErrors.first);
+    final firstPage=replaceCurrent?1:nextPageId;
+    final pageIds=List<int>.generate(blueprint.pages.length,(i)=>firstPage+i);
+    final newPages=< _BuilderPage >[];
+    for(var i=0;i<blueprint.pages.length;i++){
+      final source=blueprint.pages[i];
+      final pageNodes=source.nodes.map((raw)=>_Node.fromJson(raw)).toList();
+      for(final node in pageNodes){_remapBlueprintNavigation(node,pageIds,renames);}
+      final redirect=source.redirectPageIndex;
+      newPages.add(_BuilderPage(pageIds[i],source.title,pageNodes,accessLevel:source.accessLevel,requiredRole:source.requiredRole,
+        redirectScreenId:redirect!=null&&redirect>=0&&redirect<pageIds.length?pageIds[redirect]:null));
+    }
+    final rows=<String,List<Map<String,Object?>>>{...previousRows};
+    for(final entry in blueprint.seedData.entries){final target=renames[entry.key];if(target!=null)rows[target]=entry.value;}
+    final database=VisualDatabasePreviewEngine(schema);
+    for(final entry in rows.entries){for(final row in entry.value){await database.insert(entry.key,row);}}
+    if(!mounted)return;
+    setState((){
+      if(replaceCurrent){pages.clear();variables.clear();_previewVariables.clear();_previewSharedState.clear();_previewRouteArguments.clear();nextPageId=1;}
+      else{_syncActivePage();}
+      pages.addAll(newPages);
+      nextPageId=pages.fold<int>(1,(max,page)=>max>page.id?max:page.id)+1;
+      activePageId=newPages.first.id;screenTitle=newPages.first.title;
+      nodes..clear()..addAll(newPages.first.nodes.map((n)=>n.copy()));
+      nextId=_walkNodes(newPages.expand((p)=>p.nodes).toList()).fold<int>(nextId,(max,n)=>max>n.id?max:n.id)+1;
+      selectedId=nodes.isEmpty?null:nodes.first.id;selectedIds.clear();
+      for(final item in blueprint.variables){final name=item['name']?.toString()??'';if(name.isNotEmpty&&!variables.any((v)=>v.name==name)){variables.add(_VisualVariable(name,item['type']?.toString()??'String',item['value']?.toString()??''));}}
+      _databaseSchema=schema;_previewDatabase=database;
+      _authConfig=VisualAuthConfig.fromJson(Map<String,dynamic>.from(blueprint.auth));
+      _previewDataContext.removeWhere((key,value)=>key.startsWith('database.')||key.startsWith('currentUser.'));
+      _previewSharedState.removeWhere((key,value)=>key.startsWith('database.')||key.startsWith('currentUser.'));
+      _sourceSyncPending=true;_syncActivePage();
+    });
+    for(final entry in database.snapshot().entries){_previewDataContext['database.'+entry.key]=entry.value;_previewSharedState['database.'+entry.key]=entry.value;}
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('visual_builder_database_schema_v1',jsonEncode(schema.toJson()));
+    await prefs.setString('visual_builder_auth_config_v1',jsonEncode(_authConfig.toJson()));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم '+(replaceCurrent?'إنشاء ':'دمج ')+blueprint.title+': '+blueprint.pages.length.toString()+' شاشة و'+blueprint.databaseSchema.tables.length.toString()+' جدول. يمكنك التراجع.')));
+  }
+
+  void _remapBlueprintNavigation(_Node node,List<int> pageIds,Map<String,String> tableNames){
+    if(node.kind=='listView'&&tableNames.containsKey(node.text)){node.text=tableNames[node.text]!;}
+    if(node.textVariable!=null){
+      for(final entry in tableNames.entries){if(node.textVariable=='database.'+entry.key)node.textVariable='database.'+entry.value;}
+    }
+    if(node.sharedValueKey!=null){
+      for(final entry in tableNames.entries){if(node.sharedValueKey=='database.'+entry.key)node.sharedValueKey='database.'+entry.value;}
+    }
+    for(final entry in node.events.entries){
+      if(!entry.key.startsWith('__visualBlocks_'))continue;
+      try{
+        final decoded=jsonDecode(entry.value);
+        void visit(Object? raw){
+          if(raw is! Map)return;
+          final block=Map<String,dynamic>.from(raw);final inputs=block['inputs'];
+          if(inputs is Map){
+            if(block['type']=='navigate'){
+              final target=(inputs['screenId'] as num?)?.toInt();
+              if(target!=null&&target>=1&&target<=pageIds.length){inputs['screenId']=pageIds[target-1];}
+            }
+            final table=inputs['table']?.toString();
+            if(table!=null&&tableNames.containsKey(table)){inputs['table']=tableNames[table];}
+          }
+          for(final key in ['children','successChildren','successBlocks','errorChildren','errorBlocks','loadingBlocks','elseChildren','elseBlocks']){final children=block[key];if(children is List){for(final child in children){visit(child);}}}
+          visit(block['next']);
+        }
+        if(decoded is List){for(final block in decoded){visit(block);}node.events[entry.key]=jsonEncode(decoded);}
+      }catch(_){}
+    }
+    for(final child in node.children){_remapBlueprintNavigation(child,pageIds,tableNames);}
+  }
+
+  Widget _canvasMicroToolbar()=>Container(
+    height:48,
+    margin:const EdgeInsets.symmetric(horizontal:7,vertical:3),
+    padding:const EdgeInsets.symmetric(horizontal:5),
+    decoration:BoxDecoration(
+      color:const Color(0xFF151F32),
+      borderRadius:BorderRadius.circular(12),
+      border:Border.all(color:const Color(0x334D91FF)),
+    ),
+    child:Row(children:[
+      Expanded(
+        child:SingleChildScrollView(
+          scrollDirection:Axis.horizontal,
+          physics:const ClampingScrollPhysics(),
+          child:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.center,children:[
+            PopupMenuButton<int>(tooltip:'مقاس الشاشة',padding:EdgeInsets.zero,position:PopupMenuPosition.under,offset:const Offset(0,4),icon:const Icon(Icons.devices_outlined,color:Colors.white70,size:18),initialValue:devicePreset,onSelected:(value){if(value!=devicePreset)setState(()=>devicePreset=value);},itemBuilder:(_)=>const [PopupMenuItem(value:0,child:Text('Mobile Small · 360px')),PopupMenuItem(value:1,child:Text('Mobile Standard · 412px')),PopupMenuItem(value:2,child:Text('Tablet · 768px'))]),
+            IconButton(tooltip:'مولّد الواجهات AI',onPressed:_openAiPromptPanel,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.auto_awesome,color:Color(0xFF8B5CF6),size:18)),
+            IconButton(tooltip:'منشئ REST API',onPressed:_openVisualApiClient,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.cloud_sync,color:Color(0xFF10B981),size:18)),
+            IconButton(tooltip:'الحسابات والمصادقة',onPressed:_showAuthWorkbench,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:const Icon(Icons.verified_user_outlined,color:Color(0xFF8B5CF6),size:18)),
+            IconButton(tooltip:'حدود العناصر',onPressed:()=>setState(()=>_showLayoutBounds=!_showLayoutBounds),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:40),icon:Icon(Icons.border_outer,color:_showLayoutBounds?cyan:Colors.white54,size:17)),
+          ]),        ),      ),      IconButton(
+        tooltip:'معاينة الكود',
+        onPressed:_showGeneratedCode,
+        padding:EdgeInsets.zero,
+        constraints:const BoxConstraints.tightFor(width:38,height:40),
+        icon:const Icon(Icons.code,color:cyan,size:18),
+      ),
+    ]),
+  );
+
+
+  Future<void> _loadAuthConfiguration() async {
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      final raw=prefs.getString('visual_builder_auth_config_v1');
+      if(raw==null||raw.isEmpty)return;
+      final decoded=jsonDecode(raw);      if(decoded is Map&&mounted)setState(()=>_authConfig=VisualAuthConfig.fromJson(Map<String,dynamic>.from(decoded)));
+    } catch (_) {}
+  }
+
+  Future<void> _showAuthWorkbench() async {
+    final base=TextEditingController(text:_authConfig.baseUrl);
+    final signup=TextEditingController(text:_authConfig.signUpPath);    final signin=TextEditingController(text:_authConfig.signInPath);
+    final reset=TextEditingController(text:_authConfig.resetPasswordPath);
+    final email=TextEditingController(text:_authConfig.emailField);
+    final username=TextEditingController(text:_authConfig.usernameField);
+    final password=TextEditingController(text:_authConfig.passwordField);
+    final token=TextEditingController(text:_authConfig.tokenField);
+    final role=TextEditingController(text:_authConfig.roleField);
+    final userId=TextEditingController(text:_authConfig.userIdField);
+    final userPath=TextEditingController(text:_authConfig.userObjectPath);
+    var provider=_authConfig.provider;
+    try {
+      await showDialog<void>(context:_designerPanelContext??context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,refresh)=>AlertDialog(
+        backgroundColor:panel,
+        title:const Text('الحسابات والمصادقة',style:TextStyle(color:Colors.white)),
+        content:SizedBox(width:540,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('اختر مصدر الحسابات وحدد أسماء حقول REST عند استخدام API مخصص.',style:TextStyle(color:Colors.white70)),
+          const SizedBox(height:8),
+          DropdownButtonFormField<String>(value:provider,dropdownColor:panel,decoration:const InputDecoration(labelText:'مزوّد المصادقة'),items:const [
+            DropdownMenuItem(value:'local',child:Text('محلي — SQLite Users Table')),
+            DropdownMenuItem(value:'api',child:Text('Custom REST Auth Endpoint')),
+          ],onChanged:(value)=>refresh(()=>provider=value??'local')),
+          if(provider=='api')...[
+            TextField(controller:base,decoration:const InputDecoration(labelText:'Base URL · HTTPS')),
+            TextField(controller:signup,decoration:const InputDecoration(labelText:'مسار التسجيل')),
+            TextField(controller:signin,decoration:const InputDecoration(labelText:'مسار تسجيل الدخول')),
+            TextField(controller:reset,decoration:const InputDecoration(labelText:'مسار استعادة كلمة المرور')),
+            TextField(controller:userPath,decoration:const InputDecoration(labelText:'مسار كائن المستخدم داخل JSON (اختياري)')),
+            const Divider(),
+            TextField(controller:email,decoration:const InputDecoration(labelText:'حقل البريد الإلكتروني')),
+            TextField(controller:username,decoration:const InputDecoration(labelText:'حقل اسم المستخدم')),
+            TextField(controller:password,decoration:const InputDecoration(labelText:'حقل كلمة المرور')),
+            TextField(controller:token,decoration:const InputDecoration(labelText:'حقل Token')),
+            TextField(controller:role,decoration:const InputDecoration(labelText:'حقل Role')),
+            TextField(controller:userId,decoration:const InputDecoration(labelText:'حقل User ID')),
+          ],
+          const SizedBox(height:10),
+          const Align(alignment:AlignmentDirectional.centerStart,child:Text('حسابات المعاينة المحلية',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700))),
+          const Text('admin@example.com / admin123  ·  role: admin\nuser@example.com / user123  ·  role: user',style:TextStyle(color:Colors.white70,fontSize:12)),
+          Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(onPressed:()async{
+            final engine=VisualAuthEngine(config:const VisualAuthConfig());
+            await engine.initialize(seedPreviewUsers:true);
+            await engine.dispose();
+            if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content:Text('تم تجهيز حسابات المعاينة المحلية.')));
+          },icon:const Icon(Icons.person_add_alt_1),label:const Text('تهيئة مستخدمي المعاينة'))),
+        ]))),
+        actions:[
+          TextButton(onPressed:()=>Navigator.of(dialogContext).pop(),child:const Text('إلغاء')),
+          FilledButton(onPressed:()async{
+            final config=VisualAuthConfig(provider:provider,baseUrl:base.text.trim(),signUpPath:signup.text.trim(),signInPath:signin.text.trim(),resetPasswordPath:reset.text.trim(),emailField:email.text.trim().isEmpty?'email':email.text.trim(),usernameField:username.text.trim().isEmpty?'username':username.text.trim(),passwordField:password.text.trim().isEmpty?'password':password.text.trim(),tokenField:token.text.trim().isEmpty?'token':token.text.trim(),roleField:role.text.trim().isEmpty?'role':role.text.trim(),userIdField:userId.text.trim().isEmpty?'id':userId.text.trim(),userObjectPath:userPath.text.trim());
+            final prefs=await SharedPreferences.getInstance();
+            await prefs.setString('visual_builder_auth_config_v1',jsonEncode(config.toJson()));
+            if(mounted)setState(()=>_authConfig=config);
+            await _previewAuthEngine?.dispose();
+            _previewAuthEngine=null;
+            if(dialogContext.mounted)Navigator.of(dialogContext).pop();
+          },child:const Text('حفظ إعدادات المصادقة')),
+        ],
+      )));
+    } finally {
+      for(final controller in [base,signup,signin,reset,email,username,password,token,role,userId,userPath]){controller.dispose();}
+    }
+  }
+
+  Future<VisualAuthEngine> _getPreviewAuthEngine() async {    final existing=_previewAuthEngine;
+    if(existing!=null)return existing;
+    final engine=VisualAuthEngine(config:_authConfig);
+    await engine.initialize(seedPreviewUsers:!_authConfig.usesApi);
+    _previewAuthEngine=engine;
+    final session=engine.currentUser?.toJson()??<String,Object?>{'isLoggedIn':false,'id':null,'email':null,'role':null,'token':null,'username':null};
+    for(final entry in session.entries){final key='currentUser.'+entry.key;_previewSharedState[key]=entry.value;_previewDataContext[key]=entry.value;}
+    if(mounted)setState((){});
+    return engine;
+  }
+
+  Future<void> _loadRealApiEndpoints() async {
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      final raw=prefs.getString('visual_builder_rest_endpoints_v1');
+      if(raw==null||raw.isEmpty)return;
+      final decoded=jsonDecode(raw);
+      if(decoded is! List)return;
+      final loaded=decoded.whereType<Map>().map((item)=>VisualApiEndpoint.fromJson(Map<String,dynamic>.from(item))).toList();
+      if(mounted)setState((){_apiEndpoints..clear()..addAll(loaded);});
+    } catch (_) {}
+  }
+
+  Future<void> _persistRealApiEndpoint(VisualApiEndpoint endpoint) async {
+    endpoint.validate();
+    final prefs=await SharedPreferences.getInstance();
+    final updated=<VisualApiEndpoint>[..._apiEndpoints.where((item)=>item.id!=endpoint.id),endpoint];
+    await prefs.setString('visual_builder_rest_endpoints_v1',jsonEncode(updated.map((item)=>item.toJson()).toList()));
+    if(mounted)setState((){_apiEndpoints..clear()..addAll(updated);});
+    _emitGeneratedCode();
+  }
+
+  Future<void> _openVisualApiClient() async {
+    final id=TextEditingController(text:_apiEndpoints.isEmpty?'getProducts':_apiEndpoints.first.id);
+    final name=TextEditingController(text:_apiEndpoints.isEmpty?'جلب المنتجات':_apiEndpoints.first.name);
+    final url=TextEditingController(text:_apiEndpoints.isEmpty?'https://jsonplaceholder.typicode.com/posts':_apiEndpoints.first.url);
+    final headers=TextEditingController(text:_apiEndpoints.isEmpty?'{"Accept":"application/json"}':_apiEndpoints.first.headersJson);
+    final body=TextEditingController(text:_apiEndpoints.isEmpty?'{}':_apiEndpoints.first.bodyJson);
+    final multipart=TextEditingController(text:_apiEndpoints.isEmpty?'{"fields":{"caption":"{{caption}}"},"files":{"image":"{{imagePath}}"}}':_apiEndpoints.first.multipartJson);
+    var method=_apiEndpoints.isEmpty?'GET':_apiEndpoints.first.method;
+    var contentType=_apiEndpoints.isEmpty?'json':_apiEndpoints.first.contentType;
+    var timeout=20;
+    VisualApiResponse? tested;
+    String? testError;
+    await showDialog<void>(context:_designerPanelContext??context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,refresh)=>Directionality(
+      textDirection:TextDirection.rtl,
+      child:AlertDialog(backgroundColor:panel,title:const Text('منشئ REST API والاتصالات',style:TextStyle(color:Colors.white)),
+        content:SizedBox(width:620,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          if(_apiEndpoints.isNotEmpty)Wrap(spacing:5,children:[for(final endpoint in _apiEndpoints)ActionChip(label:Text(endpoint.name),onPressed:(){refresh((){id.text=endpoint.id;name.text=endpoint.name;url.text=endpoint.url;headers.text=endpoint.headersJson;body.text=endpoint.bodyJson;multipart.text=endpoint.multipartJson;method=endpoint.method;contentType=endpoint.contentType;tested=null;});})]),
+          TextField(controller:id,decoration:const InputDecoration(labelText:'معرّف الطلب مثل getProducts')),
+          TextField(controller:name,decoration:const InputDecoration(labelText:'اسم الطلب')),
+          DropdownButtonFormField<String>(value:method,decoration:const InputDecoration(labelText:'HTTP Method'),items:const ['GET','POST','PUT','DELETE','PATCH'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>method=v??'GET')),
+          TextField(controller:url,decoration:const InputDecoration(labelText:'URL · يدعم {{productId}}')),
+          TextField(controller:headers,maxLines:3,decoration:const InputDecoration(labelText:'Headers · JSON')),
+          DropdownButtonFormField<String>(value:contentType,decoration:const InputDecoration(labelText:'نوع المحتوى'),items:const [
+            DropdownMenuItem(value:'json',child:Text('JSON')),
+            DropdownMenuItem(value:'multipart',child:Text('Multipart Form-Data')),
+          ],onChanged:(v)=>refresh(()=>contentType=v??'json')),
+          if(contentType=='json')
+            TextField(controller:body,maxLines:5,decoration:const InputDecoration(labelText:'JSON Body · يدعم {{token}}'))
+          else
+            TextField(controller:multipart,maxLines:7,decoration:const InputDecoration(
+              labelText:'Multipart Config · JSON',
+              helperText:'{"fields":{"title":"{{title}}"},"files":{"photo":"{{photoPath}}"}}',
+            )),
+          if(contentType=='multipart')const Text('اربط مسار الملف بمتغير من الحالة المشتركة أو نتيجة كتلة اختيار ملف/صورة. لا تضع Content-Type يدوياً؛ سيُنشأ boundary تلقائياً.',style:TextStyle(color:Colors.white54,fontSize:11)),
+          DropdownButtonFormField<int>(value:timeout,decoration:const InputDecoration(labelText:'مهلة الاتصال'),items:const [10,20,30,60,120].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()+' ثانية'))).toList(),onChanged:(v)=>refresh(()=>timeout=v??20)),
+          if(tested!=null)Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xFF0B1120),borderRadius:BorderRadius.circular(10)),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text('Status: '+tested!.statusCode.toString()+' · '+tested!.durationMs.toString()+' ms',style:TextStyle(color:tested!.isSuccess?const Color(0xFF10B981):Colors.orange,fontWeight:FontWeight.bold)),
+            SelectableText(const JsonEncoder.withIndent('  ').convert(tested!.data??tested!.rawBody),style:const TextStyle(color:Colors.white70,fontSize:11)),
+            if(tested!.errorMessage!=null)Text(tested!.errorMessage!,style:const TextStyle(color:Colors.orange)),
+          ])),
+          if(testError!=null)Text(testError!,style:const TextStyle(color:Colors.orange)),
+        ]))),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق')),
+          OutlinedButton(onPressed:()async{
+            try{
+              final endpoint=VisualApiEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':method,'url':url.text.trim(),'headersJson':headers.text,'bodyJson':body.text,'contentType':contentType,'multipartJson':multipart.text,'timeoutSeconds':timeout});
+              final apiClient=VisualApiClient();
+              try{final response=await apiClient.send(endpoint,variables:_previewVariables,state:_previewSharedState);refresh(()=>tested=response);}finally{apiClient.close();}
+            }catch(error){refresh(()=>testError=error.toString());}
+          },child:const Text('اختبار الطلب الحقيقي')),
+          FilledButton(onPressed:()async{
+            try{
+              final endpoint=VisualApiEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':method,'url':url.text.trim(),'headersJson':headers.text,'bodyJson':body.text,'contentType':contentType,'multipartJson':multipart.text,'timeoutSeconds':timeout});
+              await _persistRealApiEndpoint(endpoint);
+              refresh(()=>testError=null);
+              if(dialogContext.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ REST Endpoint محلياً.')));
+            }catch(error){refresh(()=>testError=error.toString());}
+          },child:const Text('حفظ الطلب')),
+        ],
+      ),
+    )));
+  }
+
+  Future<void> _loadDatabaseSchema() async {
+    final prefs=await SharedPreferences.getInstance();
+    final raw=prefs.getString('visual_builder_database_schema_v1');
+    if(raw==null||raw.isEmpty)return;
+    try{
+      final value=jsonDecode(raw);
+      if(value is! Map)return;
+      final schema=VisualDatabaseSchema.fromJson(Map<String,Object?>.from(value));
+      final issues=schema.validate();if(issues.isNotEmpty)throw FormatException(issues.first);
+      if(mounted)setState((){_databaseSchema=schema;_previewDatabase=VisualDatabasePreviewEngine(schema);});
+    }catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Database schema: '+error.toString())));}
+  }
+
+  Future<void> _saveDatabaseSchema(VisualDatabaseSchema schema) async {
+    final issues=schema.validate();if(issues.isNotEmpty)throw FormatException(issues.first);
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('visual_builder_database_schema_v1',jsonEncode(schema.toJson()));
+    if(!mounted)return;
+    setState((){_databaseSchema=schema;_previewDatabase=VisualDatabasePreviewEngine(schema);});
+    _emitGeneratedCode();
+  }
+
+  Future<void> _openDatabaseDesigner() async {
+    final tables=_databaseSchema.tables.map((t)=>VisualDatabaseTable(name:t.name,columns:[...t.columns])).toList();
+    await showDialog<void>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,refresh)=>Directionality(
+      textDirection:TextDirection.rtl,
+      child:AlertDialog(backgroundColor:panel,title:const Text('منشئ قاعدة البيانات المحلية',style:TextStyle(color:Colors.white)),
+        content:SizedBox(width:560,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          for(var i=0;i<tables.length;i++)ExpansionTile(
+            title:Text(tables[i].name,style:const TextStyle(color:Colors.white)),
+            subtitle:Text(tables[i].columns.length.toString()+' columns',style:const TextStyle(color:Colors.white54)),
+            children:[
+              for(final col in tables[i].columns)ListTile(dense:true,title:Text(col.name,style:const TextStyle(color:Colors.white)),subtitle:Text(col.sqlType+(col.primaryKey?' · PK':'')+(col.autoIncrement?' · AI':'')+(col.notNull?' · NOT NULL':'')+(col.referencesTable==null?'':' · FK '+col.referencesTable!+'.'+col.referencesColumn!),style:const TextStyle(color:Colors.white54,fontSize:10)),trailing:IconButton(icon:const Icon(Icons.delete_outline,color:Color(0xFFF87171)),onPressed:()=>refresh(()=>tables[i].columns.remove(col)))),
+              TextButton.icon(onPressed:()async{
+                final name=await _requestText(title:'إضافة عمود',initialValue:'name',label:'اسم العمود',confirmLabel:'التالي');
+                if(!mounted||name==null||!VisualDatabaseSchema.isIdentifier(name.trim()))return;
+                final type=await showDialog<VisualDatabaseColumnType>(context:_designerPanelContext??context,useRootNavigator:false,builder:(c)=>SimpleDialog(title:const Text('نوع العمود'),children:VisualDatabaseColumnType.values.map((v)=>SimpleDialogOption(onPressed:()=>Navigator.of(c).pop(v),child:Text(v.name.toUpperCase()))).toList()));
+                if(!mounted||type==null)return;
+                var primaryKey=false,autoIncrement=false,notNull=false;
+                final flags=await showDialog<List<bool>>(context:_designerPanelContext??context,useRootNavigator:false,builder:(c)=>StatefulBuilder(builder:(c,setFlags)=>AlertDialog(
+                  title:const Text('خصائص العمود'),
+                  content:Column(mainAxisSize:MainAxisSize.min,children:[
+                    CheckboxListTile(value:primaryKey,title:const Text('Primary Key'),onChanged:(v)=>setFlags(()=>primaryKey=v??false)),
+                    CheckboxListTile(value:autoIncrement,title:const Text('Auto Increment'),onChanged:(v)=>setFlags(()=>autoIncrement=v??false)),
+                    CheckboxListTile(value:notNull,title:const Text('Not Null'),onChanged:(v)=>setFlags(()=>notNull=v??false)),
+                  ]),
+                  actions:[TextButton(onPressed:()=>Navigator.of(c).pop([primaryKey,autoIncrement,notNull]),child:const Text('حفظ'))],
+                )));
+                if(!mounted||flags==null)return;
+                final def=await _requestText(title:'Default Value',initialValue:'',label:'قيمة افتراضية (اختياري)',confirmLabel:'التالي');
+                if(!mounted||def==null)return;
+                final fk=await _requestText(title:'Foreign Key',initialValue:'',label:'اختياري: products.id',confirmLabel:'إضافة');
+                if(!mounted||fk==null)return;
+                final parts=fk.trim().split('.');
+                if(fk.trim().isNotEmpty&&(parts.length!=2||!VisualDatabaseSchema.isIdentifier(parts[0])||!VisualDatabaseSchema.isIdentifier(parts[1]))){
+                  if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('صيغة Foreign Key هي table.column')));
+                  return;
+                }
+                refresh(()=>tables[i].columns.add(VisualDatabaseColumn(name:name.trim(),type:type,primaryKey:flags[0],autoIncrement:flags[1],notNull:flags[2],defaultValue:def.trim().isEmpty?null:def.trim(),referencesTable:parts.length==2?parts[0]:null,referencesColumn:parts.length==2?parts[1]:null)));
+              },icon:const Icon(Icons.add,color:cyan),label:const Text('إضافة عمود')),
+            ],
+          ),
+          OutlinedButton.icon(onPressed:()async{
+            final name=await _requestText(title:'إنشاء جدول',initialValue:'products',label:'اسم الجدول',confirmLabel:'إنشاء');
+            if(!mounted||name==null||!VisualDatabaseSchema.isIdentifier(name.trim())||tables.any((t)=>t.name==name.trim()))return;
+            refresh(()=>tables.add(VisualDatabaseTable(name:name.trim())));
+          },icon:const Icon(Icons.add,color:Color(0xFF10B981)),label:const Text('إنشاء جدول')),
+          const Text('الأنواع: INTEGER / TEXT / REAL / BOOLEAN. Foreign Key بصيغة table.column.',style:TextStyle(color:Colors.white54,fontSize:11)),
+        ]))),
+        actions:[TextButton(onPressed:()=>Navigator.of(dialogContext).pop(),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await _saveDatabaseSchema(VisualDatabaseSchema(tables:tables));if(dialogContext.mounted)Navigator.of(dialogContext).pop();}catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text(e.toString())));}},child:const Text('حفظ المخطط'))],
+      ),
+    )));
+  }
+
+  Future<Object?> _executePreviewExternalOperation(String type,Map<String,dynamic> input,Map<String,Object?> variables) async {
+    Object? resolveValue(Object? value){
+      if(value is String){
+        final trimmed=value.trim();
+        if(variables.containsKey(trimmed))return variables[trimmed];
+        if(trimmed.contains('.')){
+          Object? current=variables;
+          for(final part in trimmed.split('.')){
+            if(current is Map){current=current[part];}
+            else{current=null;break;}
+          }
+          if(current!=null)return current;
+        }
+        if(trimmed=='true')return true;
+        if(trimmed=='false')return false;
+        if(trimmed=='null')return null;
+        return num.tryParse(trimmed)??value;
+      }
+      if(value is Map)return <String,Object?>{for(final entry in value.entries)entry.key.toString():resolveValue(entry.value)};
+      if(value is List)return value.map(resolveValue).toList();
+      return value;
+    }
+    Map<String,Object?> data(String key){
+      final raw=input[key];
+      final decoded=raw is Map?raw:jsonDecode(raw?.toString()??'{}');
+      if(decoded is! Map)throw FormatException('Invalid '+key);
+      return Map<String,Object?>.from(decoded.map((key,value)=>MapEntry(key.toString(),resolveValue(value))));
+    }
+    if(type=='callApi'){
+      final endpointId=input['endpointId']?.toString()??'';
+      VisualApiEndpoint? endpoint;
+      for(final candidate in _apiEndpoints){if(candidate.id==endpointId){endpoint=candidate;break;}}
+      final selectedEndpoint=endpoint;
+      if(selectedEndpoint==null)throw StateError('REST Endpoint not found: '+endpointId);
+      final loadingKey=input['loadingStateKey']?.toString()??'isLoading';
+      final responseKey=input['responseStateKey']?.toString()??'apiResponse';
+      final errorKey=input['errorStateKey']?.toString()??'apiError';
+      final statusKey=input['statusStateKey']?.toString()??'apiStatus';
+      _previewSharedState[loadingKey]=true;
+      _previewDataContext[loadingKey]=true;
+      if(mounted)setState(()=>_previewNotice='جار تنفيذ '+selectedEndpoint.name+'...');
+      final client=VisualApiClient();
+      try{
+        final response=await client.send(selectedEndpoint,variables:variables,state:_previewSharedState);
+        _previewApiLogs.insert(0,{'name':selectedEndpoint.name,'method':selectedEndpoint.method,'url':selectedEndpoint.url,'status':response.statusCode,'response':response.rawBody.isNotEmpty?response.rawBody:response.data,'error':response.errorMessage,'durationMs':response.durationMs,'timestamp':DateTime.now().toIso8601String()});
+        if(_previewApiLogs.length>50)_previewApiLogs.removeLast();
+        _recordPreviewDebug('Network',selectedEndpoint.method+' '+selectedEndpoint.name+' · HTTP '+response.statusCode.toString(),error:!response.isSuccess,blockType:'callApi',details:response.errorMessage??response.rawBody);
+        _previewSharedState[loadingKey]=false;
+        _previewSharedState[responseKey]=response.data;
+        _previewSharedState[errorKey]=response.errorMessage??'';
+        _previewSharedState[statusKey]=response.statusCode;
+        _previewDataContext[loadingKey]=false;
+        _previewDataContext[responseKey]=response.data;
+        _previewDataContext[errorKey]=response.errorMessage??'';
+        _previewDataContext[statusKey]=response.statusCode;
+        if(response.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(response.data as Map));
+        if(response.data is List)_previewDataContext[responseKey]=response.data;
+        if(mounted)setState(()=>_previewNotice=response.isSuccess
+          ?'نجح '+selectedEndpoint.name+' · '+response.statusCode.toString()+' · '+response.durationMs.toString()+' ms'
+          :'فشل '+selectedEndpoint.name+' · '+response.statusCode.toString()+' · '+(response.errorMessage??''));
+        return response.data;
+      } finally {
+        _previewSharedState[loadingKey]=false;
+        _previewDataContext[loadingKey]=false;
+        client.close();
+      }
+    }
+    if(type=='pickFile'||type=='pickImage'||type=='capturePhoto'){
+      final result=await FilePicker.platform.pickFiles(type:type=='pickFile'?FileType.any:FileType.image,allowMultiple:false,withData:false);
+      if(result==null||result.files.isEmpty)return null;
+      final selectedPath=result.files.first.path;
+      if(selectedPath==null||selectedPath.isEmpty)throw StateError('تعذر الوصول إلى مسار الملف المحدد.');
+      if(mounted)setState(()=>_previewNotice=type=='capturePhoto'?'محاكاة الكاميرا: تم اختيار صورة من ملفات الجهاز.':'تم اختيار الصورة وتحديث مسارها في المعاينة.');
+      return selectedPath;
+    }
+    if(type=='getCurrentLocation'){
+      final location=<String,double>{'latitude':12.7855,'longitude':45.0187,'accuracy':12.0};
+      if(mounted)setState(()=>_previewNotice='موقع تجريبي · ${location['latitude']}, ${location['longitude']} · دقة ${location['accuracy']} م');
+      return location;
+    }
+    if(const {'showLocalNotification','scheduleNotification'}.contains(type)){
+      final title=(resolveValue(input['title'])??'Bisho').toString();
+      final body=(resolveValue(input['body'])??'').toString();
+      final id=int.tryParse(input['id']?.toString()??'')??(_previewActionLog.length+1);
+      final scheduled=type=='scheduleNotification';
+      final delay=num.tryParse(input['delay']?.toString()??'5')??5;
+      final unit=input['unit']?.toString()=='minutes'?'دقيقة':'ثانية';
+      final message=scheduled?'⏰ تمت جدولة الإشعار #$id بعد $delay $unit · $title: $body':'🔔 إشعار محلي #$id · $title: $body';
+      if(mounted)setState((){_previewNotice=message;_previewActionLog.insert(0,message);if(_previewActionLog.length>30)_previewActionLog.removeLast();});
+      return true;
+    }
+    if(type=='shareText'||type=='shareFile'){
+      final value=(resolveValue(type=='shareText'?input['text']:input['path'])??'').toString();
+      if(mounted)setState(()=>_previewNotice=type=='shareText'?'محاكاة مشاركة النص: $value':'محاكاة مشاركة الملف: $value');
+      return true;
+    }
+    if(type=='vibrate'){
+      final duration=int.tryParse(input['durationMs']?.toString()??'0')??0;
+      if(mounted)setState(()=>_previewNotice=duration>0?'محاكاة اهتزاز لمدة $duration ms':'محاكاة Haptic Feedback · Medium Impact');
+      return true;
+    }
+    if(type=='callPhone'||type=='launchAction'){
+      final action=input['action']?.toString()??'';
+      final phone=(resolveValue(input['phone'])??'').toString();
+      final target=type=='callPhone'?'tel:$phone':action=='whatsapp'?'https://wa.me/${phone.replaceAll(RegExp(r'[^0-9]'), '')}':action=='email'?'mailto:${(resolveValue(input['url'])??'').toString()}':(resolveValue(input['url'])??'').toString();
+      final uri=Uri.tryParse(target);
+      if(uri==null||!const {'http','https','tel','mailto'}.contains(uri.scheme.toLowerCase()))throw FormatException('نوع الإجراء أو الرابط غير آمن.');
+      if(mounted)setState(()=>_previewNotice='محاكاة فتح إجراء خارجي: $target');
+      return true;
+    }
+    if(type=='copyToClipboard'){
+      final value=(resolveValue(input['text'])??'').toString();
+      if(mounted)setState(()=>_previewNotice='محاكاة النسخ إلى الحافظة: $value');
+      return true;
+    }
+    if(type=='openMapCoordinates'){
+      final latitude=double.tryParse(input['latitude']?.toString()??'');
+      final longitude=double.tryParse(input['longitude']?.toString()??'');
+      if(latitude==null||longitude==null||latitude < -90||latitude > 90||longitude < -180||longitude > 180)throw FormatException('إحداثيات الخرائط غير صالحة.');
+      final uri=Uri.https('www.google.com','/maps/search/',{'api':'1','query':'$latitude,$longitude'});
+      if(mounted)setState(()=>_previewNotice='محاكاة فتح الخرائط للإحداثيات $latitude, $longitude');
+      return true;
+    }
+    if(const {'dbInsert','dbQuery','dbUpdate','dbDelete'}.contains(type)){
+      final engine=_previewDatabase;
+      if(engine==null)throw StateError('أنشئ مخطط قاعدة البيانات أولاً.');
+      final table=input['table']?.toString().trim()??'';
+      Object? result;
+      switch(type){
+        case 'dbInsert':result=await engine.insert(table,data('values'));break;
+        case 'dbQuery':result=await engine.query(table,where:data('where'),orderBy:(input['orderBy']?.toString().isEmpty??true)?null:input['orderBy'].toString(),descending:input['descending']==true||input['descending']?.toString()=='true');break;
+        case 'dbUpdate':result=await engine.update(table,data('values'),where:data('where'));break;
+        case 'dbDelete':result=await engine.delete(table,where:data('where'));break;
+      }
+      final rows=type=='dbQuery'&&result is List
+        ? result.whereType<Map>().map((row)=>Map<String,Object?>.from(row)).toList()
+        : engine.snapshot()[table]??<Map<String,Object?>>[];
+      _recordPreviewDebug('Database',type+' · '+table,blockType:type,details:jsonEncode(rows));
+      if(mounted)setState((){
+        _previewDataContext['database.$table.rows']=rows;
+        _previewDataContext['database.$table']=rows;
+        _previewSharedState['database.$table']=rows;
+        final stateKey=input['stateKey']?.toString().trim()??'';
+        if(stateKey.isNotEmpty){_previewSharedState[stateKey]=rows;_previewDataContext[stateKey]=rows;}
+      });
+      return result;
+    }
+    if(type=='saveLocal'||type=='readLocal'){
+      final key=input['key']?.toString().trim()??'';
+      if(key.isEmpty)throw const FormatException('كتلة التخزين المحلي تحتاج إلى مفتاح.');
+      final prefs=await SharedPreferences.getInstance();
+      final storageKey='visual_builder_preview_storage_'+key;
+      if(type=='readLocal')return prefs.get(storageKey);
+      final value=resolveValue(input['value']);
+      final valueType=input['valueType']?.toString()??'auto';
+      final success=switch(valueType){
+        'int'=>await prefs.setInt(storageKey,value is num?value.toInt():int.parse(value.toString())),
+        'double'=>await prefs.setDouble(storageKey,value is num?value.toDouble():double.parse(value.toString())),
+        'bool'=>await prefs.setBool(storageKey,value==true||value.toString().toLowerCase()=='true'),
+        'string'=>await prefs.setString(storageKey,value?.toString()??''),
+        _=>value is bool?await prefs.setBool(storageKey,value):value is int?await prefs.setInt(storageKey,value):value is double?await prefs.setDouble(storageKey,value):await prefs.setString(storageKey,value?.toString()??''),
+      };
+      return success;
+    }
+    if(const {'authSignUp','authSignIn','authSignOut','authResetPassword'}.contains(type)){
+      final engine=await _getPreviewAuthEngine();
+      final identity=(resolveValue(input['identity']??input['email'])??'').toString();
+      final secret=(resolveValue(input['password'])??'').toString();
+      if(type=='authSignUp'){
+        await engine.signUp(email:identity,password:secret,username:(resolveValue(input['username'])??'').toString(),role:(input['role']?.toString()??'user'));
+      }else if(type=='authSignIn'){
+        await engine.signIn(identity:identity,password:secret);
+      }else if(type=='authResetPassword'){
+        await engine.resetPassword(identity:identity,newPassword:secret);
+      }else{
+        await engine.signOut();
+      }
+      final user=engine.currentUser?.toJson()??<String,Object?>{'isLoggedIn':false,'id':null,'email':null,'role':null,'token':null,'username':null};
+      for(final entry in user.entries){
+        final key='currentUser.'+entry.key;
+        variables[key]=entry.value;
+        _previewSharedState[key]=entry.value;
+        _previewDataContext[key]=entry.value;
+      }
+      if(mounted)setState(()=>_previewNotice=type=='authSignOut'?'تم تسجيل الخروج':(engine.currentUser==null?'لم يتم تسجيل الدخول':'تم تحديث جلسة '+(engine.currentUser?.role??'')));
+      return user;
+    }
+    throw UnsupportedError('عملية غير مدعومة في المعاينة: '+type);
+  }
+
+  void _move(int delta){
+    if(selectedId==null)return;
+    final siblings=_siblingsForNode(selectedId!);
+    if(siblings==null)return;
+    final i=siblings.indexWhere((node)=>node.id==selectedId);
+    if(i<0||i+delta<0||i+delta>=siblings.length)return;
+    _snapshot();
+    setState((){
+      final node=siblings.removeAt(i);
+      siblings.insert(i+delta,node);
+      _syncActivePage();
+    });
+  }
+  String get language=>const ['Dart','HTML','JavaScript','Vue','Swift','Kotlin'][target.clamp(0,5).toInt()];
+  String get fileName=>const ['lib/main.dart','index.html','src/App.jsx','src/App.vue','Sources/VisualApp/VisualScreen.swift','app/src/main/java/com/example/visualapp/VisualScreen.kt'][target.clamp(0,5).toInt()];
+  String _hex(int c)=>'#'+(c&0xFFFFFF).toRadixString(16).padLeft(6,'0');
+  String _esc(String s)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+  String _dEsc(String s){
+    // Convert user-entered escape sequences to their intended control characters,
+    // then escape the result for a Dart single-quoted string.
+    final normalized=s.replaceAll(r'\n','\n').replaceAll(r'\r','\r').replaceAll(r'\t','\t');
+    return normalized.replaceAll('\\','\\\\').replaceAll("'", "\\'").replaceAll(r'$', r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n');
+  }
+  String _swiftEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
+  String _kotlinEsc(String s)=>s.replaceAll('\\','\\\\').replaceAll('"',r'\"').replaceAll(r'$',r'\$').replaceAll('\r',r'\r').replaceAll('\n',r'\n').replaceAll('\t',r'\t');
+
+  bool _containsAwaitVisualBlock(List<Map<String,dynamic>> blocks){
+    for(final block in blocks){
+      if(block['type']=='await')return true;
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      for(final raw in <dynamic>[
+        block['children'],inputs['elseBlocks'],block['catchBlocks'],
+        block['loadingBlocks'],block['successBlocks'],block['errorBlocks'],
+      ]){
+        if(raw is List){
+          final nested=raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+          if(_containsAwaitVisualBlock(nested))return true;
+        }
+      }
+      final elseIf=block['elseIf'];
+      if(elseIf is List){
+        for(final rawBranch in elseIf.whereType<Map>()){
+          final children=(rawBranch['children'] as List?)?.whereType<Map>()
+              .map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+          if(_containsAwaitVisualBlock(children))return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  String _flutterIconExpression(String name)=>name.startsWith('cupertino_')?'CupertinoIcons.${name.substring(10)}':'Icons.$name';
+  _Node _listBoundNode(_Node source,String itemVariable){
+    final copy=source.copy();
+    final pattern=RegExp(r'\{\{item\.([A-Za-z_][A-Za-z0-9_]*)\}\}');
+    final matches=pattern.allMatches(source.text).toList();
+    if(matches.isNotEmpty){
+      final parts=<String>[];var offset=0;
+      for(final match in matches){
+        if(match.start>offset)parts.add("'"+_dEsc(source.text.substring(offset,match.start))+"'");
+        parts.add("($itemVariable[${jsonEncode(match.group(1))}]?.toString() ?? '')");
+        offset=match.end;
+      }
+      if(offset<source.text.length)parts.add("'"+_dEsc(source.text.substring(offset))+"'");
+      copy.textVariable=parts.isEmpty?"''":parts.join(' + ');
+    }
+    copy.children..clear()..addAll(source.children.map((child)=>_listBoundNode(child,itemVariable)));
+    return copy;
+  }
+  String _flutterNode(_Node n){
+    final child=n.events['__boundIcon']=='true'&&n.kind!='icon'?"Row(mainAxisSize: MainAxisSize.min, children: [Icon(${_flutterIconExpression(n.iconName)}), ${_flutterNodeRaw(n)}])":_flutterNodeRaw(n);
+    final withImage=n.assetImage==null?child:"Stack(children: [Positioned.fill(child: Image.memory(base64Decode('${n.assetImage!.split(',').last}'), fit: BoxFit.cover)), $child])";
+    final sized=n.height>0?"SizedBox(height: ${n.height}, child: $withImage)":withImage;
+    final hasTapEvent=(n.events['onPressed']?.trim().isNotEmpty??false)||_visualBlocks(n,'onPressed').isNotEmpty;
+    final interactive=hasTapEvent&&!const {'button','input'}.contains(n.kind)
+      ?"GestureDetector(behavior: HitTestBehavior.opaque, onTap: ${_eventCallback(n,'onPressed')}, child: $sized)"
+      :sized;
+    final authConditions=<String>[];
+    if(n.authVisibility=='loggedIn')authConditions.add('widget.appState.isAuthenticated');
+    if(n.authVisibility=='guests')authConditions.add('!widget.appState.isAuthenticated');
+    final roles=n.allowedRoles.split(',').map((value)=>value.trim()).where((value)=>value.isNotEmpty).toSet().toList();
+    if(roles.isNotEmpty)authConditions.add("widget.appState.hasAnyRole(const <String>[${roles.map((role)=>"'"+_dEsc(role)+"'").join(', ')}])");
+    final accessExpression=<String>[n.visibilityVariable??'true',...authConditions].join(' && ');
+    final visibility=n.sharedVisibilityKey;
+    if(visibility!=null&&visibility.trim().isNotEmpty){final key=_dEsc(visibility);return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$key', fallback: true), builder: (context, value, child) => Visibility(visible: (value is bool ? value : true) && ($accessExpression), child: $interactive)),";}
+    return "      Visibility(visible: $accessExpression, child: $interactive),";
+  }
+  String _flutterNodeRaw(_Node n){
+    final t=_dEsc(n.text), c='0x'+n.color.toRadixString(16).padLeft(8,'0'), b='0x'+n.background.toRadixString(16).padLeft(8,'0');
+    final p=n.padding.toString(), sz=n.size.toString(), r=n.radius.toString(), font=_dEsc(n.fontFamily);
+    final navItems=n.text.split('|').asMap().entries.map((entry){
+      final page=entry.key<pages.length?pages[entry.key]:null;
+      final action=page==null?'null':'() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisualScreen${page.id}(appState: widget.appState)))';
+      return "TextButton(onPressed: $action, child: Text('${_dEsc(entry.value)}'))";
+    }).join(', ');
+    switch(n.kind){
+      case 'expanded': return "      Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
+      case 'padding': return "      Padding(padding: EdgeInsets.all($p), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
+      case 'center': return "      Center(child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\\n')} ])),";
+      case 'drawer': return "      Drawer(child: SafeArea(child: ListView(children: [${n.children.isEmpty?"const ListTile(title: Text('القائمة الجانبية'))":n.children.map(_flutterNode).join('\n')} ]))),";
+      case 'listView':
+      case 'gridView': {
+        final source=n.text.trim().replaceAll('{{','').replaceAll('}}','');
+        if(source.isEmpty){
+          final children=n.children.map(_flutterNode).join('\\n');
+          return n.kind=='gridView'
+            ? "      Padding(padding: EdgeInsets.all($p), child: GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: ${n.gridColumns}, children: [$children ])),"
+            : "      Padding(padding: EdgeInsets.all($p), child: ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [$children ])),";
+        }
+        final safeId=n.id.abs();
+        final items='_visualItems$safeId';
+        final item='_visualItem$safeId';
+        final children=n.children.map((child)=>_flutterNode(_listBoundNode(child,item))).join('\\n');
+        final builder=n.kind=='gridView'
+          ? "GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: ${n.gridColumns}, mainAxisSpacing: 6, crossAxisSpacing: 6), itemCount: $items.length, itemBuilder: (context, index) { final $item = $items[index] is Map ? Map<String, Object?>.from($items[index] as Map) : <String, Object?>{'value': $items[index]}; return Column(mainAxisSize: MainAxisSize.min, children: [$children ]); })"
+          : "ListView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: $items.length, itemBuilder: (context, index) { final $item = $items[index] is Map ? Map<String, Object?>.from($items[index] as Map) : <String, Object?>{'value': $items[index]}; return Column(mainAxisSize: MainAxisSize.min, children: [$children ]); })";
+        return "      Padding(padding: EdgeInsets.all($p), child: ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(source)}', fallback: const <Object?>[]), builder: (context, value, child) { final $items = value is List ? value : const <Object?>[]; return $builder; })),";
+      }
+      case 'column': return "      Padding(padding: EdgeInsets.all($p), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\n')} ])),";
+
+      case 'row': return "      Padding(padding: EdgeInsets.all($p), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [${n.children.map(_flutterNode).join('\n')} ]))),";
+
+      case 'container': return "      Container(width: ${n.width>0?n.width:'double.infinity'}, constraints: const BoxConstraints(minHeight: 64), padding: EdgeInsets.all($p), decoration: BoxDecoration(color: _visualBackgroundColors[${n.id}] ?? Color($b), border: Border.all(color: (_visualBackgroundColors[${n.id}] ?? Color($b)).withValues(alpha: .75)), borderRadius: BorderRadius.circular($r)), child: Column(mainAxisSize: MainAxisSize.min, children: [${n.children.isEmpty?"const Text('أفلت عنصراً هنا')":n.children.map(_flutterNode).join('\n')} ])),";
+
+      case 'heading':
+      case 'text': {
+        final fallback=n.textVariable??"'$t'";
+        final style="TextStyle(fontSize: $sz, fontWeight: ${n.kind=='heading'?'FontWeight.w800':'FontWeight.normal'}, color: _visualTextColors[${n.id}] ?? Color($c), ${n.kind=='text'?'height: 1.6,':''}fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])";
+        final key=n.sharedTextKey;
+        final label=key==null||key.trim().isEmpty ? "Text(_visualText[${n.id}] ?? $fallback, style: $style)" : "ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: $style))";
+        return "      Padding(padding: EdgeInsets.all($p), child: $label),";
+      }
+      case 'button': {
+        final fallback=n.textVariable??"'$t'";
+        final key=n.sharedTextKey;
+        final label=key==null||key.trim().isEmpty ? "Text(_visualText[${n.id}] ?? $fallback, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))" : "ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: TextStyle(fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])))";
+        return "      Padding(padding: EdgeInsets.all($p), child: FilledButton(onPressed: ${_buttonOnPressed(n)}, style: FilledButton.styleFrom(backgroundColor: _visualBackgroundColors[${n.id}] ?? Color($b), foregroundColor: _visualTextColors[${n.id}] ?? Color($c), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r))), child: $label)),";
+      }
+      case 'checkbox':
+      case 'switch': {
+        final key=n.sharedValueKey;
+        if(key==null||key.trim().isEmpty)return "      ListTile(title: Text('$t'), trailing: const Icon(Icons.link_off, color: Colors.orange)),";
+        final escaped=_dEsc(key);
+        final control=n.kind=='checkbox' ? "Checkbox(value: value is bool ? value : false, onChanged: (next) { if(next!=null) widget.appState.write('$escaped', next); })" : "Switch(value: value is bool ? value : false, onChanged: (next) => widget.appState.write('$escaped', next))";
+        return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$escaped', fallback: false), builder: (context, value, child) => ListTile(title: Text('$t'), trailing: $control)),";
+      }
+
+      case 'image': {
+        final fallback=n.textVariable??"'$t'";
+        final key=n.sharedTextKey;
+        final image="source.startsWith('data:image/') ? Image.memory(base64Decode(source.substring(source.indexOf(',') + 1)), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover) : (source.startsWith('http://') || source.startsWith('https://') ? Image.network(source, height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover) : Image.file(File(source), height: ${n.height==0?160:n.height}, width: double.infinity, fit: BoxFit.cover))";
+        if(key==null||key.trim().isEmpty){
+          final source=n.text.startsWith('data:image/')?"'${_dEsc(n.text)}'":fallback;
+          return "      Builder(builder: (context) { final source = $source; return ClipRRect(borderRadius: BorderRadius.circular($r), child: $image); }),";
+        }
+        final escaped=_dEsc(key);
+        return "      ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('$escaped', fallback: $fallback), builder: (context, value, child) { final source=value?.toString() ?? $fallback; return ClipRRect(borderRadius: BorderRadius.circular($r), child: $image); }),";
+      }
+      case 'card': {
+        final cardChildren=<String>[];
+        if(n.text.trim().isNotEmpty){
+          final fallback=n.textVariable??"'$t'";
+          final key=n.sharedTextKey;
+          if(key==null||key.trim().isEmpty){cardChildren.add("Text(_visualText[${n.id}] ?? $fallback, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial'])),");}
+          else{cardChildren.add("ValueListenableBuilder<Object?>(valueListenable: widget.appState.listenable('${_dEsc(key)}', fallback: $fallback), builder: (context, value, child) => Text(value?.toString() ?? $fallback, style: TextStyle(fontSize: $sz, color: _visualTextColors[${n.id}] ?? Color($c), fontFamily: '$font', fontFamilyFallback: const ['Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', 'Arial']))),");}
+        }
+        cardChildren.addAll(n.children.map(_flutterNode));
+        final cardBody=cardChildren.isEmpty?'const SizedBox.shrink()':'Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [${cardChildren.join('\n')}])';
+        return "      Card(margin: EdgeInsets.zero, elevation: 0, color: _visualBackgroundColors[${n.id}] ?? Color($b), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($r)), child: Padding(padding: EdgeInsets.all($p), child: $cardBody)),";
+      }
+      case 'input':{
+        final callback=_eventCallback(n,'onChanged',argument:'value');
+        final callbackCompilation=_compileVisualBlockTree(
+          _visualBlocks(n,'onChanged'),
+          validScreenIds:pages.map((page)=>page.id).toSet(),
+          validNodeIds:_walkNodes(pages.expand((page)=>page.nodes)).map((item)=>item.id).toSet(),
+          validVariableNames:variables.map((item)=>item.name).toSet(),
+        );
+        // Use the AST compiler's async metadata as the source of truth. A
+        // nested Await must make both the input handler and callback async.
+        final rawEventBlocks=n.events[_visualBlocksKey('onChanged')]??'';
+        final isAsync=callbackCompilation.isAsync
+          ||_containsAwaitVisualBlock(_visualBlocks(n,'onChanged'))
+          ||callback.contains(' async {')
+          ||RegExp(r'\bawait\b').hasMatch(callback)
+          ||RegExp(r'"type"\s*:\s*"await"').hasMatch(rawEventBlocks);
+        final sharedKey=n.sharedValueKey;
+        final field=sharedKey==null||sharedKey.trim().isEmpty
+          ? "TextField(obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), onChanged: (value)${isAsync?' async ':''}{ _visualInputValues[${n.id}]=value; ${isAsync?'await ':''}($callback)(value); }, decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))))"
+          : "VisualSharedTextField(appState: widget.appState, stateKey: '${_dEsc(sharedKey)}', initialValue: '', obscureText: '$t'.toLowerCase().contains('password') || '$t'.contains('كلمة المرور'), decoration: InputDecoration(hintText: '$t', border: OutlineInputBorder(borderRadius: BorderRadius.circular($r))), onChanged: (value)${isAsync?' async ':''}{ _visualInputValues[${n.id}]=value; ${isAsync?'await ':''}($callback)(value); })";
+        return "      Padding(padding: EdgeInsets.all($p), child: $field),";
+      }
+      case 'icon':return "      Icon(${_flutterIconExpression(n.iconName)}, color: Color($c), size: 32),";
+      case 'divider':return '      const Divider(),';
+      case 'nav':return '      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [$navItems]),';
+      default:return '      const SizedBox(height: 18),';
+    }
+  }
+  String _flutterAlignment(String value)=>switch(value){'start'=>'AlignmentDirectional.centerStart','center'=>'AlignmentDirectional.center','end'=>'AlignmentDirectional.centerEnd',_=>'AlignmentDirectional.center'};
+
+  bool _hasUnsafeVisualDisposeBlock(List<Map<String,dynamic>> blocks) {
+    for(final block in blocks) {
+      if(block['type']!='callFunction')return true;
+      final children=(block['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+      if(_hasUnsafeVisualDisposeBlock(children))return true;
+      final branches=(block['elseIf'] as List?)?.whereType<Map>()??const <Map>[];
+      for(final branch in branches){
+        final nested=(branch['children'] as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+        if(_hasUnsafeVisualDisposeBlock(nested))return true;
+      }
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      for(final rawBranch in [
+        inputs['elseBlocks'], block['catchBlocks'], block['loadingBlocks'], block['successBlocks'],
+        block['errorBlocks'],
+      ]){
+        final nested=(rawBranch as List?)?.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()??<Map<String,dynamic>>[];
+        if(_hasUnsafeVisualDisposeBlock(nested))return true;
+      }
+    }
+    return false;
+  }
+
+  VisualBlockCompileResult _compileVisualBlockTree(
+    List<Map<String,dynamic>> blocks, {
+    required Set<int> validScreenIds,
+    Set<int>? validNodeIds,
+    Set<String>? validVariableNames,
+    int loopDepth=0,
+  }) {
+    final imports=<String>{};
+    final diagnostics=<String>[];
+    final output=<String>[];
+    var isAsync=false;
+    String conditionExpression(dynamic raw) {
+      if(raw is! Map)return raw?.toString()??'false';
+      final value=Map<String,dynamic>.from(raw);
+      final inputs=Map<String,dynamic>.from((value['inputs'] as Map?)??const {});
+      switch(value['type']) {
+        case 'literal': return inputs['value']==true?'true':'false';
+        case 'compare':
+          final op=inputs['operator']?.toString()??'==';
+          if(!const {'==','!=','>','<','>=','<='}.contains(op)){diagnostics.add('عامل مقارنة غير مدعوم: $op');return 'false';}
+          final left=inputs['left'] is Map?conditionExpression(inputs['left']):inputs['left']?.toString()??'false';
+          final right=inputs['right'] is Map?conditionExpression(inputs['right']):inputs['right']?.toString()??'false';
+          return '($left $op $right)';
+        case 'logical':
+          final op=inputs['operator']?.toString()??'&&';
+          if(op!='&&'&&op!='||'){diagnostics.add('عامل منطقي غير مدعوم: $op');return 'false';}
+          final left=inputs['left'] is Map?conditionExpression(inputs['left']):inputs['left']?.toString()??'false';
+          final right=inputs['right'] is Map?conditionExpression(inputs['right']):inputs['right']?.toString()??'false';
+          return '($left $op $right)';
+        case 'condition':
+          final expression=inputs['expression']?.toString().trim()??'';
+          if(expression.isEmpty){diagnostics.add('التعبير الشرطي فارغ.');return 'false';}
+          return expression;
+        case 'expression':
+          final expression=inputs['value']?.toString().trim()??'';
+          if(expression.isEmpty){diagnostics.add('التعبير الشرطي فارغ.');return 'false';}
+          return expression;
+        default: diagnostics.add('نوع شرط غير معروف: ${value['type']}');return 'false';
+      }
+    }
+    bool validIdentifier(String? value) {
+      if(value==null||RegExp(r'^[A-Za-z_][A-Za-z0-9_]*').matchAsPrefix(value)?.end!=value.length)return false;
+      const reserved=<String>{'assert','break','case','catch','class','const','continue','default','do','else','enum','extends','false','final','finally','for','if','in','is','new','null','rethrow','return','super','switch','this','throw','true','try','var','void','while','with','yield','await','async','import','library','part','typedef','operator','factory','get','set','static','abstract','external','extension','implements','mixin','required'};
+      return !reserved.contains(value);
+    }
+    void appendLegacy(Map<String,dynamic> block) {
+      final result=const VisualBlockDartCompiler().compile(
+        [block],
+        validScreenIds:validScreenIds,
+        validNodeIds:validNodeIds,
+        validVariableNames:validVariableNames,
+      );
+      if(result.code.isNotEmpty)output.add(result.code);
+      imports.addAll(result.imports);
+      diagnostics.addAll(result.diagnostics);
+      isAsync=isAsync||result.isAsync;
+    }
+    void visit(List<Map<String,dynamic>> items,int depth) {
+      for(final block in items) {
+        final type=block['type']?.toString()??'';
+        final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+        List<Map<String,dynamic>> list(dynamic raw,[String label='children']) {
+          if(raw==null)return <Map<String,dynamic>>[];
+          if(raw is! List){diagnostics.add('بنية $label يجب أن تكون قائمة كتل.');return <Map<String,dynamic>>[];}
+          final result=<Map<String,dynamic>>[];
+          for(final item in raw){
+            if(item is! Map){diagnostics.add('تحتوي $label على كتلة غير صالحة.');continue;}
+            result.add(Map<String,dynamic>.from(item));
+          }
+          return result;
+        }
+        final children=list(block['children'],'children');
+        switch(type) {
+          case 'ifElse':
+            final condition=inputs['condition'];
+            final rawExpression=inputs['expression']?.toString().trim()??'';
+            if(condition==null&&rawExpression.isEmpty)diagnostics.add('كتلة If تحتاج شرطاً صالحاً.');
+            final expression=condition is Map?conditionExpression(Map<String,dynamic>.from(condition)):condition?.toString().trim().isNotEmpty==true?condition.toString().trim():rawExpression.isEmpty?'false':rawExpression;
+            output.add('if ($expression) {');
+            visit(children,depth);
+            for(final rawBranch in list(block['elseIf'],'Else If')) {
+              final branch=Map<String,dynamic>.from(rawBranch);
+              if(branch['condition']==null||(branch['condition'] is String&&(branch['condition'] as String).trim().isEmpty))diagnostics.add('فرع Else If يحتاج شرطاً صالحاً.');
+              output.add('} else if (${conditionExpression(branch['condition'])}) {');
+              visit(list(branch['children'],'Else If children'),depth);
+            }
+            final elseBlocks=list(inputs['elseBlocks'],'Else blocks');
+            if(elseBlocks.isNotEmpty){output.add('} else {');visit(elseBlocks,depth);}
+            output.add('}');
+            break;
+          case 'for':
+            final initializer=inputs['initializer']?.toString().trim()??'';
+            final condition=inputs['condition']?.toString().trim()??'';
+            final update=inputs['update']?.toString().trim()??'';
+            if(initializer.isEmpty||condition.isEmpty||update.isEmpty){diagnostics.add('حلقة For تحتاج التهيئة والشرط والتحديث.');break;}
+            output.add('for ($initializer; $condition; $update) {');
+            visit(children,depth+1);
+            output.add('}');
+            break;
+          case 'while':
+            final condition=inputs['condition']?.toString().trim()??'';
+            if(condition.isEmpty){diagnostics.add('حلقة While تحتاج شرطاً.');break;}
+            output.add('while ($condition) {');
+            visit(children,depth+1);
+            output.add('}');
+            break;
+          case 'forEach':
+            final item=inputs['item']?.toString()??'item';
+            final iterable=inputs['iterable']?.toString().trim()??'';
+            if(!validIdentifier(item)||iterable.isEmpty){diagnostics.add('حلقة ForEach تحتاج اسم عنصر وقائمة صالحين.');break;}
+            output.add('for (final $item in ($iterable)) {');
+            visit(children,depth+1);
+            output.add('}');
+            break;
+          case 'loop':
+            final count=(inputs['count'] as num?)?.toInt();
+            if(count==null||count<0||count>10000){diagnostics.add('عدد التكرارات يجب أن يكون بين 0 و10000.');break;}
+            final index=inputs['index']?.toString()??'visualIndex';
+            if(!validIdentifier(index)){diagnostics.add('اسم متغير الحلقة غير صالح.');break;}
+            output.add('for (var $index = 0; $index < $count; $index++) {');
+            visit(children,depth+1);
+            output.add('}');
+            break;
+          case 'tryCatch':
+            final errorName=inputs['errorVariable']?.toString()??'error';
+            if(!validIdentifier(errorName)){diagnostics.add('اسم متغير الخطأ غير صالح.');break;}
+            output.add('try {');
+            visit(children,depth);
+            output.add('} catch ($errorName) {');
+            visit(list(block['catchBlocks'],'Catch blocks'),depth);
+            output.add('}');
+            break;
+          case 'await':
+            final expression=inputs['expression']?.toString().trim()??'';
+            if(expression.isEmpty){diagnostics.add('كتلة Await تحتاج تعبيراً.');break;}
+            final loadingBlocks=list(block['loadingBlocks'],'Await loading blocks');
+            final successBlocks=list(block['successBlocks'],'Await success blocks');
+            final errorBlocks=list(block['errorBlocks'],'Await error blocks');
+            if(errorBlocks.isNotEmpty){
+              visit(loadingBlocks,depth);
+              output.add('try {');
+              output.add('await $expression;');
+              visit(successBlocks,depth);
+              output.add('} catch (error) {');
+              visit(errorBlocks,depth);
+              output.add('}');
+            }else{
+              visit(loadingBlocks,depth);
+              output.add('await $expression;');
+              visit(successBlocks,depth);
+            }
+            isAsync=true;
+            break;
+          case 'break':
+          case 'continue':
+            if(depth<=loopDepth){diagnostics.add('كتلة $type يجب أن تكون داخل حلقة تكرار.');break;}
+            output.add('$type;');
+            break;
+          default:
+            appendLegacy(block);
+        }
+      }
+    }
+    visit(blocks,loopDepth);
+    return VisualBlockCompileResult(
+      code:output.join('\n'),
+      imports:Set.unmodifiable(imports),
+      isAsync:isAsync,
+      diagnostics:List.unmodifiable(diagnostics),
+    );
+  }
+
+  String _flutterCode(){
+    final all=_exportPages();
+    final validScreenIds=all.map((page)=>page.id).toSet();
+    final validNodeIds=_walkNodes(all.expand((page)=>page.nodes)).map((node)=>node.id).toSet();
+    final blockImports=<String>{};
+    final blockDiagnostics=<String>[];
+    for(final node in _walkNodes(all.expand((page)=>page.nodes))){
+      final eventNames=<String>{
+        ...node.events.keys.where((key)=>!key.startsWith('__visualBlocks_')),
+        ...node.events.keys
+            .where((key)=>key.startsWith('__visualBlocks_'))
+            .map((key)=>key.substring('__visualBlocks_'.length)),
+      };
+      for(final entry in node.events.entries.where((entry)=>entry.key.startsWith('__visualBlocks_'))){
+        try{if(jsonDecode(entry.value) is! List)blockDiagnostics.add('بنية الأحداث المحفوظة غير صالحة: ${entry.key}');}
+        catch(_){blockDiagnostics.add('تعذر قراءة الأحداث المحفوظة: ${entry.key}');}
+      }
+      for(final eventName in eventNames){
+        final compiled=_compileVisualBlockTree(
+          _visualBlocks(node,eventName),
+          validScreenIds:validScreenIds,
+          validNodeIds:validNodeIds,
+          validVariableNames:variables.map((item)=>item.name).toSet(),
+        );
+        if(eventName=='onDispose'&&_hasUnsafeVisualDisposeBlock(_visualBlocks(node,eventName))){
+          blockDiagnostics.add('حدث onDispose يقبل استدعاءات دوال التنظيف المتزامنة فقط.');
+        }
+        if(eventName=='onDispose'&&RegExp(r'\bawait\b').hasMatch(node.events[eventName]??'')){
+          blockDiagnostics.add('كود onDispose يجب أن يكون متزامناً ولا يقبل await.');
+        }
+        blockImports.addAll(compiled.imports);
+        for(final diagnostic in compiled.diagnostics){
+          blockDiagnostics.add('العنصر ${node.text.isEmpty?node.kind:node.text} · $eventName: $diagnostic');
+        }
+      }
+    }
+    if(blockDiagnostics.isNotEmpty){
+      throw ArgumentError('تعذر توليد كود آمن للكتل المرئية:\n${blockDiagnostics.join('\n')}');
+    }
+    final hasDatabase=_databaseSchema.tables.isNotEmpty;
+    final databaseIssues=_databaseSchema.validate();
+    if(databaseIssues.isNotEmpty)throw ArgumentError('Invalid database schema: '+databaseIssues.first);
+    final databaseSource=hasDatabase?const VisualDatabaseFlutterGenerator().generate(_databaseSchema):'';
+    final databaseImports=hasDatabase?"import 'package:sqflite/sqflite.dart';\nimport 'package:path/path.dart';":'';
+    final extraImports=[
+      "import 'dart:io';",
+      blockImports.map((value)=>"import '$value';").join('\n'),
+      databaseImports,
+    ].where((value)=>value.isNotEmpty).join('\n');
+    final usesHive=blockImports.contains('package:hive_flutter/hive_flutter.dart');
+    final usesFirebase=blockImports.contains('package:firebase_core/firebase_core.dart');
+    final usesAudio=blockImports.contains('package:audioplayers/audioplayers.dart');
+    final initialization=<String>[
+      if(hasDatabase)'await VisualLocalDatabase.instance.database;',
+      if(usesHive)'await Hive.initFlutter();',
+      if(usesFirebase)'await Firebase.initializeApp();',
+    ].join('\n  ');
+    final audioState=usesAudio?'final Map<String, AudioPlayer> _visualAudioPlayers = {};':'';
+    final audioCleanup=usesAudio?'for(final player in _visualAudioPlayers.values){ player.dispose(); }':'';
+    final screenCode=all.map((page){
+      final initCodeRaw=_walkNodes(page.nodes).map((node)=>node.events['onInit']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
+      final initCodeIsAsync=RegExp(r'\bawait\b').hasMatch(initCodeRaw);
+      final initCode=initCodeIsAsync?'':initCodeRaw;
+      final initVisualCompilations=_walkNodes(page.nodes).map((node)=>_compileVisualBlockTree(
+        _visualBlocks(node,'onInit'),
+        validScreenIds:validScreenIds,
+        validNodeIds:validNodeIds,
+        validVariableNames:variables.map((item)=>item.name).toSet(),
+      )).toList();
+      final initVisualCode=initVisualCompilations.map((result)=>result.code).where((code)=>code.trim().isNotEmpty).join('\n      ');
+      final initVisualIsAsync=initVisualCompilations.any((result)=>result.isAsync&&result.code.trim().isNotEmpty);
+      final initPostFrameCode=[if(initCodeIsAsync)initCodeRaw,if(initVisualCode.trim().isNotEmpty)initVisualCode].join('\n      ');
+      final initPostFrameIsAsync=initCodeIsAsync||initVisualIsAsync;
+      final initVisualRunner=initPostFrameCode.isEmpty?'':'WidgetsBinding.instance.addPostFrameCallback((_) { if (!mounted) return; () ${initPostFrameIsAsync?'async ':''}{\n      $initPostFrameCode\n    }(); });';
+      final disposeCode=_walkNodes(page.nodes).map((node)=>node.events['onDispose']?.trim()??'').where((code)=>code.isNotEmpty).join('\n    ');
+      final disposeVisualCompilations=_walkNodes(page.nodes).map((node)=>_compileVisualBlockTree(
+        _visualBlocks(node,'onDispose'),
+        validScreenIds:validScreenIds,
+        validNodeIds:validNodeIds,
+        validVariableNames:variables.map((item)=>item.name).toSet(),
+      )).toList();
+      final disposeVisualCode=disposeVisualCompilations.map((result)=>result.code).where((code)=>code.trim().isNotEmpty).join('\n    ');
+      final drawerNodes=page.nodes.where((n)=>n.kind=='drawer').toList();
+      if(drawerNodes.length>1)throw ArgumentError('كل شاشة تدعم قائمة جانبية واحدة فقط.');
+      final drawerCode=drawerNodes.isEmpty?'':'drawer: ${_flutterNode(drawerNodes.first)}';
+      final variableDeclarations=variables.map((item){
+        final name=item.name;
+        return switch(item.type){
+          'int'=>'  int $name = ${int.tryParse(item.value)??0};',
+          'bool'=>'  bool $name = ${item.value.toLowerCase()=='true'};',
+          _=>"  String $name = '${_dEsc(item.value)}';",
+        };
+      }).join('\n');
+      final sharedStateSync=variables.map((item){
+        final name=item.name;
+        final type=item.type=='int'?'int':item.type=='bool'?'bool':'String';
+        final fallback=item.type=='int'?'${int.tryParse(item.value)??0}':item.type=='bool'?'${item.value.toLowerCase()=='true'}':"'${_dEsc(item.value)}'";
+        return "    $name = widget.appState.read<$type>('$name', $fallback);";
+      }).join('\n');
+      final body=page.nodes.where((n)=>n.kind!='drawer').map((n){
+        final margin=n.marginHorizontal==0
+            ?'EdgeInsets.symmetric(vertical: ${n.spacing})'
+            :'EdgeInsets.symmetric(vertical: ${n.spacing}, horizontal: ${n.marginHorizontal})';
+        return "      Padding(padding: $margin, child: Align(alignment: ${_flutterAlignment(n.alignment)}, child: SizedBox(width: ${n.width>0?n.width.toString():n.alignment=='stretch'?'double.infinity':'null'}, height: ${n.height>0?n.height.toString():'null'}, child: ${_flutterNode(n)}))),";
+      }).join('\n');
+      final title=_dEsc(page.title);
+      final routeFields=page.routeParameters.map((p)=>'  final ${p['type']} ${p['name']};').join('\n');
+      final routeParams=page.routeParameters.map((p){
+        final type=p['type']!;
+        final parameterType=type.endsWith('?')?type:'$type?';
+        return '$parameterType ${p['name']}';
+      }).join(', ');
+      final routeInitializers=page.routeParameters.map((p){
+        final name=p['name']!;final type=p['type']!;final base=type.replaceAll('?','');final raw=p['default']??'';
+        final fallback=type.endsWith('?')&&raw.isEmpty?'null':base=='String'?"'${_dEsc(raw)}'":base=='int'?' ${int.tryParse(raw)??0}':base=='double'?' ${double.tryParse(raw)??0.0}':base=='bool'?' ${raw.toLowerCase()=='true'}':'null';
+        final fromRoute=base=='int'?"(routeArgs['$name'] is num ? (routeArgs['$name'] as num).toInt() : $fallback)":base=='double'?"(routeArgs['$name'] is num ? (routeArgs['$name'] as num).toDouble() : $fallback)":base=='bool'?"(routeArgs['$name'] is bool ? routeArgs['$name'] as bool : $fallback)":base=='String'?"(routeArgs['$name'] is String ? routeArgs['$name'] as String : $fallback)":"(routeArgs['$name'] ?? $fallback)";
+        return "$name = $name ?? $fromRoute";
+      }).join(', ');
+      final redirectCandidates=all.where((item)=>item.id==page.redirectScreenId&&item.id!=page.id).toList();
+      final redirectPage=redirectCandidates.isNotEmpty?redirectCandidates.first:all.firstWhere((item)=>item.accessLevel=='public',orElse:()=>all.first);
+      final publicFallback=all.firstWhere((item)=>item.accessLevel=='public',orElse:()=>all.first);
+      String accessExpressionFor(_BuilderPage candidate)=>"widget.appState.canAccess(accessLevel: '${candidate.accessLevel}', requiredRole: '${_dEsc(candidate.requiredRole)}')";
+      final redirectAccessExpression=accessExpressionFor(redirectPage);
+      final redirectDestination="($redirectAccessExpression ? VisualScreen${redirectPage.id}(appState: widget.appState) : VisualScreen${publicFallback.id}(appState: widget.appState))";
+      final routeGuardRunner=page.accessLevel=='public'?'':'_redirectIfUnauthorized();';
+      final routeParamSuffix=routeParams.isEmpty?'':', $routeParams';
+      final initializerSuffix=routeInitializers.isEmpty?'':' : $routeInitializers';
+      final constPrefix=routeInitializers.isEmpty?'const ':'';
+      return '''class VisualScreen${page.id} extends StatefulWidget {
+  ${constPrefix}VisualScreen${page.id}({super.key, required this.appState, this.routeArgs = const <String, Object?>{}$routeParamSuffix})$initializerSuffix;
+  final VisualAppState appState;
+  final Map<String, Object?> routeArgs;
+$routeFields
+  @override State<VisualScreen${page.id}> createState() => _VisualScreen${page.id}State();
+}
+class _VisualScreen${page.id}State extends State<VisualScreen${page.id}> {
+  bool _visualRouteRedirectScheduled = false;
+  void _redirectIfUnauthorized() {
+    if (!mounted || widget.appState.canAccess(accessLevel: '${page.accessLevel}', requiredRole: '${_dEsc(page.requiredRole)}') || _visualRouteRedirectScheduled) return;
+    _visualRouteRedirectScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await widget.appState.restoreAuthSession();
+      if (!mounted) return;
+      if (widget.appState.canAccess(accessLevel: '${page.accessLevel}', requiredRole: '${_dEsc(page.requiredRole)}')) {
+        _visualRouteRedirectScheduled = false;
+        return;
+      }
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => $redirectDestination));
+    });
+  }
+  void _onVisualAppStateChanged() {
+    if (!mounted) return;
+    setState(() {\n$sharedStateSync\n    });
+    _redirectIfUnauthorized();
+  }
+  final Map<int, String> _visualText = {};
+  final Map<int, String> _visualInputValues = {};
+  final Map<int, Color> _visualTextColors = {};
+  final Map<int, Color> _visualBackgroundColors = {};
+$variableDeclarations
+  $audioState
+  @override void initState() {
+    super.initState();
+    widget.appState.addListener(_onVisualAppStateChanged);\n    $sharedStateSync
+    $routeGuardRunner
+    $initCode
+    $initVisualRunner
+  }
+  @override void dispose() {
+    widget.appState.removeListener(_onVisualAppStateChanged);
+    $disposeCode
+    $disposeVisualCode    $audioCleanup
+    super.dispose();  }
+  @override Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+    appBar: AppBar(title: const Text('$title')),
+    $drawerCode
+    body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 768), child: ListView(padding: const EdgeInsets.all(20), children: [$body
+    ])))),
+  ));
+}''';
+    }).join('\n\n');
+    return '''
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'visual_app_runtime.dart';
+$extraImports
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  $initialization
+  runApp(const VisualApp());
+}
+$databaseSource
+class VisualApp extends StatefulWidget {  const VisualApp({super.key});
+  @override State<VisualApp> createState() => _VisualAppState();
+}
+class _VisualAppState extends State<VisualApp> {
+  final VisualAppState appState = VisualAppState();
+  @override void initState() { super.initState(); appState.restoreAuthSession(); }
+  @override void dispose() { appState.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) => MaterialApp(    debugShowCheckedModeBanner: false,
+    theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF2563EB), fontFamily: 'Cairo'),
+    home: VisualScreen${all.first.id}(appState: appState),
+  );
+}
+$screenCode
+''';
+  }
+  String _webNode(_Node n,{List<_BuilderPage>? exportPages}){
+    final t=_esc(n.text), c=_hex(n.color), b=_hex(n.background);
+    final sz=n.size.toString(), p=n.padding.toString(), r=n.radius.toString(), gap=n.spacing.toString(), marginX=n.marginHorizontal.toString();
+    final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
+    final align=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
+    final wrapper='display:flex;justify-content:$align;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap ${n.marginHorizontal==0?'0':'${marginX}px'}';
+    final common='box-sizing:border-box;max-width:100%;width:$width';
+    if(const {'column','row','container','card','listView','gridView','drawer','expanded'}.contains(n.kind)){
+      final children=n.children.isEmpty
+        ? n.kind=='card' ? '<div style="color:$c;font-size:${sz}px">$t</div>' : '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
+        : '${n.kind=='card'&&n.text.trim().isNotEmpty?'<div style="color:$c;font-size:${sz}px">$t</div>':''}${n.children.map((child)=>_webNode(child,exportPages:exportPages)).join('')}';
+      final direction=n.kind=='row'?'row':'column';
+      final layout=n.kind=='gridView'?'display:grid;grid-template-columns:repeat(${n.gridColumns},minmax(0,1fr));':'display:flex;flex-direction:$direction;';
+      final surface=n.kind=='container'||n.kind=='card'||n.kind=='drawer'?'background:${_hex(n.background)};border:1px solid #CBD5E1;border-radius:${r}px;min-height:64px;':'';
+      return '<div style="$wrapper"><div style="$common;$layout gap:${n.spacing}px;align-items:stretch;padding:${p}px;$surface">$children</div></div>';
+    }
+    if(n.kind=='nav'){
+      final labels=n.text.split('|');
+      final items=labels.asMap().entries.map((entry){
+        final page=exportPages!=null&&entry.key<exportPages.length?exportPages[entry.key]:null;
+        final action=page==null?'':' onclick="showScreen(${page.id})"';
+        return '<button$action type="button" style="border:0;background:transparent;padding:8px 12px">${_esc(entry.value)}</button>';
+      }).join('');
+      return '<div style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;align-items:center;padding:8px;background:#F8FAFC;border-top:1px solid #E2E8F0">$items</nav></div>';
+    }
+    String element;
+    if(n.kind=='heading') element='<h1 style="$common;font-size:${sz}px;color:$c;padding:${p}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</h1>';
+    else if(n.kind=='text') element='<p style="$common;font-size:${sz}px;color:$c;padding:${p}px;line-height:1.6;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</p>';
+    else if(n.kind=='button'){
+      final action=n.actionTargetPageId==null?'':' onclick="showScreen(${n.actionTargetPageId})"';
+      element='<button$action type="button" style="$common;background:$b;color:$c;border:0;border-radius:${r}px;padding:${p}px 20px;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</button>';
+    }else if(n.kind=='image'){
+      element='<img src="$t" alt="" style="$common;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${r}px">';
+    }else if(n.kind=='card'){
+      element='<article style="$common;padding:${p}px;border-radius:${r}px;background:$b;color:$c;font-size:${sz}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</article>';
+    }else if(n.kind=='input'){
+      element='<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${r}px">';
+    }else if(n.kind=='icon'){
+      element='<span style="$common;font-size:30px;color:$c">★</span>';
+    }else if(n.kind=='divider'){
+      element='<hr style="$common;border:0;border-top:1px solid #CBD5E1">';
+    }else{
+      element='<div style="$common;height:18px"></div>';
+    }
+    return '<div style="$wrapper">$element</div>';
+  }
+  String _htmlCode(){
+    final all=_exportPages();
+    final screens=all.map((page){
+      final body=page.nodes.map((node)=>_webNode(node,exportPages:all)).join('\n');
+      return '<section id="screen_${page.id}" class="screen" style="display:${page.id==all.first.id?'block':'none'}"><h2>${_esc(page.title)}</h2>$body</section>';
+    }).join('\n');
+    return '''<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${_esc(all.first.title)}</title><style>@font-face{font-family:Cairo;src:url('./fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font-family:Cairo,system-ui}.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:white}button,input{font:inherit}img{display:block}</style></head>
+<body>$screens<script>function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.style.display=s.id==='screen_'+id?'block':'none');window.scrollTo(0,0)}</script></body></html>''';  }
+  String _reactNode(_Node n,{List<_BuilderPage>? exportPages}){
+    final text=jsonEncode(n.text), color=_hex(n.color), background=_hex(n.background);
+    final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
+    final justify=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
+    final wrapper='display:"flex",justifyContent:"$justify",width:"100%",height:${n.height>0?'${n.height}':'"auto"'},margin:"${n.spacing}px ${n.marginHorizontal==0?'0':'${n.marginHorizontal}px'}"';
+    final common='boxSizing:"border-box",maxWidth:"100%",width:"$width",padding:${n.padding},borderRadius:${n.radius},fontFamily:${jsonEncode('${n.fontFamily}, Noto Sans Arabic, Noto Naskh Arabic, Tahoma, Arial, sans-serif')}';
+    String child;
+    if(const {'column','row','container','card','listView','gridView','drawer'}.contains(n.kind)){
+      final children=n.children.isEmpty
+        ? '<div style={{minHeight:56,border:"1px dashed #94A3B8",borderRadius:8,display:"grid",placeItems:"center",color:"#64748B"}}>اسحب عنصراً هنا</div>'
+        : n.children.map((node)=>_reactNode(node,exportPages:exportPages)).join('');
+      final direction=n.kind=='row'?'row':'column';
+      final layout=n.kind=='gridView'?'display:"grid",gridTemplateColumns:"repeat(${n.gridColumns}, minmax(0, 1fr))",':'display:"flex",flexDirection:"$direction",';
+      final surface=n.kind=='container'||n.kind=='drawer'?'background:"$background",border:"1px dashed #93C5FD",borderRadius:${n.radius},minHeight:64,':'';
+      child='<div style={{${common},${layout}gap:${n.spacing},alignItems:"stretch",padding:${n.padding},${surface}}}>$children</div>';
+      return '<div style={{${wrapper}}}>$child</div>';
+    }
+    switch(n.kind){
+      case 'nav':
+        final labels=jsonEncode(n.text.split('|'));
+        final ids=jsonEncode((exportPages??pages).map((page)=>page.id).toList());
+        child='<nav style={{display:"flex",justifyContent:"space-around",width:"100%",background:"#F8FAFC"}}>{${labels}.map((label,index)=><button key={index} onClick={() => index < ${ids}.length && setActiveScreen(${ids}[index])} style={{border:0,background:"transparent",padding:8}}>{label}</button>)}</nav>';
+        break;
+      case 'heading':
+        child='<h1 style={{${common},fontSize:${n.size},color:"$color",fontWeight:800,margin:0}}>{${text}}</h1>';
+        break;
+      case 'text':
+        child='<p style={{${common},fontSize:${n.size},lineHeight:1.6,color:"$color",margin:0}}>{${text}}</p>';
+        break;
+      case 'button':
+        final click=n.actionTargetPageId==null?'':' onClick={() => setActiveScreen(${n.actionTargetPageId})}';
+        child='<button${click} style={{${common},fontSize:${n.size},background:"$background",color:"$color",border:0,cursor:"pointer"}}>{${text}}</button>';
+        break;
+      case 'image':
+        child='<img src={${text}} alt="" style={{${common},display:"block",height:${n.height==0?160:n.height},objectFit:"cover"}} />';
+        break;
+      case 'card':
+        child='<article style={{${common},fontSize:${n.size},background:"$background",color:"$color"}}>{${text}}</article>';
+        break;
+      case 'input':
+        child='<input placeholder={${text}} style={{${common},border:"1px solid #CBD5E1"}} />';
+        break;
+      case 'icon':
+        child='<span style={{${common},fontSize:30,color:"$color"}}>★</span>';
+        break;
+      case 'divider':
+        child='<hr style={{${common},border:0,borderTop:"1px solid #CBD5E1"}} />';
+        break;
+      default:
+        child='<div style={{${common},height:18}} />';
+    }
+    return '<div style={{${wrapper}}}>$child</div>';
+  }
+  String _reactCode(){
+    final all=_exportPages();
+    final screens=all.map((page){
+      final body=page.nodes.map((node)=>_reactNode(node,exportPages:all)).join('\n      ');
+      return '<section style={{display:activeScreen===${page.id}?"block":"none"}}><h2>{${jsonEncode(page.title)}}</h2>\n      $body\n      </section>';
+    }).join('\n      ');
+    return '''import React from "react";
+export default function App() {
+  const [activeScreen, setActiveScreen] = React.useState(${all.first.id});
+  return <main dir="rtl" style={{maxWidth:768,minHeight:"100vh",margin:"0 auto",padding:24,background:"#fff",fontFamily:"Cairo, system-ui"}}><style>{`@font-face{font-family:Cairo;src:url('/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}`}</style>
+      $screens
+  </main>;
+}
+''';
+  }
+  String _vueNode(_Node n,{List<_BuilderPage>? exportPages}){
+    final t=_esc(n.text), color=_hex(n.color), background=_hex(n.background);
+    final width=n.width>0?'${n.width}px':n.alignment=='stretch'?'100%':'fit-content';
+    final justify=n.alignment=='start'?'flex-start':n.alignment=='end'?'flex-end':n.alignment=='center'?'center':'stretch';
+    final gap=n.spacing.toString(), padding=n.padding.toString(), radius=n.radius.toString();
+    final wrapper='display:flex;justify-content:$justify;width:100%;height:${n.height>0?'${n.height}px':'auto'};margin:$gap 0';
+    final common='box-sizing:border-box;max-width:100%;width:$width';
+    if(const {'column','row','container','card','listView','gridView','drawer'}.contains(n.kind)){
+      final children=n.children.isEmpty
+        ? '<div style="min-height:56px;border:1px dashed #94A3B8;border-radius:8px;display:grid;place-items:center;color:#64748B">اسحب عنصراً هنا</div>'
+        : n.children.map((node)=>_vueNode(node,exportPages:exportPages)).join('');
+      final direction=n.kind=='row'?'row':'column';
+      final layout=n.kind=='gridView'?'display:grid;grid-template-columns:repeat(${n.gridColumns},minmax(0,1fr));':'display:flex;flex-direction:$direction;';
+      final surface=n.kind=='container'||n.kind=='drawer'?'background:$background;border:1px dashed #93C5FD;border-radius:${radius}px;min-height:64px;':'';
+      return '<div style="$wrapper"><div style="$common;$layout gap:${gap}px;align-items:stretch;padding:${padding}px;$surface">$children</div></div>';
+    }
+    if(n.kind=='nav'){
+      final labels=n.text.split('|');
+      final items=labels.asMap().entries.map((entry){
+        final page=exportPages!=null&&entry.key<exportPages.length?exportPages[entry.key]:null;
+        final action=page==null?'':' @click="activeScreen = ${page.id}"';
+        return '<button$action type="button" style="border:0;background:transparent;padding:8px 12px">${_esc(entry.value)}</button>';
+      }).join('');
+      return '<div style="$wrapper"><nav style="$common;display:flex;justify-content:space-around;background:#F8FAFC">$items</nav></div>';
+    }
+    String element;
+    if(n.kind=='heading') element='<h1 style="$common;font-size:${n.size}px;color:$color;padding:${padding}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</h1>';
+    else if(n.kind=='text') element='<p style="$common;font-size:${n.size}px;line-height:1.6;color:$color;padding:${padding}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif;margin:0">$t</p>';
+    else if(n.kind=='button'){
+      final action=n.actionTargetPageId==null?'':' @click="activeScreen = ${n.actionTargetPageId}"';
+      element='<button$action style="$common;background:$background;color:$color;border:0;border-radius:${radius}px;padding:${padding}px 20px;font-size:${n.size}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</button>';
+    }else if(n.kind=='image'){
+      element='<img src="$t" alt="" style="$common;height:${n.height==0?160:n.height}px;object-fit:cover;border-radius:${radius}px">';
+    }else if(n.kind=='input'){
+      element='<input placeholder="$t" style="$common;padding:12px;border:1px solid #CBD5E1;border-radius:${radius}px">';
+    }else if(n.kind=='divider'){
+      element='<hr style="$common;border:0;border-top:1px solid #CBD5E1">';
+    }else if(n.kind=='icon'){
+      element='<span style="$common;font-size:30px;color:$color">★</span>';
+    }else if(n.kind=='spacer'){
+      element='<div style="$common;height:18px"></div>';
+    }else{
+      element='<article style="$common;padding:${padding}px;border-radius:${radius}px;background:$background;color:$color;font-size:${n.size}px;font-family:\'${_esc(n.fontFamily)}\',\'Noto Sans Arabic\',\'Noto Naskh Arabic\',Tahoma,Arial,sans-serif">$t</article>';
+    }
+    return '<div style="$wrapper">$element</div>';
+  }
+  String _vueCode(){
+    final all=_exportPages();
+    final screens=all.map((page)=>'<section v-show="activeScreen === ${page.id}"><h2>${_esc(page.title)}</h2>${page.nodes.map((node)=>_vueNode(node,exportPages:all)).join('\n    ')}</section>').join('\n    ');
+    return '''<template>
+  <main dir="rtl" class="screen">
+    $screens
+  </main>
+</template>
+<script setup lang="ts">
+import { ref } from 'vue'
+const activeScreen = ref(${all.first.id})
+</script>
+<style>
+@font-face{font-family:Cairo;src:url('/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}
+.screen{max-width:768px;min-height:100vh;margin:auto;padding:24px;background:#fff;font-family:Cairo,system-ui}
+button,input{font:inherit}img{display:block}
+</style>
+''';
+  }
+
+  String _swiftTreeNode(_Node n,{required List<_BuilderPage> exportPages}){
+    final t=_swiftEsc(n.text), fg=_hex(n.color), bg=_hex(n.background);
+    final children=n.children.map((child)=>_swiftTreeNode(child,exportPages:exportPages)).toList();
+    if(n.kind=='card'&&n.text.trim().isNotEmpty){
+      children.insert(0,'Text("$t").font(.custom("Cairo", size: ${n.size})).foregroundColor(Color(hex: "$fg"))');
+    }
+    final childBody=children.isEmpty ? 'Text("اسحب عنصراً هنا").foregroundColor(.secondary)' : children.join('\n');
+    final stack=n.kind=='row' ? 'HStack(alignment: .center, spacing: ${n.spacing}) { $childBody }' : 'VStack(alignment: .leading, spacing: ${n.spacing}) { $childBody }';
+    switch(n.kind){
+      case 'row': return '$stack.padding(${n.padding})';
+      case 'container':
+      case 'card': return '$stack.padding(${n.padding}).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "$bg").opacity(0.10)).overlay(RoundedRectangle(cornerRadius: ${n.radius}).stroke(Color(hex: "$bg").opacity(0.75), lineWidth: 1)).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+      case 'listView': return 'ScrollView { $stack.padding(${n.padding}) }';
+      case 'drawer':
+      case 'column':
+      case 'padding': return '$stack.padding(${n.padding})';
+      case 'center': return '$stack.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)';
+      case 'expanded': return '$stack.frame(maxHeight: .infinity)';
+      case 'heading': return 'Text("$t").font(.system(size: ${n.size}, weight: .bold)).foregroundColor(Color(hex: "$fg")).padding(${n.padding})';
+      case 'text': return 'Text("$t").foregroundColor(Color(hex: "$fg")).padding(${n.padding})';
+      case 'button':
+        final destinations=exportPages.where((page)=>page.id==n.actionTargetPageId).toList();
+        return destinations.isEmpty ? 'Button("$t") {}.buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).padding(${n.padding})' : 'NavigationLink("$t", destination: VisualScreen${destinations.first.id}()).buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).padding(${n.padding})';
+      case 'input': return 'TextField("$t", text: .constant("")).textFieldStyle(.roundedBorder).padding(${n.padding})';
+      case 'divider': return 'Divider().padding(.vertical, ${n.spacing})';
+      case 'spacer': return 'Color.clear.frame(height: 18)';
+      default: return 'Text("$t").padding(${n.padding}).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "$bg").opacity(0.12))';
+    }
+  }
+
+  String _composeTreeNode(_Node n,{required List<_BuilderPage> exportPages}){
+    final t=_kotlinEsc(n.text);
+    final fg='0xFF${n.color.toRadixString(16).substring(2).toUpperCase()}';
+    final bg='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
+    final children=n.children.map((child)=>_composeTreeNode(child,exportPages:exportPages)).toList();
+    if(n.kind=='card'&&n.text.trim().isNotEmpty){
+      children.insert(0,'Text("$t", color = Color($fg), fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo)))');
+    }
+    final childBody=children.isEmpty ? 'Text("اسحب عنصراً هنا", color = Color(0xFF64748B))' : children.join('\n');
+    final stack=n.kind=='row' ? 'Row(horizontalArrangement = Arrangement.spacedBy(${n.spacing}.dp), verticalAlignment = Alignment.CenterVertically) { $childBody }' : 'Column(verticalArrangement = Arrangement.spacedBy(${n.spacing}.dp), horizontalAlignment = Alignment.Start) { $childBody }';
+    switch(n.kind){
+      case 'row': return 'Row(modifier = Modifier.fillMaxWidth().padding(${n.padding}.dp), horizontalArrangement = Arrangement.spacedBy(${n.spacing}.dp), verticalAlignment = Alignment.CenterVertically) { $childBody }';
+      case 'container':
+      case 'card': return 'Card(modifier = Modifier.fillMaxWidth().padding(${n.padding}.dp), shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color($bg).copy(alpha = 0.10f))) { $stack }';
+      case 'listView': return 'Column(modifier = Modifier.fillMaxWidth().padding(${n.padding}.dp), verticalArrangement = Arrangement.spacedBy(${n.spacing}.dp)) { $childBody }';
+      case 'drawer':
+      case 'column':
+      case 'padding': return 'Column(modifier = Modifier.fillMaxWidth().padding(${n.padding}.dp), verticalArrangement = Arrangement.spacedBy(${n.spacing}.dp)) { $childBody }';
+      case 'center': return 'Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { $stack }';
+      case 'expanded': return 'Column(modifier = Modifier.fillMaxHeight().padding(${n.padding}.dp), verticalArrangement = Arrangement.spacedBy(${n.spacing}.dp)) { $childBody }';
+      case 'heading': return 'Text("$t", modifier = Modifier.padding(${n.padding}.dp), style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color($fg)))';
+      case 'text': return 'Text("$t", modifier = Modifier.padding(${n.padding}.dp), style = TextStyle(fontSize = ${n.size}.sp, color = Color($fg)))';
+      case 'button':
+        final destinations=exportPages.where((page)=>page.id==n.actionTargetPageId).toList();
+        final action=destinations.isEmpty?'':'activeScreen = ${destinations.first.id}';
+        return 'Button(onClick = { $action }, modifier = Modifier.padding(${n.padding}.dp)) { Text("$t") }';
+      case 'input': return 'OutlinedTextField(value = "", onValueChange = { }, label = { Text("$t") })';
+      case 'divider': return 'HorizontalDivider(modifier = Modifier.padding(vertical = ${n.spacing}.dp))';
+      case 'spacer': return 'Spacer(modifier = Modifier.height(18.dp))';
+      default: return 'Text("$t", modifier = Modifier.fillMaxWidth().padding(${n.padding}.dp), color = Color($fg))';
+    }
+  }
+  String _swiftCode(){
+    final all=_exportPages();
+    final screenCode=all.map((page){
+      final inputState=_walkNodes(page.nodes).where((n)=>n.kind=='input').map((n)=>'    @State private var input${n.id} = ""').join('\n');
+      final body=page.nodes.map((n){
+        if(const {'column','row','container','card','listView','drawer','padding','center','expanded'}.contains(n.kind)) return '            '+_swiftTreeNode(n,exportPages:all);
+        final t=_swiftEsc(n.text), color=_hex(n.color), bg=_hex(n.background);
+        final font=_swiftEsc(n.fontFamily);
+        String element;
+        switch(n.kind){
+          case 'heading':
+            element='Text("$t").font(.custom("$font", size: ${n.size})).fontWeight(.bold).foregroundColor(Color(hex: "$color"))';
+            break;
+          case 'text':
+            element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color"))';
+            break;
+          case 'button':
+            element=n.actionTargetPageId==null?'Button("$t") {}.buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))':'NavigationLink("$t", destination: VisualScreen${n.actionTargetPageId}()).buttonStyle(.borderedProminent).tint(Color(hex: "$bg")).foregroundColor(Color(hex: "$color")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+            break;
+          case 'image':
+            if(n.text.startsWith('data:image/')){
+              final encoded=n.text.split(',').last;
+              element='if let data = Data(base64Encoded: "$encoded"), let image = visualImage(from: data) { image.resizable().scaledToFill().frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius})) } else { ProgressView() }';
+            }else{
+              element='AsyncImage(url: URL(string: "$t")) { phase in if let image = phase.image { image.resizable().scaledToFill() } else { ProgressView() } }.frame(height: ${n.height==0?160:n.height}).clipped().clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+            }
+            break;
+          case 'input':
+            element='TextField("$t", text: \$input${n.id}).textFieldStyle(.roundedBorder)';
+            break;
+          case 'divider':
+            element='Divider()';
+            break;
+          case 'nav':
+            final labels=n.text.split('|');
+            final links=labels.asMap().entries.map((entry){
+              final target=entry.key<all.length?all[entry.key]:null;
+              return target==null?'Text("${_swiftEsc(entry.value)}")':'NavigationLink("${_swiftEsc(entry.value)}", destination: VisualScreen${target.id}())';
+            }).join(' , ');
+            element='HStack(spacing: 12) { $links }.frame(maxWidth: .infinity).padding(8).background(Color(hex: "#F8FAFC"))';
+            break;
+          case 'icon':
+            element='Image(systemName: "star.fill").font(.system(size: 30)).foregroundColor(Color(hex: "$color"))';
+            break;
+          case 'spacer':
+            element='Color.clear.frame(height: 18)';
+            break;
+          default:
+            element='Text("$t").font(.custom("$font", size: ${n.size})).foregroundColor(Color(hex: "$color")).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: "$bg")).clipShape(RoundedRectangle(cornerRadius: ${n.radius}))';
+        }
+        final alignment=n.alignment=='start'?'.leading':n.alignment=='end'?'.trailing':n.alignment=='center'?'.center':'.leading';
+        final width=n.width>0?'.frame(width: ${n.width}, alignment: $alignment)':n.alignment=='stretch'?'.frame(maxWidth: .infinity, alignment: $alignment)':' .fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: $alignment)';
+        return '            Group { $element }.frame(height: ${n.height>0?n.height:'nil'}).padding(.vertical, ${n.spacing}).padding(.horizontal, ${n.marginHorizontal}).padding(${n.padding})$width';
+      }).join('\n');
+      return '''struct VisualScreen${page.id}: View {
+$inputState
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+$body
+            }
+            .padding()
+            .frame(maxWidth: 768)
+        }
+        .frame(maxWidth: .infinity)
+        .environment(\\.layoutDirection, .rightToLeft)
+        .navigationTitle("${_swiftEsc(page.title)}")
+    }
+}''';
+    }).join('\n\n');
+    return '''import SwiftUI
+import CoreText
+func registerVisualBuilderFont() {
+    #if SWIFT_PACKAGE
+    let bundle = Bundle.module
+    #else
+    let bundle = Bundle.main
+    #endif
+    if let url = bundle.url(forResource: "Cairo", withExtension: "ttf") {
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+    }
+}
+#if os(macOS)
+import AppKit
+private func visualImage(from data: Data) -> Image? {
+    guard let image = NSImage(data: data) else { return nil }
+    return Image(nsImage: image)
+}
+#elseif canImport(UIKit)
+import UIKit
+private func visualImage(from data: Data) -> Image? {
+    guard let image = UIImage(data: data) else { return nil }
+    return Image(uiImage: image)
+}
+#endif
+extension Color {
+    init(hex: String) {
+        let value = UInt64(hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted), radix: 16) ?? 0
+        self.init(.sRGB, red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255, opacity: 1)
+    }
+}
+#if os(macOS)
+@main
+struct VisualApp: App {
+    init() { registerVisualBuilderFont() }
+    var body: some Scene { WindowGroup { NavigationStack { VisualScreen${all.first.id}() } } }
+}
+#endif
+$screenCode
+''';
+  }
+
+  String _composeCode(){
+    final all=_exportPages();
+    final inputs=all.expand((page)=>_walkNodes(page.nodes)).where((n)=>n.kind=='input')
+      .map((n)=>'    var input${n.id} by remember { mutableStateOf("") }').join('\n');
+    final branches=all.map((page){
+      final body=page.nodes.map((n){
+        if(const {'column','row','container','card','listView','drawer','padding','center','expanded'}.contains(n.kind)) return '            '+_composeTreeNode(n,exportPages:all);
+        final text=_kotlinEsc(n.text);
+        final color='0xFF${n.color.toRadixString(16).substring(2).toUpperCase()}';
+        final background='0xFF${n.background.toRadixString(16).substring(2).toUpperCase()}';
+        final width=n.width>0?'.width(${n.width}.dp)':n.alignment=='stretch'?'.fillMaxWidth()':'.wrapContentWidth()';
+        final horizontal=n.alignment=='start'?'Arrangement.Start':n.alignment=='end'?'Arrangement.End':n.alignment=='center'?'Arrangement.Center':'Arrangement.Start';
+        final horizontalMargin=n.marginHorizontal==0?'':'.padding(horizontal = ${n.marginHorizontal}.dp)';
+    final rowModifier='Modifier.fillMaxWidth()${n.height>0?'.height(${n.height}.dp)':''}.padding(vertical = ${n.spacing}.dp)$horizontalMargin';
+        final common='Modifier${width}${n.height>0?'.height(${n.height}.dp)':''}.padding(${n.padding}.dp)';
+        switch(n.kind){
+          case 'heading':
+            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, fontWeight = FontWeight.Bold, color = Color($color), fontFamily = FontFamily(Font(R.font.cairo)))) }';
+          case 'text':
+            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Text("$text", modifier = $common, style = TextStyle(fontSize = ${n.size}.sp, color = Color($color), fontFamily = FontFamily(Font(R.font.cairo)))) }';
+          case 'button':
+            final action=n.actionTargetPageId==null?'':'activeScreen = ${n.actionTargetPageId}';
+            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Button(onClick = { $action }, modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = ButtonDefaults.buttonColors(containerColor = Color($background), contentColor = Color($color))) { Text("$text", fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }';
+          case 'image':
+            final image=n.text.startsWith('data:image/')
+              ? 'Image(bitmap = BitmapFactory.decodeByteArray(Base64.decode("${n.text.split(',').last}", Base64.DEFAULT), 0, Base64.decode("${n.text.split(',').last}", Base64.DEFAULT).size).asImageBitmap(), contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)'
+              : 'AsyncImage(model = "$text", contentDescription = null, modifier = Modifier${width}.height(${n.height==0?160:n.height}.dp).clip(RoundedCornerShape(${n.radius}.dp)), contentScale = ContentScale.Crop)';
+            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { $image }';
+          case 'input':
+            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { OutlinedTextField(value = input${n.id}, onValueChange = { input${n.id} = it }, label = { Text("$text") }, modifier = $common) }';
+          case 'divider':
+            return '            HorizontalDivider(modifier = Modifier.fillMaxWidth()${n.height>0?'.height(${n.height}.dp)':''}.padding(vertical = ${n.spacing}.dp))';
+          case 'nav':
+            final labels=n.text.split('|');
+            final buttons=labels.asMap().entries.map((entry){
+              final page=entry.key<all.length?all[entry.key]:null;
+              final action=page==null?'':'activeScreen = ${page.id}';
+              return 'Button(onClick = { $action }) { Text("${_kotlinEsc(entry.value)}") }';
+            }).join('; ');
+            return '            Row(modifier = $rowModifier, horizontalArrangement = Arrangement.SpaceEvenly) { $buttons }';
+          case 'icon':
+            return '            Text("★", modifier = $common, style = TextStyle(fontSize = 30.sp, color = Color($color)))';
+          case 'spacer':
+            return '            Spacer(modifier = Modifier.height(18.dp).padding(vertical = ${n.spacing}.dp))';
+          default:
+            return '            Row(modifier = $rowModifier, horizontalArrangement = $horizontal) { Card(modifier = $common, shape = RoundedCornerShape(${n.radius}.dp), colors = CardDefaults.cardColors(containerColor = Color($background))) { Text("$text", color = Color($color), fontSize = ${n.size}.sp, fontFamily = FontFamily(Font(R.font.cairo))) } }';
+        }
+      }).join('\n');
+      return '                ${page.id} -> {\n                    Text("${_kotlinEsc(page.title)}", style = MaterialTheme.typography.titleLarge)\n$body\n                }';
+    }).join('\n');
+    return '''package com.example.visualapp
+
+import androidx.compose.foundation.Image
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+
+@Composable
+fun VisualScreen() {
+    var activeScreen by remember { mutableIntStateOf(${all.first.id}) }
+$inputs
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+      Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            when (activeScreen) {
+$branches
+                else -> { Text("الشاشة غير موجودة") }
+            }
+        }
+      }
+    }
+}
+''';
+  }
+  String _generate(){
+    final hasVisualEvents=_walkNodes(_exportPages().expand((page)=>page.nodes)).any((node){
+      return node.events.entries.any((entry){
+        if(entry.key.startsWith('__visualBlocks_')){
+          try{final decoded=jsonDecode(entry.value);return decoded is! List||decoded.isNotEmpty;}catch(_){return true;}
+        }
+        return !entry.key.startsWith('__')&&entry.value.trim().isNotEmpty;
+      });
+    });
+    if(target!=0&&hasVisualEvents){
+      throw ArgumentError('تصدير الأحداث المرئية متاح حالياً لمشاريع Flutter فقط؛ اختر Flutter حتى لا تفقد منطق الأحداث عند التصدير.');
+    }
+    return switch(target){0=>_flutterCode(),1=>_htmlCode(),2=>_reactCode(),3=>_vueCode(),4=>_swiftCode(),_=>_composeCode()};
+  }
+  Map<String,String> _projectFiles({String? generatedSource}){
+    final source=generatedSource??_generate();
+    final generatedDependencies=<String>[
+      if(source.contains("package:url_launcher/"))'  url_launcher: ^6.3.2',
+      if(source.contains("package:file_picker/"))'  file_picker: ^10.3.3',
+      if(source.contains("package:image_picker/"))'  image_picker: ^1.1.2',
+      if(source.contains("package:geolocator/"))'  geolocator: ^13.0.2',
+      if(source.contains("package:flutter_local_notifications/"))'  flutter_local_notifications: ^19.2.1',
+      if(source.contains("package:timezone/"))'  timezone: ^0.10.1',
+      if(source.contains("package:share_plus/"))'  share_plus: ^10.1.4',
+      if(source.contains("package:vibration/"))'  vibration: ^3.1.3',
+      if(source.contains("package:audioplayers/"))'  audioplayers: ^6.1.0',
+      if(source.contains("package:hive_flutter/"))'  hive_flutter: ^1.1.0',
+      if(source.contains("package:firebase_core/"))'  firebase_core: ^3.8.1',
+      if(source.contains("package:firebase_auth/"))'  firebase_auth: ^5.3.4',
+      if(source.contains("package:cloud_firestore/"))'  cloud_firestore: ^5.5.1',
+      if(source.contains('package:sqflite/'))'  sqflite: ^2.4.2',
+      if(source.contains("package:path/path.dart"))'  path: ^1.9.1',
+      if(source.contains('package:crypto/'))'  crypto: ^3.0.6',
+    ].join('\n');
+    final firebaseSetup=source.contains('package:firebase_core/')
+        ?'\nFirebase setup: configure your own Firebase project, add google-services.json and the Google Services Gradle plugin for Android, or GoogleService-Info.plist for iOS. The generated entry point calls Firebase.initializeApp() and reads the native platform configuration.\n'
+        :'';
+    final usesCamera=source.contains('ImageSource.camera');
+    final usesGallery=source.contains('ImageSource.gallery');
+    final cameraSetup=usesCamera
+        ?'\nCamera permission is injected into AndroidManifest.xml when a camera block is used.\n'
+        :'';
+    final androidPermissions=<String>[
+      if(source.contains('package:http/'))'    <uses-permission android:name="android.permission.INTERNET"/>',
+      if(usesCamera)'    <uses-permission android:name="android.permission.CAMERA"/>',
+      if(usesGallery)'    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>',
+      if(source.contains('package:geolocator/'))'    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
+      if(source.contains('package:geolocator/'))'    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>',
+      if(source.contains('package:flutter_local_notifications/'))'    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
+      if(source.contains('package:flutter_local_notifications/')||source.contains('package:vibration/'))'    <uses-permission android:name="android.permission.VIBRATE"/>',
+    ].join('\n');
+    switch(target){
+      case 0:return {
+        'pubspec.yaml': '''name: visual_app
+description: Generated by Bisho IDE Visual Builder
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  flutter_secure_storage: ^9.2.4
+$generatedDependencies
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo.ttf
+  assets:
+    - assets/fonts/Cairo.ttf
+''',
+        'README.md': '''# Flutter visual app
+
+Run `flutter pub get`, then `flutter run`. Main entry: `lib/main.dart`. The Cairo Arabic font is bundled locally in `assets/fonts/`.
+$firebaseSetup$cameraSetup
+''',
+        ...const VisualFlutterProjectLayout().split(
+          source,
+          _exportPages().map((page) => page.id).toList(),
+        ),
+        'lib/visual_app_runtime.dart': VisualAppRuntimeSource.generatedSource,
+        'android/app/src/main/AndroidManifest.xml': '''<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+$androidPermissions
+    <application android:label="visual_app">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:theme="@style/LaunchTheme" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/NormalTheme"/>
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+        <meta-data android:name="flutterEmbedding" android:value="2"/>
+    </application>
+</manifest>
+''',
+      };
+      case 1:return {
+        'README.md':'# HTML visual app\n\nOpen `index.html` in a modern browser. The generated page is responsive, uses right-to-left layout, and loads the bundled Cairo Arabic font from `fonts/`.\n',
+        'index.html':source,
+      };
+      case 2:return {
+        'package.json':jsonEncode({'name':'bisho-visual-app','private':true,'version':'1.0.0','type':'module','scripts':{'dev':'vite','build':'vite build','preview':'vite preview'},'dependencies':{'react':'^18.3.1','react-dom':'^18.3.1'},'devDependencies':{'vite':'^5.4.0'}}),
+        'index.html':'''<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bisho Visual App</title><style>@font-face{font-family:Cairo;src:url('/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}body{font-family:Cairo,system-ui}</style></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
+''',
+        'src/main.jsx':'''import React from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App.jsx";
+createRoot(document.getElementById("root")).render(<React.StrictMode><App /></React.StrictMode>);
+''',
+        'vite.config.js':'import { defineConfig } from "vite";\nexport default defineConfig({});\n',
+        'src/App.jsx':source,
+        'README.md':'# React visual app\n\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`. The Cairo Arabic font is bundled in `public/fonts/`.\n',
+      };
+      case 3:return {
+        'package.json':jsonEncode({'name':'bisho-visual-vue-app','private':true,'version':'1.0.0','type':'module','scripts':{'dev':'vite','build':'vite build','preview':'vite preview'},'dependencies':{'vue':'^3.5.0'},'devDependencies':{'vite':'^6.0.0','@vitejs/plugin-vue':'^5.2.0'}}),
+        'index.html':'''<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bisho Vue App</title></head><body><div id="app"></div><script type="module" src="/src/main.js"></script></body></html>
+''',
+        'src/main.js':'import { createApp } from "vue";\nimport App from "./App.vue";\ncreateApp(App).mount("#app");\n',
+        'vite.config.js':'import { defineConfig } from "vite";\nimport vue from "@vitejs/plugin-vue";\nexport default defineConfig({ plugins: [vue()] });\n',
+        'src/App.vue':source,
+        'README.md':'# Vue 3 visual app\n\nInstall Node.js 20 or newer, then run `npm install` and `npm run dev`. Use `npm run build` to create the production site in `dist/`. The Cairo Arabic font is bundled in `public/fonts/`.\n',
+      };
+      case 4:return {
+        'Package.swift':'''// swift-tools-version: 5.9
+import PackageDescription
+let package = Package(name: "VisualApp", platforms: [.macOS(.v13)], products: [.executable(name: "VisualApp", targets: ["VisualApp"])], targets: [.executableTarget(name: "VisualApp", path: "Sources/VisualApp", resources: [.process("Resources")])])
+''',
+        'README.md':'''# SwiftUI visual app
+
+Open `Package.swift` on macOS to run the generated SwiftUI app. Cairo is bundled in `Sources/VisualApp/Resources/Cairo.ttf` and registered at launch. For iOS, add `VisualScreen.swift` and the `Resources/Cairo.ttf` font to your Xcode App target, then call `registerVisualBuilderFont()` from the app initializer and use the first generated VisualScreen<ID> view as the root view.
+''',
+        'Sources/VisualApp/VisualScreen.swift':source,
+      };
+      default:return {
+        'settings.gradle.kts':'''pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+rootProject.name = "BishoVisualApp"
+include(":app")
+''',
+        'build.gradle.kts':'''plugins {
+    id("com.android.application") version "8.7.3" apply false
+    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+}
+''',
+        'gradle.properties':'''android.useAndroidX=true
+kotlin.code.style=official
+org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+''',
+        'app/build.gradle.kts':'''plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+android {
+    namespace = "com.example.visualapp"
+    compileSdk = 35
+    defaultConfig { applicationId = "com.example.visualapp"; minSdk = 23; targetSdk = 35; versionCode = 1; versionName = "1.0" }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true }
+}
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    implementation("androidx.activity:activity-compose:1.10.0")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+}
+''',
+        'app/src/main/AndroidManifest.xml':'''<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Bisho Visual App">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+    </application>
+</manifest>
+''',
+        'README.md':'# Jetpack Compose visual app\n\nOpen this folder in Android Studio and allow Gradle sync to finish. Run the `app` configuration on an Android device or emulator. Build a debug APK with `./gradlew assembleDebug`. Cairo is bundled as `app/src/main/res/font/cairo.ttf`.\n',
+        'app/src/main/java/com/example/visualapp/MainActivity.kt':'''package com.example.visualapp
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { MaterialTheme { VisualScreen() } }
+    }
+}
+''',
+        'app/src/main/java/com/example/visualapp/VisualScreen.kt':source,
+      };
+    }
+  }
+  List<String> _designIssues() {
+    _syncActivePage();
+    final issues=<String>[];
+    final pageIds=pages.map((page)=>page.id).toList();
+    if(pageIds.toSet().length!=pageIds.length) {
+      issues.add('توجد معرفات مكررة للشاشات؛ أعد إنشاء الشاشات المتأثرة.');
+    }
+    final names=<String>{};
+    for(final page in pages) {
+      final title=page.title.trim();
+      if(title.isEmpty) {
+        issues.add('هناك شاشة بلا اسم.');
+      } else if(!names.add(title.toLowerCase())) {
+        issues.add('اسم الشاشة "${title}" مكرر؛ استخدم أسماء مختلفة لتسهيل التنقل.');
+      }
+      if(page.nodes.isEmpty) {
+        issues.add('الشاشة "${title}" فارغة؛ أضف إليها عناصر قبل التصدير.');
+      }
+    }
+    if(pages.any((page)=>page.accessLevel!='public')&&!pages.any((page)=>page.accessLevel=='public')){
+      issues.add('أضف شاشة عامة واحدة على الأقل لتكون وجهة آمنة عند رفض الوصول.');
+    }
+    for(final page in pages){
+      if(page.accessLevel=='role'&&page.requiredRole.trim().isEmpty){
+        issues.add('الشاشة "${page.title}" تتطلب دوراً محدداً لكن قيمة Role فارغة.');
+      }
+      if(page.redirectScreenId==page.id){
+        issues.add('شاشة إعادة التوجيه للشاشة "${page.title}" لا يمكن أن تشير إلى نفسها.');
+      }
+      if(page.redirectScreenId!=null&&!pageIds.contains(page.redirectScreenId)){
+        issues.add('شاشة إعادة التوجيه للشاشة "${page.title}" غير موجودة.');
+      }
+    }
+    final validPageIds=pageIds.toSet();
+    if(target!=0){
+      final hasFlutterOnlyBindings=variables.isNotEmpty||pages.any((page)=>_walkNodes(page.nodes).any((node)=>
+        node.textVariable!=null||
+        node.visibilityVariable!=null||
+        node.sharedTextKey!=null||
+        node.sharedVisibilityKey!=null||
+        node.sharedValueKey!=null||
+        node.events.keys.any((key)=>key.startsWith('__visualBlocks_'))||
+        node.events.keys.any((key)=>key=='onPressed'||key=='onChanged'||key=='onInit'||key=='onDispose'),
+      ));
+      if(hasFlutterOnlyBindings){
+        issues.add('لا يمكن تصدير هذا التصميم إلى ${language} بأمان بعد: متغيرات الحالة وربط النص/الظهور وكتل الأحداث ما زالت مرتبطة بمولد Flutter فقط. اختر Flutter أو أزل هذه الروابط قبل التصدير حتى لا تُفقد الوظائف بصمت.');
+      }
+    }
+    final variableByName=<String,_VisualVariable>{};
+    for(final variable in variables){
+      if(!_validVariableName(variable.name)){
+        issues.add('اسم المتغير "${variable.name}" غير صالح في Dart.');
+      }
+      if(variableByName.containsKey(variable.name)){
+        issues.add('اسم المتغير "${variable.name}" مكرر.');
+      }else{
+        variableByName[variable.name]=variable;
+      }
+      if(!const {'String','int','bool'}.contains(variable.type)){
+        issues.add('نوع المتغير "${variable.name}" غير مدعوم.');
+      }else if(variable.type=='int'&&int.tryParse(variable.value)==null){
+        issues.add('قيمة المتغير "${variable.name}" لا تطابق int.');
+      }else if(variable.type=='bool'&&!const ['true','false'].contains(variable.value.toLowerCase())){
+        issues.add('قيمة المتغير "${variable.name}" لا تطابق bool.');
+      }
+    }
+    final nodeIds=<int>{};
+    for(final page in pages) {
+      for(final node in _walkNodes(page.nodes)) {
+        if(!nodeIds.add(node.id)) {
+          issues.add('يوجد عنصر بمعرف مكرر داخل الشاشة "${page.title}".');
+        }
+      }
+    }
+    for(final page in pages) {
+      for(final node in _walkNodes(page.nodes)) {
+        if(!const {'heading','text','button','card','input','image','icon','nav','divider','spacer','column','row','container','listView','expanded','padding','center'}.contains(node.kind)) {
+          issues.add('العنصر "${node.text}" يستخدم نوعاً غير مدعوم.');
+        }
+        if(const {'heading','text','button','card','input'}.contains(node.kind)&&node.text.trim().isEmpty) {
+          issues.add('يوجد عنصر بلا محتوى في "${page.title}".');
+        }
+        if(node.kind=='image'&&node.text.trim().isEmpty) {
+          issues.add('توجد صورة بلا رابط أو بيانات في "${page.title}".');
+        }
+        if(node.actionTargetPageId!=null&&!validPageIds.contains(node.actionTargetPageId)) {
+          issues.add('يوجد زر في "${page.title}" يشير إلى شاشة غير موجودة.');
+        }
+        if(node.textVariable!=null){
+          final binding=variableByName[node.textVariable];
+          if(binding==null){
+            issues.add('العنصر "${node.text}" مرتبط بمتغير نصي غير موجود: ${node.textVariable}.');
+          }else if(binding.type!='String'){
+            issues.add('العنصر "${node.text}" يحتاج متغير String وليس ${binding.type}.');
+          }
+        }
+        if(node.visibilityVariable!=null){
+          final binding=variableByName[node.visibilityVariable];
+          if(binding==null){
+            issues.add('العنصر "${node.text}" مرتبط بمتغير ظهور غير موجود: ${node.visibilityVariable}.');
+          }else if(binding.type!='bool'){
+            issues.add('متغير إظهار العنصر "${node.text}" يجب أن يكون bool.');
+          }
+        }
+        if(node.assetImage!=null&&node.assetImage!.startsWith('data:image/')){
+          try{
+            final encoded=node.assetImage!.split(',').last;
+            if(encoded.isEmpty||base64Decode(encoded).isEmpty){
+              issues.add('بيانات الصورة المرتبطة بالعنصر "${node.text}" فارغة.');
+            }
+          }catch(_){
+            issues.add('بيانات الصورة المرتبطة بالعنصر "${node.text}" تالفة.');
+          }
+        }
+        final dimensions=<double>[node.size,node.padding,node.spacing,node.radius,node.width,node.height];
+        if(dimensions.any((value)=>!value.isFinite||value<0)) {
+          issues.add('توجد قيمة حجم أو مسافة غير صالحة في "${page.title}".');
+        }
+        final eventNames=<String>{
+          ...node.events.keys.where((key)=>!key.startsWith('__visualBlocks_')),
+          ...node.events.keys
+              .where((key)=>key.startsWith('__visualBlocks_'))
+              .map((key)=>key.substring('__visualBlocks_'.length)),
+        };
+        for(final eventName in eventNames){
+          final eventBlocks=_visualBlocks(node,eventName);
+          final compiled=_compileVisualBlockTree(
+            eventBlocks,
+            validScreenIds:validPageIds,
+            validNodeIds:nodeIds,
+            validVariableNames:variables.map((item)=>item.name).toSet(),
+          );
+          for(final diagnostic in compiled.diagnostics){
+            issues.add('حدث $eventName للعنصر "${node.text}" في "${page.title}": $diagnostic');
+          }
+        }
+      }
+    }
+    return issues;
+  }
+
+  Future<void> _showDesignReport() async {
+    final issues=_designIssues();
+    if(!mounted)return;
+    await showDialog<void>(
+      context:_designerPanelContext??context,
+      builder:(dialogContext)=>AlertDialog(
+        title:Row(children:[
+          Icon(issues.isEmpty?Icons.verified_rounded:Icons.rule_rounded,color:issues.isEmpty?Colors.green:Colors.orange),
+          const SizedBox(width:9),
+          Expanded(child:Text(issues.isEmpty?'فحص التصميم: سليم':'فحص التصميم: ${issues.length} ملاحظات')),
+        ]),
+        content:SizedBox(
+          width:420,
+          child:issues.isEmpty
+            ?const Text('لم نعثر على مشكلات بنيوية. يمكنك متابعة توليد المشروع. تذكّر مراجعة الصور والنصوص داخل المعاينة.')
+            :SingleChildScrollView(child:Column(
+              mainAxisSize:MainAxisSize.min,
+              crossAxisAlignment:CrossAxisAlignment.start,
+              children:issues.map((issue)=>Padding(
+                padding:const EdgeInsets.only(bottom:10),
+                child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  const Icon(Icons.warning_amber_rounded,color:Colors.orange,size:18),
+                  const SizedBox(width:8),
+                  Expanded(child:Text(issue,style:const TextStyle(fontSize:13))),
+                ]),
+              )).toList(),
+            )),
+        ),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
+      ),
+    );
+  }
+
+  String get _exportedFontPath=>switch(target){
+    0=>'assets/fonts/Cairo.ttf',
+    1=>'fonts/Cairo.ttf',
+    2||3=>'public/fonts/Cairo.ttf',
+    4=>'Sources/VisualApp/Resources/Cairo.ttf',
+    _=>'app/src/main/res/font/cairo.ttf',
+  };
+
+  List<({String title,bool passed,String detail})> _releasePreflightChecks(){
+    _syncActivePage();
+    final out=<({String title,bool passed,String detail})>[];
+    final ids=pages.map((p)=>p.id).toSet();
+    final start=pages.isNotEmpty&&pages.first.nodes.isNotEmpty&&ids.contains(activePageId);
+    out.add((title:'Initial Route',passed:start,detail:start?'شاشة البداية موجودة.':'أضف شاشة بداية غير فارغة.'));
+    final graph=<int,Set<int>>{for(final p in pages)p.id:<int>{}};
+    for(final p in pages){if(p.redirectScreenId!=null&&ids.contains(p.redirectScreenId))graph[p.id]!.add(p.redirectScreenId!);for(final n in _walkNodes(p.nodes)){if(n.actionTargetPageId!=null&&ids.contains(n.actionTargetPageId))graph[p.id]!.add(n.actionTargetPageId!);for(final raw in n.events.values){for(final m in RegExp(r'["\x27]?screenId["\x27]?\s*:\s*["\x27]?(\d+)').allMatches(raw)){final target=int.tryParse(m.group(1)??'');if(target!=null&&ids.contains(target))graph[p.id]!.add(target);}}}}
+    final reached=<int>{};if(pages.isNotEmpty){final q=<int>[pages.first.id];while(q.isNotEmpty){final id=q.removeAt(0);if(reached.add(id))q.addAll(graph[id]??const <int>{});}}
+    final isolated=ids.difference(reached);
+    out.add((title:'روابط التنقل والشاشات',passed:isolated.isEmpty,detail:isolated.isEmpty?'كل الشاشات متصلة.':'شاشات غير قابلة للوصول: '+isolated.join(', ')));
+    final db=_databaseSchema.validate();out.add((title:'مخطط SQLite',passed:db.isEmpty,detail:db.isEmpty?'الجداول والأعمدة والعلاقات سليمة.':db.take(3).join(' | ')));
+    final api=<String>[];for(final e in _apiEndpoints){try{e.validate();}catch(x){api.add(e.name+': '+x.toString());}}
+    out.add((title:'طلبات REST API',passed:api.isEmpty,detail:api.isEmpty?'كل نقاط API صالحة.':api.take(3).join(' | ')));
+    final design=_designIssues();out.add((title:'سلامة التصميم وAST',passed:design.isEmpty,detail:design.isEmpty?'لا توجد مراجع مكسورة.':design.take(3).join(' | ')));
+    var packagesOk=false,permissionsOk=false;try{final generated=_projectFiles(),pub=generated['pubspec.yaml']??'',manifest=generated['android/app/src/main/AndroidManifest.xml']??'',code=_flutterCode();final required=<String>[if(code.contains('package:http/'))'http:',if(code.contains('package:sqflite/'))'sqflite:',if(code.contains('package:path/path.dart'))'path:',if(code.contains('package:url_launcher/'))'url_launcher:',if(code.contains('package:file_picker/'))'file_picker:',if(code.contains('package:image_picker/'))'image_picker:',if(code.contains('package:geolocator/'))'geolocator:',if(code.contains('package:firebase_core/'))'firebase_core:'];packagesOk=required.every(pub.contains);permissionsOk=(!code.contains('ImageSource.camera')||manifest.contains('android.permission.CAMERA'))&&(!code.contains('ImageSource.gallery')||manifest.contains('android.permission.READ_MEDIA_IMAGES'))&&(!code.contains('package:geolocator/')||manifest.contains('android.permission.ACCESS_FINE_LOCATION'))&&(!code.contains('package:http/')||manifest.contains('android.permission.INTERNET'));}catch(_){}
+    out.add((title:'حقن الحزم والأذونات',passed:packagesOk&&permissionsOk,detail:packagesOk&&permissionsOk?'الاعتمادات والأذونات موجودة.':'اعتماد أو إذن مطلوب غير موجود.'));
+    return out;
+  }
+  Future<void> _showReleaseBuildPanel()async{
+    await showDialog<void>(context:_designerPanelContext??context,useRootNavigator:false,builder:(dialogContext)=>VisualReleaseBuildPanel(
+      initial:_releaseConfig,preflightChecks:_releasePreflightChecks(),
+      onSave:(c){setState(()=>_releaseConfig=c);Navigator.of(dialogContext,rootNavigator:false).pop();ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حُفظت إعدادات الإصدار؛ لم يبدأ البناء.')));},
+    ));
+  }
+  void _applyReleaseConfiguration(Map<String,String> files,Map<String,Uint8List> binaries,VisualReleaseBuildConfig c){
+    final version=c.versionName+'+'+c.versionCode.toString();
+    final pub=files['pubspec.yaml'];if(pub!=null)files['pubspec.yaml']=pub.replaceFirst(RegExp(r'^version:\s*.*$',multiLine:true),'version: '+version);
+    final mp='android/app/src/main/AndroidManifest.xml';var manifest=files[mp]??'';
+    final label=c.appName.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    manifest=manifest.replaceFirst(RegExp(r'android:label="[^"]*"'),'android:label="'+label+'"');
+    if(c.iconBytes!=null){if(manifest.contains('android:icon=')){manifest=manifest.replaceFirst(RegExp(r'android:icon="[^"]*"'),'android:icon="@drawable/bisho_launcher"');}else{manifest=manifest.replaceFirst('<application','<application android:icon="@drawable/bisho_launcher"');}binaries['android/app/src/main/res/drawable/bisho_launcher.png']=c.iconBytes!;}
+    files[mp]=manifest;
+    files['android/settings.gradle']='pluginManagement {\n def flutterSdkPath = { def p = new Properties(); file("local.properties").withInputStream { p.load(it) }; p.getProperty("flutter.sdk") }()\n includeBuild("\${flutterSdkPath}/packages/flutter_tools/gradle")\n repositories { google(); mavenCentral(); gradlePluginPortal() }\n}\nplugins { id "dev.flutter.flutter-plugin-loader" version "1.0.0"; id "com.android.application" version "8.11.1" apply false; id "org.jetbrains.kotlin.android" version "2.2.20" apply false }\ninclude ":app"\n';
+    files['android/build.gradle']='allprojects { repositories { google(); mavenCentral() } }\nrootProject.buildDir = "../build"\nsubprojects { project.buildDir = "\${rootProject.buildDir}/\${project.name}" }\nsubprojects { project.evaluationDependsOn(":app") }\ntasks.register("clean", Delete) { delete rootProject.buildDir }\n';
+    files['android/gradle.properties']='org.gradle.jvmargs=-Xmx4096M -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.enableJetifier=false\n';
+    files['android/gradle/wrapper/gradle-wrapper.properties']='distributionBase=GRADLE_USER_HOME\\ndistributionPath=wrapper/dists\\nzipStoreBase=GRADLE_USER_HOME\\nzipStorePath=wrapper/dists\\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.13-all.zip\\n';
+    files['android/app/src/main/res/values/styles.xml']='<resources><style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar"><item name="android:windowBackground">?android:colorBackground</item></style><style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar"><item name="android:windowBackground">?android:colorBackground</item></style></resources>\\n';
+    files['android/app/src/main/res/values-night/styles.xml']='<resources><style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar"><item name="android:windowBackground">?android:colorBackground</item></style><style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar"><item name="android:windowBackground">?android:colorBackground</item></style></resources>\\n';
+    files['android/app/build.gradle']='plugins { id "com.android.application"; id "kotlin-android"; id "dev.flutter.flutter-gradle-plugin" }\n'+
+      'def keyProps = new Properties()\ndef keyPropsFile = rootProject.file("key.properties")\nif (keyPropsFile.exists()) { keyPropsFile.withInputStream { keyProps.load(it) } }\n'+
+      'android { namespace = "'+c.applicationId+'"; compileSdk = 36; defaultConfig { applicationId = "'+c.applicationId+'"; minSdk = 24; targetSdk = 35; versionCode = '+c.versionCode.toString()+'; versionName = "'+c.versionName+'" }; '+
+      'compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" }; '+
+      'signingConfigs { release { if (keyPropsFile.exists()) { storeFile = rootProject.file(keyProps["storeFile"]); storePassword = keyProps["storePassword"]; keyAlias = keyProps["keyAlias"]; keyPassword = keyProps["keyPassword"] } } }; '+
+      'buildTypes { debug { }; release { if (!keyPropsFile.exists()) throw new GradleException("Release signing requires android/key.properties"); signingConfig = signingConfigs.release; minifyEnabled false } } }\nflutter { source = "../.." }\n';
+    final pkg=c.applicationId.split('.').join('/');
+    files['android/app/src/main/kotlin/'+pkg+'/MainActivity.kt']='package '+c.applicationId+'\nimport io.flutter.embedding.android.FlutterActivity\nclass MainActivity : FlutterActivity()\n';
+    files['android/key.properties.example']='storeFile=app/release-key.jks\nstorePassword=YOUR_STORE_PASSWORD\nkeyAlias=YOUR_KEY_ALIAS\nkeyPassword=YOUR_KEY_PASSWORD\n';
+    if(c.useReleaseSigning){files['android/key.properties']='storeFile=app/release-key.jks\\nstorePassword='+c.storePassword+'\\nkeyAlias='+c.keyAlias+'\\nkeyPassword='+c.keyPassword+'\\n';}
+    files['android/.gitignore']='/key.properties\n/app/release-key.jks\n';
+    files['.bisho/release-config.json']=jsonEncode({'schemaVersion':1,'appName':c.appName,'applicationId':c.applicationId,'versionName':c.versionName,'versionCode':c.versionCode,'buildTarget':c.target.name,'releaseSigning':c.useReleaseSigning,'keyAlias':c.keyAlias,'keystoreFile':'android/app/release-key.jks','secretsStoredOutsideProject':true,'secretsStoredInGitIgnoredKeyProperties':c.useReleaseSigning});
+    files['README.md']=(files['README.md']??'')+'\n\nBuild commands: flutter build apk --debug; flutter build apk --release; flutter build appbundle --release. Release signing reads android/key.properties (copy key.properties.example). Keep key.properties and the keystore private; passwords are not embedded in source files.\n';
+  }
+
+  Future<void> _export({ValueChanged<VisualBuilderExport>? onComplete}) async {
+    const cairoOflLicense="Copyright 2009 The Cairo Project Authors (https://github.com/Gue3bara/Cairo)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded, \nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n";
+    Future<T> loadAssetSafely<T>(Future<T> asset,T fallback,String name) async {
+      try {
+        return await asset.timeout(const Duration(seconds:2));
+      } catch(error) {
+        debugPrint('Visual Builder optional asset "$name" unavailable: $error');
+        return fallback;
+      }
+    }
+    try {
+    // Design validation is deliberately synchronous and non-modal: an invalid
+    // screen must never be exported, and callers must not be blocked by a dialog.
+    final designIssues=_designIssues();
+    if(designIssues.isNotEmpty){
+      if(mounted){
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content:Text(designIssues.first)),
+        );
+      }
+      return;
+    }
+
+    // exportOnInit is a source-generation callback contract, not a release
+    // packaging operation. Generate the project synchronously in the first
+    // post-frame callback and do not wait for font/Gradle binary assets here.
+    // Those optional packaging assets are loaded only by an explicit export,
+    // run, or build action below.
+    if(widget.exportOnInit){
+      final generatedSource=_generate();
+      final files=Map<String,String>.from(_projectFiles(generatedSource:generatedSource));
+      final config=_releaseConfig??VisualReleaseBuildConfig(
+        appName:screenTitle,
+        applicationId:'com.bisho.mystore',
+        versionName:'1.0.0',
+        versionCode:1,
+        target:VisualBuildTarget.debugApk,
+        useReleaseSigning:false,
+      );
+      // exportOnInit must return a complete target-specific package: callers
+      // receive this snapshot immediately and cannot wait for a later mutation
+      // of its binary asset map. Load the font with the same bounded fallback
+      // used by explicit exports, and use the path required by the selected
+      // platform rather than always labelling it as a Flutter asset.
+      final fontData=await loadAssetSafely<ByteData>(
+        rootBundle.load('assets/fonts/Cairo.ttf'),
+        ByteData(0),
+        'assets/fonts/Cairo.ttf',
+      );
+      final binaryFiles=<String,Uint8List>{
+        _exportedFontPath:Uint8List.fromList(
+          fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes),
+        ),
+        'LICENSES/Cairo-OFL.txt':Uint8List.fromList(utf8.encode(cairoOflLicense)),
+      };
+      final result=VisualBuilderExport(
+        fileName:fileName,
+        language:language,
+        source:target==0?generatedSource:files[fileName]??generatedSource,
+        files:files,
+        binaryFiles:binaryFiles,
+        buildTarget:config.target.name,
+      );
+      final callback=onComplete??widget.onExport;
+      if(callback!=null){callback(result);return;}
+      if(mounted)Navigator.of(context).pop(result);
+      return;
+    }
+
+    // Explicit export/build requests still package all required assets in
+    // parallel; this work is intentionally excluded from exportOnInit.
+    // Optional packaging assets load in parallel with a short timeout and
+    // deterministic fallbacks. Missing test-bundle assets must never block
+    // source export or prevent its callback/route result from being delivered.
+    final loadedAssets=await Future.wait<Object>([
+      loadAssetSafely<ByteData>(rootBundle.load('assets/fonts/Cairo.ttf'),ByteData(0),'assets/fonts/Cairo.ttf'),
+      loadAssetSafely<ByteData>(rootBundle.load('assets/fonts/OFL.txt'),ByteData(0),'assets/fonts/OFL.txt'),
+      loadAssetSafely<ByteData>(rootBundle.load('assets/templates/android/gradle/wrapper/gradle-wrapper.jar'),ByteData(0),'gradle-wrapper.jar'),
+      loadAssetSafely<String>(rootBundle.loadString('assets/templates/android/gradlew'),'','gradlew'),
+      loadAssetSafely<String>(rootBundle.loadString('assets/templates/android/gradlew.bat'),'','gradlew.bat'),
+    ]);
+    final fontData=loadedAssets[0] as ByteData;
+    final licenseData=loadedAssets[1] as ByteData;
+    final wrapperJar=loadedAssets[2] as ByteData;
+    final gradlew=loadedAssets[3] as String;
+    final gradlewBat=loadedAssets[4] as String;
+    final fontBytes=Uint8List.fromList(fontData.buffer.asUint8List(fontData.offsetInBytes,fontData.lengthInBytes));
+    final loadedLicenseBytes=Uint8List.fromList(licenseData.buffer.asUint8List(licenseData.offsetInBytes,licenseData.lengthInBytes));
+    final licenseBytes=loadedLicenseBytes.isNotEmpty?loadedLicenseBytes:Uint8List.fromList(utf8.encode(cairoOflLicense));
+    // Generate the selected screen source once. Project layout generation and
+    // the export result must share the same immutable snapshot; regenerating
+    // the full AST/Dart source twice made multi-screen export tests needlessly
+    // expensive and could amplify slow generator paths.
+    final generatedSource=_generate();
+    final files=Map<String,String>.from(_projectFiles(generatedSource:generatedSource));
+    final binaryFiles=<String,Uint8List>{
+      _exportedFontPath:fontBytes,
+      'LICENSES/Cairo-OFL.txt':licenseBytes,
+    };
+    // Exporting source is independent from release readiness. The release
+    // preflight belongs to the explicit Build action; running it here caused
+    // ordinary exports (including programmatic/E2E exports) to open a modal
+    // instead of returning the generated project.
+    final config=_releaseConfig??VisualReleaseBuildConfig(appName:screenTitle,applicationId:'com.bisho.mystore',versionName:'1.0.0',versionCode:1,target:VisualBuildTarget.debugApk,useReleaseSigning:false);
+    // Apply release metadata only after the user has explicitly saved a
+    // release configuration. A plain Flutter export must remain usable with
+    // the default project settings and must not force signing/preflight.
+    if(target==0&&_releaseConfig!=null){_applyReleaseConfiguration(files,binaryFiles,config);}
+    binaryFiles['android/gradle/wrapper/gradle-wrapper.jar']=Uint8List.fromList(wrapperJar.buffer.asUint8List(wrapperJar.offsetInBytes,wrapperJar.lengthInBytes));
+    files['android/gradlew']=gradlew;
+    files['android/gradlew.bat']=gradlewBat;
+    final result=VisualBuilderExport(
+      fileName:fileName,
+      language:language,
+      source:target==0?generatedSource:files[fileName]??generatedSource,
+      files:files,
+      binaryFiles:binaryFiles,
+      buildTarget:config.target.name,
+    );
+    final callback=config.target==VisualBuildTarget.flutterProject?widget.onExport:(onComplete??widget.onExport);
+    if(callback!=null){callback(result);return;}
+    if(mounted)Navigator.of(context).pop(result);
+    } catch(error,stackTrace) {
+      debugPrint('Visual Builder export failed: $error');
+      debugPrintStack(stackTrace:stackTrace, label:'Visual Builder export stack trace');
+      if(mounted){
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر توليد المشروع: ${error.toString().replaceFirst('ArgumentError: ','')}')));
+        // Never leave a route-based export waiting forever after a generation
+        // failure. Callback-based callers receive the diagnostic in the log.
+        if((onComplete??widget.onExport)==null){
+          Navigator.of(context).pop();
+        }
+      }
+    }
+  }
+
+  Future<void> _showGeneratedCode() async {
+    try {
+      _syncActivePage();
+      // Code Preview must use the complete Flutter project generator so
+      // async input callbacks, lifecycle runners and variable state are
+      // identical to the source that is exported and built.
+      final source=target==0?_flutterCode():_generate();
+      await showDialog<void>(
+        context:_designerPanelContext??context,
+        useRootNavigator:false,
+        builder:(dialogContext)=>Directionality(
+          textDirection:TextDirection.ltr,
+          child:AlertDialog(
+            backgroundColor:panel,
+            title:const Text('الكود الناتج',style:TextStyle(color:Colors.white)),
+            content:SizedBox(
+              width:double.maxFinite,
+              height:MediaQuery.sizeOf(context).height*.62,
+              child:SelectableText(source,style:const TextStyle(color:Color(0xFFE2E8F0),fontFamily:'monospace',fontSize:11)),
+            ),
+            actions:[
+              TextButton(onPressed:()=>Clipboard.setData(ClipboardData(text:source)),child:const Text('نسخ الكود')),
+              TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق')),
+            ],
+          ),
+        ),
+      );
+    } catch(error) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر عرض الكود: $error')));
+    }
+  }
+
+
+  bool _validVariableName(String value)=>VisualExportPreflight.isValidDartIdentifier(value);
+  Future<void> _createVariable({VoidCallback? onChanged}) async {
+    final name=await _requestText(title:'متغير جديد',initialValue:'userName',label:'اسم المتغير',confirmLabel:'التالي');
+    if(!mounted||name==null||!_validVariableName(name)||variables.any((item)=>item.name==name)){
+      if(mounted&&name!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اسم المتغير غير صالح أو مستخدم بالفعل.')));
+      return;
+    }
+    final type=await showDialog<String>(context:_designerPanelContext??context,useRootNavigator:false,animationStyle:AnimationStyle.noAnimation,builder:(ctx)=>SimpleDialog(title:const Text('نوع المتغير'),children:[for(final value in const ['String','int','bool'])SimpleDialogOption(onPressed:()=>Navigator.of(ctx,rootNavigator:false).pop(value),child:Text(value))]));
+    if(!mounted||type==null)return;
+    final initial=type=='String'?'أحمد':type=='int'?'0':'false';
+    final value=await _requestText(title:'القيمة الابتدائية',initialValue:initial,label:type,confirmLabel:'إنشاء');
+    if(!mounted||value==null)return;
+    if((type=='int'&&int.tryParse(value)==null)||(type=='bool'&&!const ['true','false'].contains(value.toLowerCase()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('القيمة لا تطابق نوع المتغير.')));return;}
+    // Keep a distinct final confirmation after validating the initial value.
+    // This makes the create operation explicit and prevents a valid value entry
+    // from committing a variable before the user confirms the summary.
+    final confirmed=await showDialog<bool>(
+      context:_designerPanelContext??context,
+      useRootNavigator:false,
+      animationStyle:AnimationStyle.noAnimation,
+      builder:(dialogContext)=>AlertDialog(
+        title:const Text('تأكيد إنشاء المتغير'),
+        content:Column(
+          mainAxisSize:MainAxisSize.min,
+          crossAxisAlignment:CrossAxisAlignment.start,
+          children:[
+            Text(name,style:const TextStyle(fontWeight:FontWeight.w800)),
+            const SizedBox(height:6),
+            Text('$type = $value'),
+            const SizedBox(height:8),
+            const Text('هل تريد إنشاء هذا المتغير؟'),
+          ],
+        ),
+        actions:[
+          TextButton(
+            onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(false),
+            child:const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(true),
+            child:const Text('إنشاء'),
+          ),
+        ],
+      ),
+    );
+    if(!mounted||confirmed!=true)return;
+    _snapshot();
+    setState(()=>variables.add(_VisualVariable(name,type,value)));
+    onChanged?.call();
+  }
+  Future<void> _editVariable(_VisualVariable variable) async {
+    final name=await _requestText(title:'تعديل المتغير',initialValue:variable.name,label:'اسم المتغير',confirmLabel:'التالي');
+    if(!mounted||name==null||!_validVariableName(name)||variables.any((item)=>!identical(item,variable)&&item.name==name))return;    final value=await _requestText(title:'قيمة المتغير',initialValue:variable.value,label:variable.type,confirmLabel:'حفظ');
+    if(!mounted||value==null)return;
+    if((variable.type=='int'&&int.tryParse(value)==null)||(variable.type=='bool'&&!const ['true','false'].contains(value.toLowerCase())))return;    final previousName=variable.name;
+    _snapshot();
+    _syncActivePage();    for(final node in _walkNodes(pages.expand((page)=>page.nodes))){
+      if(node.textVariable==previousName)node.textVariable=name;
+      if(node.visibilityVariable==previousName)node.visibilityVariable=name;
+      for(final key in node.events.keys.where((key)=>key.startsWith('__visualBlocks_')).toList()){
+        try{final blocks=(jsonDecode(node.events[key]!) as List).whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();for(final block in blocks){final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});if(inputs['name']==previousName){inputs['name']=name;block['inputs']=inputs;}}node.events[key]=jsonEncode(blocks);}catch(_){}
+      }
+    }
+    setState((){variable.name=name;variable.value=value;_syncActivePage();});
+  }
+  void _cleanVariableBindingsInNodes(Iterable<_Node> source,String name){
+    for(final node in _walkNodes(source)){
+      if(node.textVariable==name)node.textVariable=null;
+      if(node.visibilityVariable==name)node.visibilityVariable=null;
+      for(final key in node.events.keys.where((key)=>key.startsWith('__visualBlocks_')).toList()){
+        try{
+          node.events[key]=VisualBuilderVariableCleanup.cleanEventJson(node.events[key]!,name);
+        }catch(_){          // Discard only the malformed event payload; keep the rest of the node.
+          node.events.remove(key);
+        }
+      }
+    }
+  }
+  void _deleteVariable(_VisualVariable variable){    final name=variable.name;
+    _snapshot();
+    setState((){
+      variables.remove(variable);
+      // Pages hold snapshots while "nodes" is the live active-page model.
+      // Clean both before syncing, otherwise the final sync could restore stale
+      // references from the active page and reintroduce the deleted variable.
+      for(final page in pages){
+        _cleanVariableBindingsInNodes(page.nodes,name);
+      }
+      _cleanVariableBindingsInNodes(nodes,name);
+      _syncActivePage();
+    });
+  }
+  Future<void> _appendVariableAction(_VisualVariable variable) async {
+    final node=selected;
+    if(node==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أولاً لربط الحدث به.')));return;}
+    final fallback=variable.type=='int'?'${variable.name} + 1':variable.type=='bool'?'!${variable.name}' : "'${variable.value}'";
+    final expression=await _requestText(title:'تعديل المتغير من الحدث',initialValue:fallback,label:'تعبير Dart',confirmLabel:'إضافة');
+    if(!mounted||expression==null||expression.trim().isEmpty)return;
+    _commitVisualBlock(pageId:activePageId,nodeId:node.id,eventName:_activeEventName,block:{'id':'variable-${node.id}-${DateTime.now().microsecondsSinceEpoch}','type':'setVariable','inputs':{'name':variable.name,'expression':expression.trim(),'state':true}});
+  }
+  Future<void> _showVariablesManager() async {
+    if(_variablesDialogOpen)return;
+    _variablesDialogOpen=true;
+    try{
+      await showDialog<void>(
+        context:_designerPanelContext??context,
+        useRootNavigator:false,
+        animationStyle:AnimationStyle.noAnimation,
+        builder:(dialogContext)=>StatefulBuilder(
+          builder:(dialogContext,refresh)=>AlertDialog(
+            title:Row(children:[
+              const Expanded(child:Text('المتغيرات والحالة')),
+              IconButton(
+                tooltip:'إغلاق المتغيرات',
+                onPressed:()=>Navigator.of(dialogContext,rootNavigator:false).pop(),
+                icon:const Icon(Icons.close),
+              ),
+            ]),
+            content:SizedBox(
+              width:420,
+              height:MediaQuery.sizeOf(dialogContext).height*.55,
+              child:_variablesManagerPanel(onChanged:()=>refresh((){})),
+            ),
+            actions:const [],
+          ),
+        ),
+      );
+    }finally{
+      _variablesDialogOpen=false;
+    }
+  }
+
+  Widget _variablesManagerPanel({VoidCallback? onChanged})=>Column(
+    crossAxisAlignment:CrossAxisAlignment.stretch,
+    children:[
+      const Text('String · int · bool — الحالة تُولد داخل StatefulWidget.',style:TextStyle(color:Colors.white54,fontSize:11)),
+      Align(
+        alignment:AlignmentDirectional.centerEnd,
+        child:FilledButton.icon(
+          onPressed:()=>_createVariable(onChanged:onChanged),
+          icon:const Icon(Icons.add),
+          label:const Text('متغير جديد'),        ),
+      ),
+      Expanded(
+        child:variables.isEmpty
+          ?const Center(child:Text('لا توجد متغيرات بعد.',style:TextStyle(color:Colors.white54)))
+          :ListView.builder(
+            itemCount:variables.length,
+            itemBuilder:(context,index){
+              final variable=variables[index];
+              return ListTile(
+                dense:true,
+                title:Text(variable.name,style:const TextStyle(color:Colors.white)),
+                subtitle:Text('${variable.type} = ${variable.value}',style:const TextStyle(color:Colors.white60)),
+                leading:Icon(variable.type=='bool'?Icons.toggle_on:variable.type=='int'?Icons.numbers:Icons.text_fields,color:cyan),
+                trailing:Wrap(children:[
+                  IconButton(tooltip:'إضافة حدث',onPressed:()=>_appendVariableAction(variable),icon:const Icon(Icons.bolt,color:cyan)),
+                  IconButton(tooltip:'تعديل',onPressed:()=>_editVariable(variable),icon:const Icon(Icons.edit,color:Colors.white70)),
+                  IconButton(tooltip:'حذف',onPressed:()=>_deleteVariable(variable),icon:const Icon(Icons.delete,color:Colors.redAccent)),
+                ]),
+              );
+            },
+          ),
+      ),
+    ],
+  );
+
+  void _insertReadyTemplate(String key){
+    final templates=<String,(String,List<(String,String)>)>{
+      'login':('نموذج تسجيل دخول',<(String,String)>[('heading','تسجيل الدخول'),('input','البريد الإلكتروني'),('input','كلمة المرور'),('button','دخول')]),
+      'product':('بطاقة منتج',<(String,String)>[('image',''),('heading','اسم المنتج'),('text','وصف المنتج والسعر'),('button','أضف إلى السلة')]),
+      'navigation':('شريط تنقل سفلي',<(String,String)>[('nav','الرئيسية|بحث|المفضلة|حسابي')]),
+      'profile':('ترويسة ملف شخصي',<(String,String)>[('heading','مرحباً، أحمد'),('text','مصمم واجهات ومطور تطبيقات'),('button','تعديل الملف')]),
+      'search':('نموذج بحث',<(String,String)>[('heading','اعثر على ما تبحث عنه'),('input','ابحث عن منتج أو خدمة'),('button','بحث')]),
+      'checkout':('نموذج إتمام الطلب',<(String,String)>[('heading','إتمام الطلب'),('input','الاسم الكامل'),('input','رقم الهاتف'),('input','عنوان التوصيل'),('button','تأكيد الطلب')]),
+      'contact':('نموذج تواصل',<(String,String)>[('heading','تواصل معنا'),('input','الاسم'),('input','البريد الإلكتروني'),('input','رسالتك'),('button','إرسال الرسالة')]),
+      'empty':('حالة فارغة',<(String,String)>[('icon',''),('heading','لا توجد بيانات بعد'),('text','ستظهر العناصر هنا عند إضافتها.'),('button','إضافة عنصر')]),
+      'stats':('بطاقات إحصائية',<(String,String)>[('heading','ملخص الأداء'),('card','إجمالي المبيعات · 12,450'),('card','الطلبات الجديدة · 28'),('card','العملاء · 164')]),
+    };
+    final template=templates[key]??templates['profile']!;
+    _snapshot();
+    final parent=_addModel('column',template.$1);
+    parent.padding=14;
+    parent.spacing=10;
+    for(final spec in template.$2){
+      final child=_addModel(spec.$1,spec.$2);
+      child.padding=6;
+      if(spec.$1=='image')child.height=110;
+      parent.children.add(child);
+    }
+    setState(() { nodes.add(parent); selectedId=parent.id; selectedIds.clear(); _syncActivePage(); });
+    // Newly inserted templates are appended to the canvas tree. Bring them
+    // into view so users immediately see and can edit the inserted controls.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if(!mounted||!_canvasScrollController.hasClients)return;
+      final position=_canvasScrollController.position;
+      _canvasScrollController.animateTo(
+        position.maxScrollExtent,
+        duration:const Duration(milliseconds:220),
+        curve:Curves.easeOutCubic,
+      );
+    });
+  }
+  Future<void> _showIconPicker() async {
+    const choices=<String,IconData>{
+      'home':Icons.home,'person':Icons.person,'search':Icons.search,'settings':Icons.settings,
+      'favorite':Icons.favorite,'shopping_cart':Icons.shopping_cart,'menu':Icons.menu,'star':Icons.star,
+      'email':Icons.email,'lock':Icons.lock,'visibility':Icons.visibility,'phone':Icons.phone,
+      'add':Icons.add,'delete':Icons.delete,'edit':Icons.edit,'notifications':Icons.notifications,
+      'camera_alt':Icons.camera_alt,'image':Icons.image,'check':Icons.check,'arrow_back':Icons.arrow_back,
+      'cupertino_home':CupertinoIcons.home,'cupertino_person':CupertinoIcons.person,
+      'cupertino_search':CupertinoIcons.search,'cupertino_heart':CupertinoIcons.heart,
+      'cupertino_settings':CupertinoIcons.settings,
+    };
+    String query='';
+    final chosen=await showDialog<String>(
+      context:_designerPanelContext??context,
+      builder:(dialogContext)=>StatefulBuilder(
+        builder:(context,refresh)=>AlertDialog(
+          backgroundColor:panel,
+          title:const Text('الأيقونات والصور',style:TextStyle(color:Colors.white)),
+          content:SizedBox(
+            width:420,
+            height:MediaQuery.sizeOf(context).height*.55,
+            child:Column(children:[
+              TextField(
+                onChanged:(value)=>refresh(()=>query=value),
+                style:const TextStyle(color:Colors.white),
+                decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'ابحث عن Material أو Cupertino'),
+              ),
+              Expanded(child:Builder(builder:(context){
+                final names=choices.keys.where((name)=>name.contains(query.toLowerCase())).toList();
+                return GridView.builder(
+                  gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4),
+                  itemCount:names.length,
+                  itemBuilder:(context,index){
+                    final name=names[index];
+                    return InkWell(
+                      onTap:()=>Navigator.pop(dialogContext,name),
+                      child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+                        Icon(choices[name],color:cyan),
+                        Text(name,style:const TextStyle(color:Colors.white70,fontSize:9)),
+                      ]),
+                    );
+                  },
+                );
+              })),
+            ]),
+          ),
+          actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء'))],
+        ),
+      ),
+    );
+    if(!mounted||chosen==null||selected==null)return;
+    _snapshot();
+    setState((){selected!.iconName=chosen;selected!.events['__boundIcon']='true';});
+  }
+  Future<void> _pickImageForSelected() async {
+    final node=selected;if(node==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('حدد عنصراً أولاً.')));return;}
+    final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false,withData:true);
+    if(!mounted||result==null||result.files.isEmpty)return;
+    final bytes=result.files.first.bytes;if(bytes==null||bytes.isEmpty||bytes.length>3*1024*1024)return;
+    final ext=result.files.first.extension?.toLowerCase()??'png';final mime=ext=='jpg'||ext=='jpeg'?'jpeg':ext=='webp'?'webp':'png';
+    _snapshot();setState(()=>node.assetImage='data:image/$mime;base64,${base64Encode(bytes)}');_syncActivePage();
+  }
+
+  Widget _ideModeSwitcher()=>Container(
+    height:46,
+    padding:const EdgeInsets.all(4),
+    decoration:BoxDecoration(color:const Color(0xFF111827),borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0x2638BDF8))),
+    child:Row(children:[
+      _modeButton('محرر الأكواد',Icons.code_rounded,false,onTap:widget.onExitToCode),
+      _modeButton('التصميم المرئي',Icons.dashboard_customize_rounded,true,onTap:null),
+      _modeButton('المعاينة',Icons.preview_rounded,false,onTap:widget.onPreview),
+      _modeButton('الطرفية',Icons.terminal_rounded,false,onTap:widget.onTerminal),
+    ]),
+  );
+  Widget _modeButton(String label,IconData icon,bool selected,{VoidCallback? onTap})=>Expanded(
+    child:Padding(
+      padding:const EdgeInsets.symmetric(horizontal:2),
+      child:Material(
+        color:selected?const Color(0xFF0066FF).withValues(alpha:.22):Colors.transparent,
+        borderRadius:BorderRadius.circular(9),
+        child:InkWell(
+          onTap:onTap,
+          borderRadius:BorderRadius.circular(9),
+          child:Padding(
+            padding:const EdgeInsets.symmetric(vertical:7,horizontal:2),
+            child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+              Icon(icon,size:14,color:selected?const Color(0xFF4D91FF):Colors.white60),
+              const SizedBox(width:3),
+              Flexible(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:8.5,fontWeight:selected?FontWeight.w800:FontWeight.w500,color:selected?Colors.white:Colors.white60))),
+            ]),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(12)})=>Container(padding:padding,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x2638BDF8))),child:child);
+  void _applyTemplate(String key){
+    final libraryTemplate = VisualBuilderComponentLibrary.template(key);
+    if (libraryTemplate != null) {
+      _snapshot();
+      final component = VisualBuilderComponentLibrary.decodeComponent(jsonEncode({
+        'format': VisualBuilderComponentLibrary.format,
+        'schemaVersion': VisualBuilderComponentLibrary.schemaVersion,
+        'id': 'template-' + key,
+        'name': libraryTemplate['title'].toString(),
+        'description': libraryTemplate['description'].toString(),
+        'nodes': libraryTemplate['nodes'],
+        'variables': <dynamic>[],
+      }));
+      final instance = VisualBuilderComponentLibrary.instantiate(
+        component,
+        firstNodeId: nextId,
+        blockIdSeed: nextId * 1000,
+      );
+      final imported = instance.nodes.map((node) => _Node.fromJson(node)).toList();
+      setState(() {
+        nodes..clear()..addAll(imported);
+        nextId = instance.nextNodeId;
+        selectedId = imported.isEmpty ? null : imported.first.id;
+        selectedIds.clear();
+        screenTitle = libraryTemplate['title'].toString();
+        _previewVariables.clear();
+        _previewTextOverrides.clear();
+        _previewColorOverrides.clear();
+        _previewNotice = null;
+      });
+      _syncActivePage();
+      return;
+    }
+    if(key=='app_store'||key=='app_dashboard'){_applyMultiScreenTemplate(key);return;}
+    _snapshot();
+    final specs = key=='login'
+      ? <List<String>>[['heading','تسجيل الدخول'],['text','مرحباً بعودتك، أدخل بياناتك للمتابعة'],['input','البريد الإلكتروني'],['input','كلمة المرور'],['button','تسجيل الدخول'],['text','ليس لديك حساب؟ أنشئ حساباً']]
+      : key=='store'
+      ? <List<String>>[['heading','متجري الإلكتروني'],['text','اكتشف أحدث المنتجات والعروض'],['image','https://picsum.photos/640/360'],['card','منتج مميز — أضف وصف المنتج والسعر'],['button','أضف إلى السلة']]
+      : key=='dashboard'
+      ? <List<String>>[['heading','لوحة التحكم'],['text','ملخص سريع لنشاطك اليوم'],['card','إجمالي الطلبات: 128'],['card','المبيعات هذا الشهر: 4,820'],['button','عرض التقارير']]
+      : key=='profile'
+      ? <List<String>>[['heading','الملف الشخصي'],['image','https://picsum.photos/300/300'],['text','الاسم الكامل'],['text','نبذة قصيرة عن المستخدم'],['button','تعديل الملف']]
+      : key=='products'
+      ? <List<String>>[['heading','منتجاتنا'],['text','اكتشف المنتجات الأكثر طلباً'],['image','https://picsum.photos/640/360'],['card','اسم المنتج — السعر'],['button','أضف إلى السلة'],['card','منتج آخر — السعر']]
+      : key=='navigation'
+      ? <List<String>>[['heading','الرئيسية'],['text','محتوى الشاشة'],['divider',''],['nav','الرئيسية|بحث|حسابي']]
+      : <List<String>>[['heading','أنشئ شيئاً رائعاً'],['text','واجهة بسيطة لعرض فكرتك أو منتجك'],['image','https://picsum.photos/640/360'],['button','ابدأ الآن']];
+    setState((){
+      nodes..clear();
+      for(final item in specs){nodes.add(_addModel(item[0],item[1]));}
+      selectedId=nodes.isEmpty?null:nodes.first.id;
+      screenTitle=key=='login'?'تسجيل الدخول':key=='store'?'المتجر':key=='dashboard'?'لوحة التحكم':key=='profile'?'الملف الشخصي':key=='products'?'المنتجات':key=='navigation'?'التنقل السفلي':'الصفحة الرئيسية';
+    });
+    _syncActivePage();
+  }
+
+  void _applyMultiScreenTemplate(String key){
+    _snapshot();
+    _syncActivePage();
+    final homeId=nextPageId++, catalogId=nextPageId++, profileId=nextPageId++;
+    List<_Node> make(List<(String,String)> specs)=>specs.map((e)=>_addModel(e.$1,e.$2)).toList();
+    late final _BuilderPage home, catalog, profile;
+    if(key=='app_store'){
+      final homeNodes=make([('heading','متجري'),('text','اكتشف منتجات مختارة بعناية'),('image','https://picsum.photos/640/280'),('button','تصفح المنتجات'),('button','حسابي')]);
+      homeNodes[3].actionTargetPageId=catalogId;homeNodes[4].actionTargetPageId=profileId;
+      final catalogNodes=make([('heading','المنتجات'),('card','منتج مميز · 49 ر.س'),('card','منتج جديد · 79 ر.س'),('button','العودة للرئيسية')]);catalogNodes.last.actionTargetPageId=homeId;
+      final profileNodes=make([('heading','حسابي'),('text','بيانات العميل والطلبات والعناوين'),('button','العودة للتسوق')]);profileNodes.last.actionTargetPageId=homeId;
+      home=_BuilderPage(homeId,'الرئيسية',homeNodes);catalog=_BuilderPage(catalogId,'المنتجات',catalogNodes);profile=_BuilderPage(profileId,'حسابي',profileNodes);
+    }else{
+      final homeNodes=make([('heading','لوحة التحكم'),('card','ملخص الأداء'),('button','التقارير'),('button','الإعدادات')]);homeNodes[2].actionTargetPageId=catalogId;homeNodes[3].actionTargetPageId=profileId;
+      final catalogNodes=make([('heading','التقارير'),('card','المبيعات هذا الشهر'),('card','الطلبات المكتملة'),('button','العودة للوحة التحكم')]);catalogNodes.last.actionTargetPageId=homeId;
+      final profileNodes=make([('heading','الإعدادات'),('text','إعدادات الحساب والتطبيق'),('button','العودة للوحة التحكم')]);profileNodes.last.actionTargetPageId=homeId;
+      home=_BuilderPage(homeId,'لوحة التحكم',homeNodes);catalog=_BuilderPage(catalogId,'التقارير',catalogNodes);profile=_BuilderPage(profileId,'الإعدادات',profileNodes);
+    }
+    setState((){pages..clear()..addAll([home,catalog,profile]);activePageId=home.id;screenTitle=home.title;nodes..clear()..addAll(home.nodes.map((n)=>n.copy()));selectedId=nodes.first.id;selectedIds.clear();});
+  }
+
+
+  Widget _paletteItem(String kind,IconData icon,String label){
+    final compact=MediaQuery.sizeOf(context).width<760;
+    return Container(
+      width:compact?double.infinity:132,
+      decoration:BoxDecoration(
+        color:const Color(0xFF24334A),
+        borderRadius:BorderRadius.circular(10),
+      ),
+      child:Row(children:[
+        Expanded(
+          child:Material(
+            color:Colors.transparent,
+            borderRadius:BorderRadius.circular(10),
+            child:InkWell(
+              key:ValueKey('visual_builder_add_$kind'),
+              borderRadius:BorderRadius.circular(10),
+              onTap:()=>_addFromPalette(kind,compact,nestInSelection:true),
+              child:Padding(
+                padding:EdgeInsetsDirectional.fromSTEB(compact?5:9,compact?7:11,4,compact?7:11),
+                child:Row(children:[
+                  Icon(icon,size:compact?14:17,color:cyan),
+                  SizedBox(width:compact?3:7),
+                  Expanded(
+                    child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:compact?9:11)),
+                  ),
+                  const Icon(Icons.add,color:Colors.white38,size:14),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding:const EdgeInsetsDirectional.only(end:7),
+          child:LongPressDraggable<String>(
+            key:ValueKey('visual_builder_drag_$kind'),
+            data:kind,
+            feedback:Material(
+              color:Colors.transparent,
+              child:Chip(avatar:Icon(icon),label:Text(label),backgroundColor:violet),
+            ),
+            child:Tooltip(
+              message:'اسحب لإضافة $label',
+              child:const Icon(Icons.drag_indicator,color:Colors.white54,size:18),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+  String _variableValue(String? name,String fallback){if(name!=null&&_previewVariables.containsKey(name))return _previewVariables[name]?.toString()??'';for(final item in variables){if(item.name==name)return item.value;}if(fallback.contains('{{'))return const VisualDataBindingResolver().interpolate(fallback,_previewDataContext);return fallback;}
+  String _previewNodeText(_Node node){final key=node.sharedTextKey;if(key!=null&&key.trim().isNotEmpty&&_previewSharedState.containsKey(key)){return _previewSharedState[key]?.toString()??_variableValue(node.textVariable,node.text);}return _variableValue(node.textVariable,node.text);}
+  bool _previewNodeVisible(_Node node){if(!_nodeAccessAllowed(node))return false;final key=node.sharedVisibilityKey;if(key!=null&&key.trim().isNotEmpty){final value=_previewSharedState[key];return value is bool?value:true;}return _variableVisible(node.visibilityVariable);}
+  bool _previewNodeValue(_Node node){final key=node.sharedValueKey;if(key==null||key.trim().isEmpty)return false;final value=_previewSharedState[key];return value is bool?value:false;}
+  bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
+  Widget _palette({bool horizontal=false}){
+    const items=<(String,IconData,String)>[
+      ('column',Icons.view_agenda,'عمود'),('row',Icons.view_week,'صف'),('container',Icons.crop_square,'حاوية'),
+      ('listView',Icons.list_alt,'قائمة عناصر'),('gridView',Icons.grid_view,'شبكة عناصر'),('drawer',Icons.menu_open,'قائمة جانبية'),
+      ('heading',Icons.title,'عنوان'),('text',Icons.notes,'نص'),('button',Icons.smart_button,'زر'),
+      ('image',Icons.image,'صورة'),('card',Icons.credit_card,'بطاقة'),('input',Icons.input,'حقل إدخال'),
+      ('checkbox',Icons.check_box_outlined,'مربع اختيار'),('switch',Icons.toggle_on_outlined,'مفتاح تبديل'),
+      ('icon',Icons.star,'أيقونة'),('nav',Icons.view_week,'شريط تنقل'),('divider',Icons.horizontal_rule,'فاصل'),('spacer',Icons.space_bar,'مسافة'),
+    ];
+    const categories=<String>['الكل','Layouts','Widgets','Lists','Material'];
+    bool belongsToCategory(String kind,int category)=>switch(category){
+      1=>const {'column','row','container','drawer'}.contains(kind),
+      2=>const {'heading','text','button','image','input','checkbox','switch','icon','divider','spacer'}.contains(kind),
+      3=>const {'listView','gridView','nav'}.contains(kind),
+      _=>const {'card','button','input','icon'}.contains(kind),
+    };
+    final categoryItems=_paletteCategory<0
+        ?items
+        :items.where((item)=>belongsToCategory(item.$1,_paletteCategory));
+    final normalizedQuery=_paletteSearchQuery.trim().toLowerCase();
+    final visibleItems=categoryItems.where((item)=>normalizedQuery.isEmpty||
+      item.$1.toLowerCase().contains(normalizedQuery)||item.$3.toLowerCase().contains(normalizedQuery)).toList();
+    final compact=MediaQuery.sizeOf(context).width<760;
+    final quickLayoutItems=compact?visibleItems.where((item)=>const {'column','row','container'}.contains(item.$1)).toList():const <(String,IconData,String)>[];
+    final remainingItems=visibleItems.where((item)=>!quickLayoutItems.any((quick)=>quick.$1==item.$1)).toList();
+    if(horizontal){
+      return _panel(
+        SingleChildScrollView(
+          scrollDirection:Axis.horizontal,
+          child:Row(children:visibleItems.map((e)=>Padding(
+            padding:const EdgeInsetsDirectional.only(end:7),
+            child:_paletteItem(e.$1,e.$2,e.$3),
+          )).toList()),
+        ),
+        padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),
+      );
+    }
+    return _panel(SingleChildScrollView(
+      padding:const EdgeInsets.only(bottom:72),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+        if(quickLayoutItems.isNotEmpty) ...[
+          const Text('تخطيط سريع',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+          const SizedBox(height:5),
+          for(final item in quickLayoutItems)
+            Padding(padding:const EdgeInsets.only(bottom:5),child:_paletteItem(item.$1,item.$2,item.$3)),
+          const Divider(color:Colors.white12,height:12),
+        ],
+       Row(children:[
+         Expanded(child:OutlinedButton.icon(onPressed:_showIconPicker,icon:const Icon(Icons.apps,size:13),label:const Text('الأيقونات',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2),minimumSize:const Size(0,30),visualDensity:VisualDensity.compact))),
+         const SizedBox(width:4),
+         Expanded(child:OutlinedButton.icon(onPressed:_pickImageForSelected,icon:const Icon(Icons.image_outlined,size:13),label:const Text('ربط صورة',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:3,vertical:2),minimumSize:const Size(0,30),visualDensity:VisualDensity.compact))),
+       ]),
+       const SizedBox(height:8),
+       const Text('قوالب جاهزة',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.w800)),
+       Wrap(spacing:3,runSpacing:3,children:[for(final item in const [('checkout','إتمام الطلب'),('search','نموذج بحث'),('login','نموذج تسجيل دخول'),('product','بطاقة منتج'),('navigation','شريط تنقل سفلي'),('profile','ترويسة ملف شخصي'),('contact','نموذج تواصل'),('empty','حالة فارغة'),('stats','بطاقات إحصائية')])OutlinedButton(key:ValueKey('visual_builder_template_${item.$1}'),onPressed:()=>_insertReadyTemplate(item.$1),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),visualDensity:VisualDensity.compact),child:Text(item.$2,style:const TextStyle(fontSize:9)))]),
+       const SizedBox(height:6),
+
+
+      const Divider(color:Colors.white12,height:10),
+      Wrap(spacing:3,runSpacing:3,children:[
+        Tooltip(message:'حفظ كمكوّن قابل لإعادة الاستخدام',child:OutlinedButton.icon(onPressed:_saveAsCustomWidget,icon:const Icon(Icons.widgets_outlined,size:13),label:const Text('حفظ مكوّن',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:4,vertical:2)))),
+        Tooltip(message:'إدراج مكوّن محفوظ',child:OutlinedButton.icon(onPressed:_loadCustomWidget,icon:const Icon(Icons.widgets_rounded,size:13),label:const Text('مكوّن محفوظ',style:TextStyle(fontSize:9)),style:OutlinedButton.styleFrom(foregroundColor:cyan,padding:const EdgeInsets.symmetric(horizontal:4,vertical:2)))),
+      ]),
+      const Divider(color:Colors.white12,height:10),
+      const Text('العناصر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      const SizedBox(height:7),
+      TextField(
+        key:const ValueKey('visual_builder_palette_search'),
+        onChanged:(value)=>setState(()=>_paletteSearchQuery=value),
+        style:const TextStyle(color:Colors.white,fontSize:12),
+        decoration:InputDecoration(
+          hintText:'ابحث عن عنصر… مثل زر أو صورة',
+          hintStyle:const TextStyle(color:Colors.white38,fontSize:11),
+          prefixIcon:const Icon(Icons.search,color:cyan,size:18),
+          suffixIcon:_paletteSearchQuery.isEmpty?null:IconButton(
+            tooltip:'مسح البحث',
+            onPressed:()=>setState(()=>_paletteSearchQuery=''),
+            icon:const Icon(Icons.close,color:Colors.white54,size:16),
+          ),
+          filled:true,
+          fillColor:bg,
+          isDense:true,
+          contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:9),
+          border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none),
+        ),
+      ),
+      const SizedBox(height:7),
+      SingleChildScrollView(
+        scrollDirection:Axis.horizontal,
+        child:Row(children:[
+          for(var i=0;i<categories.length;i++)
+            Padding(
+              padding:const EdgeInsetsDirectional.only(end:5),
+              child:ChoiceChip(
+                key:i==1?const ValueKey('visual_builder_palette_category_1'):null,
+                label:Text(categories[i],style:const TextStyle(fontSize:10)),
+                selected:_paletteCategory==i||(_paletteCategory<0&&i==0),
+                onSelected:(_)=>setState(()=>_paletteCategory=i==0?-1:i),
+                selectedColor:violet,
+                backgroundColor:const Color(0xFF24334A),
+                labelStyle:TextStyle(color:_paletteCategory==i?Colors.white:Colors.white70),
+                visualDensity:VisualDensity.compact,
+                materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+        ]),
+      ),
+      const SizedBox(height:8),
+      if(remainingItems.isEmpty&&quickLayoutItems.isEmpty)
+        const Padding(
+          padding:EdgeInsets.symmetric(vertical:18,horizontal:8),
+          child:Text('لا توجد عناصر مطابقة. جرّب كلمة بحث أخرى أو غيّر التصنيف.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:11)),
+        )
+      else
+        Column(children:[
+          for(final item in remainingItems)
+            Padding(
+              padding:const EdgeInsets.only(bottom:7),
+              child:_paletteItem(item.$1,item.$2,item.$3),
+            ),
+        ]),
+      const SizedBox(height:7),
+      DragTarget<String>(
+        onAcceptWithDetails:(details)=>_add(details.data),
+        builder:(context,candidates,rejected)=>Container(
+          width:double.infinity,
+          padding:const EdgeInsets.symmetric(vertical:13,horizontal:8),
+          decoration:BoxDecoration(
+            color:candidates.isNotEmpty?const Color(0x220066FF):Colors.transparent,
+            border:Border.all(color:candidates.isNotEmpty?cyan:const Color(0xFF64748B),style:BorderStyle.solid),
+            borderRadius:BorderRadius.circular(10),
+          ),
+          child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Icon(Icons.add_circle_outline,color:candidates.isNotEmpty?cyan:Colors.white54,size:16),
+            const SizedBox(width:6),
+            const Flexible(child:Text('+ إضافة عنصر بالسحب والإفلات',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70,fontSize:10))),
+          ]),
+        ),
+      ),
+    ]),
+    ));
+  }
+  void _selectNode(_Node n){
+    // Selection is reflected by the compact inspector already present in the
+    // phone workspace. Do not push an extra modal sheet on short viewports:
+    // that untracked route can remain above the workspace after a tab switch
+    // and its Navigator AbsorbPointer blocks event-palette taps and drags.
+    setState((){selectedId=n.id;selectedIds.clear();});
+  }
+
+  List<_Node> get _selectedGroup=>_walkNodes(nodes).where((node)=>selectedIds.contains(node.id)).toList();
+
+  void _alignSelected(String alignment){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    _snapshot();
+    setState((){for(final node in group){node.alignment=alignment;}_syncActivePage();});
+  }
+
+  void _normalizeSelectedSpacing(){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    final average=group.map((node)=>node.spacing).reduce((a,b)=>a+b)/group.length;
+    if(group.every((node)=>(node.spacing-average).abs()<0.001))return;
+    _snapshot();
+    setState((){for(final node in group){node.spacing=average;}_syncActivePage();});
+  }
+
+  void _matchSelectedWidths(){
+    final group=_selectedGroup;
+    if(group.length<2)return;
+    final width=group.map((node)=>node.width).reduce((a,b)=>a>b?a:b);
+    if(group.every((node)=>node.width==width))return;
+    _snapshot();
+    setState((){for(final node in group){node.width=width;}_syncActivePage();});
+  }
+
+  void _matchSelectedHeights(){
+    // Resolve selection against the live tree immediately before mutation.
+    // This avoids applying stale node references when the active page has
+    // just been restored or synchronized from its persisted page snapshot.
+    final selectedNodeIds=<int>{
+      ...selectedIds,
+      if(selectedId!=null) selectedId!,
+    };
+    final group=_walkNodes(nodes)
+        .where((node)=>selectedNodeIds.contains(node.id))
+        .toList(growable:false);
+    if(group.length<2)return;
+    final height=group
+        .map((node)=>node.height>0?node.height:(node.kind=='image'?160.0:64.0))
+        .reduce((a,b)=>a>b?a:b);
+    if(group.every((node)=>node.height==height))return;
+    _snapshot();
+    setState((){
+      for(final node in group){
+        node.height=height;
+      }
+    });
+    // Persist a deep copy only after the live nodes have been updated.
+    _syncActivePage();
+  }
+
+  void _deleteSelectedGroup(){
+    final ids=selectedIds.toSet();
+    if(ids.length<2)return;
+    _snapshot();
+    setState((){
+      nodes.removeWhere((node)=>ids.contains(node.id));
+      selectedIds.clear();
+      selectedId=nodes.isEmpty?null:nodes.first.id;
+      _syncActivePage();
+    });
+  }
+
+  void _moveSelectedGroupLayer({required bool forward}){
+    final ids=selectedIds.toSet();
+    if(ids.length<2)return;
+    final reordered=List<_Node>.from(nodes);
+    var changed=false;
+    if(forward){
+      for(var i=reordered.length-2;i>=0;i--){
+        if(ids.contains(reordered[i].id)&&!ids.contains(reordered[i+1].id)){
+          final item=reordered.removeAt(i);
+          reordered.insert(i+1,item);
+          changed=true;
+        }
+      }
+    }else{
+      for(var i=1;i<reordered.length;i++){
+        if(ids.contains(reordered[i].id)&&!ids.contains(reordered[i-1].id)){
+          final item=reordered.removeAt(i);
+          reordered.insert(i-1,item);
+          changed=true;
+        }
+      }
+    }
+    if(!changed)return;
+    _snapshot();
+    setState((){
+      nodes..clear()..addAll(reordered);
+      _syncActivePage();
+    });
+  }
+
+  void _duplicateSelected(){
+    final chosen=selectedIds.isNotEmpty?nodes.where((node)=>selectedIds.contains(node.id)).toList():< _Node >[];
+    final siblings=selectedId==null?nodes:(_siblingsForNode(selectedId!)??nodes);
+    final source=chosen.isNotEmpty?chosen:(selectedId==null?<_Node>[]:siblings.where((node)=>node.id==selectedId).toList());
+    if(source.isEmpty)return;
+    final lastIndex=siblings.indexWhere((node)=>node.id==source.last.id);
+    if(lastIndex<0)return;
+    _snapshot();
+    final copies=source.map(_cloneWithFreshIds).toList();
+    setState((){
+      siblings.insertAll(lastIndex+1,copies);
+      selectedIds..clear()..addAll(copies.map((node)=>node.id));
+      selectedId=copies.last.id;
+      _syncActivePage();
+    });
+  }
+
+  void _toggleGroupNode(_Node n){
+    setState((){
+      if(selectedIds.contains(n.id)){selectedIds.remove(n.id);}else{selectedIds.add(n.id);}
+      selectedId=n.id;
+    });
+  }
+
+  void _moveExistingNodeBefore(int movingId,int targetId){
+    final source=_siblingsForNode(movingId);
+    final targetSource=_siblingsForNode(targetId);
+    if(source==null||!identical(source,targetSource)||movingId==targetId)return;
+    final from=source.indexWhere((node)=>node.id==movingId);
+    if(from<0)return;
+    _snapshot();
+    setState((){
+      final moving=source.removeAt(from);
+      final targetIndex=source.indexWhere((node)=>node.id==targetId);
+      if(targetIndex>=0)source.insert(targetIndex,moving);
+      else source.add(moving);
+    });
+  }
+  Widget _previewNestedDropTarget(_Node child,List<_Node> siblings){
+    return DragTarget<int>(
+      onWillAcceptWithDetails:(details)=>details.data!=child.id&&identical(_siblingsForNode(details.data),siblings),
+      onAcceptWithDetails:(details)=>_moveExistingNodeBefore(details.data,child.id),
+      builder:(context,candidates,rejected)=>AnimatedContainer(
+        duration:const Duration(milliseconds:100),
+        decoration:BoxDecoration(border:Border(top:BorderSide(color:candidates.isNotEmpty?const Color(0xFF2563EB):Colors.transparent,width:candidates.isNotEmpty?3:0))),
+        child:_previewTreeNode(child),
+      ),
+    );
+  }
+  Object? _evaluatePreviewExpression(String expression,Map<String,Object?> variables){
+    try{
+      return VisualPreviewRuntime().execute(
+        [{'type':'setVariable','inputs':{'name':'__preview_value','expression':expression}}],
+        initialVariables:variables,
+      ).variables['__preview_value'];
+    }catch(_){return expression;}
+  }
+
+  List<Map<String,dynamic>> _prepareLivePreviewBlocks(List<Map<String,dynamic>> source){
+    final output=<Map<String,dynamic>>[];
+    for(final raw in source){
+      final block=Map<String,dynamic>.from(raw);
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      if(type=='writeAppState'){
+        final key=inputs['key']?.toString().trim()??'';
+        if(key.isNotEmpty){
+          block['type']='setVariable';
+          inputs
+            ..['name']='__bisho_shared_$key'
+            ..['expression']=inputs['expression']??'null';
+        }
+      }else if(type=='readAppState'||type=='readRouteArgument'){
+        final key=inputs['key']?.toString().trim()??'';
+        final variable=inputs['variable']?.toString().trim()??'value';
+        final prefix=type=='readAppState'?'__bisho_shared_':'__bisho_route_';
+        if(key.isNotEmpty){
+          block['type']='setVariable';
+          inputs
+            ..['name']=variable
+            ..['expression']='$prefix$key';
+        }
+      }else if(type=='navigate'){
+        final mode=inputs['navigationMode']?.toString()??'push';
+        _previewPendingNavigationMode=mode;
+        if(mode=='pop')inputs['screenId']=_previewNavigationStack.isEmpty?null:_previewNavigationStack.last;
+        final rawArgs=inputs['arguments'];
+        if(rawArgs is Map){
+          output.add({
+            'type':'setVariable',
+            'inputs':{
+              'name':'__bisho_route_arguments',
+              'expression':{'type':'literal','inputs':{'value':Map<String,dynamic>.from(rawArgs)}},
+            },
+          });
+        }
+        block['inputs']=inputs;
+      }
+      if(inputs['elseBlocks'] is List)inputs['elseBlocks']=_prepareLivePreviewBlocks(_asPreviewBlockList(inputs['elseBlocks']));
+      block['inputs']=inputs;
+      for(final key in ['children','elseChildren','successChildren','errorChildren','catchChildren','loadingBlocks','successBlocks','errorBlocks','catchBlocks']){
+        if(block[key] is List)block[key]=_prepareLivePreviewBlocks(_asPreviewBlockList(block[key]));
+      }
+      if(block['next'] is Map)block['next']=_prepareLivePreviewBlocks([Map<String,dynamic>.from(block['next'] as Map)]).first;
+      output.add(block);
+    }
+    return output;
+  }
+
+  List<Map<String,dynamic>> _asPreviewBlockList(Object? raw)=>raw is List?raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList():<Map<String,dynamic>>[];
+
+  void _seedPreviewRouteFallbacks(List<Map<String,dynamic>> blocks,Map<String,Object?> initial){
+    for(final block in blocks){
+      final type=block['type']?.toString()??'';
+      final inputs=Map<String,dynamic>.from((block['inputs'] as Map?)??const {});
+      final key=inputs['key']?.toString().trim()??'';
+      if(type=='readAppState'&&key.isNotEmpty){
+        final name='__bisho_shared_$key';
+        if(!initial.containsKey(name))initial[name]=_evaluatePreviewExpression(inputs['fallback']?.toString()??'null',initial);
+      }else if(type=='readRouteArgument'&&key.isNotEmpty){
+        final name='__bisho_route_$key';
+        if(!initial.containsKey(name))initial[name]=_evaluatePreviewExpression(inputs['fallback']?.toString()??'null',initial);
+      }
+      for(final branch in ['children','elseChildren','successChildren','errorChildren','catchChildren','loadingBlocks','successBlocks','errorBlocks','catchBlocks']){
+        if(block[branch] is List)_seedPreviewRouteFallbacks(_asPreviewBlockList(block[branch]),initial);
+      }
+      if(inputs['elseBlocks'] is List)_seedPreviewRouteFallbacks(_asPreviewBlockList(inputs['elseBlocks']),initial);
+      if(block['next'] is Map)_seedPreviewRouteFallbacks([Map<String,dynamic>.from(block['next'] as Map)],initial);
+    }
+  }
+
+  void _recordPreviewDebug(String category,String message,{bool error=false,String? blockType,int? elementId,Object? details}) {
+    final currentPage=pages.where((page)=>page.id==activePageId).toList();
+    _previewDebugLogs.insert(0,{'time':DateTime.now().toIso8601String(),'category':category,'message':message,'error':error,'screen':currentPage.isEmpty?screenTitle:currentPage.first.title,'element':elementId==null?null:'#$elementId','block':blockType,if(details!=null)'details':details});
+    if(_previewDebugLogs.length>500)_previewDebugLogs.removeLast();
+    if(mounted)setState((){});
+  }
+  void _mutatePreviewDebugValue(String scope,String key,Object? value) {
+    if(!mounted)return;
+    setState((){
+      switch(scope){
+        case 'shared':
+          _previewSharedState[key]=value;
+          _previewDataContext[key]=value;
+          break;
+        case 'event':
+          _previewVariables[key]=value;
+          _previewDataContext[key]=value;
+          break;
+        case 'route':
+          _previewRouteArguments[key]=value;
+          _previewVariables[key]=value;
+          _previewDataContext[key]=value;
+          _previewDataContext['__bisho_route_$key']=value;
+          break;
+      }
+    });
+    _recordPreviewDebug('State','تعديل مباشر · $scope.$key',details:jsonEncode(value));
+  }
+  Object? _parsePreviewDebugValue(String raw) {
+    final value=raw.trim();if(value.isEmpty)return '';
+    try{return jsonDecode(value);}catch(_){}
+    if(value=='true')return true;if(value=='false')return false;if(value=='null')return null;
+    return num.tryParse(value)??raw;
+  }
+  Future<void> _showLiveDebugger() async {
+    if(!_livePreviewMode){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('شغّل المعاينة الحية أولاً.')));return;}
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:panel,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(20))),builder:(sheetContext)=>StatefulBuilder(builder:(context,refresh)=>SizedBox(height:MediaQuery.sizeOf(context).height*.84,child:Directionality(textDirection:TextDirection.rtl,child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+      Row(children:[const Icon(Icons.bug_report_outlined,color:cyan),const SizedBox(width:8),const Expanded(child:Text('مصحح التشغيل المباشر',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900))),IconButton(tooltip:'مسح السجل',onPressed:(){setState((){_previewDebugLogs.clear();_previewApiLogs.clear();});refresh((){});},icon:const Icon(Icons.delete_sweep_outlined,color:Colors.white70)),IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:Colors.white70))]),
+      SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final item in const [(0,'الحالة والمتغيرات'),(1,'سجل التنفيذ'),(2,'قاعدة البيانات'),(3,'الشبكة API')])Padding(padding:const EdgeInsetsDirectional.only(end:6),child:ChoiceChip(label:Text(item.$2),selected:_previewDebugTab==item.$1,onSelected:(_){setState(()=>_previewDebugTab=item.$1);refresh((){});},selectedColor:cyan))])),
+      const Divider(color:Color(0x33475570)),
+      Expanded(child:Builder(builder:(context){
+        if(_previewDebugTab==0){
+          Widget valueEditor(String scope,String key,Object? value){
+            return Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[
+              Expanded(flex:4,child:Text(key,style:const TextStyle(color:Colors.white70,fontSize:11),overflow:TextOverflow.ellipsis)),
+              Expanded(flex:6,child:TextFormField(
+                key:ValueKey('debug_${scope}_${key}_${value}'),
+                initialValue:jsonEncode(value),
+                style:const TextStyle(color:Colors.white,fontSize:11),
+                decoration:const InputDecoration(isDense:true,filled:true,fillColor:bg,border:OutlineInputBorder()),
+                onFieldSubmitted:(raw){_mutatePreviewDebugValue(scope,key,_parsePreviewDebugValue(raw));refresh((){});},
+              )),
+            ]));
+          }
+          return ListView(children:[
+            const Text('VisualAppState · تعديل فوري',style:TextStyle(color:Color(0xFF10B981),fontWeight:FontWeight.w800)),
+            if(_previewSharedState.isEmpty)const Text('لا توجد قيم حالة مشتركة بعد.',style:TextStyle(color:Colors.white54)),
+            for(final entry in _previewSharedState.entries)valueEditor('shared',entry.key,entry.value),
+            const SizedBox(height:10),const Text('Event Variables · متغيرات الحدث',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+            if(_previewVariables.isEmpty)const Text('لا توجد متغيرات حدث بعد.',style:TextStyle(color:Colors.white54)),
+            for(final entry in _previewVariables.entries)valueEditor('event',entry.key,entry.value),
+            const SizedBox(height:10),const Text('Route Arguments · وسائط التنقل',style:TextStyle(color:cyan,fontWeight:FontWeight.w800)),
+            if(_previewRouteArguments.isEmpty)const Text('لا توجد وسائط تنقل بعد.',style:TextStyle(color:Colors.white54)),
+            for(final entry in _previewRouteArguments.entries)valueEditor('route',entry.key,entry.value),
+            const Padding(padding:EdgeInsets.only(top:8),child:Text('اكتب قيمة JSON ثم اضغط Enter لتحديث المعاينة مباشرة.',style:TextStyle(color:Colors.white38,fontSize:10))),
+          ]);
+        }
+        if(_previewDebugTab==1){
+          final logs=_previewDebugLogs.where((e)=>_previewDebugFilter=='All'||(_previewDebugFilter=='Errors'&&e['error']==true)||(_previewDebugFilter=='Network'&&e['category']=='Network')||(_previewDebugFilter=='Database'&&e['category']=='Database')).toList();
+          return Column(children:[
+            Wrap(spacing:4,children:[for(final filter in const ['All','Errors','Network','Database'])ChoiceChip(label:Text(filter),selected:_previewDebugFilter==filter,onSelected:(_){setState(()=>_previewDebugFilter=filter);refresh((){});})]),
+            Expanded(child:logs.isEmpty?const Center(child:Text('لا توجد سجلات.',style:TextStyle(color:Colors.white54))):ListView.builder(itemCount:logs.length,itemBuilder:(context,index){final e=logs[index],failed=e['error']==true;return Container(margin:const EdgeInsets.symmetric(vertical:3),padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(8),border:Border.all(color:failed?const Color(0x99EF4444):const Color(0x33475570))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Text(e['category'].toString(),style:TextStyle(color:failed?const Color(0xFFF87171):cyan,fontSize:10,fontWeight:FontWeight.bold)),const Spacer(),Text(e['time'].toString().substring(11,19),style:const TextStyle(color:Colors.white38,fontSize:9))]),Text(e['message'].toString(),style:TextStyle(color:failed?const Color(0xFFFCA5A5):Colors.white,fontSize:11)),Text([e['screen'],e['element'],e['block']].where((v)=>v!=null).join(' · '),style:const TextStyle(color:Colors.white38,fontSize:9)),if(e['details']!=null)Text(e['details'].toString(),style:const TextStyle(color:Colors.white54,fontSize:9))]));})),
+          ]);
+        }
+        if(_previewDebugTab==2){
+          final engine=_previewDatabase;
+          final snapshot=engine?.snapshot()??<String,List<Map<String,Object?>>>{};
+          return ListView(children:[
+            Row(children:[
+              const Expanded(child:Text('Live DB Inspector · قاعدة بيانات المعاينة',style:TextStyle(color:Color(0xFF10B981),fontWeight:FontWeight.w800))),
+              IconButton(tooltip:'تحديث الجداول والسجلات',onPressed:(){setState((){});refresh((){});},icon:const Icon(Icons.refresh,color:cyan)),
+            ]),
+            const Text('المحرك الحالي محاكي SQLite داخل الذاكرة؛ يعرض سجلات عمليات المعاينة الحالية.',style:TextStyle(color:Colors.white54,fontSize:10)),
+            if(_databaseSchema.tables.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('لا توجد جداول. أنشئ مخطط قاعدة البيانات أولاً.',style:TextStyle(color:Colors.white54))),
+            for(final definition in _databaseSchema.tables)
+              Builder(builder:(_){
+                final rows=snapshot[definition.name]??<Map<String,Object?>>[];
+                final columns=definition.columns.map((column)=>column.name).toList();
+                return ExpansionTile(
+                  key:PageStorageKey<String>('debug_db_${definition.name}'),
+                  title:Text(definition.name,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+                  subtitle:Text('${rows.length} سجل · ${columns.length} عمود',style:const TextStyle(color:Colors.white54,fontSize:10)),
+                  children:[
+                    Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
+                      onPressed:engine==null?null:(){
+                        final removed=engine.clearTable(definition.name);
+                        setState((){
+                          _previewDataContext['database.${definition.name}.rows']=<Map<String,Object?>>[];
+                          if(_previewSharedState.containsKey('database.${definition.name}.rows'))_previewSharedState['database.${definition.name}.rows']=<Map<String,Object?>>[];
+                        });
+                        _recordPreviewDebug('Database','Clear Table · ${definition.name}',details:'تم حذف $removed سجل من محرك المعاينة.');
+                        refresh((){});
+                      },
+                      icon:const Icon(Icons.delete_sweep_outlined,color:Color(0xFFF87171),size:17),
+                      label:const Text('تفريغ الجدول'),
+                    )),
+                    if(rows.isEmpty)const Padding(padding:EdgeInsets.all(10),child:Text('الجدول فارغ.',style:TextStyle(color:Colors.white38,fontSize:10))),
+                    if(rows.isNotEmpty&&columns.isNotEmpty)SingleChildScrollView(
+                      scrollDirection:Axis.horizontal,
+                      child:DataTable(
+                        headingRowHeight:36,dataRowMinHeight:32,dataRowMaxHeight:56,
+                        columns:[for(final column in columns)DataColumn(label:Text(column,style:const TextStyle(color:cyan,fontSize:10)))],
+                        rows:[for(final row in rows)DataRow(cells:[for(final column in columns)DataCell(ConstrainedBox(constraints:const BoxConstraints(maxWidth:180),child:Text(jsonEncode(row[column]),style:const TextStyle(color:Colors.white70,fontSize:10),overflow:TextOverflow.ellipsis)))])],
+                      ),
+                    ),
+                  ],
+                );
+              }),
+          ]);
+        }
+        return ListView(children:[
+          Row(children:[
+            const Expanded(child:Text('Live Network / API Inspector · سجل REST',style:TextStyle(color:cyan,fontWeight:FontWeight.w800))),
+            IconButton(tooltip:'تحديث سجل الطلبات',onPressed:(){setState((){});refresh((){});},icon:const Icon(Icons.refresh,color:cyan)),
+          ]),
+          if(_previewApiLogs.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('لا توجد طلبات REST منفذة في هذه المعاينة بعد.',style:TextStyle(color:Colors.white54,fontSize:11))),
+          for(final e in _previewApiLogs)Container(
+            margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(10),
+            decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(8),border:Border.all(color:e['error']!=null?const Color(0x667F1D1D):const Color(0x33475570))),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Wrap(spacing:8,runSpacing:4,children:[
+                Text(e['method'].toString(),style:const TextStyle(color:cyan,fontWeight:FontWeight.w900,fontSize:11)),
+                Text('HTTP ${e['status']}',style:TextStyle(color:e['error']!=null?const Color(0xFFF87171):const Color(0xFF10B981),fontWeight:FontWeight.bold,fontSize:11)),
+                Text('${e['durationMs']??0} ms',style:const TextStyle(color:Colors.white54,fontSize:10)),
+              ]),
+              Text(e['name'].toString(),style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700)),
+              SelectableText(e['url'].toString(),style:const TextStyle(color:Colors.white54,fontSize:9)),
+              const SizedBox(height:5),
+              const Text('Response Body',style:TextStyle(color:cyan,fontSize:10,fontWeight:FontWeight.bold)),
+              SelectableText(e['response'] is String?e['response'].toString():const JsonEncoder.withIndent('  ').convert(e['response']),style:const TextStyle(color:Colors.white70,fontSize:10)),
+              if(e['error']!=null&&e['error'].toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:5),child:Text('Error: ${e['error']}',style:const TextStyle(color:Color(0xFFF87171),fontSize:10))),
+            ]),
+          ),
+        ]);
+      })),
+    ]))))));
+  }
+
+  Future<void> _runLiveEvent(_Node node) async {
+    if(!_livePreviewMode)return;
+    try{
+      final initial=<String,Object?>{for(final variable in variables)variable.name:(variable.value=='true'?true:variable.value=='false'?false:num.tryParse(variable.value)??variable.value)}..addAll(_previewVariables);
+      for(final entry in _previewSharedState.entries){
+        initial[entry.key]=entry.value;
+        initial['__bisho_shared_${entry.key}']=entry.value;
+      }
+      for(final entry in _previewRouteArguments.entries){
+        initial['__bisho_route_${entry.key}']=entry.value;
+      }
+      _seedPreviewRouteFallbacks(_visualBlocks(node,'onPressed'),initial);
+      _previewPendingNavigationMode=null;
+      final endpoints=<String,VisualMockEndpoint>{for(final endpoint in _mockEndpoints)endpoint.id:endpoint};
+      _recordPreviewDebug('Trace','بدء onPressed',elementId:node.id,blockType:'event');
+      final execution=await VisualMockApiAstExecutor().execute(
+        _prepareLivePreviewBlocks(_visualBlocks(node,'onPressed')),
+        endpoints:endpoints,
+        onTrace:(block,step)=>_recordPreviewDebug('Trace','الخطوة $step · ${block['type']??'unknown'} · ${block['id']??'بدون معرّف'}',elementId:node.id,blockType:block['type']?.toString()),
+        onError:(block,step,error)=>_recordPreviewDebug('Errors','فشل تنفيذ الخطوة $step · ${block['type']??'unknown'} · ${error.toString()}',error:true,elementId:node.id,blockType:block['type']?.toString(),details:'Block ID: ${block['id']??'unknown'} · Inputs: ${jsonEncode(block['inputs']??{})}'),
+        onExternalOperation:(type,inputs,values)=>_executePreviewExternalOperation(type,inputs,values),
+        initialVariables:initial,
+        onState:(endpointId,response){
+          if(!mounted)return;
+          setState((){
+            _lastMockApiResult=response;
+            if(response.state==VisualMockApiState.loading){
+              _previewNotice='جار تحميل بيانات '+endpointId+'...';
+            }else if(response.isSuccess){
+              if(response.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(response.data as Map));
+              _previewNotice='نجح الطلب '+response.statusCode.toString()+' · '+endpointId;
+            }else{
+              _previewNotice='خطأ '+response.statusCode.toString()+': '+(response.errorMessage??'');
+            }
+          });
+        },
+      );
+      if(!mounted)return;
+      final result=execution.runtimeResult;
+      final sharedUpdates=<String,Object?>{};
+      for(final entry in result.variables.entries){
+        if(entry.key.startsWith('__bisho_shared_'))sharedUpdates[entry.key.substring('__bisho_shared_'.length)]=entry.value;
+      }
+      final rawRouteArguments=result.variables['__bisho_route_arguments'];
+      final nextRouteArguments=<String,Object?>{};
+      if(rawRouteArguments is Map){
+        for(final entry in rawRouteArguments.entries){
+          final value=entry.value;
+          if(value is Map&&value[r'$state'] is String){
+            final key=value[r'$state'].toString();
+            nextRouteArguments[entry.key.toString()]=result.variables['__bisho_shared_$key']??sharedUpdates[key]??_previewSharedState[key];
+          }else if(value is Map&&value[r'$expression'] is String){
+            nextRouteArguments[entry.key.toString()]=_evaluatePreviewExpression(value[r'$expression'].toString(),result.variables);
+          }else{
+            nextRouteArguments[entry.key.toString()]=value;
+          }
+        }
+      }
+      final cleanVariables=<String,Object?>{
+        for(final entry in result.variables.entries)
+          if(!entry.key.startsWith('__bisho_')&&entry.key!='__bisho_route_arguments')entry.key:entry.value,
+      };
+      setState((){
+        _previewVariables..clear()..addAll(cleanVariables)..addAll(nextRouteArguments);
+        _previewSharedState.addAll(sharedUpdates);
+        _previewDataContext..addAll(cleanVariables)..addAll(sharedUpdates)..addAll(nextRouteArguments);
+        if(rawRouteArguments is Map)_previewRouteArguments..clear()..addAll(nextRouteArguments);
+        _previewTextOverrides.addAll(result.textUpdates);
+        _previewColorOverrides.addAll(result.colorUpdates);
+        if(execution.apiResults.isEmpty){
+          _previewNotice=result.messages.isEmpty?'تم تنفيذ '+result.steps.toString()+' خطوة آمنة.':result.messages.join(' · ');
+        }else if(result.messages.isNotEmpty){
+          _previewNotice=result.messages.join(' · ');
+        }
+      });
+      _recordPreviewDebug('Trace','اكتمل الحدث · ${result.steps} خطوة',elementId:node.id,blockType:'event');
+      _enforceCurrentPreviewRoute();
+      final target=result.navigationTarget;
+      if(target!=null&&pages.any((page)=>page.id==target)){
+        switch(_previewPendingNavigationMode){
+          case 'push':_previewNavigationStack.add(activePageId);break;
+          case 'replace':break;
+          case 'clearStack':_previewNavigationStack.clear();break;
+          case 'pop':if(_previewNavigationStack.isNotEmpty)_previewNavigationStack.removeLast();break;
+        }
+        _openPage(target);
+      }
+    }catch(error){_recordPreviewDebug('Errors','تعذر تنفيذ المعاينة: '+error.toString(),error:true,elementId:node.id,blockType:'event');if(mounted)setState(()=>_previewNotice='تعذر تنفيذ المعاينة: '+error.toString());}
+  }
+  Future<void> _loadMockEndpoints() async {
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      final raw=prefs.getString('visual_builder_mock_endpoints_v1');      if(raw==null||raw.isEmpty)return;
+      final decoded=jsonDecode(raw);
+      if(decoded is! List)return;
+      final loaded=decoded.whereType<Map>().map((item)=>VisualMockEndpoint.fromJson(Map<String,dynamic>.from(item))).toList();      if(mounted)setState((){_mockEndpoints..clear()..addAll(loaded);});    } catch (_) {}
+  }
+
+  Future<void> _persistMockEndpoint(VisualMockEndpoint endpoint) async {
+    final prefs=await SharedPreferences.getInstance();
+    final updated=<VisualMockEndpoint>[..._mockEndpoints.where((item)=>item.id!=endpoint.id),endpoint];
+    await prefs.setString('visual_builder_mock_endpoints_v1',jsonEncode(updated.map((item)=>item.toJson()).toList()));
+    if(mounted)setState((){_mockEndpoints..clear()..addAll(updated);});
+  }
+
+  List<_Node> _buildBoundListChildren(_Node listNode) {
+    final items=const VisualDataBindingResolver().expandList(_previewDataContext,listNode.text).take(50).toList();
+    final result=< _Node >[];
+    for(var itemIndex=0;itemIndex<items.length;itemIndex++){
+      var sequence=0;
+      _Node clone(_Node source){        final id=-((listNode.id.abs()+1)*100000+(itemIndex+1)*1000+(sequence++));
+        final copy=_Node(id,source.kind,
+          const VisualDataBindingResolver().interpolate(source.text,_previewDataContext,scope:{'item':items[itemIndex]}),
+          color:source.color,background:source.background,size:source.size,padding:source.padding,
+          radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,
+          marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,          children:source.children.map(clone).toList(),events:Map<String,String>.from(source.events));
+        copy.textVariable=null;copy.visibilityVariable=source.visibilityVariable;
+        copy.assetImage=source.assetImage;copy.iconName=source.iconName;
+        return copy;
+      }
+      for(final template in listNode.children){result.add(clone(template));}
+    }
+    return result;
+  }
+
+  Future<void> _showDataApiWorkbench() async {
+    final id=TextEditingController(text:_mockEndpoints.isEmpty?'users':_mockEndpoints.first.id);
+    final name=TextEditingController(text:_mockEndpoints.isEmpty?'مستخدمون':_mockEndpoints.first.name);
+    final path=TextEditingController(text:_mockEndpoints.isEmpty?'/users':_mockEndpoints.first.path);
+    final delay=TextEditingController(text:_mockEndpoints.isEmpty?'300':_mockEndpoints.first.delayMs.toString());
+    final json=TextEditingController(text:_mockEndpoints.isEmpty?'{"user":{"name":"سارة","email":"sara@example.com"},"products":[{"name":"قلم","price":5},{"name":"دفتر","price":12}]}':_mockEndpoints.first.successJson);
+    final error=TextEditingController(text:_mockEndpoints.isEmpty?'تعذر تحميل البيانات':_mockEndpoints.first.errorMessage);
+    final binding=TextEditingController(text:'user.name');
+    var errorStatus=500;
+    try {
+      await showDialog<void>(context:_designerPanelContext??context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,refresh)=>AlertDialog(
+        backgroundColor:panel,
+        title:const Text('محاكي API وربط البيانات',style:TextStyle(color:Colors.white)),
+        content:SizedBox(width:520,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('محاكاة محلية بالكامل — لا يوجد اتصال إنترنت.',style:TextStyle(color:Colors.white70)),
+          if(_mockEndpoints.isNotEmpty)Wrap(spacing:6,children:_mockEndpoints.map((endpoint)=>ActionChip(label:Text(endpoint.name),onPressed:(){refresh((){id.text=endpoint.id;name.text=endpoint.name;path.text=endpoint.path;delay.text=endpoint.delayMs.toString();json.text=endpoint.successJson;error.text=endpoint.errorMessage;errorStatus=endpoint.errorStatus;});})).toList()),
+          TextField(controller:id,decoration:const InputDecoration(labelText:'معرف نقطة الاتصال')),
+          TextField(controller:name,decoration:const InputDecoration(labelText:'الاسم')),
+          TextField(controller:path,decoration:const InputDecoration(labelText:'المسار المحلي مثل /users')),
+          TextField(controller:delay,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'تأخير التحميل (ms)')),
+          TextField(controller:json,maxLines:4,decoration:const InputDecoration(labelText:'Success 200 · JSON')),
+          Align(alignment:AlignmentDirectional.centerStart,child:Wrap(spacing:8,children:[ChoiceChip(label:const Text('400'),selected:errorStatus==400,onSelected:(_)=>refresh(()=>errorStatus=400)),ChoiceChip(label:const Text('500'),selected:errorStatus==500,onSelected:(_)=>refresh(()=>errorStatus=500))])),
+          TextField(controller:error,decoration:const InputDecoration(labelText:'رسالة الخطأ')),
+          const Divider(height:22),
+          const Text('ربط العنصر المحدد بمسار JSON',style:TextStyle(color:Colors.white)),
+          TextField(controller:binding,decoration:const InputDecoration(labelText:'user.name أو products أو user.avatar')),
+          Wrap(spacing:6,children:[
+            TextButton(key:const ValueKey('visual_bind_selected_text'),onPressed:selected==null?null:(){
+              final pathValue=binding.text.trim().replaceAll('{','').replaceAll('}','');
+              _snapshot();setState(()=>selected!.text='{{'+pathValue+'}}');_syncActivePage();Navigator.pop(dialogContext);
+            },child:const Text('ربط النص')),
+            TextButton(key:const ValueKey('visual_bind_selected_image'),onPressed:selected==null?null:(){
+              final pathValue=binding.text.trim().replaceAll('{','').replaceAll('}','');
+              _snapshot();setState(()=>selected!.text='{{'+pathValue+'}}');_syncActivePage();Navigator.pop(dialogContext);
+            },child:const Text('ربط رابط الصورة')),
+            TextButton(key:const ValueKey('visual_bind_selected_list'),onPressed:selected==null?null:(){
+              final node=selected!;
+              final pathValue=binding.text.trim().replaceAll('{','').replaceAll('}','');
+              _snapshot();setState((){
+                if(!const {'listView','gridView'}.contains(node.kind))node.kind='listView';node.text='{{'+pathValue+'}}';
+                if(node.children.isEmpty)node.children.add(_Node(nextId++,'text','{{item.name}}'));
+              });_syncActivePage();Navigator.pop(dialogContext);
+            },child:const Text('ربط قائمة')),
+          ]),
+          Wrap(spacing:6,children:[
+            FilledButton(key:const ValueKey('visual_mock_api_save_endpoint'),onPressed:()async{
+              try{
+                final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
+                await _persistMockEndpoint(endpoint);
+                if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content:Text('تم حفظ نقطة الاتصال محلياً.')));
+              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('تعذر الحفظ: '+e.toString())));}            },child:const Text('حفظ')),
+            OutlinedButton(key:const ValueKey('visual_mock_api_test_success'),onPressed:()async{
+              try{
+                final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
+                final result=await VisualMockApiSimulator().execute(endpoint,succeed:true,onLoading:(value){if(mounted){setState(()=>_lastMockApiResult=value);refresh((){});}});
+                if(!mounted)return;
+                setState((){
+                  _lastMockApiResult=result;
+                  if(result.data is Map)_previewDataContext.addAll(Map<String,Object?>.from(result.data as Map));
+                  _previewNotice='نجح Mock API: '+result.statusCode.toString();
+                });
+                refresh((){});
+              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('خطأ المحاكاة: '+e.toString())));}
+            },child:const Text('اختبار نجاح')),
+            OutlinedButton(key:const ValueKey('visual_mock_api_test_error'),onPressed:()async{
+              try{
+                final endpoint=VisualMockEndpoint.fromJson({'id':id.text.trim(),'name':name.text.trim(),'method':'GET','path':path.text.trim(),'delayMs':int.tryParse(delay.text)??300,'successStatus':200,'successJson':json.text,'errorStatus':errorStatus,'errorMessage':error.text});
+                final result=await VisualMockApiSimulator().execute(endpoint,succeed:false,onLoading:(value){if(mounted){setState(()=>_lastMockApiResult=value);refresh((){});}});
+                if(!mounted)return;
+                setState(()=>_lastMockApiResult=result);
+                refresh((){});
+              }catch(e){if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('خطأ المحاكاة: '+e.toString())));}
+            },child:const Text('اختبار خطأ')),
+          ]),
+          if(_lastMockApiResult!=null)Text(
+            _lastMockApiResult!.state==VisualMockApiState.loading?'Loading...':
+            _lastMockApiResult!.isSuccess?'Success '+_lastMockApiResult!.statusCode.toString():
+            'Error '+_lastMockApiResult!.statusCode.toString()+': '+(_lastMockApiResult!.errorMessage??''),
+            style:const TextStyle(color:Color(0xFF10B981)),
+          ),
+          const Text('استخدم {{user.name}} للنصوص و{{products}} للقوائم. أضف كتلة Mock API إلى حدث الزر لتشغيل فروع AST.',style:TextStyle(color:Colors.white54,fontSize:11)),
+        ]))),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إغلاق'))],
+      )));
+    }finally{
+      // showDialog completes when pop starts; let the reverse transition detach
+      // its TextFields before disposing their controllers.
+      await Future<void>.delayed(const Duration(milliseconds:300));
+      id.dispose();name.dispose();path.dispose();delay.dispose();json.dispose();error.dispose();binding.dispose();
+    }
+  }
+
+  void _updateSmartGuides(Offset globalPosition){
+    final object=_canvasSurfaceKey.currentContext?.findRenderObject();if(object is! RenderBox||!object.hasSize)return;
+    final local=object.globalToLocal(globalPosition),size=object.size;final xs=<double>[],ys=<double>[];final cx=size.width/2,cy=size.height/2;
+    if((local.dx-cx).abs()<9)xs.add(cx);if((local.dy-cy).abs()<9)ys.add(cy);
+    for(final entry in _nodeGuideKeys.entries){if(entry.key==_draggingGuideNodeId)continue;final target=entry.value.currentContext?.findRenderObject();if(target is! RenderBox||!target.hasSize)continue;final origin=object.globalToLocal(target.localToGlobal(Offset.zero));final center=origin+Offset(target.size.width/2,target.size.height/2);final xCandidates=<double>[origin.dx,center.dx,origin.dx+target.size.width];final yCandidates=<double>[origin.dy,center.dy,origin.dy+target.size.height];for(final x in xCandidates){if((local.dx-x).abs()<8)xs.add(x);}for(final y in yCandidates){if((local.dy-y).abs()<8)ys.add(y);}}
+    final nextX=xs.toSet().toList()..sort(),nextY=ys.toSet().toList()..sort();if(mounted&&(nextX.toString()!=_smartGuideXs.toString()||nextY.toString()!=_smartGuideYs.toString()))setState((){_smartGuideXs=nextX;_smartGuideYs=nextY;});
+  }
+  void _clearSmartGuides(){if(mounted)setState((){_smartGuideXs=<double>[];_smartGuideYs=<double>[];_draggingGuideNodeId=null;});}
+
+  Widget _previewTreeNode(_Node n,{int? index,bool root=false}){
+
+    final active=n.id==selectedId||selectedIds.contains(n.id);
+    final isPrimarySelection=n.id==selectedId;
+    final c=Color(n.color);
+    Widget content;
+    if(const {'column','row','container','card','listView','gridView','drawer','expanded','padding','center'}.contains(n.kind)){
+      final children=(n.kind=='listView'||n.kind=='gridView')&&n.text.contains('{{')?_buildBoundListChildren(n):n.children;
+      final empty=children.isEmpty;
+      final rendered=empty
+        ? <Widget>[Container(
+            constraints:const BoxConstraints(minHeight:54,minWidth:70),
+            alignment:Alignment.center,
+            decoration:BoxDecoration(border:Border.all(color:const Color(0xFF60A5FA)),borderRadius:BorderRadius.circular(7),color:const Color(0xFFEFF6FF)),
+            child:Text(n.kind=='drawer'?'قائمة جانبية':'أفلت عنصراً هنا',style:const TextStyle(color:Color(0xFF2563EB),fontSize:10)),
+          )]
+        : children.map((child)=>_previewNestedDropTarget(child,children)).toList();
+      if(n.text.trim().isNotEmpty){
+        rendered.insert(0,Padding(
+          padding:const EdgeInsets.only(bottom:4),
+          child:Text(
+            _previewNodeText(n),
+            style:TextStyle(color:Color(n.color),fontSize:n.size,fontWeight:FontWeight.w700,fontFamily:n.fontFamily),
+          ),
+        ));
+      }
+      content=DragTarget<int>(
+        onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,n),
+        onAcceptWithDetails:(details)=>_moveExistingNodeInto(details.data,n),
+        builder:(context,movingCandidates,movingRejected)=>DragTarget<String>(
+          key:ValueKey('visual_builder_child_drop_${n.id}'),
+          onWillAcceptWithDetails:(_)=>true,
+          onAcceptWithDetails:(details)=>_addChild(n.id,details.data),
+          builder:(context,candidates,rejected){
+            final isHovering=candidates.isNotEmpty||movingCandidates.isNotEmpty;
+            final border=isHovering?const Color(0xFF2563EB):const Color(0xFF93C5FD);
+            final child=n.kind=='row'
+              ? SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:rendered))
+              : n.kind=='gridView'
+                ? GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:n.gridColumns,children:rendered)
+                : n.kind=='listView'
+                  ? ListView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),children:rendered)
+                  : n.height>0&&const {'container','card','drawer'}.contains(n.kind)
+                ? SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered))
+                : Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:rendered);
+            return SizedBox(
+              width:n.width>0?n.width:null,
+              child:AnimatedContainer(
+              duration:const Duration(milliseconds:120),
+              constraints:const BoxConstraints(minHeight:64,minWidth:84),
+              padding:EdgeInsets.all(n.padding),
+              alignment:n.kind=='center'?Alignment.center:null,
+              decoration:BoxDecoration(
+                color:n.kind=='container'||n.kind=='card'||n.kind=='drawer'?Color(n.background):const Color(0xFFF8FAFC),
+                border:Border.all(color:border,width:isHovering?2.5:1),
+                borderRadius:BorderRadius.circular(n.radius),
+                boxShadow:isHovering?const [BoxShadow(color:Color(0x553B82F6),blurRadius:9,spreadRadius:1)]:const [],
+              ),
+              child:child,
+              ),
+            );
+          },
+        ),
+      );
+    }else{
+      switch(n.kind){
+        case 'heading':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,fontWeight:FontWeight.w800,color:Color(_previewColorOverrides[n.id]??n.color),fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+        case 'text':content=Text(_previewTextOverrides[n.id]??_previewNodeText(n),style:TextStyle(fontSize:n.size,color:Color(_previewColorOverrides[n.id]??n.color),height:1.6,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial']));break;
+        case 'button':content=FilledButton(onPressed:()=>_livePreviewMode?_runLiveEvent(n):n.actionTargetPageId==null?null:_openPage(n.actionTargetPageId!),style:FilledButton.styleFrom(backgroundColor:Color(n.background),foregroundColor:c,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(n.radius))),child:Text(_previewNodeText(n),style:TextStyle(fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+        case 'image':{
+          final source=_previewNodeText(n);
+          final isDataImage=source.startsWith('data:image/');
+          final boundRemote=n.text.contains('{{')&&source.startsWith('http');
+          final isLocalFile=source.isNotEmpty&&!isDataImage&&!source.startsWith('http://')&&!source.startsWith('https://')&&!boundRemote;
+          final double imageHeight=n.height==0?160.0:n.height;
+          content=ClipRRect(
+            borderRadius:BorderRadius.circular(n.radius),
+            child:isDataImage
+              ?Image.memory(base64Decode(source.substring(source.indexOf(',')+1)),height:imageHeight,width:double.infinity,fit:BoxFit.cover)
+              :boundRemote
+                ?const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))
+                :isLocalFile
+                  ?Image.file(File(source),height:imageHeight,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35))))
+                  :Image.network(source,height:imageHeight,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.image_outlined,size:35)))),
+          );
+          break;
+        }
+        case 'card':content=Container(padding:EdgeInsets.all(n.padding),decoration:BoxDecoration(color:Color(_previewColorOverrides[n.id]??n.background),borderRadius:BorderRadius.circular(n.radius)),child:Text(_previewNodeText(n),style:TextStyle(color:c,fontSize:n.size,fontFamily:n.fontFamily,fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'])));break;
+        case 'nav':content=Container(padding:const EdgeInsets.all(8),decoration:const BoxDecoration(color:Color(0xFFF8FAFC),border:Border(top:BorderSide(color:Color(0xFFE2E8F0)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:n.text.split('|').asMap().entries.map((entry)=>TextButton(onPressed:entry.key<pages.length?()=>_openPage(pages[entry.key].id):null,child:Text(entry.value,style:const TextStyle(fontSize:14,color:Color(0xFF334155))))).toList()));break;
+        case 'checkbox':{final key=n.sharedValueKey?.trim()??'';content=CheckboxListTile(value:_previewNodeValue(n),onChanged:!_livePreviewMode||key.isEmpty?null:(value){if(value!=null)setState(()=>_previewSharedState[key]=value);},title:Text(n.text));break;}
+        case 'switch':{final key=n.sharedValueKey?.trim()??'';content=SwitchListTile(value:_previewNodeValue(n),onChanged:!_livePreviewMode||key.isEmpty?null:(value)=>setState(()=>_previewSharedState[key]=value),title:Text(n.text));break;}
+        case 'input':{final key=n.sharedValueKey?.trim()??'';content=TextField(
+           enabled:true,
+           onTap:()=>_selectNode(n),
+           onChanged:(value){_previewTextOverrides[n.id]=value;if(_livePreviewMode&&key.isNotEmpty)setState(()=>_previewSharedState[key]=value);},
+           decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:8),hintText:n.text,border:OutlineInputBorder(borderRadius:BorderRadius.circular(n.radius))),
+         );break;}
+case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
+        case 'divider':content=const Divider();break;
+        default:content=SizedBox(height:n.height>0?n.height:18);
+      }
+    }
+    if(n.events['__boundIcon']=='true')content=Row(mainAxisSize:MainAxisSize.min,children:[Icon(_iconData(n.iconName),color:c,size:20),const SizedBox(width:5),Flexible(child:content)]);
+    if(n.assetImage!=null){final imageBytes=base64Decode(n.assetImage!.split(',').last);content=Stack(alignment:Alignment.center,children:[Positioned.fill(child:Image.memory(imageBytes,fit:BoxFit.cover)),content]);}
+    return Visibility(visible:_previewNodeVisible(n),child:Draggable<int>(
+      data:n.id,
+      maxSimultaneousDrags:_livePreviewMode?0:1,
+      onDragStarted:()=>setState(()=>_draggingGuideNodeId=n.id),
+      onDragUpdate:(details)=>_updateSmartGuides(details.globalPosition),
+      onDragEnd:(_)=>_clearSmartGuides(),
+      feedback:Material(
+        color:Colors.transparent,
+        child:ConstrainedBox(
+          constraints:const BoxConstraints(maxWidth:220),
+          child:Opacity(
+            opacity:.88,
+            child:DecoratedBox(
+              decoration:BoxDecoration(color:const Color(0xFFEFF6FF),border:Border.all(color:const Color(0xFF2563EB),width:2),borderRadius:BorderRadius.circular(9),boxShadow:const [BoxShadow(color:Color(0x553B82F6),blurRadius:12)]),
+              child:Padding(padding:const EdgeInsets.all(10),child:Text(n.text.isEmpty?n.kind:n.text,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xFF1E3A8A),fontSize:12,fontWeight:FontWeight.w700))),
+            ),
+          ),
+        ),
+      ),
+      child:GestureDetector(
+        key:ValueKey('visual_builder_canvas_node_${n.kind}_${n.id}'),
+        onLongPress:_livePreviewMode?null:()=>_toggleGroupNode(n),
+        onDoubleTap:_livePreviewMode?null:()=>_editInlineText(n),
+        onTap:_livePreviewMode?null:()=>_selectNode(n),
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          if(isPrimarySelection&&!_livePreviewMode&&!_placeContextToolbarBelow(n))_canvasContextPill(n),
+          Container(
+            key:_nodeGuideKeys.putIfAbsent(n.id,()=>GlobalKey()),
+            margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
+            padding:EdgeInsets.all(active?3:1),
+            decoration:BoxDecoration(border:Border.all(color:active?violet:Colors.transparent,width:active?1.5:0),borderRadius:BorderRadius.circular(9),color:active?violet.withValues(alpha:.06):Colors.transparent),
+            child:CustomPaint(
+              foregroundPainter:_showLayoutBounds&&const {'container','row','column','padding','center','expanded','card','nav'}.contains(n.kind)?const _DashedBorderPainter(Color(0xFF38BDF8)):null,
+              child:root
+                ? Row(children:[
+                    Expanded(child:Padding(
+                      padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container','padding','center','expanded'}.contains(n.kind)?0:n.padding),
+                      child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:n.alignment=='stretch'?double.infinity:null,height:n.height>0?n.height:null,child:content)),
+                    )),
+                    if(index!=null)ReorderableDragStartListener(index:index,child:Tooltip(message:'اسحب لإعادة الترتيب',child:Icon(Icons.drag_indicator,color:active?violet:Colors.blueGrey,size:16))),
+                  ])
+                : Padding(padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container','padding','center','expanded'}.contains(n.kind)?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:null,height:n.height>0?n.height:null,child:content))),
+            ),
+          ),
+          if(isPrimarySelection&&!_livePreviewMode&&_placeContextToolbarBelow(n))_canvasContextPill(n),
+        ]),
+      ),
+    ));
+  }
   void _handleCanvasMenuAction(String action){
     if(action.startsWith('template:')){_applyTemplate(action.substring(9));return;}
     if(action.startsWith('target:')){final value=int.tryParse(action.substring(7));if(value!=null)setState(()=>target=value.clamp(0,5));return;}
