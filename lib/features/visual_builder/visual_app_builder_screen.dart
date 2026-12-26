@@ -8250,7 +8250,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         ),
         IconButton(
           tooltip: 'فحص التصميم قبل التصدير',
-          onPressed: _validateDesign,
+          onPressed: _showDesignReport,
           padding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.fact_check_outlined, color: cyan, size: 18),
