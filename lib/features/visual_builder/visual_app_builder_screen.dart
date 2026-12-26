@@ -8090,7 +8090,35 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       Expanded(child:ListView(
         key:const ValueKey('visual_builder_layer_tree_list'),
         padding:const EdgeInsetsDirectional.only(bottom:12),
-        children:[_layerBranch(nodes,depth:0)],
+        children:[
+          if(_layerSearchQuery.trim().isNotEmpty&&!nodes.any(_layerNodeMatches))
+            Padding(
+              padding:const EdgeInsets.symmetric(horizontal:12,vertical:22),
+              child:Column(
+                mainAxisSize:MainAxisSize.min,
+                children:[
+                  const Icon(Icons.search_off_rounded,size:25,color:Colors.white38),
+                  const SizedBox(height:7),
+                  const Text('لا توجد نتائج مطابقة',style:TextStyle(color:Colors.white70,fontSize:11,fontWeight:FontWeight.w700)),
+                  const SizedBox(height:3),
+                  const Text('جرّب اسمًا أو نوعًا آخر',style:TextStyle(color:Colors.white38,fontSize:9)),
+                  const SizedBox(height:8),
+                  TextButton.icon(
+                    onPressed:()=>setState(()=>_layerSearchQuery=''),
+                    icon:const Icon(Icons.close_rounded,size:14),
+                    label:const Text('مسح البحث'),
+                    style:TextButton.styleFrom(
+                      foregroundColor:cyan,
+                      visualDensity:VisualDensity.compact,
+                      textStyle:const TextStyle(fontSize:10),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            _layerBranch(nodes,depth:0),
+        ],
       )),
     ]));
   }
