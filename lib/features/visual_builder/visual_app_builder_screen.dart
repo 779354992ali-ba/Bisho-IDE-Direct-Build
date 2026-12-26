@@ -812,7 +812,18 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
     // so popping again would dismiss the workspace route and leave an
     // Offstage/AbsorbPointer overlay intercepting subsequent interactions.
   }
-  void _delete(){if(selected==null)return;_snapshot();setState((){final ids=selectedIds.isNotEmpty?Set<int>.from(selectedIds):<int>{selectedId!};_removeNodeIds(nodes,ids);selectedIds.clear();final remaining=_walkNodes(nodes).toList();selectedId=remaining.isEmpty?null:remaining.last.id;});}
+  void _delete(){
+    if(selected==null)return;
+    _snapshot();
+    setState((){
+      final ids=selectedIds.isNotEmpty?Set<int>.from(selectedIds):<int>{selectedId!};
+      _removeNodeIds(nodes,ids);
+      selectedIds.clear();
+      final remaining=_walkNodes(nodes).toList();
+      selectedId=remaining.isEmpty?null:remaining.last.id;
+      _syncActivePage();
+    });
+  }
   void _wrapSelected(String wrapper){
     final node=selected;
     if(node==null)return;
@@ -835,17 +846,71 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
     if(!mounted||value==null||value==node.text)return;
     _snapshot();setState(()=>node.text=value);_syncActivePage();
   }
+  bool _placeContextToolbarBelow(_Node node){
+    final nodeContext=_nodeGuideKeys[node.id]?.currentContext;
+    final canvasContext=_canvasSurfaceKey.currentContext;
+    if(nodeContext==null||canvasContext==null)return false;
+    final nodeObject=nodeContext.findRenderObject();
+    final canvasObject=canvasContext.findRenderObject();
+    if(nodeObject is! RenderBox||canvasObject is! RenderBox||!nodeObject.hasSize||!canvasObject.hasSize)return false;
+    final nodeTop=nodeObject.localToGlobal(Offset.zero).dy;
+    final canvasTop=canvasObject.localToGlobal(Offset.zero).dy;
+    return nodeTop-canvasTop<48;
+  }
+
   Widget _canvasContextPill(_Node node){
     final siblings=_siblingsForNode(node.id)??nodes;
     final index=siblings.indexWhere((item)=>item.id==node.id);
-    return Material(color:const Color(0xFF17243A),elevation:5,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
-      PopupMenuButton<String>(tooltip:'تغليف بـ',icon:const Icon(Icons.wrap_text,color:Color(0xFF60A5FA),size:17),padding:EdgeInsets.zero,onSelected:_wrapSelected,itemBuilder:(_)=>const [PopupMenuItem(value:'Container',child:Text('Container')),PopupMenuItem(value:'Padding',child:Text('Padding')),PopupMenuItem(value:'Center',child:Text('Center')),PopupMenuItem(value:'Row',child:Text('Row')),PopupMenuItem(value:'Column',child:Text('Column')),PopupMenuItem(value:'Expanded',child:Text('Expanded'))]),
-      IconButton(tooltip:'تحريك لأعلى',onPressed:index>0?()=>_move(-1):null,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.keyboard_arrow_up,color:Colors.white,size:17)),
-      IconButton(tooltip:'تحريك لأسفل',onPressed:index>=0&&index<siblings.length-1?()=>_move(1):null,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.keyboard_arrow_down,color:Colors.white,size:17)),
-      IconButton(tooltip:'تكرار',onPressed:_duplicateSelected,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.copy,color:Colors.white,size:15)),
-      IconButton(tooltip:'حذف',onPressed:_delete,constraints:const BoxConstraints.tightFor(width:27,height:27),padding:EdgeInsets.zero,icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:15)),
-
-    ]))));
+    return Material(
+      color:const Color(0xFF17243A),
+      elevation:6,
+      borderRadius:BorderRadius.circular(18),
+      child:Padding(
+        padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),
+        child:Row(mainAxisSize:MainAxisSize.min,children:[
+          IconButton(
+            tooltip:'تكرار العنصر',
+            onPressed:_duplicateSelected,
+            constraints:const BoxConstraints.tightFor(width:28,height:28),
+            padding:EdgeInsets.zero,
+            visualDensity:VisualDensity.compact,
+            icon:const Icon(Icons.copy_rounded,color:Colors.white,size:15),
+          ),
+          IconButton(
+            tooltip:'تحريك لأعلى',
+            onPressed:index>0?()=>_move(-1):null,
+            constraints:const BoxConstraints.tightFor(width:28,height:28),
+            padding:EdgeInsets.zero,
+            visualDensity:VisualDensity.compact,
+            icon:const Icon(Icons.keyboard_arrow_up_rounded,color:Colors.white,size:18),
+          ),
+          IconButton(
+            tooltip:'تحريك لأسفل',
+            onPressed:index>=0&&index<siblings.length-1?()=>_move(1):null,
+            constraints:const BoxConstraints.tightFor(width:28,height:28),
+            padding:EdgeInsets.zero,
+            visualDensity:VisualDensity.compact,
+            icon:const Icon(Icons.keyboard_arrow_down_rounded,color:Colors.white,size:18),
+          ),
+          IconButton(
+            tooltip:'ربط الحدث · On Tap',
+            onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(node)),
+            constraints:const BoxConstraints.tightFor(width:30,height:28),
+            padding:EdgeInsets.zero,
+            visualDensity:VisualDensity.compact,
+            icon:const Icon(Icons.bolt_rounded,color:Color(0xFF38BDF8),size:17),
+          ),
+          IconButton(
+            tooltip:'حذف العنصر',
+            onPressed:_delete,
+            constraints:const BoxConstraints.tightFor(width:28,height:28),
+            padding:EdgeInsets.zero,
+            visualDensity:VisualDensity.compact,
+            icon:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:16),
+          ),
+        ]),
+      ),
+    );
   }
 
   Future<void> _openAiPromptPanel() async {
@@ -1503,7 +1568,19 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
     throw UnsupportedError('عملية غير مدعومة في المعاينة: '+type);
   }
 
-  void _move(int delta){if(selectedId==null)return;final siblings=_siblingsForNode(selectedId!);if(siblings==null)return;final i=siblings.indexWhere((node)=>node.id==selectedId);if(i<0||i+delta<0||i+delta>=siblings.length)return;_snapshot();setState((){final node=siblings.removeAt(i);siblings.insert(i+delta,node);});}
+  void _move(int delta){
+    if(selectedId==null)return;
+    final siblings=_siblingsForNode(selectedId!);
+    if(siblings==null)return;
+    final i=siblings.indexWhere((node)=>node.id==selectedId);
+    if(i<0||i+delta<0||i+delta>=siblings.length)return;
+    _snapshot();
+    setState((){
+      final node=siblings.removeAt(i);
+      siblings.insert(i+delta,node);
+      _syncActivePage();
+    });
+  }
   String get language=>const ['Dart','HTML','JavaScript','Vue','Swift','Kotlin'][target.clamp(0,5).toInt()];
   String get fileName=>const ['lib/main.dart','index.html','src/App.jsx','src/App.vue','Sources/VisualApp/VisualScreen.swift','app/src/main/java/com/example/visualapp/VisualScreen.kt'][target.clamp(0,5).toInt()];
   String _hex(int c)=>'#'+(c&0xFFFFFF).toRadixString(16).padLeft(6,'0');
@@ -4473,7 +4550,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         onDoubleTap:_livePreviewMode?null:()=>_editInlineText(n),
         onTap:_livePreviewMode?null:()=>_selectNode(n),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          if(active&&root)_canvasContextPill(n),
+          if(active&&!_livePreviewMode&&!_placeContextToolbarBelow(n))_canvasContextPill(n),
           Container(
             key:_nodeGuideKeys.putIfAbsent(n.id,()=>GlobalKey()),
             margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
@@ -4492,6 +4569,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 : Padding(padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container','padding','center','expanded'}.contains(n.kind)?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:null,height:n.height>0?n.height:null,child:content))),
             ),
           ),
+          if(active&&!_livePreviewMode&&_placeContextToolbarBelow(n))_canvasContextPill(n),
         ]),
       ),
     ));
