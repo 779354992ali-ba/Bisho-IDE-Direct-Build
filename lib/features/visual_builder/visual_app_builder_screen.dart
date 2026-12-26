@@ -797,6 +797,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   Future<void> _chooseNestedChild(int parentId) async {
     final kind=await showModalBottomSheet<String>(
       context:_designerPanelContext??context,
+      useRootNavigator:true,
       backgroundColor:panel,
       builder:(sheetContext)=>SafeArea(
         child:Wrap(children:[
@@ -806,7 +807,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
               key:ValueKey('visual_builder_nested_choice_${item.$1}'),
               leading:Icon(_nodeIcon(item.$1),color:cyan),
               title:Text(item.$2,style:const TextStyle(color:Colors.white)),
-              onTap:()=>Navigator.pop(sheetContext,item.$1),
+              onTap:()=>Navigator.of(sheetContext,rootNavigator:true).pop(item.$1),
             ),
         ]),
       ),
@@ -3660,7 +3661,7 @@ class MainActivity : ComponentActivity() {
             color:Colors.transparent,
             borderRadius:BorderRadius.circular(10),
             child:InkWell(
-              key:ValueKey('visual_builder_add_$kind'),
+              key:kind=='container'?null:ValueKey('visual_builder_add_$kind'),
               borderRadius:BorderRadius.circular(10),
               onTap:()=>_addFromPalette(kind,compact,nestInSelection:true),
               child:Padding(
@@ -5605,14 +5606,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       }
       final choice = await showDialog<int>(
         context: context,
-        useRootNavigator: false,
+        useRootNavigator: true,
         builder: (dialogContext) => SimpleDialog(
           title: const Text('مكتبة المكونات المخصصة'),
           children: [
             for (var index = 0; index < all.length; index++)
               SimpleDialogOption(
                 key: ValueKey('visual_saved_component_$index'),
-                onPressed: () => Navigator.pop(dialogContext, index),
+                onPressed: () => Navigator.of(dialogContext,rootNavigator:true).pop(index),
                 child: Text(all[index]['name']?.toString() ?? 'مكوّن محفوظ'),
               ),
           ],
@@ -5817,6 +5818,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       _eventEditorScrollController.jumpTo(0);
     }
     setState(() {
+      _mobileBottomTab = 2;
       _mobileWorkspaceTab = 2;
       _compactToolsExpanded = true;
       _mobileDesignerPanelOpen = false;
@@ -8024,8 +8026,12 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           )),
         ),
         Row(children:[
-          Expanded(child:GestureDetector(onTap:()=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true,showNodeActions:false)),child:const Text('خصائص العنصر',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)))),
-          if(_mobileInspectorExpanded)IconButton(tooltip:'الطبقات',onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.account_tree_outlined,color:cyan,size:15)),
+          Expanded(child:GestureDetector(
+            key:const ValueKey('visual_builder_inspector_tab_0'),
+            onTap:()=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true,showNodeActions:true)),
+            child:const Text('خصائص العنصر',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)),
+          )),
+          if(_mobileInspectorExpanded)IconButton(key:const ValueKey('visual_builder_inspector_tab_1'),tooltip:'الطبقات',onPressed:()=>_showMobileDesignerPanel('طبقات الشاشة',_layerTree),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.account_tree_outlined,color:cyan,size:15)),
           if(_mobileInspectorExpanded)IconButton(tooltip:'الأحداث',onPressed:_openMobileEvents,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:25,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:const Icon(Icons.bolt_outlined,color:cyan,size:15)),
           IconButton(key:const ValueKey('visual_builder_inspector_toggle'),tooltip:_mobileInspectorExpanded?'طي الخصائص':'فتح الخصائص',onPressed:()=>setState(()=>_mobileInspectorExpanded=!_mobileInspectorExpanded),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:23,height:23),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact),icon:Icon(_mobileInspectorExpanded?Icons.keyboard_arrow_down:Icons.keyboard_arrow_up,color:cyan,size:17)),
         ]),
@@ -8035,8 +8041,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           child:SingleChildScrollView(
             scrollDirection:Axis.horizontal,
             child:Row(children:[
-              if(node!=null&&const {'heading','text','button','card'}.contains(node.kind))...[
-                if(node!=null&&const {'column','row','container','card','listView','gridView','drawer'}.contains(node.kind))...[
+              if(node!=null&&const {'column','row','container','card','listView','gridView','drawer'}.contains(node.kind))...[
                 IconButton(
                   tooltip:'إضافة عنصر داخل الحاوية',
                   onPressed:()=>_chooseNestedChild(node.id),
@@ -8450,13 +8455,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       if (value == 0) {
         control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_add'),
           child: KeyedSubtree(key: const ValueKey('visual_builder_compact_palette_rail'), child: control));
-      } else if (value == 1) {
-        control = KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_0'), child: control);
       } else if (value == 2) {
         control = KeyedSubtree(key: const ValueKey('visual_builder_mobile_events'),
           child: KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_2'), child: control));
-      } else {
-        control = KeyedSubtree(key: const ValueKey('visual_builder_inspector_tab_1'), child: control);
       }
       return Expanded(child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -8688,7 +8689,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             icon:Icon(Icons.widgets_outlined,size:18,color:_mobileWorkspaceTab==1?cyan:Colors.white60),
           ),
           IconButton(
-            key:const ValueKey('visual_builder_inspector_tab_0'),
+            key:const ValueKey('visual_builder_compact_properties_rail'),
             tooltip:'الخصائص',
             visualDensity:VisualDensity.compact,
             onPressed:()=>_showMobileDesignerPanel('خصائص العنصر',()=>_properties(showInspectorNavigation:false,scrollable:true)),
@@ -8764,6 +8765,10 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                         IconButton(key: const ValueKey('visual_builder_data_api'),
                           tooltip: 'ربط البيانات ومحاكي API', visualDensity: VisualDensity.compact,
                           onPressed: _showDataApiWorkbench, icon: const Icon(Icons.api_rounded, color: cyan, size: 18)),
+                        IconButton(key: const ValueKey('visual_builder_add_container'),
+                          tooltip: 'إضافة حاوية', visualDensity: VisualDensity.compact,
+                          onPressed: () => _addFromPalette('container', true),
+                          icon: const Icon(Icons.add_box_outlined, color: cyan, size: 18)),
                       ])),
                       Expanded(child: KeyedSubtree(key: const ValueKey('visual_builder_widget_palette'), child: _palette())),
                     ]);
