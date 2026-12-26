@@ -185,7 +185,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   int _paletteCategory=-1;
   String _paletteSearchQuery='';
   int _mobileWorkspaceTab=0;
-  int _mobileBottomTab=-1;
+  int _mobileBottomTab=0;
   int _mobileInspectorTab=0;
   bool _mobileInspectorExpanded=true;
   bool _mobileDesignerPanelOpen=false;
@@ -8701,14 +8701,33 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 switch (_mobileBottomTab) {
                   case 0:
                     panelTitle = 'العناصر';
-                    panelContent = KeyedSubtree(key: const ValueKey('visual_builder_widget_palette'), child: _palette());
+                    panelContent = Column(children: [
+                      SizedBox(height: 32, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        IconButton(key: const ValueKey('visual_builder_template_gallery'),
+                          tooltip: 'معرض القوالب الجاهزة', visualDensity: VisualDensity.compact,
+                          onPressed: _showTemplateGallery, icon: const Icon(Icons.grid_view_rounded, color: cyan, size: 18)),
+                        IconButton(key: const ValueKey('visual_builder_data_api'),
+                          tooltip: 'ربط البيانات ومحاكي API', visualDensity: VisualDensity.compact,
+                          onPressed: _showDataApiWorkbench, icon: const Icon(Icons.api_rounded, color: cyan, size: 18)),
+                      ])),
+                      Expanded(child: KeyedSubtree(key: const ValueKey('visual_builder_widget_palette'), child: _palette())),
+                    ]);
                     break;
                   case 1:
                     panelTitle = 'الخصائص';
-                    panelContent = selected == null
-                      ? const Center(child: Text('حدد عنصراً لعرض خصائصه.', style: TextStyle(color: Colors.white70)))
-                      : KeyedSubtree(key: const ValueKey('visual_builder_mobile_properties_sheet'),
-                          child: _properties(showInspectorNavigation: false, scrollable: true));
+                    panelContent = Column(children: [
+                      GestureDetector(
+                        key: const ValueKey('visual_builder_mobile_sheet_handle'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _showMobileDesignerPanel('خصائص العنصر', () => _properties(showInspectorNavigation: false, scrollable: true)),
+                        child: const SizedBox(height: 12, child: Center(child: SizedBox(width: 34, height: 4,
+                          child: DecoratedBox(decoration: BoxDecoration(color: Color(0xFF64748B), borderRadius: BorderRadius.all(Radius.circular(8))))))),
+                      ),
+                      Expanded(child: selected == null
+                        ? const Center(child: Text('حدد عنصراً لعرض خصائصه.', style: TextStyle(color: Colors.white70)))
+                        : KeyedSubtree(key: const ValueKey('visual_builder_mobile_properties_sheet'),
+                            child: _properties(showInspectorNavigation: false, scrollable: true))),
+                    ]);
                     break;
                   case 2:
                     panelTitle = 'الأحداث';
