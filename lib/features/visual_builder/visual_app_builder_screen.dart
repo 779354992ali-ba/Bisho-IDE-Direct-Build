@@ -4040,6 +4040,9 @@ class MainActivity : ComponentActivity() {
       final targetIndex=source.indexWhere((node)=>node.id==targetId);
       if(targetIndex>=0)source.insert(targetIndex,moving);
       else source.add(moving);
+      selectedId=moving.id;
+      selectedIds.clear();
+      _syncActivePage();
     });
   }
   Widget _previewNestedDropTarget(_Node child,List<_Node> siblings){
@@ -7976,6 +7979,19 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       crossAxisAlignment:CrossAxisAlignment.stretch,
       children:[
         DragTarget<int>(
+          onWillAcceptWithDetails:(details)=>
+            details.data!=node.id&&identical(_siblingsForNode(details.data),siblings),
+          onAcceptWithDetails:(details)=>_moveExistingNodeBefore(details.data,node.id),
+          builder:(context,candidates,rejected)=>Container(
+            decoration:BoxDecoration(
+              border:Border(
+                top:BorderSide(
+                  color:candidates.isNotEmpty?cyan.withValues(alpha:.8):Colors.transparent,
+                  width:candidates.isNotEmpty?2.5:0,
+                ),
+              ),
+            ),
+            child:DragTarget<int>(
           onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,node),
           onAcceptWithDetails:(details)=>_moveExistingNodeInto(details.data,node),
           builder:(context,candidates,rejected)=>Container(
@@ -8001,6 +8017,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               childWhenDragging:Opacity(opacity:.25,child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label)),
               child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label),
             ),
+          ),
+        ),,
           ),
         ),
         if(expanded)
