@@ -922,11 +922,14 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
                 scrollDirection:Axis.horizontal,
                 physics:const ClampingScrollPhysics(),
                 child:Row(mainAxisSize:MainAxisSize.min,children:[
-                  action(tooltip:'تكرار العنصر',onPressed:_duplicateSelected,icon:const Icon(Icons.copy_rounded,color:Colors.white,size:15)),
+                  action(tooltip:'تغليف بـ',onPressed:()=>_wrapSelected('Column'),icon:const Icon(Icons.view_column_rounded,color:Colors.white,size:15)),
+                  if(const {'heading','text','button','card'}.contains(node.kind))
+                    action(tooltip:'تعديل مباشر',onPressed:()=>_editInlineText(node),icon:const Icon(Icons.edit_rounded,color:Colors.white,size:15)),
                   action(tooltip:'تحريك لأعلى',onPressed:index>0?()=>_move(-1):null,icon:const Icon(Icons.keyboard_arrow_up_rounded,color:Colors.white,size:18)),
                   action(tooltip:'تحريك لأسفل',onPressed:index>=0&&index<siblings.length-1?()=>_move(1):null,icon:const Icon(Icons.keyboard_arrow_down_rounded,color:Colors.white,size:18)),
-                  action(tooltip:'ربط الحدث · On Tap',onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(node)),width:30,icon:const Icon(Icons.bolt_rounded,color:Color(0xFF38BDF8),size:17)),
-                  action(tooltip:'حذف العنصر',onPressed:_delete,icon:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:16)),
+                  action(tooltip:'تكرار',onPressed:_duplicateSelected,icon:const Icon(Icons.copy_rounded,color:Colors.white,size:15)),
+                  action(tooltip:'On Tap',onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(node)),width:30,icon:const Icon(Icons.bolt_rounded,color:Color(0xFF38BDF8),size:17)),
+                  action(tooltip:'حذف',onPressed:_delete,icon:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:16)),
                 ]),
               ),
             );
@@ -6985,6 +6988,39 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
             return;
           }
           configuredInputs={'url':url};
+        }
+        if(selected=='openUrl'){
+          // Commit the configured URL directly into the selected Else If
+          // branch. This keeps the action in the same branch snapshot and
+          // avoids losing it when the nested editor closes/rebuilds.
+          final nodeId=node.id;
+          _snapshot();
+          final currentNode=_findNodeById(nodeId);
+          if(currentNode==null)return;
+          final blocks=_visualBlocks(currentNode,eventName);
+          if(blockIndex<0||blockIndex>=blocks.length)return;
+          final root=Map<String,dynamic>.from(blocks[blockIndex]);
+          final branches=(root['elseIf'] as List?)
+              ?.whereType<Map>()
+              .map((item)=>Map<String,dynamic>.from(item))
+              .toList()??<Map<String,dynamic>>[];
+          if(branchIndex<0||branchIndex>=branches.length)return;
+          final rawChildren=branches[branchIndex]['children'];
+          final children=rawChildren is List
+              ?rawChildren.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList()
+              :<Map<String,dynamic>>[];
+          children.add({
+            'id':'nested-url-$nodeId-${DateTime.now().microsecondsSinceEpoch}',
+            'type':'openUrl',
+            'inputs':configuredInputs??<String,dynamic>{},
+          });
+          branches[branchIndex]['children']=children;
+          root['elseIf']=branches;
+          blocks[blockIndex]=root;
+          currentNode.events[_visualBlocksKey(eventName)]=jsonEncode(blocks);
+          _syncActivePage();
+          if(mounted)setState((){});
+          return;
         }
         await _addVisualBlock(
           node,selected,eventName:eventName,nestedParentIndex:blockIndex,
