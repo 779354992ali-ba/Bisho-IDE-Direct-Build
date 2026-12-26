@@ -8018,7 +8018,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label),
             ),
           ),
-        ),,
+        ),
           ),
         ),
         if(expanded)
