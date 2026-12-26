@@ -8134,11 +8134,24 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               onAcceptWithDetails:(details)=>_moveExistingNodeInto(details.data,node),
               builder:(context,candidates,rejected)=>Container(
                 decoration:BoxDecoration(
-                  color:candidates.isNotEmpty?cyan.withValues(alpha:.18):(active?const Color(0x332D7DFF):Colors.transparent),
+                  color:candidates.isNotEmpty
+                      ? cyan.withValues(alpha:.18)
+                      : active ? null : Colors.transparent,
+                  gradient:!candidates.isNotEmpty&&active
+                      ? const LinearGradient(
+                          begin:Alignment.centerRight,
+                          end:Alignment.centerLeft,
+                          colors:[Color(0x332D7DFF),Color(0x102D7DFF),Color(0x002D7DFF)],
+                        )
+                      : null,
+                  borderRadius:BorderRadius.circular(7),
                   border:Border(
                     left:BorderSide(color:active?cyan:Colors.transparent,width:2),
                     bottom:BorderSide(color:candidates.isNotEmpty?cyan:const Color(0x182F4563)),
                   ),
+                  boxShadow:active&&!candidates.isNotEmpty
+                      ? [BoxShadow(color:cyan.withValues(alpha:.10),blurRadius:10,spreadRadius:-5)]
+                      : const [],
                 ),
                 child:Draggable<int>(
                   data:node.id,
