@@ -8048,7 +8048,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     );
   }
   Widget _layerRow(_Node node,List<_Node> siblings,int index,int depth){
-    final active=node.id==selectedId;
+    final active=node.id==selectedId||selectedIds.contains(node.id);
     final containerNode=_isLayerContainer(node);
     final hasChildren=node.children.isNotEmpty;
     final searching=_layerSearchQuery.trim().isNotEmpty;
@@ -8135,6 +8135,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
           _dismissMobileDesignerPanel();
           _selectNode(node);
         },
+        onLongPress:()=>_toggleGroupNode(node),
         child:Padding(
           padding:const EdgeInsetsDirectional.fromSTEB(3,3,2,3),
           child:Row(children:[
