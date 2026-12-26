@@ -8153,7 +8153,18 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                   )
                 : const SizedBox.shrink(),
             ),
-            Icon(_nodeIcon(node.kind),size:17,color:node.isHiddenInDesigner?Colors.white30:(active?cyan:Colors.white60)),
+            Stack(
+              clipBehavior:Clip.none,
+              children:[
+                Icon(_nodeIcon(node.kind),size:17,color:node.isHiddenInDesigner?Colors.white30:(active?cyan:Colors.white60)),
+                if(selectedIds.contains(node.id))
+                  const Positioned(
+                    right:-5,
+                    top:-5,
+                    child:Icon(Icons.check_circle_rounded,size:11,color:Color(0xFF34D399)),
+                  ),
+              ],
+            ),
             const SizedBox(width:6),
             Expanded(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:node.isHiddenInDesigner?Colors.white38:(active?Colors.white:Colors.white70),fontSize:11,fontWeight:active?FontWeight.w800:FontWeight.w500,decoration:node.isHiddenInDesigner?TextDecoration.lineThrough:null))),
             if(containerNode&&hasChildren)Text(node.children.length.toString(),style:const TextStyle(color:Colors.white38,fontSize:9)),
