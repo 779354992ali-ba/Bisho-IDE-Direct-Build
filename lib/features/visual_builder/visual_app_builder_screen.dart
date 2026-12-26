@@ -4425,6 +4425,7 @@ class MainActivity : ComponentActivity() {
   Widget _previewTreeNode(_Node n,{int? index,bool root=false}){
 
     final active=n.id==selectedId||selectedIds.contains(n.id);
+    final isPrimarySelection=n.id==selectedId;
     final c=Color(n.color);
     Widget content;
     if(const {'column','row','container','card','listView','gridView','drawer','expanded','padding','center'}.contains(n.kind)){
@@ -4550,7 +4551,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         onDoubleTap:_livePreviewMode?null:()=>_editInlineText(n),
         onTap:_livePreviewMode?null:()=>_selectNode(n),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          if(active&&!_livePreviewMode&&!_placeContextToolbarBelow(n))_canvasContextPill(n),
+          if(isPrimarySelection&&!_livePreviewMode&&!_placeContextToolbarBelow(n))_canvasContextPill(n),
           Container(
             key:_nodeGuideKeys.putIfAbsent(n.id,()=>GlobalKey()),
             margin:EdgeInsets.symmetric(vertical:n.spacing,horizontal:n.marginHorizontal),
@@ -4569,7 +4570,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 : Padding(padding:EdgeInsets.all(const {'image','divider','spacer','column','row','container','padding','center','expanded'}.contains(n.kind)?0:n.padding),child:Align(alignment:switch(n.alignment){'start'=>AlignmentDirectional.centerStart,'center'=>AlignmentDirectional.center,'end'=>AlignmentDirectional.centerEnd,_=>AlignmentDirectional.center},child:SizedBox(width:n.width>0?n.width:null,height:n.height>0?n.height:null,child:content))),
             ),
           ),
-          if(active&&!_livePreviewMode&&_placeContextToolbarBelow(n))_canvasContextPill(n),
+          if(isPrimarySelection&&!_livePreviewMode&&_placeContextToolbarBelow(n))_canvasContextPill(n),
         ]),
       ),
     ));
