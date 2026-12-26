@@ -8056,7 +8056,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                 action('النص',Icons.edit,()=>_editInlineText(node),key:const ValueKey('visual_builder_inline_edit')),
                 const SizedBox(width:4),
               ],
-              ],
               action('العرض',Icons.width_wide,()=>_editCompactNumber('العرض',node!.width,(v)=>node.width=v)),
               const SizedBox(width:4),
               action('الارتفاع',Icons.height,()=>_editCompactNumber('الارتفاع',node!.height,(v)=>node.height=v)),
