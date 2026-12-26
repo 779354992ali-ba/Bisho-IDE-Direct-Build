@@ -9024,7 +9024,9 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                   Expanded(child: _splitCanvasArea(compact: true, showEvents: false)),
                   if (panelContent != null && !_splitViewFullScreen)
                     SizedBox(height: panelHeight, child: _splitPanel(
-                      title: panelTitle,
+                      title: _mobileDesignerPanelOpen
+                        ? (_mobileInlinePanelTitle ?? panelTitle)
+                        : panelTitle,
                       closeTooltip: 'إغلاق اللوحة',
                       onClose: () => setState(() {
                         // Closing a secondary panel returns to the properties
