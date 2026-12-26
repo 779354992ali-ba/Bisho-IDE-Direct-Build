@@ -8770,9 +8770,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                     break;
                   case 1:
                     panelTitle = 'الخصائص';
-                    panelContent = Column(children: [
-                      if (_mobileDesignerPanelOpen)
-                        (_mobileInlinePanelTitle == 'خصائص العنصر'
+                    panelContent = _mobileDesignerPanelOpen
+                      ? (_mobileInlinePanelTitle == 'خصائص العنصر'
                           ? DraggableScrollableSheet(
                               key: const ValueKey('visual_builder_mobile_properties_sheet'),
                               initialChildSize: .72,
@@ -8784,8 +8783,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                               ),
                             )
                           : (_mobileInlinePanelBuilder?.call() ?? const SizedBox.shrink()))
-                      else
-                        Column(children: [
+                      : Column(children: [
                           _compactInspector(),
                           SizedBox(height: 30, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                             IconButton(key: const ValueKey('visual_builder_template_gallery'),
