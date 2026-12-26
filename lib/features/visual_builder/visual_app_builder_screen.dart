@@ -190,6 +190,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   int? selectedId;
   final Set<int> selectedIds=<int>{};
   final Set<int> _collapsedLayerIds=<int>{};
+  String _layerSearchQuery='';
   int? _editingNodeId;
   String? _editingEventKey;
   int _propertyFieldRevision=0;
@@ -7978,7 +7979,28 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         ),
         Text('${_walkNodes(nodes).length} عنصر',style:const TextStyle(color:Colors.white54,fontSize:10)),
       ]),
-      const SizedBox(height:7),
+      const SizedBox(height:5),
+      TextField(
+        key:const ValueKey('visual_builder_layer_search'),
+        onChanged:(value)=>setState(()=>_layerSearchQuery=value),
+        style:const TextStyle(color:Colors.white,fontSize:11),
+        decoration:InputDecoration(
+          hintText:'ابحث عن عنصر أو نوعه...',
+          hintStyle:const TextStyle(color:Colors.white38,fontSize:10),
+          prefixIcon:const Icon(Icons.search,size:17,color:Colors.white54),
+          suffixIcon:_layerSearchQuery.isEmpty?null:IconButton(
+            tooltip:'مسح البحث',
+            onPressed:()=>setState(()=>_layerSearchQuery=''),
+            icon:const Icon(Icons.close,size:16,color:Colors.white54),
+          ),
+          isDense:true,
+          filled:true,
+          fillColor:const Color(0x22101D30),
+          contentPadding:const EdgeInsets.symmetric(horizontal:9,vertical:8),
+          border:OutlineInputBorder(borderRadius:BorderRadius.circular(8),borderSide:BorderSide.none),
+        ),
+      ),
+      const SizedBox(height:6),
       Expanded(child:ListView(
         key:const ValueKey('visual_builder_layer_tree_list'),
         padding:const EdgeInsetsDirectional.only(bottom:12),
@@ -7986,12 +8008,19 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
       )),
     ]));
   }
+  bool _layerNodeMatches(_Node node){
+    final query=_layerSearchQuery.trim().toLowerCase();
+    if(query.isEmpty)return true;
+    final searchable='${node.kind} ${node.text}'.toLowerCase();
+    return searchable.contains(query)||node.children.any(_layerNodeMatches);
+  }
   Widget _layerBranch(List<_Node> siblings,{required int depth}){
     return Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,
       children:[
         for(var index=0;index<siblings.length;index++)
-          _layerRow(siblings[index],siblings,index,depth),
+          if(_layerNodeMatches(siblings[index]))
+            _layerRow(siblings[index],siblings,index,depth),
       ],
     );
   }
@@ -7999,7 +8028,8 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     final active=node.id==selectedId;
     final containerNode=_isLayerContainer(node);
     final hasChildren=node.children.isNotEmpty;
-    final expanded=hasChildren&&!_collapsedLayerIds.contains(node.id);
+    final searching=_layerSearchQuery.trim().isNotEmpty;
+    final expanded=hasChildren&&(searching?node.children.any(_layerNodeMatches):!_collapsedLayerIds.contains(node.id));
     final label=node.text.trim().isEmpty
       ? node.kind
       : '${switch(node.kind){'card'=>'بطاقة','container'=>'حاوية','column'=>'عمود','row'=>'صف','listView'=>'قائمة','gridView'=>'شبكة','button'=>'زر','text'=>'نص','heading'=>'عنوان','image'=>'صورة','input'=>'حقل','switch'=>'مفتاح',_=>node.kind}}: ${node.text.trim()}';
