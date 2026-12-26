@@ -684,6 +684,16 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   void _toggleLayerExpanded(_Node node){
     setState((){if(!_collapsedLayerIds.add(node.id))_collapsedLayerIds.remove(node.id);});
   }
+  void _setAllLayersExpanded(bool expanded){
+    setState((){
+      _collapsedLayerIds.clear();
+      if(!expanded){
+        for(final node in _walkNodes(nodes)){
+          if(node.children.isNotEmpty)_collapsedLayerIds.add(node.id);
+        }
+      }
+    });
+  }
   bool _isLayerContainer(_Node node)=>const {'column','row','container','card','listView','gridView','drawer','padding','center','expanded'}.contains(node.kind);
   Map<String,dynamic> _cloneVisualBlock(Map<String,dynamic> source){
     // Every nested branch owns independent block IDs. Clone the complete
@@ -7948,6 +7958,24 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[
         const Expanded(child:Text('شجرة عناصر الشاشة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),
+        IconButton(
+          key:const ValueKey('visual_builder_layer_expand_all'),
+          tooltip:'توسيع جميع الحاويات',
+          onPressed:()=>_setAllLayersExpanded(true),
+          padding:EdgeInsets.zero,
+          constraints:const BoxConstraints.tightFor(width:27,height:27),
+          visualDensity:VisualDensity.compact,
+          icon:const Icon(Icons.unfold_more_rounded,size:17,color:Colors.white70),
+        ),
+        IconButton(
+          key:const ValueKey('visual_builder_layer_collapse_all'),
+          tooltip:'طي جميع الحاويات',
+          onPressed:()=>_setAllLayersExpanded(false),
+          padding:EdgeInsets.zero,
+          constraints:const BoxConstraints.tightFor(width:27,height:27),
+          visualDensity:VisualDensity.compact,
+          icon:const Icon(Icons.unfold_less_rounded,size:17,color:Colors.white70),
+        ),
         Text('${_walkNodes(nodes).length} عنصر',style:const TextStyle(color:Colors.white54,fontSize:10)),
       ]),
       const SizedBox(height:7),
