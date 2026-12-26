@@ -889,9 +889,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
         padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),
         child:LayoutBuilder(
           builder:(context,constraints){
-            final available=constraints.maxWidth.isFinite
-              ?constraints.maxWidth
-              :MediaQuery.sizeOf(context).width-32;
+            final available=constraints.maxWidth.isFinite?constraints.maxWidth:MediaQuery.sizeOf(context).width-32;
             final toolbarWidth=available.clamp(0.0,168.0).toDouble();
             return SizedBox(
               width:toolbarWidth,
