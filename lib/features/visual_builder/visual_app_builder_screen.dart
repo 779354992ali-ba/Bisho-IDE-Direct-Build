@@ -7958,7 +7958,32 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     if(nodes.isEmpty)return _panel(const Center(child:Text('لا توجد عناصر في هذه الشاشة',style:TextStyle(color:Colors.white54))));
     return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[
-        const Expanded(child:Text('شجرة عناصر الشاشة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),
+        Expanded(child:SizedBox(
+          height:29,
+          child:TextField(
+            key:const ValueKey('visual_builder_layer_search'),
+            onChanged:(value)=>setState(()=>_layerSearchQuery=value),
+            style:const TextStyle(color:Colors.white,fontSize:10),
+            decoration:InputDecoration(
+              hintText:'بحث في الطبقات...',
+              hintStyle:const TextStyle(color:Colors.white38,fontSize:9),
+              prefixIcon:const Icon(Icons.search,size:15,color:Colors.white54),
+              prefixIconConstraints:const BoxConstraints(minWidth:27,minHeight:27),
+              suffixIcon:_layerSearchQuery.isEmpty?null:IconButton(
+                tooltip:'مسح البحث',
+                onPressed:()=>setState(()=>_layerSearchQuery=''),
+                padding:EdgeInsets.zero,
+                constraints:const BoxConstraints.tightFor(width:22,height:22),
+                icon:const Icon(Icons.close,size:14,color:Colors.white54),
+              ),
+              isDense:true,
+              filled:true,
+              fillColor:const Color(0x22101D30),
+              contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:4),
+              border:OutlineInputBorder(borderRadius:BorderRadius.circular(7),borderSide:BorderSide.none),
+            ),
+          ),
+        )),
         IconButton(
           key:const ValueKey('visual_builder_layer_expand_all'),
           tooltip:'توسيع جميع الحاويات',
@@ -7979,28 +8004,7 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
         ),
         Text('${_walkNodes(nodes).length} عنصر',style:const TextStyle(color:Colors.white54,fontSize:10)),
       ]),
-      const SizedBox(height:5),
-      TextField(
-        key:const ValueKey('visual_builder_layer_search'),
-        onChanged:(value)=>setState(()=>_layerSearchQuery=value),
-        style:const TextStyle(color:Colors.white,fontSize:11),
-        decoration:InputDecoration(
-          hintText:'ابحث عن عنصر أو نوعه...',
-          hintStyle:const TextStyle(color:Colors.white38,fontSize:10),
-          prefixIcon:const Icon(Icons.search,size:17,color:Colors.white54),
-          suffixIcon:_layerSearchQuery.isEmpty?null:IconButton(
-            tooltip:'مسح البحث',
-            onPressed:()=>setState(()=>_layerSearchQuery=''),
-            icon:const Icon(Icons.close,size:16,color:Colors.white54),
-          ),
-          isDense:true,
-          filled:true,
-          fillColor:const Color(0x22101D30),
-          contentPadding:const EdgeInsets.symmetric(horizontal:9,vertical:8),
-          border:OutlineInputBorder(borderRadius:BorderRadius.circular(8),borderSide:BorderSide.none),
-        ),
-      ),
-      const SizedBox(height:6),
+      const SizedBox(height:4),
       Expanded(child:ListView(
         key:const ValueKey('visual_builder_layer_tree_list'),
         padding:const EdgeInsetsDirectional.only(bottom:12),
