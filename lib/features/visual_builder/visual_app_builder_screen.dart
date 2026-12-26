@@ -619,7 +619,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   bool _canAcceptExistingNode(int movingId,_Node target){
     if(movingId==target.id)return false;
     final moving=_findNodeById(movingId);
-    if(moving==null||!const {'column','row','container','card','listView','drawer','padding','center','expanded'}.contains(target.kind))return false;
+    if(moving==null||!const {'column','row','container','card','listView','gridView','drawer','padding','center','expanded'}.contains(target.kind))return false;
     return !_treeContainsId(moving,target.id);
   }
   void _moveExistingNodeInto(int movingId,_Node target){
