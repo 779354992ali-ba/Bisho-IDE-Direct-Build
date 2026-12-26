@@ -8760,6 +8760,14 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                   case 1:
                     panelTitle = 'الخصائص';
                     panelContent = Column(children: [
+                      SizedBox(height: 30, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        IconButton(key: const ValueKey('visual_builder_template_gallery'),
+                          tooltip: 'معرض القوالب الجاهزة', visualDensity: VisualDensity.compact,
+                          onPressed: _showTemplateGallery, icon: const Icon(Icons.grid_view_rounded, color: cyan, size: 18)),
+                        IconButton(key: const ValueKey('visual_builder_data_api'),
+                          tooltip: 'ربط البيانات ومحاكي API', visualDensity: VisualDensity.compact,
+                          onPressed: _showDataApiWorkbench, icon: const Icon(Icons.api_rounded, color: cyan, size: 18)),
+                      ])),
                       GestureDetector(
                         key: const ValueKey('visual_builder_mobile_sheet_handle'),
                         behavior: HitTestBehavior.opaque,
@@ -8769,8 +8777,17 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                       ),
                       Expanded(child: selected == null
                         ? const Center(child: Text('حدد عنصراً لعرض خصائصه.', style: TextStyle(color: Colors.white70)))
-                        : KeyedSubtree(key: const ValueKey('visual_builder_mobile_properties_sheet'),
-                            child: _properties(showInspectorNavigation: false, scrollable: true))),
+                        : _mobileDesignerPanelOpen
+                          ? DraggableScrollableSheet(
+                              key: const ValueKey('visual_builder_mobile_properties_sheet'),
+                              initialChildSize: .72, minChildSize: .35, maxChildSize: 1,
+                              builder: (context, scrollController) => SingleChildScrollView(
+                                controller: scrollController,
+                                child: _mobileInlinePanelBuilder?.call() ?? _properties(showInspectorNavigation: false, scrollable: true),
+                              ),
+                            )
+                          : KeyedSubtree(key: const ValueKey('visual_builder_mobile_properties_sheet'),
+                              child: _properties(showInspectorNavigation: false, scrollable: true))),
                     ]);
                     break;
                   case 2:
