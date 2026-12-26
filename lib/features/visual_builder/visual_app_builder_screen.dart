@@ -7978,20 +7978,27 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
     return Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,
       children:[
+        // Keep sibling reordering in its own narrow touch target above the row.
+        // The full row below is reserved for dropping into a container, so the
+        // nested DragTarget cannot swallow a drop-before gesture.
         DragTarget<int>(
           onWillAcceptWithDetails:(details)=>
             details.data!=node.id&&identical(_siblingsForNode(details.data),siblings),
           onAcceptWithDetails:(details)=>_moveExistingNodeBefore(details.data,node.id),
-          builder:(context,candidates,rejected)=>Container(
+          builder:(context,candidates,rejected)=>AnimatedContainer(
+            duration:const Duration(milliseconds:100),
+            height:candidates.isNotEmpty?10:5,
             decoration:BoxDecoration(
               border:Border(
                 top:BorderSide(
-                  color:candidates.isNotEmpty?cyan.withValues(alpha:.8):Colors.transparent,
+                  color:candidates.isNotEmpty?cyan.withValues(alpha:.9):Colors.transparent,
                   width:candidates.isNotEmpty?2.5:0,
                 ),
               ),
             ),
-            child:DragTarget<int>(
+          ),
+        ),
+        DragTarget<int>(
           onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,node),
           onAcceptWithDetails:(details)=>_moveExistingNodeInto(details.data,node),
           builder:(context,candidates,rejected)=>Container(
@@ -8017,8 +8024,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
               childWhenDragging:Opacity(opacity:.25,child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label)),
               child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label),
             ),
-          ),
-        ),
           ),
         ),
         if(expanded)
