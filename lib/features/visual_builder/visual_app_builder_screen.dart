@@ -3996,8 +3996,15 @@ class MainActivity : ComponentActivity() {
     final ids=selectedIds.toSet();
     if(ids.length<2)return;
     _snapshot();
+    void removeSelected(List<_Node> siblings){
+      siblings.removeWhere((node){
+        if(ids.contains(node.id))return true;
+        removeSelected(node.children);
+        return false;
+      });
+    }
     setState((){
-      nodes.removeWhere((node)=>ids.contains(node.id));
+      removeSelected(nodes);
       selectedIds.clear();
       selectedId=nodes.isEmpty?null:nodes.first.id;
       _syncActivePage();
@@ -4007,7 +4014,15 @@ class MainActivity : ComponentActivity() {
   void _moveSelectedGroupLayer({required bool forward}){
     final ids=selectedIds.toSet();
     if(ids.length<2)return;
-    final reordered=List<_Node>.from(nodes);
+    final firstId=ids.first;
+    final siblings=_siblingsForNode(firstId);
+    if(siblings==null)return;
+    // A group can be reordered as a unit only when every selected node has
+    // the same parent. Never silently move only the top-level subset.
+    for(final id in ids){
+      if(!identical(_siblingsForNode(id),siblings))return;
+    }
+    final reordered=List<_Node>.from(siblings);
     var changed=false;
     if(forward){
       for(var i=reordered.length-2;i>=0;i--){
@@ -4029,15 +4044,24 @@ class MainActivity : ComponentActivity() {
     if(!changed)return;
     _snapshot();
     setState((){
-      nodes..clear()..addAll(reordered);
+      siblings..clear()..addAll(reordered);
       _syncActivePage();
     });
   }
 
   void _duplicateSelected(){
-    final chosen=selectedIds.isNotEmpty?nodes.where((node)=>selectedIds.contains(node.id)).toList():< _Node >[];
+    final selectedSiblingIds=selectedIds.toSet();
     final siblings=selectedId==null?nodes:(_siblingsForNode(selectedId!)??nodes);
-    final source=chosen.isNotEmpty?chosen:(selectedId==null?<_Node>[]:siblings.where((node)=>node.id==selectedId).toList());
+    if(selectedSiblingIds.isNotEmpty){
+      // Duplicating a group is deterministic only for siblings sharing
+      // one parent; mixed-parent selections are left untouched.
+      for(final id in selectedSiblingIds){
+        if(!identical(_siblingsForNode(id),siblings))return;
+      }
+    }
+    final source=selectedSiblingIds.isNotEmpty
+      ? siblings.where((node)=>selectedSiblingIds.contains(node.id)).toList()
+      : (selectedId==null?<_Node>[]:siblings.where((node)=>node.id==selectedId).toList());
     if(source.isEmpty)return;
     final lastIndex=siblings.indexWhere((node)=>node.id==source.last.id);
     if(lastIndex<0)return;
