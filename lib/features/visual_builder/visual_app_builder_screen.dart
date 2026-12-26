@@ -52,6 +52,7 @@ class _Node {
   String alignment;
   String fontFamily;
   bool useThemeTextColor,useThemeBackground,useThemeFontFamily;
+  bool isHiddenInDesigner=false;
   String? textVariable, visibilityVariable, assetImage;
   String? sharedTextKey, sharedVisibilityKey, sharedValueKey;
   String authVisibility='all';
@@ -60,10 +61,10 @@ class _Node {
   int? actionTargetPageId;
   final List<_Node> children;
   final Map<String,String> events;
-  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,gridColumns:gridColumns,fontFamily:fontFamily,useThemeTextColor:useThemeTextColor,useThemeBackground:useThemeBackground,useThemeFontFamily:useThemeFontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..sharedTextKey=sharedTextKey..sharedVisibilityKey=sharedVisibilityKey..sharedValueKey=sharedValueKey..authVisibility=authVisibility..allowedRoles=allowedRoles..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId;
+  _Node copy()=>_Node(id,kind,text,color:color,background:background,size:size,padding:padding,radius:radius,height:height,width:width,spacing:spacing,marginHorizontal:marginHorizontal,alignment:alignment,gridColumns:gridColumns,fontFamily:fontFamily,useThemeTextColor:useThemeTextColor,useThemeBackground:useThemeBackground,useThemeFontFamily:useThemeFontFamily,children:children.map((node)=>node.copy()).toList(),events:Map<String,String>.from(events))..textVariable=textVariable..visibilityVariable=visibilityVariable..sharedTextKey=sharedTextKey..sharedVisibilityKey=sharedVisibilityKey..sharedValueKey=sharedValueKey..authVisibility=authVisibility..allowedRoles=allowedRoles..assetImage=assetImage..iconName=iconName..actionTargetPageId=actionTargetPageId..isHiddenInDesigner=isHiddenInDesigner;
   Map<String,dynamic> toJson()=>{
     'schemaVersion':1,'id':id,'type':kind,
-    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'gridColumns':gridColumns,'fontFamily':fontFamily,'useThemeTextColor':useThemeTextColor,'useThemeBackground':useThemeBackground,'useThemeFontFamily':useThemeFontFamily,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'sharedTextKey':sharedTextKey,'sharedVisibilityKey':sharedVisibilityKey,'sharedValueKey':sharedValueKey,'authVisibility':authVisibility,'allowedRoles':allowedRoles,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
+    'properties':{'text':text,'color':color,'background':background,'size':size,'padding':padding,'radius':radius,'height':height,'width':width,'spacing':spacing,'marginHorizontal':marginHorizontal,'alignment':alignment,'gridColumns':gridColumns,'fontFamily':fontFamily,'useThemeTextColor':useThemeTextColor,'useThemeBackground':useThemeBackground,'useThemeFontFamily':useThemeFontFamily,'isHiddenInDesigner':isHiddenInDesigner,'textVariable':textVariable,'visibilityVariable':visibilityVariable,'sharedTextKey':sharedTextKey,'sharedVisibilityKey':sharedVisibilityKey,'sharedValueKey':sharedValueKey,'authVisibility':authVisibility,'allowedRoles':allowedRoles,'assetImage':assetImage,'iconName':iconName,'actionTargetPageId':actionTargetPageId},
     'events':events,
     'children':children.map((node)=>node.toJson()).toList(),
   };
@@ -108,6 +109,7 @@ class _Node {
     node.useThemeTextColor=properties['useThemeTextColor']==true;
     node.useThemeBackground=properties['useThemeBackground']==true;
     node.useThemeFontFamily=properties['useThemeFontFamily']==true;
+    node.isHiddenInDesigner=properties['isHiddenInDesigner']==true;
     return node;
   }
 }
@@ -187,6 +189,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
   int nextId=1, target=0, devicePreset=1;
   int? selectedId;
   final Set<int> selectedIds=<int>{};
+  final Set<int> _collapsedLayerIds=<int>{};
   int? _editingNodeId;
   String? _editingEventKey;
   int _propertyFieldRevision=0;
@@ -657,8 +660,31 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
       target.children.add(moving);
       selectedId=moving.id;
       selectedIds.clear();
+      _collapsedLayerIds.remove(target.id);
+      _syncActivePage();
     });
   }
+  void _moveLayerSibling(_Node node,List<_Node> siblings,int delta){
+    final index=siblings.indexWhere((item)=>item.id==node.id);
+    final next=index+delta;
+    if(index<0||next<0||next>=siblings.length)return;
+    _snapshot();
+    setState((){
+      final moved=siblings.removeAt(index);
+      siblings.insert(next,moved);
+      selectedId=node.id;
+      selectedIds.clear();
+      _syncActivePage();
+    });
+  }
+  void _toggleLayerVisibility(_Node node){
+    _snapshot();
+    setState((){node.isHiddenInDesigner=!node.isHiddenInDesigner;_syncActivePage();});
+  }
+  void _toggleLayerExpanded(_Node node){
+    setState((){if(!_collapsedLayerIds.add(node.id))_collapsedLayerIds.remove(node.id);});
+  }
+  bool _isLayerContainer(_Node node)=>const {'column','row','container','card','listView','gridView','drawer','padding','center','expanded'}.contains(node.kind);
   Map<String,dynamic> _cloneVisualBlock(Map<String,dynamic> source){
     // Every nested branch owns independent block IDs. Clone the complete
     // legacy event-tree shape, not only the primary children list; otherwise
@@ -707,7 +733,7 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
         }catch(_){events[entry.key]=entry.value;}
       }else{events[entry.key]=entry.value;}
     }
-    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,useThemeTextColor:source.useThemeTextColor,useThemeBackground:source.useThemeBackground,useThemeFontFamily:source.useThemeFontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..sharedTextKey=source.sharedTextKey..sharedVisibilityKey=source.sharedVisibilityKey..sharedValueKey=source.sharedValueKey..assetImage=source.assetImage..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId;
+    return _Node(nextId++,source.kind,source.text,color:source.color,background:source.background,size:source.size,padding:source.padding,radius:source.radius,height:source.height,width:source.width,spacing:source.spacing,marginHorizontal:source.marginHorizontal,alignment:source.alignment,fontFamily:source.fontFamily,useThemeTextColor:source.useThemeTextColor,useThemeBackground:source.useThemeBackground,useThemeFontFamily:source.useThemeFontFamily,children:source.children.map(_cloneWithFreshIds).toList(),events:events)..textVariable=source.textVariable..visibilityVariable=source.visibilityVariable..sharedTextKey=source.sharedTextKey..sharedVisibilityKey=source.sharedVisibilityKey..sharedValueKey=source.sharedValueKey..assetImage=source.assetImage..iconName=source.iconName..actionTargetPageId=source.actionTargetPageId..isHiddenInDesigner=source.isHiddenInDesigner;
   }
   List<_BuilderPage> _copyPages()=>pages.map((page)=>_BuilderPage(page.id,page.title,page.nodes.map((node)=>node.copy()).toList(),routeParameters:page.routeParameters.map((item)=>Map<String,String>.from(item)).toList(),accessLevel:page.accessLevel,requiredRole:page.requiredRole,redirectScreenId:page.redirectScreenId)).toList();
   _BuilderSnapshot _captureSnapshot(){
@@ -3726,7 +3752,7 @@ class MainActivity : ComponentActivity() {
   }
   String _variableValue(String? name,String fallback){if(name!=null&&_previewVariables.containsKey(name))return _previewVariables[name]?.toString()??'';for(final item in variables){if(item.name==name)return item.value;}if(fallback.contains('{{'))return const VisualDataBindingResolver().interpolate(fallback,_previewDataContext);return fallback;}
   String _previewNodeText(_Node node){final key=node.sharedTextKey;if(key!=null&&key.trim().isNotEmpty&&_previewSharedState.containsKey(key)){return _previewSharedState[key]?.toString()??_variableValue(node.textVariable,node.text);}return _variableValue(node.textVariable,node.text);}
-  bool _previewNodeVisible(_Node node){if(!_nodeAccessAllowed(node))return false;final key=node.sharedVisibilityKey;if(key!=null&&key.trim().isNotEmpty){final value=_previewSharedState[key];return value is bool?value:true;}return _variableVisible(node.visibilityVariable);}
+  bool _previewNodeVisible(_Node node){if(!_livePreviewMode&&node.isHiddenInDesigner)return false;if(!_nodeAccessAllowed(node))return false;final key=node.sharedVisibilityKey;if(key!=null&&key.trim().isNotEmpty){final value=_previewSharedState[key];return value is bool?value:true;}return _variableVisible(node.visibilityVariable);}
   bool _previewNodeValue(_Node node){final key=node.sharedValueKey;if(key==null||key.trim().isEmpty)return false;final value=_previewSharedState[key];return value is bool?value:false;}
   bool _variableVisible(String? name){if(name==null)return true;return _variableValue(name,'false').toLowerCase()=='true';}
   Widget _palette({bool horizontal=false}){
@@ -7909,52 +7935,145 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
 
 
   Widget _layerTree(){
-    final all=_walkNodes(nodes).toList();
-    if(all.isEmpty)return _panel(const Center(child:Text('لا توجد عناصر في هذه الشاشة',style:TextStyle(color:Colors.white54))));
+    if(nodes.isEmpty)return _panel(const Center(child:Text('لا توجد عناصر في هذه الشاشة',style:TextStyle(color:Colors.white54))));
     return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('طبقات الشاشة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      Row(children:[
+        const Expanded(child:Text('شجرة عناصر الشاشة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),
+        Text('${_walkNodes(nodes).length} عنصر',style:const TextStyle(color:Colors.white54,fontSize:10)),
+      ]),
       const SizedBox(height:7),
-      Expanded(child:ListView.builder(
+      Expanded(child:ListView(
         key:const ValueKey('visual_builder_layer_tree_list'),
-        itemCount:all.length,
-        itemBuilder:(context,index){
-          final node=all[index];
-          final depth=_nodeDepth(node.id);
-          final active=node.id==selectedId;
-          return Padding(
-            padding:EdgeInsetsDirectional.only(start:depth*13.0),
-            child:Material(
-              color:Colors.transparent,
-              child:ListTile(
-                key:ValueKey('visual_builder_layer_node_${node.id}'),
-                dense:true,
-                visualDensity:VisualDensity.compact,
-                selected:active,
-                selectedTileColor:const Color(0x330066FF),
-                leading:Icon(_nodeIcon(node.kind),size:17,color:active?cyan:Colors.white54),
-                title:Text(node.text.isEmpty?node.kind:node.text,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:active?Colors.white:Colors.white70,fontSize:11,fontWeight:active?FontWeight.w800:FontWeight.w500)),
-                subtitle:Text([node.kind,if(node.sharedTextKey!=null)'نص ↔ '+node.sharedTextKey!,if(node.sharedVisibilityKey!=null)'ظهور ↔ '+node.sharedVisibilityKey!,if(node.sharedValueKey!=null)'قيمة ↔ '+node.sharedValueKey!].join(' · '),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.cyanAccent,fontSize:9)),
-                onTap:(){
-                  // Close the mobile sheet through the Navigator captured
-                  // before the overlay was created. Do not resolve navigation
-                  // from an overlay context while its route is transitioning.
-                  _dismissMobileDesignerPanel();
-                  _selectNode(node);
-                },
-              ),
-            ),          );
-        },      )),
+        padding:const EdgeInsetsDirectional.only(bottom:12),
+        children:[_layerBranch(nodes,depth:0)],
+      )),
     ]));
   }
-  int _nodeDepth(int id){
-    int walk(Iterable<_Node> source,int depth){
-      for(final node in source){        if(node.id==id)return depth;
-        final found=walk(node.children,depth+1);
-        if(found>=0)return found;
-      }
-      return -1;
-    }
-    return walk(nodes,0).clamp(0,20).toInt();  }
+  Widget _layerBranch(List<_Node> siblings,{required int depth}){
+    return Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,
+      children:[
+        for(var index=0;index<siblings.length;index++)
+          _layerRow(siblings[index],siblings,index,depth),
+      ],
+    );
+  }
+  Widget _layerRow(_Node node,List<_Node> siblings,int index,int depth){
+    final active=node.id==selectedId;
+    final containerNode=_isLayerContainer(node);
+    final hasChildren=node.children.isNotEmpty;
+    final expanded=hasChildren&&!_collapsedLayerIds.contains(node.id);
+    final label=node.text.trim().isEmpty
+      ? node.kind
+      : '${switch(node.kind){'card'=>'بطاقة','container'=>'حاوية','column'=>'عمود','row'=>'صف','listView'=>'قائمة','gridView'=>'شبكة','button'=>'زر','text'=>'نص','heading'=>'عنوان','image'=>'صورة','input'=>'حقل','switch'=>'مفتاح',_=>node.kind}}: ${node.text.trim()}';
+    return Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,
+      children:[
+        DragTarget<int>(
+          onWillAcceptWithDetails:(details)=>_canAcceptExistingNode(details.data,node),
+          onAcceptWithDetails:(details)=>_moveExistingNodeInto(details.data,node),
+          builder:(context,candidates,rejected)=>Container(
+            decoration:BoxDecoration(
+              color:candidates.isNotEmpty?cyan.withValues(alpha:.18):(active?const Color(0x332D7DFF):Colors.transparent),
+              border:Border(
+                left:BorderSide(color:active?cyan:Colors.transparent,width:2),
+                bottom:BorderSide(color:candidates.isNotEmpty?cyan:const Color(0x182F4563)),
+              ),
+              borderRadius:BorderRadius.circular(7),
+            ),
+            child:Draggable<int>(
+              data:node.id,
+              maxSimultaneousDrags:1,
+              feedback:Material(
+                color:Colors.transparent,
+                child:Container(
+                  constraints:const BoxConstraints(maxWidth:240),
+                  padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
+                  decoration:BoxDecoration(color:panel,border:Border.all(color:cyan),borderRadius:BorderRadius.circular(8)),
+                  child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11)),
+                ),
+              ),
+              childWhenDragging:Opacity(opacity:.25,child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label)),
+              child:_layerRowContent(node,siblings,index,active,containerNode,hasChildren,expanded,label),
+            ),
+          ),
+        ),
+        if(expanded)
+          Padding(
+            padding:const EdgeInsetsDirectional.only(start:15),
+            child:Row(
+              crossAxisAlignment:CrossAxisAlignment.stretch,
+              children:[
+                Container(width:1,color:const Color(0x554A6382),margin:const EdgeInsetsDirectional.only(start:2,end:8)),
+                Expanded(child:_layerBranch(node.children,depth:depth+1)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+  Widget _layerRowContent(_Node node,List<_Node> siblings,int index,bool active,bool containerNode,bool hasChildren,bool expanded,String label){
+    return Material(
+      color:Colors.transparent,
+      child:InkWell(
+        key:ValueKey('visual_builder_layer_node_${node.id}'),
+        borderRadius:BorderRadius.circular(7),
+        onTap:(){
+          _dismissMobileDesignerPanel();
+          _selectNode(node);
+        },
+        child:Padding(
+          padding:const EdgeInsetsDirectional.fromSTEB(3,3,2,3),
+          child:Row(children:[
+            SizedBox(
+              width:24,
+              child:containerNode
+                ? IconButton(
+                    key:ValueKey('visual_builder_layer_expand_${node.id}'),
+                    tooltip:hasChildren?(expanded?'طي العناصر الأبناء':'توسيع العناصر الأبناء'):'لا توجد عناصر فرعية',
+                    onPressed:hasChildren?()=>_toggleLayerExpanded(node):null,
+                    padding:EdgeInsets.zero,
+                    constraints:const BoxConstraints.tightFor(width:23,height:26),
+                    visualDensity:VisualDensity.compact,
+                    icon:Icon(hasChildren?(expanded?Icons.expand_more:Icons.chevron_right):Icons.circle_outlined,size:15,color:hasChildren?cyan:Colors.white24),
+                  )
+                : const SizedBox.shrink(),
+            ),
+            Icon(_nodeIcon(node.kind),size:17,color:node.isHiddenInDesigner?Colors.white30:(active?cyan:Colors.white60)),
+            const SizedBox(width:6),
+            Expanded(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:node.isHiddenInDesigner?Colors.white38:(active?Colors.white:Colors.white70),fontSize:11,fontWeight:active?FontWeight.w800:FontWeight.w500,decoration:node.isHiddenInDesigner?TextDecoration.lineThrough:null))),
+            if(containerNode&&hasChildren)Text(node.children.length.toString(),style:const TextStyle(color:Colors.white38,fontSize:9)),
+            IconButton(
+              key:ValueKey('visual_builder_layer_visibility_${node.id}'),
+              tooltip:node.isHiddenInDesigner?'إظهار العنصر في لوحة التصميم':'إخفاء العنصر مؤقتاً في لوحة التصميم',
+              onPressed:()=>_toggleLayerVisibility(node),
+              padding:EdgeInsets.zero,
+              constraints:const BoxConstraints.tightFor(width:25,height:27),
+              visualDensity:VisualDensity.compact,
+              icon:Icon(node.isHiddenInDesigner?Icons.visibility_off_outlined:Icons.visibility_outlined,size:15,color:node.isHiddenInDesigner?Colors.orangeAccent:Colors.white54),
+            ),
+            IconButton(
+              tooltip:'تحريك لأعلى',
+              onPressed:index>0?()=>_moveLayerSibling(node,siblings,-1):null,
+              padding:EdgeInsets.zero,
+              constraints:const BoxConstraints.tightFor(width:22,height:27),
+              visualDensity:VisualDensity.compact,
+              icon:const Icon(Icons.keyboard_arrow_up,size:17,color:Colors.white60),
+            ),
+            IconButton(
+              tooltip:'تحريك لأسفل',
+              onPressed:index<siblings.length-1?()=>_moveLayerSibling(node,siblings,1):null,
+              padding:EdgeInsets.zero,
+              constraints:const BoxConstraints.tightFor(width:22,height:27),
+              visualDensity:VisualDensity.compact,
+              icon:const Icon(Icons.keyboard_arrow_down,size:17,color:Colors.white60),
+            ),
+            if(containerNode)const Padding(padding:EdgeInsetsDirectional.only(start:2),child:Icon(Icons.input_outlined,size:13,color:Colors.white30)),
+          ]),
+        ),
+      ),
+    );
+  }
   IconData _iconData(String name)=>switch(name){
     'home'=>Icons.home,'person'=>Icons.person,'search'=>Icons.search,'settings'=>Icons.settings,    'favorite'=>Icons.favorite,'shopping_cart'=>Icons.shopping_cart,'menu'=>Icons.menu,'star'=>Icons.star,
     'email'=>Icons.email,'lock'=>Icons.lock,'visibility'=>Icons.visibility,'phone'=>Icons.phone,
