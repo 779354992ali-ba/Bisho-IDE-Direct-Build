@@ -8144,7 +8144,6 @@ case 'icon':content=Icon(_iconData(n.iconName),color:c,size:32);break;
                           colors:[Color(0x332D7DFF),Color(0x102D7DFF),Color(0x002D7DFF)],
                         )
                       : null,
-                  borderRadius:BorderRadius.circular(7),
                   border:Border(
                     left:BorderSide(color:active?cyan:Colors.transparent,width:2),
                     bottom:BorderSide(color:candidates.isNotEmpty?cyan:const Color(0x182F4563)),
