@@ -900,32 +900,11 @@ class _VisualAppBuilderScreenState extends State<VisualAppBuilderScreen> with Wi
                 scrollDirection:Axis.horizontal,
                 physics:const ClampingScrollPhysics(),
                 child:Row(mainAxisSize:MainAxisSize.min,children:[
-                  action(
-                    tooltip:'تكرار العنصر',
-                    onPressed:_duplicateSelected,
-                    icon:const Icon(Icons.copy_rounded,color:Colors.white,size:15),
-                  ),
-                  action(
-                    tooltip:'تحريك لأعلى',
-                    onPressed:index>0?()=>_move(-1):null,
-                    icon:const Icon(Icons.keyboard_arrow_up_rounded,color:Colors.white,size:18),
-                  ),
-                  action(
-                    tooltip:'تحريك لأسفل',
-                    onPressed:index>=0&&index<siblings.length-1?()=>_move(1):null,
-                    icon:const Icon(Icons.keyboard_arrow_down_rounded,color:Colors.white,size:18),
-                  ),
-                  action(
-                    tooltip:'ربط الحدث · On Tap',
-                    onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(node)),
-                    width:30,
-                    icon:const Icon(Icons.bolt_rounded,color:Color(0xFF38BDF8),size:17),
-                  ),
-                  action(
-                    tooltip:'حذف العنصر',
-                    onPressed:_delete,
-                    icon:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:16),
-                  ),
+                  action(tooltip:'تكرار العنصر',onPressed:_duplicateSelected,icon:const Icon(Icons.copy_rounded,color:Colors.white,size:15)),
+                  action(tooltip:'تحريك لأعلى',onPressed:index>0?()=>_move(-1):null,icon:const Icon(Icons.keyboard_arrow_up_rounded,color:Colors.white,size:18)),
+                  action(tooltip:'تحريك لأسفل',onPressed:index>=0&&index<siblings.length-1?()=>_move(1):null,icon:const Icon(Icons.keyboard_arrow_down_rounded,color:Colors.white,size:18)),
+                  action(tooltip:'ربط الحدث · On Tap',onPressed:()=>_showMobileDesignerPanel('أحداث العنصر',()=>_eventEditor(node)),width:30,icon:const Icon(Icons.bolt_rounded,color:Color(0xFF38BDF8),size:17)),
+                  action(tooltip:'حذف العنصر',onPressed:_delete,icon:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:16)),
                 ]),
               ),
             );
